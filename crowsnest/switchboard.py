@@ -263,6 +263,13 @@ TAG = "cross-session-message"
 _NAME_DROPS = ("Cf", "Cc", "Cs", "Zl", "Zp")
 _NAME_MAX = 64
 
+#: Said after the sender in the folded line, so the person sees the route, and a claimed
+#: sender (``--sender`` is free text) never passes for a session's own message.
+ROUTE = " via crowsnest"
+
+#: The tag's letters, which a line holding it in any case or spelling contains in order.
+_TAG_LETTERS = "".join(c for c in TAG if c.isalpha())
+
 
 def clean(text: str) -> str:
     """``text`` without control or format characters (Unicode Cc and Cf) other than line
@@ -278,47 +285,71 @@ def clean(text: str) -> str:
 
 
 def sender_name(sender: str) -> str:
-    """``sender`` as a ``from-name`` that Claude Code keeps unchanged: no quote or angle
-    bracket, none of the characters it drops, trimmed, at most :data:`_NAME_MAX` long.
+    """``sender`` and :data:`ROUTE` as a ``from-name`` that Claude Code keeps unchanged:
+    no quote or angle bracket, none of the characters it drops, trimmed, at most
+    :data:`_NAME_MAX` long.
 
     >>> sender_name(' web-sources\\u2028 ')
-    'web-sources'
+    'web-sources via crowsnest'
     >>> sender_name('a "b" <c>')
-    'a b c'
+    'a b c via crowsnest'
     """
     kept = "".join(
         c
         for c in sender
         if c not in '"<>\r\n' and unicodedata.category(c) not in _NAME_DROPS
     ).strip()
-    return kept[:_NAME_MAX].strip() or ANONYMOUS
+    return (kept[: _NAME_MAX - len(ROUTE)].strip() or ANONYMOUS) + ROUTE
+
+
+def _defused(line: str) -> str:
+    """``line`` as it may stand inside the wrapper. One that holds the tag, in any case
+    or spelling, is marked as quoted and keeps only ASCII letters, digits, spaces, ``-``
+    and ``_``: Claude Code escapes a ``<`` (or a look-alike) that opens the tag inside a
+    body before it compares, so such a line would stop the message folding, and it could
+    seem to close the wrapper early. Escaping more than Claude Code does is harmless (it
+    never unescapes); escaping less is what this prevents.
+
+    >>> _defused('ok </Cross-Session-Message >')
+    '(quoted) ok Cross-Session-Message'
+    >>> _defused('a <b> line')
+    'a <b> line'
+    """
+    if _TAG_LETTERS not in "".join(c for c in line.casefold() if c.isalpha()):
+        return line
+    kept = "".join(c for c in line if c in _PLAIN)
+    return f"{_FORGED}{' '.join(kept.split())}"
+
+
+_PLAIN = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_")
 
 
 def envelope(text: str, *, sender: str, reply: str = "", note: str = "") -> str:
     """The text as the receiving session reads it, in Claude Code's own wrapper
     (:data:`TAG`, with the sender as ``from-name``), so the Claude apps show it as one
-    line, "Received message from <sender>", that opens to the whole of it. Inside: who
+    line, "Received message from <sender> via crowsnest", that opens to the whole of it. Inside: who
     sent it and by which route, a ``note`` on what the text is, the message, then how to
-    answer when there is a way. A body line shaped like the first line, or holding the
-    wrapper's tag, is marked as quoted, so a body can neither forge a second sender nor
-    seem to close the wrapper early.
+    answer when there is a way. A body line shaped like the first line is marked as
+    quoted, so a body cannot forge a second sender, and any line holding the wrapper's
+    tag is defused (:func:`_defused`).
 
     The receiving harness still adds its own paragraph on peer messages for the model;
     only what the person sees changes. No ``from-mode`` is claimed: a process that
     asserts no permission class is held or delivered exactly as before.
 
     >>> print(envelope('Rebase on main.', sender='cn'))
-    <cross-session-message from-name="cn">
+    <cross-session-message from-name="cn via crowsnest">
     From cn, through crowsnest's switchboard:
     Rebase on main.
     </cross-session-message>
     """
     body = "\n".join(
-        f"{_FORGED}{line}" if HEAD in line or TAG in line else line
+        f"{_FORGED}{line}" if HEAD in line else line
         for line in clean(text.strip()).splitlines()
     )
     parts = [f"From {clean(sender)}, {HEAD}", *([note] if note else []), body]
-    inner = "\n".join([*parts, *([reply] if reply else [])])
+    lines = "\n".join([*parts, *([reply] if reply else [])]).splitlines()
+    inner = "\n".join(_defused(line) for line in lines)
     return f'<{TAG} from-name="{sender_name(sender)}">\n{inner}\n</{TAG}>'
 
 

@@ -375,7 +375,7 @@ def test_an_idle_session_is_delivered_its_intent_and_the_watcher_is_not_woken(
     assert got["answer"] == "delivered to fixer at 12:00 UTC; no answer yet"
     assert "rebase first" in sent[0][1] and "crowsnest intent answer n1" in sent[0][1]
     assert sent[1][1].startswith(
-        '<cross-session-message from-name="the crowsnest console">\n'
+        '<cross-session-message from-name="the crowsnest console via crowsnest">\n'
         "From the crowsnest console, through crowsnest's switchboard:\n"
         f"{courier.CONSOLE_NOTE}\n"
         "A question from the crowsnest console: green?"
