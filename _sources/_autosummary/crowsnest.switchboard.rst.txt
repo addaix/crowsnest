@@ -19,6 +19,7 @@ crowsnest.switchboard
       envelope
       inbound_of
       same_process
+      sender_name
       socket_post
       tell
    

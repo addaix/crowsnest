@@ -131,6 +131,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.switchboard.envelope"><code class="docutils literal notranslate"><span class="pre">envelope()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.switchboard.inbound_of"><code class="docutils literal notranslate"><span class="pre">inbound_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.switchboard.same_process"><code class="docutils literal notranslate"><span class="pre">same_process()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.switchboard.sender_name"><code class="docutils literal notranslate"><span class="pre">sender_name()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.switchboard.socket_post"><code class="docutils literal notranslate"><span class="pre">socket_post()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.switchboard.tell"><code class="docutils literal notranslate"><span class="pre">tell()</span></code></a></li>
 </ul>
@@ -208,6 +209,10 @@ permission prompts holds a message from a process that asserts no permission cla
 its person approves it, and a non-interactive one lets it expire. <a class="reference internal" href="#crowsnest.switchboard.inbound_of" title="crowsnest.switchboard.inbound_of"><code class="xref py py-func docutils literal notranslate"><span class="pre">inbound_of()</span></code></a>
 reads the receiving home’s user setting, so a caller with no person at hand (the
 courier) can route elsewhere when it is not <code class="docutils literal notranslate"><span class="pre">accept</span></code>.</p>
+<p><strong>How it shows</strong> is <a class="reference internal" href="#crowsnest.switchboard.envelope" title="crowsnest.switchboard.envelope"><code class="xref py py-func docutils literal notranslate"><span class="pre">envelope()</span></code></a>’s: the text goes inside Claude Code’s own
+<code class="docutils literal notranslate"><span class="pre">&lt;cross-session-message</span> <span class="pre">from-name=&quot;...&quot;&gt;</span></code> wrapper, so the Claude apps fold it into one
+line naming the sender, as they fold a message <code class="docutils literal notranslate"><span class="pre">SendMessage</span></code> sent. Plain text there is
+shown whole, with the harness’s paragraph on peer messages under it, every time (#259).</p>
 <p class="rubric">Module Attributes</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -229,7 +234,7 @@ courier) can route elsewhere when it is not <code class="docutils literal notran
 <td><p>Why <code class="docutils literal notranslate"><span class="pre">session</span></code>'s status keeps a message from it now, or <code class="docutils literal notranslate"><span class="pre">''</span></code> when it can take one.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.switchboard.envelope" title="crowsnest.switchboard.envelope"><code class="xref py py-obj docutils literal notranslate"><span class="pre">envelope</span></code></a>(text, *, sender[, reply, note])</p></td>
-<td><p>The text as the receiving session reads it: who sent it, a <code class="docutils literal notranslate"><span class="pre">note</span></code> on what the text is, the message (a body line shaped like the first line is marked as quoted), then how to answer when there is a way.</p></td>
+<td><p>The text as the receiving session reads it, in Claude Code's own wrapper (<code class="xref py py-data docutils literal notranslate"><span class="pre">TAG</span></code>, with the sender as <code class="docutils literal notranslate"><span class="pre">from-name</span></code>), so the Claude apps show it as one line, &quot;Received message from &lt;sender&gt; via crowsnest&quot;, that opens to the whole of it.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.switchboard.inbound_of" title="crowsnest.switchboard.inbound_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inbound_of</span></code></a>(session)</p></td>
 <td><p>The receiving home's user-level <code class="docutils literal notranslate"><span class="pre">crossSessionInbound</span></code> (<code class="docutils literal notranslate"><span class="pre">''</span></code> when unset or unreadable).</p></td>
@@ -237,10 +242,13 @@ courier) can route elsewhere when it is not <code class="docutils literal notran
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.switchboard.same_process" title="crowsnest.switchboard.same_process"><code class="xref py py-obj docutils literal notranslate"><span class="pre">same_process</span></code></a>(session)</p></td>
 <td><p>Is <code class="docutils literal notranslate"><span class="pre">session.pid</span></code> still the process that registered <code class="docutils literal notranslate"><span class="pre">session</span></code>?</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.switchboard.socket_post" title="crowsnest.switchboard.socket_post"><code class="xref py py-obj docutils literal notranslate"><span class="pre">socket_post</span></code></a>(session, text, *[, timeout, confirm])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.switchboard.sender_name" title="crowsnest.switchboard.sender_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sender_name</span></code></a>(sender)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sender</span></code> and <code class="xref py py-data docutils literal notranslate"><span class="pre">ROUTE</span></code> as a <code class="docutils literal notranslate"><span class="pre">from-name</span></code> that Claude Code keeps unchanged: no quote or angle bracket, none of the characters it drops, trimmed, at most <code class="xref py py-data docutils literal notranslate"><span class="pre">_NAME_MAX</span></code> long.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.switchboard.socket_post" title="crowsnest.switchboard.socket_post"><code class="xref py py-obj docutils literal notranslate"><span class="pre">socket_post</span></code></a>(session, text, *[, timeout, confirm])</p></td>
 <td><p>Post <code class="docutils literal notranslate"><span class="pre">text</span></code> as one user message to <code class="docutils literal notranslate"><span class="pre">session</span></code>'s inbox socket on this machine.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.switchboard.tell" title="crowsnest.switchboard.tell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tell</span></code></a>(session, text, *[, sender, reply, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.switchboard.tell" title="crowsnest.switchboard.tell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tell</span></code></a>(session, text, *[, sender, reply, ...])</p></td>
 <td><p>Post <code class="docutils literal notranslate"><span class="pre">text</span></code> to <code class="docutils literal notranslate"><span class="pre">session</span></code>; <code class="docutils literal notranslate"><span class="pre">{&quot;to&quot;,</span> <span class="pre">&quot;status&quot;,</span> <span class="pre">&quot;sender&quot;,</span> <span class="pre">&quot;at&quot;,</span> <span class="pre">&quot;inbound&quot;}</span></code>.</p></td>
 </tr>
 </tbody>
@@ -314,12 +322,21 @@ terminal that prints it.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.switchboard.envelope">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.switchboard.</span></span><span class="sig-name descname"><span class="pre">envelope</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sender</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reply</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/switchboard.html#envelope"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.switchboard.envelope" title="Link to this definition">#</a></dt>
-<dd><p>The text as the receiving session reads it: who sent it, a <code class="docutils literal notranslate"><span class="pre">note</span></code> on what the
-text is, the message (a body line shaped like the first line is marked as quoted),
-then how to answer when there is a way.</p>
+<dd><p>The text as the receiving session reads it, in Claude Code’s own wrapper
+(<code class="xref py py-data docutils literal notranslate"><span class="pre">TAG</span></code>, with the sender as <code class="docutils literal notranslate"><span class="pre">from-name</span></code>), so the Claude apps show it as one
+line, “Received message from &lt;sender&gt; via crowsnest”, that opens to the whole of it. Inside: who
+sent it and by which route, a <code class="docutils literal notranslate"><span class="pre">note</span></code> on what the text is, the message, then how to
+answer when there is a way. A body line shaped like the first line is marked as
+quoted, so a body cannot forge a second sender, and any line holding the wrapper’s
+tag is defused (<code class="xref py py-func docutils literal notranslate"><span class="pre">_defused()</span></code>).</p>
+<p>The receiving harness still adds its own paragraph on peer messages for the model;
+only what the person sees changes. No <code class="docutils literal notranslate"><span class="pre">from-mode</span></code> is claimed: a process that
+asserts no permission class is held or delivered exactly as before.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">envelope</span><span class="p">(</span><span class="s1">'Rebase on main.'</span><span class="p">,</span> <span class="n">sender</span><span class="o">=</span><span class="s1">'cn'</span><span class="p">))</span>
-</span><span data-line="2"><span class="go">From cn, through crowsnest's switchboard:</span>
-</span><span data-line="3"><span class="go">Rebase on main.</span>
+</span><span data-line="2"><span class="go">&lt;cross-session-message from-name="cn via crowsnest"&gt;</span>
+</span><span data-line="3"><span class="go">From cn, through crowsnest's switchboard:</span>
+</span><span data-line="4"><span class="go">Rebase on main.</span>
+</span><span data-line="5"><span class="go">&lt;/cross-session-message&gt;</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -353,6 +370,25 @@ to a stranger is the error this exists to prevent.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.switchboard.sender_name">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.switchboard.</span></span><span class="sig-name descname"><span class="pre">sender_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sender</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/switchboard.html#sender_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.switchboard.sender_name" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">sender</span></code> and <code class="xref py py-data docutils literal notranslate"><span class="pre">ROUTE</span></code> as a <code class="docutils literal notranslate"><span class="pre">from-name</span></code> that Claude Code keeps unchanged:
+no quote or angle bracket, none of the characters it drops, trimmed, at most
+<code class="xref py py-data docutils literal notranslate"><span class="pre">_NAME_MAX</span></code> long.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">sender_name</span><span class="p">(</span><span class="s1">' web-sources</span><span class="se">\u2028</span><span class="s1"> '</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">'web-sources via crowsnest'</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">sender_name</span><span class="p">(</span><span class="s1">'a "b" &lt;c&gt;'</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">'a b c via crowsnest'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -440,7 +476,7 @@ a failure would deliver the message again.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=9efdc3d6"></script>
+      <script src="../_static/documentation_options.js?v=3a8547cf"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

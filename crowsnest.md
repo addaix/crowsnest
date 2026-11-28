@@ -1,4 +1,4 @@
-> built 2026-11-28 14:03 UTC from a466bc3 (main) · crowsnest 0.0.132. Details: build_info.json
+> built 2026-11-28 18:23 UTC from 9a0042f (main) · crowsnest 0.0.133. Details: build_info.json
 
 # index.html.md
 
@@ -7756,6 +7756,11 @@ its person approves it, and a non-interactive one lets it expire. [`inbound_of()
 reads the receiving home’s user setting, so a caller with no person at hand (the
 courier) can route elsewhere when it is not `accept`.
 
+**How it shows** is [`envelope()`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.envelope)’s: the text goes inside Claude Code’s own
+`<cross-session-message from-name="...">` wrapper, so the Claude apps fold it into one
+line naming the sender, as they fold a message `SendMessage` sent. Plain text there is
+shown whole, with the harness’s paragraph on peer messages under it, every time (#259).
+
 ### Module Attributes
 
 | [`MAX_TEXT`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.MAX_TEXT)   | The longest text [`tell()`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.tell) sends, in characters.   |
@@ -7763,14 +7768,15 @@ courier) can route elsewhere when it is not `accept`.
 
 ### Functions
 
-| [`clean`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.clean)(text)                                        | `text` without control or format characters (Unicode Cc and Cf) other than line breaks and tabs: a terminal escape in a message or a log line must never reach a terminal that prints it.                |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`deliverable`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.deliverable)(session, \*[, busy_ok])                | Why `session`'s status keeps a message from it now, or `''` when it can take one.                                                                                                                        |
-| [`envelope`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.envelope)(text, \*, sender[, reply, note])          | The text as the receiving session reads it: who sent it, a `note` on what the text is, the message (a body line shaped like the first line is marked as quoted), then how to answer when there is a way. |
-| [`inbound_of`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.inbound_of)(session)                                | The receiving home's user-level `crossSessionInbound` (`''` when unset or unreadable).                                                                                                                   |
-| [`same_process`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.same_process)(session)                              | Is `session.pid` still the process that registered `session`?                                                                                                                                            |
-| [`socket_post`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.socket_post)(session, text, \*[, timeout, confirm]) | Post `text` as one user message to `session`'s inbox socket on this machine.                                                                                                                             |
-| [`tell`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.tell)(session, text, \*[, sender, reply, ...])      | Post `text` to `session`; `{"to", "status", "sender", "at", "inbound"}`.                                                                                                                                 |
+| [`clean`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.clean)(text)                                        | `text` without control or format characters (Unicode Cc and Cf) other than line breaks and tabs: a terminal escape in a message or a log line must never reach a terminal that prints it.                                                |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`deliverable`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.deliverable)(session, \*[, busy_ok])                | Why `session`'s status keeps a message from it now, or `''` when it can take one.                                                                                                                                                        |
+| [`envelope`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.envelope)(text, \*, sender[, reply, note])          | The text as the receiving session reads it, in Claude Code's own wrapper (`TAG`, with the sender as `from-name`), so the Claude apps show it as one line, "Received message from <sender> via crowsnest", that opens to the whole of it. |
+| [`inbound_of`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.inbound_of)(session)                                | The receiving home's user-level `crossSessionInbound` (`''` when unset or unreadable).                                                                                                                                                   |
+| [`same_process`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.same_process)(session)                              | Is `session.pid` still the process that registered `session`?                                                                                                                                                                            |
+| [`sender_name`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.sender_name)(sender)                                | `sender` and `ROUTE` as a `from-name` that Claude Code keeps unchanged: no quote or angle bracket, none of the characters it drops, trimmed, at most `_NAME_MAX` long.                                                                   |
+| [`socket_post`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.socket_post)(session, text, \*[, timeout, confirm]) | Post `text` as one user message to `session`'s inbox socket on this machine.                                                                                                                                                             |
+| [`tell`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.tell)(session, text, \*[, sender, reply, ...])      | Post `text` to `session`; `{"to", "status", "sender", "at", "inbound"}`.                                                                                                                                                                 |
 
 ### Exceptions
 
@@ -7825,14 +7831,24 @@ Why `session`’s status keeps a message from it now, or `''` when it can take o
 
 ### crowsnest.switchboard.envelope(text, , sender, reply='', note='')
 
-The text as the receiving session reads it: who sent it, a `note` on what the
-text is, the message (a body line shaped like the first line is marked as quoted),
-then how to answer when there is a way.
+The text as the receiving session reads it, in Claude Code’s own wrapper
+(`TAG`, with the sender as `from-name`), so the Claude apps show it as one
+line, “Received message from <sender> via crowsnest”, that opens to the whole of it. Inside: who
+sent it and by which route, a `note` on what the text is, the message, then how to
+answer when there is a way. A body line shaped like the first line is marked as
+quoted, so a body cannot forge a second sender, and any line holding the wrapper’s
+tag is defused (`_defused()`).
+
+The receiving harness still adds its own paragraph on peer messages for the model;
+only what the person sees changes. No `from-mode` is claimed: a process that
+asserts no permission class is held or delivered exactly as before.
 
 ```pycon
 >>> print(envelope('Rebase on main.', sender='cn'))
+<cross-session-message from-name="cn via crowsnest">
 From cn, through crowsnest's switchboard:
 Rebase on main.
+</cross-session-message>
 ```
 
 * **Return type:**
@@ -7858,6 +7874,22 @@ to a stranger is the error this exists to prevent.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.switchboard.sender_name(sender)
+
+`sender` and `ROUTE` as a `from-name` that Claude Code keeps unchanged:
+no quote or angle bracket, none of the characters it drops, trimmed, at most
+`_NAME_MAX` long.
+
+```pycon
+>>> sender_name(' web-sources\u2028 ')
+'web-sources via crowsnest'
+>>> sender_name('a "b" <c>')
+'a b c via crowsnest'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.switchboard.socket_post(session, text, \*, timeout=5.0, confirm=<function same_process>)
 
@@ -9437,7 +9469,7 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-11-28 14:03 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/a466bc3967c1ba3640ca3e4a9d3d9f45dd91fb33"><code>a466bc3</code></a> on branch <code>main</code>, for **crowsnest 0.0.132** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-28 18:23 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/9a0042fb3c18dfb57c463ed340c60a5495428454"><code>9a0042f</code></a> on branch <code>main</code>, for **crowsnest 0.0.133** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9446,7 +9478,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/a466bc3967c1ba3640ca3e4a9d3d9f45dd91fb33"><code>a466bc3967c1ba3640ca3e4a9d3d9f45dd91fb33</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/9a0042fb3c18dfb57c463ed340c60a5495428454"><code>9a0042fb3c18dfb57c463ed340c60a5495428454</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -9457,9 +9489,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46152496509">46152496509</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46175427114">46175427114</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a466bc3967c1ba3640ca3e4a9d3d9f45dd91fb33</code> (in the history of the built commit) |
+| Event commit | <code>9a0042fb3c18dfb57c463ed340c60a5495428454</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9484,13 +9516,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.132/">0.0.132</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.133/">0.0.133</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout a466bc3967c1ba3640ca3e4a9d3d9f45dd91fb33
+git checkout 9a0042fb3c18dfb57c463ed340c60a5495428454
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -39,6 +39,11 @@ its person approves it, and a non-interactive one lets it expire. [`inbound_of()
 reads the receiving home’s user setting, so a caller with no person at hand (the
 courier) can route elsewhere when it is not `accept`.
 
+**How it shows** is [`envelope()`](#crowsnest.switchboard.envelope)’s: the text goes inside Claude Code’s own
+`<cross-session-message from-name="...">` wrapper, so the Claude apps fold it into one
+line naming the sender, as they fold a message `SendMessage` sent. Plain text there is
+shown whole, with the harness’s paragraph on peer messages under it, every time (#259).
+
 ### Module Attributes
 
 | [`MAX_TEXT`](#crowsnest.switchboard.MAX_TEXT)   | The longest text [`tell()`](#crowsnest.switchboard.tell) sends, in characters.   |
@@ -46,14 +51,15 @@ courier) can route elsewhere when it is not `accept`.
 
 ### Functions
 
-| [`clean`](#crowsnest.switchboard.clean)(text)                                        | `text` without control or format characters (Unicode Cc and Cf) other than line breaks and tabs: a terminal escape in a message or a log line must never reach a terminal that prints it.                |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`deliverable`](#crowsnest.switchboard.deliverable)(session, \*[, busy_ok])                | Why `session`'s status keeps a message from it now, or `''` when it can take one.                                                                                                                        |
-| [`envelope`](#crowsnest.switchboard.envelope)(text, \*, sender[, reply, note])          | The text as the receiving session reads it: who sent it, a `note` on what the text is, the message (a body line shaped like the first line is marked as quoted), then how to answer when there is a way. |
-| [`inbound_of`](#crowsnest.switchboard.inbound_of)(session)                                | The receiving home's user-level `crossSessionInbound` (`''` when unset or unreadable).                                                                                                                   |
-| [`same_process`](#crowsnest.switchboard.same_process)(session)                              | Is `session.pid` still the process that registered `session`?                                                                                                                                            |
-| [`socket_post`](#crowsnest.switchboard.socket_post)(session, text, \*[, timeout, confirm]) | Post `text` as one user message to `session`'s inbox socket on this machine.                                                                                                                             |
-| [`tell`](#crowsnest.switchboard.tell)(session, text, \*[, sender, reply, ...])      | Post `text` to `session`; `{"to", "status", "sender", "at", "inbound"}`.                                                                                                                                 |
+| [`clean`](#crowsnest.switchboard.clean)(text)                                        | `text` without control or format characters (Unicode Cc and Cf) other than line breaks and tabs: a terminal escape in a message or a log line must never reach a terminal that prints it.                                                |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`deliverable`](#crowsnest.switchboard.deliverable)(session, \*[, busy_ok])                | Why `session`'s status keeps a message from it now, or `''` when it can take one.                                                                                                                                                        |
+| [`envelope`](#crowsnest.switchboard.envelope)(text, \*, sender[, reply, note])          | The text as the receiving session reads it, in Claude Code's own wrapper (`TAG`, with the sender as `from-name`), so the Claude apps show it as one line, "Received message from <sender> via crowsnest", that opens to the whole of it. |
+| [`inbound_of`](#crowsnest.switchboard.inbound_of)(session)                                | The receiving home's user-level `crossSessionInbound` (`''` when unset or unreadable).                                                                                                                                                   |
+| [`same_process`](#crowsnest.switchboard.same_process)(session)                              | Is `session.pid` still the process that registered `session`?                                                                                                                                                                            |
+| [`sender_name`](#crowsnest.switchboard.sender_name)(sender)                                | `sender` and `ROUTE` as a `from-name` that Claude Code keeps unchanged: no quote or angle bracket, none of the characters it drops, trimmed, at most `_NAME_MAX` long.                                                                   |
+| [`socket_post`](#crowsnest.switchboard.socket_post)(session, text, \*[, timeout, confirm]) | Post `text` as one user message to `session`'s inbox socket on this machine.                                                                                                                                                             |
+| [`tell`](#crowsnest.switchboard.tell)(session, text, \*[, sender, reply, ...])      | Post `text` to `session`; `{"to", "status", "sender", "at", "inbound"}`.                                                                                                                                                                 |
 
 ### Exceptions
 
@@ -108,14 +114,24 @@ Why `session`’s status keeps a message from it now, or `''` when it can take o
 
 ### crowsnest.switchboard.envelope(text, , sender, reply='', note='')
 
-The text as the receiving session reads it: who sent it, a `note` on what the
-text is, the message (a body line shaped like the first line is marked as quoted),
-then how to answer when there is a way.
+The text as the receiving session reads it, in Claude Code’s own wrapper
+(`TAG`, with the sender as `from-name`), so the Claude apps show it as one
+line, “Received message from <sender> via crowsnest”, that opens to the whole of it. Inside: who
+sent it and by which route, a `note` on what the text is, the message, then how to
+answer when there is a way. A body line shaped like the first line is marked as
+quoted, so a body cannot forge a second sender, and any line holding the wrapper’s
+tag is defused (`_defused()`).
+
+The receiving harness still adds its own paragraph on peer messages for the model;
+only what the person sees changes. No `from-mode` is claimed: a process that
+asserts no permission class is held or delivered exactly as before.
 
 ```pycon
 >>> print(envelope('Rebase on main.', sender='cn'))
+<cross-session-message from-name="cn via crowsnest">
 From cn, through crowsnest's switchboard:
 Rebase on main.
+</cross-session-message>
 ```
 
 * **Return type:**
@@ -141,6 +157,22 @@ to a stranger is the error this exists to prevent.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.switchboard.sender_name(sender)
+
+`sender` and `ROUTE` as a `from-name` that Claude Code keeps unchanged:
+no quote or angle bracket, none of the characters it drops, trimmed, at most
+`_NAME_MAX` long.
+
+```pycon
+>>> sender_name(' web-sources\u2028 ')
+'web-sources via crowsnest'
+>>> sender_name('a "b" <c>')
+'a b c via crowsnest'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.switchboard.socket_post(session, text, \*, timeout=5.0, confirm=<function same_process>)
 
