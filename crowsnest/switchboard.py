@@ -36,6 +36,11 @@ permission prompts holds a message from a process that asserts no permission cla
 its person approves it, and a non-interactive one lets it expire. :func:`inbound_of`
 reads the receiving home's user setting, so a caller with no person at hand (the
 courier) can route elsewhere when it is not ``accept``.
+
+**How it shows** is :func:`envelope`'s: the text goes inside Claude Code's own
+``<cross-session-message from-name="...">`` wrapper, so the Claude apps fold it into one
+line naming the sender, as they fold a message ``SendMessage`` sent. Plain text there is
+shown whole, with the harness's paragraph on peer messages under it, every time (#259).
 """
 
 from __future__ import annotations
@@ -63,6 +68,7 @@ __all__ = [
     "envelope",
     "inbound_of",
     "same_process",
+    "sender_name",
     "socket_post",
     "tell",
 ]
@@ -245,6 +251,18 @@ def inbound_of(session: LiveSession) -> str:
 HEAD = "through crowsnest's switchboard:"
 _FORGED = "(quoted) "
 
+#: The wrapper Claude Code itself puts around a message one session sends another. A
+#: message in exactly this shape is read into a sender name and a body, and the Claude
+#: apps then fold it into one line, "Received message from <name>"; one in any other
+#: shape is shown whole, with the harness's paragraph under it (#259).
+TAG = "cross-session-message"
+
+#: Claude Code drops these from a sender name (format, control, surrogate, line and
+#: paragraph separators) and cuts it past this many characters; a name it would change
+#: no longer matches the wrapper, and the message is shown whole again.
+_NAME_DROPS = ("Cf", "Cc", "Cs", "Zl", "Zp")
+_NAME_MAX = 64
+
 
 def clean(text: str) -> str:
     """``text`` without control or format characters (Unicode Cc and Cf) other than line
@@ -259,21 +277,49 @@ def clean(text: str) -> str:
     )
 
 
+def sender_name(sender: str) -> str:
+    """``sender`` as a ``from-name`` that Claude Code keeps unchanged: no quote or angle
+    bracket, none of the characters it drops, trimmed, at most :data:`_NAME_MAX` long.
+
+    >>> sender_name(' web-sources\\u2028 ')
+    'web-sources'
+    >>> sender_name('a "b" <c>')
+    'a b c'
+    """
+    kept = "".join(
+        c
+        for c in sender
+        if c not in '"<>\r\n' and unicodedata.category(c) not in _NAME_DROPS
+    ).strip()
+    return kept[:_NAME_MAX].strip() or ANONYMOUS
+
+
 def envelope(text: str, *, sender: str, reply: str = "", note: str = "") -> str:
-    """The text as the receiving session reads it: who sent it, a ``note`` on what the
-    text is, the message (a body line shaped like the first line is marked as quoted),
-    then how to answer when there is a way.
+    """The text as the receiving session reads it, in Claude Code's own wrapper
+    (:data:`TAG`, with the sender as ``from-name``), so the Claude apps show it as one
+    line, "Received message from <sender>", that opens to the whole of it. Inside: who
+    sent it and by which route, a ``note`` on what the text is, the message, then how to
+    answer when there is a way. A body line shaped like the first line, or holding the
+    wrapper's tag, is marked as quoted, so a body can neither forge a second sender nor
+    seem to close the wrapper early.
+
+    The receiving harness still adds its own paragraph on peer messages for the model;
+    only what the person sees changes. No ``from-mode`` is claimed: a process that
+    asserts no permission class is held or delivered exactly as before.
 
     >>> print(envelope('Rebase on main.', sender='cn'))
+    <cross-session-message from-name="cn">
     From cn, through crowsnest's switchboard:
     Rebase on main.
+    </cross-session-message>
     """
     body = "\n".join(
-        f"{_FORGED}{line}" if HEAD in line else line
+        f"{_FORGED}{line}" if HEAD in line or TAG in line else line
         for line in clean(text.strip()).splitlines()
     )
     parts = [f"From {clean(sender)}, {HEAD}", *([note] if note else []), body]
-    return "\n".join([*parts, *([reply] if reply else [])])
+    inner = "\n".join([*parts, *([reply] if reply else [])])
+    return f'<{TAG} from-name="{sender_name(sender)}">\n{inner}\n</{TAG}>'
 
 
 def _caller(home: str | Path | None = None) -> str:
