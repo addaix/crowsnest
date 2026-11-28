@@ -375,6 +375,7 @@ def test_an_idle_session_is_delivered_its_intent_and_the_watcher_is_not_woken(
     assert got["answer"] == "delivered to fixer at 12:00 UTC; no answer yet"
     assert "rebase first" in sent[0][1] and "crowsnest intent answer n1" in sent[0][1]
     assert sent[1][1].startswith(
+        '<cross-session-message from-name="the crowsnest console via crowsnest">\n'
         "From the crowsnest console, through crowsnest's switchboard:\n"
         f"{courier.CONSOLE_NOTE}\n"
         "A question from the crowsnest console: green?"
@@ -824,7 +825,7 @@ def test_only_the_pages_own_intents_are_delivered_by_default(remote, tmp_path):
     moved = run(remote, tmp_path, deliver_intents=True, find=find, deliver=deliver)
     assert moved["delivered"] == 1 and moved["handed"] == 3
     assert len(sent) == 1 and "crowsnest intent answer page" in sent[0][1]
-    assert sent[0][1].startswith("From the crowsnest console, through")
+    assert sent[0][1].splitlines()[1].startswith("From the crowsnest console, through")
     for doc_id in ("connector", "nameless", "odd"):
         got = read(remote, "intents", doc_id)
         assert got["delivery"] == "watcher" and "watching session first" in got["answer"]
@@ -860,7 +861,7 @@ def test_a_listed_connector_is_delivered_with_its_own_sender_and_warning(
     )
     assert moved["delivered"] == 2
     head = "From the claude-ai connector, through the crowsnest console, through"
-    assert all(text.startswith(head) for _, text in sent)
+    assert all(text.splitlines()[1].startswith(head) for _, text in sent)
     assert all(courier.CONNECTOR_NOTE in text for _, text in sent)
     assert all(courier.CONSOLE_NOTE not in text for _, text in sent)
     assert any("status request from the claude-ai connector" in t for _, t in sent)
