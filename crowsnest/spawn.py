@@ -42,7 +42,6 @@ is the order. Bypass is never implied by anything else.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
 import os
 import shlex
 import shutil
@@ -52,6 +51,7 @@ import time
 import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
 
@@ -472,7 +472,7 @@ def pick_permission_mode(
 _START_SLACK = timedelta(minutes=10)
 
 
-def _when(stamp) -> "datetime | None":
+def _when(stamp) -> datetime | None:
     """An ISO timestamp (``Z`` or an offset) as an aware datetime; ``None`` if unreadable."""
     try:
         t = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
