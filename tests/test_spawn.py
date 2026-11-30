@@ -1409,3 +1409,65 @@ def test_child_env_keeps_the_oauth_token_of_an_unattended_job():
 def test_child_env_drops_the_oauth_token_for_another_account_home(tmp_path):
     given = {"CLAUDE_CODE_OAUTH_TOKEN": "tok", "PATH": "/usr/bin"}
     assert "CLAUDE_CODE_OAUTH_TOKEN" not in child_env(given, home=tmp_path / "other")
+
+
+def _transcript(home, sid, *models_efforts):
+    import json
+
+    d = home / "projects" / "-some-repo"
+    d.mkdir(parents=True)
+    rows = [
+        {"type": "api-request", "params": {"model": m, "output_config": {"effort": e}}}
+        for m, e in models_efforts
+    ]
+    (d / f"{sid}.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+
+
+def test_original_settings_reads_the_newest_request(tmp_path):
+    from crowsnest.spawn import original_settings
+
+    _transcript(tmp_path, "s1", ("claude-opus-5-5", "high"), ("claude-fable-5-2", "xhigh"))
+    assert original_settings("s1", cwd="/some/repo", home=tmp_path) == (
+        "claude-fable-5-2",
+        "xhigh",
+    )
+    assert original_settings("nope", cwd="/some/repo", home=tmp_path) == ("", "")
+
+
+def test_a_resumed_session_keeps_its_model_and_effort_not_the_default(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        spawn_module,
+        "live_sessions",
+        lambda **kw: registry.live_sessions(is_alive=lambda pid: True, **kw),
+    )
+    _transcript(tmp_path, "s1", ("claude-opus-5-5", "high"))
+    seen = []
+
+    def fake_spawner(argv, *, cwd, name, home):
+        seen.append(argv)
+        write_registry(
+            home, registry_record(4243, "s1", name=name, status="busy")
+        )
+
+    spawn("demo", cwd="/some/repo", resume="s1", spawner=fake_spawner, home=tmp_path, wait=5.0)
+    argv = seen[0]
+    assert argv[argv.index("--model") + 1] == "claude-opus-5-5"
+    assert argv[argv.index("--effort") + 1] == "high"
+
+
+def test_a_resumed_session_with_no_record_passes_neither(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        spawn_module,
+        "live_sessions",
+        lambda **kw: registry.live_sessions(is_alive=lambda pid: True, **kw),
+    )
+    seen = []
+
+    def fake_spawner(argv, *, cwd, name, home):
+        seen.append(argv)
+        write_registry(home, registry_record(4244, "s9", name=name, status="busy"))
+
+    spawn("demo", cwd="/some/repo", resume="s9", spawner=fake_spawner, home=tmp_path, wait=5.0)
+    assert "--model" not in seen[0] and "--effort" not in seen[0]

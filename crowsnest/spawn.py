@@ -466,6 +466,48 @@ def pick_permission_mode(
     return picked
 
 
+def original_settings(
+    session_id: str,
+    *,
+    cwd: str = "",
+    home: str | Path | None = None,
+    tail_bytes: int = 4 << 20,
+) -> tuple[str, str]:
+    """The ``(model, effort)`` session ``session_id`` last ran on, ``''`` for each unknown.
+
+    Read from the newest ``api-request`` record in the tail of its transcript
+    (``params.model``, ``params.output_config.effort``), so a ``/model`` or ``/effort``
+    during the session counts and the reviver's own defaults never do.
+
+    >>> original_settings('no-such-id', home='/no/such/home')
+    ('', '')
+    """
+    from crowsnest.registry import transcript_path
+
+    path = transcript_path(cwd, session_id, home=home)
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - tail_bytes))
+            lines = f.read().splitlines()
+    except OSError:
+        return "", ""
+    for line in reversed(lines):
+        if b'"api-request"' not in line[:40]:
+            continue
+        try:
+            params = json.loads(line).get("params") or {}
+        except ValueError:
+            continue
+        model = params.get("model")
+        effort = (params.get("output_config") or {}).get("effort")
+        return (
+            model if isinstance(model, str) else "",
+            effort if isinstance(effort, str) else "",
+        )
+    return "", ""
+
+
 def claude_argv(
     name: str,
     *,
@@ -1214,6 +1256,11 @@ def spawn(
                     f"once by hand (`cd {folder} && claude`, accept the dialog), or "
                     "pass --trust to record it as trusted."
                 )
+    if resume:
+        # A resumed session keeps what it ran on; unknown means omit, never ours.
+        was_model, was_effort = original_settings(resume, cwd=str(cwd), home=home)
+        model = was_model if model is None else model
+        effort = effort or was_effort
     argv = claude_argv(
         name,
         prompt=prompt,
