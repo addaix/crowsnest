@@ -1365,7 +1365,7 @@ def courier(
             "the courier needs the console store's root: --remote HOST:PATH or a "
             "[courier] table in the config file with `remote`"
         )
-    if lookouts is None and settings.watcher:
+    if lookouts is None and (settings.watcher or settings.approve_sources):
         lookouts = partial(
             _courier.lookout_sessions, home=home, all_homes=all_homes, config=config
         )

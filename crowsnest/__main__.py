@@ -1219,11 +1219,17 @@ def intent_withdraw(intent: str, *, store: str | None = None, source: str | None
     Writes a withdraw document the next `crowsnest courier` tick applies: the intent is
     then `failed` with "withdrawn by its sender", and nothing is sent. Only the source
     that queued it (`--source`, as given to `intent put`) or the page may withdraw it; a
-    message already delivered cannot be. Prints the withdraw document's id, which
-    `intent status` reads like any other.
+    message already delivered cannot be. `intent status ID` then says what became of
+    it. With no `--source` it is the page's own twin.
     """
     got = tools.intent_withdraw(intent, store=store, source=source)
-    return f"{got['id']}: withdrawing {intent} at the courier's next tick"
+    if got["reused"] and got["doc"].get("status") not in (None, "queued"):
+        said = got["doc"].get("answer") or got["doc"].get("status")
+        return f"already asked to withdraw {intent}: {said}"
+    return (
+        f"withdrawal of {intent} queued for the courier's next tick (about a minute); "
+        f"`intent status {intent}` then says 'withdrawn by its sender'"
+    )
 
 
 def watch(

@@ -598,7 +598,10 @@ def test_an_approved_message_to_lookout_goes_to_the_first_live_watcher(remote, t
         **HELD,
     )
     assert [sock for sock, _ in delivered] == ["/tmp/cc-socks/cn-mac.sock"]
-    assert "reply ok" in delivered[0][1] and courier.CONSOLE_NOTE in delivered[0][1]
+    text = delivered[0][1]
+    # its origin stays visible, with the owner's yes: not passed off as typed on the page
+    assert "reply ok" in text and courier.APPROVED_NOTE in text
+    assert courier.CONSOLE_NOTE not in text and "claude-ai connector" in text
     got = read(remote, "intents", "v1")
     assert got["delivery"] == "delivered"
     assert "delivered to cn-mac (the lookout)" in got["answer"]
@@ -726,6 +729,63 @@ def test_a_delivered_message_cannot_be_withdrawn(remote, tmp_path):
 
 def test_a_withdraw_never_approves(remote, tmp_path):
     _hold(remote, tmp_path)
+    intents.withdraw("v1", store=remote, source="claude-ai")
+    run(remote, tmp_path, **HELD)
+    # forge the settled intent back into an approved hold: the courier never approved it
+    v1 = read(remote, "intents", "v1")
+    v1.update(
+        status="handed",
+        delivery="approval",
+        approval={**v1["approval"], "state": "approved"},
+    )
+    put(remote, "intents", "v1", v1)
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, **HELD)
+    assert delivered == []
+
+
+def test_an_ambiguous_lookout_name_is_not_taken_for_the_alias(remote, tmp_path):
+    _hold_for(remote, tmp_path, "bosun")
+    sessions = {"cn-mac": _session("cn-mac", socket_path="/m.sock")}
+
+    def find(name):
+        if name == "bosun":
+            raise KeyError("'bosun' is ambiguous: two sessions match")
+        return sessions[name]
+
+    delivered = []
+    run(
+        remote,
+        tmp_path,
+        find=find,
+        deliver=lambda session, text: delivered.append(session.socket),
+        watcher=("cn-mac",),
+        **HELD,
+    )
+    assert delivered == [] and read(remote, "intents", "v1")["delivery"] == "undelivered"
+
+
+def test_the_owners_cli_can_withdraw_a_connectors_message(remote, tmp_path):
+    _hold(remote, tmp_path)
+    got = intents.withdraw("v1", store=remote)  # no source: the page's own twin
+    assert got["doc"]["source"] == "console"
+    run(remote, tmp_path, **HELD)
+    assert read(remote, "intents", "v1")["approval"]["state"] == "withdrawn"
+    again = intents.withdraw("v1", store=remote)
+    assert again["reused"] and again["doc"]["status"] == "done"
+
+
+def test_a_withdraw_with_no_source_is_refused_by_the_courier(remote, tmp_path):
+    _tell(remote, "v0")  # an intent with no source either
+    put(remote, "intents", "w1", {"kind": "withdraw", "of": "v0", "status": "queued"})
+    run(remote, tmp_path, **HELD)
+    assert read(remote, "intents", "w1")["status"] == "failed"
+    assert read(remote, "intents", "v0").get("delivery") != "withdrawn"
+
+
+def test_an_approve_tapped_before_a_withdraw_in_one_tick_wins(remote, tmp_path):
+    _hold(remote, tmp_path)
+    _tap(remote, "tap1", "v1", at="2026-02-01T12:00:01Z")
     put(
         remote,
         "intents",
@@ -734,14 +794,39 @@ def test_a_withdraw_never_approves(remote, tmp_path):
             "kind": "withdraw",
             "of": "v1",
             "status": "queued",
-            "source": "console",
-            "session": "fixer",
-            "text": "ship it",
+            "source": "claude-ai",
+            "at": "2026-02-01T12:00:02Z",
         },
     )
     find, delivered, deliver = _board({"fixer": _session("fixer")})
     run(remote, tmp_path, find=find, deliver=deliver, **HELD)
-    assert delivered == []
+    assert len(delivered) == 1 and read(remote, "intents", "w1")["status"] == "failed"
+
+
+def test_withdrawals_use_up_no_send_quota(remote):
+    from datetime import datetime, timezone
+
+    at = datetime(2026, 2, 1, 12, tzinfo=timezone.utc)
+    first = intents.put("tell", "fixer", "a", store=remote, source="claude-ai", now=at)
+    intents.withdraw(first["id"], store=remote, source="claude-ai", now=at)
+    intents.put(
+        "tell", "fixer", "b", store=remote, source="claude-ai", max_per_hour=2, now=at
+    )  # one message and one withdrawal so far: a second message is still allowed
+
+
+def test_tools_courier_finds_the_lookout_when_only_approval_is_on(
+    remote, tmp_path, monkeypatch
+):
+    from crowsnest import tools
+
+    config = tmp_path / "c.toml"
+    config.write_text(
+        f"[courier]\nremote = '{remote}'\napprove_sources = ['claude-ai']\n"
+    )
+    seen = {}
+    monkeypatch.setattr(courier, "tick", lambda *a, **kw: seen.update(kw) or {})
+    tools.courier(config=config, mirror=tmp_path / "mirror", copy=courier.dir_copy)
+    assert seen["lookouts"] is not None and seen["approve_url"] == ""
 
 
 def test_put_refuses_the_courier_only_kinds(remote):
