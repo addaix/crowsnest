@@ -70,8 +70,9 @@ def test_a_session_with_nothing_unread_has_no_page_and_loses_it_when_read(tmp_pa
     path = next((home / "projects").glob("*/away.jsonl"))
     with path.open("a") as f:
         f.write(
-            '{"type":"user","sessionId":"away","cwd":"/w/demo","timestamp":"%s",'
-            '"uuid":"p2","message":{"role":"user","content":"thanks"}}\n' % ago(5)
+            '{"type":"user","sessionId":"away","cwd":"/w/demo","timestamp":"'
+            + ago(5)
+            + '","uuid":"p2","message":{"role":"user","content":"thanks"}}\n'
         )
     again = run(tmp_path, monkeypatch, cfg)
     assert again["pages"]["written"] == 0 and again["pages"]["removed"] == 1
