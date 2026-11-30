@@ -515,3 +515,28 @@ def test_the_cli_lists_held_intents_newest_first(remote, tmp_path, capsys):
 
     (row,) = json.loads(intent_held(store=str(remote), json=True))
     assert row["id"] == "v1"
+
+
+def test_a_keychain_reference_resolves_to_the_topic_url_at_push_time(
+    remote, tmp_path, monkeypatch
+):
+    from crowsnest import guard, tools
+
+    config = tmp_path / "c.toml"
+    config.write_text(
+        f"[courier]\nremote = '{remote}'\napprove_sources = ['claude-ai']\n"
+        "approve_notify = 'keychain:some-service'\n"
+    )
+    seen = []
+    monkeypatch.setattr(guard, "_keychain_secret", lambda service: f"topic-of-{service}")
+    monkeypatch.setattr(
+        guard, "notify", lambda url, title, body, **kw: seen.append(url) or True
+    )
+    _tell(remote, "v1", source="claude-ai")
+    tools.courier(
+        config=config,
+        mirror=tmp_path / "mirror",
+        copy=courier.dir_copy,
+        events_path=tmp_path / "events.jsonl",
+    )
+    assert seen == ["https://ntfy.sh/topic-of-some-service"]

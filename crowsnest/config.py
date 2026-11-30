@@ -843,7 +843,8 @@ class CourierSettings:
     #: The page that shows the held message, which the push opens (a link to it: the
     #: console page's own address). Without one the push still goes, with no link.
     approve_url: str = ""
-    #: The ntfy-style URL the push goes to; empty means ``[guard] notify``.
+    #: The ntfy-style URL the push goes to, or ``keychain:SERVICE`` for a topic kept in
+    #: the macOS Keychain; empty means ``[guard] notify``.
     approve_notify: str = ""
 
 
@@ -916,7 +917,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         approve_sources = ["claude-ai"]   # held for a tap on the page (#137)
         approve_hours = 12       # ... expiring undelivered after this long
         approve_url = "https://example.com/crowsnest/"   # what the push opens
-        approve_notify = ""      # ntfy URL; empty: the [guard] notify one
+        approve_notify = ""      # ntfy URL or keychain:SERVICE; empty: the [guard] notify one
 
     Delivery and recording are off by default, so a table that says only ``remote``
     behaves as it did before they existed. ``deliver_sources`` names sources as

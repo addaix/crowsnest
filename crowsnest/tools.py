@@ -1217,7 +1217,7 @@ def courier(
         from crowsnest import guard as _guard
         from crowsnest.config import guard_settings
 
-        target = settings.approve_notify or guard_settings(path=config).notify
+        named = settings.approve_notify or guard_settings(path=config).notify
         link = (
             f"{settings.approve_url.rstrip('/')}/#approvals"
             if settings.approve_url
@@ -1225,7 +1225,7 @@ def courier(
         )
 
         def announce(title: str, body: str) -> bool:
-            return _guard.notify(target, title, body, click=link)
+            return _guard.notify(_guard.notify_url(named), title, body, click=link)
 
     done = _courier.tick(
         remote,
