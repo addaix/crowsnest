@@ -708,6 +708,8 @@ def report(
     questions: bool = False,
     question_cache=None,
     questions_page: bool = False,
+    pages: bool = False,
+    pages_root: str | Path | None = None,
 ) -> dict:
     """The roster as one self-contained HTML page: :func:`crowsnest.report.render_report`
     over what :func:`roster` returns. ``fragment`` drops the document wrapper for a host
@@ -905,6 +907,28 @@ def report(
         if questions
         else None
     )
+    # The sessions that get a read-only page, and each card's link into one (#235):
+    # decided before the page is drawn, from what the person's record says of each row,
+    # and a link only for a page that was made. A copy meant to be shared (`plain`)
+    # carries no link to a session.
+    session_pages = None
+    if asked is not None and pages and not plain:
+        from crowsnest import question_pages as _question_pages
+        from crowsnest.config import questions_settings
+
+        marks = question_marks(
+            asked, made_at=made_at, store=store, plain=plain, row_context=ctx
+        )
+        session_pages = _question_pages.wanted(
+            asked,
+            marks,
+            locate=_transcript_locator(home=home, all_homes=all_homes, config=config),
+        )
+        made_pages = _question_pages.write(session_pages, root=pages_root)
+        asked = _question_pages.link(
+            asked, made_pages["written"], href=questions_settings(path=config).pages_href
+        )
+        session_pages = {**made_pages, "wanted": len(session_pages)}
     html = render_report(
         data,
         made_at=made_at,
@@ -954,6 +978,9 @@ def report(
     return {
         "html": html,
         "questions_html": questions_html,
+        # What the session pages' folder holds after this run (`question_pages.write`'s
+        # result), or `None` when pages are off (#235).
+        "pages": session_pages,
         "made_at": made_at,
         "fragment": fragment,
         "interactive": interactive,
@@ -1001,6 +1028,7 @@ def publish(
     owed: bool | None = None,
     blocked: bool | None = None,
     questions: bool | None = None,
+    pages_root: str | Path | None = None,
 ) -> dict:
     """Render the report as a whole page and deliver it where its owner reads it.
 
@@ -1057,8 +1085,9 @@ def publish(
         blocked = settings.blocked
     if questions is None:
         questions = settings.questions
-    # A destination for the register's own page asks for the register.
-    questions = bool(questions or asked_to)
+    # A destination for the register's own page, or session pages, ask for the register.
+    session_settings = questions_settings(path=config)
+    questions = bool(questions or asked_to or session_settings.pages)
     if publisher is None:
         if not to and not command:
             to, command = settings.to, list(settings.command)
@@ -1087,6 +1116,8 @@ def publish(
         blocked=blocked,
         questions=questions,
         questions_page=bool(asked_to),
+        pages=session_settings.pages,
+        pages_root=pages_root,
     )
     page = (
         Path(page_path).expanduser()
@@ -1095,6 +1126,14 @@ def publish(
     )
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text(made["html"], encoding="utf-8")
+    # The pages the report links to are in place before the report is: a link never
+    # leads nowhere because the report arrived first. With pages off, whatever an earlier
+    # run left at the destination is taken away (only files named `session-*.html`).
+    sent_pages = None
+    if made.get("pages") is not None:
+        sent_pages = _send_session_pages(session_settings.pages_to, root=pages_root)
+    elif session_settings.pages_to and not session_settings.pages and not plain:
+        sent_pages = _send_session_pages(session_settings.pages_to, root=pages_root, empty=True)
     where = publisher(page, to or "")
     result = {
         "to": where,
@@ -1120,6 +1159,8 @@ def publish(
             "bytes": beside.stat().st_size,
             "counts": drawn["counts"],
         }
+    if sent_pages is not None:
+        result["pages"] = sent_pages
     if asked_to and made.get("questions_html"):
         # The register on its own page: small enough to open on a phone first (#233).
         alone = page.with_name(QUESTIONS_PAGE_NAME)
@@ -1228,6 +1269,27 @@ def _questions_destination(to: str, report_to: str, relations_to: str) -> str:
     'box:/srv/q/questions.html'
     """
     return _beside_destination(to, [report_to, relations_to], QUESTIONS_PAGE_NAME)
+
+
+def _send_session_pages(to: str, *, root=None, empty: bool = False) -> dict:
+    """Make the destination hold exactly the pages in the staging folder
+    (:mod:`crowsnest.question_pages`), or none (``empty``: pages are off, take away what an
+    earlier run left). A failure is a result, never an exception: the report is still
+    delivered, and a page that failed to send is a link that is not there yet."""
+    from crowsnest import publish as _publish
+    from crowsnest import question_pages as _question_pages
+
+    try:
+        folder = _question_pages.dflt_root() if root is None else Path(root)
+        if empty:
+            if not folder.is_dir():
+                return {"to": to, "written": 0, "removed": 0}
+            _question_pages.write({}, root=folder)
+        sent = _publish.sync_dir(folder, to, pattern=_question_pages.PATTERN)
+    except Exception as exc:  # noqa: BLE001 -- see above
+        return {"error": f"{type(exc).__name__}: {exc}"}
+    held = len(list(folder.glob(_question_pages.PATTERN)))
+    return {"to": sent, "written": held}
 
 
 def push_ledgers(
@@ -1502,6 +1564,26 @@ def intent_held(
     from crowsnest import intents
 
     return intents.held(store=_console_root(store, config))
+
+
+def _transcript_locator(*, home=None, all_homes: bool = False, config=None):
+    """``row -> Path | None``: where the transcript of a question's session is, in the
+    home the row was read from."""
+    from crowsnest.registry import transcript_path
+
+    paths = (
+        {h.name: h.path for h in homes(path=config)}
+        if all_homes
+        else {"": claude_home(home)}
+    )
+
+    def locate(row):
+        base = paths.get(row.get("home") or "")
+        if base is None or not row.get("session_id"):
+            return None
+        return transcript_path(row.get("cwd") or "/", str(row["session_id"]), home=base)
+
+    return locate
 
 
 def questions_rows(

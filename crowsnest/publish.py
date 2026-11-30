@@ -171,6 +171,71 @@ def to_rsync(page: Path, to: str) -> str:
     return to
 
 
+def _check_directory(to: str) -> str:
+    """``to`` as a directory destination, or a ``ValueError``: not empty, not a bare home
+    or root, and never one that starts with ``-`` (rsync would read it as an option)."""
+    text = str(to or "").strip()
+    path = text.split(":", 1)[1] if is_remote(text) and ":" in text else text
+    if not text or text.startswith("-") or path.strip() in ("", "/", "~", "~/", ".", "./"):
+        raise ValueError(
+            f"{to!r} is not a directory to keep pages in: name a folder of its own"
+        )
+    return text
+
+
+def rsync_dir_argv(
+    folder: Path,
+    to: str,
+    *,
+    pattern: str = "*.html",
+    timeout: int = DFLT_TIMEOUT,
+    connect_timeout: int = DFLT_CONNECT_TIMEOUT,
+) -> list[str]:
+    """The rsync command :func:`sync_dir` runs for a remote directory.
+
+    ``--delete`` with ``--include`` of one name pattern and ``--exclude`` of everything
+    else: rsync deletes only what the filter includes, so a destination that holds anything
+    that does not match (the report beside it, a mistyped path) keeps it.
+    """
+    to = _check_directory(to)
+    ssh = ssh_command(connect_timeout=connect_timeout)
+    return [
+        "rsync", "-aq", "--delete", f"--timeout={timeout}", f"--include={pattern}",
+        "--exclude=*", "-e", ssh, "--", str(folder).rstrip("/") + "/", to.rstrip("/") + "/",
+    ]  # fmt: skip
+
+
+def sync_dir(folder: str | Path, to: str, *, pattern: str = "*.html") -> str:
+    """Make the directory ``to`` hold exactly the files of ``folder`` that match ``pattern``.
+
+    Whole files are replaced, and a file of that pattern that ``folder`` no longer has is
+    removed; nothing of any other name is touched. ``to`` is a remote ``[user@]host:dir``
+    (rsync over ssh) or a local directory; files arrive readable by their owner only.
+    """
+    folder = Path(folder)
+    to = _check_directory(to)
+    if is_remote(to):
+        if not shutil.which("rsync"):
+            raise ValueError(
+                f"publishing to {to!r} needs rsync, which is not on PATH. Install it."
+            )
+        _run(rsync_dir_argv(folder, to, pattern=pattern), what=f"rsync to {to}")
+        return to
+    dest = Path(to).expanduser()
+    dest.mkdir(mode=0o700, parents=True, exist_ok=True)
+    mine = {f.name for f in folder.glob(pattern)}
+    for name in mine:
+        tmp = dest / f".{name}.tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as out:
+            out.write((folder / name).read_bytes())
+        tmp.replace(dest / name)
+    for stale in dest.glob(pattern):
+        if stale.name not in mine:
+            stale.unlink()
+    return str(dest)
+
+
 def command_publisher(argv: Sequence[str]) -> Publisher:
     """A publisher running ``argv``, with :data:`PAGE_PLACEHOLDER` replaced by the page.
 

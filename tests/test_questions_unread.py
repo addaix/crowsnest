@@ -178,8 +178,8 @@ def test_the_questions_table_knows_its_keys(tmp_path):
     cfg.write_text("[questions]\nkeep_days = 7\nto = 'box:/srv/q/'\n")
     assert questions_settings(path=cfg).to == "box:/srv/q/"
     assert question_keep_days(path=cfg) == 7
-    cfg.write_text("[questions]\npages = true\n")
-    with pytest.raises(ValueError, match="has no pages"):
+    cfg.write_text("[questions]\nbogus = true\n")
+    with pytest.raises(ValueError, match="has no bogus"):
         questions_settings(path=cfg)
 
 

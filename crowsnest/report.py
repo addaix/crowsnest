@@ -3789,6 +3789,24 @@ def _question_controls(safe: _Sanitizer, row: Mapping[str, Any]) -> str:
     )
 
 
+def _page_link(url: Any, label: str) -> str:
+    """An anchor to a page of the owner's own site (``/path/page.html#t-...``) or an
+    ``https`` address: the address :func:`crowsnest.question_pages.link` built from the
+    config's ``pages_href``. It is checked and escaped here as it would be on any page;
+    the sanitiser's link rule is for other people's addresses and refuses a path."""
+    from crowsnest.config import is_page_address
+
+    text = str(url or "").strip()
+    if not text or not is_page_address(text) or text.startswith("#") or any(
+        c in text for c in '"\'<>\\ \n\t'
+    ):
+        return ""
+    return (
+        f'<a class="read-at" href="{_html.escape(text, quote=True)}"{_NEW_TAB}>'
+        f"{_html.escape(label, quote=False)}</a>"
+    )
+
+
 def _half_page(row: Mapping[str, Any], *, lean: bool, limit: int) -> str:
     """The answer at about half a page, opened from the card (#234), or ``""``.
 
@@ -3908,10 +3926,17 @@ def _question_row(
         where.append(safe.text(folder))
     if homes > 1 and row.get("home"):
         where.append(safe.text(row["home"]))
-    link = _link(safe, row.get("session_url"), "open")
+    # Read the answer where it was given (a read-only page of the session, #235), and
+    # continue in claude.ai, which an exited session still opens, read-only.
+    read = _page_link(row.get("read_url"), "read at the answer")
+    if read:
+        where.append(read)
+    link = _link(
+        safe, row.get("session_url"), "continue in claude.ai" if read else "open"
+    )
     if link:
         where.append(link)
-    elif not row.get("alive"):
+    elif not read and not row.get("alive"):
         where.append('<span class="gone">exited</span>')
     if row.get("answered_by"):
         # Answered in another session, or in a later turn after a relay came back.
