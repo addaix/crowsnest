@@ -78,6 +78,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
@@ -87,6 +88,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
@@ -742,32 +744,38 @@ silently wrote nothing would be worse than a stack trace.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="crowsnest.guard.html#module-crowsnest.guard" title="crowsnest.guard"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guard</span></code></a></p></td>
 <td><p>Keep a machine's sessions inside its memory: a spawn gate, a reaper, and OOM tiers (#171).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.hook.html#module-crowsnest.hook" title="crowsnest.hook"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hook</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.halves.html#module-crowsnest.halves" title="crowsnest.halves"><code class="xref py py-obj docutils literal notranslate"><span class="pre">halves</span></code></a></p></td>
+<td><p>The half-page answer of a question card (#234): the reply itself, or a condensed one.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.hook.html#module-crowsnest.hook" title="crowsnest.hook"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hook</span></code></a></p></td>
 <td><p>The push half of the stream: what Claude Code's own hooks tell crowsnest.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.init.html#module-crowsnest.init" title="crowsnest.init"><code class="xref py py-obj docutils literal notranslate"><span class="pre">init</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.init.html#module-crowsnest.init" title="crowsnest.init"><code class="xref py py-obj docutils literal notranslate"><span class="pre">init</span></code></a></p></td>
 <td><p>Everything a crowsnest session needs before it can be one, set up in one command.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.intents.html#module-crowsnest.intents" title="crowsnest.intents"><code class="xref py py-obj docutils literal notranslate"><span class="pre">intents</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.intents.html#module-crowsnest.intents" title="crowsnest.intents"><code class="xref py py-obj docutils literal notranslate"><span class="pre">intents</span></code></a></p></td>
 <td><p>Queue a console intent from the command line, and read back what became of it (#192).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.jsonl.html#module-crowsnest.jsonl" title="crowsnest.jsonl"><code class="xref py py-obj docutils literal notranslate"><span class="pre">jsonl</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.jsonl.html#module-crowsnest.jsonl" title="crowsnest.jsonl"><code class="xref py py-obj docutils literal notranslate"><span class="pre">jsonl</span></code></a></p></td>
 <td><p>Decode one line of a JSONL file: orjson where it provably agrees with <code class="docutils literal notranslate"><span class="pre">json.loads</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.ledger.html#module-crowsnest.ledger" title="crowsnest.ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.ledger.html#module-crowsnest.ledger" title="crowsnest.ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger</span></code></a></p></td>
 <td><p>The ledger: the durable page a session leaves for the watcher, one file per session.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.ledger_mirror.html#module-crowsnest.ledger_mirror" title="crowsnest.ledger_mirror"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger_mirror</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.ledger_mirror.html#module-crowsnest.ledger_mirror" title="crowsnest.ledger_mirror"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger_mirror</span></code></a></p></td>
 <td><p>Carry this machine's ledgers to the page that shows them, with no session remembering to.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.lineage.html#module-crowsnest.lineage" title="crowsnest.lineage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lineage</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.lineage.html#module-crowsnest.lineage" title="crowsnest.lineage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lineage</span></code></a></p></td>
 <td><p>Who started whom: the spawn graph, as data.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.links.html#module-crowsnest.links" title="crowsnest.links"><code class="xref py py-obj docutils literal notranslate"><span class="pre">links</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.links.html#module-crowsnest.links" title="crowsnest.links"><code class="xref py py-obj docutils literal notranslate"><span class="pre">links</span></code></a></p></td>
 <td><p>References in a session's own words, turned into links you can click.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.live.html#module-crowsnest.live" title="crowsnest.live"><code class="xref py py-obj docutils literal notranslate"><span class="pre">live</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.live.html#module-crowsnest.live" title="crowsnest.live"><code class="xref py py-obj docutils literal notranslate"><span class="pre">live</span></code></a></p></td>
 <td><p>What a published page may know about the sessions <em>now</em>: one small document, and a recap.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.mdlite.html#module-crowsnest.mdlite" title="crowsnest.mdlite"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mdlite</span></code></a></p></td>
+<td><p>A small, safe markdown to HTML renderer for a session's reply (#234).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="crowsnest.open.html#module-crowsnest.open" title="crowsnest.open"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open</span></code></a></p></td>
 <td><p>Bring a live session's terminal to the front, or say where it runs.</p></td>
@@ -874,7 +882,7 @@ silently wrote nothing would be worse than a stack trace.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=df9b7052"></script>
+      <script src="../_static/documentation_options.js?v=1412e09f"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

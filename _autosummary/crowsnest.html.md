@@ -466,6 +466,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`eventlog`](crowsnest.eventlog.html.md#module-crowsnest.eventlog)             | The event log: one append-only plain file that says what happened across the fleet.                                                  |
 | [`gists`](crowsnest.gists.html.md#module-crowsnest.gists)                   | Gists for *Your questions* (#129): each question in a few words, and the answer it got.                                              |
 | [`guard`](crowsnest.guard.html.md#module-crowsnest.guard)                   | Keep a machine's sessions inside its memory: a spawn gate, a reaper, and OOM tiers (#171).                                           |
+| [`halves`](crowsnest.halves.html.md#module-crowsnest.halves)                 | The half-page answer of a question card (#234): the reply itself, or a condensed one.                                                |
 | [`hook`](crowsnest.hook.html.md#module-crowsnest.hook)                     | The push half of the stream: what Claude Code's own hooks tell crowsnest.                                                            |
 | [`init`](crowsnest.init.html.md#module-crowsnest.init)                     | Everything a crowsnest session needs before it can be one, set up in one command.                                                    |
 | [`intents`](crowsnest.intents.html.md#module-crowsnest.intents)               | Queue a console intent from the command line, and read back what became of it (#192).                                                |
@@ -475,6 +476,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`lineage`](crowsnest.lineage.html.md#module-crowsnest.lineage)               | Who started whom: the spawn graph, as data.                                                                                          |
 | [`links`](crowsnest.links.html.md#module-crowsnest.links)                   | References in a session's own words, turned into links you can click.                                                                |
 | [`live`](crowsnest.live.html.md#module-crowsnest.live)                     | What a published page may know about the sessions *now*: one small document, and a recap.                                            |
+| [`mdlite`](crowsnest.mdlite.html.md#module-crowsnest.mdlite)                 | A small, safe markdown to HTML renderer for a session's reply (#234).                                                                |
 | [`open`](crowsnest.open.html.md#module-crowsnest.open)                     | Bring a live session's terminal to the front, or say where it runs.                                                                  |
 | [`owed`](crowsnest.owed.html.md#module-crowsnest.owed)                     | What the person owes their sessions: the open `manual-task` issues openloops lists.                                                  |
 | [`paths`](crowsnest.paths.html.md#module-crowsnest.paths)                   | Where crowsnest keeps what is not code: the data directory, and nothing else.                                                        |

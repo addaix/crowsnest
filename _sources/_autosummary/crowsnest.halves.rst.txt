@@ -1,0 +1,28 @@
+crowsnest.halves
+================
+
+.. automodule:: crowsnest.halves
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      HALF_PAGE_CHARS
+      MAX_WORDS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      brief_of
+      cut
+      dflt_store
+      fits
+      half_of
+      kept
+      key_of
+      lost
+      refresh
+      revision_of
+   

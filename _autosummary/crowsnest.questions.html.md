@@ -125,7 +125,7 @@ False
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.questions.question_rows(sessions, , now, keep_days=14, live=None, spawned=(), answer_hash=None, gist=None, pair=None)
+### crowsnest.questions.question_rows(sessions, , now, keep_days=14, live=None, spawned=(), answer_hash=None, gist=None, pair=None, half=None)
 
 One row per question, newest first, for the page and the attention store.
 
@@ -146,6 +146,10 @@ did not take for a question (or was not sure of).
 confirmation of an answer given elsewhere ([`candidates()`](#crowsnest.questions.candidates)). A question the turn
 left `unanswered` or `partly` answered, and that it pairs, becomes
 [`ELSEWHERE`](#crowsnest.questions.ELSEWHERE), with `answered_by` naming where.
+
+`half` is `reply -> {"kind", "text"}` ([`crowsnest.halves.half_of()`](crowsnest.halves.html.md#crowsnest.halves.half_of)), the
+answer at half a page: a row with an answer then carries `half_kind` (`full`, the
+reply fits; `generated`; `raw`) and `half_text` (#234). Without it, neither.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

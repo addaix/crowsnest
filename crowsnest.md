@@ -1,4 +1,4 @@
-> built 2026-11-30 13:08 UTC from 8c19b0a (main) · crowsnest 0.0.143. Details: build_info.json
+> built 2026-11-30 13:12 UTC from 2406ac2 (main) · crowsnest 0.0.144. Details: build_info.json
 
 # index.html.md
 
@@ -399,7 +399,7 @@ The published page carries a small open helper. Every link opens in a new tab. I
 
 The page names your sessions and quotes what they said (sanitised, as every page is), so send it somewhere only you can open: behind your own login, in a private folder, never a public bucket. The last page sent is also kept locally, under crowsnest’s data directory in `publish/index.html`.
 
-`crowsnest publish --questions` (or `questions = true` in `[publish]`) adds *Your questions*. It lists every question you typed in any session over the last two weeks, including one buried among requests. Each comes with the answer the session gave, a fold holding your whole message and the whole answer, and Seen, Later and Done to keep track of which you have read. Answers you have probably not read come first: an answer after which you typed nothing more in that session. Those after which you did, and those you marked Seen, fold under *probably read*, and the figure counts only the first kind (it is a ranking, never a verdict: an answer can be read without a reply). `crowsnest questions --json` gives each row a `probably_unread` field and the counts a total. `[questions] to = "host:/srv/q/"` also sends the register alone, as a small page (`questions.html`), whose count is the one on the relations page’s inbox (point `[relations] questions_page` at it so the inbox links there). A question the turn did not answer is flagged. Your prompts are read from the transcripts on this machine and never leave it, except as the page you publish to yourself.
+`crowsnest publish --questions` (or `questions = true` in `[publish]`) adds *Your questions*. It lists every question you typed in any session over the last two weeks, including one buried among requests. Each comes with the answer the session gave, a fold holding your whole message and the whole answer, and Seen, Later and Done to keep track of which you have read. Answers you have probably not read come first: an answer after which you typed nothing more in that session. Those after which you did, and those you marked Seen, fold under *probably read*, and the figure counts only the first kind (it is a ranking, never a verdict: an answer can be read without a reply). `crowsnest questions --json` gives each row a `probably_unread` field and the counts a total. `[questions] to = "host:/srv/q/"` also sends the register alone, as a small page (`questions.html`), whose count is the one on the relations page’s inbox (point `[relations] questions_page` at it so the inbox links there). A card opens at half a page: a reply that fits (about 1,800 characters) is shown as it is with its markdown drawn; a longer one as a condensed version of at most 250 words made by the local `claude -p`, labelled `generated`, that must keep every number, link and `code span` of the reply (else the reply’s first half page, labelled `raw`). The source stays one tap away. A question the turn did not answer is flagged. Your prompts are read from the transcripts on this machine and never leave it, except as the page you publish to yourself.
 
 The page opens on a board: one tile per session, which you can group by session, project or theme. Themes are yours to name, in the same file. Each value is a repository as `owner/name`, a bare repository name, a directory glob, or `org:<owner>`, tried in that order:
 
@@ -3117,6 +3117,171 @@ session.
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
+# _autosummary/crowsnest.halves.html.md
+
+# crowsnest.halves
+
+The half-page answer of a question card (#234): the reply itself, or a condensed one.
+
+A card has a one-line gist ([`crowsnest.gists`](_autosummary/crowsnest.gists.html.md#module-crowsnest.gists)) and the reply as plain text cut at a
+fixed length. In between sits the size a person reads on a phone, about half a page:
+
+- a reply that fits ([`HALF_PAGE_CHARS`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.HALF_PAGE_CHARS)) is shown as it is, its markdown drawn
+  ([`crowsnest.mdlite`](_autosummary/crowsnest.mdlite.html.md#module-crowsnest.mdlite)); nothing is made;
+- a longer one is condensed to at most [`MAX_WORDS`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.MAX_WORDS) words by the local `claude -p`,
+  the runner the gists use, keeping every number, link and code span of the original, and
+  shown labelled `generated` with the source one tap away;
+- with generation off, failed, or refused (it dropped a link, a number or a code span), the
+  card shows the first half page of the reply, labelled `raw`.
+
+**Keyed by the reply, not the session.** The store keeps one document per reply text (a
+digest of it), so a reply that reaches two questions is condensed once, and a reply that
+changes is condensed again. What the model sees is the reply sanitised with the page’s
+sanitiser first ([`crowsnest.live.publishable()`](_autosummary/crowsnest.live.html.md#crowsnest.live.publishable)), run on this machine under the person’s
+own account, with no session kept and hooks quiet. What it returns is stored under the data
+directory and nowhere else: a document holds the condensed text, never an id of anything
+but its digest.
+
+### Module Attributes
+
+| [`HALF_PAGE_CHARS`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.HALF_PAGE_CHARS)   | about half a page on a phone.         |
+|--------------------------------------------------------------------|---------------------------------------|
+| [`MAX_WORDS`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.MAX_WORDS)         | The longest a condensed reply may be. |
+
+### Functions
+
+| [`brief_of`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.brief_of)(reply)                                 | What the model is shown: the reply, sanitised whole and clipped.                                                                                                                                                                         |
+|--------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`cut`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.cut)(reply, \*[, limit])                         | The first half page of `reply`: whole, if it fits, else cut at the last paragraph, line or sentence that keeps at least half of the limit, else at a word.                                                                               |
+| [`dflt_store`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.dflt_store)([root])                              | One JSON file per reply under `root` (default `<data dir>/questions/halves`).                                                                                                                                                            |
+| [`fits`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.fits)(reply)                                     | Whether the reply is short enough to show whole.                                                                                                                                                                                         |
+| [`half_of`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.half_of)(store, reply)                           | The half page of `reply`: `{"kind", "text"}`.                                                                                                                                                                                            |
+| [`kept`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.kept)(answer, source)                            | The model's condensed text when it keeps to the rules, else `""` (never trusted): a string of at most [`MAX_WORDS`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.MAX_WORDS) words that lost no link, code span or number of the (sanitised) source. |
+| [`key_of`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.key_of)(reply)                                   | The store key of a reply: a uuid, so it is a safe file name.                                                                                                                                                                             |
+| [`lost`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.lost)(source, text)                              | What the condensed `text` dropped of `source`: its links, its code spans and its numbers (the first `MAX_NUMBERS`), each compared as a whole, never as a part of something longer.                                                       |
+| [`refresh`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.refresh)(replies, \*[, store, synthesiser, ...]) | Condense each reply (newest first, as given) that has no document yet, at most `limit`, `workers` at a time.                                                                                                                             |
+| [`revision_of`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.revision_of)(reply)                              | A digest of the reply: what a condensed text was made from.                                                                                                                                                                              |
+
+### crowsnest.halves.HALF_PAGE_CHARS *= 1800*
+
+about half a page on a phone.
+
+* **Type:**
+  A reply this long or shorter is shown whole
+
+### crowsnest.halves.MAX_WORDS *= 250*
+
+The longest a condensed reply may be.
+
+### crowsnest.halves.brief_of(reply)
+
+What the model is shown: the reply, sanitised whole and clipped.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.halves.cut(reply, , limit=1800)
+
+The first half page of `reply`: whole, if it fits, else cut at the last paragraph,
+line or sentence that keeps at least half of the limit, else at a word.
+
+```pycon
+>>> cut("a" * 10, limit=20)
+'aaaaaaaaaa'
+>>> cut("Some words here.\n\nTwo is longer than the rest of it.", limit=22)
+'Some words here.'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.halves.dflt_store(root=None)
+
+One JSON file per reply under `root` (default `<data dir>/questions/halves`).
+
+* **Return type:**
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.halves.fits(reply)
+
+Whether the reply is short enough to show whole.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.halves.half_of(store, reply)
+
+The half page of `reply`: `{"kind", "text"}`.
+
+`kind` is `"full"` (it fits: `text` is `""`, the reply is the text),
+`"generated"` (`text` is the condensed one) or `"raw"` (`text` is its first
+half page).
+
+```pycon
+>>> half_of({}, "short")
+{'kind': 'full', 'text': ''}
+>>> half_of({}, "word " * 400)["kind"]
+'raw'
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.halves.kept(answer, source)
+
+The model’s condensed text when it keeps to the rules, else `""` (never trusted):
+a string of at most [`MAX_WORDS`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.MAX_WORDS) words that lost no link, code span or number of
+the (sanitised) source.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.halves.key_of(reply)
+
+The store key of a reply: a uuid, so it is a safe file name.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.halves.lost(source, text)
+
+What the condensed `text` dropped of `source`: its links, its code spans and its
+numbers (the first `MAX_NUMBERS`), each compared as a whole, never as a part of
+something longer.
+
+```pycon
+>>> lost("Run `make test` (12 tests, https://e.org/x).", "Run `make test`: 12 tests.")
+['https://e.org/x']
+>>> lost("It took 3 s.", "It was quick.")
+['3']
+>>> lost("It took 3 s and 2023 runs.", "2023 runs.")
+['3']
+>>> lost("see https://e.org/x", "see https://e.org/xyz")
+['https://e.org/x']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.halves.refresh(replies, , store=None, synthesiser=None, limit=4, workers=4, now=None)
+
+Condense each reply (newest first, as given) that has no document yet, at most
+`limit`, `workers` at a time. A reply the model fails on is asked again next time;
+one it condensed badly is stored empty, so it falls back to [`cut()`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.cut) and is not asked
+again until the reply changes. A failure is stored too, with the moment and a count, and
+asked again after an hour, then two, up to a day. Returns `{"made", "failed", "current", "waiting"}`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.halves.revision_of(reply)
+
+A digest of the reply: what a condensed text was made from.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
 # _autosummary/crowsnest.hook.html.md
 
 # crowsnest.hook
@@ -3770,6 +3935,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`eventlog`](_autosummary/crowsnest.eventlog.html.md#module-crowsnest.eventlog)             | The event log: one append-only plain file that says what happened across the fleet.                                                  |
 | [`gists`](_autosummary/crowsnest.gists.html.md#module-crowsnest.gists)                   | Gists for *Your questions* (#129): each question in a few words, and the answer it got.                                              |
 | [`guard`](_autosummary/crowsnest.guard.html.md#module-crowsnest.guard)                   | Keep a machine's sessions inside its memory: a spawn gate, a reaper, and OOM tiers (#171).                                           |
+| [`halves`](_autosummary/crowsnest.halves.html.md#module-crowsnest.halves)                 | The half-page answer of a question card (#234): the reply itself, or a condensed one.                                                |
 | [`hook`](_autosummary/crowsnest.hook.html.md#module-crowsnest.hook)                     | The push half of the stream: what Claude Code's own hooks tell crowsnest.                                                            |
 | [`init`](_autosummary/crowsnest.init.html.md#module-crowsnest.init)                     | Everything a crowsnest session needs before it can be one, set up in one command.                                                    |
 | [`intents`](_autosummary/crowsnest.intents.html.md#module-crowsnest.intents)               | Queue a console intent from the command line, and read back what became of it (#192).                                                |
@@ -3779,6 +3945,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`lineage`](_autosummary/crowsnest.lineage.html.md#module-crowsnest.lineage)               | Who started whom: the spawn graph, as data.                                                                                          |
 | [`links`](_autosummary/crowsnest.links.html.md#module-crowsnest.links)                   | References in a session's own words, turned into links you can click.                                                                |
 | [`live`](_autosummary/crowsnest.live.html.md#module-crowsnest.live)                     | What a published page may know about the sessions *now*: one small document, and a recap.                                            |
+| [`mdlite`](_autosummary/crowsnest.mdlite.html.md#module-crowsnest.mdlite)                 | A small, safe markdown to HTML renderer for a session's reply (#234).                                                                |
 | [`open`](_autosummary/crowsnest.open.html.md#module-crowsnest.open)                     | Bring a live session's terminal to the front, or say where it runs.                                                                  |
 | [`owed`](_autosummary/crowsnest.owed.html.md#module-crowsnest.owed)                     | What the person owes their sessions: the open `manual-task` issues openloops lists.                                                  |
 | [`paths`](_autosummary/crowsnest.paths.html.md#module-crowsnest.paths)                   | Where crowsnest keeps what is not code: the data directory, and nothing else.                                                        |
@@ -5528,6 +5695,69 @@ ellipsis stays, to say something was left out.
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
+# _autosummary/crowsnest.mdlite.html.md
+
+# crowsnest.mdlite
+
+A small, safe markdown to HTML renderer for a session’s reply (#234).
+
+A reply is markdown written by a model. The page shows it between the one-line gist and the
+source, so it must read as formatted text and must never carry anything active. This module
+does the least that does that, in one pass over *escaped* text:
+
+- paragraphs, `#` headings (drawn as bold lines, never as page headings), bullet and
+  numbered lists, fenced and indented code, block quotes, horizontal rules;
+- `**bold**`, `*italic*`, ``code`` and `[text](https://...)` links (only `http` and
+  `https` addresses become links; any other scheme stays as the text it was);
+- everything else is text. Raw HTML in the reply is escaped, never passed through, and no
+  attribute but `href` (with `rel` and `target` fixed) is ever written.
+
+`render(text, *, clean=...)` takes a `clean` function applied to each line of the source
+*before* it is escaped (the page’s sanitiser, so a credential-shaped string is withheld
+before any markup is made around it). It is not a markdown implementation: a construct it
+does not know is shown as the text it was. A fuller renderer (a library, or one in the
+browser) can replace it behind the same one-argument seam.
+
+### Functions
+
+| [`render`](_autosummary/crowsnest.mdlite.html.md#crowsnest.mdlite.render)(text, \*[, clean])   | `text` (markdown) as a fragment of HTML that carries no script and no attribute   |
+|------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+
+### crowsnest.mdlite.render(text, , clean=None)
+
+`text` (markdown) as a fragment of HTML that carries no script and no attribute
+: but a link’s `href`.
+  <br/>
+  `clean` is applied to every source line before it is escaped, and again to the line
+
+with its markup marks (
+
+```
+``
+```
+
+\* \` 
+
+```
+``
+```
+
+) removed, so a credential-shaped string split by markup
+is withheld too.
+
+```pycon
+>>> render("Use `ls -l`.\n\n- one\n- **two**")
+'<p>Use <code>ls -l</code>.</p><ul><li>one</li><li><strong>two</strong></li></ul>'
+>>> render("<script>alert(1)</script> [x](javascript:alert(1))")
+'<p>&lt;script&gt;alert(1)&lt;/script&gt; [x](javascript:alert(1))</p>'
+>>> render("[docs](https://example.org/a?b=1&c=2)")
+'<p><a href="https://example.org/a?b=1&amp;c=2" rel="noopener noreferrer" target="_blank">docs</a></p>'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
 # _autosummary/crowsnest.open.html.md
 
 # crowsnest.open
@@ -6128,7 +6358,7 @@ False
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.questions.question_rows(sessions, , now, keep_days=14, live=None, spawned=(), answer_hash=None, gist=None, pair=None)
+### crowsnest.questions.question_rows(sessions, , now, keep_days=14, live=None, spawned=(), answer_hash=None, gist=None, pair=None, half=None)
 
 One row per question, newest first, for the page and the attention store.
 
@@ -6149,6 +6379,10 @@ did not take for a question (or was not sure of).
 confirmation of an answer given elsewhere ([`candidates()`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.candidates)). A question the turn
 left `unanswered` or `partly` answered, and that it pairs, becomes
 [`ELSEWHERE`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.ELSEWHERE), with `answered_by` naming where.
+
+`half` is `reply -> {"kind", "text"}` ([`crowsnest.halves.half_of()`](_autosummary/crowsnest.halves.html.md#crowsnest.halves.half_of)), the
+answer at half a page: a row with an answer then carries `half_kind` (`full`, the
+reply fits; `generated`; `raw`) and `half_text` (#234). Without it, neither.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -9615,16 +9849,18 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-11-30 13:08 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/8c19b0ad2d6c8178e59f6d7c228c84eb213e30f2"><code>8c19b0a</code></a> on branch <code>main</code>, for **crowsnest 0.0.143** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 13:12 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/2406ac2e290731206ddb129b3a5616454ea335d9"><code>2406ac2</code></a> on branch <code>main</code>, for **crowsnest 0.0.144** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.144) is behind the latest release on PyPI (0.0.145): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/8c19b0ad2d6c8178e59f6d7c228c84eb213e30f2"><code>8c19b0ad2d6c8178e59f6d7c228c84eb213e30f2</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/2406ac2e290731206ddb129b3a5616454ea335d9"><code>2406ac2e290731206ddb129b3a5616454ea335d9</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -9635,9 +9871,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46425119564">46425119564</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46425726551">46425726551</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>8c19b0ad2d6c8178e59f6d7c228c84eb213e30f2</code> (in the history of the built commit) |
+| Event commit | <code>2406ac2e290731206ddb129b3a5616454ea335d9</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9662,13 +9898,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.143/">0.0.143</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.145/">0.0.145</a>, newer than the documented version (0.0.144).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 8c19b0ad2d6c8178e59f6d7c228c84eb213e30f2
+git checkout 2406ac2e290731206ddb129b3a5616454ea335d9
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

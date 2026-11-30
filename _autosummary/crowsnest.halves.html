@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.halves - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.hook" href="crowsnest.hook.html" /><link rel="prev" title="crowsnest.guard" href="crowsnest.guard.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.halves"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.halves.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.halves.HALF_PAGE_CHARS"><code class="docutils literal notranslate"><span class="pre">HALF_PAGE_CHARS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.halves.MAX_WORDS"><code class="docutils literal notranslate"><span class="pre">MAX_WORDS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.halves.brief_of"><code class="docutils literal notranslate"><span class="pre">brief_of()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.halves.cut"><code class="docutils literal notranslate"><span class="pre">cut()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.halves.dflt_store"><code class="docutils literal notranslate"><span class="pre">dflt_store()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.halves.fits"><code class="docutils literal notranslate"><span class="pre">fits()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.halves.half_of"><code class="docutils literal notranslate"><span class="pre">half_of()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.halves.kept"><code class="docutils literal notranslate"><span class="pre">kept()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.halves.key_of"><code class="docutils literal notranslate"><span class="pre">key_of()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.halves.lost"><code class="docutils literal notranslate"><span class="pre">lost()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.halves.refresh"><code class="docutils literal notranslate"><span class="pre">refresh()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.halves.revision_of"><code class="docutils literal notranslate"><span class="pre">revision_of()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.halves</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.halves">
+<span id="crowsnest-halves"></span><h1>crowsnest.halves<a class="headerlink" href="#module-crowsnest.halves" title="Link to this heading">#</a></h1>
+<p>The half-page answer of a question card (#234): the reply itself, or a condensed one.</p>
+<p>A card has a one-line gist (<a class="reference internal" href="crowsnest.gists.html#module-crowsnest.gists" title="crowsnest.gists"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.gists</span></code></a>) and the reply as plain text cut at a
+fixed length. In between sits the size a person reads on a phone, about half a page:</p>
+<ul class="simple">
+<li><p>a reply that fits (<a class="reference internal" href="#crowsnest.halves.HALF_PAGE_CHARS" title="crowsnest.halves.HALF_PAGE_CHARS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HALF_PAGE_CHARS</span></code></a>) is shown as it is, its markdown drawn
+(<a class="reference internal" href="crowsnest.mdlite.html#module-crowsnest.mdlite" title="crowsnest.mdlite"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.mdlite</span></code></a>); nothing is made;</p></li>
+<li><p>a longer one is condensed to at most <a class="reference internal" href="#crowsnest.halves.MAX_WORDS" title="crowsnest.halves.MAX_WORDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_WORDS</span></code></a> words by the local <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code>,
+the runner the gists use, keeping every number, link and code span of the original, and
+shown labelled <code class="docutils literal notranslate"><span class="pre">generated</span></code> with the source one tap away;</p></li>
+<li><p>with generation off, failed, or refused (it dropped a link, a number or a code span), the
+card shows the first half page of the reply, labelled <code class="docutils literal notranslate"><span class="pre">raw</span></code>.</p></li>
+</ul>
+<p><strong>Keyed by the reply, not the session.</strong> The store keeps one document per reply text (a
+digest of it), so a reply that reaches two questions is condensed once, and a reply that
+changes is condensed again. What the model sees is the reply sanitised with the page’s
+sanitiser first (<a class="reference internal" href="crowsnest.live.html#crowsnest.live.publishable" title="crowsnest.live.publishable"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.live.publishable()</span></code></a>), run on this machine under the person’s
+own account, with no session kept and hooks quiet. What it returns is stored under the data
+directory and nowhere else: a document holds the condensed text, never an id of anything
+but its digest.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.halves.HALF_PAGE_CHARS" title="crowsnest.halves.HALF_PAGE_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HALF_PAGE_CHARS</span></code></a></p></td>
+<td><p>about half a page on a phone.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.halves.MAX_WORDS" title="crowsnest.halves.MAX_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_WORDS</span></code></a></p></td>
+<td><p>The longest a condensed reply may be.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.halves.brief_of" title="crowsnest.halves.brief_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">brief_of</span></code></a>(reply)</p></td>
+<td><p>What the model is shown: the reply, sanitised whole and clipped.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.halves.cut" title="crowsnest.halves.cut"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cut</span></code></a>(reply, *[, limit])</p></td>
+<td><p>The first half page of <code class="docutils literal notranslate"><span class="pre">reply</span></code>: whole, if it fits, else cut at the last paragraph, line or sentence that keeps at least half of the limit, else at a word.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.halves.dflt_store" title="crowsnest.halves.dflt_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_store</span></code></a>([root])</p></td>
+<td><p>One JSON file per reply under <code class="docutils literal notranslate"><span class="pre">root</span></code> (default <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/questions/halves</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.halves.fits" title="crowsnest.halves.fits"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fits</span></code></a>(reply)</p></td>
+<td><p>Whether the reply is short enough to show whole.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.halves.half_of" title="crowsnest.halves.half_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">half_of</span></code></a>(store, reply)</p></td>
+<td><p>The half page of <code class="docutils literal notranslate"><span class="pre">reply</span></code>: <code class="docutils literal notranslate"><span class="pre">{&quot;kind&quot;,</span> <span class="pre">&quot;text&quot;}</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.halves.kept" title="crowsnest.halves.kept"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kept</span></code></a>(answer, source)</p></td>
+<td><p>The model's condensed text when it keeps to the rules, else <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> (never trusted): a string of at most <a class="reference internal" href="#crowsnest.halves.MAX_WORDS" title="crowsnest.halves.MAX_WORDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_WORDS</span></code></a> words that lost no link, code span or number of the (sanitised) source.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.halves.key_of" title="crowsnest.halves.key_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">key_of</span></code></a>(reply)</p></td>
+<td><p>The store key of a reply: a uuid, so it is a safe file name.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.halves.lost" title="crowsnest.halves.lost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lost</span></code></a>(source, text)</p></td>
+<td><p>What the condensed <code class="docutils literal notranslate"><span class="pre">text</span></code> dropped of <code class="docutils literal notranslate"><span class="pre">source</span></code>: its links, its code spans and its numbers (the first <code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_NUMBERS</span></code>), each compared as a whole, never as a part of something longer.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.halves.refresh" title="crowsnest.halves.refresh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refresh</span></code></a>(replies, *[, store, synthesiser, ...])</p></td>
+<td><p>Condense each reply (newest first, as given) that has no document yet, at most <code class="docutils literal notranslate"><span class="pre">limit</span></code>, <code class="docutils literal notranslate"><span class="pre">workers</span></code> at a time.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.halves.revision_of" title="crowsnest.halves.revision_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">revision_of</span></code></a>(reply)</p></td>
+<td><p>A digest of the reply: what a condensed text was made from.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.halves.HALF_PAGE_CHARS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.halves.</span></span><span class="sig-name descname"><span class="pre">HALF_PAGE_CHARS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1800</span></span><a class="headerlink" href="#crowsnest.halves.HALF_PAGE_CHARS" title="Link to this definition">#</a></dt>
+<dd><p>about half a page on a phone.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A reply this long or shorter is shown whole</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.halves.MAX_WORDS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.halves.</span></span><span class="sig-name descname"><span class="pre">MAX_WORDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">250</span></span><a class="headerlink" href="#crowsnest.halves.MAX_WORDS" title="Link to this definition">#</a></dt>
+<dd><p>The longest a condensed reply may be.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.halves.brief_of">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.halves.</span></span><span class="sig-name descname"><span class="pre">brief_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reply</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/halves.html#brief_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.halves.brief_of" title="Link to this definition">#</a></dt>
+<dd><p>What the model is shown: the reply, sanitised whole and clipped.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.halves.cut">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.halves.</span></span><span class="sig-name descname"><span class="pre">cut</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reply</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1800</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/halves.html#cut"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.halves.cut" title="Link to this definition">#</a></dt>
+<dd><p>The first half page of <code class="docutils literal notranslate"><span class="pre">reply</span></code>: whole, if it fits, else cut at the last paragraph,
+line or sentence that keeps at least half of the limit, else at a word.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">cut</span><span class="p">(</span><span class="s2">"a"</span> <span class="o">*</span> <span class="mi">10</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">'aaaaaaaaaa'</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">cut</span><span class="p">(</span><span class="s2">"Some words here.</span><span class="se">\n\n</span><span class="s2">Two is longer than the rest of it."</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">22</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">'Some words here.'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.halves.dflt_store">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.halves.</span></span><span class="sig-name descname"><span class="pre">dflt_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/halves.html#dflt_store"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.halves.dflt_store" title="Link to this definition">#</a></dt>
+<dd><p>One JSON file per reply under <code class="docutils literal notranslate"><span class="pre">root</span></code> (default <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/questions/halves</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.halves.fits">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.halves.</span></span><span class="sig-name descname"><span class="pre">fits</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reply</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/halves.html#fits"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.halves.fits" title="Link to this definition">#</a></dt>
+<dd><p>Whether the reply is short enough to show whole.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.halves.half_of">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.halves.</span></span><span class="sig-name descname"><span class="pre">half_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reply</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/halves.html#half_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.halves.half_of" title="Link to this definition">#</a></dt>
+<dd><p>The half page of <code class="docutils literal notranslate"><span class="pre">reply</span></code>: <code class="docutils literal notranslate"><span class="pre">{&quot;kind&quot;,</span> <span class="pre">&quot;text&quot;}</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">kind</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;full&quot;</span></code> (it fits: <code class="docutils literal notranslate"><span class="pre">text</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>, the reply is the text),
+<code class="docutils literal notranslate"><span class="pre">&quot;generated&quot;</span></code> (<code class="docutils literal notranslate"><span class="pre">text</span></code> is the condensed one) or <code class="docutils literal notranslate"><span class="pre">&quot;raw&quot;</span></code> (<code class="docutils literal notranslate"><span class="pre">text</span></code> is its first
+half page).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">half_of</span><span class="p">({},</span> <span class="s2">"short"</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">{'kind': 'full', 'text': ''}</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">half_of</span><span class="p">({},</span> <span class="s2">"word "</span> <span class="o">*</span> <span class="mi">400</span><span class="p">)[</span><span class="s2">"kind"</span><span class="p">]</span>
+</span><span data-line="4"><span class="go">'raw'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.halves.kept">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.halves.</span></span><span class="sig-name descname"><span class="pre">kept</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">answer</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/halves.html#kept"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.halves.kept" title="Link to this definition">#</a></dt>
+<dd><p>The model’s condensed text when it keeps to the rules, else <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> (never trusted):
+a string of at most <a class="reference internal" href="#crowsnest.halves.MAX_WORDS" title="crowsnest.halves.MAX_WORDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_WORDS</span></code></a> words that lost no link, code span or number of
+the (sanitised) source.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.halves.key_of">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.halves.</span></span><span class="sig-name descname"><span class="pre">key_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reply</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/halves.html#key_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.halves.key_of" title="Link to this definition">#</a></dt>
+<dd><p>The store key of a reply: a uuid, so it is a safe file name.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.halves.lost">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.halves.</span></span><span class="sig-name descname"><span class="pre">lost</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/halves.html#lost"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.halves.lost" title="Link to this definition">#</a></dt>
+<dd><p>What the condensed <code class="docutils literal notranslate"><span class="pre">text</span></code> dropped of <code class="docutils literal notranslate"><span class="pre">source</span></code>: its links, its code spans and its
+numbers (the first <code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_NUMBERS</span></code>), each compared as a whole, never as a part of
+something longer.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">lost</span><span class="p">(</span><span class="s2">"Run `make test` (12 tests, https://e.org/x)."</span><span class="p">,</span> <span class="s2">"Run `make test`: 12 tests."</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">['https://e.org/x']</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">lost</span><span class="p">(</span><span class="s2">"It took 3 s."</span><span class="p">,</span> <span class="s2">"It was quick."</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">['3']</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">lost</span><span class="p">(</span><span class="s2">"It took 3 s and 2023 runs."</span><span class="p">,</span> <span class="s2">"2023 runs."</span><span class="p">)</span>
+</span><span data-line="6"><span class="go">['3']</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">lost</span><span class="p">(</span><span class="s2">"see https://e.org/x"</span><span class="p">,</span> <span class="s2">"see https://e.org/xyz"</span><span class="p">)</span>
+</span><span data-line="8"><span class="go">['https://e.org/x']</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.halves.refresh">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.halves.</span></span><span class="sig-name descname"><span class="pre">refresh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">replies</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">synthesiser</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">4</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">4</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/halves.html#refresh"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.halves.refresh" title="Link to this definition">#</a></dt>
+<dd><p>Condense each reply (newest first, as given) that has no document yet, at most
+<code class="docutils literal notranslate"><span class="pre">limit</span></code>, <code class="docutils literal notranslate"><span class="pre">workers</span></code> at a time. A reply the model fails on is asked again next time;
+one it condensed badly is stored empty, so it falls back to <a class="reference internal" href="#crowsnest.halves.cut" title="crowsnest.halves.cut"><code class="xref py py-func docutils literal notranslate"><span class="pre">cut()</span></code></a> and is not asked
+again until the reply changes. A failure is stored too, with the moment and a count, and
+asked again after an hour, then two, up to a day. Returns <code class="docutils literal notranslate"><span class="pre">{&quot;made&quot;,</span> <span class="pre">&quot;failed&quot;,</span> <span class="pre">&quot;current&quot;,</span> <span class="pre">&quot;waiting&quot;}</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.halves.revision_of">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.halves.</span></span><span class="sig-name descname"><span class="pre">revision_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reply</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/halves.html#revision_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.halves.revision_of" title="Link to this definition">#</a></dt>
+<dd><p>A digest of the reply: what a condensed text was made from.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.guard.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.guard</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.hook.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.hook</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=1412e09f"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

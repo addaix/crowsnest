@@ -49,6 +49,7 @@
    eventlog
    gists
    guard
+   halves
    hook
    init
    intents
@@ -58,6 +59,7 @@
    lineage
    links
    live
+   mdlite
    open
    owed
    paths
