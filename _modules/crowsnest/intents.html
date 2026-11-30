@@ -199,348 +199,440 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="40"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 </span><span data-line="41"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 </span><span data-line="42">
-</span><span data-line="43"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.courier</span><span class="w"> </span><span class="kn">import</span> <span class="n">ANSWER_LIMIT</span><span class="p">,</span> <span class="n">DOC_ID</span><span class="p">,</span> <span class="n">HANDED</span><span class="p">,</span> <span class="n">SOURCE</span><span class="p">,</span> <span class="n">source_of</span>
-</span><span data-line="44"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.live</span><span class="w"> </span><span class="kn">import</span> <span class="n">publishable</span>
-</span><span data-line="45">
-</span><span data-line="46"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"HELD_FIELDS"</span><span class="p">,</span> <span class="s2">"KINDS"</span><span class="p">,</span> <span class="s2">"STATUSES"</span><span class="p">,</span> <span class="s2">"held"</span><span class="p">,</span> <span class="s2">"keyed_id"</span><span class="p">,</span> <span class="s2">"put"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">]</span>
-</span><span data-line="47">
-</span><span data-line="48"><span class="c1">#: The page's kinds: the ones handed to a session, then the two the courier answers itself.</span>
-</span><span data-line="49"><span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">HANDED</span><span class="p">,</span> <span class="s2">"recap"</span><span class="p">,</span> <span class="s2">"refresh"</span><span class="p">)</span>
-</span><span data-line="50">
-</span><span data-line="51"><span class="c1">#: The kinds whose text is what they are for; the page refuses to send them empty.</span>
-</span><span data-line="52"><span class="n">NEEDS_TEXT</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"tell"</span><span class="p">,</span> <span class="s2">"start"</span><span class="p">)</span>
+</span><span data-line="43"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.courier</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="44">    <span class="n">ANSWER_LIMIT</span><span class="p">,</span>
+</span><span data-line="45">    <span class="n">APPROVAL</span><span class="p">,</span>
+</span><span data-line="46">    <span class="n">DOC_ID</span><span class="p">,</span>
+</span><span data-line="47">    <span class="n">HANDED</span><span class="p">,</span>
+</span><span data-line="48">    <span class="n">SOURCE</span><span class="p">,</span>
+</span><span data-line="49">    <span class="n">WITHDRAW</span><span class="p">,</span>
+</span><span data-line="50">    <span class="n">source_of</span><span class="p">,</span>
+</span><span data-line="51"><span class="p">)</span>
+</span><span data-line="52"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.live</span><span class="w"> </span><span class="kn">import</span> <span class="n">publishable</span>
 </span><span data-line="53">
-</span><span data-line="54"><span class="c1">#: Every status an intent can have, in the order it goes through them.</span>
-</span><span data-line="55"><span class="n">STATUSES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"queued"</span><span class="p">,</span> <span class="s2">"handed"</span><span class="p">,</span> <span class="s2">"done"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">)</span>
-</span><span data-line="56">
-</span><span data-line="57"><span class="c1">#: What :func:`status` says for a status outside :data:`STATUSES`, and for no document.</span>
-</span><span data-line="58"><span class="n">UNKNOWN</span><span class="p">,</span> <span class="n">MISSING</span> <span class="o">=</span> <span class="s2">"unknown"</span><span class="p">,</span> <span class="s2">"missing"</span>
-</span><span data-line="59">
-</span><span data-line="60"><span class="c1">#: A document's largest size, as the console store's server bounds a page's request body.</span>
-</span><span data-line="61"><span class="n">MAX_DOC_BYTES</span> <span class="o">=</span> <span class="mi">64</span> <span class="o">*</span> <span class="mi">1024</span>
-</span><span data-line="62">
-</span><span data-line="63"><span class="c1">#: The most documents a collection holds; the server refuses a page's write past it too.</span>
-</span><span data-line="64"><span class="n">MAX_DOCS</span> <span class="o">=</span> <span class="mi">5000</span>
-</span><span data-line="65">
-</span><span data-line="66"><span class="c1">#: The longest session name or home label accepted.</span>
-</span><span data-line="67"><span class="n">NAME_LIMIT</span> <span class="o">=</span> <span class="mi">200</span>
-</span><span data-line="68">
-</span><span data-line="69"><span class="c1">#: The line :func:`status` gives for each status before the courier has written an answer.</span>
-</span><span data-line="70"><span class="n">WAITING</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="71">    <span class="s2">"queued"</span><span class="p">:</span> <span class="s2">"waiting for the courier's next tick"</span><span class="p">,</span>
-</span><span data-line="72">    <span class="s2">"handed"</span><span class="p">:</span> <span class="s2">"handed to a session, no answer yet"</span><span class="p">,</span>
-</span><span data-line="73">    <span class="s2">"done"</span><span class="p">:</span> <span class="s2">"done"</span><span class="p">,</span>
-</span><span data-line="74">    <span class="s2">"failed"</span><span class="p">:</span> <span class="s2">"failed"</span><span class="p">,</span>
-</span><span data-line="75">    <span class="n">UNKNOWN</span><span class="p">:</span> <span class="s2">"the intent's status is not one crowsnest knows"</span><span class="p">,</span>
-</span><span data-line="76">    <span class="n">MISSING</span><span class="p">:</span> <span class="s2">"no intent with that id in the store"</span><span class="p">,</span>
-</span><span data-line="77"><span class="p">}</span>
-</span><span data-line="78">
-</span><span data-line="79"><span class="n">_CONTROL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\x00-\x1f\x7f]"</span><span class="p">)</span>
-</span><span data-line="80">
-</span><span data-line="81"><span class="c1">#: The fields a retry with the same idempotency key must repeat.</span>
-</span><span data-line="82"><span class="n">SAME_REQUEST</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"session"</span><span class="p">,</span> <span class="s2">"home"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">)</span>
-</span><span data-line="83">
-</span><span data-line="84"><span class="c1">#: The window ``max_per_hour`` counts over.</span>
-</span><span data-line="85"><span class="n">RATE_WINDOW</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-</span><span data-line="86">
-</span><span data-line="87"><span class="c1">#: The prefix of a keyed intent's id.</span>
-</span><span data-line="88"><span class="n">KEYED_PREFIX</span> <span class="o">=</span> <span class="s2">"key-"</span>
-</span><span data-line="89">
-</span><span data-line="90">
+</span><span data-line="54"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="55">    <span class="s2">"HELD_FIELDS"</span><span class="p">,</span>
+</span><span data-line="56">    <span class="s2">"KINDS"</span><span class="p">,</span>
+</span><span data-line="57">    <span class="s2">"STATUSES"</span><span class="p">,</span>
+</span><span data-line="58">    <span class="s2">"held"</span><span class="p">,</span>
+</span><span data-line="59">    <span class="s2">"keyed_id"</span><span class="p">,</span>
+</span><span data-line="60">    <span class="s2">"put"</span><span class="p">,</span>
+</span><span data-line="61">    <span class="s2">"status"</span><span class="p">,</span>
+</span><span data-line="62">    <span class="s2">"withdraw"</span><span class="p">,</span>
+</span><span data-line="63"><span class="p">]</span>
+</span><span data-line="64">
+</span><span data-line="65"><span class="c1">#: The page's kinds: the ones handed to a session, then the two the courier answers itself.</span>
+</span><span data-line="66"><span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">HANDED</span><span class="p">,</span> <span class="s2">"recap"</span><span class="p">,</span> <span class="s2">"refresh"</span><span class="p">)</span>
+</span><span data-line="67">
+</span><span data-line="68"><span class="c1">#: The kinds whose text is what they are for; the page refuses to send them empty.</span>
+</span><span data-line="69"><span class="n">NEEDS_TEXT</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"tell"</span><span class="p">,</span> <span class="s2">"start"</span><span class="p">)</span>
+</span><span data-line="70">
+</span><span data-line="71"><span class="c1">#: Every status an intent can have, in the order it goes through them.</span>
+</span><span data-line="72"><span class="n">STATUSES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"queued"</span><span class="p">,</span> <span class="s2">"handed"</span><span class="p">,</span> <span class="s2">"done"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">)</span>
+</span><span data-line="73">
+</span><span data-line="74"><span class="c1">#: What :func:`status` says for a status outside :data:`STATUSES`, and for no document.</span>
+</span><span data-line="75"><span class="n">UNKNOWN</span><span class="p">,</span> <span class="n">MISSING</span> <span class="o">=</span> <span class="s2">"unknown"</span><span class="p">,</span> <span class="s2">"missing"</span>
+</span><span data-line="76">
+</span><span data-line="77"><span class="c1">#: A document's largest size, as the console store's server bounds a page's request body.</span>
+</span><span data-line="78"><span class="n">MAX_DOC_BYTES</span> <span class="o">=</span> <span class="mi">64</span> <span class="o">*</span> <span class="mi">1024</span>
+</span><span data-line="79">
+</span><span data-line="80"><span class="c1">#: The most documents a collection holds; the server refuses a page's write past it too.</span>
+</span><span data-line="81"><span class="n">MAX_DOCS</span> <span class="o">=</span> <span class="mi">5000</span>
+</span><span data-line="82">
+</span><span data-line="83"><span class="c1">#: The longest session name or home label accepted.</span>
+</span><span data-line="84"><span class="n">NAME_LIMIT</span> <span class="o">=</span> <span class="mi">200</span>
+</span><span data-line="85">
+</span><span data-line="86"><span class="c1">#: The line :func:`status` gives for each status before the courier has written an answer.</span>
+</span><span data-line="87"><span class="n">WAITING</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="88">    <span class="s2">"queued"</span><span class="p">:</span> <span class="s2">"waiting for the courier's next tick"</span><span class="p">,</span>
+</span><span data-line="89">    <span class="s2">"handed"</span><span class="p">:</span> <span class="s2">"handed to a session, no answer yet"</span><span class="p">,</span>
+</span><span data-line="90">    <span class="s2">"done"</span><span class="p">:</span> <span class="s2">"done"</span><span class="p">,</span>
+</span><span data-line="91">    <span class="s2">"failed"</span><span class="p">:</span> <span class="s2">"failed"</span><span class="p">,</span>
+</span><span data-line="92">    <span class="n">UNKNOWN</span><span class="p">:</span> <span class="s2">"the intent's status is not one crowsnest knows"</span><span class="p">,</span>
+</span><span data-line="93">    <span class="n">MISSING</span><span class="p">:</span> <span class="s2">"no intent with that id in the store"</span><span class="p">,</span>
+</span><span data-line="94"><span class="p">}</span>
+</span><span data-line="95">
+</span><span data-line="96"><span class="n">_CONTROL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\x00-\x1f\x7f]"</span><span class="p">)</span>
+</span><span data-line="97">
+</span><span data-line="98"><span class="c1">#: The fields a retry with the same idempotency key must repeat.</span>
+</span><span data-line="99"><span class="n">SAME_REQUEST</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"session"</span><span class="p">,</span> <span class="s2">"home"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">)</span>
+</span><span data-line="100">
+</span><span data-line="101"><span class="c1">#: The window ``max_per_hour`` counts over.</span>
+</span><span data-line="102"><span class="n">RATE_WINDOW</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</span><span data-line="103">
+</span><span data-line="104"><span class="c1">#: The longest intent id :func:`withdraw` takes: its document's id is ``withdraw-&lt;id&gt;``,</span>
+</span><span data-line="105"><span class="c1">#: and an id is at most 200 characters (:data:`crowsnest.courier.DOC_ID`).</span>
+</span><span data-line="106"><span class="n">WITHDRAW_ID_ROOM</span> <span class="o">=</span> <span class="mi">200</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="s2">"withdraw-"</span><span class="p">)</span>
+</span><span data-line="107">
+</span><span data-line="108"><span class="c1">#: The prefix of a keyed intent's id.</span>
+</span><span data-line="109"><span class="n">KEYED_PREFIX</span> <span class="o">=</span> <span class="s2">"key-"</span>
+</span><span data-line="110">
+</span><span data-line="111">
 <div class="viewcode-block" id="keyed_id">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.intents.html#crowsnest.intents.keyed_id">[docs]</a>
-</span><span data-line="91"><span class="k">def</span><span class="w"> </span><span class="nf">keyed_id</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="92"><span class="w">    </span><span class="sd">"""The id of the intent queued with idempotency key ``key``: the same on every retry.</span>
-</span><span data-line="93">
-</span><span data-line="94"><span class="sd">    &gt;&gt;&gt; keyed_id('k-1') == keyed_id('k-1') != keyed_id('k-2')</span>
-</span><span data-line="95"><span class="sd">    True</span>
-</span><span data-line="96"><span class="sd">    """</span>
-</span><span data-line="97">    <span class="k">return</span> <span class="n">KEYED_PREFIX</span> <span class="o">+</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">32</span><span class="p">]</span></div>
+</span><span data-line="112"><span class="k">def</span><span class="w"> </span><span class="nf">keyed_id</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="113"><span class="w">    </span><span class="sd">"""The id of the intent queued with idempotency key ``key``: the same on every retry.</span>
+</span><span data-line="114">
+</span><span data-line="115"><span class="sd">    &gt;&gt;&gt; keyed_id('k-1') == keyed_id('k-1') != keyed_id('k-2')</span>
+</span><span data-line="116"><span class="sd">    True</span>
+</span><span data-line="117"><span class="sd">    """</span>
+</span><span data-line="118">    <span class="k">return</span> <span class="n">KEYED_PREFIX</span> <span class="o">+</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">32</span><span class="p">]</span></div>
 
-</span><span data-line="98">
-</span><span data-line="99">
+</span><span data-line="119">
+</span><span data-line="120">
 <div class="viewcode-block" id="put">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.intents.html#crowsnest.intents.put">[docs]</a>
-</span><span data-line="100"><span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span>
-</span><span data-line="101">    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="102">    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="103">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="104">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="105">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
-</span><span data-line="106">    <span class="n">idempotency_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="107">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="108">    <span class="n">max_per_hour</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="109">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="110"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="111"><span class="w">    </span><span class="sd">"""Queue one intent in the console store at ``store``, as the page would; its record.</span>
-</span><span data-line="112">
-</span><span data-line="113"><span class="sd">    ``session`` is the session's name as the page shows it, or ``name@home`` for one in</span>
-</span><span data-line="114"><span class="sd">    another home (``refresh`` takes none: pass ``""``). Returns ``{"id", "doc",</span>
-</span><span data-line="115"><span class="sd">    "reused"}``; ``reused`` is true when ``idempotency_key`` found an intent already</span>
-</span><span data-line="116"><span class="sd">    queued with it, whose id is returned and nothing is written.</span>
-</span><span data-line="117">
-</span><span data-line="118"><span class="sd">    ``source`` says who wrote it (:data:`crowsnest.courier.SOURCE`; none for the page's</span>
-</span><span data-line="119"><span class="sd">    own CLI twin), and decides whether the courier may post it straight to its session</span>
-</span><span data-line="120"><span class="sd">    (``[courier] deliver_sources``). ``max_per_hour`` refuses a new intent when that many</span>
-</span><span data-line="121"><span class="sd">    from the same ``source`` were queued in the last hour; it needs a ``source``. A</span>
-</span><span data-line="122"><span class="sd">    retry that finds its keyed intent is never refused by it.</span>
-</span><span data-line="123"><span class="sd">    """</span>
-</span><span data-line="124">    <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">KINDS</span><span class="p">:</span>
-</span><span data-line="125">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"an intent's kind is one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">KINDS</span><span class="p">)</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="126">    <span class="n">session</span><span class="p">,</span> <span class="n">home</span> <span class="o">=</span> <span class="n">_address</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">kind</span><span class="p">)</span>
-</span><span data-line="127">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="128">    <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">NEEDS_TEXT</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
-</span><span data-line="129">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a </span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2"> needs its text on stdin"</span><span class="p">)</span>
-</span><span data-line="130">    <span class="k">if</span> <span class="n">idempotency_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">DOC_ID</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">idempotency_key</span><span class="p">):</span>
-</span><span data-line="131">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="132">            <span class="s2">"an idempotency key is 1 to 200 of A-Z a-z 0-9 _ . : @ + -, not "</span>
-</span><span data-line="133">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">idempotency_key</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="134">        <span class="p">)</span>
-</span><span data-line="135">    <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">SOURCE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
-</span><span data-line="136">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="137">            <span class="sa">f</span><span class="s2">"a source is a short lowercase name ([a-z][a-z0-9-]*), not </span><span class="si">{</span><span class="n">source</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="138">        <span class="p">)</span>
-</span><span data-line="139">    <span class="k">if</span> <span class="n">max_per_hour</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">source</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">max_per_hour</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">):</span>
-</span><span data-line="140">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"--max-per-hour needs a --source and a count of at least 1"</span><span class="p">)</span>
-</span><span data-line="141">    <span class="n">folder</span> <span class="o">=</span> <span class="n">_intents</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">create</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="142">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span data-line="143">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="144">        <span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
-</span><span data-line="145">        <span class="s2">"session"</span><span class="p">:</span> <span class="n">session</span><span class="p">,</span>
-</span><span data-line="146">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">home</span><span class="p">,</span>
-</span><span data-line="147">        <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">,</span>
-</span><span data-line="148">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">moment</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="149">        <span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"milliseconds"</span><span class="p">)</span>
-</span><span data-line="150">        <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"+00:00"</span><span class="p">,</span> <span class="s2">"Z"</span><span class="p">),</span>
-</span><span data-line="151">        <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"queued"</span><span class="p">,</span>
-</span><span data-line="152">    <span class="p">}</span>
-</span><span data-line="153">    <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="154">        <span class="n">doc</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]</span> <span class="o">=</span> <span class="n">source</span>
-</span><span data-line="155">    <span class="k">if</span> <span class="n">idempotency_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="156">        <span class="n">doc</span><span class="p">[</span><span class="s2">"idempotency_key"</span><span class="p">]</span> <span class="o">=</span> <span class="n">idempotency_key</span>
-</span><span data-line="157">        <span class="n">intent</span> <span class="o">=</span> <span class="n">keyed_id</span><span class="p">(</span><span class="n">idempotency_key</span><span class="p">)</span>
-</span><span data-line="158">        <span class="n">was</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span>
-</span><span data-line="159">        <span class="k">if</span> <span class="n">was</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="160">            <span class="k">return</span> <span class="n">_reused</span><span class="p">(</span><span class="n">intent</span><span class="p">,</span> <span class="n">was</span><span class="p">,</span> <span class="n">doc</span><span class="p">)</span>
-</span><span data-line="161">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="162">        <span class="n">intent</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="163">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">moment</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="si">:</span><span class="s2">%Y%m%dT%H%M%SZ</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="164">        <span class="p">)</span>
-</span><span data-line="165">    <span class="k">if</span> <span class="n">max_per_hour</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="166">        <span class="n">recent</span> <span class="o">=</span> <span class="n">_recent</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">moment</span> <span class="o">-</span> <span class="n">RATE_WINDOW</span><span class="p">,</span> <span class="n">until</span><span class="o">=</span><span class="n">moment</span><span class="p">)</span>
-</span><span data-line="167">        <span class="k">if</span> <span class="n">recent</span> <span class="o">&gt;=</span> <span class="n">max_per_hour</span><span class="p">:</span>
-</span><span data-line="168">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="169">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> already queued </span><span class="si">{</span><span class="n">recent</span><span class="si">}</span><span class="s2"> intents in the last hour (at most "</span>
-</span><span data-line="170">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">max_per_hour</span><span class="si">}</span><span class="s2">); nothing was queued"</span>
-</span><span data-line="171">            <span class="p">)</span>
-</span><span data-line="172">    <span class="n">body</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span data-line="173">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">body</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span> <span class="o">&gt;</span> <span class="n">MAX_DOC_BYTES</span><span class="p">:</span>
-</span><span data-line="174">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="175">            <span class="sa">f</span><span class="s2">"an intent is at most </span><span class="si">{</span><span class="n">MAX_DOC_BYTES</span><span class="si">}</span><span class="s2"> bytes; this text is longer"</span>
-</span><span data-line="176">        <span class="p">)</span>
-</span><span data-line="177">    <span class="k">if</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">))</span> <span class="o">&gt;=</span> <span class="n">MAX_DOCS</span><span class="p">:</span>
-</span><span data-line="178">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the store's intents are full (</span><span class="si">{</span><span class="n">MAX_DOCS</span><span class="si">}</span><span class="s2">); nothing was queued"</span><span class="p">)</span>
-</span><span data-line="179">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="180">        <span class="n">_create</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">,</span> <span class="n">body</span><span class="p">)</span>
-</span><span data-line="181">    <span class="k">except</span> <span class="ne">FileExistsError</span><span class="p">:</span>
-</span><span data-line="182">        <span class="c1"># A racing call with the same key got there first.</span>
-</span><span data-line="183">        <span class="n">was</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span>
-</span><span data-line="184">        <span class="k">if</span> <span class="n">was</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="185">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"could not queue the intent: try again"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span data-line="186">        <span class="k">return</span> <span class="n">_reused</span><span class="p">(</span><span class="n">intent</span><span class="p">,</span> <span class="n">was</span><span class="p">,</span> <span class="n">doc</span><span class="p">)</span>
-</span><span data-line="187">    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="188">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"could not queue the intent (</span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">strerror</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span data-line="189">    <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span> <span class="s2">"doc"</span><span class="p">:</span> <span class="n">doc</span><span class="p">,</span> <span class="s2">"reused"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span></div>
+</span><span data-line="121"><span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span>
+</span><span data-line="122">    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="123">    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="124">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="125">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="126">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span data-line="127">    <span class="n">idempotency_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="128">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="129">    <span class="n">max_per_hour</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="130">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="131"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="132"><span class="w">    </span><span class="sd">"""Queue one intent in the console store at ``store``, as the page would; its record.</span>
+</span><span data-line="133">
+</span><span data-line="134"><span class="sd">    ``session`` is the session's name as the page shows it, or ``name@home`` for one in</span>
+</span><span data-line="135"><span class="sd">    another home (``refresh`` takes none: pass ``""``). Returns ``{"id", "doc",</span>
+</span><span data-line="136"><span class="sd">    "reused"}``; ``reused`` is true when ``idempotency_key`` found an intent already</span>
+</span><span data-line="137"><span class="sd">    queued with it, whose id is returned and nothing is written.</span>
+</span><span data-line="138">
+</span><span data-line="139"><span class="sd">    ``source`` says who wrote it (:data:`crowsnest.courier.SOURCE`; none for the page's</span>
+</span><span data-line="140"><span class="sd">    own CLI twin), and decides whether the courier may post it straight to its session</span>
+</span><span data-line="141"><span class="sd">    (``[courier] deliver_sources``). ``max_per_hour`` refuses a new intent when that many</span>
+</span><span data-line="142"><span class="sd">    from the same ``source`` were queued in the last hour; it needs a ``source``. A</span>
+</span><span data-line="143"><span class="sd">    retry that finds its keyed intent is never refused by it.</span>
+</span><span data-line="144"><span class="sd">    """</span>
+</span><span data-line="145">    <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">KINDS</span><span class="p">:</span>
+</span><span data-line="146">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"an intent's kind is one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">KINDS</span><span class="p">)</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="147">    <span class="n">session</span><span class="p">,</span> <span class="n">home</span> <span class="o">=</span> <span class="n">_address</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">kind</span><span class="p">)</span>
+</span><span data-line="148">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="149">    <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">NEEDS_TEXT</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
+</span><span data-line="150">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a </span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2"> needs its text on stdin"</span><span class="p">)</span>
+</span><span data-line="151">    <span class="k">if</span> <span class="n">idempotency_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">DOC_ID</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">idempotency_key</span><span class="p">):</span>
+</span><span data-line="152">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="153">            <span class="s2">"an idempotency key is 1 to 200 of A-Z a-z 0-9 _ . : @ + -, not "</span>
+</span><span data-line="154">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">idempotency_key</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="155">        <span class="p">)</span>
+</span><span data-line="156">    <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">SOURCE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
+</span><span data-line="157">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="158">            <span class="sa">f</span><span class="s2">"a source is a short lowercase name ([a-z][a-z0-9-]*), not </span><span class="si">{</span><span class="n">source</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="159">        <span class="p">)</span>
+</span><span data-line="160">    <span class="k">if</span> <span class="n">max_per_hour</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">source</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">max_per_hour</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">):</span>
+</span><span data-line="161">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"--max-per-hour needs a --source and a count of at least 1"</span><span class="p">)</span>
+</span><span data-line="162">    <span class="n">folder</span> <span class="o">=</span> <span class="n">_intents</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">create</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="163">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="164">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="165">        <span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
+</span><span data-line="166">        <span class="s2">"session"</span><span class="p">:</span> <span class="n">session</span><span class="p">,</span>
+</span><span data-line="167">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">home</span><span class="p">,</span>
+</span><span data-line="168">        <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">,</span>
+</span><span data-line="169">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">moment</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="170">        <span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"milliseconds"</span><span class="p">)</span>
+</span><span data-line="171">        <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"+00:00"</span><span class="p">,</span> <span class="s2">"Z"</span><span class="p">),</span>
+</span><span data-line="172">        <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"queued"</span><span class="p">,</span>
+</span><span data-line="173">    <span class="p">}</span>
+</span><span data-line="174">    <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="175">        <span class="n">doc</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]</span> <span class="o">=</span> <span class="n">source</span>
+</span><span data-line="176">    <span class="k">if</span> <span class="n">idempotency_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="177">        <span class="n">doc</span><span class="p">[</span><span class="s2">"idempotency_key"</span><span class="p">]</span> <span class="o">=</span> <span class="n">idempotency_key</span>
+</span><span data-line="178">        <span class="n">intent</span> <span class="o">=</span> <span class="n">keyed_id</span><span class="p">(</span><span class="n">idempotency_key</span><span class="p">)</span>
+</span><span data-line="179">        <span class="n">was</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span>
+</span><span data-line="180">        <span class="k">if</span> <span class="n">was</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="181">            <span class="k">return</span> <span class="n">_reused</span><span class="p">(</span><span class="n">intent</span><span class="p">,</span> <span class="n">was</span><span class="p">,</span> <span class="n">doc</span><span class="p">)</span>
+</span><span data-line="182">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="183">        <span class="n">intent</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="184">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">moment</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="si">:</span><span class="s2">%Y%m%dT%H%M%SZ</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="185">        <span class="p">)</span>
+</span><span data-line="186">    <span class="k">if</span> <span class="n">max_per_hour</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="187">        <span class="n">recent</span> <span class="o">=</span> <span class="n">_recent</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">moment</span> <span class="o">-</span> <span class="n">RATE_WINDOW</span><span class="p">,</span> <span class="n">until</span><span class="o">=</span><span class="n">moment</span><span class="p">)</span>
+</span><span data-line="188">        <span class="k">if</span> <span class="n">recent</span> <span class="o">&gt;=</span> <span class="n">max_per_hour</span><span class="p">:</span>
+</span><span data-line="189">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="190">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> already queued </span><span class="si">{</span><span class="n">recent</span><span class="si">}</span><span class="s2"> intents in the last hour (at most "</span>
+</span><span data-line="191">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">max_per_hour</span><span class="si">}</span><span class="s2">); nothing was queued"</span>
+</span><span data-line="192">            <span class="p">)</span>
+</span><span data-line="193">    <span class="n">body</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="194">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">body</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span> <span class="o">&gt;</span> <span class="n">MAX_DOC_BYTES</span><span class="p">:</span>
+</span><span data-line="195">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="196">            <span class="sa">f</span><span class="s2">"an intent is at most </span><span class="si">{</span><span class="n">MAX_DOC_BYTES</span><span class="si">}</span><span class="s2"> bytes; this text is longer"</span>
+</span><span data-line="197">        <span class="p">)</span>
+</span><span data-line="198">    <span class="k">if</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">))</span> <span class="o">&gt;=</span> <span class="n">MAX_DOCS</span><span class="p">:</span>
+</span><span data-line="199">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the store's intents are full (</span><span class="si">{</span><span class="n">MAX_DOCS</span><span class="si">}</span><span class="s2">); nothing was queued"</span><span class="p">)</span>
+</span><span data-line="200">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="201">        <span class="n">_create</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">,</span> <span class="n">body</span><span class="p">)</span>
+</span><span data-line="202">    <span class="k">except</span> <span class="ne">FileExistsError</span><span class="p">:</span>
+</span><span data-line="203">        <span class="c1"># A racing call with the same key got there first.</span>
+</span><span data-line="204">        <span class="n">was</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span>
+</span><span data-line="205">        <span class="k">if</span> <span class="n">was</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="206">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"could not queue the intent: try again"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="207">        <span class="k">return</span> <span class="n">_reused</span><span class="p">(</span><span class="n">intent</span><span class="p">,</span> <span class="n">was</span><span class="p">,</span> <span class="n">doc</span><span class="p">)</span>
+</span><span data-line="208">    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="209">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"could not queue the intent (</span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">strerror</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="210">    <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span> <span class="s2">"doc"</span><span class="p">:</span> <span class="n">doc</span><span class="p">,</span> <span class="s2">"reused"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span></div>
 
-</span><span data-line="190">
-</span><span data-line="191">
-</span><span data-line="192"><span class="k">def</span><span class="w"> </span><span class="nf">_reused</span><span class="p">(</span><span class="n">intent</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">was</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">doc</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="193"><span class="w">    </span><span class="sd">"""The earlier keyed intent, if it asked for what ``doc`` asks for; else refuse."""</span>
-</span><span data-line="194">    <span class="n">original</span> <span class="o">=</span> <span class="n">was</span>
-</span><span data-line="195">    <span class="c1"># An intent keyed before sources existed has none: a retry that names one still</span>
-</span><span data-line="196">    <span class="c1"># finds it (it writes nothing new).</span>
-</span><span data-line="197">    <span class="n">was</span> <span class="o">=</span> <span class="n">was</span> <span class="k">if</span> <span class="s2">"source"</span> <span class="ow">in</span> <span class="n">was</span> <span class="k">else</span> <span class="p">{</span><span class="o">**</span><span class="n">was</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">:</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)}</span>
-</span><span data-line="198">    <span class="n">differs</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">SAME_REQUEST</span> <span class="k">if</span> <span class="n">was</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="o">!=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="s2">""</span><span class="p">)]</span>
-</span><span data-line="199">    <span class="k">if</span> <span class="n">differs</span><span class="p">:</span>
-</span><span data-line="200">        <span class="n">what</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="201">            <span class="s2">"from another source"</span>
-</span><span data-line="202">            <span class="k">if</span> <span class="n">differs</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"source"</span><span class="p">]</span>
-</span><span data-line="203">            <span class="k">else</span> <span class="p">(</span><span class="s2">"with another kind, session or text"</span><span class="p">)</span>
-</span><span data-line="204">        <span class="p">)</span>
-</span><span data-line="205">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"that idempotency key already queued intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="206">    <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span> <span class="s2">"doc"</span><span class="p">:</span> <span class="n">original</span><span class="p">,</span> <span class="s2">"reused"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
-</span><span data-line="207">
-</span><span data-line="208">
-</span><span data-line="209"><span class="k">def</span><span class="w"> </span><span class="nf">_recent</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">until</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="210"><span class="w">    </span><span class="sd">"""How many intents in ``folder`` from ``source`` were queued in ``[since, until]``.</span>
 </span><span data-line="211">
-</span><span data-line="212"><span class="sd">    An intent is counted by its ``at``; one with no readable time, or one dated after</span>
-</span><span data-line="213"><span class="sd">    ``until``, is not counted, so a document dated ahead cannot lock a source out. The</span>
-</span><span data-line="214"><span class="sd">    count is not locked against a racing call: two at once may both pass at the limit.</span>
-</span><span data-line="215"><span class="sd">    """</span>
-</span><span data-line="216">    <span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="217">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">):</span>
-</span><span data-line="218">        <span class="n">doc</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="219">        <span class="k">if</span> <span class="n">doc</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">source_of</span><span class="p">(</span><span class="n">doc</span><span class="p">)</span> <span class="o">!=</span> <span class="n">source</span><span class="p">:</span>
-</span><span data-line="220">            <span class="k">continue</span>
-</span><span data-line="221">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="222">            <span class="n">at</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">))</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
-</span><span data-line="223">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="224">            <span class="k">continue</span>
-</span><span data-line="225">        <span class="k">if</span> <span class="n">at</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">and</span> <span class="n">since</span> <span class="o">&lt;=</span> <span class="n">at</span> <span class="o">&lt;=</span> <span class="n">until</span><span class="p">:</span>
-</span><span data-line="226">            <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="227">    <span class="k">return</span> <span class="n">count</span>
+</span><span data-line="212">
+</span><span data-line="213"><span class="k">def</span><span class="w"> </span><span class="nf">_reused</span><span class="p">(</span><span class="n">intent</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">was</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">doc</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="214"><span class="w">    </span><span class="sd">"""The earlier keyed intent, if it asked for what ``doc`` asks for; else refuse."""</span>
+</span><span data-line="215">    <span class="n">original</span> <span class="o">=</span> <span class="n">was</span>
+</span><span data-line="216">    <span class="c1"># An intent keyed before sources existed has none: a retry that names one still</span>
+</span><span data-line="217">    <span class="c1"># finds it (it writes nothing new).</span>
+</span><span data-line="218">    <span class="n">was</span> <span class="o">=</span> <span class="n">was</span> <span class="k">if</span> <span class="s2">"source"</span> <span class="ow">in</span> <span class="n">was</span> <span class="k">else</span> <span class="p">{</span><span class="o">**</span><span class="n">was</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">:</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)}</span>
+</span><span data-line="219">    <span class="n">differs</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">SAME_REQUEST</span> <span class="k">if</span> <span class="n">was</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="o">!=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="s2">""</span><span class="p">)]</span>
+</span><span data-line="220">    <span class="k">if</span> <span class="n">differs</span><span class="p">:</span>
+</span><span data-line="221">        <span class="n">what</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="222">            <span class="s2">"from another source"</span>
+</span><span data-line="223">            <span class="k">if</span> <span class="n">differs</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"source"</span><span class="p">]</span>
+</span><span data-line="224">            <span class="k">else</span> <span class="p">(</span><span class="s2">"with another kind, session or text"</span><span class="p">)</span>
+</span><span data-line="225">        <span class="p">)</span>
+</span><span data-line="226">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"that idempotency key already queued intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="227">    <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span> <span class="s2">"doc"</span><span class="p">:</span> <span class="n">original</span><span class="p">,</span> <span class="s2">"reused"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
 </span><span data-line="228">
 </span><span data-line="229">
-<div class="viewcode-block" id="status">
-<a class="viewcode-back" href="../../_autosummary/crowsnest.intents.html#crowsnest.intents.status">[docs]</a>
-</span><span data-line="230"><span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="n">intent</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="231"><span class="w">    </span><span class="sd">"""What became of one intent: ``{"id", "status", "answer"}``, a fixed shape.</span>
+</span><span data-line="230"><span class="k">def</span><span class="w"> </span><span class="nf">_recent</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">until</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="231"><span class="w">    </span><span class="sd">"""How many intents in ``folder`` from ``source`` were queued in ``[since, until]``.</span>
 </span><span data-line="232">
-</span><span data-line="233"><span class="sd">    ``status`` is one of :data:`STATUSES`, ``unknown``, or ``missing`` (no such document);</span>
-</span><span data-line="234"><span class="sd">    ``answer`` is one sanitised line, the courier's or a session's answer when there is</span>
-</span><span data-line="235"><span class="sd">    one, else :data:`WAITING`'s line for the status.</span>
+</span><span data-line="233"><span class="sd">    An intent is counted by its ``at``; one with no readable time, or one dated after</span>
+</span><span data-line="234"><span class="sd">    ``until``, is not counted, so a document dated ahead cannot lock a source out. The</span>
+</span><span data-line="235"><span class="sd">    count is not locked against a racing call: two at once may both pass at the limit.</span>
 </span><span data-line="236"><span class="sd">    """</span>
-</span><span data-line="237">    <span class="k">if</span> <span class="ow">not</span> <span class="n">DOC_ID</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">intent</span><span class="p">):</span>
-</span><span data-line="238">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">!r}</span><span class="s2"> is not an intent id"</span><span class="p">)</span>
-</span><span data-line="239">    <span class="n">doc</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">_intents</span><span class="p">(</span><span class="n">store</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span>
-</span><span data-line="240">    <span class="k">if</span> <span class="n">doc</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="241">        <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="n">MISSING</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">:</span> <span class="n">WAITING</span><span class="p">[</span><span class="n">MISSING</span><span class="p">]}</span>
-</span><span data-line="242">    <span class="n">state</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"queued"</span><span class="p">)</span>
-</span><span data-line="243">    <span class="n">state</span> <span class="o">=</span> <span class="n">state</span> <span class="k">if</span> <span class="n">state</span> <span class="ow">in</span> <span class="n">STATUSES</span> <span class="k">else</span> <span class="n">UNKNOWN</span>
-</span><span data-line="244">    <span class="n">said</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"answer"</span><span class="p">)</span>
-</span><span data-line="245">    <span class="n">line</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="246">        <span class="n">publishable</span><span class="p">(</span><span class="n">_printable</span><span class="p">(</span><span class="n">said</span><span class="p">),</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">said</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="247">    <span class="p">)</span>
-</span><span data-line="248">    <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="n">state</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">:</span> <span class="n">line</span> <span class="ow">or</span> <span class="n">WAITING</span><span class="p">[</span><span class="n">state</span><span class="p">]}</span></div>
-
+</span><span data-line="237">    <span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="238">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">):</span>
+</span><span data-line="239">        <span class="n">doc</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="240">        <span class="k">if</span> <span class="n">doc</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">source_of</span><span class="p">(</span><span class="n">doc</span><span class="p">)</span> <span class="o">!=</span> <span class="n">source</span> <span class="ow">or</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">KINDS</span><span class="p">:</span>
+</span><span data-line="241">            <span class="k">continue</span>  <span class="c1"># a withdrawal is not a message: it uses up no quota</span>
+</span><span data-line="242">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="243">            <span class="n">at</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">))</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
+</span><span data-line="244">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="245">            <span class="k">continue</span>
+</span><span data-line="246">        <span class="k">if</span> <span class="n">at</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">and</span> <span class="n">since</span> <span class="o">&lt;=</span> <span class="n">at</span> <span class="o">&lt;=</span> <span class="n">until</span><span class="p">:</span>
+</span><span data-line="247">            <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="248">    <span class="k">return</span> <span class="n">count</span>
 </span><span data-line="249">
 </span><span data-line="250">
-</span><span data-line="251"><span class="c1">#: The fixed shape of one held intent, as :func:`held` lists it (#137).</span>
-</span><span data-line="252"><span class="n">HELD_FIELDS</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="253">    <span class="s2">"id"</span><span class="p">,</span>
-</span><span data-line="254">    <span class="s2">"kind"</span><span class="p">,</span>
-</span><span data-line="255">    <span class="s2">"session"</span><span class="p">,</span>
-</span><span data-line="256">    <span class="s2">"home"</span><span class="p">,</span>
-</span><span data-line="257">    <span class="s2">"text"</span><span class="p">,</span>
-</span><span data-line="258">    <span class="s2">"source"</span><span class="p">,</span>
-</span><span data-line="259">    <span class="s2">"asked_at"</span><span class="p">,</span>
-</span><span data-line="260">    <span class="s2">"expires_at"</span><span class="p">,</span>
-</span><span data-line="261"><span class="p">)</span>
-</span><span data-line="262">
-</span><span data-line="263">
+<div class="viewcode-block" id="status">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.intents.html#crowsnest.intents.status">[docs]</a>
+</span><span data-line="251"><span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="n">intent</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="252"><span class="w">    </span><span class="sd">"""What became of one intent: ``{"id", "status", "answer"}``, a fixed shape.</span>
+</span><span data-line="253">
+</span><span data-line="254"><span class="sd">    ``status`` is one of :data:`STATUSES`, ``unknown``, or ``missing`` (no such document);</span>
+</span><span data-line="255"><span class="sd">    ``answer`` is one sanitised line, the courier's or a session's answer when there is</span>
+</span><span data-line="256"><span class="sd">    one, else :data:`WAITING`'s line for the status.</span>
+</span><span data-line="257"><span class="sd">    """</span>
+</span><span data-line="258">    <span class="k">if</span> <span class="ow">not</span> <span class="n">DOC_ID</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">intent</span><span class="p">):</span>
+</span><span data-line="259">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">!r}</span><span class="s2"> is not an intent id"</span><span class="p">)</span>
+</span><span data-line="260">    <span class="n">doc</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">_intents</span><span class="p">(</span><span class="n">store</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span>
+</span><span data-line="261">    <span class="k">if</span> <span class="n">doc</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="262">        <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="n">MISSING</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">:</span> <span class="n">WAITING</span><span class="p">[</span><span class="n">MISSING</span><span class="p">]}</span>
+</span><span data-line="263">    <span class="n">state</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"queued"</span><span class="p">)</span>
+</span><span data-line="264">    <span class="n">state</span> <span class="o">=</span> <span class="n">state</span> <span class="k">if</span> <span class="n">state</span> <span class="ow">in</span> <span class="n">STATUSES</span> <span class="k">else</span> <span class="n">UNKNOWN</span>
+</span><span data-line="265">    <span class="n">said</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"answer"</span><span class="p">)</span>
+</span><span data-line="266">    <span class="n">line</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="267">        <span class="n">publishable</span><span class="p">(</span><span class="n">_printable</span><span class="p">(</span><span class="n">said</span><span class="p">),</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">said</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="268">    <span class="p">)</span>
+</span><span data-line="269">    <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="n">state</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">:</span> <span class="n">line</span> <span class="ow">or</span> <span class="n">WAITING</span><span class="p">[</span><span class="n">state</span><span class="p">]}</span></div>
+
+</span><span data-line="270">
+</span><span data-line="271">
+</span><span data-line="272"><span class="c1">#: The fixed shape of one held intent, as :func:`held` lists it (#137).</span>
+</span><span data-line="273"><span class="n">HELD_FIELDS</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="274">    <span class="s2">"id"</span><span class="p">,</span>
+</span><span data-line="275">    <span class="s2">"kind"</span><span class="p">,</span>
+</span><span data-line="276">    <span class="s2">"session"</span><span class="p">,</span>
+</span><span data-line="277">    <span class="s2">"home"</span><span class="p">,</span>
+</span><span data-line="278">    <span class="s2">"text"</span><span class="p">,</span>
+</span><span data-line="279">    <span class="s2">"source"</span><span class="p">,</span>
+</span><span data-line="280">    <span class="s2">"asked_at"</span><span class="p">,</span>
+</span><span data-line="281">    <span class="s2">"expires_at"</span><span class="p">,</span>
+</span><span data-line="282"><span class="p">)</span>
+</span><span data-line="283">
+</span><span data-line="284">
 <div class="viewcode-block" id="held">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.intents.html#crowsnest.intents.held">[docs]</a>
-</span><span data-line="264"><span class="k">def</span><span class="w"> </span><span class="nf">held</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="265"><span class="w">    </span><span class="sd">"""The intents waiting for the owner's tap on the page, oldest first (#137).</span>
-</span><span data-line="266">
-</span><span data-line="267"><span class="sd">    Each is ``{id, kind, session, home, text, source, asked_at, expires_at}``</span>
-</span><span data-line="268"><span class="sd">    (:data:`HELD_FIELDS`), the text exactly as it will be delivered, stripped of control</span>
-</span><span data-line="269"><span class="sd">    characters only. What the owner then does (Approve or Decline on the page) shows in</span>
-</span><span data-line="270"><span class="sd">    :func:`status`: ``handed`` with ``waiting for your yes``, then ``handed`` with</span>
-</span><span data-line="271"><span class="sd">    ``delivered to ...`` or ``failed`` with ``declined`` / ``not approved in time``. An</span>
-</span><span data-line="272"><span class="sd">    intent past its ``expires_at`` is listed until the courier next ticks and settles it.</span>
-</span><span data-line="273"><span class="sd">    """</span>
-</span><span data-line="274">    <span class="n">folder</span> <span class="o">=</span> <span class="n">_intents</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-</span><span data-line="275">    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="276">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">)):</span>
-</span><span data-line="277">        <span class="n">doc</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="278">        <span class="n">approval</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"approval"</span><span class="p">)</span> <span class="k">if</span> <span class="n">doc</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="279">        <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="280">            <span class="ow">not</span> <span class="n">doc</span>
-</span><span data-line="281">            <span class="ow">or</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"delivery"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"approval"</span>
-</span><span data-line="282">            <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">approval</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
-</span><span data-line="283">            <span class="ow">or</span> <span class="n">approval</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"pending"</span>
-</span><span data-line="284">        <span class="p">):</span>
-</span><span data-line="285">            <span class="k">continue</span>
-</span><span data-line="286">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="287">            <span class="p">{</span>
-</span><span data-line="288">                <span class="s2">"id"</span><span class="p">:</span> <span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="p">,</span>
-</span><span data-line="289">                <span class="s2">"kind"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="290">                <span class="s2">"session"</span><span class="p">:</span> <span class="n">_printable</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)),</span>
-</span><span data-line="291">                <span class="s2">"home"</span><span class="p">:</span> <span class="n">_printable</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"home"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)),</span>
-</span><span data-line="292">                <span class="s2">"text"</span><span class="p">:</span> <span class="n">_printable</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)),</span>
-</span><span data-line="293">                <span class="s2">"source"</span><span class="p">:</span> <span class="n">source_of</span><span class="p">(</span><span class="n">doc</span><span class="p">),</span>
-</span><span data-line="294">                <span class="s2">"asked_at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">approval</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"asked_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="295">                <span class="s2">"expires_at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">approval</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"expires_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="296">            <span class="p">}</span>
-</span><span data-line="297">        <span class="p">)</span>
-</span><span data-line="298">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"asked_at"</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]))</span></div>
+</span><span data-line="285"><span class="k">def</span><span class="w"> </span><span class="nf">held</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="286"><span class="w">    </span><span class="sd">"""The intents waiting for the owner's tap on the page, oldest first (#137).</span>
+</span><span data-line="287">
+</span><span data-line="288"><span class="sd">    Each is ``{id, kind, session, home, text, source, asked_at, expires_at}``</span>
+</span><span data-line="289"><span class="sd">    (:data:`HELD_FIELDS`), the text exactly as it will be delivered, stripped of control</span>
+</span><span data-line="290"><span class="sd">    characters only. What the owner then does (Approve or Decline on the page) shows in</span>
+</span><span data-line="291"><span class="sd">    :func:`status`: ``handed`` with ``waiting for your yes``, then ``handed`` with</span>
+</span><span data-line="292"><span class="sd">    ``delivered to ...`` or ``failed`` with ``declined`` / ``not approved in time``. An</span>
+</span><span data-line="293"><span class="sd">    intent past its ``expires_at`` is listed until the courier next ticks and settles it.</span>
+</span><span data-line="294"><span class="sd">    """</span>
+</span><span data-line="295">    <span class="n">folder</span> <span class="o">=</span> <span class="n">_intents</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+</span><span data-line="296">    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="297">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">)):</span>
+</span><span data-line="298">        <span class="n">doc</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="299">        <span class="n">approval</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"approval"</span><span class="p">)</span> <span class="k">if</span> <span class="n">doc</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="300">        <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="301">            <span class="ow">not</span> <span class="n">doc</span>
+</span><span data-line="302">            <span class="ow">or</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"delivery"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"approval"</span>
+</span><span data-line="303">            <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">approval</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+</span><span data-line="304">            <span class="ow">or</span> <span class="n">approval</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"pending"</span>
+</span><span data-line="305">        <span class="p">):</span>
+</span><span data-line="306">            <span class="k">continue</span>
+</span><span data-line="307">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="308">            <span class="p">{</span>
+</span><span data-line="309">                <span class="s2">"id"</span><span class="p">:</span> <span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="p">,</span>
+</span><span data-line="310">                <span class="s2">"kind"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="311">                <span class="s2">"session"</span><span class="p">:</span> <span class="n">_printable</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)),</span>
+</span><span data-line="312">                <span class="s2">"home"</span><span class="p">:</span> <span class="n">_printable</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"home"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)),</span>
+</span><span data-line="313">                <span class="s2">"text"</span><span class="p">:</span> <span class="n">_printable</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)),</span>
+</span><span data-line="314">                <span class="s2">"source"</span><span class="p">:</span> <span class="n">source_of</span><span class="p">(</span><span class="n">doc</span><span class="p">),</span>
+</span><span data-line="315">                <span class="s2">"asked_at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">approval</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"asked_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="316">                <span class="s2">"expires_at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">approval</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"expires_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="317">            <span class="p">}</span>
+</span><span data-line="318">        <span class="p">)</span>
+</span><span data-line="319">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"asked_at"</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]))</span></div>
 
-</span><span data-line="299">
-</span><span data-line="300">
-</span><span data-line="301"><span class="k">def</span><span class="w"> </span><span class="nf">_printable</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="302"><span class="w">    </span><span class="sd">"""``text`` without control, format or private-use characters; a control becomes a space."""</span>
-</span><span data-line="303">    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-</span><span data-line="304">        <span class="s2">" "</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"</span><span class="se">\t\n\r</span><span class="s2">"</span> <span class="k">else</span> <span class="n">c</span>
-</span><span data-line="305">        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">text</span>
-</span><span data-line="306">        <span class="k">if</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"</span><span class="se">\t\n\r</span><span class="s2">"</span> <span class="ow">or</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">category</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Cc"</span><span class="p">,</span> <span class="s2">"Cf"</span><span class="p">,</span> <span class="s2">"Co"</span><span class="p">)</span>
-</span><span data-line="307">    <span class="p">)</span>
-</span><span data-line="308">
-</span><span data-line="309">
-</span><span data-line="310"><span class="k">def</span><span class="w"> </span><span class="nf">_read</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="311"><span class="w">    </span><span class="sd">"""The document at ``path``, or ``None`` when it is absent, unreadable or not an object."""</span>
-</span><span data-line="312">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="313">        <span class="n">doc</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
-</span><span data-line="314">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="315">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="316">    <span class="k">return</span> <span class="n">doc</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="317">
-</span><span data-line="318">
-</span><span data-line="319"><span class="k">def</span><span class="w"> </span><span class="nf">_address</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="320"><span class="w">    </span><span class="sd">"""``(session, home)`` from ``name`` or ``name@home``, checked as one short line each."""</span>
-</span><span data-line="321">    <span class="n">session</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">session</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="322">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"refresh"</span><span class="p">:</span>
-</span><span data-line="323">        <span class="k">if</span> <span class="n">session</span><span class="p">:</span>
-</span><span data-line="324">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a refresh is for the whole page: give no session ('')"</span><span class="p">)</span>
-</span><span data-line="325">        <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
-</span><span data-line="326">    <span class="k">if</span> <span class="ow">not</span> <span class="n">session</span><span class="p">:</span>
-</span><span data-line="327">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a </span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2"> needs a session"</span><span class="p">)</span>
-</span><span data-line="328">    <span class="n">name</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">home</span> <span class="o">=</span> <span class="n">session</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)</span> <span class="k">if</span> <span class="s2">"@"</span> <span class="ow">in</span> <span class="n">session</span> <span class="k">else</span> <span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="329">    <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="p">):</span>
-</span><span data-line="330">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">part</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">NAME_LIMIT</span> <span class="ow">or</span> <span class="n">_CONTROL</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">part</span><span class="p">):</span>
-</span><span data-line="331">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="si">!r}</span><span class="s2"> is not a session name"</span><span class="p">)</span>
-</span><span data-line="332">    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
-</span><span data-line="333">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="si">!r}</span><span class="s2"> names no session"</span><span class="p">)</span>
-</span><span data-line="334">    <span class="k">return</span> <span class="n">name</span><span class="p">,</span> <span class="n">home</span>
-</span><span data-line="335">
-</span><span data-line="336">
-</span><span data-line="337"><span class="k">def</span><span class="w"> </span><span class="nf">_intents</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">create</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="338"><span class="w">    </span><span class="sd">"""The store's ``intents`` folder, refusing a store that is not a directory here."""</span>
-</span><span data-line="339">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.publish</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_remote</span>
-</span><span data-line="340">
-</span><span data-line="341">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">(</span><span class="n">store</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="342">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="343">            <span class="s2">"no console store: pass --store DIR, or set remote in the config file's "</span>
-</span><span data-line="344">            <span class="s2">"[courier] table"</span>
-</span><span data-line="345">        <span class="p">)</span>
-</span><span data-line="346">    <span class="k">if</span> <span class="n">is_remote</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">store</span><span class="p">)):</span>
-</span><span data-line="347">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="348">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">store</span><span class="si">}</span><span class="s2"> is on another machine: run this where the store is, "</span>
-</span><span data-line="349">            <span class="s2">"or pass --store DIR"</span>
-</span><span data-line="350">        <span class="p">)</span>
-</span><span data-line="351">    <span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">store</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
-</span><span data-line="352">    <span class="k">if</span> <span class="ow">not</span> <span class="n">root</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-</span><span data-line="353">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"no console store there: pass --store DIR"</span><span class="p">)</span>
-</span><span data-line="354">    <span class="n">folder</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="s2">"intents"</span>
-</span><span data-line="355">    <span class="k">if</span> <span class="n">create</span><span class="p">:</span>
-</span><span data-line="356">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="357">            <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="358">        <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="359">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="360">                <span class="sa">f</span><span class="s2">"cannot write the store's intents (</span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">strerror</span><span class="si">}</span><span class="s2">)"</span>
-</span><span data-line="361">            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span data-line="362">    <span class="k">return</span> <span class="n">folder</span>
-</span><span data-line="363">
-</span><span data-line="364">
-</span><span data-line="365"><span class="k">def</span><span class="w"> </span><span class="nf">_create</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="366"><span class="w">    </span><span class="sd">"""Write ``body`` to ``path`` whole and only if no file is there (a link, then unlink)."""</span>
-</span><span data-line="367">    <span class="n">tmp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="si">}</span><span class="s2">.tmp"</span><span class="p">)</span>
-</span><span data-line="368">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="369">        <span class="n">tmp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-</span><span data-line="370">        <span class="n">os</span><span class="o">.</span><span class="n">link</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
-</span><span data-line="371">    <span class="k">finally</span><span class="p">:</span>
-</span><span data-line="372">        <span class="n">tmp</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="320">
+</span><span data-line="321">
+<div class="viewcode-block" id="withdraw">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.intents.html#crowsnest.intents.withdraw">[docs]</a>
+</span><span data-line="322"><span class="k">def</span><span class="w"> </span><span class="nf">withdraw</span><span class="p">(</span>
+</span><span data-line="323">    <span class="n">intent</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="324">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="325">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span data-line="326">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="327">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="328"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="329"><span class="w">    </span><span class="sd">"""Queue the withdrawal of a message still waiting; ``{"id", "doc", "reused"}``.</span>
+</span><span data-line="330">
+</span><span data-line="331"><span class="sd">    The courier's next tick settles ``intent`` as ``withdrawn`` (status ``failed``, nothing</span>
+</span><span data-line="332"><span class="sd">    sent), provided it is then still queued or waiting for the owner's tap, and that</span>
+</span><span data-line="333"><span class="sd">    ``source`` is the source that queued it (``None`` is the page's own CLI twin, written</span>
+</span><span data-line="334"><span class="sd">    as ``console``, which may withdraw anything the page could). Checked here so the</span>
+</span><span data-line="335"><span class="sd">    caller hears why at once, and again by the courier, which alone decides. Withdrawing</span>
+</span><span data-line="336"><span class="sd">    twice reuses the first document (its id is derived from the intent's), whose</span>
+</span><span data-line="337"><span class="sd">    ``status`` then says whether that one was applied.</span>
+</span><span data-line="338"><span class="sd">    """</span>
+</span><span data-line="339">    <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="340">        <span class="ow">not</span> <span class="n">DOC_ID</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">intent</span><span class="p">)</span>
+</span><span data-line="341">        <span class="ow">or</span> <span class="n">intent</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">WITHDRAW</span><span class="si">}</span><span class="s2">-"</span><span class="p">)</span>
+</span><span data-line="342">        <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">intent</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">WITHDRAW_ID_ROOM</span>
+</span><span data-line="343">    <span class="p">):</span>
+</span><span data-line="344">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">!r}</span><span class="s2"> is not an intent id"</span><span class="p">)</span>
+</span><span data-line="345">    <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">SOURCE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
+</span><span data-line="346">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="347">            <span class="sa">f</span><span class="s2">"a source is a short lowercase name ([a-z][a-z0-9-]*), not </span><span class="si">{</span><span class="n">source</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="348">        <span class="p">)</span>
+</span><span data-line="349">    <span class="n">folder</span> <span class="o">=</span> <span class="n">_intents</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">create</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="350">    <span class="n">name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">WITHDRAW</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="351">    <span class="n">earlier</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span>
+</span><span data-line="352">    <span class="k">if</span> <span class="n">earlier</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="353">        <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"doc"</span><span class="p">:</span> <span class="n">earlier</span><span class="p">,</span> <span class="s2">"reused"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+</span><span data-line="354">    <span class="n">target</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span>
+</span><span data-line="355">    <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="356">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2"> in the store"</span><span class="p">)</span>
+</span><span data-line="357">    <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">HANDED</span><span class="p">:</span>
+</span><span data-line="358">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2"> is not a message that can be withdrawn"</span><span class="p">)</span>
+</span><span data-line="359">    <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">source_of</span><span class="p">(</span><span class="n">target</span><span class="p">)</span> <span class="o">!=</span> <span class="n">source</span><span class="p">:</span>
+</span><span data-line="360">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="361">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2"> was not queued by </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">: only its sender can withdraw it"</span>
+</span><span data-line="362">        <span class="p">)</span>
+</span><span data-line="363">    <span class="n">approval</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"approval"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"approval"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="364">    <span class="n">waiting</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"delivery"</span><span class="p">)</span> <span class="o">==</span> <span class="n">APPROVAL</span> <span class="ow">and</span> <span class="n">approval</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"pending"</span>
+</span><span data-line="365">    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">waiting</span> <span class="ow">or</span> <span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"queued"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"queued"</span><span class="p">):</span>
+</span><span data-line="366">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="367">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2"> is no longer waiting (</span><span class="si">{</span><span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'status'</span><span class="p">)</span><span class="si">}</span><span class="s2">): nothing to withdraw"</span>
+</span><span data-line="368">        <span class="p">)</span>
+</span><span data-line="369">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="370">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="371">        <span class="s2">"kind"</span><span class="p">:</span> <span class="n">WITHDRAW</span><span class="p">,</span>
+</span><span data-line="372">        <span class="s2">"of"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span>
+</span><span data-line="373">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">moment</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="374">        <span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"milliseconds"</span><span class="p">)</span>
+</span><span data-line="375">        <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"+00:00"</span><span class="p">,</span> <span class="s2">"Z"</span><span class="p">),</span>
+</span><span data-line="376">        <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"queued"</span><span class="p">,</span>
+</span><span data-line="377">        <span class="s2">"source"</span><span class="p">:</span> <span class="n">source</span> <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"console"</span><span class="p">,</span>
+</span><span data-line="378">    <span class="p">}</span>
+</span><span data-line="379">    <span class="k">if</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">))</span> <span class="o">&gt;=</span> <span class="n">MAX_DOCS</span><span class="p">:</span>
+</span><span data-line="380">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the store's intents are full (</span><span class="si">{</span><span class="n">MAX_DOCS</span><span class="si">}</span><span class="s2">); nothing was queued"</span><span class="p">)</span>
+</span><span data-line="381">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="382">        <span class="n">_create</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.json"</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+</span><span data-line="383">    <span class="k">except</span> <span class="ne">FileExistsError</span><span class="p">:</span>
+</span><span data-line="384">        <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"doc"</span><span class="p">:</span> <span class="n">_read</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">doc</span><span class="p">,</span> <span class="s2">"reused"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+</span><span data-line="385">    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="386">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"could not queue the withdrawal (</span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">strerror</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="387">    <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"doc"</span><span class="p">:</span> <span class="n">doc</span><span class="p">,</span> <span class="s2">"reused"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span></div>
+
+</span><span data-line="388">
+</span><span data-line="389">
+</span><span data-line="390"><span class="k">def</span><span class="w"> </span><span class="nf">_printable</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="391"><span class="w">    </span><span class="sd">"""``text`` without control, format or private-use characters; a control becomes a space."""</span>
+</span><span data-line="392">    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span data-line="393">        <span class="s2">" "</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"</span><span class="se">\t\n\r</span><span class="s2">"</span> <span class="k">else</span> <span class="n">c</span>
+</span><span data-line="394">        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">text</span>
+</span><span data-line="395">        <span class="k">if</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"</span><span class="se">\t\n\r</span><span class="s2">"</span> <span class="ow">or</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">category</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Cc"</span><span class="p">,</span> <span class="s2">"Cf"</span><span class="p">,</span> <span class="s2">"Co"</span><span class="p">)</span>
+</span><span data-line="396">    <span class="p">)</span>
+</span><span data-line="397">
+</span><span data-line="398">
+</span><span data-line="399"><span class="k">def</span><span class="w"> </span><span class="nf">_read</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="400"><span class="w">    </span><span class="sd">"""The document at ``path``, or ``None`` when it is absent, unreadable or not an object."""</span>
+</span><span data-line="401">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="402">        <span class="n">doc</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span data-line="403">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="404">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="405">    <span class="k">return</span> <span class="n">doc</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="406">
+</span><span data-line="407">
+</span><span data-line="408"><span class="k">def</span><span class="w"> </span><span class="nf">_address</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="409"><span class="w">    </span><span class="sd">"""``(session, home)`` from ``name`` or ``name@home``, checked as one short line each."""</span>
+</span><span data-line="410">    <span class="n">session</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">session</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="411">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"refresh"</span><span class="p">:</span>
+</span><span data-line="412">        <span class="k">if</span> <span class="n">session</span><span class="p">:</span>
+</span><span data-line="413">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a refresh is for the whole page: give no session ('')"</span><span class="p">)</span>
+</span><span data-line="414">        <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
+</span><span data-line="415">    <span class="k">if</span> <span class="ow">not</span> <span class="n">session</span><span class="p">:</span>
+</span><span data-line="416">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a </span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2"> needs a session"</span><span class="p">)</span>
+</span><span data-line="417">    <span class="n">name</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">home</span> <span class="o">=</span> <span class="n">session</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)</span> <span class="k">if</span> <span class="s2">"@"</span> <span class="ow">in</span> <span class="n">session</span> <span class="k">else</span> <span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="418">    <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="p">):</span>
+</span><span data-line="419">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">part</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">NAME_LIMIT</span> <span class="ow">or</span> <span class="n">_CONTROL</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">part</span><span class="p">):</span>
+</span><span data-line="420">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="si">!r}</span><span class="s2"> is not a session name"</span><span class="p">)</span>
+</span><span data-line="421">    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
+</span><span data-line="422">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="si">!r}</span><span class="s2"> names no session"</span><span class="p">)</span>
+</span><span data-line="423">    <span class="k">return</span> <span class="n">name</span><span class="p">,</span> <span class="n">home</span>
+</span><span data-line="424">
+</span><span data-line="425">
+</span><span data-line="426"><span class="k">def</span><span class="w"> </span><span class="nf">_intents</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">create</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="427"><span class="w">    </span><span class="sd">"""The store's ``intents`` folder, refusing a store that is not a directory here."""</span>
+</span><span data-line="428">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.publish</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_remote</span>
+</span><span data-line="429">
+</span><span data-line="430">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">(</span><span class="n">store</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="431">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="432">            <span class="s2">"no console store: pass --store DIR, or set remote in the config file's "</span>
+</span><span data-line="433">            <span class="s2">"[courier] table"</span>
+</span><span data-line="434">        <span class="p">)</span>
+</span><span data-line="435">    <span class="k">if</span> <span class="n">is_remote</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">store</span><span class="p">)):</span>
+</span><span data-line="436">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="437">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">store</span><span class="si">}</span><span class="s2"> is on another machine: run this where the store is, "</span>
+</span><span data-line="438">            <span class="s2">"or pass --store DIR"</span>
+</span><span data-line="439">        <span class="p">)</span>
+</span><span data-line="440">    <span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">store</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+</span><span data-line="441">    <span class="k">if</span> <span class="ow">not</span> <span class="n">root</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+</span><span data-line="442">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"no console store there: pass --store DIR"</span><span class="p">)</span>
+</span><span data-line="443">    <span class="n">folder</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="s2">"intents"</span>
+</span><span data-line="444">    <span class="k">if</span> <span class="n">create</span><span class="p">:</span>
+</span><span data-line="445">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="446">            <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="447">        <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="448">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="449">                <span class="sa">f</span><span class="s2">"cannot write the store's intents (</span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">strerror</span><span class="si">}</span><span class="s2">)"</span>
+</span><span data-line="450">            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="451">    <span class="k">return</span> <span class="n">folder</span>
+</span><span data-line="452">
+</span><span data-line="453">
+</span><span data-line="454"><span class="k">def</span><span class="w"> </span><span class="nf">_create</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="455"><span class="w">    </span><span class="sd">"""Write ``body`` to ``path`` whole and only if no file is there (a link, then unlink)."""</span>
+</span><span data-line="456">    <span class="n">tmp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="si">}</span><span class="s2">.tmp"</span><span class="p">)</span>
+</span><span data-line="457">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="458">        <span class="n">tmp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</span><span data-line="459">        <span class="n">os</span><span class="o">.</span><span class="n">link</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+</span><span data-line="460">    <span class="k">finally</span><span class="p">:</span>
+</span><span data-line="461">        <span class="n">tmp</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -568,7 +660,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=8792eeec"></script>
+      <script src="../../_static/documentation_options.js?v=23ea6af5"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -44,6 +44,7 @@ control, format and private-use character (Unicode Cc, Cf, Co) before clipping.
 | [`keyed_id`](#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry. |
 | [`put`](#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record. |
 | [`status`](#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.          |
+| [`withdraw`](#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.      |
 
 ### crowsnest.intents.HELD_FIELDS *= ('id', 'kind', 'session', 'home', 'text', 'source', 'asked_at', 'expires_at')*
 
@@ -111,6 +112,21 @@ What became of one intent: `{"id", "status", "answer"}`, a fixed shape.
 `status` is one of [`STATUSES`](#crowsnest.intents.STATUSES), `unknown`, or `missing` (no such document);
 `answer` is one sanitised line, the courier’s or a session’s answer when there is
 one, else `WAITING`’s line for the status.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.intents.withdraw(intent, , store, source=None, now=None)
+
+Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.
+
+The courier’s next tick settles `intent` as `withdrawn` (status `failed`, nothing
+sent), provided it is then still queued or waiting for the owner’s tap, and that
+`source` is the source that queued it (`None` is the page’s own CLI twin, written
+as `console`, which may withdraw anything the page could). Checked here so the
+caller hears why at once, and again by the courier, which alone decides. Withdrawing
+twice reuses the first document (its id is derived from the intent’s), whose
+`status` then says whether that one was applied.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

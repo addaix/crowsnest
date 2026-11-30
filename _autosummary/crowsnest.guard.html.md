@@ -59,7 +59,7 @@ cap applies only when `max_sessions` is configured.
 | [`last_session`](#crowsnest.guard.last_session)(name, \*[, home, names])              | The most recent session that went by `name`: `{session_id, cwd, transcript, active_at, bridge_session_id}`, or `None`. |
 | [`last_words`](#crowsnest.guard.last_words)(session)                                | The opening and the end of the session's last reply, on one line; `""` if none.                                        |
 | [`meminfo`](#crowsnest.guard.meminfo)([path])                                    | `/proc/meminfo` in bytes, `{}` where there is none (macOS, a test's path).                                             |
-| [`notify`](#crowsnest.guard.notify)(url, title, body, \*[, timeout, click])     | POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.                                          |
+| [`notify`](#crowsnest.guard.notify)(url, title, body, \*[, timeout, ...])       | POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.                                          |
 | [`oom_pass`](#crowsnest.guard.oom_pass)(\*[, home, config, settings, ...])        | Write each registered session's tier into its process and every descendant.                                            |
 | [`plan`](#crowsnest.guard.plan)(\*[, home, config, settings, sessions, ...])  | Every live session, each `{"session": row, "close": bool, "keep_because": [...]}`.                                     |
 | [`reap`](#crowsnest.guard.reap)(\*[, apply, home, config, settings, ...])     | The plan, and -- only with `apply=True` -- the closes, at most `max_closes`.                                           |
@@ -209,11 +209,13 @@ The opening and the end of the session’s last reply, on one line; `""` if none
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### crowsnest.guard.notify(url, title, body, , timeout=10.0, click='')
+### crowsnest.guard.notify(url, title, body, , timeout=10.0, click='', priority='')
 
 POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.
 
-`click` is the link a tap on the notification opens (ntfy’s `Click` header).
+`click` is the link a tap on the notification opens (ntfy’s `Click` header);
+`priority` is ntfy’s `Priority` header (`high` breaks through a quiet topic and,
+on iOS, is delivered as time-sensitive), unset for the server’s default.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

@@ -1,4 +1,4 @@
-> built 2026-11-30 13:29 UTC from 7d161b7 (main) · crowsnest 0.0.146. Details: build_info.json
+> built 2026-11-30 18:27 UTC from 5cd7d70 (main) · crowsnest 0.0.147. Details: build_info.json
 
 # index.html.md
 
@@ -2262,7 +2262,7 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None)
+### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='')
 
 Carry the console store at `remote` both ways once; the summary of what moved.
 
@@ -2305,6 +2305,14 @@ unless the config file’s `[courier]` table turns them on (read by
   `approve_hold` expires, never delivered. Approval wins over `deliver_sources`
   and over the watcher. Which intents were approved is kept in this machine’s own
   state, never in a document, so no stored field can approve itself.
+- `approve_url` is the page holding the card: a held intent’s status line names it
+  (`AWAITING_AT`), so a voice model reading `intent status` can say where to
+  tap. Held intents whose line predates it get the new line on the next tick.
+- A `kind: withdraw` document (`WITHDRAW`) from the source that queued an
+  intent, or from the page, settles that intent `withdrawn` while it is still queued
+  or waiting for a tap; nothing is sent. It can never approve.
+- An approved `ask` or `tell` addressed to a name in `LOOKOUT_NAMES` that is
+  no live session’s goes to the watching session (`watcher`, then `lookouts`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -2820,7 +2828,7 @@ cap applies only when `max_sessions` is configured.
 | [`last_session`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.last_session)(name, \*[, home, names])              | The most recent session that went by `name`: `{session_id, cwd, transcript, active_at, bridge_session_id}`, or `None`. |
 | [`last_words`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.last_words)(session)                                | The opening and the end of the session's last reply, on one line; `""` if none.                                        |
 | [`meminfo`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.meminfo)([path])                                    | `/proc/meminfo` in bytes, `{}` where there is none (macOS, a test's path).                                             |
-| [`notify`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.notify)(url, title, body, \*[, timeout, click])     | POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.                                          |
+| [`notify`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.notify)(url, title, body, \*[, timeout, ...])       | POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.                                          |
 | [`oom_pass`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.oom_pass)(\*[, home, config, settings, ...])        | Write each registered session's tier into its process and every descendant.                                            |
 | [`plan`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.plan)(\*[, home, config, settings, sessions, ...])  | Every live session, each `{"session": row, "close": bool, "keep_because": [...]}`.                                     |
 | [`reap`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.reap)(\*[, apply, home, config, settings, ...])     | The plan, and -- only with `apply=True` -- the closes, at most `max_closes`.                                           |
@@ -2970,11 +2978,13 @@ The opening and the end of the session’s last reply, on one line; `""` if none
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### crowsnest.guard.notify(url, title, body, , timeout=10.0, click='')
+### crowsnest.guard.notify(url, title, body, , timeout=10.0, click='', priority='')
 
 POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.
 
-`click` is the link a tap on the notification opens (ntfy’s `Click` header).
+`click` is the link a tap on the notification opens (ntfy’s `Click` header);
+`priority` is ntfy’s `Priority` header (`high` breaks through a quiet topic and,
+on iOS, is delivered as time-sensitive), unset for the server’s default.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -4181,6 +4191,7 @@ control, format and private-use character (Unicode Cc, Cf, Co) before clipping.
 | [`keyed_id`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry. |
 | [`put`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record. |
 | [`status`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.          |
+| [`withdraw`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.      |
 
 ### crowsnest.intents.HELD_FIELDS *= ('id', 'kind', 'session', 'home', 'text', 'source', 'asked_at', 'expires_at')*
 
@@ -4248,6 +4259,21 @@ What became of one intent: `{"id", "status", "answer"}`, a fixed shape.
 `status` is one of [`STATUSES`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.STATUSES), `unknown`, or `missing` (no such document);
 `answer` is one sanitised line, the courier’s or a session’s answer when there is
 one, else `WAITING`’s line for the status.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.intents.withdraw(intent, , store, source=None, now=None)
+
+Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.
+
+The courier’s next tick settles `intent` as `withdrawn` (status `failed`, nothing
+sent), provided it is then still queued or waiting for the owner’s tap, and that
+`source` is the source that queued it (`None` is the page’s own CLI twin, written
+as `console`, which may withdraw anything the page could). Checked here so the
+caller hears why at once, and again by the courier, which alone decides. Withdrawing
+twice reuses the first document (its id is derived from the intent’s), whose
+`status` then says whether that one was applied.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -9989,18 +10015,16 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-11-30 13:29 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/7d161b79817ef90d84d6c0f1bf219f00ce8b7e1e"><code>7d161b7</code></a> on branch <code>main</code>, for **crowsnest 0.0.146** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 18:27 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/5cd7d70f02c7dc950351600fef80c0c104e92399"><code>5cd7d70</code></a> on branch <code>main</code>, for **crowsnest 0.0.147** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.146) is behind the latest release on PyPI (0.0.147): `pip install crowsnest` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/7d161b79817ef90d84d6c0f1bf219f00ce8b7e1e"><code>7d161b79817ef90d84d6c0f1bf219f00ce8b7e1e</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/5cd7d70f02c7dc950351600fef80c0c104e92399"><code>5cd7d70f02c7dc950351600fef80c0c104e92399</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -10011,9 +10035,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46428549207">46428549207</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46484156539">46484156539</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>7d161b79817ef90d84d6c0f1bf219f00ce8b7e1e</code> (in the history of the built commit) |
+| Event commit | <code>5cd7d70f02c7dc950351600fef80c0c104e92399</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10038,13 +10062,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.147/">0.0.147</a>, newer than the documented version (0.0.146).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.147/">0.0.147</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 7d161b79817ef90d84d6c0f1bf219f00ce8b7e1e
+git checkout 5cd7d70f02c7dc950351600fef80c0c104e92399
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
