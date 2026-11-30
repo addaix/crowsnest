@@ -326,12 +326,14 @@ def test_questions_without_the_unread_flag_lists_every_question(tmp_path):
         return then.isoformat().replace("+00:00", "Z")
 
     transcript(
-        tmp_path, "a",
+        tmp_path,
+        "a",
         user("Why is CI slow?", at=ago(50), session="a", uuid="a1"),
         assistant("Cold cache.", at=ago(49), session="a"),
     )
     transcript(
-        tmp_path, "b",
+        tmp_path,
+        "b",
         user("Why is it red?", at=ago(40), session="b", uuid="b1"),
         assistant("A flaky test.", at=ago(39), session="b"),
         user("thanks", at=ago(38), session="b", uuid="b2"),
