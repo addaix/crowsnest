@@ -1,4 +1,4 @@
-> built 2026-11-30 11:35 UTC from 4e85034 (main) · crowsnest 0.0.140. Details: build_info.json
+> built 2026-11-30 12:04 UTC from 8393e50 (main) · crowsnest 0.0.141. Details: build_info.json
 
 # index.html.md
 
@@ -9585,16 +9585,18 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-11-30 11:35 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/4e850345ecad3625b7f76dc875cc425f390477a7"><code>4e85034</code></a> on branch <code>main</code>, for **crowsnest 0.0.140** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 12:04 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/8393e506d0dc6311d262ba2fc3b461aa611004b0"><code>8393e50</code></a> on branch <code>main</code>, for **crowsnest 0.0.141** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.141) is behind the latest release on PyPI (0.0.142): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/4e850345ecad3625b7f76dc875cc425f390477a7"><code>4e850345ecad3625b7f76dc875cc425f390477a7</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/8393e506d0dc6311d262ba2fc3b461aa611004b0"><code>8393e506d0dc6311d262ba2fc3b461aa611004b0</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -9605,9 +9607,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46410388925">46410388925</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46414709801">46414709801</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>4e850345ecad3625b7f76dc875cc425f390477a7</code> (in the history of the built commit) |
+| Event commit | <code>8393e506d0dc6311d262ba2fc3b461aa611004b0</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9632,13 +9634,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.140/">0.0.140</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.142/">0.0.142</a>, newer than the documented version (0.0.141).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 4e850345ecad3625b7f76dc875cc425f390477a7
+git checkout 8393e506d0dc6311d262ba2fc3b461aa611004b0
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
