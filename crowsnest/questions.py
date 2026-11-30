@@ -44,6 +44,7 @@ __all__ = [
     "UNANSWERED",
     "candidates",
     "dflt_cache_dir",
+    "probably_unread",
     "question_rows",
     "scan",
 ]
@@ -73,8 +74,9 @@ MAX_KEPT = 20_000
 
 #: Bumped when what a cache file holds changes, so an old one is read again. 4: openloops
 #: 0.1.49 makes a message from another session start a turn, so a reply cached under the
-#: prompt before it was paired wrongly (#236).
-CACHE_VERSION = 4
+#: prompt before it was paired wrongly (#236). 5: each question keeps the id of the
+#: record its reply came from and when a typed prompt next arrived (#233).
+CACHE_VERSION = 5
 
 #: How much of every other turn the cache keeps, for finding an answer given elsewhere.
 TURN_PROMPT_KEPT = 1500
@@ -158,6 +160,11 @@ def _read(path: Path) -> _Read:
                 "replied_at": replied_at,
                 "closed": i < len(found) - 1,
                 "first": i == 0,
+                # openloops' `Exchange` fields (#90): the reply's record, and when the
+                # person typed again in this session (`""`: never). A version of
+                # openloops without them leaves both unknown (`None`), never "unread".
+                "reply_uuid": getattr(e, "reply_uuid", None),
+                "followed_up_at": getattr(e, "followed_up_at", None),
             }
         )
     cwd = next((str(r.get("cwd")) for r in records if r.get("cwd")), "")
@@ -281,6 +288,37 @@ def _epoch(stamp: str) -> float | None:
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
     return moment.timestamp()
+
+
+def probably_unread(state: str, exchange: Mapping) -> bool:
+    """Whether the person has probably not read the answer to this question (#233).
+
+    An answer is *probably unread* when the turn gave one and the person typed nothing
+    more in that session afterwards (``followed_up_at`` is ``""``): a person who typed
+    again was there and saw it. It is a ranking, never a verdict: an answer may be read
+    without a reply. Where openloops does not say (``followed_up_at`` is ``None``, an
+    older cache or an older openloops), the answer counts as unread, as every answer
+    did before.
+
+    >>> probably_unread("answered", {"followed_up_at": ""})
+    True
+    >>> probably_unread("answered", {"followed_up_at": "2026-11-30T10:00:00Z"})
+    False
+    >>> probably_unread("unanswered", {"followed_up_at": ""})
+    False
+    """
+    if state not in (ANSWERED, PARTLY, ELSEWHERE):
+        return False
+    return not exchange.get("followed_up_at")
+
+
+def _unread_after(followed_up_at: Any, answered_at: Any) -> bool:
+    """Whether nothing was typed after the answer arrived: no follow-up, or one that came
+    before it (a question answered in another session, long after the person moved on)."""
+    if not followed_up_at:
+        return True
+    typed, came = _epoch(followed_up_at), _epoch(answered_at)
+    return typed is not None and came is not None and typed < came
 
 
 def _state(exchange: Mapping, *, running: bool) -> str:
@@ -449,6 +487,9 @@ def question_rows(
                         "asked_epoch": asked,
                         "answer": reply,
                         "answered_at": exchange.get("replied_at") if reply else "",
+                        "answer_uuid": (exchange.get("reply_uuid") or "") if reply else "",
+                        "followed_up_at": exchange.get("followed_up_at"),
+                        "probably_unread": probably_unread(state, exchange),
                         "state": state,
                         "answer_hash": digest(reply) if reply else "",
                         "answered_by": "",
@@ -492,6 +533,8 @@ def _pair_elsewhere(
             "answer_hash": hashlib.sha1(reply.encode("utf-8")).hexdigest()[:16],
             "answered_by": str(there.get("label") or match.get("title") or ""),
             "answered_session": match["session"],
+            # Typing in the asking session before the answer came is not reading it.
+            "probably_unread": _unread_after(row.get("followed_up_at"), match.get("replied_at")),
             "answered_url": str(there.get("session_url") or ""),
             "a_gist": str(doc.get("a") or ""),
             "verdict": {"group": ITEM_KIND, "why": ELSEWHERE},

@@ -492,7 +492,6 @@ def test_publish_gives_the_inbox_the_questions_the_report_drew(tmp_path, monkeyp
         [
             user("Fix the build. Why is CI slow?", at=ago(30), session="s9", uuid="p1"),
             assistant("Because the cache was cold.", at=ago(29), session="s9"),
-            user("Thanks.", at=ago(28), session="s9", uuid="p2"),
         ],
     )
     cfg = tmp_path / "config.toml"
