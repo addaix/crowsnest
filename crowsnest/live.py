@@ -116,7 +116,10 @@ def publishable(value, *, limit: int | None = None) -> str:
     return clipped if clipped == clean else _html.unescape(_Sanitizer().text(clipped))
 
 
-_KEY_BLOCK = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----.*?(?:-----END [^-]*-----|\Z)", re.DOTALL)
+_KEY_BLOCK = re.compile(
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----.*?(?:-----END [^-]*-----|\Z)",
+    re.DOTALL,
+)
 
 
 def withhold_blocks(text: str) -> str:

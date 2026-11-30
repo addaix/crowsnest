@@ -13,16 +13,21 @@ from crowsnest import halves, questions, tools
 LONG = (
     "The build was slow because the cache was cold: it took 12 minutes, see "
     "https://example.org/run/42 and run `make warm` first.\n\n"
-    + "More detail about the runners. " * 80
+    + "More detail about the runners. "
+    * 80
 ).strip()
-NOT_ASKED_AGAIN = {"text": "Cold cache: 12 minutes. See https://example.org/run/42; run `make warm`."}
+NOT_ASKED_AGAIN = {
+    "text": "Cold cache: 12 minutes. See https://example.org/run/42; run `make warm`."
+}
 
 
 def test_a_reply_that_fits_is_shown_whole_and_a_long_one_is_cut_or_condensed():
     assert halves.half_of({}, "short") == {"kind": "full", "text": ""}
     raw = halves.half_of({}, LONG)
     assert raw["kind"] == "raw" and 0 < len(raw["text"]) <= halves.HALF_PAGE_CHARS
-    store = {halves.key_of(LONG): {"rev": halves.revision_of(LONG), "text": "Short version."}}
+    store = {
+        halves.key_of(LONG): {"rev": halves.revision_of(LONG), "text": "Short version."}
+    }
     assert halves.half_of(store, LONG) == {"kind": "generated", "text": "Short version."}
     # a reply that changed is not served the old condensed text
     assert halves.half_of(store, LONG + " more")["kind"] == "raw"
@@ -49,7 +54,9 @@ def test_refresh_condenses_each_long_reply_once_within_the_budget():
         return NOT_ASKED_AGAIN
 
     others = [f"{LONG} variant {i}" for i in range(5)]
-    first = halves.refresh([LONG, "short", LONG, *others], store=store, synthesiser=model, limit=3)
+    first = halves.refresh(
+        [LONG, "short", LONG, *others], store=store, synthesiser=model, limit=3
+    )
     assert (first["made"], first["waiting"], first["current"]) == (3, 3, 0)
     assert all("reply" in b for b in seen) and len(seen) == 3
     again = halves.refresh([LONG, *others], store=store, synthesiser=model, limit=3)
@@ -69,12 +76,16 @@ def test_a_reply_the_model_fails_on_is_asked_again_later_not_every_run():
     # the card falls back to the raw cut meanwhile
     assert halves.half_of(store, LONG)["kind"] == "raw"
     quiet = halves.refresh(
-        [LONG], store=store, synthesiser=lambda b: calls.append(b) or NOT_ASKED_AGAIN,
+        [LONG],
+        store=store,
+        synthesiser=lambda b: calls.append(b) or NOT_ASKED_AGAIN,
         now=t0 + timedelta(minutes=5),
     )
     assert quiet["current"] == 1 and calls == []
     later = halves.refresh(
-        [LONG], store=store, synthesiser=lambda b: calls.append(b) or NOT_ASKED_AGAIN,
+        [LONG],
+        store=store,
+        synthesiser=lambda b: calls.append(b) or NOT_ASKED_AGAIN,
         now=t0 + timedelta(hours=2),
     )
     assert later["made"] == 1 and halves.half_of(store, LONG)["kind"] == "generated"
@@ -83,12 +94,19 @@ def test_a_reply_the_model_fails_on_is_asked_again_later_not_every_run():
     halves.refresh([LONG], store=again, synthesiser=boom, now=t0)
     halves.refresh([LONG], store=again, synthesiser=boom, now=t0 + timedelta(hours=2))
     assert again[halves.key_of(LONG)]["tries"] == 2
-    assert halves.refresh([LONG], store=again, synthesiser=boom, now=t0 + timedelta(hours=3))["current"] == 1
+    assert (
+        halves.refresh(
+            [LONG], store=again, synthesiser=boom, now=t0 + timedelta(hours=3)
+        )["current"]
+        == 1
+    )
 
 
 def test_lost_compares_whole_pieces_never_a_part_of_something_longer():
     assert halves.lost("It took 3 s and 2023 runs.", "2023 runs.") == ["3"]
-    assert halves.lost("see https://e.org/x", "see https://e.org/xyz") == ["https://e.org/x"]
+    assert halves.lost("see https://e.org/x", "see https://e.org/xyz") == [
+        "https://e.org/x"
+    ]
     assert halves.lost("Run `make` then `make test`", "Run `make test`") == ["make"]
     # a reply with more numbers than fit in a short text is not refused for the rest
     many = " ".join(f"line {i} of file.py:{i}00" for i in range(60))
@@ -136,16 +154,27 @@ def drawn(tmp_path, reply, store=None):
 
 
 def test_a_reply_that_fits_opens_as_formatted_text(tmp_path):
-    html = drawn(tmp_path, "## Result\n\n- **fast**: 3 s\n- uses `make warm`\n\n" + "More words here. " * 8)
+    html = drawn(
+        tmp_path,
+        "## Result\n\n- **fast**: 3 s\n- uses `make warm`\n\n" + "More words here. " * 8,
+    )
     body = html.split('<details class="half">', 1)[1].split("</details>", 1)[0]
     assert "<strong>fast</strong>" in body and "<code>make warm</code>" in body
     assert "<li>" in body and "generated" not in body and "raw" not in body
 
 
 def test_a_condensed_one_is_labelled_generated_and_a_cut_one_raw(tmp_path):
-    store = {halves.key_of(LONG): {"rev": halves.revision_of(LONG), "text": NOT_ASKED_AGAIN["text"]}}
+    store = {
+        halves.key_of(LONG): {
+            "rev": halves.revision_of(LONG),
+            "text": NOT_ASKED_AGAIN["text"],
+        }
+    }
     made = drawn(tmp_path, LONG, store=store)
-    assert ">generated</span>" in made.split('<details class="half">', 1)[1].split("</summary>")[0]
+    assert (
+        ">generated</span>"
+        in made.split('<details class="half">', 1)[1].split("</summary>")[0]
+    )
     assert "which is under <em>source</em>" in made
     cut = drawn(tmp_path / "b", LONG)
     head = cut.split('<details class="half">', 1)[1].split("</summary>")[0]
@@ -162,9 +191,14 @@ def test_nothing_active_reaches_the_page_from_a_reply(tmp_path):
     secret = "ghp_" + "b" * 36
     html = drawn(
         tmp_path,
-        f"<script>alert(1)</script> [x](javascript:alert(1)) {secret}\n\n" + "Filler words. " * 20,
+        f"<script>alert(1)</script> [x](javascript:alert(1)) {secret}\n\n"
+        + "Filler words. " * 20,
     )
-    assert "<script" not in html and secret not in html and "javascript:" not in html.replace("[x](javascript:alert(1))", "")
+    assert (
+        "<script" not in html
+        and secret not in html
+        and "javascript:" not in html.replace("[x](javascript:alert(1))", "")
+    )
 
 
 def test_folded_and_lean_rows_carry_no_half_page(tmp_path):
@@ -176,11 +210,15 @@ def test_folded_and_lean_rows_carry_no_half_page(tmp_path):
     assert shown.count('class="half"') == 10 and 'class="half"' not in more
 
 
-def test_generation_spends_what_the_gists_left_and_waits_when_they_wait(tmp_path, monkeypatch):
+def test_generation_spends_what_the_gists_left_and_waits_when_they_wait(
+    tmp_path, monkeypatch
+):
     from crowsnest import gists
 
     asked(tmp_path, reply=LONG, more=False)
-    monkeypatch.setattr(gists, "refresh", lambda *a, **k: {"made": 1, "failed": 0, "waiting": 0})
+    monkeypatch.setattr(
+        gists, "refresh", lambda *a, **k: {"made": 1, "failed": 0, "waiting": 0}
+    )
     monkeypatch.setattr(gists, "refresh_pairs", lambda *a, **k: {})
     counts, calls = {}, []
     tools.questions_rows(
@@ -195,12 +233,19 @@ def test_generation_spends_what_the_gists_left_and_waits_when_they_wait(tmp_path
     )
     assert counts["halves"]["made"] == 1 and len(calls) == 1 and len(store) == 1
     # while gists are still waiting, no half page is asked
-    monkeypatch.setattr(gists, "refresh", lambda *a, **k: {"made": 4, "failed": 0, "waiting": 2})
+    monkeypatch.setattr(
+        gists, "refresh", lambda *a, **k: {"made": 4, "failed": 0, "waiting": 2}
+    )
     again = {}
     tools.questions_rows(
-        home=tmp_path, generate=True, cache_dir=tmp_path / "c", gist_store={},
-        half_store={}, half_synthesiser=lambda b: calls.append(b) or NOT_ASKED_AGAIN,
-        counts=again, now=NOW,
+        home=tmp_path,
+        generate=True,
+        cache_dir=tmp_path / "c",
+        gist_store={},
+        half_store={},
+        half_synthesiser=lambda b: calls.append(b) or NOT_ASKED_AGAIN,
+        counts=again,
+        now=NOW,
     )
     assert "halves" not in again and len(calls) == 1
 
@@ -209,22 +254,40 @@ def test_a_private_key_block_is_withheld_whole_from_the_model_and_the_page(tmp_p
     key = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\nabcdEFGH1234\n-----END PRIVATE KEY-----"
     assert "MIIEvQ" not in halves.brief_of(f"Here:\n{key}\nafter")["reply"]
     html = drawn(tmp_path, f"Here is the key:\n{key}\n" + "Filler words here. " * 20)
-    assert "MIIEvQ" not in html and "abcdEFGH" not in html and "withheld: private key" in html
+    assert (
+        "MIIEvQ" not in html
+        and "abcdEFGH" not in html
+        and "withheld: private key" in html
+    )
 
 
 def test_the_pairings_are_asked_only_when_nothing_else_was(tmp_path, monkeypatch):
     from crowsnest import gists
 
     asked(tmp_path, reply=LONG, more=False)
-    monkeypatch.setattr(gists, "refresh", lambda *a, **k: {"made": 0, "failed": 0, "waiting": 0})
+    monkeypatch.setattr(
+        gists, "refresh", lambda *a, **k: {"made": 0, "failed": 0, "waiting": 0}
+    )
     paired = []
     monkeypatch.setattr(gists, "refresh_pairs", lambda *a, **k: paired.append(1) or {})
     tools.questions_rows(
-        home=tmp_path, generate=True, cache_dir=tmp_path / "c", gist_store={},
-        half_store={}, half_synthesiser=lambda b: NOT_ASKED_AGAIN, counts={}, now=NOW,
+        home=tmp_path,
+        generate=True,
+        cache_dir=tmp_path / "c",
+        gist_store={},
+        half_store={},
+        half_synthesiser=lambda b: NOT_ASKED_AGAIN,
+        counts={},
+        now=NOW,
     )
     assert paired == []  # the half page spent the run's budget
     tools.questions_rows(
-        home=tmp_path, generate=True, cache_dir=tmp_path / "c", gist_store={},
-        half_store={"x": 1}, half_synthesiser=lambda b: NOT_ASKED_AGAIN, counts={}, now=NOW,
+        home=tmp_path,
+        generate=True,
+        cache_dir=tmp_path / "c",
+        gist_store={},
+        half_store={"x": 1},
+        half_synthesiser=lambda b: NOT_ASKED_AGAIN,
+        counts={},
+        now=NOW,
     )

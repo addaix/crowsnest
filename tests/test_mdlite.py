@@ -14,7 +14,10 @@ def test_paragraphs_lists_code_and_emphasis_are_drawn():
         "Intro with `code` and **bold** and *em*.\n\n"
         "1. first\n2. second\n\n- a\n- b\n\n```\nls -l\nrm x\n```\n\n> quoted"
     )
-    assert "<p>Intro with <code>code</code> and <strong>bold</strong> and <em>em</em>.</p>" in html
+    assert (
+        "<p>Intro with <code>code</code> and <strong>bold</strong> and <em>em</em>.</p>"
+        in html
+    )
     assert "<ol><li>first</li><li>second</li></ol>" in html
     assert "<ul><li>a</li><li>b</li></ul>" in html
     assert "<pre><code>ls -l\nrm x</code></pre>" in html
@@ -57,7 +60,10 @@ def test_only_web_addresses_become_links():
 
 
 def test_the_cleaner_runs_before_anything_is_made_of_a_line():
-    html = render("token ghp_SECRET here\n\nplain", clean=lambda s: s.replace("ghp_SECRET", "[withheld]"))
+    html = render(
+        "token ghp_SECRET here\n\nplain",
+        clean=lambda s: s.replace("ghp_SECRET", "[withheld]"),
+    )
     assert "ghp_SECRET" not in html and "[withheld]" in html
 
 

@@ -156,7 +156,9 @@ def _pieces(text: str) -> tuple[list[str], list[str], list[str]]:
     links = list(dict.fromkeys(m.group(0).rstrip(".,;:") for m in _LINK.finditer(text)))
     codes = list(dict.fromkeys(m.group(1) for m in _CODE.finditer(text)))
     bare = _CODE.sub(" ", _LINK.sub(" ", text))
-    numbers = list(dict.fromkeys(m.group(0).rstrip(".,;:") for m in _NUMBER.finditer(bare)))
+    numbers = list(
+        dict.fromkeys(m.group(0).rstrip(".,;:") for m in _NUMBER.finditer(bare))
+    )
     return links, codes, numbers
 
 
@@ -262,7 +264,9 @@ def refresh(
         store[key_of(reply)] = {
             "rev": revision_of(reply),
             "text": kept(answer, reply),
-            "model": str(answer.get("model") or "") if isinstance(answer, Mapping) else "",
+            "model": str(answer.get("model") or "")
+            if isinstance(answer, Mapping)
+            else "",
             "made_at": now.isoformat(timespec="seconds"),
         }
         made += 1
@@ -285,7 +289,8 @@ def _retry_due(doc: Mapping, now: datetime) -> bool:
     if failed.tzinfo is None:
         failed = failed.replace(tzinfo=timezone.utc)
     wait = min(
-        RETRY_BASE_SECONDS * 2 ** max(0, int(doc.get("tries") or 1) - 1), RETRY_MAX_SECONDS
+        RETRY_BASE_SECONDS * 2 ** max(0, int(doc.get("tries") or 1) - 1),
+        RETRY_MAX_SECONDS,
     )
     return (now - failed).total_seconds() >= wait
 

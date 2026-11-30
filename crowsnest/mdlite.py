@@ -91,18 +91,18 @@ def _withheld(line: str, clean: Callable[[str], str] | None) -> str:
 
 def render(text: str, *, clean: Callable[[str], str] | None = None) -> str:
     """``text`` (markdown) as a fragment of HTML that carries no script and no attribute
-    but a link's ``href``.
+        but a link's ``href``.
 
-    ``clean`` is applied to every source line before it is escaped, and again to the line
-with its markup marks (``* ` ``) removed, so a credential-shaped string split by markup
-is withheld too.
+        ``clean`` is applied to every source line before it is escaped, and again to the line
+    with its markup marks (``* ` ``) removed, so a credential-shaped string split by markup
+    is withheld too.
 
-    >>> render("Use `ls -l`.\\n\\n- one\\n- **two**")
-    '<p>Use <code>ls -l</code>.</p><ul><li>one</li><li><strong>two</strong></li></ul>'
-    >>> render("<script>alert(1)</script> [x](javascript:alert(1))")
-    '<p>&lt;script&gt;alert(1)&lt;/script&gt; [x](javascript:alert(1))</p>'
-    >>> render("[docs](https://example.org/a?b=1&c=2)")
-    '<p><a href="https://example.org/a?b=1&amp;c=2" rel="noopener noreferrer" target="_blank">docs</a></p>'
+        >>> render("Use `ls -l`.\\n\\n- one\\n- **two**")
+        '<p>Use <code>ls -l</code>.</p><ul><li>one</li><li><strong>two</strong></li></ul>'
+        >>> render("<script>alert(1)</script> [x](javascript:alert(1))")
+        '<p>&lt;script&gt;alert(1)&lt;/script&gt; [x](javascript:alert(1))</p>'
+        >>> render("[docs](https://example.org/a?b=1&c=2)")
+        '<p><a href="https://example.org/a?b=1&amp;c=2" rel="noopener noreferrer" target="_blank">docs</a></p>'
     """
     text = str(text or "").replace("\x00", "")
     lines = [_withheld(line, clean) for line in text.splitlines()]
@@ -144,14 +144,20 @@ is withheld too.
             tag, item = ("ul", _BULLET) if _BULLET.match(line) else ("ol", _NUMBERED)
             items = []
             while i < len(lines) and item.match(lines[i]):
-                items.append(_inline(html.escape(item.match(lines[i]).group(1), quote=True)))
+                items.append(
+                    _inline(html.escape(item.match(lines[i]).group(1), quote=True))
+                )
                 i += 1
-            blocks.append(f"<{tag}>" + "".join(f"<li>{x}</li>" for x in items) + f"</{tag}>")
+            blocks.append(
+                f"<{tag}>" + "".join(f"<li>{x}</li>" for x in items) + f"</{tag}>"
+            )
         elif _QUOTE.match(line):
             flush()
             quoted = []
             while i < len(lines) and _QUOTE.match(lines[i]):
-                quoted.append(_inline(html.escape(_QUOTE.match(lines[i]).group(1), quote=True)))
+                quoted.append(
+                    _inline(html.escape(_QUOTE.match(lines[i]).group(1), quote=True))
+                )
                 i += 1
             blocks.append("<blockquote><p>" + "<br>".join(quoted) + "</p></blockquote>")
         elif _INDENTED.match(line) and not paragraph:
