@@ -385,7 +385,7 @@ any of the user’s terminals on this machine, whichever account a terminal is s
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.lineage.record_spawn(child, , child_session_id='', project='', home=None, environ=None, lineage_path=None, at='', brief='')
+### crowsnest.lineage.record_spawn(child, , child_session_id='', project='', home=None, environ=None, lineage_path=None, at='', brief='', model=None, effort=None)
 
 Write the `spawn` line for a session just created. **Never raises.**
 
@@ -418,7 +418,7 @@ is skipped, as in [`from_records()`](#crowsnest.lineage.from_records).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.lineage.spawn_event(child, , child_session_id='', project='', parent=None, at='', source='event', confidence='recorded', brief='')
+### crowsnest.lineage.spawn_event(child, , child_session_id='', project='', parent=None, at='', source='event', confidence='recorded', brief='', model=None, effort=None)
 
 One `spawn` line for the event log, shaped like every other line in it.
 
@@ -435,6 +435,10 @@ that a reader can tell “spawned by nobody we could name” (`parent` present, 
 
 `brief` is the prompt the child was started with; the line keeps `brief_of()`
 it, under `brief`, and has no such field when there was none.
+
+`model` and `effort` are what the session was started with (`''` is “passed
+none”); a line without the keys comes from a version that did not record them, and
+`unrecorded_since()` reads that absence.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

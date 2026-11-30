@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-11-30T09:45:52Z",
+  "built_at": "2026-11-30T09:55:11Z",
   "package": {
     "name": "crowsnest",
-    "version": "0.0.136",
+    "version": "0.0.137",
     "display_name": "crowsnest",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "b7a259966b86f9a3f39f9f3dd89f5b25b8f069a7",
-    "short_commit": "b7a2599",
+    "commit": "c21e7f37d966b6ba21419ff2aea77c0fb5201e64",
+    "short_commit": "c21e7f3",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/crowsnest",
-    "commit_url": "https://github.com/thorwhalen/crowsnest/commit/b7a259966b86f9a3f39f9f3dd89f5b25b8f069a7",
+    "commit_url": "https://github.com/thorwhalen/crowsnest/commit/c21e7f37d966b6ba21419ff2aea77c0fb5201e64",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/crowsnest",
-    "sha": "b7a259966b86f9a3f39f9f3dd89f5b25b8f069a7",
+    "sha": "c21e7f37d966b6ba21419ff2aea77c0fb5201e64",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "46393259766",
-    "run_url": "https://github.com/thorwhalen/crowsnest/actions/runs/46393259766",
+    "run_id": "46394713823",
+    "run_url": "https://github.com/thorwhalen/crowsnest/actions/runs/46394713823",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.136",
+    "latest": "0.0.137",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/crowsnest && cd crowsnest\ngit checkout b7a259966b86f9a3f39f9f3dd89f5b25b8f069a7\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/crowsnest && cd crowsnest\ngit checkout c21e7f37d966b6ba21419ff2aea77c0fb5201e64\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
