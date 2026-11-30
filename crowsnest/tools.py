@@ -1634,7 +1634,8 @@ def questions(
     """What the person asked their sessions in the last two weeks, and what each answered.
 
     ``{"questions": [...], "counts": {...}}``, newest first; ``unanswered`` keeps only
-    those no turn answered, ``unread`` only those whose answer is probably unread. Each row names its session, the question, the message it was
+    those no turn answered, ``unread`` only those whose answer is probably unread. Each row
+    names its session, the question, the message it was
     in, the reply and its state (``answered``, ``unanswered``, ``pending``). Each row says
     whether its answer is ``probably_unread`` (#233), and ``counts`` totals them.
     """
@@ -1648,14 +1649,14 @@ def questions(
     ctx = dflt_row_context(config=config)
     marks = question_marks(rows, row_context=ctx)
     rows = [{**r, "probably_unread": m["probably_unread"]} for r, m in zip(rows, marks)]
-    unread = sum(1 for r in rows if r["probably_unread"])
+    probably = sum(1 for r in rows if r["probably_unread"])
     if unanswered:
         rows = [r for r in rows if r["state"] == "unanswered"]
     if unread:
         rows = [r for r in rows if r["probably_unread"]]
     return {
         "questions": rows,
-        "counts": {"asked": sum(counts.values()), "probably_unread": unread, **counts},
+        "counts": {"asked": sum(counts.values()), "probably_unread": probably, **counts},
     }
 
 
