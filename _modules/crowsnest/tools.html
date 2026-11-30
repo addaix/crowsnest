@@ -1397,7 +1397,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="1217">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span> <span class="k">as</span> <span class="n">_guard</span>
 </span><span data-line="1218">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard_settings</span>
 </span><span data-line="1219">
-</span><span data-line="1220">        <span class="n">target</span> <span class="o">=</span> <span class="n">settings</span><span class="o">.</span><span class="n">approve_notify</span> <span class="ow">or</span> <span class="n">guard_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span><span class="o">.</span><span class="n">notify</span>
+</span><span data-line="1220">        <span class="n">named</span> <span class="o">=</span> <span class="n">settings</span><span class="o">.</span><span class="n">approve_notify</span> <span class="ow">or</span> <span class="n">guard_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span><span class="o">.</span><span class="n">notify</span>
 </span><span data-line="1221">        <span class="n">link</span> <span class="o">=</span> <span class="p">(</span>
 </span><span data-line="1222">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">settings</span><span class="o">.</span><span class="n">approve_url</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/#approvals"</span>
 </span><span data-line="1223">            <span class="k">if</span> <span class="n">settings</span><span class="o">.</span><span class="n">approve_url</span>
@@ -1405,7 +1405,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="1225">        <span class="p">)</span>
 </span><span data-line="1226">
 </span><span data-line="1227">        <span class="k">def</span><span class="w"> </span><span class="nf">announce</span><span class="p">(</span><span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="1228">            <span class="k">return</span> <span class="n">_guard</span><span class="o">.</span><span class="n">notify</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span> <span class="n">click</span><span class="o">=</span><span class="n">link</span><span class="p">)</span>
+</span><span data-line="1228">            <span class="k">return</span> <span class="n">_guard</span><span class="o">.</span><span class="n">notify</span><span class="p">(</span><span class="n">_guard</span><span class="o">.</span><span class="n">notify_url</span><span class="p">(</span><span class="n">named</span><span class="p">),</span> <span class="n">title</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span> <span class="n">click</span><span class="o">=</span><span class="n">link</span><span class="p">)</span>
 </span><span data-line="1229">
 </span><span data-line="1230">    <span class="n">done</span> <span class="o">=</span> <span class="n">_courier</span><span class="o">.</span><span class="n">tick</span><span class="p">(</span>
 </span><span data-line="1231">        <span class="n">remote</span><span class="p">,</span>
@@ -3038,7 +3038,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=8a967ab3"></script>
+      <script src="../../_static/documentation_options.js?v=e863fa38"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
