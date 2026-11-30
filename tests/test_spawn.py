@@ -1426,7 +1426,9 @@ def _transcript(home, sid, *models_efforts):
 def test_original_settings_reads_the_newest_request(tmp_path):
     from crowsnest.spawn import original_settings
 
-    _transcript(tmp_path, "s1", ("claude-opus-5-5", "high"), ("claude-fable-5-2", "xhigh"))
+    _transcript(
+        tmp_path, "s1", ("claude-opus-5-5", "high"), ("claude-fable-5-2", "xhigh")
+    )
     assert original_settings("s1", cwd="/some/repo", home=tmp_path) == (
         "claude-fable-5-2",
         "xhigh",
@@ -1447,11 +1449,16 @@ def test_a_resumed_session_keeps_its_model_and_effort_not_the_default(
 
     def fake_spawner(argv, *, cwd, name, home):
         seen.append(argv)
-        write_registry(
-            home, registry_record(4243, "s1", name=name, status="busy")
-        )
+        write_registry(home, registry_record(4243, "s1", name=name, status="busy"))
 
-    spawn("demo", cwd="/some/repo", resume="s1", spawner=fake_spawner, home=tmp_path, wait=5.0)
+    spawn(
+        "demo",
+        cwd="/some/repo",
+        resume="s1",
+        spawner=fake_spawner,
+        home=tmp_path,
+        wait=5.0,
+    )
     argv = seen[0]
     assert argv[argv.index("--model") + 1] == "claude-opus-5-5"
     assert argv[argv.index("--effort") + 1] == "high"
@@ -1469,5 +1476,12 @@ def test_a_resumed_session_with_no_record_passes_neither(tmp_path, monkeypatch):
         seen.append(argv)
         write_registry(home, registry_record(4244, "s9", name=name, status="busy"))
 
-    spawn("demo", cwd="/some/repo", resume="s9", spawner=fake_spawner, home=tmp_path, wait=5.0)
+    spawn(
+        "demo",
+        cwd="/some/repo",
+        resume="s9",
+        spawner=fake_spawner,
+        home=tmp_path,
+        wait=5.0,
+    )
     assert "--model" not in seen[0] and "--effort" not in seen[0]
