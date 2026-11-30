@@ -109,7 +109,9 @@ def test_pid_domain_uses_the_machine_id_not_the_boot_id(tmp_path, monkeypatch):
     machine.write_text("08791b04666749ff80c9ae44546f11ae\n")
     boot = tmp_path / "boot_id"
     boot.write_text("b7c443b7-93b3-483a-a3c9-7ba728f05569\n")
-    got = registry.pid_domain(id_files=(str(tmp_path / "missing"), str(machine), str(boot)))
+    got = registry.pid_domain(
+        id_files=(str(tmp_path / "missing"), str(machine), str(boot))
+    )
     assert got == "linux:08791b04666749ff80c9ae44546f11ae:pid:[42]"
     assert registry.pid_domain(id_files=(str(boot),)) == (
         "linux:b7c443b793b3483aa3c97ba728f05569:pid:[42]"
