@@ -64,6 +64,7 @@ __all__ = [
     "report",
     "resolve",
     "revive",
+    "revive_killed",
     "roster",
     "seen",
     "sessions",
@@ -2465,6 +2466,12 @@ def _close_stuck(name: str) -> None:
         )
 
 
+def _settings_of(started: dict) -> dict:
+    """The model and effort a spawn passed, and where each came from (spawn's own words)."""
+    keys = ("model", "effort", "model_source", "effort_source")
+    return {k: started.get(k, "") for k in keys}
+
+
 def revive(
     name: str,
     *,
@@ -2552,6 +2559,7 @@ def revive(
                 "session_id": started["session_id"],
                 "session_url": url,
                 "same_link": same,
+                **_settings_of(started),
             }
         if spawner is None:
             _close_stuck(name)
@@ -2577,7 +2585,138 @@ def revive(
         "session_id": started["session_id"],
         "session_url": url,
         "same_link": False,
+        **_settings_of(started),
     }
+
+
+#: What a reboot interrupts: a session that was working, waiting on the person, or running
+#: a shell command. An ``idle`` one had nothing in flight and is left unless asked for.
+UNFINISHED = ("busy", "waiting", "shell")
+
+
+def killed_sessions(
+    *,
+    home: str | Path | None = None,
+    config: str | Path | None = None,
+    statuses: Sequence[str] = UNFINISHED,
+    is_alive=None,
+) -> list[dict]:
+    """The sessions a kill (a reboot, an OOM) left behind: a registry record whose process
+    is gone, in a status of ``statuses``, that is not running again under its session id or
+    its name. One per session id, newest first.
+
+    Each is ``{session_id, name, cwd, status, home, status_since, model, effort,
+    model_source}``: the model and effort it last ran on, read from its transcript
+    (:func:`crowsnest.spawn.original_record`). ``home`` narrows to one account, as in
+    :func:`crowsnest.guard.reap`; else every local home. Read-only.
+    """
+    from crowsnest import guard
+    from crowsnest.registry import live_sessions as _live
+    from crowsnest.spawn import original_record
+
+    alive = is_alive or guard.claude_alive
+    one = guard.scoped_home(home, config=config)
+    roots = [one if one is not None else guard.claude_home(home)]
+    if one is None:
+        try:
+            roots += [h.path for h in configured_homes(path=config) if not h.remote]
+        except ValueError:
+            pass
+    roots = list(dict.fromkeys(Path(r).expanduser().resolve() for r in roots))
+    records: list[tuple[Path, object]] = []
+    running_ids, running_names = set(), set()
+    for root in roots:
+        for s in _live(home=root, is_live=lambda s: True):
+            if alive(s.pid):
+                running_ids.add(s.session_id)
+                if s.name:
+                    running_names.add(s.name)
+            else:
+                records.append((root, s))
+    out: dict[str, dict] = {}
+    for root, s in sorted(records, key=lambda r: -r[1].status_since):
+        if (
+            s.status not in statuses
+            or s.session_id in running_ids
+            or s.session_id in out
+            or (s.name and s.name in running_names)
+        ):
+            continue
+        was = original_record(s.session_id, cwd=s.cwd, home=root)
+        out[s.session_id] = {
+            "session_id": s.session_id,
+            "name": s.label,
+            "cwd": s.cwd,
+            "status": s.status,
+            "home": str(root),
+            "status_since": s.status_since,
+            "model": was["model"],
+            "effort": was["effort"],
+            "model_source": was["source"],
+        }
+    return list(out.values())
+
+
+def revive_killed(
+    *,
+    home: str | Path | None = None,
+    config: str | Path | None = None,
+    statuses: Sequence[str] = UNFINISHED,
+    dry_run: bool = False,
+    model: str | None = None,
+    effort: str = "",
+    resume_prompt: str = DFLT_RESUME_PROMPT,
+    spawner=None,
+    is_alive=None,
+) -> dict:
+    """Resume every unfinished session a reboot killed, each on its own model and effort.
+
+    ``{"before": [...], "started": [...], "failed": [...], "refused": [...],
+    "after": [...]}``: the list :func:`killed_sessions` gives, what each resume
+    started (with the model and effort passed and where they were read from), and the
+    list again afterwards. ``dry_run`` only lists. ``model``/``effort`` override every
+    session's own, as on ``crowsnest revive``. Sessions are resumed one at a time through
+    the spawn gate, so a machine that cannot hold them all stops at the cap: the rest are
+    ``refused`` and a second run takes them.
+    """
+    from crowsnest.guard import SpawnRefused
+    from crowsnest.spawn import spawn as _spawn_session
+
+    found = killed_sessions(
+        home=home, config=config, statuses=statuses, is_alive=is_alive
+    )
+    out = {"before": found, "started": [], "failed": [], "refused": [], "after": []}
+    if dry_run:
+        return out
+    stop = False
+    for k in found:
+        if stop:
+            out["refused"].append({"name": k["name"], "why": "after the gate refused"})
+            continue
+        try:
+            started = _spawn_session(
+                k["name"],
+                cwd=k["cwd"],
+                resume=k["session_id"],
+                prompt=resume_prompt,
+                model=model,
+                effort=effort,
+                home=k["home"],
+                config=config,
+                spawner=spawner,
+            )
+        except SpawnRefused as e:
+            out["refused"].append({"name": k["name"], "why": str(e)})
+            stop = True
+            continue
+        row = {"name": k["name"], "session_id": k["session_id"], **_settings_of(started)}
+        (out["started"] if started["pid"] else out["failed"]).append(
+            {**row, "pid": started["pid"], "how": started.get("how", "")}
+        )
+    out["after"] = killed_sessions(
+        home=home, config=config, statuses=statuses, is_alive=is_alive
+    )
+    return out
 
 
 def guard_units(*, to: str = "") -> dict:

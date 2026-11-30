@@ -1917,6 +1917,10 @@ def revive(
     still open on it reconnects; it is sent `--resume-prompt`. With nothing to resume, a
     new session starts in `--cwd` with `--prompt`, and its new link is pushed to
     `[guard] notify`.
+
+    A resumed session comes back on the model and effort it last ran on, read from its
+    transcript (`-m`/`-e` override); the output says where each was read from, and a
+    session whose transcript records none gets no `--model`, never the reviver's own.
     """
     if not cwd:
         raise ValueError("revive requires --cwd <dir>")
@@ -1933,7 +1937,65 @@ def revive(
     link = r["session_url"] or "no Remote Control link"
     same = " (same link)" if r["action"] == "resumed" and r["same_link"] else ""
     extra = f": {r['how']}" if r.get("how") else ""
-    return f"{r['name']}: {r['action']} pid {r['pid']} {link}{same}{extra}"
+    return (
+        f"{r['name']}: {r['action']} pid {r['pid']} {link}{same}{extra}"
+        + _settings_line(r)
+    )
+
+
+def _settings_line(r: dict) -> str:
+    """` [model X (source), effort Y (source)]` for a started session; '' when not started."""
+    if not r.get("pid"):
+        return ""
+    model = f"{r['model']} ({r['model_source']})" if r.get("model") else "no --model"
+    effort = f"{r['effort']} ({r['effort_source']})" if r.get("effort") else "no --effort"
+    return f"  [model {model}, effort {effort}]"
+
+
+def revive_killed(
+    *,
+    dry_run: bool = False,
+    status: str = "busy,waiting,shell",
+    model: str | None = None,
+    effort: str = "",
+    resume_prompt: str = tools.DFLT_RESUME_PROMPT,
+    home: str | None = None,
+) -> str:
+    """Reboot recovery: resume every unfinished session whose process is gone, each on its own model and effort.
+
+    Lists them first (`--status`, default busy,waiting,shell: what was in flight; idle
+    ones are left), resumes each through the spawn gate with the model and effort it
+    last ran on, read from its transcript (`-m`/`-e` override them all), then lists what
+    is still down. A machine too full to hold them all stops at its cap; run it again.
+    `--dry-run` only lists. `--home` covers one account (a path or a `[[homes]]` name).
+    """
+    statuses = tuple(x.strip() for x in status.split(",") if x.strip())
+    got = tools.revive_killed(
+        home=home,
+        statuses=statuses,
+        dry_run=dry_run,
+        model=model,
+        effort=effort,
+        resume_prompt=resume_prompt,
+    )
+
+    def row(k: dict) -> str:
+        was = f"{k['model'] or '?'} / {k['effort'] or '?'}"
+        return f"  {k['name']} ({k['status']}) {was}  {k['cwd']}"
+
+    lines = [f"killed, unfinished: {len(got['before'])}"]
+    lines += [row(k) for k in got["before"]]
+    if dry_run:
+        return "\n".join(lines + ["(dry run: nothing started)"])
+    lines.append(f"started: {len(got['started'])}")
+    lines += [
+        f"  {r['name']} pid {r['pid']}{_settings_line(r)}" for r in got["started"]
+    ]
+    lines += [f"  FAILED {r['name']}: {r['how']}" for r in got["failed"]]
+    lines += [f"  REFUSED {r['name']}: {r['why']}" for r in got["refused"]]
+    lines.append(f"still down: {len(got['after'])}")
+    lines += [row(k) for k in got["after"]]
+    return "\n".join(lines)
 
 
 def rewatch(
@@ -2034,6 +2096,7 @@ _commands = [
     spawn,
     revive,
     rewatch,
+    revive_killed,
     reap,
     close,
     open,

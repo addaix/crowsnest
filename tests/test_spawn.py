@@ -364,6 +364,9 @@ def test_spawn_returns_pid_and_session_id_once_the_registry_sees_it(
         # `spawn` records who asked for the session; the environment above is the caller.
         "parent": {"name": "parent-s", "session_id": "parent-session", "pid": 0},
         "model": "sonnet",  # the default a spawn names no model gets (#160)
+        "effort": "",
+        "model_source": "default",
+        "effort_source": "default",
     }
     assert calls and calls[0][1] == "/some/repo" and calls[0][2] == "demo"
     assert calls[0][3] == home
