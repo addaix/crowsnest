@@ -593,16 +593,22 @@ def questions_settings(*, path: str | Path | None = None) -> QuestionsSettings:
         )
     to = table.get("to", QuestionsSettings.to)
     if not isinstance(to, str):
-        raise ValueError(f"{file}: [{QUESTIONS_KEY}] to must be a string, not {to!r}")  # noqa: TRY004
+        raise ValueError(  # noqa: TRY004
+            f"{file}: [{QUESTIONS_KEY}] to must be a string, not {to!r}"
+        )
     texts = {}
     for key in ("pages_to", "pages_href"):
         value = table.get(key, "")
         if not isinstance(value, str):
-            raise ValueError(f"{file}: [{QUESTIONS_KEY}] {key} must be a string, not {value!r}")  # noqa: TRY004
+            raise ValueError(  # noqa: TRY004
+                f"{file}: [{QUESTIONS_KEY}] {key} must be a string, not {value!r}"
+            )
         texts[key] = value.strip()
     pages = table.get("pages", False)
     if not isinstance(pages, bool):
-        raise ValueError(f"{file}: [{QUESTIONS_KEY}] pages must be true or false, not {pages!r}")  # noqa: TRY004
+        raise ValueError(  # noqa: TRY004
+            f"{file}: [{QUESTIONS_KEY}] pages must be true or false, not {pages!r}"
+        )
     if pages and not (texts["pages_to"] and texts["pages_href"]):
         raise ValueError(
             f"{file}: [{QUESTIONS_KEY}] pages = true needs pages_to (where the session "
