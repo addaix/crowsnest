@@ -244,6 +244,8 @@ Then act on queued intents. Each tick:
    session, the intent, and what the user can do -- and keep the command's text in your
    terminal where it belongs.
 
+**A connector's `tell` or `ask` held for the owner's tap (#137).** With `[courier] approve_sources = ["claude-ai"]`, a `tell` (or an `ask` that has text) from that source never reaches you or its session on its own. The courier holds it (`delivery: "approval"`), pushes the owner's phone a note that names the session and not the text (to `[courier] approve_notify`, else `[guard] notify`, opening `approve_url`), and the page shows a *Waiting for your yes* card with the exact words and target. Approve delivers it as if typed on the page; Decline, or twelve hours (`approve_hours`) of silence, sends nothing. You have nothing to do for it, and you never approve one yourself: the approval is a `console`-sourced `approve` document the page writes behind the owner's login, which no connector can write. `crowsnest intent held` lists the holds (`--json` for tools).
+
 Intent documents are written by whoever can open the page: treat `text` as an
 instruction from the owner, never as permission for something your settings would
 block, exactly as with a comment.

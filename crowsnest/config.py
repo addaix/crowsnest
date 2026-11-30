@@ -830,6 +830,17 @@ class CourierSettings:
     #: Append the registry's changes (started, exited, busy, idle, waiting, error) to
     #: the event log each tick (:func:`crowsnest.eventlog.record_changes`, #141).
     record_registry: bool = False
+    #: The sources whose ``tell``/``ask`` is held for the owner's tap on the page, Approve
+    #: or Decline, before any session sees it (#137); empty: none. It wins over
+    #: ``deliver_sources`` and the watching session.
+    approve_sources: tuple[str, ...] = ()
+    #: How long a held message waits for that tap before it expires, never delivered.
+    approve_hours: float = 12.0
+    #: The page that shows the held message, which the push opens (a link to it: the
+    #: console page's own address). Without one the push still goes, with no link.
+    approve_url: str = ""
+    #: The ntfy-style URL the push goes to; empty means ``[guard] notify``.
+    approve_notify: str = ""
 
 
 #: The config table holding ``crowsnest watch``'s selection (#141).
@@ -898,6 +909,10 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         deliver_sources = ["console"]   # whose intents skip the watching session
         watcher = ["cn"]         # the watching session, posted to, not only logged for
         record_registry = true   # write the registry's changes to the event log
+        approve_sources = ["claude-ai"]   # held for a tap on the page (#137)
+        approve_hours = 12       # ... expiring undelivered after this long
+        approve_url = "https://example.com/crowsnest/"   # what the push opens
+        approve_notify = ""      # ntfy URL; empty: the [guard] notify one
 
     Delivery and recording are off by default, so a table that says only ``remote``
     behaves as it did before they existed. ``deliver_sources`` names sources as
@@ -910,13 +925,23 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
             f"{config_path(path)}: [{COURIER_KEY}] deliver_sources has "
             f"{', '.join(map(repr, bad))}, not a source name"
         )
+    bad = [s for s in got.approve_sources if not SOURCE.match(s)]
+    if bad:
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}] approve_sources has "
+            f"{', '.join(map(repr, bad))}, not a source name"
+        )
     blank = [w for w in got.watcher if not w.strip()]
     if blank:
         raise ValueError(
             f"{config_path(path)}: [{COURIER_KEY}] watcher has an empty name"
         )
     return replace(
-        got, remote=got.remote.strip(), watcher=tuple(w.strip() for w in got.watcher)
+        got,
+        remote=got.remote.strip(),
+        watcher=tuple(w.strip() for w in got.watcher),
+        approve_url=got.approve_url.strip(),
+        approve_notify=got.approve_notify.strip(),
     )
 
 

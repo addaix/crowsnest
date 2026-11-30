@@ -296,3 +296,20 @@ def test_tools_report_gives_the_sheet_the_config_files_hours(home, tmp_path):
         f'data-item="{doc["id"]}"' in shipper
         and f'data-rev="{doc["seen_rev"]}"' in shipper
     )
+
+
+def test_the_held_message_card_is_hidden_until_the_script_finds_one_pending():
+    """#137: the section is on an interactive page only, hidden, and not a ``data-console``
+    element (the script unhides every one of those on load, and an empty card must stay
+    hidden). The script draws text as text and writes only a ``console``-sourced decision."""
+    sessions = {"sessions": [row("a")]}
+    page = render_report(sessions, interactive=True, made_at=STAMP)
+    static = render_report(sessions, made_at=STAMP)
+    section = re.search(r'<section class="approvals"[^>]*>', page).group(0)
+    assert "data-approvals" in section and " hidden" in section
+    assert "data-console" not in section and 'id="approvals"' in section
+    assert "approvals" not in static.replace("approvals-", "")
+    card = CONSOLE_SCRIPT[CONSOLE_SCRIPT.index("function paintApproval") :]
+    card = card[: card.index("function paint(doc)")]
+    assert "innerHTML" not in card
+    assert 'source: "console"' in card and "kind, of: doc.id" in card

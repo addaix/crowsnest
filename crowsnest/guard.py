@@ -888,14 +888,20 @@ def sigterm_closer(
     return f"signalled, but it had not exited after {wait:.0f}s"
 
 
-def notify(url: str, title: str, body: str, *, timeout: float = 10.0) -> bool:
-    """POST ``body`` to an ntfy-style URL; ``False`` (never an exception) when it fails."""
+def notify(
+    url: str, title: str, body: str, *, timeout: float = 10.0, click: str = ""
+) -> bool:
+    """POST ``body`` to an ntfy-style URL; ``False`` (never an exception) when it fails.
+
+    ``click`` is the link a tap on the notification opens (ntfy's ``Click`` header).
+    """
     if not url:
         return False
     import urllib.request
 
+    headers = {"Title": title, **({"Click": click} if click else {})}
     req = urllib.request.Request(  # the person's own configured URL
-        url, data=body.encode(), headers={"Title": title}, method="POST"
+        url, data=body.encode(), headers=headers, method="POST"
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout):

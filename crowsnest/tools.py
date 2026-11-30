@@ -1212,6 +1212,21 @@ def courier(
         lookouts = partial(
             _courier.lookout_sessions, home=home, all_homes=all_homes, config=config
         )
+    announce = None
+    if settings.approve_sources:
+        from crowsnest import guard as _guard
+        from crowsnest.config import guard_settings
+
+        target = settings.approve_notify or guard_settings(path=config).notify
+        link = (
+            f"{settings.approve_url.rstrip('/')}/#approvals"
+            if settings.approve_url
+            else ""
+        )
+
+        def announce(title: str, body: str) -> bool:
+            return _guard.notify(target, title, body, click=link)
+
     done = _courier.tick(
         remote,
         mirror=mirror,
@@ -1229,6 +1244,9 @@ def courier(
         record=record_changes if settings.record_registry else None,
         find=find,
         deliver=deliver,
+        approve_sources=settings.approve_sources,
+        approve_hold=timedelta(hours=settings.approve_hours),
+        announce=announce,
     )
     # The tick runs on its own schedule, so it is what can say that the publisher is
     # late: one line in the event log when the page goes stale, one when it is current
@@ -1379,6 +1397,18 @@ def intent_status(
     from crowsnest import intents
 
     return intents.status(intent, store=_console_root(store, config))
+
+
+def intent_held(
+    *,
+    store: str | Path | None = None,
+    config: str | Path | None = None,
+) -> list[dict]:
+    """The intents waiting for the owner's tap on the page, each ``{id, kind, session,
+    home, text, source, asked_at, expires_at}`` (:func:`crowsnest.intents.held`)."""
+    from crowsnest import intents
+
+    return intents.held(store=_console_root(store, config))
 
 
 def questions_rows(
