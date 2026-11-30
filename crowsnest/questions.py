@@ -425,6 +425,7 @@ def question_rows(
     answer_hash: Callable[[str], str] | None = None,
     gist: Callable[[str, Mapping], Mapping | None] | None = None,
     pair: Callable[[Mapping, list[dict]], Mapping | None] | None = None,
+    half: Callable[[str], Mapping | None] | None = None,
 ) -> list[dict]:
     """One row per question, newest first, for the page and the attention store.
 
@@ -445,6 +446,10 @@ def question_rows(
     confirmation of an answer given elsewhere (:func:`candidates`). A question the turn
     left ``unanswered`` or ``partly`` answered, and that it pairs, becomes
     :data:`ELSEWHERE`, with ``answered_by`` naming where.
+
+    ``half`` is ``reply -> {"kind", "text"}`` (:func:`crowsnest.halves.half_of`), the
+    answer at half a page: a row with an answer then carries ``half_kind`` (``full``, the
+    reply fits; ``generated``; ``raw``) and ``half_text`` (#234). Without it, neither.
     """
     live = dict(live or {})
     spawned = set(spawned)
@@ -507,6 +512,12 @@ def question_rows(
         for row in rows:
             if row["state"] in (UNANSWERED, PARTLY) and not row["unsure"]:
                 _pair_elsewhere(row, candidates(row, sessions_list), pair, live)
+    if half is not None:
+        for row in rows:
+            if row["answer"] and row["state"] != PENDING:
+                shown = half(row["answer"]) or {}
+                row["half_kind"] = str(shown.get("kind") or "")
+                row["half_text"] = str(shown.get("text") or "")
     rows.sort(key=lambda r: (-r["asked_epoch"], r["prompt_uuid"], r["k"]))
     return rows
 

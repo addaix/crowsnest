@@ -1976,6 +1976,12 @@ OVERVIEW_CSS = """
 .thin.is-unknown .thin-age{color:var(--unsure)}
 .unknown-mark{font-family:var(--mono);font-weight:600;color:var(--unsure);margin-right:.35rem}
 .action.is-raw{color:var(--ink-soft)}
+.half{margin:.1rem 0 .4rem}
+.half>summary{cursor:pointer;color:var(--ink-soft);font-size:.9rem}
+.half-body{margin:.3rem 0;padding-left:.7rem;border-left:2px solid var(--rule,currentColor);font-size:.95rem;overflow-wrap:anywhere}
+.half-body p,.half-body ul,.half-body ol,.half-body pre,.half-body blockquote{margin:.3rem 0}
+.half-body pre{white-space:pre-wrap;font-size:.85rem}
+.half-src{color:var(--ink-soft);font-size:.85rem;margin:.1rem 0}
 .said-clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink-soft);font-size:.9rem;margin:.1rem 0 .3rem}
 .source{margin-top:.35rem}
 .source>summary{cursor:pointer;font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;color:var(--ink-soft)}
@@ -3778,6 +3784,45 @@ def _question_controls(safe: _Sanitizer, row: Mapping[str, Any]) -> str:
     )
 
 
+def _half_page(row: Mapping[str, Any], *, lean: bool, limit: int) -> str:
+    """The answer at about half a page, opened from the card (#234), or ``""``.
+
+    A reply that fits is drawn as it is, its markdown through :mod:`crowsnest.mdlite` and
+    the page's sanitiser (line by line, before any markup is made); a longer one is the
+    condensed ``generated`` text, or the reply's first half page tagged ``raw`` when there
+    is none. The source stays under the card's *source* fold. Left out of a lean row and of
+    a row folded under *more*, whose cards carry only the question and the answer's opening,
+    and of a reply the card's own gist already shows whole."""
+    from crowsnest.live import publishable
+    from crowsnest.mdlite import render as markdown
+
+    kind, answer = row.get("half_kind"), str(row.get("answer") or "")
+    if lean or limit < QUESTION_TEXT_LIMIT or kind not in ("full", "generated", "raw"):
+        return ""
+    if not answer.strip() or len(" ".join(answer.split())) <= ANSWER_GIST_LIMIT:
+        return ""
+    text = answer if kind == "full" else str(row.get("half_text") or "")
+    if not text.strip():
+        return ""
+    drawn = markdown(text, clean=lambda line: publishable(line, limit=QUESTION_TEXT_LIMIT))
+    if not drawn:
+        return ""
+    tag = {
+        "generated": f' <span class="gen-tag" title="{GENERATED_NOTE}">generated</span>',
+        "raw": ' <span class="gen-tag">raw</span>',
+    }.get(kind, "")
+    note = {
+        "generated": "Condensed from the whole reply, which is under <em>source</em> below.",
+        "raw": "The first half page of the reply; the rest is under <em>source</em> below.",
+    }.get(kind, "")
+    return (
+        f'<details class="half"><summary>half a page{tag}</summary>'
+        f'<div class="half-body">{drawn}</div>'
+        + (f'<p class="half-src">{note}</p>' if note else "")
+        + "</details>"
+    )
+
+
 def _question_row(
     safe: _Sanitizer,
     row: Mapping[str, Any],
@@ -3886,6 +3931,7 @@ def _question_row(
     body = [
         f'<p class="q-gist">{question}</p>',
         answer,
+        _half_page(row, lean=lean, limit=limit),
         '<p class="where">' + ' <span class="sep">·</span> '.join(where) + "</p>",
         *_attention_lines(safe, attended, clock, loud=False),
         _question_controls(safe, row),
