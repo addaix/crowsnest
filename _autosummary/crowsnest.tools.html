@@ -145,6 +145,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.tools.report"><code class="docutils literal notranslate"><span class="pre">report()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.tools.resolve"><code class="docutils literal notranslate"><span class="pre">resolve()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.tools.revive"><code class="docutils literal notranslate"><span class="pre">revive()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.tools.revive_killed"><code class="docutils literal notranslate"><span class="pre">revive_killed()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.tools.roster"><code class="docutils literal notranslate"><span class="pre">roster()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.tools.seen"><code class="docutils literal notranslate"><span class="pre">seen()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.tools.sessions"><code class="docutils literal notranslate"><span class="pre">sessions()</span></code></a></li>
@@ -269,31 +270,34 @@ here prints, exits, or knows which surface called it.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.revive" title="crowsnest.tools.revive"><code class="xref py py-obj docutils literal notranslate"><span class="pre">revive</span></code></a>(name, *, cwd[, prompt, model, ...])</p></td>
 <td><p>Make sure a session named <code class="docutils literal notranslate"><span class="pre">name</span></code> runs -- the one it was, when that is possible.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.roster" title="crowsnest.tools.roster"><code class="xref py py-obj docutils literal notranslate"><span class="pre">roster</span></code></a>(*[, home, all_homes, config, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.revive_killed" title="crowsnest.tools.revive_killed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">revive_killed</span></code></a>(*[, home, config, statuses, ...])</p></td>
+<td><p>Resume every unfinished session a reboot killed, each on its own model and effort.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.roster" title="crowsnest.tools.roster"><code class="xref py py-obj docutils literal notranslate"><span class="pre">roster</span></code></a>(*[, home, all_homes, config, ...])</p></td>
 <td><p>Every live session, most urgent first, each with a clipped view of its activity.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.seen" title="crowsnest.tools.seen"><code class="xref py py-obj docutils literal notranslate"><span class="pre">seen</span></code></a>(session, *[, home, all_homes, config, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.seen" title="crowsnest.tools.seen"><code class="xref py py-obj docutils literal notranslate"><span class="pre">seen</span></code></a>(session, *[, home, all_homes, config, ...])</p></td>
 <td><p>Mark <code class="docutils literal notranslate"><span class="pre">session</span></code>'s item seen at its current revision: it dims until it changes.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.sessions" title="crowsnest.tools.sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sessions</span></code></a>(*[, home, all_homes, config])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.sessions" title="crowsnest.tools.sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sessions</span></code></a>(*[, home, all_homes, config])</p></td>
 <td><p>The live sessions of one home, or of every configured home when <code class="docutils literal notranslate"><span class="pre">all_homes</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.show" title="crowsnest.tools.show"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show</span></code></a>(session, *[, home, all_homes, config, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.show" title="crowsnest.tools.show"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show</span></code></a>(session, *[, home, all_homes, config, ...])</p></td>
 <td><p>One session in full: its registry record, its activity unclipped, and its links.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.tell" title="crowsnest.tools.tell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tell</span></code></a>(session, text, *[, busy_ok, sender, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.tell" title="crowsnest.tools.tell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tell</span></code></a>(session, text, *[, busy_ok, sender, ...])</p></td>
 <td><p>Message a live session through its inbox socket, from any session or process.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.triage" title="crowsnest.tools.triage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triage</span></code></a>(*[, home, all_homes, config, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.triage" title="crowsnest.tools.triage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triage</span></code></a>(*[, home, all_homes, config, ...])</p></td>
 <td><p>Every live session grouped by what it needs: the three-line answer to &quot;where are we&quot;.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.turns" title="crowsnest.tools.turns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">turns</span></code></a>(session, *[, last, before, home, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.turns" title="crowsnest.tools.turns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">turns</span></code></a>(session, *[, last, before, home, ...])</p></td>
 <td><p>The last <code class="docutils literal notranslate"><span class="pre">last</span></code> turns of a session, oldest first; <code class="docutils literal notranslate"><span class="pre">before=N</span></code> pages back from turn N.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.undo" title="crowsnest.tools.undo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">undo</span></code></a>(session, *[, home, all_homes, config, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.undo" title="crowsnest.tools.undo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">undo</span></code></a>(session, *[, home, all_homes, config, ...])</p></td>
 <td><p>Restore <code class="docutils literal notranslate"><span class="pre">session</span></code>'s attention record to before its last change.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.unseen" title="crowsnest.tools.unseen"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unseen</span></code></a>(session, *[, home, all_homes, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.unseen" title="crowsnest.tools.unseen"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unseen</span></code></a>(session, *[, home, all_homes, ...])</p></td>
 <td><p>Mark <code class="docutils literal notranslate"><span class="pre">session</span></code>'s item unread: it shows as new again.</p></td>
 </tr>
 </tbody>
@@ -705,6 +709,24 @@ session, it does not add one.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.tools.revive_killed">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.tools.</span></span><span class="sig-name descname"><span class="pre">revive_killed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">statuses</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('busy',</span> <span class="pre">'waiting',</span> <span class="pre">'shell')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">effort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resume_prompt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'You</span> <span class="pre">were</span> <span class="pre">restarted</span> <span class="pre">(your</span> <span class="pre">process</span> <span class="pre">had</span> <span class="pre">exited,</span> <span class="pre">probably</span> <span class="pre">killed).</span> <span class="pre">Anything</span> <span class="pre">you</span> <span class="pre">were</span> <span class="pre">watching</span> <span class="pre">died</span> <span class="pre">with</span> <span class="pre">it:</span> <span class="pre">re-arm</span> <span class="pre">your</span> <span class="pre">watchers,</span> <span class="pre">then</span> <span class="pre">carry</span> <span class="pre">on.'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spawner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_alive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/tools.html#revive_killed"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.tools.revive_killed" title="Link to this definition">#</a></dt>
+<dd><p>Resume every unfinished session a reboot killed, each on its own model and effort.</p>
+<p><code class="docutils literal notranslate"><span class="pre">{&quot;before&quot;:</span> <span class="pre">[...],</span> <span class="pre">&quot;started&quot;:</span> <span class="pre">[...],</span> <span class="pre">&quot;failed&quot;:</span> <span class="pre">[...],</span> <span class="pre">&quot;refused&quot;:</span> <span class="pre">[...],</span>
+<span class="pre">&quot;after&quot;:</span> <span class="pre">[...]}</span></code>: the list <code class="xref py py-func docutils literal notranslate"><span class="pre">killed_sessions()</span></code> gives, what each resume
+started (with the model and effort passed and where they were read from), and the
+list again afterwards. <code class="docutils literal notranslate"><span class="pre">dry_run</span></code> only lists. <code class="docutils literal notranslate"><span class="pre">model</span></code>/<code class="docutils literal notranslate"><span class="pre">effort</span></code> override every
+session’s own, as on <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">revive</span></code>. Sessions are resumed one at a time through
+the spawn gate, so a machine that cannot hold them all stops at the cap: the rest are
+<code class="docutils literal notranslate"><span class="pre">refused</span></code> and a second run takes them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.tools.roster">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.tools.</span></span><span class="sig-name descname"><span class="pre">roster</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">all_homes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">activity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">links</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ledger_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resolvers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text_limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">240</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_pages</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/tools.html#roster"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.tools.roster" title="Link to this definition">#</a></dt>
 <dd><p>Every live session, most urgent first, each with a clipped view of its activity.</p>
@@ -888,7 +910,7 @@ raises <code class="docutils literal notranslate"><span class="pre">ValueError</
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=c6f45d68"></script>
+      <script src="../_static/documentation_options.js?v=2eeefeaa"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

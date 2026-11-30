@@ -35,6 +35,7 @@ here prints, exits, or knows which surface called it.
 | [`report`](#crowsnest.tools.report)(\*[, home, all_homes, config, ...])         | The roster as one self-contained HTML page: [`crowsnest.report.render_report()`](crowsnest.report.html.md#crowsnest.report.render_report) over what [`roster()`](#crowsnest.tools.roster) returns. |
 | [`resolve`](#crowsnest.tools.resolve)(session, \*[, home, all_homes, ...])       | The live session a human means by `session`.                                                                                                                                                                                              |
 | [`revive`](#crowsnest.tools.revive)(name, \*, cwd[, prompt, model, ...])        | Make sure a session named `name` runs -- the one it was, when that is possible.                                                                                                                                                           |
+| [`revive_killed`](#crowsnest.tools.revive_killed)(\*[, home, config, statuses, ...])   | Resume every unfinished session a reboot killed, each on its own model and effort.                                                                                                                                                        |
 | [`roster`](#crowsnest.tools.roster)(\*[, home, all_homes, config, ...])         | Every live session, most urgent first, each with a clipped view of its activity.                                                                                                                                                          |
 | [`seen`](#crowsnest.tools.seen)(session, \*[, home, all_homes, config, ...])  | Mark `session`'s item seen at its current revision: it dims until it changes.                                                                                                                                                             |
 | [`sessions`](#crowsnest.tools.sessions)(\*[, home, all_homes, config])            | The live sessions of one home, or of every configured home when `all_homes`.                                                                                                                                                              |
@@ -401,6 +402,21 @@ session, it does not add one.
 
 Returns `{"action": "alive"|"resumed"|"fresh"|"failed", "name", "pid",
 "session_id", "session_url", "same_link"}`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.tools.revive_killed(, home=None, config=None, statuses=('busy', 'waiting', 'shell'), dry_run=False, model=None, effort='', resume_prompt='You were restarted (your process had exited, probably killed). Anything you were watching died with it: re-arm your watchers, then carry on.', spawner=None, is_alive=None)
+
+Resume every unfinished session a reboot killed, each on its own model and effort.
+
+`{"before": [...], "started": [...], "failed": [...], "refused": [...],
+"after": [...]}`: the list `killed_sessions()` gives, what each resume
+started (with the model and effort passed and where they were read from), and the
+list again afterwards. `dry_run` only lists. `model`/`effort` override every
+session’s own, as on `crowsnest revive`. Sessions are resumed one at a time through
+the spawn gate, so a machine that cannot hold them all stops at the cap: the rest are
+`refused` and a second run takes them.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

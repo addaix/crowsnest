@@ -29,6 +29,7 @@ crowsnest.tools
       report
       resolve
       revive
+      revive_killed
       roster
       seen
       sessions

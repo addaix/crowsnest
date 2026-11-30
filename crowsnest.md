@@ -1,4 +1,4 @@
-> built 2026-11-30 09:55 UTC from c21e7f3 (main) · crowsnest 0.0.137. Details: build_info.json
+> built 2026-11-30 10:01 UTC from 710e40e (main) · crowsnest 0.0.138. Details: build_info.json
 
 # index.html.md
 
@@ -8207,6 +8207,7 @@ here prints, exits, or knows which surface called it.
 | [`report`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.report)(\*[, home, all_homes, config, ...])         | The roster as one self-contained HTML page: [`crowsnest.report.render_report()`](_autosummary/crowsnest.report.html.md#crowsnest.report.render_report) over what [`roster()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.roster) returns. |
 | [`resolve`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.resolve)(session, \*[, home, all_homes, ...])       | The live session a human means by `session`.                                                                                                                                                                                              |
 | [`revive`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.revive)(name, \*, cwd[, prompt, model, ...])        | Make sure a session named `name` runs -- the one it was, when that is possible.                                                                                                                                                           |
+| [`revive_killed`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.revive_killed)(\*[, home, config, statuses, ...])   | Resume every unfinished session a reboot killed, each on its own model and effort.                                                                                                                                                        |
 | [`roster`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.roster)(\*[, home, all_homes, config, ...])         | Every live session, most urgent first, each with a clipped view of its activity.                                                                                                                                                          |
 | [`seen`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.seen)(session, \*[, home, all_homes, config, ...])  | Mark `session`'s item seen at its current revision: it dims until it changes.                                                                                                                                                             |
 | [`sessions`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.sessions)(\*[, home, all_homes, config])            | The live sessions of one home, or of every configured home when `all_homes`.                                                                                                                                                              |
@@ -8573,6 +8574,21 @@ session, it does not add one.
 
 Returns `{"action": "alive"|"resumed"|"fresh"|"failed", "name", "pid",
 "session_id", "session_url", "same_link"}`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.tools.revive_killed(, home=None, config=None, statuses=('busy', 'waiting', 'shell'), dry_run=False, model=None, effort='', resume_prompt='You were restarted (your process had exited, probably killed). Anything you were watching died with it: re-arm your watchers, then carry on.', spawner=None, is_alive=None)
+
+Resume every unfinished session a reboot killed, each on its own model and effort.
+
+`{"before": [...], "started": [...], "failed": [...], "refused": [...],
+"after": [...]}`: the list `killed_sessions()` gives, what each resume
+started (with the model and effort passed and where they were read from), and the
+list again afterwards. `dry_run` only lists. `model`/`effort` override every
+session’s own, as on `crowsnest revive`. Sessions are resumed one at a time through
+the spawn gate, so a machine that cannot hold them all stops at the cap: the rest are
+`refused` and a second run takes them.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -9536,7 +9552,7 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-11-30 09:55 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/c21e7f37d966b6ba21419ff2aea77c0fb5201e64"><code>c21e7f3</code></a> on branch <code>main</code>, for **crowsnest 0.0.137** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 10:01 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/710e40e2429ecfd35b54bda125bd17765c8b8892"><code>710e40e</code></a> on branch <code>main</code>, for **crowsnest 0.0.138** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9545,7 +9561,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/c21e7f37d966b6ba21419ff2aea77c0fb5201e64"><code>c21e7f37d966b6ba21419ff2aea77c0fb5201e64</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/710e40e2429ecfd35b54bda125bd17765c8b8892"><code>710e40e2429ecfd35b54bda125bd17765c8b8892</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -9556,9 +9572,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46394713823">46394713823</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46395622291">46395622291</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>c21e7f37d966b6ba21419ff2aea77c0fb5201e64</code> (in the history of the built commit) |
+| Event commit | <code>710e40e2429ecfd35b54bda125bd17765c8b8892</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9583,13 +9599,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.137/">0.0.137</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.138/">0.0.138</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout c21e7f37d966b6ba21419ff2aea77c0fb5201e64
+git checkout 710e40e2429ecfd35b54bda125bd17765c8b8892
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
