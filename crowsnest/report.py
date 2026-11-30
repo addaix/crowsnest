@@ -328,6 +328,13 @@ CONSOLE_CSS = """
   border-style:dashed}
 .chip--live.is-stale,.chip--live.is-unknown{opacity:.7}
 .answers li{white-space:pre-line}
+.approvals{margin:.8rem 0;padding:.7rem .8rem;border:1px solid var(--accent);
+  background:var(--surface)}
+.approvals-head{margin:0;font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--accent)}
+.approvals ul{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.8rem}
+.approvals .to{margin:0;font-family:var(--mono);font-size:.72rem;color:var(--ink-soft)}
+.approvals .words{margin:.25rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 """
 
 #: The live status chips as the console's script paints them (crowsnest#58), with no DOM
@@ -940,8 +947,57 @@ CONSOLE_SCRIPT = r"""
   const refresh = document.querySelector("[data-kind=refresh]");
   if (refresh) refresh.addEventListener("click", () => submit("refresh", "", "", ""));
   const log = document.getElementById("console-log");
+
+  // Held voice messages (#137): an intent the courier is holding for this page's owner,
+  // drawn with its exact text and target and two buttons. A tap queues a document of
+  // kind approve or decline that names the intent and repeats the session and text shown
+  // here; the courier delivers only when they match what it holds. The card goes when the
+  // intent's own document stops saying "pending".
+  const approvals = document.querySelector("[data-approvals]");
+  const approvalList = approvals && approvals.querySelector("ul");
+  function paintApproval(doc, d) {
+    if (!approvalList) return;
+    const id = "approval-" + doc.id;
+    const old = document.getElementById(id);
+    const pending = d.delivery === "approval" && d.approval && d.approval.state === "pending";
+    if (!pending) { if (old) old.remove(); approvals.hidden = !approvalList.children.length; return; }
+    if (old) return;
+    const li = document.createElement("li"); li.id = id;
+    const to = document.createElement("p"); to.className = "to";
+    to.textContent = "from " + (d.source || "?") + " to \u201c" + (d.session || "?") + (d.home ? "@" + d.home : "") + "\u201d"
+      + " · " + (d.kind || "tell") + " · asked " + String((d.approval && d.approval.asked_at) || "").slice(11, 16)
+      + " UTC · expires " + String((d.approval && d.approval.expires_at) || "").slice(11, 16) + " UTC";
+    const words = document.createElement("p"); words.className = "words"; words.textContent = String(d.text || "");
+    const acts = document.createElement("div"); acts.className = "acts";
+    const send = async (kind) => {
+      acts.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      try {
+        await intents.add({ kind, of: doc.id, session: d.session || "", home: d.home || "", text: d.text || "",
+          at: new Date().toISOString(), status: "queued", source: "console" });
+        say(kind + " sent: the courier carries it within a minute");
+        // A tap the courier refused leaves the card as it was: offer the buttons again.
+        setTimeout(() => {
+          if (document.getElementById(id)) {
+            acts.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+            say("no answer to the " + kind + " yet: tap again, or reload the page");
+          }
+        }, 90000);
+      } catch (e) {
+        acts.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+        say("could not send " + kind + ": " + codeOf(e));
+      }
+    };
+    [["approve", "Approve"], ["decline", "Decline"]].forEach(([kind, label]) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      b.addEventListener("click", () => send(kind)); acts.appendChild(b);
+    });
+    li.append(to, words, acts);
+    approvalList.prepend(li); approvals.hidden = false;
+  }
+
   function paint(doc) {
     const d = doc.data ? doc.data() : null; if (!d) return;
+    paintApproval(doc, d);
     const id = "intent-" + doc.id;
     const line = (d.kind || "?") + " · " + (d.status || "queued") + (d.text ? " · " + d.text : "") + (d.answer ? " — " + d.answer : "");
     let home = null;
@@ -4338,6 +4394,8 @@ def _console(settings: AttentionSettings) -> str:
         f' data-repaint-seconds="{LIVE_REPAINT_SECONDS}"></span>'
         "</div>"
         '<ul class="answers" id="console-log" data-console hidden></ul>'
+        '<section class="approvals" id="approvals" data-approvals hidden>'
+        '<p class="approvals-head">Waiting for your yes</p><ul></ul></section>'
         + _attention_arm(settings)
     )
 

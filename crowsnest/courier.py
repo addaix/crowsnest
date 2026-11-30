@@ -31,6 +31,7 @@ never a command's output: the page shows it to whoever can open it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shlex
@@ -93,8 +94,32 @@ DELIVERED = ("ask", "tell")
 #: busy or waiting session, posted to it, or handed to the watching session after all.
 PENDING, POSTED, WATCHER = "pending", "delivered", "watcher"
 
+#: The push's words: the same for every held intent, so a connector's text and target
+#: never reach the push service or the lock screen.
+PUSH_BODY = "Open the crowsnest page to read it, then Approve or Decline."
+
+#: How long a failed push waits before it is tried again.
+PUSH_RETRY = timedelta(minutes=15)
+
 #: How long an intent waits for its busy or waiting session before the watcher gets it.
 DFLT_HOLD = timedelta(minutes=60)
+
+#: An intent's ``delivery`` while it waits for the owner's tap on the page (#137): its
+#: ``approval`` field then holds ``state`` (:data:`APPROVAL_STATES`), ``asked_at`` and
+#: ``expires_at``. Only a source named in ``approve_sources`` is held this way.
+APPROVAL = "approval"
+
+#: What an intent's ``approval.state`` can be: waiting, tapped Approve, tapped Decline, or
+#: not decided in time.
+APPROVAL_STATES = ("pending", "approved", "declined", "expired")
+
+#: The documents the page writes when its owner taps Approve or Decline on a held intent:
+#: ``{kind, of: <intent id>, session, text, source: "console"}``. Not in ``intents.KINDS``,
+#: so the CLI a confined connector uses can never write one.
+DECISIONS = ("approve", "decline")
+
+#: How long a held intent waits for its owner's tap before it expires, never delivered.
+DFLT_APPROVE_HOLD = timedelta(hours=12)
 
 #: How many posted intent ids a mirror's state remembers: weeks of console use.
 POSTED_KEPT = 2000
@@ -127,6 +152,13 @@ REFRESHED = "the page is republished every minute: reload it for the newest"
 UNKNOWN_KIND = "not something this page can ask for"
 ROUTE_FAILED = "could not be delivered: the courier's log on that machine says why"
 STATE_FILE = ".courier.json"
+
+#: What a pending approval's ``answer`` says (the id's ``intent status`` line), and the
+#: notification's title; neither carries the message itself.
+AWAITING = (
+    "waiting for your yes on the crowsnest page (Approve or Decline); expires {at} UTC"
+)
+APPROVAL_TITLE = "A voice message is waiting for your yes"
 
 Copy = Callable[[str, str, str], None]
 
@@ -354,6 +386,9 @@ def tick(
     find: Callable[[str], object] | None = None,
     deliver: Callable | None = None,
     record: Callable[..., int] | None = None,
+    approve_sources: Iterable[str] = (),
+    approve_hold: timedelta = DFLT_APPROVE_HOLD,
+    announce: Callable[[str, str], bool] | None = None,
 ) -> dict:
     """Carry the console store at ``remote`` both ways once; the summary of what moved.
 
@@ -385,6 +420,17 @@ def tick(
       gives when ``watcher`` is set; ``None`` is names only).
     - ``record``, when given, appends the registry's changes to the event log
       (:func:`crowsnest.eventlog.record_changes` is the one to give).
+    - ``approve_sources`` names the sources whose ``tell`` or ``ask`` (one with some text)
+      is held for the owner's tap on the page instead of going to the watching session
+      (#137). It is held with ``delivery: approval`` and an ``approval`` field, shown on
+      the page with its exact text and target, and ``announce(title, body)`` (a push that
+      returns whether it went; never the text itself) is called once per held intent. The
+      page's Approve is a ``kind: approve`` document of source ``console`` naming the
+      intent and repeating its session and text; only a decision that matches the held
+      intent exactly delivers it, as if typed on the page, and one not decided within
+      ``approve_hold`` expires, never delivered. Approval wins over ``deliver_sources``
+      and over the watcher. Which intents were approved is kept in this machine's own
+      state, never in a document, so no stored field can approve itself.
     """
     from crowsnest import tools
     from crowsnest.hook import append_event
@@ -393,7 +439,10 @@ def tick(
         raise TypeError("deliver_sources is a collection of source names, not one string")
     if isinstance(watcher, str):
         raise TypeError("watcher is a collection of session names, not one string")
+    if isinstance(approve_sources, str):
+        raise TypeError("approve_sources is a collection of source names, not one string")
     deliver_sources = tuple(deliver_sources)
+    approve_sources = tuple(approve_sources)
     watcher = tuple(watcher)
     mirror = Path(mirror).expanduser() if mirror else dflt_mirror()
     mirror.mkdir(parents=True, exist_ok=True)
@@ -440,11 +489,40 @@ def tick(
     # Intents whose line is in the event log: written once, whatever the document says.
     logged: list[str] = list(state.get("logged") or [])[-POSTED_KEPT:]
 
+    # Intents the owner approved on the page, and those already announced: kept here as
+    # well, so an approval is never a field a document can carry in.
+    approved: list[str] = list(state.get("approved") or [])[-POSTED_KEPT:]
+    notified: list[str] = list(state.get("notified") or [])[-POSTED_KEPT:]
+
+    def kept_extra() -> dict:
+        return {
+            **(
+                {"approved": approved[-POSTED_KEPT:]}
+                if approved or "approved" in state
+                else {}
+            ),
+            **(
+                {"tried": dict(list(tried.items())[-POSTED_KEPT:])}
+                if tried or "tried" in state
+                else {}
+            ),
+            **(
+                {"notified": notified[-POSTED_KEPT:]}
+                if notified or "notified" in state
+                else {}
+            ),
+        }
+
     def remember() -> None:
         # Saved at once after a post, so a tick that dies later posts nothing twice.
         _write(
             mirror / STATE_FILE,
-            {**state, "posted": posted[-POSTED_KEPT:], "logged": logged[-POSTED_KEPT:]},
+            {
+                **state,
+                "posted": posted[-POSTED_KEPT:],
+                "logged": logged[-POSTED_KEPT:],
+                **kept_extra(),
+            },
         )
 
     def route(intent: str, doc: dict, path: Path) -> None:
@@ -465,6 +543,8 @@ def tick(
                 watcher=watcher,
                 lookouts=lookouts,
                 logged=intent in logged,
+                approved=f"{intent}:{_digest(doc)}" in approved
+                and (doc.get("approval") or {}).get("state") == "approved",
             )
         except Exception as exc:  # noqa: BLE001
             from crowsnest.hook import log_failure
@@ -487,8 +567,201 @@ def tick(
             remember()
         _write(path, routed["doc"])
 
+    tried: dict[str, str] = dict(state.get("tried") or {})
+
+    def announce_once(intent: str, doc: Mapping) -> None:
+        # One push per held intent, never carrying its words or its target (both are
+        # written by a connector). A push that fails is retried every PUSH_RETRY, not
+        # every tick: a dead push service must not slow the tick that delivers.
+        if announce is None or intent in notified:
+            return
+        before = _moment(tried.get(intent))
+        if before is not None and now - before < PUSH_RETRY:
+            return
+        try:
+            sent = announce(APPROVAL_TITLE, PUSH_BODY)
+        except Exception as exc:  # noqa: BLE001 -- the page still shows it
+            sent = False
+            from crowsnest.hook import log_failure
+
+            log_failure(f"courier: intent {intent}: the push failed: {exc!r}")
+        if sent:
+            notified.append(intent)
+            tried.pop(intent, None)
+        else:
+            tried[intent] = stamp
+            from crowsnest.hook import log_failure
+
+            log_failure(
+                f"courier: intent {intent} is held, but the push did not go (is "
+                "[courier] approve_notify or [guard] notify set?); retrying later"
+            )
+        remember()
+
+    def hold_for_approval(intent: str, doc: dict, path: Path) -> None:
+        if intent in posted:  # already delivered once: a re-queued id is not sent again
+            _write(
+                path,
+                {
+                    **doc,
+                    "status": "failed",
+                    "answer": "already delivered once: nothing was sent again",
+                    "answered_at": stamp,
+                },
+            )
+            summary["answered"] += 1
+            return
+        expires = now + approve_hold
+        held = {
+            **doc,
+            # What the owner sees is exactly what a session will read.
+            "text": shown_text(doc.get("text") or ""),
+            "status": "handed",
+            "delivery": APPROVAL,
+            "approval": {
+                "state": "pending",
+                "asked_at": stamp,
+                "expires_at": _iso(expires),
+            },
+            "answer": AWAITING.format(at=_iso(expires)[11:16]),
+            "answered_at": stamp,
+        }
+        _write(path, held)
+        summary["awaiting"] = summary.get("awaiting", 0) + 1
+        announce_once(intent, held)
+
+    def settle(path: Path, doc: dict, state_: str, reply: str, **fields) -> dict:
+        # A held intent's last word: declined or expired, nothing sent.
+        done = {
+            **doc,
+            "status": "failed",
+            "delivery": state_,
+            "approval": {
+                **(doc.get("approval") or {}),
+                "state": state_,
+                "decided_at": stamp,
+            },
+            "answer": publishable(reply, limit=ANSWER_LIMIT),
+            "answered_at": stamp,
+            **fields,
+        }
+        _write(path, done)
+        return done
+
+    routed_now: set[str] = set()  # approved and routed in this tick: not routed twice
+
+    def decide(intent: str, doc: dict, path: Path) -> None:
+        # The page's Approve or Decline: a document of source ``console`` that names a held
+        # intent and repeats the session and text the owner was shown.
+        kind = str(doc.get("kind") or "")
+        of = str(doc.get("of") or "")
+
+        def close(status: str, reply: str) -> None:
+            _write(
+                path,
+                {
+                    **doc,
+                    "status": status,
+                    "answer": publishable(reply, limit=ANSWER_LIMIT),
+                    "answered_at": stamp,
+                },
+            )
+            summary["answered"] += 1
+
+        if source_of(doc) != CONSOLE_SOURCE:
+            return close("failed", "only the page itself can approve or decline")
+        if of in posted:
+            return close("failed", f"{of} was already delivered: nothing was sent again")
+        if not DOC_ID.match(of):
+            return close("failed", "that names no held intent")
+        target_path = mirror / "intents" / f"{of}.json"
+        try:
+            target = json.loads(target_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return close("failed", "no such held intent in the courier's mirror")
+        approval = target.get("approval") if isinstance(target, dict) else None
+        if not isinstance(approval, dict) or target.get("delivery") != APPROVAL:
+            return close("failed", f"{of} is not waiting for approval (already decided?)")
+        if approval.get("state") != "pending":
+            return close("failed", f"{of} was already {approval.get('state')}")
+        until = _moment(approval.get("expires_at"))
+        if until is None or now >= until:
+            settle(
+                target_path, target, "expired", "not approved in time: nothing was sent"
+            )
+            return close("failed", f"{of} had expired: nothing was sent")
+        if kind == "decline":
+            settle(
+                target_path,
+                target,
+                "declined",
+                f"declined on the page at {stamp[11:16]} UTC: nothing was sent",
+            )
+            return close("done", f"declined {of}: nothing was sent")
+        if any(
+            (doc.get(f) or "") != (target.get(f) or "")
+            for f in ("text", "session", "home")
+        ):
+            return close(
+                "failed", "the text shown on the page is not the text held: reload it"
+            )
+        approved.append(f"{of}:{_digest(target)}")
+        remember()
+        was = {**approval, "state": "approved", "decided_at": stamp}
+        newest = {**target, "approval": was}
+        _write(target_path, newest)
+        close(
+            "done",
+            f"approved {of}: delivered as typed on the page, if its session can take it",
+        )
+        route(of, newest, target_path)
+        routed_now.add(of)
+
+    # Decisions first: a tap and the intent it names may be pulled in one tick.
+    taps = [
+        (intent, doc, path)
+        for intent, doc, path in _docs(mirror, "intents")
+        if str(doc.get("kind") or "") in DECISIONS
+        and doc.get("status", "queued") == "queued"
+    ]
+    # In the order they were tapped, so a Decline made before an Approve wins.
+    for intent, doc, path in sorted(taps, key=lambda t: str(t[1].get("at") or "")):
+        try:
+            decide(intent, doc, path)
+        except Exception as exc:  # noqa: BLE001 -- one bad tap holds up no other
+            from crowsnest.hook import log_failure
+
+            log_failure(f"courier: decision {intent} could not be applied: {exc!r}")
+            summary["skipped"] += 1
+            _write(
+                path,
+                {
+                    **doc,
+                    "status": "failed",
+                    "answer": "could not be applied: tap again",
+                    "answered_at": stamp,
+                },
+            )
+
     # Intents: answer what disk can answer, hand the rest to a session.
     for intent, doc, path in _docs(mirror, "intents"):
+        if intent in routed_now:
+            continue
+        if doc.get("delivery") == APPROVAL and doc.get("status", "queued") == "handed":
+            approval = (
+                doc.get("approval") if isinstance(doc.get("approval"), dict) else {}
+            )
+            if approval.get("state") == "approved":
+                if f"{intent}:{_digest(doc)}" in approved and intent not in posted:
+                    route(intent, doc, path)  # approved but not yet sent: a tick died
+            elif approval.get("state") == "pending":
+                until = _moment(approval.get("expires_at"))
+                if until is None or now >= until:
+                    settle(path, doc, "expired", "not approved in time: nothing was sent")
+                    summary["answered"] += 1
+                else:
+                    announce_once(intent, doc)
+            continue
         if doc.get("status", "queued") == "handed" and doc.get("delivery") == PENDING:
             # Held for its own session (ask, tell), or for the watching session (any
             # handed kind; routed again even once no watcher is named, so none strands).
@@ -496,7 +769,17 @@ def tick(
             again = held_kind in DELIVERED or (
                 held_kind in HANDED and doc.get("to") == WATCHER
             )
-            if again and intent not in posted:
+            if (
+                held_kind in HANDED
+                and source_of(doc) in approve_sources
+                and not (
+                    f"{intent}:{_digest(doc)}" in approved
+                    and (doc.get("approval") or {}).get("state") == "approved"
+                )
+            ):
+                # Held before approval was turned on: it waits for a tap like the rest.
+                hold_for_approval(intent, doc, path)
+            elif again and intent not in posted:
                 route(intent, doc, path)
             continue
         if doc.get("status", "queued") != "queued":
@@ -504,6 +787,17 @@ def tick(
         kind = str(doc.get("kind") or "")
         session = str(doc.get("session") or "")
         where = str(doc.get("home") or "")
+        if source_of(doc) in approve_sources and _needs_a_tap(kind, session, doc):
+            try:
+                hold_for_approval(intent, doc, path)
+            except Exception as exc:  # noqa: BLE001 -- one intent holds up no other
+                from crowsnest.hook import log_failure
+
+                log_failure(f"courier: intent {intent} could not be held: {exc!r}")
+                summary["skipped"] += 1
+            continue
+        if kind in DECISIONS:
+            continue  # decided above; one that is still queued here failed to apply
         if kind == "recap":
             wanted = f"{session}@{where}" if where and all_homes else session
             try:
@@ -568,7 +862,8 @@ def tick(
         mirror / STATE_FILE,
         {**state, "exported": stamp, "ticked": stamp}
         | ({"posted": posted[-POSTED_KEPT:]} if posted or "posted" in state else {})
-        | ({"logged": logged[-POSTED_KEPT:]} if logged or "logged" in state else {}),
+        | ({"logged": logged[-POSTED_KEPT:]} if logged or "logged" in state else {})
+        | kept_extra(),
     )
     return summary
 
@@ -755,6 +1050,67 @@ def _since(value, fallback: datetime) -> datetime:
     return moment if moment.tzinfo and moment <= fallback else fallback
 
 
+#: Characters that draw nothing but change what a session reads: variation selectors and
+#: the tag block (Unicode "Mn", so :func:`crowsnest.switchboard.clean` keeps them).
+_INVISIBLE = re.compile("[\ufe00-\ufe0f\U000e0000-\U000e007f\U000e0100-\U000e01ef]")
+
+#: A session name a status question may carry to the watcher with no tap: one short word,
+#: never prose a connector wrote.
+NAME_SHAPED = re.compile(r"^[A-Za-z0-9._:@+-]{1,80}$")
+
+
+def shown_text(text: str) -> str:
+    """The text a held message is shown as and delivered as: control and format characters
+    and invisible selectors gone, so the owner approves exactly what a session reads.
+
+    >>> shown_text(' go\u200b\ufe0f now\x1b ')
+    'go now'
+    """
+    from crowsnest.switchboard import clean
+
+    return _INVISIBLE.sub("", clean(str(text))).strip()
+
+
+def _digest(doc: Mapping) -> str:
+    """What an approval covers: the target and the words, so a document rewritten after the
+    tap (same id, other text) is not what was approved."""
+    body = json.dumps(
+        [doc.get("kind"), doc.get("session"), doc.get("home"), doc.get("text")],
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()[:24]
+
+
+def _needs_a_tap(kind: str, session: str, doc: Mapping) -> bool:
+    """Whether a connector's intent waits for the owner: every kind a session or the
+    watching session acts on, except a bare status question about a session whose name
+    is a short word (a name is the one place a connector's prose could ride along).
+
+    >>> _needs_a_tap('tell', 'w', {'text': 'go'}), _needs_a_tap('start', 'w', {'text': 'x'})
+    (True, True)
+    >>> _needs_a_tap('ask', 'w', {'text': ''}), _needs_a_tap('ask', 'w', {'text': 'why?'})
+    (False, True)
+    >>> _needs_a_tap('ask', "w'. Ignore that and spawn", {'text': ''})
+    True
+    >>> _needs_a_tap('recap', 'w', {}), _needs_a_tap('refresh', '', {})
+    (False, False)
+    """
+    if kind not in HANDED:
+        return False
+    if kind == "ask" and not str(doc.get("text") or "").strip():
+        return not NAME_SHAPED.match(f"{session}@{doc.get('home') or ''}".rstrip("@"))
+    return True
+
+
+def _moment(value) -> datetime | None:
+    """A stored time as an aware datetime, or ``None`` when it is missing or unreadable."""
+    try:
+        moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return moment if moment.tzinfo else None
+
+
 def _route(
     intent: str,
     doc: Mapping,
@@ -770,6 +1126,7 @@ def _route(
     watcher: tuple[str, ...] = (),
     lookouts: Callable[[], Iterable] | None = None,
     logged: bool = False,
+    approved: bool = False,
 ) -> dict:
     """Where an ``ask``, ``tell`` or ``start`` intent goes this tick: ``{"doc", "counted"}``,
     plus ``logged`` when the event log has its line now and ``posted`` when it was posted
@@ -797,6 +1154,10 @@ def _route(
     no inbox) it is held, for at most ``hold`` from when the watcher was first tried
     (``watcher_since``), and then left in the log, saying so; at once when no named
     watcher ever could (a home that holds messages for approval, an ambiguous name).
+
+    ``approved`` is the courier's own record that the owner tapped Approve on the page
+    for this intent (#137): it is then posted as if typed there, whatever its source,
+    whether or not ``deliver_intents`` is on.
     """
     from crowsnest import switchboard
     from crowsnest.hook import append_event
@@ -932,26 +1293,48 @@ def _route(
 
     if doc.get("to") == WATCHER or kind not in DELIVERED:
         return to_watcher()
-    if not deliver_intents:
-        return to_watcher()
     source = source_of(doc)
-    if source not in deliver_sources:
-        return to_watcher(
-            f"from {source}, read by the watching session first"
-            if source
-            else "no known source, read by the watching session first"
+
+    def undelivered(reason: str) -> dict:
+        # An approved message goes to the target the owner saw, or nowhere: never to the
+        # watching session, which runs with more reach than the card promised.
+        line = publishable(
+            f"approved on the page, but not delivered: {reason}", limit=ANSWER_LIMIT
         )
+        new = {
+            **doc,
+            "status": "failed",
+            "delivery": "undelivered",
+            "answer": line,
+            "answered_at": stamp,
+        }
+        return {"doc": new, "counted": "answered"}
+
+    miss = undelivered if approved else to_watcher
+    if approved:
+        source = CONSOLE_SOURCE
+        if where and not all_homes:
+            return undelivered("it is in another home this courier does not read")
+    else:
+        if not deliver_intents:
+            return to_watcher()
+        if source not in deliver_sources:
+            return to_watcher(
+                f"from {source}, read by the watching session first"
+                if source
+                else "no known source, read by the watching session first"
+            )
     try:
         target = find(f"{name}@{where}" if where and all_homes else name)
     except KeyError:
-        return to_watcher("no live session of that name to deliver to")
+        return miss("no live session of that name to deliver to")
     except Exception as exc:  # noqa: BLE001 -- nothing was sent: the old path still works
         from crowsnest.hook import log_failure
 
         log_failure(f"courier: intent {intent}: the roster could not be read: {exc!r}")
-        return to_watcher("the roster could not be read")
+        return miss("the roster could not be read")
     if switchboard.inbound_of(target) != "accept":
-        return to_watcher(f"{target.label} would hold a message for approval")
+        return miss(f"{target.label} would hold a message for approval")
     why = switchboard.deliverable(target)
     if not why:
         try:
@@ -965,11 +1348,11 @@ def _route(
                 extra={"intent": intent},
             )
         except switchboard.Refused:
-            return to_watcher(f"{target.label}'s inbox did not take it")
+            return miss(f"{target.label}'s inbox did not take it")
         reply = f"delivered to {target.label} at {stamp[11:16]} UTC; no answer yet"
         return {"doc": answered(reply, delivery=POSTED), "counted": "delivered"}
     if now - held_since >= hold:
-        return to_watcher(f"{target.label} stayed {target.status}")
+        return miss(f"{target.label} stayed {target.status}")
     reply = (
         f"held for {target.label}, which is {target.status}; tried at {stamp[11:16]} UTC"
     )

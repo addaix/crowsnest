@@ -1180,6 +1180,27 @@ def intent_status(intent: str, *, store: str | None = None, json: bool = False):
     return f"{got['status']}: {got['answer']}"
 
 
+def intent_held(*, store: str | None = None, json: bool = False):
+    """The intents waiting for the owner's Approve or Decline on the crowsnest page.
+
+    Newest first, one line each: `ID  HH:MM UTC  to SESSION  (KIND, from SOURCE): TEXT`
+    (the text on one line, its first 100 characters); `--json` prints the list, each
+    `{id, kind, session, home, text, source, asked_at, expires_at}`. Nothing is sent or
+    changed: only the owner's tap on the page, behind their login, decides.
+    """
+    rows = tools.intent_held(store=store)
+    if json:
+        return _json.dumps(rows, ensure_ascii=False)
+    if not rows:
+        return "no held intents"
+    return "\n".join(
+        f"{r['id']}  {r['asked_at'][11:16]} UTC  to {r['session']}  "
+        f"({r['kind']}, from {r['source'] or 'unknown'}): "
+        f"{' '.join(r['text'].split())[:100]}"
+        for r in reversed(rows)
+    )
+
+
 def watch(
     *,
     interval: float = _watch.DFLT_INTERVAL,
@@ -2106,7 +2127,12 @@ _commands = [
 #: machine side of the store (what a courier runs) sits under `crowsnest attention`.
 _groups = {
     "attention": {"export": attention_export, "import": attention_import},
-    "intent": {"answer": intent_answer, "put": intent_put, "status": intent_status},
+    "intent": {
+        "answer": intent_answer,
+        "held": intent_held,
+        "put": intent_put,
+        "status": intent_status,
+    },
     "guard": {"tick": guard_tick, "units": guard_units},
 }
 

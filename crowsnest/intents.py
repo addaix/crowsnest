@@ -43,7 +43,7 @@ from pathlib import Path
 from crowsnest.courier import ANSWER_LIMIT, DOC_ID, HANDED, SOURCE, source_of
 from crowsnest.live import publishable
 
-__all__ = ["KINDS", "STATUSES", "keyed_id", "put", "status"]
+__all__ = ["HELD_FIELDS", "KINDS", "STATUSES", "held", "keyed_id", "put", "status"]
 
 #: The page's kinds: the ones handed to a session, then the two the courier answers itself.
 KINDS = (*HANDED, "recap", "refresh")
@@ -246,6 +246,56 @@ def status(intent: str, *, store: str | Path) -> dict:
         publishable(_printable(said), limit=ANSWER_LIMIT) if isinstance(said, str) else ""
     )
     return {"id": intent, "status": state, "answer": line or WAITING[state]}
+
+
+#: The fixed shape of one held intent, as :func:`held` lists it (#137).
+HELD_FIELDS = (
+    "id",
+    "kind",
+    "session",
+    "home",
+    "text",
+    "source",
+    "asked_at",
+    "expires_at",
+)
+
+
+def held(*, store: str | Path) -> list[dict]:
+    """The intents waiting for the owner's tap on the page, oldest first (#137).
+
+    Each is ``{id, kind, session, home, text, source, asked_at, expires_at}``
+    (:data:`HELD_FIELDS`), the text exactly as it will be delivered, stripped of control
+    characters only. What the owner then does (Approve or Decline on the page) shows in
+    :func:`status`: ``handed`` with ``waiting for your yes``, then ``handed`` with
+    ``delivered to ...`` or ``failed`` with ``declined`` / ``not approved in time``. An
+    intent past its ``expires_at`` is listed until the courier next ticks and settles it.
+    """
+    folder = _intents(store)
+    out = []
+    for path in sorted(folder.glob("*.json")):
+        doc = _read(path)
+        approval = doc.get("approval") if doc else None
+        if (
+            not doc
+            or doc.get("delivery") != "approval"
+            or not isinstance(approval, dict)
+            or approval.get("state") != "pending"
+        ):
+            continue
+        out.append(
+            {
+                "id": path.stem,
+                "kind": str(doc.get("kind") or ""),
+                "session": _printable(str(doc.get("session") or "")),
+                "home": _printable(str(doc.get("home") or "")),
+                "text": _printable(str(doc.get("text") or "")),
+                "source": source_of(doc),
+                "asked_at": str(approval.get("asked_at") or ""),
+                "expires_at": str(approval.get("expires_at") or ""),
+            }
+        )
+    return sorted(out, key=lambda row: (row["asked_at"], row["id"]))
 
 
 def _printable(text: str) -> str:
