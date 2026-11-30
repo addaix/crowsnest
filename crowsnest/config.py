@@ -801,6 +801,10 @@ CONSOLE_SOURCE = "console"
 DFLT_DELIVER_SOURCES = (CONSOLE_SOURCE,)
 
 
+#: The longest a held message may wait for its tap, in hours.
+MAX_APPROVE_HOURS = 168
+
+
 @dataclass(frozen=True)
 class CourierSettings:
     """The ``[courier]`` table: where the page's console store lives, for ``crowsnest courier``.
@@ -924,6 +928,11 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         raise ValueError(
             f"{config_path(path)}: [{COURIER_KEY}] deliver_sources has "
             f"{', '.join(map(repr, bad))}, not a source name"
+        )
+    if not 0 < got.approve_hours <= MAX_APPROVE_HOURS:
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}] approve_hours is at most "
+            f"{MAX_APPROVE_HOURS} (a week) and above zero, not {got.approve_hours}"
         )
     bad = [s for s in got.approve_sources if not SOURCE.match(s)]
     if bad:

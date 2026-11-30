@@ -964,7 +964,7 @@ CONSOLE_SCRIPT = r"""
     if (old) return;
     const li = document.createElement("li"); li.id = id;
     const to = document.createElement("p"); to.className = "to";
-    to.textContent = "from " + (d.source || "?") + " to " + (d.session || "?") + (d.home ? "@" + d.home : "")
+    to.textContent = "from " + (d.source || "?") + " to \u201c" + (d.session || "?") + (d.home ? "@" + d.home : "") + "\u201d"
       + " · " + (d.kind || "tell") + " · asked " + String((d.approval && d.approval.asked_at) || "").slice(11, 16)
       + " UTC · expires " + String((d.approval && d.approval.expires_at) || "").slice(11, 16) + " UTC";
     const words = document.createElement("p"); words.className = "words"; words.textContent = String(d.text || "");
@@ -975,6 +975,13 @@ CONSOLE_SCRIPT = r"""
         await intents.add({ kind, of: doc.id, session: d.session || "", home: d.home || "", text: d.text || "",
           at: new Date().toISOString(), status: "queued", source: "console" });
         say(kind + " sent: the courier carries it within a minute");
+        // A tap the courier refused leaves the card as it was: offer the buttons again.
+        setTimeout(() => {
+          if (document.getElementById(id)) {
+            acts.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+            say("no answer to the " + kind + " yet: tap again, or reload the page");
+          }
+        }, 90000);
       } catch (e) {
         acts.querySelectorAll("button").forEach((b) => { b.disabled = false; });
         say("could not send " + kind + ": " + codeOf(e));
