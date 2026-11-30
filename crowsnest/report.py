@@ -3797,8 +3797,11 @@ def _page_link(url: Any, label: str) -> str:
     from crowsnest.config import is_page_address
 
     text = str(url or "").strip()
-    if not text or not is_page_address(text) or text.startswith("#") or any(
-        c in text for c in '"\'<>\\ \n\t'
+    if (
+        not text
+        or not is_page_address(text)
+        or text.startswith("#")
+        or any(c in text for c in "\"'<>\\ \n\t")
     ):
         return ""
     return (

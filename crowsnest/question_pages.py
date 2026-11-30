@@ -95,7 +95,10 @@ def wanted(
         path = locate(row)
         if path is None or not Path(path).is_file():
             continue
-        found[name] = {"focus": str(row.get("prompt_uuid") or ""), "transcript": str(path)}
+        found[name] = {
+            "focus": str(row.get("prompt_uuid") or ""),
+            "transcript": str(path),
+        }
     return found
 
 
@@ -174,7 +177,9 @@ def write(
         for name, info in pages.items():
             target = folder / f"{name}{SUFFIX}"
             try:
-                finger = _fingerprint(str(info["transcript"]), str(info.get("focus") or ""))
+                finger = _fingerprint(
+                    str(info["transcript"]), str(info.get("focus") or "")
+                )
                 if state.get(name) == finger and target.is_file():
                     written.append(name)
                     kept[name] = finger

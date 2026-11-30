@@ -176,7 +176,11 @@ def _check_directory(to: str) -> str:
     or root, and never one that starts with ``-`` (rsync would read it as an option)."""
     text = str(to or "").strip()
     path = text.split(":", 1)[1] if is_remote(text) and ":" in text else text
-    if not text or text.startswith("-") or path.strip() in ("", "/", "~", "~/", ".", "./"):
+    if (
+        not text
+        or text.startswith("-")
+        or path.strip() in ("", "/", "~", "~/", ".", "./")
+    ):
         raise ValueError(
             f"{to!r} is not a directory to keep pages in: name a folder of its own"
         )

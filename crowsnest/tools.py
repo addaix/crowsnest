@@ -1133,7 +1133,9 @@ def publish(
     if made.get("pages") is not None:
         sent_pages = _send_session_pages(session_settings.pages_to, root=pages_root)
     elif session_settings.pages_to and not session_settings.pages and not plain:
-        sent_pages = _send_session_pages(session_settings.pages_to, root=pages_root, empty=True)
+        sent_pages = _send_session_pages(
+            session_settings.pages_to, root=pages_root, empty=True
+        )
     where = publisher(page, to or "")
     result = {
         "to": where,

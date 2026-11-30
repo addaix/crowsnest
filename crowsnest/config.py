@@ -616,7 +616,10 @@ def questions_settings(*, path: str | Path | None = None) -> QuestionsSettings:
             f"they are served at); a page of a whole session goes nowhere by default"
         )
     href = texts["pages_href"]
-    if href and not (href.startswith("https://") or (href.startswith("/") and not href.startswith("//"))):
+    if href and not (
+        href.startswith("https://")
+        or (href.startswith("/") and not href.startswith("//"))
+    ):
         raise ValueError(
             f"{file}: [{QUESTIONS_KEY}] pages_href must be a path of the same site "
             f"(/path/) or an https address, not {href!r}: whole sessions are never "
