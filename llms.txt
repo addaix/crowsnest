@@ -35,6 +35,7 @@
 - [crowsnest.owed](_autosummary/crowsnest.owed.html.md): What the person owes their sessions: the open &#96;manual-task&#96; issues openloops lists.
 - [crowsnest.paths](_autosummary/crowsnest.paths.html.md): Where crowsnest keeps what is not code: the data directory, and nothing else.
 - [crowsnest.publish](_autosummary/crowsnest.publish.html.md): Deliver the report page to a place its owner can open from anywhere – by their route, not ours.
+- [crowsnest.question_pages](_autosummary/crowsnest.question_pages.html.md): Read-only pages of the sessions that hold an answer you have not read (#235).
 - [crowsnest.questions](_autosummary/crowsnest.questions.html.md): Your questions: what the person asked their sessions, and what each answered (#129).
 - [crowsnest.refstate](_autosummary/crowsnest.refstate.html.md): What a referenced issue or pull request is now: open or closed, and its title.
 - [crowsnest.registry](_autosummary/crowsnest.registry.html.md): Who is alive right now, read from the registry Claude Code keeps while a session runs.
@@ -52,7 +53,7 @@
 - [crowsnest.triage](_autosummary/crowsnest.triage.html.md): Which sessions need you, which are safe to close, and which are still going.
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [For AI agents](ai-agents.html.md): &#96;crowsnest&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-11-30 13:15 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-11-30 13:29 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
 
 ## Optional
 

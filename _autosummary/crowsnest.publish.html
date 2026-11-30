@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="orange" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.publish - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.questions" href="crowsnest.questions.html" /><link rel="prev" title="crowsnest.paths" href="crowsnest.paths.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.publish - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.question_pages" href="crowsnest.question_pages.html" /><link rel="prev" title="crowsnest.paths" href="crowsnest.paths.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
@@ -93,6 +93,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
@@ -141,10 +142,12 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.publish.is_remote"><code class="docutils literal notranslate"><span class="pre">is_remote()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.record_run"><code class="docutils literal notranslate"><span class="pre">record_run()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.rsync_argv"><code class="docutils literal notranslate"><span class="pre">rsync_argv()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.publish.rsync_dir_argv"><code class="docutils literal notranslate"><span class="pre">rsync_dir_argv()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.span"><code class="docutils literal notranslate"><span class="pre">span()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.ssh_command"><code class="docutils literal notranslate"><span class="pre">ssh_command()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.staleness_event"><code class="docutils literal notranslate"><span class="pre">staleness_event()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.state"><code class="docutils literal notranslate"><span class="pre">state()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.publish.sync_dir"><code class="docutils literal notranslate"><span class="pre">sync_dir()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.to_path"><code class="docutils literal notranslate"><span class="pre">to_path()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.to_rsync"><code class="docutils literal notranslate"><span class="pre">to_rsync()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.told"><code class="docutils literal notranslate"><span class="pre">told()</span></code></a></li>
@@ -266,17 +269,23 @@ and says in one line where it went. <a class="reference internal" href="#crowsne
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.publish.rsync_argv" title="crowsnest.publish.rsync_argv"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rsync_argv</span></code></a>(page, to, *[, timeout, ...])</p></td>
 <td><p>The rsync command <a class="reference internal" href="#crowsnest.publish.to_rsync" title="crowsnest.publish.to_rsync"><code class="xref py py-func docutils literal notranslate"><span class="pre">to_rsync()</span></code></a> runs: quiet, bounded, and never asking for input.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.publish.span" title="crowsnest.publish.span"><code class="xref py py-obj docutils literal notranslate"><span class="pre">span</span></code></a>(seconds)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.publish.rsync_dir_argv" title="crowsnest.publish.rsync_dir_argv"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rsync_dir_argv</span></code></a>(folder, to, *[, pattern, ...])</p></td>
+<td><p>The rsync command <a class="reference internal" href="#crowsnest.publish.sync_dir" title="crowsnest.publish.sync_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">sync_dir()</span></code></a> runs for a remote directory.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.publish.span" title="crowsnest.publish.span"><code class="xref py py-obj docutils literal notranslate"><span class="pre">span</span></code></a>(seconds)</p></td>
 <td><p>A length of time as a person says it: <code class="docutils literal notranslate"><span class="pre">42</span> <span class="pre">s</span></code>, <code class="docutils literal notranslate"><span class="pre">7</span> <span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">3</span> <span class="pre">h</span> <span class="pre">18</span> <span class="pre">min</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.publish.ssh_command" title="crowsnest.publish.ssh_command"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ssh_command</span></code></a>(*[, connect_timeout, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.publish.ssh_command" title="crowsnest.publish.ssh_command"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ssh_command</span></code></a>(*[, connect_timeout, ...])</p></td>
 <td><p>The ssh rsync runs (its <code class="docutils literal notranslate"><span class="pre">-e</span></code>): never prompting, bounded, and sharing a connection.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.publish.staleness_event" title="crowsnest.publish.staleness_event"><code class="xref py py-obj docutils literal notranslate"><span class="pre">staleness_event</span></code></a>(folder, *[, now, stale_after])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.publish.staleness_event" title="crowsnest.publish.staleness_event"><code class="xref py py-obj docutils literal notranslate"><span class="pre">staleness_event</span></code></a>(folder, *[, now, stale_after])</p></td>
 <td><p>The event-log line to write now about the page's age, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.publish.state" title="crowsnest.publish.state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">state</span></code></a>(folder, *[, now, stale_after])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.publish.state" title="crowsnest.publish.state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">state</span></code></a>(folder, *[, now, stale_after])</p></td>
 <td><p>How old the published page is: <code class="docutils literal notranslate"><span class="pre">{&quot;known&quot;,</span> <span class="pre">&quot;made_at&quot;,</span> <span class="pre">&quot;seconds&quot;,</span> <span class="pre">&quot;age&quot;,</span> <span class="pre">&quot;stale&quot;}</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.publish.sync_dir" title="crowsnest.publish.sync_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync_dir</span></code></a>(folder, to, *[, pattern])</p></td>
+<td><p>Make the directory <code class="docutils literal notranslate"><span class="pre">to</span></code> hold exactly the files of <code class="docutils literal notranslate"><span class="pre">folder</span></code> that match <code class="docutils literal notranslate"><span class="pre">pattern</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.publish.to_path" title="crowsnest.publish.to_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_path</span></code></a>(page, to)</p></td>
 <td><p>Copy <code class="docutils literal notranslate"><span class="pre">page</span></code> to the local path <code class="docutils literal notranslate"><span class="pre">to</span></code>, atomically: a reader never sees half a page.</p></td>
@@ -449,6 +458,20 @@ the command says where the page goes.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.publish.rsync_dir_argv">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.publish.</span></span><span class="sig-name descname"><span class="pre">rsync_dir_argv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">to</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pattern</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'*.html'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connect_timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/publish.html#rsync_dir_argv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.publish.rsync_dir_argv" title="Link to this definition">#</a></dt>
+<dd><p>The rsync command <a class="reference internal" href="#crowsnest.publish.sync_dir" title="crowsnest.publish.sync_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">sync_dir()</span></code></a> runs for a remote directory.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--delete</span></code> with <code class="docutils literal notranslate"><span class="pre">--include</span></code> of one name pattern and <code class="docutils literal notranslate"><span class="pre">--exclude</span></code> of everything
+else: rsync deletes only what the filter includes, so a destination that holds anything
+that does not match (the report beside it, a mistyped path) keeps it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.publish.span">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.publish.</span></span><span class="sig-name descname"><span class="pre">span</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">seconds</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/publish.html#span"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.publish.span" title="Link to this definition">#</a></dt>
 <dd><p>A length of time as a person says it: <code class="docutils literal notranslate"><span class="pre">42</span> <span class="pre">s</span></code>, <code class="docutils literal notranslate"><span class="pre">7</span> <span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">3</span> <span class="pre">h</span> <span class="pre">18</span> <span class="pre">min</span></code>.</p>
@@ -557,6 +580,20 @@ as a fault.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.publish.sync_dir">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.publish.</span></span><span class="sig-name descname"><span class="pre">sync_dir</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">to</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pattern</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'*.html'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/publish.html#sync_dir"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.publish.sync_dir" title="Link to this definition">#</a></dt>
+<dd><p>Make the directory <code class="docutils literal notranslate"><span class="pre">to</span></code> hold exactly the files of <code class="docutils literal notranslate"><span class="pre">folder</span></code> that match <code class="docutils literal notranslate"><span class="pre">pattern</span></code>.</p>
+<p>Whole files are replaced, and a file of that pattern that <code class="docutils literal notranslate"><span class="pre">folder</span></code> no longer has is
+removed; nothing of any other name is touched. <code class="docutils literal notranslate"><span class="pre">to</span></code> is a remote <code class="docutils literal notranslate"><span class="pre">[user&#64;]host:dir</span></code>
+(rsync over ssh) or a local directory; files arrive readable by their owner only.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.publish.to_path">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.publish.</span></span><span class="sig-name descname"><span class="pre">to_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">page</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">to</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/publish.html#to_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.publish.to_path" title="Link to this definition">#</a></dt>
 <dd><p>Copy <code class="docutils literal notranslate"><span class="pre">page</span></code> to the local path <code class="docutils literal notranslate"><span class="pre">to</span></code>, atomically: a reader never sees half a page.</p>
@@ -605,10 +642,10 @@ same change is not said again.</p>
         <span>Previous</span><div class="title">crowsnest.paths</div></div>
     </a>
   </div><div class="navigation-next">
-    <a href="crowsnest.questions.html">
+    <a href="crowsnest.question_pages.html">
       <div class="page-info">
         <span>Next</span>
-        <div class="title">crowsnest.questions</div>
+        <div class="title">crowsnest.question_pages</div>
       </div>
       <i class="i-lucide chevron-right"></i>
     </a>
@@ -633,7 +670,7 @@ same change is not said again.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=b06a6486"></script>
+      <script src="../_static/documentation_options.js?v=8792eeec"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

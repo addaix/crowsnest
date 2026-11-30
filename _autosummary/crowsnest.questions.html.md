@@ -35,12 +35,13 @@ revision, never the text.
 
 ### Functions
 
-| [`candidates`](#crowsnest.questions.candidates)(row, sessions, \*[, limit])             | Where an answer to `row` may have been given, within `ELSEWHERE_SECONDS` after it was asked, earliest first:   |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| [`dflt_cache_dir`](#crowsnest.questions.dflt_cache_dir)()                                   | `<data dir>/questions/files`: one JSON file per transcript read.                                               |
-| [`probably_unread`](#crowsnest.questions.probably_unread)(state, exchange)                   | Whether the person has probably not read the answer to this question (#233).                                   |
-| [`question_rows`](#crowsnest.questions.question_rows)(sessions, \*, now[, keep_days, ...]) | One row per question, newest first, for the page and the attention store.                                      |
-| [`scan`](#crowsnest.questions.scan)(homes, \*, now[, keep_days, cache_dir])       | Every recent transcript of every home, read (from the cache where it can be).                                  |
+| [`bridge_url`](#crowsnest.questions.bridge_url)(bridge)                                 | The claude.ai address of a session from the id its transcript records, or `""`.                              |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
+| [`candidates`](#crowsnest.questions.candidates)(row, sessions, \*[, limit])             | Where an answer to `row` may have been given, within `ELSEWHERE_SECONDS` after it was asked, earliest first: |
+| [`dflt_cache_dir`](#crowsnest.questions.dflt_cache_dir)()                                   | `<data dir>/questions/files`: one JSON file per transcript read.                                             |
+| [`probably_unread`](#crowsnest.questions.probably_unread)(state, exchange)                   | Whether the person has probably not read the answer to this question (#233).                                 |
+| [`question_rows`](#crowsnest.questions.question_rows)(sessions, \*, now[, keep_days, ...]) | One row per question, newest first, for the page and the attention store.                                    |
+| [`scan`](#crowsnest.questions.scan)(homes, \*, now[, keep_days, cache_dir])       | Every recent transcript of every home, read (from the cache where it can be).                                |
 
 ### crowsnest.questions.ANSWERED *= 'answered'*
 
@@ -78,6 +79,24 @@ Every state a row can be in, in the order the register sorts them.
 ### crowsnest.questions.UNANSWERED *= 'unanswered'*
 
 The turn ended without words, or the next prompt came first.
+
+### crowsnest.questions.bridge_url(bridge)
+
+The claude.ai address of a session from the id its transcript records, or `""`.
+
+The transcript writes `cse_<id>` where the address says `session_<id>`. claude.ai
+shows the conversation of an exited session, read-only, without reviving it, and has
+no address for one message (the spike of #237).
+
+```pycon
+>>> bridge_url("cse_01Vz")
+'https://claude.ai/code/session_01Vz'
+>>> bridge_url("")
+''
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.questions.candidates(row, sessions, , limit=3)
 

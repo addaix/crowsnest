@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.question_pages - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.questions" href="crowsnest.questions.html" /><link rel="prev" title="crowsnest.publish" href="crowsnest.publish.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.question_pages"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.question_pages.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.question_pages.dflt_root"><code class="docutils literal notranslate"><span class="pre">dflt_root()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.question_pages.link"><code class="docutils literal notranslate"><span class="pre">link()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.question_pages.page_name"><code class="docutils literal notranslate"><span class="pre">page_name()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.question_pages.wanted"><code class="docutils literal notranslate"><span class="pre">wanted()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.question_pages.write"><code class="docutils literal notranslate"><span class="pre">write()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.question_pages</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.question_pages">
+<span id="crowsnest-question-pages"></span><h1>crowsnest.question_pages<a class="headerlink" href="#module-crowsnest.question_pages" title="Link to this heading">#</a></h1>
+<p>Read-only pages of the sessions that hold an answer you have not read (#235).</p>
+<p>A card of <em>Your questions</em> links to the session, never to the answer, and not at all once
+the session has exited. This module makes the page it can link to: for each session with an
+answer probably unread (or a question put off to Later), the transcript rendered by
+<code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.session_page.session_page()</span></code> as one script-free page, with an anchor on the
+turn the question was asked in (<code class="docutils literal notranslate"><span class="pre">&lt;address&gt;/session-&lt;id&gt;.html#t-&lt;prompt</span> <span class="pre">id&gt;</span></code>).</p>
+<p><strong>A rendered session is the most private thing this package publishes</strong> (ADR-016 in
+openloops, and the rules of the design note):</p>
+<ul class="simple">
+<li><p>off unless <code class="docutils literal notranslate"><span class="pre">[questions]</span> <span class="pre">pages</span> <span class="pre">=</span> <span class="pre">true</span></code> <em>and</em> the config names where they go and the
+address they are served at; the destination is the person’s, never a default, never an
+artifact or a share;</p></li>
+<li><p>only sessions that need one: a session whose questions have left the register has its
+page removed on the next run, and the folder is replaced whole, never appended to;</p></li>
+<li><p>every file is named <code class="docutils literal notranslate"><span class="pre">session-&lt;id&gt;.html</span></code>, and that name is the only thing a sync ever
+deletes at the destination: the report, the questions page and anything else that lives
+beside them cannot match it;</p></li>
+<li><p>prompts and replies only (what <code class="docutils literal notranslate"><span class="pre">session_page</span></code> leaves in), credential-shaped text
+withheld and counted by it; nothing from a page goes to any model;</p></li>
+<li><p>the page’s store keeps ids, never text, as it does for every question.</p></li>
+</ul>
+<p>Three seams, one keyword each: <code class="docutils literal notranslate"><span class="pre">render</span></code> (<code class="docutils literal notranslate"><span class="pre">transcript</span> <span class="pre">path,</span> <span class="pre">focus</span> <span class="pre">-&gt;</span> <span class="pre">html</span></code>; default
+<code class="docutils literal notranslate"><span class="pre">session_page</span></code>), <code class="docutils literal notranslate"><span class="pre">locate</span></code> (<code class="docutils literal notranslate"><span class="pre">row</span> <span class="pre">-&gt;</span> <span class="pre">Path</span> <span class="pre">|</span> <span class="pre">None</span></code>, where its transcript is) and <code class="docutils literal notranslate"><span class="pre">root</span></code>
+(where the pages are kept before they are sent).</p>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.question_pages.dflt_root" title="crowsnest.question_pages.dflt_root"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_root</span></code></a>()</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/questions/pages</span></code>: where the pages are made before they are sent.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.question_pages.link" title="crowsnest.question_pages.link"><code class="xref py py-obj docutils literal notranslate"><span class="pre">link</span></code></a>(rows, pages, *, href)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rows</span></code> with <code class="docutils literal notranslate"><span class="pre">read_url</span></code> on each whose session has a page (<code class="docutils literal notranslate"><span class="pre">pages</span></code> are the page names that exist): <code class="docutils literal notranslate"><span class="pre">&lt;href&gt;&lt;name&gt;.html#</span></code> the turn's anchor.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.question_pages.page_name" title="crowsnest.question_pages.page_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">page_name</span></code></a>(home, session_id)</p></td>
+<td><p>The page's file name (without the suffix): <code class="docutils literal notranslate"><span class="pre">session-&lt;home&gt;-&lt;id&gt;</span></code> for a named home, so two homes holding the same session id never share a page.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.question_pages.wanted" title="crowsnest.question_pages.wanted"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wanted</span></code></a>(rows, marks, *, locate)</p></td>
+<td><p>The sessions that get a page, <code class="docutils literal notranslate"><span class="pre">{page</span> <span class="pre">name:</span> <span class="pre">{&quot;focus&quot;,</span> <span class="pre">&quot;transcript&quot;}}</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.question_pages.write" title="crowsnest.question_pages.write"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write</span></code></a>(pages, *[, root, render])</p></td>
+<td><p>Render each wanted session into <code class="docutils literal notranslate"><span class="pre">root</span></code> and remove every other page there.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.question_pages.dflt_root">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.question_pages.</span></span><span class="sig-name descname"><span class="pre">dflt_root</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/question_pages.html#dflt_root"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.question_pages.dflt_root" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/questions/pages</span></code>: where the pages are made before they are sent.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.question_pages.link">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.question_pages.</span></span><span class="sig-name descname"><span class="pre">link</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pages</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">href</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/question_pages.html#link"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.question_pages.link" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">rows</span></code> with <code class="docutils literal notranslate"><span class="pre">read_url</span></code> on each whose session has a page (<code class="docutils literal notranslate"><span class="pre">pages</span></code> are the page
+names that exist): <code class="docutils literal notranslate"><span class="pre">&lt;href&gt;&lt;name&gt;.html#</span></code> the turn’s anchor. A row of any other session
+is returned as it was.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.question_pages.page_name">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.question_pages.</span></span><span class="sig-name descname"><span class="pre">page_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">home</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">session_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/question_pages.html#page_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.question_pages.page_name" title="Link to this definition">#</a></dt>
+<dd><p>The page’s file name (without the suffix): <code class="docutils literal notranslate"><span class="pre">session-&lt;home&gt;-&lt;id&gt;</span></code> for a named
+home, so two homes holding the same session id never share a page.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">page_name</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"ab-1"</span><span class="p">),</span> <span class="n">page_name</span><span class="p">(</span><span class="s2">"work"</span><span class="p">,</span> <span class="s2">"ab-1"</span><span class="p">),</span> <span class="n">page_name</span><span class="p">(</span><span class="s2">"a b/c"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">('session-ab-1', 'session-work-ab-1', 'session-a_b_c-x')</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.question_pages.wanted">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.question_pages.</span></span><span class="sig-name descname"><span class="pre">wanted</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">marks</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">locate</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/question_pages.html#wanted"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.question_pages.wanted" title="Link to this definition">#</a></dt>
+<dd><p>The sessions that get a page, <code class="docutils literal notranslate"><span class="pre">{page</span> <span class="pre">name:</span> <span class="pre">{&quot;focus&quot;,</span> <span class="pre">&quot;transcript&quot;}}</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">marks</span></code> are what the person’s record says of each row (<code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.report.</span>
+<span class="pre">question_marks()</span></code>, in the same order). A session is wanted when a question of it is an
+answer probably unread, or put off to Later, and its transcript is where <code class="docutils literal notranslate"><span class="pre">locate</span></code>
+says. <code class="docutils literal notranslate"><span class="pre">focus</span></code> is the prompt id of its newest such question.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.question_pages.write">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.question_pages.</span></span><span class="sig-name descname"><span class="pre">write</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pages</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">render</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/question_pages.html#write"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.question_pages.write" title="Link to this definition">#</a></dt>
+<dd><p>Render each wanted session into <code class="docutils literal notranslate"><span class="pre">root</span></code> and remove every other page there.</p>
+<p>The folder is replaced whole: a page whose questions have left the register does not
+stay. A page whose transcript has not changed (size, time, focus) is not rendered
+again, and a page whose text did not change is not rewritten, so the destination’s sync
+has nothing to copy. Files are kept readable by their owner only. A transcript that
+cannot be rendered is left out, and counted, never fatal. Returns <code class="docutils literal notranslate"><span class="pre">{&quot;written&quot;:</span>
+<span class="pre">[names],</span> <span class="pre">&quot;removed&quot;:</span> <span class="pre">n,</span> <span class="pre">&quot;failed&quot;:</span> <span class="pre">n}</span></code>; <code class="docutils literal notranslate"><span class="pre">written</span></code> is every page that exists.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.publish.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.publish</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.questions.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.questions</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=8792eeec"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

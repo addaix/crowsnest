@@ -49,10 +49,12 @@ and says in one line where it went. [`dflt_publisher()`](#crowsnest.publish.dflt
 | [`is_remote`](#crowsnest.publish.is_remote)(to)                                      | Whether `to` names a file on another machine (`[user@]host:path`).                                                                                                                                                             |
 | [`record_run`](#crowsnest.publish.record_run)(folder, \*, made_at, started_at[, ...]) | Write what one publish run did into `folder` ([`STATUS_NAME`](#crowsnest.publish.STATUS_NAME)), and return it.                                                                                                    |
 | [`rsync_argv`](#crowsnest.publish.rsync_argv)(page, to, \*[, timeout, ...])           | The rsync command [`to_rsync()`](#crowsnest.publish.to_rsync) runs: quiet, bounded, and never asking for input.                                                                                                |
+| [`rsync_dir_argv`](#crowsnest.publish.rsync_dir_argv)(folder, to, \*[, pattern, ...])     | The rsync command [`sync_dir()`](#crowsnest.publish.sync_dir) runs for a remote directory.                                                                                                                     |
 | [`span`](#crowsnest.publish.span)(seconds)                                      | A length of time as a person says it: `42 s`, `7 min`, `3 h 18 min`.                                                                                                                                                           |
 | [`ssh_command`](#crowsnest.publish.ssh_command)(\*[, connect_timeout, ...])            | The ssh rsync runs (its `-e`): never prompting, bounded, and sharing a connection.                                                                                                                                             |
 | [`staleness_event`](#crowsnest.publish.staleness_event)(folder, \*[, now, stale_after])    | The event-log line to write now about the page's age, or `None`.                                                                                                                                                               |
 | [`state`](#crowsnest.publish.state)(folder, \*[, now, stale_after])              | How old the published page is: `{"known", "made_at", "seconds", "age", "stale"}`.                                                                                                                                              |
+| [`sync_dir`](#crowsnest.publish.sync_dir)(folder, to, \*[, pattern])                | Make the directory `to` hold exactly the files of `folder` that match `pattern`.                                                                                                                                               |
 | [`to_path`](#crowsnest.publish.to_path)(page, to)                                  | Copy `page` to the local path `to`, atomically: a reader never sees half a page.                                                                                                                                               |
 | [`to_rsync`](#crowsnest.publish.to_rsync)(page, to)                                 | Send `page` to the remote `[user@]host:path` `to` with rsync over ssh.                                                                                                                                                         |
 | [`told`](#crowsnest.publish.told)(folder, event)                                | Remember that `event` (a line [`staleness_event()`](#crowsnest.publish.staleness_event) gave) is in the log, so the same change is not said again.                                                                    |
@@ -171,6 +173,17 @@ The rsync command [`to_rsync()`](#crowsnest.publish.to_rsync) runs: quiet, bound
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### crowsnest.publish.rsync_dir_argv(folder, to, , pattern='\*.html', timeout=20, connect_timeout=10)
+
+The rsync command [`sync_dir()`](#crowsnest.publish.sync_dir) runs for a remote directory.
+
+`--delete` with `--include` of one name pattern and `--exclude` of everything
+else: rsync deletes only what the filter includes, so a destination that holds anything
+that does not match (the report beside it, a mistyped path) keeps it.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### crowsnest.publish.span(seconds)
 
 A length of time as a person says it: `42 s`, `7 min`, `3 h 18 min`.
@@ -270,6 +283,17 @@ False
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.publish.sync_dir(folder, to, , pattern='\*.html')
+
+Make the directory `to` hold exactly the files of `folder` that match `pattern`.
+
+Whole files are replaced, and a file of that pattern that `folder` no longer has is
+removed; nothing of any other name is touched. `to` is a remote `[user@]host:dir`
+(rsync over ssh) or a local directory; files arrive readable by their owner only.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.publish.to_path(page, to)
 

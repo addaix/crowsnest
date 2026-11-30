@@ -90,6 +90,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.owed.html">crowsnest.owed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.paths.html">crowsnest.paths</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.question_pages.html">crowsnest.question_pages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.questions.html">crowsnest.questions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.refstate.html">crowsnest.refstate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.registry.html">crowsnest.registry</a></li>
@@ -344,275 +345,346 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="172">
 </span><span data-line="173">
+</span><span data-line="174"><span class="k">def</span><span class="w"> </span><span class="nf">_check_directory</span><span class="p">(</span><span class="n">to</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="175"><span class="w">    </span><span class="sd">"""``to`` as a directory destination, or a ``ValueError``: not empty, not a bare home</span>
+</span><span data-line="176"><span class="sd">    or root, and never one that starts with ``-`` (rsync would read it as an option)."""</span>
+</span><span data-line="177">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">to</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="178">    <span class="n">path</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">is_remote</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">text</span> <span class="k">else</span> <span class="n">text</span>
+</span><span data-line="179">    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span> <span class="ow">or</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">path</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"/"</span><span class="p">,</span> <span class="s2">"~"</span><span class="p">,</span> <span class="s2">"~/"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">,</span> <span class="s2">"./"</span><span class="p">):</span>
+</span><span data-line="180">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="181">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">to</span><span class="si">!r}</span><span class="s2"> is not a directory to keep pages in: name a folder of its own"</span>
+</span><span data-line="182">        <span class="p">)</span>
+</span><span data-line="183">    <span class="k">return</span> <span class="n">text</span>
+</span><span data-line="184">
+</span><span data-line="185">
+<div class="viewcode-block" id="rsync_dir_argv">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.publish.html#crowsnest.publish.rsync_dir_argv">[docs]</a>
+</span><span data-line="186"><span class="k">def</span><span class="w"> </span><span class="nf">rsync_dir_argv</span><span class="p">(</span>
+</span><span data-line="187">    <span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+</span><span data-line="188">    <span class="n">to</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="189">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="190">    <span class="n">pattern</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"*.html"</span><span class="p">,</span>
+</span><span data-line="191">    <span class="n">timeout</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_TIMEOUT</span><span class="p">,</span>
+</span><span data-line="192">    <span class="n">connect_timeout</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_CONNECT_TIMEOUT</span><span class="p">,</span>
+</span><span data-line="193"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="194"><span class="w">    </span><span class="sd">"""The rsync command :func:`sync_dir` runs for a remote directory.</span>
+</span><span data-line="195">
+</span><span data-line="196"><span class="sd">    ``--delete`` with ``--include`` of one name pattern and ``--exclude`` of everything</span>
+</span><span data-line="197"><span class="sd">    else: rsync deletes only what the filter includes, so a destination that holds anything</span>
+</span><span data-line="198"><span class="sd">    that does not match (the report beside it, a mistyped path) keeps it.</span>
+</span><span data-line="199"><span class="sd">    """</span>
+</span><span data-line="200">    <span class="n">to</span> <span class="o">=</span> <span class="n">_check_directory</span><span class="p">(</span><span class="n">to</span><span class="p">)</span>
+</span><span data-line="201">    <span class="n">ssh</span> <span class="o">=</span> <span class="n">ssh_command</span><span class="p">(</span><span class="n">connect_timeout</span><span class="o">=</span><span class="n">connect_timeout</span><span class="p">)</span>
+</span><span data-line="202">    <span class="k">return</span> <span class="p">[</span>
+</span><span data-line="203">        <span class="s2">"rsync"</span><span class="p">,</span> <span class="s2">"-aq"</span><span class="p">,</span> <span class="s2">"--delete"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"--timeout=</span><span class="si">{</span><span class="n">timeout</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"--include=</span><span class="si">{</span><span class="n">pattern</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="204">        <span class="s2">"--exclude=*"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="n">ssh</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"/"</span><span class="p">,</span> <span class="n">to</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"/"</span><span class="p">,</span>
+</span><span data-line="205">    <span class="p">]</span>  <span class="c1"># fmt: skip</span></div>
+
+</span><span data-line="206">
+</span><span data-line="207">
+<div class="viewcode-block" id="sync_dir">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.publish.html#crowsnest.publish.sync_dir">[docs]</a>
+</span><span data-line="208"><span class="k">def</span><span class="w"> </span><span class="nf">sync_dir</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">to</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">pattern</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"*.html"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="209"><span class="w">    </span><span class="sd">"""Make the directory ``to`` hold exactly the files of ``folder`` that match ``pattern``.</span>
+</span><span data-line="210">
+</span><span data-line="211"><span class="sd">    Whole files are replaced, and a file of that pattern that ``folder`` no longer has is</span>
+</span><span data-line="212"><span class="sd">    removed; nothing of any other name is touched. ``to`` is a remote ``[user@]host:dir``</span>
+</span><span data-line="213"><span class="sd">    (rsync over ssh) or a local directory; files arrive readable by their owner only.</span>
+</span><span data-line="214"><span class="sd">    """</span>
+</span><span data-line="215">    <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+</span><span data-line="216">    <span class="n">to</span> <span class="o">=</span> <span class="n">_check_directory</span><span class="p">(</span><span class="n">to</span><span class="p">)</span>
+</span><span data-line="217">    <span class="k">if</span> <span class="n">is_remote</span><span class="p">(</span><span class="n">to</span><span class="p">):</span>
+</span><span data-line="218">        <span class="k">if</span> <span class="ow">not</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"rsync"</span><span class="p">):</span>
+</span><span data-line="219">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="220">                <span class="sa">f</span><span class="s2">"publishing to </span><span class="si">{</span><span class="n">to</span><span class="si">!r}</span><span class="s2"> needs rsync, which is not on PATH. Install it."</span>
+</span><span data-line="221">            <span class="p">)</span>
+</span><span data-line="222">        <span class="n">_run</span><span class="p">(</span><span class="n">rsync_dir_argv</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">to</span><span class="p">,</span> <span class="n">pattern</span><span class="o">=</span><span class="n">pattern</span><span class="p">),</span> <span class="n">what</span><span class="o">=</span><span class="sa">f</span><span class="s2">"rsync to </span><span class="si">{</span><span class="n">to</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="223">        <span class="k">return</span> <span class="n">to</span>
+</span><span data-line="224">    <span class="n">dest</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">to</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+</span><span data-line="225">    <span class="n">dest</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="mo">0o700</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="226">    <span class="n">mine</span> <span class="o">=</span> <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="n">pattern</span><span class="p">)}</span>
+</span><span data-line="227">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">mine</span><span class="p">:</span>
+</span><span data-line="228">        <span class="n">tmp</span> <span class="o">=</span> <span class="n">dest</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.tmp"</span>
+</span><span data-line="229">        <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_TRUNC</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+</span><span data-line="230">        <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"wb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">out</span><span class="p">:</span>
+</span><span data-line="231">            <span class="n">out</span><span class="o">.</span><span class="n">write</span><span class="p">((</span><span class="n">folder</span> <span class="o">/</span> <span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span>
+</span><span data-line="232">        <span class="n">tmp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">dest</span> <span class="o">/</span> <span class="n">name</span><span class="p">)</span>
+</span><span data-line="233">    <span class="k">for</span> <span class="n">stale</span> <span class="ow">in</span> <span class="n">dest</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="n">pattern</span><span class="p">):</span>
+</span><span data-line="234">        <span class="k">if</span> <span class="n">stale</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">mine</span><span class="p">:</span>
+</span><span data-line="235">            <span class="n">stale</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
+</span><span data-line="236">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span></div>
+
+</span><span data-line="237">
+</span><span data-line="238">
 <div class="viewcode-block" id="command_publisher">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.publish.html#crowsnest.publish.command_publisher">[docs]</a>
-</span><span data-line="174"><span class="k">def</span><span class="w"> </span><span class="nf">command_publisher</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Publisher</span><span class="p">:</span>
-</span><span data-line="175"><span class="w">    </span><span class="sd">"""A publisher running ``argv``, with :data:`PAGE_PLACEHOLDER` replaced by the page.</span>
-</span><span data-line="176">
-</span><span data-line="177"><span class="sd">    Run without a shell, so nothing in the page's path is interpreted. ``to`` is ignored:</span>
-</span><span data-line="178"><span class="sd">    the command says where the page goes.</span>
-</span><span data-line="179"><span class="sd">    """</span>
-</span><span data-line="180">    <span class="n">argv</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
-</span><span data-line="181">    <span class="k">if</span> <span class="ow">not</span> <span class="n">argv</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">PAGE_PLACEHOLDER</span> <span class="ow">in</span> <span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">):</span>
-</span><span data-line="182">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="183">            <span class="sa">f</span><span class="s2">"a publish command must name the page as </span><span class="si">{</span><span class="n">PAGE_PLACEHOLDER</span><span class="si">}</span><span class="s2"> in one of its "</span>
-</span><span data-line="184">            <span class="sa">f</span><span class="s2">"arguments, or it would send something else: </span><span class="si">{</span><span class="n">argv</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="185">        <span class="p">)</span>
-</span><span data-line="186">
-</span><span data-line="187">    <span class="k">def</span><span class="w"> </span><span class="nf">publish</span><span class="p">(</span><span class="n">page</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">to</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="188">        <span class="n">_run</span><span class="p">([</span><span class="n">a</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">PAGE_PLACEHOLDER</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">page</span><span class="p">))</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">],</span> <span class="n">what</span><span class="o">=</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</span><span data-line="189">        <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
-</span><span data-line="190">
-</span><span data-line="191">    <span class="k">return</span> <span class="n">publish</span></div>
+</span><span data-line="239"><span class="k">def</span><span class="w"> </span><span class="nf">command_publisher</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Publisher</span><span class="p">:</span>
+</span><span data-line="240"><span class="w">    </span><span class="sd">"""A publisher running ``argv``, with :data:`PAGE_PLACEHOLDER` replaced by the page.</span>
+</span><span data-line="241">
+</span><span data-line="242"><span class="sd">    Run without a shell, so nothing in the page's path is interpreted. ``to`` is ignored:</span>
+</span><span data-line="243"><span class="sd">    the command says where the page goes.</span>
+</span><span data-line="244"><span class="sd">    """</span>
+</span><span data-line="245">    <span class="n">argv</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+</span><span data-line="246">    <span class="k">if</span> <span class="ow">not</span> <span class="n">argv</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">PAGE_PLACEHOLDER</span> <span class="ow">in</span> <span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">):</span>
+</span><span data-line="247">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="248">            <span class="sa">f</span><span class="s2">"a publish command must name the page as </span><span class="si">{</span><span class="n">PAGE_PLACEHOLDER</span><span class="si">}</span><span class="s2"> in one of its "</span>
+</span><span data-line="249">            <span class="sa">f</span><span class="s2">"arguments, or it would send something else: </span><span class="si">{</span><span class="n">argv</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="250">        <span class="p">)</span>
+</span><span data-line="251">
+</span><span data-line="252">    <span class="k">def</span><span class="w"> </span><span class="nf">publish</span><span class="p">(</span><span class="n">page</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">to</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="253">        <span class="n">_run</span><span class="p">([</span><span class="n">a</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">PAGE_PLACEHOLDER</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">page</span><span class="p">))</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">],</span> <span class="n">what</span><span class="o">=</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</span><span data-line="254">        <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+</span><span data-line="255">
+</span><span data-line="256">    <span class="k">return</span> <span class="n">publish</span></div>
 
-</span><span data-line="192">
-</span><span data-line="193">
+</span><span data-line="257">
+</span><span data-line="258">
 <div class="viewcode-block" id="dflt_publisher">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.publish.html#crowsnest.publish.dflt_publisher">[docs]</a>
-</span><span data-line="194"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_publisher</span><span class="p">(</span><span class="n">to</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Publisher</span><span class="p">:</span>
-</span><span data-line="195"><span class="w">    </span><span class="sd">"""rsync over ssh for a ``[user@]host:path``, an atomic local write for anything else."""</span>
-</span><span data-line="196">    <span class="k">return</span> <span class="n">to_rsync</span> <span class="k">if</span> <span class="n">is_remote</span><span class="p">(</span><span class="n">to</span><span class="p">)</span> <span class="k">else</span> <span class="n">to_path</span></div>
+</span><span data-line="259"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_publisher</span><span class="p">(</span><span class="n">to</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Publisher</span><span class="p">:</span>
+</span><span data-line="260"><span class="w">    </span><span class="sd">"""rsync over ssh for a ``[user@]host:path``, an atomic local write for anything else."""</span>
+</span><span data-line="261">    <span class="k">return</span> <span class="n">to_rsync</span> <span class="k">if</span> <span class="n">is_remote</span><span class="p">(</span><span class="n">to</span><span class="p">)</span> <span class="k">else</span> <span class="n">to_path</span></div>
 
-</span><span data-line="197">
-</span><span data-line="198">
+</span><span data-line="262">
+</span><span data-line="263">
 <div class="viewcode-block" id="attempt">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.publish.html#crowsnest.publish.attempt">[docs]</a>
-</span><span data-line="199"><span class="k">def</span><span class="w"> </span><span class="nf">attempt</span><span class="p">(</span>
-</span><span data-line="200">    <span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span data-line="201">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="202">    <span class="n">retries</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">RETRIES</span><span class="p">,</span>
-</span><span data-line="203">    <span class="n">pause</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="204">    <span class="n">sleep</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">float</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="205"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">:</span>
-</span><span data-line="206"><span class="w">    </span><span class="sd">"""Run ``argv``, again after ``pause`` seconds (:data:`RETRY_PAUSE`) while it exits with</span>
-</span><span data-line="207"><span class="sd">    a dropped connection (:data:`TRANSIENT_EXITS`), at most ``retries`` more times; the</span>
-</span><span data-line="208"><span class="sd">    last run is returned."""</span>
-</span><span data-line="209">    <span class="n">pause</span> <span class="o">=</span> <span class="n">RETRY_PAUSE</span> <span class="k">if</span> <span class="n">pause</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">pause</span>
-</span><span data-line="210">    <span class="n">sleep</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">sleep</span> <span class="k">if</span> <span class="n">sleep</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sleep</span>
-</span><span data-line="211">    <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span data-line="212">    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">retries</span><span class="p">):</span>
-</span><span data-line="213">        <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">TRANSIENT_EXITS</span><span class="p">:</span>
-</span><span data-line="214">            <span class="k">break</span>
-</span><span data-line="215">        <span class="n">sleep</span><span class="p">(</span><span class="n">pause</span><span class="p">)</span>
-</span><span data-line="216">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span data-line="217">    <span class="k">return</span> <span class="n">done</span></div>
+</span><span data-line="264"><span class="k">def</span><span class="w"> </span><span class="nf">attempt</span><span class="p">(</span>
+</span><span data-line="265">    <span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span data-line="266">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="267">    <span class="n">retries</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">RETRIES</span><span class="p">,</span>
+</span><span data-line="268">    <span class="n">pause</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="269">    <span class="n">sleep</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">float</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="270"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">:</span>
+</span><span data-line="271"><span class="w">    </span><span class="sd">"""Run ``argv``, again after ``pause`` seconds (:data:`RETRY_PAUSE`) while it exits with</span>
+</span><span data-line="272"><span class="sd">    a dropped connection (:data:`TRANSIENT_EXITS`), at most ``retries`` more times; the</span>
+</span><span data-line="273"><span class="sd">    last run is returned."""</span>
+</span><span data-line="274">    <span class="n">pause</span> <span class="o">=</span> <span class="n">RETRY_PAUSE</span> <span class="k">if</span> <span class="n">pause</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">pause</span>
+</span><span data-line="275">    <span class="n">sleep</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">sleep</span> <span class="k">if</span> <span class="n">sleep</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sleep</span>
+</span><span data-line="276">    <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="277">    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">retries</span><span class="p">):</span>
+</span><span data-line="278">        <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">TRANSIENT_EXITS</span><span class="p">:</span>
+</span><span data-line="279">            <span class="k">break</span>
+</span><span data-line="280">        <span class="n">sleep</span><span class="p">(</span><span class="n">pause</span><span class="p">)</span>
+</span><span data-line="281">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="282">    <span class="k">return</span> <span class="n">done</span></div>
 
-</span><span data-line="218">
-</span><span data-line="219">
-</span><span data-line="220"><span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="221"><span class="w">    </span><span class="sd">"""Run ``argv``; a failure is a ``ValueError`` naming the command and its last words."""</span>
-</span><span data-line="222">    <span class="n">done</span> <span class="o">=</span> <span class="n">attempt</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
-</span><span data-line="223">    <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="p">:</span>
-</span><span data-line="224">        <span class="n">said</span> <span class="o">=</span> <span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
-</span><span data-line="225">        <span class="n">tail</span> <span class="o">=</span> <span class="n">said</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">said</span> <span class="k">else</span> <span class="s2">"no output"</span>
-</span><span data-line="226">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"publishing failed: </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> exited </span><span class="si">{</span><span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">tail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="227">
-</span><span data-line="228">
-</span><span data-line="229"><span class="c1"># ---------------------------------------------------------------------------------------</span>
-</span><span data-line="230"><span class="c1"># The record of the last run, and whether the page it left is stale</span>
-</span><span data-line="231"><span class="c1"># ---------------------------------------------------------------------------------------</span>
-</span><span data-line="232">
-</span><span data-line="233">
-</span><span data-line="234"><span class="k">def</span><span class="w"> </span><span class="nf">_moment</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="235"><span class="w">    </span><span class="sd">"""An ISO time as an aware datetime, or ``None``."""</span>
-</span><span data-line="236">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="237">        <span class="n">found</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
-</span><span data-line="238">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="239">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="240">    <span class="k">return</span> <span class="n">found</span> <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="n">found</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="241">
-</span><span data-line="242">
+</span><span data-line="283">
+</span><span data-line="284">
+</span><span data-line="285"><span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="286"><span class="w">    </span><span class="sd">"""Run ``argv``; a failure is a ``ValueError`` naming the command and its last words."""</span>
+</span><span data-line="287">    <span class="n">done</span> <span class="o">=</span> <span class="n">attempt</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+</span><span data-line="288">    <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="p">:</span>
+</span><span data-line="289">        <span class="n">said</span> <span class="o">=</span> <span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+</span><span data-line="290">        <span class="n">tail</span> <span class="o">=</span> <span class="n">said</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">said</span> <span class="k">else</span> <span class="s2">"no output"</span>
+</span><span data-line="291">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"publishing failed: </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> exited </span><span class="si">{</span><span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">tail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="292">
+</span><span data-line="293">
+</span><span data-line="294"><span class="c1"># ---------------------------------------------------------------------------------------</span>
+</span><span data-line="295"><span class="c1"># The record of the last run, and whether the page it left is stale</span>
+</span><span data-line="296"><span class="c1"># ---------------------------------------------------------------------------------------</span>
+</span><span data-line="297">
+</span><span data-line="298">
+</span><span data-line="299"><span class="k">def</span><span class="w"> </span><span class="nf">_moment</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="300"><span class="w">    </span><span class="sd">"""An ISO time as an aware datetime, or ``None``."""</span>
+</span><span data-line="301">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="302">        <span class="n">found</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
+</span><span data-line="303">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="304">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="305">    <span class="k">return</span> <span class="n">found</span> <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="n">found</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="306">
+</span><span data-line="307">
 <div class="viewcode-block" id="span">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.publish.html#crowsnest.publish.span">[docs]</a>
-</span><span data-line="243"><span class="k">def</span><span class="w"> </span><span class="nf">span</span><span class="p">(</span><span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="244"><span class="w">    </span><span class="sd">"""A length of time as a person says it: ``42 s``, ``7 min``, ``3 h 18 min``.</span>
-</span><span data-line="245">
-</span><span data-line="246"><span class="sd">    &gt;&gt;&gt; span(42), span(420), span(11880), span(7200)</span>
-</span><span data-line="247"><span class="sd">    ('42 s', '7 min', '3 h 18 min', '2 h')</span>
-</span><span data-line="248"><span class="sd">    """</span>
-</span><span data-line="249">    <span class="n">seconds</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">seconds</span><span class="p">))</span>
-</span><span data-line="250">    <span class="k">if</span> <span class="n">seconds</span> <span class="o">&lt;</span> <span class="mi">90</span><span class="p">:</span>
-</span><span data-line="251">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">seconds</span><span class="si">}</span><span class="s2"> s"</span>
-</span><span data-line="252">    <span class="n">hours</span><span class="p">,</span> <span class="n">minutes</span> <span class="o">=</span> <span class="nb">divmod</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">seconds</span> <span class="o">/</span> <span class="mi">60</span><span class="p">),</span> <span class="mi">60</span><span class="p">)</span>
-</span><span data-line="253">    <span class="k">if</span> <span class="ow">not</span> <span class="n">hours</span><span class="p">:</span>
-</span><span data-line="254">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">minutes</span><span class="si">}</span><span class="s2"> min"</span>
-</span><span data-line="255">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hours</span><span class="si">}</span><span class="s2"> h </span><span class="si">{</span><span class="n">minutes</span><span class="si">}</span><span class="s2"> min"</span> <span class="k">if</span> <span class="n">minutes</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hours</span><span class="si">}</span><span class="s2"> h"</span></div>
+</span><span data-line="308"><span class="k">def</span><span class="w"> </span><span class="nf">span</span><span class="p">(</span><span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="309"><span class="w">    </span><span class="sd">"""A length of time as a person says it: ``42 s``, ``7 min``, ``3 h 18 min``.</span>
+</span><span data-line="310">
+</span><span data-line="311"><span class="sd">    &gt;&gt;&gt; span(42), span(420), span(11880), span(7200)</span>
+</span><span data-line="312"><span class="sd">    ('42 s', '7 min', '3 h 18 min', '2 h')</span>
+</span><span data-line="313"><span class="sd">    """</span>
+</span><span data-line="314">    <span class="n">seconds</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">seconds</span><span class="p">))</span>
+</span><span data-line="315">    <span class="k">if</span> <span class="n">seconds</span> <span class="o">&lt;</span> <span class="mi">90</span><span class="p">:</span>
+</span><span data-line="316">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">seconds</span><span class="si">}</span><span class="s2"> s"</span>
+</span><span data-line="317">    <span class="n">hours</span><span class="p">,</span> <span class="n">minutes</span> <span class="o">=</span> <span class="nb">divmod</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">seconds</span> <span class="o">/</span> <span class="mi">60</span><span class="p">),</span> <span class="mi">60</span><span class="p">)</span>
+</span><span data-line="318">    <span class="k">if</span> <span class="ow">not</span> <span class="n">hours</span><span class="p">:</span>
+</span><span data-line="319">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">minutes</span><span class="si">}</span><span class="s2"> min"</span>
+</span><span data-line="320">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hours</span><span class="si">}</span><span class="s2"> h </span><span class="si">{</span><span class="n">minutes</span><span class="si">}</span><span class="s2"> min"</span> <span class="k">if</span> <span class="n">minutes</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hours</span><span class="si">}</span><span class="s2"> h"</span></div>
 
-</span><span data-line="256">
-</span><span data-line="257">
+</span><span data-line="321">
+</span><span data-line="322">
 <div class="viewcode-block" id="record_run">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.publish.html#crowsnest.publish.record_run">[docs]</a>
-</span><span data-line="258"><span class="k">def</span><span class="w"> </span><span class="nf">record_run</span><span class="p">(</span>
-</span><span data-line="259">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
-</span><span data-line="260">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="261">    <span class="n">made_at</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="262">    <span class="n">started_at</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
-</span><span data-line="263">    <span class="n">finished_at</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="264">    <span class="n">to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="265">    <span class="n">size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
-</span><span data-line="266"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="267"><span class="w">    </span><span class="sd">"""Write what one publish run did into ``folder`` (:data:`STATUS_NAME`), and return it.</span>
-</span><span data-line="268">
-</span><span data-line="269"><span class="sd">    ``made_at`` is the moment the page shows (a slow run publishes an old moment);</span>
-</span><span data-line="270"><span class="sd">    ``seconds`` is how long the run took. Written whole, so a reader never sees half.</span>
-</span><span data-line="271"><span class="sd">    """</span>
-</span><span data-line="272">    <span class="n">finished_at</span> <span class="o">=</span> <span class="n">finished_at</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="273">    <span class="n">run</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="274">        <span class="s2">"made_at"</span><span class="p">:</span> <span class="n">made_at</span><span class="p">,</span>
-</span><span data-line="275">        <span class="s2">"started_at"</span><span class="p">:</span> <span class="n">started_at</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
-</span><span data-line="276">        <span class="s2">"finished_at"</span><span class="p">:</span> <span class="n">finished_at</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
-</span><span data-line="277">        <span class="s2">"seconds"</span><span class="p">:</span> <span class="nb">round</span><span class="p">((</span><span class="n">finished_at</span> <span class="o">-</span> <span class="n">started_at</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">(),</span> <span class="mi">1</span><span class="p">),</span>
-</span><span data-line="278">        <span class="s2">"to"</span><span class="p">:</span> <span class="n">to</span><span class="p">,</span>
-</span><span data-line="279">        <span class="s2">"bytes"</span><span class="p">:</span> <span class="n">size</span><span class="p">,</span>
-</span><span data-line="280">    <span class="p">}</span>
-</span><span data-line="281">    <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
-</span><span data-line="282">    <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="283">    <span class="n">handle</span><span class="p">,</span> <span class="n">temp</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkstemp</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="n">folder</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="s2">".status-"</span><span class="p">)</span>
-</span><span data-line="284">    <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
-</span><span data-line="285">        <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="n">stream</span><span class="p">)</span>
-</span><span data-line="286">    <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="n">folder</span> <span class="o">/</span> <span class="n">STATUS_NAME</span><span class="p">)</span>
-</span><span data-line="287">    <span class="k">return</span> <span class="n">run</span></div>
+</span><span data-line="323"><span class="k">def</span><span class="w"> </span><span class="nf">record_run</span><span class="p">(</span>
+</span><span data-line="324">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span data-line="325">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="326">    <span class="n">made_at</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="327">    <span class="n">started_at</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+</span><span data-line="328">    <span class="n">finished_at</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="329">    <span class="n">to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="330">    <span class="n">size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+</span><span data-line="331"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="332"><span class="w">    </span><span class="sd">"""Write what one publish run did into ``folder`` (:data:`STATUS_NAME`), and return it.</span>
+</span><span data-line="333">
+</span><span data-line="334"><span class="sd">    ``made_at`` is the moment the page shows (a slow run publishes an old moment);</span>
+</span><span data-line="335"><span class="sd">    ``seconds`` is how long the run took. Written whole, so a reader never sees half.</span>
+</span><span data-line="336"><span class="sd">    """</span>
+</span><span data-line="337">    <span class="n">finished_at</span> <span class="o">=</span> <span class="n">finished_at</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="338">    <span class="n">run</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="339">        <span class="s2">"made_at"</span><span class="p">:</span> <span class="n">made_at</span><span class="p">,</span>
+</span><span data-line="340">        <span class="s2">"started_at"</span><span class="p">:</span> <span class="n">started_at</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
+</span><span data-line="341">        <span class="s2">"finished_at"</span><span class="p">:</span> <span class="n">finished_at</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
+</span><span data-line="342">        <span class="s2">"seconds"</span><span class="p">:</span> <span class="nb">round</span><span class="p">((</span><span class="n">finished_at</span> <span class="o">-</span> <span class="n">started_at</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">(),</span> <span class="mi">1</span><span class="p">),</span>
+</span><span data-line="343">        <span class="s2">"to"</span><span class="p">:</span> <span class="n">to</span><span class="p">,</span>
+</span><span data-line="344">        <span class="s2">"bytes"</span><span class="p">:</span> <span class="n">size</span><span class="p">,</span>
+</span><span data-line="345">    <span class="p">}</span>
+</span><span data-line="346">    <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+</span><span data-line="347">    <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="348">    <span class="n">handle</span><span class="p">,</span> <span class="n">temp</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkstemp</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="n">folder</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="s2">".status-"</span><span class="p">)</span>
+</span><span data-line="349">    <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+</span><span data-line="350">        <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="n">stream</span><span class="p">)</span>
+</span><span data-line="351">    <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="n">folder</span> <span class="o">/</span> <span class="n">STATUS_NAME</span><span class="p">)</span>
+</span><span data-line="352">    <span class="k">return</span> <span class="n">run</span></div>
 
-</span><span data-line="288">
-</span><span data-line="289">
+</span><span data-line="353">
+</span><span data-line="354">
 <div class="viewcode-block" id="state">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.publish.html#crowsnest.publish.state">[docs]</a>
-</span><span data-line="290"><span class="k">def</span><span class="w"> </span><span class="nf">state</span><span class="p">(</span>
-</span><span data-line="291">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
-</span><span data-line="292">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="293">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="294">    <span class="n">stale_after</span><span class="p">:</span> <span class="n">timedelta</span> <span class="o">=</span> <span class="n">DFLT_PAGE_STALE_AFTER</span><span class="p">,</span>
-</span><span data-line="295"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="296"><span class="w">    </span><span class="sd">"""How old the published page is: ``{"known", "made_at", "seconds", "age", "stale"}``.</span>
-</span><span data-line="297">
-</span><span data-line="298"><span class="sd">    ``age`` is the seconds between ``now`` and the moment the last finished run's page</span>
-</span><span data-line="299"><span class="sd">    shows. The page is ``stale`` when nothing has finished for ``stale_after``, or when</span>
-</span><span data-line="300"><span class="sd">    the last run itself took that long: runs that each take forty minutes leave a page</span>
-</span><span data-line="301"><span class="sd">    that is never current, and a test on the page's age alone would call it stale and</span>
-</span><span data-line="302"><span class="sd">    fresh in turn at every run. With no record yet (nothing has published from this</span>
-</span><span data-line="303"><span class="sd">    folder) ``known`` is false and nothing is called stale: an unknown is never reported</span>
-</span><span data-line="304"><span class="sd">    as a fault.</span>
-</span><span data-line="305">
-</span><span data-line="306"><span class="sd">    &gt;&gt;&gt; import tempfile</span>
-</span><span data-line="307"><span class="sd">    &gt;&gt;&gt; where = tempfile.mkdtemp()</span>
-</span><span data-line="308"><span class="sd">    &gt;&gt;&gt; state(where)["known"]</span>
-</span><span data-line="309"><span class="sd">    False</span>
-</span><span data-line="310"><span class="sd">    &gt;&gt;&gt; at = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)</span>
-</span><span data-line="311"><span class="sd">    &gt;&gt;&gt; _ = record_run(where, made_at="2026-01-01T08:42:00+00:00",</span>
-</span><span data-line="312"><span class="sd">    ...                started_at=at - timedelta(hours=3, minutes=18), finished_at=at)</span>
-</span><span data-line="313"><span class="sd">    &gt;&gt;&gt; found = state(where, now=at + timedelta(minutes=5))</span>
-</span><span data-line="314"><span class="sd">    &gt;&gt;&gt; found["stale"], span(found["age"]), span(found["seconds"])</span>
-</span><span data-line="315"><span class="sd">    (True, '3 h 23 min', '3 h 18 min')</span>
-</span><span data-line="316"><span class="sd">    &gt;&gt;&gt; _ = record_run(where, made_at="2026-01-01T12:00:00+00:00",</span>
-</span><span data-line="317"><span class="sd">    ...                started_at=at, finished_at=at + timedelta(minutes=9))</span>
-</span><span data-line="318"><span class="sd">    &gt;&gt;&gt; [state(where, now=at + timedelta(minutes=m))["stale"] for m in (10, 23, 25)]</span>
-</span><span data-line="319"><span class="sd">    [False, False, True]</span>
-</span><span data-line="320"><span class="sd">    """</span>
-</span><span data-line="321">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="322">        <span class="n">run</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">((</span><span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="n">STATUS_NAME</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
-</span><span data-line="323">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="324">        <span class="k">return</span> <span class="p">{</span><span class="s2">"known"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"stale"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>
-</span><span data-line="325">    <span class="n">made</span> <span class="o">=</span> <span class="n">_moment</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"made_at"</span><span class="p">))</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="326">    <span class="k">if</span> <span class="n">made</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="327">        <span class="k">return</span> <span class="p">{</span><span class="s2">"known"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"stale"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>
-</span><span data-line="328">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="329">    <span class="n">age</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">made</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">())</span>
-</span><span data-line="330">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="331">        <span class="n">seconds</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"seconds"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">))</span>
-</span><span data-line="332">    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="333">        <span class="n">seconds</span> <span class="o">=</span> <span class="mf">0.0</span>
-</span><span data-line="334">    <span class="n">finished</span> <span class="o">=</span> <span class="n">_moment</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"finished_at"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">made</span>
-</span><span data-line="335">    <span class="n">limit</span> <span class="o">=</span> <span class="n">stale_after</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span>
-</span><span data-line="336">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="337">        <span class="s2">"known"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="338">        <span class="s2">"made_at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">run</span><span class="p">[</span><span class="s2">"made_at"</span><span class="p">]),</span>
-</span><span data-line="339">        <span class="s2">"finished_at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"finished_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="340">        <span class="s2">"seconds"</span><span class="p">:</span> <span class="n">seconds</span><span class="p">,</span>
-</span><span data-line="341">        <span class="s2">"age"</span><span class="p">:</span> <span class="n">age</span><span class="p">,</span>
-</span><span data-line="342">        <span class="s2">"stale"</span><span class="p">:</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">finished</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">limit</span> <span class="ow">or</span> <span class="n">seconds</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">,</span>
-</span><span data-line="343">    <span class="p">}</span></div>
+</span><span data-line="355"><span class="k">def</span><span class="w"> </span><span class="nf">state</span><span class="p">(</span>
+</span><span data-line="356">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span data-line="357">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="358">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="359">    <span class="n">stale_after</span><span class="p">:</span> <span class="n">timedelta</span> <span class="o">=</span> <span class="n">DFLT_PAGE_STALE_AFTER</span><span class="p">,</span>
+</span><span data-line="360"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="361"><span class="w">    </span><span class="sd">"""How old the published page is: ``{"known", "made_at", "seconds", "age", "stale"}``.</span>
+</span><span data-line="362">
+</span><span data-line="363"><span class="sd">    ``age`` is the seconds between ``now`` and the moment the last finished run's page</span>
+</span><span data-line="364"><span class="sd">    shows. The page is ``stale`` when nothing has finished for ``stale_after``, or when</span>
+</span><span data-line="365"><span class="sd">    the last run itself took that long: runs that each take forty minutes leave a page</span>
+</span><span data-line="366"><span class="sd">    that is never current, and a test on the page's age alone would call it stale and</span>
+</span><span data-line="367"><span class="sd">    fresh in turn at every run. With no record yet (nothing has published from this</span>
+</span><span data-line="368"><span class="sd">    folder) ``known`` is false and nothing is called stale: an unknown is never reported</span>
+</span><span data-line="369"><span class="sd">    as a fault.</span>
+</span><span data-line="370">
+</span><span data-line="371"><span class="sd">    &gt;&gt;&gt; import tempfile</span>
+</span><span data-line="372"><span class="sd">    &gt;&gt;&gt; where = tempfile.mkdtemp()</span>
+</span><span data-line="373"><span class="sd">    &gt;&gt;&gt; state(where)["known"]</span>
+</span><span data-line="374"><span class="sd">    False</span>
+</span><span data-line="375"><span class="sd">    &gt;&gt;&gt; at = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)</span>
+</span><span data-line="376"><span class="sd">    &gt;&gt;&gt; _ = record_run(where, made_at="2026-01-01T08:42:00+00:00",</span>
+</span><span data-line="377"><span class="sd">    ...                started_at=at - timedelta(hours=3, minutes=18), finished_at=at)</span>
+</span><span data-line="378"><span class="sd">    &gt;&gt;&gt; found = state(where, now=at + timedelta(minutes=5))</span>
+</span><span data-line="379"><span class="sd">    &gt;&gt;&gt; found["stale"], span(found["age"]), span(found["seconds"])</span>
+</span><span data-line="380"><span class="sd">    (True, '3 h 23 min', '3 h 18 min')</span>
+</span><span data-line="381"><span class="sd">    &gt;&gt;&gt; _ = record_run(where, made_at="2026-01-01T12:00:00+00:00",</span>
+</span><span data-line="382"><span class="sd">    ...                started_at=at, finished_at=at + timedelta(minutes=9))</span>
+</span><span data-line="383"><span class="sd">    &gt;&gt;&gt; [state(where, now=at + timedelta(minutes=m))["stale"] for m in (10, 23, 25)]</span>
+</span><span data-line="384"><span class="sd">    [False, False, True]</span>
+</span><span data-line="385"><span class="sd">    """</span>
+</span><span data-line="386">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="387">        <span class="n">run</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">((</span><span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="n">STATUS_NAME</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span data-line="388">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="389">        <span class="k">return</span> <span class="p">{</span><span class="s2">"known"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"stale"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>
+</span><span data-line="390">    <span class="n">made</span> <span class="o">=</span> <span class="n">_moment</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"made_at"</span><span class="p">))</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="391">    <span class="k">if</span> <span class="n">made</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="392">        <span class="k">return</span> <span class="p">{</span><span class="s2">"known"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"stale"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>
+</span><span data-line="393">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="394">    <span class="n">age</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">made</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">())</span>
+</span><span data-line="395">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="396">        <span class="n">seconds</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"seconds"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">))</span>
+</span><span data-line="397">    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="398">        <span class="n">seconds</span> <span class="o">=</span> <span class="mf">0.0</span>
+</span><span data-line="399">    <span class="n">finished</span> <span class="o">=</span> <span class="n">_moment</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"finished_at"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">made</span>
+</span><span data-line="400">    <span class="n">limit</span> <span class="o">=</span> <span class="n">stale_after</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span>
+</span><span data-line="401">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="402">        <span class="s2">"known"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="403">        <span class="s2">"made_at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">run</span><span class="p">[</span><span class="s2">"made_at"</span><span class="p">]),</span>
+</span><span data-line="404">        <span class="s2">"finished_at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"finished_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="405">        <span class="s2">"seconds"</span><span class="p">:</span> <span class="n">seconds</span><span class="p">,</span>
+</span><span data-line="406">        <span class="s2">"age"</span><span class="p">:</span> <span class="n">age</span><span class="p">,</span>
+</span><span data-line="407">        <span class="s2">"stale"</span><span class="p">:</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">finished</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">limit</span> <span class="ow">or</span> <span class="n">seconds</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">,</span>
+</span><span data-line="408">    <span class="p">}</span></div>
 
-</span><span data-line="344">
-</span><span data-line="345">
-</span><span data-line="346"><span class="c1">#: Where :func:`staleness_event` remembers what it last said, beside the run record.</span>
-</span><span data-line="347"><span class="n">TOLD_NAME</span> <span class="o">=</span> <span class="s2">"status-told.json"</span>
-</span><span data-line="348">
-</span><span data-line="349">
+</span><span data-line="409">
+</span><span data-line="410">
+</span><span data-line="411"><span class="c1">#: Where :func:`staleness_event` remembers what it last said, beside the run record.</span>
+</span><span data-line="412"><span class="n">TOLD_NAME</span> <span class="o">=</span> <span class="s2">"status-told.json"</span>
+</span><span data-line="413">
+</span><span data-line="414">
 <div class="viewcode-block" id="staleness_event">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.publish.html#crowsnest.publish.staleness_event">[docs]</a>
-</span><span data-line="350"><span class="k">def</span><span class="w"> </span><span class="nf">staleness_event</span><span class="p">(</span>
-</span><span data-line="351">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
-</span><span data-line="352">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="353">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="354">    <span class="n">stale_after</span><span class="p">:</span> <span class="n">timedelta</span> <span class="o">=</span> <span class="n">DFLT_PAGE_STALE_AFTER</span><span class="p">,</span>
-</span><span data-line="355"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="356"><span class="w">    </span><span class="sd">"""The event-log line to write now about the page's age, or ``None``.</span>
-</span><span data-line="357">
-</span><span data-line="358"><span class="sd">    One ``page_stale`` line when the page first counts as stale, and one ``page_fresh``</span>
-</span><span data-line="359"><span class="sd">    line when a run has brought it back: a change is said once, never on every tick.</span>
-</span><span data-line="360"><span class="sd">    Something that runs on its own schedule calls this (the courier's tick does): the</span>
-</span><span data-line="361"><span class="sd">    publisher cannot, because a publisher that is late is not there to say so.</span>
-</span><span data-line="362">
-</span><span data-line="363"><span class="sd">    This only reads. Once the line is in the log, the caller says so with :func:`told`;</span>
-</span><span data-line="364"><span class="sd">    a line that could not be written is then offered again at the next tick.</span>
-</span><span data-line="365">
-</span><span data-line="366"><span class="sd">    &gt;&gt;&gt; import tempfile</span>
-</span><span data-line="367"><span class="sd">    &gt;&gt;&gt; where = tempfile.mkdtemp()</span>
-</span><span data-line="368"><span class="sd">    &gt;&gt;&gt; at = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)</span>
-</span><span data-line="369"><span class="sd">    &gt;&gt;&gt; _ = record_run(where, made_at="2026-01-01T11:59:00+00:00",</span>
-</span><span data-line="370"><span class="sd">    ...                started_at=at - timedelta(minutes=1), finished_at=at)</span>
-</span><span data-line="371"><span class="sd">    &gt;&gt;&gt; staleness_event(where, now=at) is None</span>
-</span><span data-line="372"><span class="sd">    True</span>
-</span><span data-line="373"><span class="sd">    &gt;&gt;&gt; late = staleness_event(where, now=at + timedelta(hours=2))</span>
-</span><span data-line="374"><span class="sd">    &gt;&gt;&gt; late["event"], late["detail"]</span>
-</span><span data-line="375"><span class="sd">    ('page_stale', 'the published page shows 11:59 UTC, 2 h 1 min ago; its last run took 60 s')</span>
-</span><span data-line="376"><span class="sd">    &gt;&gt;&gt; staleness_event(where, now=at + timedelta(hours=3))["event"]  # not told yet</span>
-</span><span data-line="377"><span class="sd">    'page_stale'</span>
-</span><span data-line="378"><span class="sd">    &gt;&gt;&gt; told(where, late)</span>
-</span><span data-line="379"><span class="sd">    &gt;&gt;&gt; staleness_event(where, now=at + timedelta(hours=3)) is None</span>
-</span><span data-line="380"><span class="sd">    True</span>
-</span><span data-line="381"><span class="sd">    &gt;&gt;&gt; _ = record_run(where, made_at="2026-01-01T15:00:00+00:00",</span>
-</span><span data-line="382"><span class="sd">    ...                started_at=at + timedelta(hours=3), finished_at=at + timedelta(hours=3))</span>
-</span><span data-line="383"><span class="sd">    &gt;&gt;&gt; staleness_event(where, now=at + timedelta(hours=3, minutes=1))["event"]</span>
-</span><span data-line="384"><span class="sd">    'page_fresh'</span>
-</span><span data-line="385"><span class="sd">    """</span>
-</span><span data-line="386">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="387">    <span class="n">found</span> <span class="o">=</span> <span class="n">state</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">stale_after</span><span class="o">=</span><span class="n">stale_after</span><span class="p">)</span>
-</span><span data-line="388">    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">[</span><span class="s2">"known"</span><span class="p">]:</span>
-</span><span data-line="389">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="390">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="391">        <span class="n">was</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">((</span><span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="n">TOLD_NAME</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
-</span><span data-line="392">        <span class="n">was</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">was</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">was</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"stale"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
-</span><span data-line="393">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="394">        <span class="n">was</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="395">    <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"stale"</span><span class="p">]</span> <span class="o">==</span> <span class="n">was</span><span class="p">:</span>
-</span><span data-line="396">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="397">    <span class="n">shown</span> <span class="o">=</span> <span class="n">_moment</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="s2">"made_at"</span><span class="p">])</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%H:%M UTC"</span><span class="p">)</span>
-</span><span data-line="398">    <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"stale"</span><span class="p">]:</span>
-</span><span data-line="399">        <span class="n">detail</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="400">            <span class="sa">f</span><span class="s2">"the published page shows </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">span</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="s1">'age'</span><span class="p">])</span><span class="si">}</span><span class="s2"> ago; "</span>
-</span><span data-line="401">            <span class="sa">f</span><span class="s2">"its last run took </span><span class="si">{</span><span class="n">span</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="s1">'seconds'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="402">        <span class="p">)</span>
-</span><span data-line="403">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="404">        <span class="n">detail</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"the published page is current again (shows </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">)"</span>
-</span><span data-line="405">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="406">        <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"page_stale"</span> <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"stale"</span><span class="p">]</span> <span class="k">else</span> <span class="s2">"page_fresh"</span><span class="p">,</span>
-</span><span data-line="407">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
-</span><span data-line="408">        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"page"</span><span class="p">,</span>
-</span><span data-line="409">        <span class="s2">"project"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="410">        <span class="s2">"detail"</span><span class="p">:</span> <span class="n">detail</span><span class="p">,</span>
-</span><span data-line="411">    <span class="p">}</span></div>
+</span><span data-line="415"><span class="k">def</span><span class="w"> </span><span class="nf">staleness_event</span><span class="p">(</span>
+</span><span data-line="416">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span data-line="417">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="418">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="419">    <span class="n">stale_after</span><span class="p">:</span> <span class="n">timedelta</span> <span class="o">=</span> <span class="n">DFLT_PAGE_STALE_AFTER</span><span class="p">,</span>
+</span><span data-line="420"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="421"><span class="w">    </span><span class="sd">"""The event-log line to write now about the page's age, or ``None``.</span>
+</span><span data-line="422">
+</span><span data-line="423"><span class="sd">    One ``page_stale`` line when the page first counts as stale, and one ``page_fresh``</span>
+</span><span data-line="424"><span class="sd">    line when a run has brought it back: a change is said once, never on every tick.</span>
+</span><span data-line="425"><span class="sd">    Something that runs on its own schedule calls this (the courier's tick does): the</span>
+</span><span data-line="426"><span class="sd">    publisher cannot, because a publisher that is late is not there to say so.</span>
+</span><span data-line="427">
+</span><span data-line="428"><span class="sd">    This only reads. Once the line is in the log, the caller says so with :func:`told`;</span>
+</span><span data-line="429"><span class="sd">    a line that could not be written is then offered again at the next tick.</span>
+</span><span data-line="430">
+</span><span data-line="431"><span class="sd">    &gt;&gt;&gt; import tempfile</span>
+</span><span data-line="432"><span class="sd">    &gt;&gt;&gt; where = tempfile.mkdtemp()</span>
+</span><span data-line="433"><span class="sd">    &gt;&gt;&gt; at = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)</span>
+</span><span data-line="434"><span class="sd">    &gt;&gt;&gt; _ = record_run(where, made_at="2026-01-01T11:59:00+00:00",</span>
+</span><span data-line="435"><span class="sd">    ...                started_at=at - timedelta(minutes=1), finished_at=at)</span>
+</span><span data-line="436"><span class="sd">    &gt;&gt;&gt; staleness_event(where, now=at) is None</span>
+</span><span data-line="437"><span class="sd">    True</span>
+</span><span data-line="438"><span class="sd">    &gt;&gt;&gt; late = staleness_event(where, now=at + timedelta(hours=2))</span>
+</span><span data-line="439"><span class="sd">    &gt;&gt;&gt; late["event"], late["detail"]</span>
+</span><span data-line="440"><span class="sd">    ('page_stale', 'the published page shows 11:59 UTC, 2 h 1 min ago; its last run took 60 s')</span>
+</span><span data-line="441"><span class="sd">    &gt;&gt;&gt; staleness_event(where, now=at + timedelta(hours=3))["event"]  # not told yet</span>
+</span><span data-line="442"><span class="sd">    'page_stale'</span>
+</span><span data-line="443"><span class="sd">    &gt;&gt;&gt; told(where, late)</span>
+</span><span data-line="444"><span class="sd">    &gt;&gt;&gt; staleness_event(where, now=at + timedelta(hours=3)) is None</span>
+</span><span data-line="445"><span class="sd">    True</span>
+</span><span data-line="446"><span class="sd">    &gt;&gt;&gt; _ = record_run(where, made_at="2026-01-01T15:00:00+00:00",</span>
+</span><span data-line="447"><span class="sd">    ...                started_at=at + timedelta(hours=3), finished_at=at + timedelta(hours=3))</span>
+</span><span data-line="448"><span class="sd">    &gt;&gt;&gt; staleness_event(where, now=at + timedelta(hours=3, minutes=1))["event"]</span>
+</span><span data-line="449"><span class="sd">    'page_fresh'</span>
+</span><span data-line="450"><span class="sd">    """</span>
+</span><span data-line="451">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="452">    <span class="n">found</span> <span class="o">=</span> <span class="n">state</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">stale_after</span><span class="o">=</span><span class="n">stale_after</span><span class="p">)</span>
+</span><span data-line="453">    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">[</span><span class="s2">"known"</span><span class="p">]:</span>
+</span><span data-line="454">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="455">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="456">        <span class="n">was</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">((</span><span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="n">TOLD_NAME</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span data-line="457">        <span class="n">was</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">was</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">was</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"stale"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
+</span><span data-line="458">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="459">        <span class="n">was</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="460">    <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"stale"</span><span class="p">]</span> <span class="o">==</span> <span class="n">was</span><span class="p">:</span>
+</span><span data-line="461">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="462">    <span class="n">shown</span> <span class="o">=</span> <span class="n">_moment</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="s2">"made_at"</span><span class="p">])</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%H:%M UTC"</span><span class="p">)</span>
+</span><span data-line="463">    <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"stale"</span><span class="p">]:</span>
+</span><span data-line="464">        <span class="n">detail</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="465">            <span class="sa">f</span><span class="s2">"the published page shows </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">span</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="s1">'age'</span><span class="p">])</span><span class="si">}</span><span class="s2"> ago; "</span>
+</span><span data-line="466">            <span class="sa">f</span><span class="s2">"its last run took </span><span class="si">{</span><span class="n">span</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="s1">'seconds'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="467">        <span class="p">)</span>
+</span><span data-line="468">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="469">        <span class="n">detail</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"the published page is current again (shows </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">)"</span>
+</span><span data-line="470">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="471">        <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"page_stale"</span> <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"stale"</span><span class="p">]</span> <span class="k">else</span> <span class="s2">"page_fresh"</span><span class="p">,</span>
+</span><span data-line="472">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
+</span><span data-line="473">        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"page"</span><span class="p">,</span>
+</span><span data-line="474">        <span class="s2">"project"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="475">        <span class="s2">"detail"</span><span class="p">:</span> <span class="n">detail</span><span class="p">,</span>
+</span><span data-line="476">    <span class="p">}</span></div>
 
-</span><span data-line="412">
-</span><span data-line="413">
+</span><span data-line="477">
+</span><span data-line="478">
 <div class="viewcode-block" id="told">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.publish.html#crowsnest.publish.told">[docs]</a>
-</span><span data-line="414"><span class="k">def</span><span class="w"> </span><span class="nf">told</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">event</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="415"><span class="w">    </span><span class="sd">"""Remember that ``event`` (a line :func:`staleness_event` gave) is in the log, so the</span>
-</span><span data-line="416"><span class="sd">    same change is not said again."""</span>
-</span><span data-line="417">    <span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="n">TOLD_NAME</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
-</span><span data-line="418">        <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"stale"</span><span class="p">:</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"page_stale"</span><span class="p">}),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
-</span><span data-line="419">    <span class="p">)</span></div>
+</span><span data-line="479"><span class="k">def</span><span class="w"> </span><span class="nf">told</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">event</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="480"><span class="w">    </span><span class="sd">"""Remember that ``event`` (a line :func:`staleness_event` gave) is in the log, so the</span>
+</span><span data-line="481"><span class="sd">    same change is not said again."""</span>
+</span><span data-line="482">    <span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="n">TOLD_NAME</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
+</span><span data-line="483">        <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"stale"</span><span class="p">:</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"page_stale"</span><span class="p">}),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
+</span><span data-line="484">    <span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -641,7 +713,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=b06a6486"></script>
+      <script src="../../_static/documentation_options.js?v=8792eeec"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

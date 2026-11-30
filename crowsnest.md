@@ -1,4 +1,4 @@
-> built 2026-11-30 13:15 UTC from 4f616c6 (main) · crowsnest 0.0.145. Details: build_info.json
+> built 2026-11-30 13:29 UTC from 7d161b7 (main) · crowsnest 0.0.146. Details: build_info.json
 
 # index.html.md
 
@@ -399,7 +399,7 @@ The published page carries a small open helper. Every link opens in a new tab. I
 
 The page names your sessions and quotes what they said (sanitised, as every page is), so send it somewhere only you can open: behind your own login, in a private folder, never a public bucket. The last page sent is also kept locally, under crowsnest’s data directory in `publish/index.html`.
 
-`crowsnest publish --questions` (or `questions = true` in `[publish]`) adds *Your questions*. It lists every question you typed in any session over the last two weeks, including one buried among requests. Each comes with the answer the session gave, a fold holding your whole message and the whole answer, and Seen, Later and Done to keep track of which you have read. Answers you have probably not read come first: an answer after which you typed nothing more in that session. Those after which you did, and those you marked Seen, fold under *probably read*, and the figure counts only the first kind (it is a ranking, never a verdict: an answer can be read without a reply). `crowsnest questions --json` gives each row a `probably_unread` field and the counts a total. `[questions] to = "host:/srv/q/"` also sends the register alone, as a small page (`questions.html`), whose count is the one on the relations page’s inbox (point `[relations] questions_page` at it so the inbox links there). A card opens at half a page: a reply that fits (about 1,800 characters) is shown as it is with its markdown drawn; a longer one as a condensed version of at most 250 words made by the local `claude -p`, labelled `generated`, that must keep every number, link and `code span` of the reply (else the reply’s first half page, labelled `raw`). The source stays one tap away. A question the turn did not answer is flagged. Your prompts are read from the transcripts on this machine and never leave it, except as the page you publish to yourself.
+`crowsnest publish --questions` (or `questions = true` in `[publish]`) adds *Your questions*. It lists every question you typed in any session over the last two weeks, including one buried among requests. Each comes with the answer the session gave, a fold holding your whole message and the whole answer, and Seen, Later and Done to keep track of which you have read. Answers you have probably not read come first: an answer after which you typed nothing more in that session. Those after which you did, and those you marked Seen, fold under *probably read*, and the figure counts only the first kind (it is a ranking, never a verdict: an answer can be read without a reply). `crowsnest questions --json` gives each row a `probably_unread` field and the counts a total. `[questions] to = "host:/srv/q/"` also sends the register alone, as a small page (`questions.html`), whose count is the one on the relations page’s inbox (point `[relations] questions_page` at it so the inbox links there). A card opens at half a page: a reply that fits (about 1,800 characters) is shown as it is with its markdown drawn; a longer one as a condensed version of at most 250 words made by the local `claude -p`, labelled `generated`, that must keep every number, link and `code span` of the reply (else the reply’s first half page, labelled `raw`). The source stays one tap away. `[questions] pages = true` (with `pages_to`, a place only you can read, and `pages_href`, the address it is served at) also renders a read-only page of each session that holds an answer you have probably not read, or a question you put off to Later (prompts and replies only, no tool results, credential-shaped text withheld and counted, no script), and each card gets *read at the answer*, a link to that turn. Pages are named `session-<id>.html`, the folder is replaced whole on every run (a page whose questions have left the register is removed; only files with that name are ever deleted at the destination), files are readable by their owner only (the serving process must run as that owner), a shared copy (`plain`) carries no link, and turning `pages` off takes the old pages away. Nothing is rendered while `pages` is off, and `pages_href` must be `https://` or a path of the same site. A card of a session that has exited links to it on claude.ai too (*continue in claude.ai*): the address records no single message, and shows an exited session’s conversation read-only. A question the turn did not answer is flagged. Your prompts are read from the transcripts on this machine and never leave it, except as the page you publish to yourself.
 
 The page opens on a board: one tile per session, which you can group by session, project or theme. Themes are yours to name, in the same file. Each value is a repository as `owner/name`, a bare repository name, a directory glob, or `org:<owner>`, tried in that order:
 
@@ -3950,6 +3950,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`owed`](_autosummary/crowsnest.owed.html.md#module-crowsnest.owed)                     | What the person owes their sessions: the open `manual-task` issues openloops lists.                                                  |
 | [`paths`](_autosummary/crowsnest.paths.html.md#module-crowsnest.paths)                   | Where crowsnest keeps what is not code: the data directory, and nothing else.                                                        |
 | [`publish`](_autosummary/crowsnest.publish.html.md#module-crowsnest.publish)               | Deliver the report page to a place its owner can open from anywhere -- by their route, not ours.                                     |
+| [`question_pages`](_autosummary/crowsnest.question_pages.html.md#module-crowsnest.question_pages) | Read-only pages of the sessions that hold an answer you have not read (#235).                                                        |
 | [`questions`](_autosummary/crowsnest.questions.html.md#module-crowsnest.questions)           | Your questions: what the person asked their sessions, and what each answered (#129).                                                 |
 | [`refstate`](_autosummary/crowsnest.refstate.html.md#module-crowsnest.refstate)             | What a referenced issue or pull request is now: open or closed, and its title.                                                       |
 | [`registry`](_autosummary/crowsnest.registry.html.md#module-crowsnest.registry)             | Who is alive right now, read from the registry Claude Code keeps while a session runs.                                               |
@@ -5982,10 +5983,12 @@ and says in one line where it went. [`dflt_publisher()`](_autosummary/crowsnest.
 | [`is_remote`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.is_remote)(to)                                      | Whether `to` names a file on another machine (`[user@]host:path`).                                                                                                                                                             |
 | [`record_run`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.record_run)(folder, \*, made_at, started_at[, ...]) | Write what one publish run did into `folder` ([`STATUS_NAME`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.STATUS_NAME)), and return it.                                                                                                    |
 | [`rsync_argv`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.rsync_argv)(page, to, \*[, timeout, ...])           | The rsync command [`to_rsync()`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.to_rsync) runs: quiet, bounded, and never asking for input.                                                                                                |
+| [`rsync_dir_argv`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.rsync_dir_argv)(folder, to, \*[, pattern, ...])     | The rsync command [`sync_dir()`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.sync_dir) runs for a remote directory.                                                                                                                     |
 | [`span`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.span)(seconds)                                      | A length of time as a person says it: `42 s`, `7 min`, `3 h 18 min`.                                                                                                                                                           |
 | [`ssh_command`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.ssh_command)(\*[, connect_timeout, ...])            | The ssh rsync runs (its `-e`): never prompting, bounded, and sharing a connection.                                                                                                                                             |
 | [`staleness_event`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.staleness_event)(folder, \*[, now, stale_after])    | The event-log line to write now about the page's age, or `None`.                                                                                                                                                               |
 | [`state`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.state)(folder, \*[, now, stale_after])              | How old the published page is: `{"known", "made_at", "seconds", "age", "stale"}`.                                                                                                                                              |
+| [`sync_dir`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.sync_dir)(folder, to, \*[, pattern])                | Make the directory `to` hold exactly the files of `folder` that match `pattern`.                                                                                                                                               |
 | [`to_path`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.to_path)(page, to)                                  | Copy `page` to the local path `to`, atomically: a reader never sees half a page.                                                                                                                                               |
 | [`to_rsync`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.to_rsync)(page, to)                                 | Send `page` to the remote `[user@]host:path` `to` with rsync over ssh.                                                                                                                                                         |
 | [`told`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.told)(folder, event)                                | Remember that `event` (a line [`staleness_event()`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.staleness_event) gave) is in the log, so the same change is not said again.                                                                    |
@@ -6104,6 +6107,17 @@ The rsync command [`to_rsync()`](_autosummary/crowsnest.publish.html.md#crowsnes
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### crowsnest.publish.rsync_dir_argv(folder, to, , pattern='\*.html', timeout=20, connect_timeout=10)
+
+The rsync command [`sync_dir()`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.sync_dir) runs for a remote directory.
+
+`--delete` with `--include` of one name pattern and `--exclude` of everything
+else: rsync deletes only what the filter includes, so a destination that holds anything
+that does not match (the report beside it, a mistyped path) keeps it.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### crowsnest.publish.span(seconds)
 
 A length of time as a person says it: `42 s`, `7 min`, `3 h 18 min`.
@@ -6204,6 +6218,17 @@ False
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### crowsnest.publish.sync_dir(folder, to, , pattern='\*.html')
+
+Make the directory `to` hold exactly the files of `folder` that match `pattern`.
+
+Whole files are replaced, and a file of that pattern that `folder` no longer has is
+removed; nothing of any other name is touched. `to` is a remote `[user@]host:dir`
+(rsync over ssh) or a local directory; files arrive readable by their owner only.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### crowsnest.publish.to_path(page, to)
 
 Copy `page` to the local path `to`, atomically: a reader never sees half a page.
@@ -6227,6 +6252,102 @@ same change is not said again.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
+# _autosummary/crowsnest.question_pages.html.md
+
+# crowsnest.question_pages
+
+Read-only pages of the sessions that hold an answer you have not read (#235).
+
+A card of *Your questions* links to the session, never to the answer, and not at all once
+the session has exited. This module makes the page it can link to: for each session with an
+answer probably unread (or a question put off to Later), the transcript rendered by
+`openloops.session_page.session_page()` as one script-free page, with an anchor on the
+turn the question was asked in (`<address>/session-<id>.html#t-<prompt id>`).
+
+**A rendered session is the most private thing this package publishes** (ADR-016 in
+openloops, and the rules of the design note):
+
+- off unless `[questions] pages = true` *and* the config names where they go and the
+  address they are served at; the destination is the person’s, never a default, never an
+  artifact or a share;
+- only sessions that need one: a session whose questions have left the register has its
+  page removed on the next run, and the folder is replaced whole, never appended to;
+- every file is named `session-<id>.html`, and that name is the only thing a sync ever
+  deletes at the destination: the report, the questions page and anything else that lives
+  beside them cannot match it;
+- prompts and replies only (what `session_page` leaves in), credential-shaped text
+  withheld and counted by it; nothing from a page goes to any model;
+- the page’s store keeps ids, never text, as it does for every question.
+
+Three seams, one keyword each: `render` (`transcript path, focus -> html`; default
+`session_page`), `locate` (`row -> Path | None`, where its transcript is) and `root`
+(where the pages are kept before they are sent).
+
+### Functions
+
+| [`dflt_root`](_autosummary/crowsnest.question_pages.html.md#crowsnest.question_pages.dflt_root)()                      | `<data dir>/questions/pages`: where the pages are made before they are sent.                                                                    |
+|-----------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`link`](_autosummary/crowsnest.question_pages.html.md#crowsnest.question_pages.link)(rows, pages, \*, href)      | `rows` with `read_url` on each whose session has a page (`pages` are the page names that exist): `<href><name>.html#` the turn's anchor.        |
+| [`page_name`](_autosummary/crowsnest.question_pages.html.md#crowsnest.question_pages.page_name)(home, session_id)      | The page's file name (without the suffix): `session-<home>-<id>` for a named home, so two homes holding the same session id never share a page. |
+| [`wanted`](_autosummary/crowsnest.question_pages.html.md#crowsnest.question_pages.wanted)(rows, marks, \*, locate)  | The sessions that get a page, `{page name: {"focus", "transcript"}}`.                                                                           |
+| [`write`](_autosummary/crowsnest.question_pages.html.md#crowsnest.question_pages.write)(pages, \*[, root, render]) | Render each wanted session into `root` and remove every other page there.                                                                       |
+
+### crowsnest.question_pages.dflt_root()
+
+`<data dir>/questions/pages`: where the pages are made before they are sent.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### crowsnest.question_pages.link(rows, pages, , href)
+
+`rows` with `read_url` on each whose session has a page (`pages` are the page
+names that exist): `<href><name>.html#` the turn’s anchor. A row of any other session
+is returned as it was.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.question_pages.page_name(home, session_id)
+
+The page’s file name (without the suffix): `session-<home>-<id>` for a named
+home, so two homes holding the same session id never share a page.
+
+```pycon
+>>> page_name("", "ab-1"), page_name("work", "ab-1"), page_name("a b/c", "x")
+('session-ab-1', 'session-work-ab-1', 'session-a_b_c-x')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.question_pages.wanted(rows, marks, , locate)
+
+The sessions that get a page, `{page name: {"focus", "transcript"}}`.
+
+`marks` are what the person’s record says of each row (`crowsnest.report.
+question_marks()`, in the same order). A session is wanted when a question of it is an
+answer probably unread, or put off to Later, and its transcript is where `locate`
+says. `focus` is the prompt id of its newest such question.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.question_pages.write(pages, , root=None, render=None)
+
+Render each wanted session into `root` and remove every other page there.
+
+The folder is replaced whole: a page whose questions have left the register does not
+stay. A page whose transcript has not changed (size, time, focus) is not rendered
+again, and a page whose text did not change is not rewritten, so the destination’s sync
+has nothing to copy. Files are kept readable by their owner only. A transcript that
+cannot be rendered is left out, and counted, never fatal. Returns `{"written":
+[names], "removed": n, "failed": n}`; `written` is every page that exists.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 
 # _autosummary/crowsnest.questions.html.md
@@ -6268,12 +6389,13 @@ revision, never the text.
 
 ### Functions
 
-| [`candidates`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.candidates)(row, sessions, \*[, limit])             | Where an answer to `row` may have been given, within `ELSEWHERE_SECONDS` after it was asked, earliest first:   |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| [`dflt_cache_dir`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.dflt_cache_dir)()                                   | `<data dir>/questions/files`: one JSON file per transcript read.                                               |
-| [`probably_unread`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.probably_unread)(state, exchange)                   | Whether the person has probably not read the answer to this question (#233).                                   |
-| [`question_rows`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.question_rows)(sessions, \*, now[, keep_days, ...]) | One row per question, newest first, for the page and the attention store.                                      |
-| [`scan`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.scan)(homes, \*, now[, keep_days, cache_dir])       | Every recent transcript of every home, read (from the cache where it can be).                                  |
+| [`bridge_url`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.bridge_url)(bridge)                                 | The claude.ai address of a session from the id its transcript records, or `""`.                              |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
+| [`candidates`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.candidates)(row, sessions, \*[, limit])             | Where an answer to `row` may have been given, within `ELSEWHERE_SECONDS` after it was asked, earliest first: |
+| [`dflt_cache_dir`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.dflt_cache_dir)()                                   | `<data dir>/questions/files`: one JSON file per transcript read.                                             |
+| [`probably_unread`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.probably_unread)(state, exchange)                   | Whether the person has probably not read the answer to this question (#233).                                 |
+| [`question_rows`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.question_rows)(sessions, \*, now[, keep_days, ...]) | One row per question, newest first, for the page and the attention store.                                    |
+| [`scan`](_autosummary/crowsnest.questions.html.md#crowsnest.questions.scan)(homes, \*, now[, keep_days, cache_dir])       | Every recent transcript of every home, read (from the cache where it can be).                                |
 
 ### crowsnest.questions.ANSWERED *= 'answered'*
 
@@ -6311,6 +6433,24 @@ Every state a row can be in, in the order the register sorts them.
 ### crowsnest.questions.UNANSWERED *= 'unanswered'*
 
 The turn ended without words, or the next prompt came first.
+
+### crowsnest.questions.bridge_url(bridge)
+
+The claude.ai address of a session from the id its transcript records, or `""`.
+
+The transcript writes `cse_<id>` where the address says `session_<id>`. claude.ai
+shows the conversation of an exited session, read-only, without reviving it, and has
+no address for one message (the spike of #237).
+
+```pycon
+>>> bridge_url("cse_01Vz")
+'https://claude.ai/code/session_01Vz'
+>>> bridge_url("")
+''
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.questions.candidates(row, sessions, , limit=3)
 
@@ -8682,7 +8822,7 @@ instruction.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.publish(, to=None, command=None, publisher=None, home=None, all_homes=False, config=None, tz=None, plain=False, row_context=None, page_path=None, console=None, refs=None, actions=None, owed=None, blocked=None, questions=None)
+### crowsnest.tools.publish(, to=None, command=None, publisher=None, home=None, all_homes=False, config=None, tz=None, plain=False, row_context=None, page_path=None, console=None, refs=None, actions=None, owed=None, blocked=None, questions=None, pages_root=None)
 
 Render the report as a whole page and deliver it where its owner reads it.
 
@@ -8751,7 +8891,7 @@ them the same few repositories.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.tools.report(, home=None, all_homes=False, config=None, made_at=None, title='crowsnest', fragment=False, interactive=False, links=True, lineage_path=None, triage=True, with_lineage=True, tz=None, stale_after=None, store=None, plain=False, row_context=None, open_helper=False, console=None, refs=False, ref_store=None, actions=False, action_store=None, synthesiser=None, owed=False, owed_path=None, blocked=False, blocked_path=None, themes=None, questions=False, question_cache=None, questions_page=False)
+### crowsnest.tools.report(, home=None, all_homes=False, config=None, made_at=None, title='crowsnest', fragment=False, interactive=False, links=True, lineage_path=None, triage=True, with_lineage=True, tz=None, stale_after=None, store=None, plain=False, row_context=None, open_helper=False, console=None, refs=False, ref_store=None, actions=False, action_store=None, synthesiser=None, owed=False, owed_path=None, blocked=False, blocked_path=None, themes=None, questions=False, question_cache=None, questions_page=False, pages=False, pages_root=None)
 
 The roster as one self-contained HTML page: [`crowsnest.report.render_report()`](_autosummary/crowsnest.report.html.md#crowsnest.report.render_report)
 over what [`roster()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.roster) returns. `fragment` drops the document wrapper for a host
@@ -9849,18 +9989,18 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-11-30 13:15 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/4f616c61f9dd2b86b60f83d8bbb8e206250e728f"><code>4f616c6</code></a> on branch <code>main</code>, for **crowsnest 0.0.145** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 13:29 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/7d161b79817ef90d84d6c0f1bf219f00ce8b7e1e"><code>7d161b7</code></a> on branch <code>main</code>, for **crowsnest 0.0.146** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.145) is behind the latest release on PyPI (0.0.146): `pip install crowsnest` gives newer code than these docs describe.
+- The documented version (0.0.146) is behind the latest release on PyPI (0.0.147): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/4f616c61f9dd2b86b60f83d8bbb8e206250e728f"><code>4f616c61f9dd2b86b60f83d8bbb8e206250e728f</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/7d161b79817ef90d84d6c0f1bf219f00ce8b7e1e"><code>7d161b79817ef90d84d6c0f1bf219f00ce8b7e1e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -9871,9 +10011,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46426160825">46426160825</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46428549207">46428549207</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>4f616c61f9dd2b86b60f83d8bbb8e206250e728f</code> (in the history of the built commit) |
+| Event commit | <code>7d161b79817ef90d84d6c0f1bf219f00ce8b7e1e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9898,13 +10038,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.146/">0.0.146</a>, newer than the documented version (0.0.145).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.147/">0.0.147</a>, newer than the documented version (0.0.146).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 4f616c61f9dd2b86b60f83d8bbb8e206250e728f
+git checkout 7d161b79817ef90d84d6c0f1bf219f00ce8b7e1e
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -28,10 +28,12 @@ crowsnest.publish
       is_remote
       record_run
       rsync_argv
+      rsync_dir_argv
       span
       ssh_command
       staleness_event
       state
+      sync_dir
       to_path
       to_rsync
       told

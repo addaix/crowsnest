@@ -1,0 +1,16 @@
+crowsnest.question\_pages
+=========================
+
+.. automodule:: crowsnest.question_pages
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      dflt_root
+      link
+      page_name
+      wanted
+      write
+   

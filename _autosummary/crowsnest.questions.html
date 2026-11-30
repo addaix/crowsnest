@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="orange" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.questions - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.refstate" href="crowsnest.refstate.html" /><link rel="prev" title="crowsnest.publish" href="crowsnest.publish.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.questions - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.refstate" href="crowsnest.refstate.html" /><link rel="prev" title="crowsnest.question_pages" href="crowsnest.question_pages.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
@@ -93,6 +93,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.questions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
@@ -134,6 +135,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.questions.PENDING"><code class="docutils literal notranslate"><span class="pre">PENDING</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.questions.STATES"><code class="docutils literal notranslate"><span class="pre">STATES</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.questions.UNANSWERED"><code class="docutils literal notranslate"><span class="pre">UNANSWERED</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.questions.bridge_url"><code class="docutils literal notranslate"><span class="pre">bridge_url()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.questions.candidates"><code class="docutils literal notranslate"><span class="pre">candidates()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.questions.dflt_cache_dir"><code class="docutils literal notranslate"><span class="pre">dflt_cache_dir()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.questions.probably_unread"><code class="docutils literal notranslate"><span class="pre">probably_unread()</span></code></a></li>
@@ -232,19 +234,22 @@ revision, never the text.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.questions.candidates" title="crowsnest.questions.candidates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">candidates</span></code></a>(row, sessions, *[, limit])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.questions.bridge_url" title="crowsnest.questions.bridge_url"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bridge_url</span></code></a>(bridge)</p></td>
+<td><p>The claude.ai address of a session from the id its transcript records, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.questions.candidates" title="crowsnest.questions.candidates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">candidates</span></code></a>(row, sessions, *[, limit])</p></td>
 <td><p>Where an answer to <code class="docutils literal notranslate"><span class="pre">row</span></code> may have been given, within <code class="xref py py-data docutils literal notranslate"><span class="pre">ELSEWHERE_SECONDS</span></code> after it was asked, earliest first:</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.questions.dflt_cache_dir" title="crowsnest.questions.dflt_cache_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_cache_dir</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.questions.dflt_cache_dir" title="crowsnest.questions.dflt_cache_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_cache_dir</span></code></a>()</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/questions/files</span></code>: one JSON file per transcript read.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.questions.probably_unread" title="crowsnest.questions.probably_unread"><code class="xref py py-obj docutils literal notranslate"><span class="pre">probably_unread</span></code></a>(state, exchange)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.questions.probably_unread" title="crowsnest.questions.probably_unread"><code class="xref py py-obj docutils literal notranslate"><span class="pre">probably_unread</span></code></a>(state, exchange)</p></td>
 <td><p>Whether the person has probably not read the answer to this question (#233).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.questions.question_rows" title="crowsnest.questions.question_rows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">question_rows</span></code></a>(sessions, *, now[, keep_days, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.questions.question_rows" title="crowsnest.questions.question_rows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">question_rows</span></code></a>(sessions, *, now[, keep_days, ...])</p></td>
 <td><p>One row per question, newest first, for the page and the attention store.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.questions.scan" title="crowsnest.questions.scan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scan</span></code></a>(homes, *, now[, keep_days, cache_dir])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.questions.scan" title="crowsnest.questions.scan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scan</span></code></a>(homes, *, now[, keep_days, cache_dir])</p></td>
 <td><p>Every recent transcript of every home, read (from the cache where it can be).</p></td>
 </tr>
 </tbody>
@@ -303,6 +308,26 @@ for the session’s kind.</p>
 <dt class="sig sig-object py" id="crowsnest.questions.UNANSWERED">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.questions.</span></span><span class="sig-name descname"><span class="pre">UNANSWERED</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'unanswered'</span></span><a class="headerlink" href="#crowsnest.questions.UNANSWERED" title="Link to this definition">#</a></dt>
 <dd><p>The turn ended without words, or the next prompt came first.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.questions.bridge_url">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.questions.</span></span><span class="sig-name descname"><span class="pre">bridge_url</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">bridge</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/questions.html#bridge_url"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.questions.bridge_url" title="Link to this definition">#</a></dt>
+<dd><p>The claude.ai address of a session from the id its transcript records, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</p>
+<p>The transcript writes <code class="docutils literal notranslate"><span class="pre">cse_&lt;id&gt;</span></code> where the address says <code class="docutils literal notranslate"><span class="pre">session_&lt;id&gt;</span></code>. claude.ai
+shows the conversation of an exited session, read-only, without reviving it, and has
+no address for one message (the spike of #237).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">bridge_url</span><span class="p">(</span><span class="s2">"cse_01Vz"</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">'https://claude.ai/code/session_01Vz'</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">bridge_url</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">''</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -412,10 +437,10 @@ document per session that asked anything: <code class="docutils literal notransl
   </svg>
   <span>Back to top</span>
 </button><div class="navigation flex print:hidden"><div class="navigation-prev">
-    <a href="crowsnest.publish.html">
+    <a href="crowsnest.question_pages.html">
       <i class="i-lucide chevron-left"></i>
       <div class="page-info">
-        <span>Previous</span><div class="title">crowsnest.publish</div></div>
+        <span>Previous</span><div class="title">crowsnest.question_pages</div></div>
     </a>
   </div><div class="navigation-next">
     <a href="crowsnest.refstate.html">
@@ -446,7 +471,7 @@ document per session that asked anything: <code class="docutils literal notransl
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=b06a6486"></script>
+      <script src="../_static/documentation_options.js?v=8792eeec"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

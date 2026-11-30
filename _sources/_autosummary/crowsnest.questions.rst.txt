@@ -21,6 +21,7 @@ crowsnest.questions
 
    .. autosummary::
    
+      bridge_url
       candidates
       dflt_cache_dir
       probably_unread

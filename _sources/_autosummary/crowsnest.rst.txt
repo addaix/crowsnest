@@ -64,6 +64,7 @@
    owed
    paths
    publish
+   question_pages
    questions
    refstate
    registry
