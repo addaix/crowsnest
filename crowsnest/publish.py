@@ -171,6 +171,55 @@ def to_rsync(page: Path, to: str) -> str:
     return to
 
 
+def rsync_dir_argv(
+    folder: Path,
+    to: str,
+    *,
+    suffix: str = ".html",
+    timeout: int = DFLT_TIMEOUT,
+    connect_timeout: int = DFLT_CONNECT_TIMEOUT,
+) -> list[str]:
+    """The rsync command :func:`sync_dir` runs for a remote directory.
+
+    ``--delete`` with ``--include`` of one suffix and ``--exclude`` of everything else:
+    rsync deletes only what the filter includes, so a destination that holds anything else
+    (a mistyped path is the case) keeps it.
+    """
+    ssh = ssh_command(connect_timeout=connect_timeout)
+    return [
+        "rsync", "-aq", "--delete", f"--timeout={timeout}", f"--include=*{suffix}",
+        "--exclude=*", "-e", ssh, str(folder).rstrip("/") + "/", to.rstrip("/") + "/",
+    ]  # fmt: skip
+
+
+def sync_dir(folder: str | Path, to: str, *, suffix: str = ".html") -> str:
+    """Make the directory ``to`` hold exactly the ``*suffix`` files of ``folder``.
+
+    Whole files are replaced, and a file of that suffix that ``folder`` no longer has is
+    removed; nothing of any other name is touched. ``to`` is a remote ``[user@]host:dir``
+    (rsync over ssh) or a local directory.
+    """
+    folder = Path(folder)
+    if is_remote(to):
+        if not shutil.which("rsync"):
+            raise ValueError(
+                f"publishing to {to!r} needs rsync, which is not on PATH. Install it."
+            )
+        _run(rsync_dir_argv(folder, to, suffix=suffix), what=f"rsync to {to}")
+        return to
+    dest = Path(to).expanduser()
+    dest.mkdir(mode=0o700, parents=True, exist_ok=True)
+    mine = {f.name for f in folder.glob(f"*{suffix}")}
+    for name in mine:
+        tmp = dest / f".{name}.tmp"
+        shutil.copyfile(folder / name, tmp)
+        tmp.replace(dest / name)
+    for stale in dest.glob(f"*{suffix}"):
+        if stale.name not in mine:
+            stale.unlink()
+    return str(dest)
+
+
 def command_publisher(argv: Sequence[str]) -> Publisher:
     """A publisher running ``argv``, with :data:`PAGE_PLACEHOLDER` replaced by the page.
 

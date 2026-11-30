@@ -708,6 +708,7 @@ def report(
     questions: bool = False,
     question_cache=None,
     questions_page: bool = False,
+    pages: bool = False,
 ) -> dict:
     """The roster as one self-contained HTML page: :func:`crowsnest.report.render_report`
     over what :func:`roster` returns. ``fragment`` drops the document wrapper for a host
@@ -905,6 +906,24 @@ def report(
         if questions
         else None
     )
+    # The sessions that get a read-only page, and each card's link into one (#235):
+    # decided before the page is drawn, from what the person's record says of each row.
+    session_pages = None
+    if asked is not None and pages:
+        from crowsnest import question_pages as _question_pages
+        from crowsnest.config import questions_settings
+
+        marks = question_marks(
+            asked, made_at=made_at, store=store, plain=plain, row_context=ctx
+        )
+        session_pages = _question_pages.wanted(
+            asked,
+            marks,
+            locate=_transcript_locator(home=home, all_homes=all_homes, config=config),
+        )
+        asked = _question_pages.link(
+            asked, session_pages, href=questions_settings(path=config).pages_href
+        )
     html = render_report(
         data,
         made_at=made_at,
@@ -954,6 +973,8 @@ def report(
     return {
         "html": html,
         "questions_html": questions_html,
+        # `{session id: {"focus", "transcript"}}`, or `None` when pages are off (#235).
+        "pages": session_pages,
         "made_at": made_at,
         "fragment": fragment,
         "interactive": interactive,
@@ -1001,6 +1022,7 @@ def publish(
     owed: bool | None = None,
     blocked: bool | None = None,
     questions: bool | None = None,
+    pages_root: str | Path | None = None,
 ) -> dict:
     """Render the report as a whole page and deliver it where its owner reads it.
 
@@ -1057,8 +1079,9 @@ def publish(
         blocked = settings.blocked
     if questions is None:
         questions = settings.questions
-    # A destination for the register's own page asks for the register.
-    questions = bool(questions or asked_to)
+    # A destination for the register's own page, or session pages, ask for the register.
+    session_settings = questions_settings(path=config)
+    questions = bool(questions or asked_to or session_settings.pages)
     if publisher is None:
         if not to and not command:
             to, command = settings.to, list(settings.command)
@@ -1087,6 +1110,7 @@ def publish(
         blocked=blocked,
         questions=questions,
         questions_page=bool(asked_to),
+        pages=session_settings.pages,
     )
     page = (
         Path(page_path).expanduser()
@@ -1128,6 +1152,10 @@ def publish(
             "to": _publish.dflt_publisher(asked_to)(alone, asked_to),
             "bytes": alone.stat().st_size,
         }
+    if session_settings.pages and made.get("pages") is not None:
+        result["pages"] = _send_session_pages(
+            made["pages"], to=session_settings.pages_to, root=pages_root
+        )
     # What this run did, beside the page it kept: the moment the page shows and how long
     # the run took. A run that took hours has just published an old moment, and this is
     # what lets the courier's tick (and anyone else) say so. Written last, and never a
@@ -1228,6 +1256,27 @@ def _questions_destination(to: str, report_to: str, relations_to: str) -> str:
     'box:/srv/q/questions.html'
     """
     return _beside_destination(to, [report_to, relations_to], QUESTIONS_PAGE_NAME)
+
+
+def _send_session_pages(pages, *, to: str, root=None) -> dict:
+    """Render the session pages into their folder and make the destination hold exactly
+    those (:mod:`crowsnest.question_pages`). A failure is a result, never an exception: the
+    report was delivered, and a page that failed to send is a link that is not there yet."""
+    from crowsnest import publish as _publish
+    from crowsnest import question_pages as _question_pages
+
+    try:
+        made = _question_pages.write(pages, root=root)
+        folder = _question_pages.dflt_root() if root is None else Path(root)
+        sent = _publish.sync_dir(folder, to)
+    except (OSError, ValueError) as exc:
+        return {"error": f"{type(exc).__name__}: {exc}"}
+    return {
+        "to": sent,
+        "written": len(made["written"]),
+        "removed": made["removed"],
+        "failed": made["failed"],
+    }
 
 
 def push_ledgers(
@@ -1502,6 +1551,26 @@ def intent_held(
     from crowsnest import intents
 
     return intents.held(store=_console_root(store, config))
+
+
+def _transcript_locator(*, home=None, all_homes: bool = False, config=None):
+    """``row -> Path | None``: where the transcript of a question's session is, in the
+    home the row was read from."""
+    from crowsnest.registry import transcript_path
+
+    paths = (
+        {h.name: h.path for h in homes(path=config)}
+        if all_homes
+        else {"": claude_home(home)}
+    )
+
+    def locate(row):
+        base = paths.get(row.get("home") or "")
+        if base is None or not row.get("session_id"):
+            return None
+        return transcript_path(row.get("cwd") or "/", str(row["session_id"]), home=base)
+
+    return locate
 
 
 def questions_rows(

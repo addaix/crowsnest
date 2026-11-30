@@ -548,6 +548,18 @@ class QuestionsSettings:
     #: report, it quotes what the sessions asked and answered, so it is a place only its
     #: owner can read.
     to: str = ""
+    #: Whether to render a read-only page of each session that holds an answer probably
+    #: unread (or a question put off to Later), and link each card to its turn (#235).
+    #: Off until a destination and an address are named: a rendered session is the most
+    #: private thing this package publishes.
+    pages: bool = False
+    #: Where the session pages go: a directory, as ``[publish] to`` is written (``host:dir/``
+    #: or a local path), **a place only its owner can read**, never an artifact or a share.
+    #: It is synced with deletion, and only its ``*.html`` files are touched.
+    pages_to: str = ""
+    #: The address that directory is served at (``/crowsnest/sessions/`` or an ``https://``
+    #: address), which the cards' links are made from.
+    pages_href: str = ""
 
 
 def questions_settings(*, path: str | Path | None = None) -> QuestionsSettings:
@@ -582,7 +594,27 @@ def questions_settings(*, path: str | Path | None = None) -> QuestionsSettings:
     to = table.get("to", QuestionsSettings.to)
     if not isinstance(to, str):
         raise ValueError(f"{file}: [{QUESTIONS_KEY}] to must be a string, not {to!r}")  # noqa: TRY004
-    return QuestionsSettings(keep_days=float(days), to=to.strip())
+    texts = {}
+    for key in ("pages_to", "pages_href"):
+        value = table.get(key, "")
+        if not isinstance(value, str):
+            raise ValueError(f"{file}: [{QUESTIONS_KEY}] {key} must be a string, not {value!r}")  # noqa: TRY004
+        texts[key] = value.strip()
+    pages = table.get("pages", False)
+    if not isinstance(pages, bool):
+        raise ValueError(f"{file}: [{QUESTIONS_KEY}] pages must be true or false, not {pages!r}")  # noqa: TRY004
+    if pages and not (texts["pages_to"] and texts["pages_href"]):
+        raise ValueError(
+            f"{file}: [{QUESTIONS_KEY}] pages = true needs pages_to (where the session "
+            f"pages are sent: a place only you can read) and pages_href (the address "
+            f"they are served at); a page of a whole session goes nowhere by default"
+        )
+    if texts["pages_href"] and not is_page_address(texts["pages_href"]):
+        raise ValueError(
+            f"{file}: [{QUESTIONS_KEY}] pages_href must be a path of the same site "
+            f"(/path/) or a web address (https://...), not {texts['pages_href']!r}"
+        )
+    return QuestionsSettings(keep_days=float(days), to=to.strip(), pages=pages, **texts)
 
 
 def question_keep_days(*, path: str | Path | None = None, dflt: float = 14.0) -> float:

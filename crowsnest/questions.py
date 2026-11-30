@@ -42,6 +42,7 @@ __all__ = [
     "PENDING",
     "STATES",
     "UNANSWERED",
+    "bridge_url",
     "candidates",
     "dflt_cache_dir",
     "probably_unread",
@@ -75,8 +76,9 @@ MAX_KEPT = 20_000
 #: Bumped when what a cache file holds changes, so an old one is read again. 4: openloops
 #: 0.1.49 makes a message from another session start a turn, so a reply cached under the
 #: prompt before it was paired wrongly (#236). 5: each question keeps the id of the
-#: record its reply came from and when a typed prompt next arrived (#233).
-CACHE_VERSION = 5
+#: record its reply came from and when a typed prompt next arrived (#233). 6: and the
+#: session's own Remote Control link, for a card of a session that has exited (#235).
+CACHE_VERSION = 6
 
 #: How much of every other turn the cache keeps, for finding an answer given elsewhere.
 TURN_PROMPT_KEPT = 1500
@@ -118,6 +120,8 @@ class _Read:
     cwd: str
     exchanges: tuple[dict, ...]
     turns: tuple[dict, ...] = ()
+    #: The Remote Control id the transcript's last ``bridge-session`` record names.
+    bridge: str = ""
 
 
 def _title(records: Iterable[Mapping]) -> str:
@@ -169,7 +173,38 @@ def _read(path: Path) -> _Read:
         )
     cwd = next((str(r.get("cwd")) for r in records if r.get("cwd")), "")
     session = next((e.session for e in found if e.session), path.stem)
-    return _Read(session, _title(records), cwd, tuple(kept), tuple(turns))
+    return _Read(
+        session, _title(records), cwd, tuple(kept), tuple(turns), _bridge_of(records)
+    )
+
+
+def _bridge_of(records: Iterable[Mapping]) -> str:
+    """The last Remote Control id the ``bridge-session`` records name (``cse_...``)."""
+    found = ""
+    for record in records:
+        if record.get("type") == "bridge-session" and record.get("bridgeSessionId"):
+            found = str(record["bridgeSessionId"])
+    return found
+
+
+def bridge_url(bridge: str) -> str:
+    """The claude.ai address of a session from the id its transcript records, or ``""``.
+
+    The transcript writes ``cse_<id>`` where the address says ``session_<id>``. claude.ai
+    shows the conversation of an exited session, read-only, without reviving it, and has
+    no address for one message (the spike of #237).
+
+    >>> bridge_url("cse_01Vz")
+    'https://claude.ai/code/session_01Vz'
+    >>> bridge_url("")
+    ''
+    """
+    from crowsnest.registry import CLAUDE_AI_SESSIONS
+
+    tail = str(bridge or "").strip()
+    if not tail or not re.fullmatch(r"[A-Za-z0-9_]+", tail):
+        return ""
+    return f"{CLAUDE_AI_SESSIONS}session_{tail.split('_', 1)[1] if '_' in tail else tail}"
 
 
 def _carried(found: Sequence[Any], i: int) -> tuple[str, str]:
@@ -205,6 +240,7 @@ def _cached(path: Path, cache_dir: Path) -> _Read:
                 doc["cwd"],
                 tuple(doc["exchanges"]),
                 tuple(doc.get("turns") or ()),
+                str(doc.get("bridge") or ""),
             )
     except (OSError, ValueError, KeyError, TypeError):
         pass
@@ -220,6 +256,7 @@ def _cached(path: Path, cache_dir: Path) -> _Read:
                 "cwd": read.cwd,
                 "exchanges": list(read.exchanges),
                 "turns": list(read.turns),
+                "bridge": read.bridge,
             },
             ensure_ascii=False,
         ),
@@ -275,6 +312,7 @@ def scan(
                         "cwd": read.cwd,
                         "exchanges": list(read.exchanges),
                         "turns": list(read.turns),
+                        "bridge": read.bridge,
                     }
                 )
     return out
@@ -505,7 +543,10 @@ def question_rows(
                         or Path(str(session.get("cwd") or "")).name,
                         "home": session.get("home") or "",
                         "cwd": session.get("cwd") or "",
-                        "session_url": row.get("session_url") or "",
+                        # A live session's link, else the one its transcript records:
+                        # an exited session still opens read-only on claude.ai (#235).
+                        "session_url": row.get("session_url")
+                        or bridge_url(session.get("bridge") or ""),
                         "alive": bool(row),
                         "verdict": {"group": ITEM_KIND, "why": state},
                     }
