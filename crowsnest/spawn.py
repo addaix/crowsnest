@@ -42,7 +42,6 @@ is the order. Bypass is never implied by anything else.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
 import os
 import shlex
 import shutil
@@ -52,6 +51,7 @@ import time
 import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
 
@@ -472,7 +472,7 @@ def pick_permission_mode(
 _START_SLACK = timedelta(minutes=10)
 
 
-def _when(stamp) -> "datetime | None":
+def _when(stamp) -> datetime | None:
     """An ISO timestamp (``Z`` or an offset) as an aware datetime; ``None`` if unreadable."""
     try:
         t = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
@@ -534,7 +534,9 @@ def original_settings(
         if t is not None and first is not None and t - first > _START_SLACK
     ]
     if marks:
-        cut = max(marks) - _START_SLACK / 5  # a resume's first request can precede its line
+        cut = (
+            max(marks) - _START_SLACK / 5
+        )  # a resume's first request can precede its line
         requests = [(t, p) for t, p in requests if t is not None and t < cut]
     for _, params in reversed(requests):
         model = params.get("model")
