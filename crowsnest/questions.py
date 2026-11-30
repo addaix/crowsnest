@@ -487,7 +487,9 @@ def question_rows(
                         "asked_epoch": asked,
                         "answer": reply,
                         "answered_at": exchange.get("replied_at") if reply else "",
-                        "answer_uuid": (exchange.get("reply_uuid") or "") if reply else "",
+                        "answer_uuid": (exchange.get("reply_uuid") or "")
+                        if reply
+                        else "",
                         "followed_up_at": exchange.get("followed_up_at"),
                         "probably_unread": probably_unread(state, exchange),
                         "state": state,
@@ -534,7 +536,9 @@ def _pair_elsewhere(
             "answered_by": str(there.get("label") or match.get("title") or ""),
             "answered_session": match["session"],
             # Typing in the asking session before the answer came is not reading it.
-            "probably_unread": _unread_after(row.get("followed_up_at"), match.get("replied_at")),
+            "probably_unread": _unread_after(
+                row.get("followed_up_at"), match.get("replied_at")
+            ),
             "answered_url": str(there.get("session_url") or ""),
             "a_gist": str(doc.get("a") or ""),
             "verdict": {"group": ITEM_KIND, "why": ELSEWHERE},

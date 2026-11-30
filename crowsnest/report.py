@@ -3899,7 +3899,11 @@ def _question_row(
     )
     # An answer the person probably read (they typed after it) or none yet: the page's
     # script counts unread by the same rule (`unread` in ATTENTION_SCRIPT, #233).
-    if _interactive.get() and "probably_unread" in row and (noted or not row["probably_unread"]):
+    if (
+        _interactive.get()
+        and "probably_unread" in row
+        and (noted or not row["probably_unread"])
+    ):
         answer_attr += " data-by-reply"
     ident = (
         attended.item
@@ -3985,7 +3989,11 @@ def _questions_register(
             body += (
                 f'<details class="more more--read"><summary>probably read · {len(read)}</summary>'
                 f'<ol class="rows">{"".join(_question_row(safe, r, clock, homes=homes, limit=QUESTION_FOLDED_LIMIT, lean=True) for r in listed)}</ol>'
-                + (f'<p class="empty">{older} older answered ones are not listed: `crowsnest questions --json` has them.</p>' if older else "")
+                + (
+                    f'<p class="empty">{older} older answered ones are not listed: `crowsnest questions --json` has them.</p>'
+                    if older
+                    else ""
+                )
                 + "</details>"
             )
         if view.arm:

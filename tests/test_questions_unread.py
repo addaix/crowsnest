@@ -218,7 +218,9 @@ def test_a_questions_destination_alone_asks_for_the_register(tmp_path, monkeypat
     home = demo_home(tmp_path)
     out = tmp_path / "o"
     cfg = tmp_path / "c.toml"
-    cfg.write_text(f"[publish]\nto = '{out / 'index.html'}'\n[questions]\nto = '{out}/'\n")
+    cfg.write_text(
+        f"[publish]\nto = '{out / 'index.html'}'\n[questions]\nto = '{out}/'\n"
+    )
     tools.publish(config=cfg, home=home, page_path=tmp_path / "k.html", tz="UTC")
     assert (out / "questions.html").exists()
 
@@ -228,7 +230,10 @@ def test_a_report_destination_that_is_a_directory_is_still_guarded(tmp_path):
 
     with pytest.raises(ValueError, match="another page's destination"):
         tools._questions_destination("box:/srv/index.html", "box:/srv/", "")
-    assert tools._questions_destination("box:/srv/q/", "box:/srv/", "") == "box:/srv/q/questions.html"
+    assert (
+        tools._questions_destination("box:/srv/q/", "box:/srv/", "")
+        == "box:/srv/q/questions.html"
+    )
 
 
 def test_the_kept_report_may_not_take_a_beside_pages_name(tmp_path):

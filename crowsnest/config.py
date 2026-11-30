@@ -596,7 +596,9 @@ def question_keep_days(*, path: str | Path | None = None, dflt: float = 14.0) ->
     """
     table = _loaded(path).get(QUESTIONS_KEY)
     if not isinstance(table, dict) or "keep_days" not in table:
-        questions_settings(path=path)  # raises for a table that is not one, or has a bad key
+        questions_settings(
+            path=path
+        )  # raises for a table that is not one, or has a bad key
         return dflt
     return questions_settings(path=path).keep_days
 
