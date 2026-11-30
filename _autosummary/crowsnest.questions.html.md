@@ -38,6 +38,7 @@ revision, never the text.
 | [`candidates`](#crowsnest.questions.candidates)(row, sessions, \*[, limit])             | Where an answer to `row` may have been given, within `ELSEWHERE_SECONDS` after it was asked, earliest first:   |
 |-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
 | [`dflt_cache_dir`](#crowsnest.questions.dflt_cache_dir)()                                   | `<data dir>/questions/files`: one JSON file per transcript read.                                               |
+| [`probably_unread`](#crowsnest.questions.probably_unread)(state, exchange)                   | Whether the person has probably not read the answer to this question (#233).                                   |
 | [`question_rows`](#crowsnest.questions.question_rows)(sessions, \*, now[, keep_days, ...]) | One row per question, newest first, for the page and the attention store.                                      |
 | [`scan`](#crowsnest.questions.scan)(homes, \*, now[, keep_days, cache_dir])       | Every recent transcript of every home, read (from the cache where it can be).                                  |
 
@@ -100,6 +101,29 @@ Only a turn that said something is a candidate. Returns `session`, `title`,
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### crowsnest.questions.probably_unread(state, exchange)
+
+Whether the person has probably not read the answer to this question (#233).
+
+An answer is *probably unread* when the turn gave one and the person typed nothing
+more in that session afterwards (`followed_up_at` is `""`): a person who typed
+again was there and saw it. It is a ranking, never a verdict: an answer may be read
+without a reply. Where openloops does not say (`followed_up_at` is `None`, an
+older cache or an older openloops), the answer counts as unread, as every answer
+did before.
+
+```pycon
+>>> probably_unread("answered", {"followed_up_at": ""})
+True
+>>> probably_unread("answered", {"followed_up_at": "2026-11-30T10:00:00Z"})
+False
+>>> probably_unread("unanswered", {"followed_up_at": ""})
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### crowsnest.questions.question_rows(sessions, , now, keep_days=14, live=None, spawned=(), answer_hash=None, gist=None, pair=None)
 

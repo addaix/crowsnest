@@ -134,6 +134,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.questions.UNANSWERED"><code class="docutils literal notranslate"><span class="pre">UNANSWERED</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.questions.candidates"><code class="docutils literal notranslate"><span class="pre">candidates()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.questions.dflt_cache_dir"><code class="docutils literal notranslate"><span class="pre">dflt_cache_dir()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.questions.probably_unread"><code class="docutils literal notranslate"><span class="pre">probably_unread()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.questions.question_rows"><code class="docutils literal notranslate"><span class="pre">question_rows()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.questions.scan"><code class="docutils literal notranslate"><span class="pre">scan()</span></code></a></li>
 </ul>
@@ -235,10 +236,13 @@ revision, never the text.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.questions.dflt_cache_dir" title="crowsnest.questions.dflt_cache_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_cache_dir</span></code></a>()</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/questions/files</span></code>: one JSON file per transcript read.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.questions.question_rows" title="crowsnest.questions.question_rows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">question_rows</span></code></a>(sessions, *, now[, keep_days, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.questions.probably_unread" title="crowsnest.questions.probably_unread"><code class="xref py py-obj docutils literal notranslate"><span class="pre">probably_unread</span></code></a>(state, exchange)</p></td>
+<td><p>Whether the person has probably not read the answer to this question (#233).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.questions.question_rows" title="crowsnest.questions.question_rows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">question_rows</span></code></a>(sessions, *, now[, keep_days, ...])</p></td>
 <td><p>One row per question, newest first, for the page and the attention store.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.questions.scan" title="crowsnest.questions.scan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scan</span></code></a>(homes, *, now[, keep_days, cache_dir])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.questions.scan" title="crowsnest.questions.scan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scan</span></code></a>(homes, *, now[, keep_days, cache_dir])</p></td>
 <td><p>Every recent transcript of every home, read (from the cache where it can be).</p></td>
 </tr>
 </tbody>
@@ -331,6 +335,31 @@ question verbatim (it was relayed there).</p></li>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.questions.probably_unread">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.questions.</span></span><span class="sig-name descname"><span class="pre">probably_unread</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">state</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exchange</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/questions.html#probably_unread"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.questions.probably_unread" title="Link to this definition">#</a></dt>
+<dd><p>Whether the person has probably not read the answer to this question (#233).</p>
+<p>An answer is <em>probably unread</em> when the turn gave one and the person typed nothing
+more in that session afterwards (<code class="docutils literal notranslate"><span class="pre">followed_up_at</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>): a person who typed
+again was there and saw it. It is a ranking, never a verdict: an answer may be read
+without a reply. Where openloops does not say (<code class="docutils literal notranslate"><span class="pre">followed_up_at</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code>, an
+older cache or an older openloops), the answer counts as unread, as every answer
+did before.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">probably_unread</span><span class="p">(</span><span class="s2">"answered"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"followed_up_at"</span><span class="p">:</span> <span class="s2">""</span><span class="p">})</span>
+</span><span data-line="2"><span class="go">True</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">probably_unread</span><span class="p">(</span><span class="s2">"answered"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"followed_up_at"</span><span class="p">:</span> <span class="s2">"2026-11-30T10:00:00Z"</span><span class="p">})</span>
+</span><span data-line="4"><span class="go">False</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">probably_unread</span><span class="p">(</span><span class="s2">"unanswered"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"followed_up_at"</span><span class="p">:</span> <span class="s2">""</span><span class="p">})</span>
+</span><span data-line="6"><span class="go">False</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.questions.question_rows">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.questions.</span></span><span class="sig-name descname"><span class="pre">question_rows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sessions</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep_days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">14</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">live</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spawned</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">answer_hash</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gist</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pair</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/questions.html#question_rows"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.questions.question_rows" title="Link to this definition">#</a></dt>
 <dd><p>One row per question, newest first, for the page and the attention store.</p>
@@ -412,7 +441,7 @@ document per session that asked anything: <code class="docutils literal notransl
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=4c1b7e21"></script>
+      <script src="../_static/documentation_options.js?v=7be3f44b"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

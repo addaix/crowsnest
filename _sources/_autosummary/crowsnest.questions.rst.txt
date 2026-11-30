@@ -23,6 +23,7 @@ crowsnest.questions
    
       candidates
       dflt_cache_dir
+      probably_unread
       question_rows
       scan
    

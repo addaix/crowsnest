@@ -101,7 +101,7 @@ The drawing library inlined into the page, and where its licence is kept.
 The owner’s unread answers, as the page’s inbox lists them.
 
 `questions` are question rows that say what the owner’s record holds of each
-(`unread`, `item`, `rev`: [`crowsnest.report.question_marks()`](crowsnest.report.html.md#crowsnest.report.question_marks)). The result
+(`unread`, `probably_unread`, `item`, `rev`: [`crowsnest.report.question_marks()`](crowsnest.report.html.md#crowsnest.report.question_marks)). The result
 is `{"rows", "unread", "asked"}`: the `shown` newest unread ones, each with its
 question, its answer (the gist when there is one, and the words with their line
 breaks, up to `answer_limit`), its session and when; how many are unread in all; and how many

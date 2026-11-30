@@ -284,7 +284,7 @@ them the same few repositories.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.tools.report(, home=None, all_homes=False, config=None, made_at=None, title='crowsnest', fragment=False, interactive=False, links=True, lineage_path=None, triage=True, with_lineage=True, tz=None, stale_after=None, store=None, plain=False, row_context=None, open_helper=False, console=None, refs=False, ref_store=None, actions=False, action_store=None, synthesiser=None, owed=False, owed_path=None, blocked=False, blocked_path=None, themes=None, questions=False, question_cache=None)
+### crowsnest.tools.report(, home=None, all_homes=False, config=None, made_at=None, title='crowsnest', fragment=False, interactive=False, links=True, lineage_path=None, triage=True, with_lineage=True, tz=None, stale_after=None, store=None, plain=False, row_context=None, open_helper=False, console=None, refs=False, ref_store=None, actions=False, action_store=None, synthesiser=None, owed=False, owed_path=None, blocked=False, blocked_path=None, themes=None, questions=False, question_cache=None, questions_page=False)
 
 The roster as one self-contained HTML page: [`crowsnest.report.render_report()`](crowsnest.report.html.md#crowsnest.report.render_report)
 over what [`roster()`](#crowsnest.tools.roster) returns. `fragment` drops the document wrapper for a host
@@ -353,6 +353,8 @@ that waits on another, `ready`, `waits` or `?`. Both reach GitHub when their
 cache is stale, so both are off by default and the page says so; a failure to reach it
 renders the register as unavailable, with its reason, never as empty.
 `themes` is the board’s `[themes]` table; `None` reads the config file’s.
+`questions_page=True` also draws the register alone, as `"questions_html"`
+([`crowsnest.report.render_report()`](crowsnest.report.html.md#crowsnest.report.render_report)’s `only="questions"`; `None` otherwise).
 `questions=True` adds *Your questions* (`questions()`), read from a per-file
 cache (`question_cache`) that this call brings up to date.
 
