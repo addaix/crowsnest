@@ -22,6 +22,7 @@ crowsnest.report
 
    .. autosummary::
    
+      question_marks
       render_report
    
    .. rubric:: Classes

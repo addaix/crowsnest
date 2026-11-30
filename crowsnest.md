@@ -1,4 +1,4 @@
-> built 2026-11-28 18:23 UTC from 9a0042f (main) · crowsnest 0.0.133. Details: build_info.json
+> built 2026-11-30 09:30 UTC from 6a7fe8b (main) · crowsnest 0.0.134. Details: build_info.json
 
 # index.html.md
 
@@ -209,21 +209,22 @@ A roster is a list and the spawn forest is a tree. The questions a large fleet r
 ```default
 crowsnest relations                    # how many nodes and links of each kind
 crowsnest relations --json             # the whole document
-crowsnest relations --page map.html    # one self-contained page: a map, a docket, a board
+crowsnest relations --page map.html    # one self-contained page: an inbox, a map, a board
 ```
 
 The document is a typed graph in the plain nodes-and-links shape. **Nodes**: you, each session, its machine, its folder, the folder’s repository, and the issues, pull requests and pages its words refer to. **Links** are read from what is already recorded: who waits on you (triage), who started whom (the spawn record), who messaged whom and what you asked of a session (the event log), where each session works, what it mentions. Every link says how it is known: `recorded`, `observed`, or `inferred`.
 
 **Rules derive the relations nobody recorded**, and a rule is data: a path of link types to walk. *Works in*, then *in repository*, is *works on*; *works on*, then *works on* backwards, is *shares a repository with*; *started* walked more than once is *descends from*. A derived link lists the nodes it went through, so you can ask why it is there. A node shared by more than a dozen others is reported as a hub rather than expanded into pairs.
 
-The page opens on an overview: every live session as a mark, boxed by what it works on, coloured by whether it needs you, is working, or is done. On a phone the page is an ordinary scrolling page and the map is a picture inside it: a swipe that starts on the map scrolls the page, a tap on a mark opens it, and *Expand* gives the map the whole screen and the gestures until you go back. In a wide window the page fits the window and the map takes gestures directly. The page’s design contract is `DESIGN.md`. Six more views answer one question each (who waits on you, which sessions share a place, who started whom, who messaged whom, what clusters around what, and what surrounds any one node), and the docket and the board list the same sessions for a small screen or a screen reader. It is one file that fetches nothing from anywhere else. The control showing the snapshot’s time asks the page’s own address whether a newer copy exists: it loads one when there is, and says so plainly when there is not (when the one shown was published, and how often a new one arrives).
+Its first lens is the inbox: what your sessions ask of you, decisions first, and (when `crowsnest publish` sends it beside a report that lists your questions) the answers to your own questions that you have not read, with the counts on the filter chips over the list. The map opens on an overview: every live session as a mark, boxed by what it works on, coloured by whether it needs you, is working, or is done. On a phone the page is an ordinary scrolling page and the map is a picture inside it: a swipe that starts on the map scrolls the page, a tap on a mark opens it, and *Expand* gives the map the whole screen and the gestures until you go back. In a wide window the page fits the window and the map takes gestures directly. The page’s design contract is `DESIGN.md`. Six more views answer one question each (who waits on you, which sessions share a place, who started whom, who messaged whom, what clusters around what, and what surrounds any one node), and the inbox and the board list the same sessions for a small screen or a screen reader. It is one file that fetches nothing from anywhere else. The control showing the snapshot’s time asks the page’s own address whether a newer copy exists: it loads one when there is, and says so plainly when there is not (when the one shown was published, and how often a new one arrives).
 
-To have it sent beside the report on the same schedule, and to choose what it opens on (the page names your sessions and their folders and quotes what they asked, sanitised as the report is, so send it only where you alone can read it: behind your own login or in a private folder, never a public bucket):
+To have it sent beside the report on the same schedule, and to choose what it opens on (the page names your sessions and their folders and quotes what they asked and what they answered you, sanitised as the report is, so send it only where you alone can read it: behind your own login or in a private folder, never a public bucket):
 
 ```toml
 [relations]
 to = "me@myserver:/srv/crowsnest/relations.html"   # or a local path; empty: not sent
-entry = "map"          # map, hybrid (the first asks, then the map), docket or board
+entry = "inbox"        # inbox (what waits on you), map, hybrid (the first asks, then the map) or board
+questions_page = "/all/#questions"   # where the full record of your questions is, linked from the inbox
 since = "7d"           # how far back messages are read
 
 [relations.nav]        # links the page shows to your other pages
@@ -6851,9 +6852,10 @@ The relations graph as a page: one self-contained file, three lenses over one do
 person looks at: it puts that document into a page that opens on the few things worth
 seeing and lets everything else be reached from there.
 
-**Three lenses, one document.** The *map* draws the nodes and links; the *docket* lists
-the sessions that wait on their person, most pressing first; the *board* gives one card
-per place (a repository or a folder). They are three readings of the same
+**Three lenses, one document.** The *inbox* lists what waits on the person: the sessions
+that ask something of them, most pressing first, and the answers to their own questions
+they have not read ([`inbox_answers()`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.inbox_answers)). The *map* draws the nodes and links; the
+*board* gives one card per place (a repository or a folder). They are three readings of the same
 nodes-and-links document, so they never disagree, and a view that cannot be read as a
 picture (a small screen, a screen reader) has the same content as a list.
 
@@ -6900,8 +6902,8 @@ never read from a global.
 ```pycon
 >>> from crowsnest.relations import relations
 >>> doc = relations([{'session_id': 'a1', 'label': 'parser', 'cwd': '/w/x', 'project': 'x'}])
->>> page = render_relations_page(doc, nav=[('Everything', '/all/')], entry='docket')
->>> page.startswith('<!doctype html>'), '"entry": "docket"' in page, 'href="/all/"' in page
+>>> page = render_relations_page(doc, nav=[('Everything', '/all/')], entry='inbox')
+>>> page.startswith('<!doctype html>'), '"entry": "inbox"' in page, 'href="/all/"' in page
 (True, True, True)
 >>> '<script src' in page or 'https://' in page.split('<script', 1)[0]
 False
@@ -6911,28 +6913,66 @@ False
 
 | [`ENTRIES`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.ENTRIES)            | The lens a page may open on.                                              |
 |---------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`ANSWERS_SHOWN`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.ANSWERS_SHOWN)      | How many unread answers the page carries, the newest first.               |
 | [`LIBRARY`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.LIBRARY)            | The drawing library inlined into the page, and where its licence is kept. |
 | [`DFLT_STALE_MINUTES`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.DFLT_STALE_MINUTES) | After how many minutes the page says its document is stale.               |
 
 ### Functions
 
-| [`render_relations_page`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.render_relations_page)(doc, \*[, title, ...])   | `doc` ([`crowsnest.relations.relations()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.relations)'s document) as one self-contained HTML page.   |
-|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`inbox_answers`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.inbox_answers)(questions, \*[, shown, ...])   | The owner's unread answers, as the page's inbox lists them.                                                                                                        |
+|-----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`render_relations_page`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.render_relations_page)(doc, \*[, title, ...]) | `doc` ([`crowsnest.relations.relations()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.relations)'s document) as one self-contained HTML page. |
+
+### crowsnest.relations_page.ANSWERS_SHOWN *= 50*
+
+How many unread answers the page carries, the newest first. The count it shows is of
+all of them; the older ones are in the full record the inbox links to.
 
 ### crowsnest.relations_page.DFLT_STALE_MINUTES *= 10*
 
 After how many minutes the page says its document is stale. The page is rendered on a
 schedule; one that has not been replaced in this long is not showing the present.
 
-### crowsnest.relations_page.ENTRIES *= ('map', 'hybrid', 'docket', 'board')*
+### crowsnest.relations_page.ENTRIES *= ('inbox', 'map', 'hybrid', 'docket', 'board')*
 
-The lens a page may open on. `hybrid` is the map with the first few asks above it.
+The lens a page may open on. `inbox` is what waits on the owner; `hybrid` is the
+map with the first few asks above it; `docket` is the inbox’s former name.
 
 ### crowsnest.relations_page.LIBRARY *= 'cytoscape.min.js'*
 
 The drawing library inlined into the page, and where its licence is kept.
 
-### crowsnest.relations_page.render_relations_page(doc, , title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None)
+### crowsnest.relations_page.inbox_answers(questions, , shown=50, answer_limit=3000, question_limit=400)
+
+The owner’s unread answers, as the page’s inbox lists them.
+
+`questions` are question rows that say what the owner’s record holds of each
+(`unread`, `item`, `rev`: [`crowsnest.report.question_marks()`](_autosummary/crowsnest.report.html.md#crowsnest.report.question_marks)). The result
+is `{"rows", "unread", "asked"}`: the `shown` newest unread ones, each with its
+question, its answer (the gist when there is one, and the words with their line
+breaks, up to `answer_limit`), its session and when; how many are unread in all; and how many
+questions there are. Every string goes through the page’s sanitiser, as every string
+of the relations document does.
+
+```pycon
+>>> found = inbox_answers([
+...     {"question": "Why so slow?", "answer": "A low priority.", "state": "answered",
+...      "label": "cn", "answered_at": "2026-11-28T13:31:00Z", "unread": True,
+...      "item": "q:1", "rev": "r1"},
+...     {"question": "Read already?", "answer": "Yes.", "state": "answered"}])
+>>> found["unread"], found["asked"], found["rows"][0]["q"], found["rows"][0]["who"]
+(1, 2, 'Why so slow?', 'cn')
+>>> many = [{"question": f"q{i}", "answered_at": f"2026-11-{i:02}", "unread": True}
+...         for i in range(1, 8)]
+>>> few = inbox_answers(many, shown=2)
+>>> few["unread"], [row["q"] for row in few["rows"]]
+(7, ['q7', 'q6'])
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.relations_page.render_relations_page(doc, , title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='')
 
 `doc` ([`crowsnest.relations.relations()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.relations)’s document) as one self-contained
 HTML page.
@@ -6944,6 +6984,11 @@ window (the page is usually framed); `current` is the label of this page among
 them. `stale_minutes` is when the page’s “as of” turns into a warning, and
 `every` is how many seconds usually pass between two snapshots, when that is
 known: the page says it when asked for a newer snapshot and there is none.
+
+`answers` ([`inbox_answers()`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.inbox_answers), whose strings are sanitised: pass nothing else)
+are the owner’s unread answers, listed in the inbox under what the sessions ask; `None` leaves that lane out, which is not the
+same as an empty one (“nothing unread”). `questions_href` is the address of the
+full record of the owner’s questions, linked under them.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -7031,8 +7076,9 @@ True
 
 ### Functions
 
-| [`render_report`](_autosummary/crowsnest.report.html.md#crowsnest.report.render_report)(roster, \*, made_at[, title, ...])   | The roster [`crowsnest.tools.roster()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.roster) returns as one self-contained HTML page.   |
-|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`question_marks`](_autosummary/crowsnest.report.html.md#crowsnest.report.question_marks)(questions, \*[, made_at, now, ...])   | What the person's record says of each question, in the order given.                                                                                  |
+|-------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`render_report`](_autosummary/crowsnest.report.html.md#crowsnest.report.render_report)(roster, \*, made_at[, title, ...])     | The roster [`crowsnest.tools.roster()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.roster) returns as one self-contained HTML page. |
 
 ### Classes
 
@@ -7168,6 +7214,23 @@ may not hold that block (it takes phrasing content and a heading only), so the t
 are placed directly: the figure down the first column, the heading and the rule down
 the second. Without this the rule falls below the head’s hairline, at the page’s left
 edge, on every register that folds.
+
+### crowsnest.report.question_marks(questions, , made_at=None, now=None, store=None, plain=False, row_context=None)
+
+What the person’s record says of each question, in the order given.
+
+One mapping per question: `item` and `rev` (what a mark on it names, empty for a
+row with no identity), `shown` (how the record presents it), `unread`, and
+`noted`: the person’s correction of it, `"question"` (it was not one), `"pair"`
+(the answer shown is not its answer) or `""`. It is the rule the questions
+register’s count is rendered by, for another view of the same questions (the
+relations page’s inbox), so that a page and the one beside it are counted alike.
+`made_at` is the moment the page is made, read as [`render_report()`](_autosummary/crowsnest.report.html.md#crowsnest.report.render_report) reads it
+(`now`, in Unix seconds, when there is no such text); `store` and `plain` mean
+what they mean there.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### crowsnest.report.render_report(roster, , made_at, title='crowsnest', fragment=False, interactive=False, tz=None, stale_after=None, store=None, plain=False, row_context=None, links=True, attention_settings=None, open_helper=False, console=None, ref_state=None, action_line=None, owed=None, blocked=None, themes=None, questions=None)
 
@@ -9469,16 +9532,18 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-11-28 18:23 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/9a0042fb3c18dfb57c463ed340c60a5495428454"><code>9a0042f</code></a> on branch <code>main</code>, for **crowsnest 0.0.133** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 09:30 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/6a7fe8bd7860b90afa193be0d665016b3a0caadb"><code>6a7fe8b</code></a> on branch <code>main</code>, for **crowsnest 0.0.134** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.134) is behind the latest release on PyPI (0.0.135): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/9a0042fb3c18dfb57c463ed340c60a5495428454"><code>9a0042fb3c18dfb57c463ed340c60a5495428454</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/6a7fe8bd7860b90afa193be0d665016b3a0caadb"><code>6a7fe8bd7860b90afa193be0d665016b3a0caadb</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -9489,9 +9554,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46175427114">46175427114</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46390842635">46390842635</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>9a0042fb3c18dfb57c463ed340c60a5495428454</code> (in the history of the built commit) |
+| Event commit | <code>6a7fe8bd7860b90afa193be0d665016b3a0caadb</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9516,13 +9581,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.133/">0.0.133</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.135/">0.0.135</a>, newer than the documented version (0.0.134).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 9a0042fb3c18dfb57c463ed340c60a5495428454
+git checkout 6a7fe8bd7860b90afa193be0d665016b3a0caadb
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

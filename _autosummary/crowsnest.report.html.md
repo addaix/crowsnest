@@ -78,8 +78,9 @@ True
 
 ### Functions
 
-| [`render_report`](#crowsnest.report.render_report)(roster, \*, made_at[, title, ...])   | The roster [`crowsnest.tools.roster()`](crowsnest.tools.html.md#crowsnest.tools.roster) returns as one self-contained HTML page.   |
-|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`question_marks`](#crowsnest.report.question_marks)(questions, \*[, made_at, now, ...])   | What the person's record says of each question, in the order given.                                                                                  |
+|-------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`render_report`](#crowsnest.report.render_report)(roster, \*, made_at[, title, ...])     | The roster [`crowsnest.tools.roster()`](crowsnest.tools.html.md#crowsnest.tools.roster) returns as one self-contained HTML page. |
 
 ### Classes
 
@@ -215,6 +216,23 @@ may not hold that block (it takes phrasing content and a heading only), so the t
 are placed directly: the figure down the first column, the heading and the rule down
 the second. Without this the rule falls below the head’s hairline, at the page’s left
 edge, on every register that folds.
+
+### crowsnest.report.question_marks(questions, , made_at=None, now=None, store=None, plain=False, row_context=None)
+
+What the person’s record says of each question, in the order given.
+
+One mapping per question: `item` and `rev` (what a mark on it names, empty for a
+row with no identity), `shown` (how the record presents it), `unread`, and
+`noted`: the person’s correction of it, `"question"` (it was not one), `"pair"`
+(the answer shown is not its answer) or `""`. It is the rule the questions
+register’s count is rendered by, for another view of the same questions (the
+relations page’s inbox), so that a page and the one beside it are counted alike.
+`made_at` is the moment the page is made, read as [`render_report()`](#crowsnest.report.render_report) reads it
+(`now`, in Unix seconds, when there is no such text); `store` and `plain` mean
+what they mean there.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### crowsnest.report.render_report(roster, , made_at, title='crowsnest', fragment=False, interactive=False, tz=None, stale_after=None, store=None, plain=False, row_context=None, links=True, attention_settings=None, open_helper=False, console=None, ref_state=None, action_line=None, owed=None, blocked=None, themes=None, questions=None)
 

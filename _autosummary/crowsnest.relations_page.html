@@ -124,9 +124,11 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.relations_page.ANSWERS_SHOWN"><code class="docutils literal notranslate"><span class="pre">ANSWERS_SHOWN</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.relations_page.DFLT_STALE_MINUTES"><code class="docutils literal notranslate"><span class="pre">DFLT_STALE_MINUTES</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.relations_page.ENTRIES"><code class="docutils literal notranslate"><span class="pre">ENTRIES</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.relations_page.LIBRARY"><code class="docutils literal notranslate"><span class="pre">LIBRARY</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.relations_page.inbox_answers"><code class="docutils literal notranslate"><span class="pre">inbox_answers()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.relations_page.render_relations_page"><code class="docutils literal notranslate"><span class="pre">render_relations_page()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
@@ -172,9 +174,10 @@ data-aria-dark="Switch to auto color mode">
 <p><a class="reference internal" href="crowsnest.relations.html#module-crowsnest.relations" title="crowsnest.relations"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.relations</span></code></a> says what relates to what, as data. This module is the half a
 person looks at: it puts that document into a page that opens on the few things worth
 seeing and lets everything else be reached from there.</p>
-<p><strong>Three lenses, one document.</strong> The <em>map</em> draws the nodes and links; the <em>docket</em> lists
-the sessions that wait on their person, most pressing first; the <em>board</em> gives one card
-per place (a repository or a folder). They are three readings of the same
+<p><strong>Three lenses, one document.</strong> The <em>inbox</em> lists what waits on the person: the sessions
+that ask something of them, most pressing first, and the answers to their own questions
+they have not read (<a class="reference internal" href="#crowsnest.relations_page.inbox_answers" title="crowsnest.relations_page.inbox_answers"><code class="xref py py-func docutils literal notranslate"><span class="pre">inbox_answers()</span></code></a>). The <em>map</em> draws the nodes and links; the
+<em>board</em> gives one card per place (a repository or a folder). They are three readings of the same
 nodes-and-links document, so they never disagree, and a view that cannot be read as a
 picture (a small screen, a screen reader) has the same content as a list.</p>
 <p><strong>What the map opens on.</strong> An overview: every live session as a small mark, boxed by
@@ -214,8 +217,8 @@ the owner’s other pages: both are the embedding’s to choose, so they are arg
 never read from a global.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.relations</span><span class="w"> </span><span class="kn">import</span> <span class="n">relations</span>
 </span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">doc</span> <span class="o">=</span> <span class="n">relations</span><span class="p">([{</span><span class="s1">'session_id'</span><span class="p">:</span> <span class="s1">'a1'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'parser'</span><span class="p">,</span> <span class="s1">'cwd'</span><span class="p">:</span> <span class="s1">'/w/x'</span><span class="p">,</span> <span class="s1">'project'</span><span class="p">:</span> <span class="s1">'x'</span><span class="p">}])</span>
-</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">page</span> <span class="o">=</span> <span class="n">render_relations_page</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">nav</span><span class="o">=</span><span class="p">[(</span><span class="s1">'Everything'</span><span class="p">,</span> <span class="s1">'/all/'</span><span class="p">)],</span> <span class="n">entry</span><span class="o">=</span><span class="s1">'docket'</span><span class="p">)</span>
-</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">page</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'&lt;!doctype html&gt;'</span><span class="p">),</span> <span class="s1">'"entry": "docket"'</span> <span class="ow">in</span> <span class="n">page</span><span class="p">,</span> <span class="s1">'href="/all/"'</span> <span class="ow">in</span> <span class="n">page</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">page</span> <span class="o">=</span> <span class="n">render_relations_page</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">nav</span><span class="o">=</span><span class="p">[(</span><span class="s1">'Everything'</span><span class="p">,</span> <span class="s1">'/all/'</span><span class="p">)],</span> <span class="n">entry</span><span class="o">=</span><span class="s1">'inbox'</span><span class="p">)</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">page</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'&lt;!doctype html&gt;'</span><span class="p">),</span> <span class="s1">'"entry": "inbox"'</span> <span class="ow">in</span> <span class="n">page</span><span class="p">,</span> <span class="s1">'href="/all/"'</span> <span class="ow">in</span> <span class="n">page</span>
 </span><span data-line="5"><span class="go">(True, True, True)</span>
 </span><span data-line="6"><span class="gp">&gt;&gt;&gt; </span><span class="s1">'&lt;script src'</span> <span class="ow">in</span> <span class="n">page</span> <span class="ow">or</span> <span class="s1">'https://'</span> <span class="ow">in</span> <span class="n">page</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'&lt;script'</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
 </span><span data-line="7"><span class="go">False</span>
@@ -228,10 +231,13 @@ never read from a global.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.relations_page.ENTRIES" title="crowsnest.relations_page.ENTRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ENTRIES</span></code></a></p></td>
 <td><p>The lens a page may open on.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.relations_page.LIBRARY" title="crowsnest.relations_page.LIBRARY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LIBRARY</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.relations_page.ANSWERS_SHOWN" title="crowsnest.relations_page.ANSWERS_SHOWN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ANSWERS_SHOWN</span></code></a></p></td>
+<td><p>How many unread answers the page carries, the newest first.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.relations_page.LIBRARY" title="crowsnest.relations_page.LIBRARY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LIBRARY</span></code></a></p></td>
 <td><p>The drawing library inlined into the page, and where its licence is kept.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.relations_page.DFLT_STALE_MINUTES" title="crowsnest.relations_page.DFLT_STALE_MINUTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_STALE_MINUTES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.relations_page.DFLT_STALE_MINUTES" title="crowsnest.relations_page.DFLT_STALE_MINUTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_STALE_MINUTES</span></code></a></p></td>
 <td><p>After how many minutes the page says its document is stale.</p></td>
 </tr>
 </tbody>
@@ -241,12 +247,22 @@ never read from a global.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.relations_page.render_relations_page" title="crowsnest.relations_page.render_relations_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render_relations_page</span></code></a>(doc, *[, title, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.relations_page.inbox_answers" title="crowsnest.relations_page.inbox_answers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inbox_answers</span></code></a>(questions, *[, shown, ...])</p></td>
+<td><p>The owner's unread answers, as the page's inbox lists them.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.relations_page.render_relations_page" title="crowsnest.relations_page.render_relations_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render_relations_page</span></code></a>(doc, *[, title, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">doc</span></code> (<a class="reference internal" href="crowsnest.relations.html#crowsnest.relations.relations" title="crowsnest.relations.relations"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.relations.relations()</span></code></a>'s document) as one self-contained HTML page.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.relations_page.ANSWERS_SHOWN">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.relations_page.</span></span><span class="sig-name descname"><span class="pre">ANSWERS_SHOWN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">50</span></span><a class="headerlink" href="#crowsnest.relations_page.ANSWERS_SHOWN" title="Link to this definition">#</a></dt>
+<dd><p>How many unread answers the page carries, the newest first. The count it shows is of
+all of them; the older ones are in the full record the inbox links to.</p>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.relations_page.DFLT_STALE_MINUTES">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.relations_page.</span></span><span class="sig-name descname"><span class="pre">DFLT_STALE_MINUTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">10</span></span><a class="headerlink" href="#crowsnest.relations_page.DFLT_STALE_MINUTES" title="Link to this definition">#</a></dt>
@@ -256,8 +272,9 @@ schedule; one that has not been replaced in this long is not showing the present
 
 <dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.relations_page.ENTRIES">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.relations_page.</span></span><span class="sig-name descname"><span class="pre">ENTRIES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('map',</span> <span class="pre">'hybrid',</span> <span class="pre">'docket',</span> <span class="pre">'board')</span></span><a class="headerlink" href="#crowsnest.relations_page.ENTRIES" title="Link to this definition">#</a></dt>
-<dd><p>The lens a page may open on. <code class="docutils literal notranslate"><span class="pre">hybrid</span></code> is the map with the first few asks above it.</p>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.relations_page.</span></span><span class="sig-name descname"><span class="pre">ENTRIES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('inbox',</span> <span class="pre">'map',</span> <span class="pre">'hybrid',</span> <span class="pre">'docket',</span> <span class="pre">'board')</span></span><a class="headerlink" href="#crowsnest.relations_page.ENTRIES" title="Link to this definition">#</a></dt>
+<dd><p>The lens a page may open on. <code class="docutils literal notranslate"><span class="pre">inbox</span></code> is what waits on the owner; <code class="docutils literal notranslate"><span class="pre">hybrid</span></code> is the
+map with the first few asks above it; <code class="docutils literal notranslate"><span class="pre">docket</span></code> is the inbox’s former name.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -267,8 +284,40 @@ schedule; one that has not been replaced in this long is not showing the present
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.relations_page.inbox_answers">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.relations_page.</span></span><span class="sig-name descname"><span class="pre">inbox_answers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">questions</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">shown</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">50</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">answer_limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3000</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">question_limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">400</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/relations_page.html#inbox_answers"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.relations_page.inbox_answers" title="Link to this definition">#</a></dt>
+<dd><p>The owner’s unread answers, as the page’s inbox lists them.</p>
+<p><code class="docutils literal notranslate"><span class="pre">questions</span></code> are question rows that say what the owner’s record holds of each
+(<code class="docutils literal notranslate"><span class="pre">unread</span></code>, <code class="docutils literal notranslate"><span class="pre">item</span></code>, <code class="docutils literal notranslate"><span class="pre">rev</span></code>: <a class="reference internal" href="crowsnest.report.html#crowsnest.report.question_marks" title="crowsnest.report.question_marks"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.report.question_marks()</span></code></a>). The result
+is <code class="docutils literal notranslate"><span class="pre">{&quot;rows&quot;,</span> <span class="pre">&quot;unread&quot;,</span> <span class="pre">&quot;asked&quot;}</span></code>: the <code class="docutils literal notranslate"><span class="pre">shown</span></code> newest unread ones, each with its
+question, its answer (the gist when there is one, and the words with their line
+breaks, up to <code class="docutils literal notranslate"><span class="pre">answer_limit</span></code>), its session and when; how many are unread in all; and how many
+questions there are. Every string goes through the page’s sanitiser, as every string
+of the relations document does.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">found</span> <span class="o">=</span> <span class="n">inbox_answers</span><span class="p">([</span>
+</span><span data-line="2"><span class="gp">... </span>    <span class="p">{</span><span class="s2">"question"</span><span class="p">:</span> <span class="s2">"Why so slow?"</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">:</span> <span class="s2">"A low priority."</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"answered"</span><span class="p">,</span>
+</span><span data-line="3"><span class="gp">... </span>     <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"cn"</span><span class="p">,</span> <span class="s2">"answered_at"</span><span class="p">:</span> <span class="s2">"2026-11-28T13:31:00Z"</span><span class="p">,</span> <span class="s2">"unread"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="4"><span class="gp">... </span>     <span class="s2">"item"</span><span class="p">:</span> <span class="s2">"q:1"</span><span class="p">,</span> <span class="s2">"rev"</span><span class="p">:</span> <span class="s2">"r1"</span><span class="p">},</span>
+</span><span data-line="5"><span class="gp">... </span>    <span class="p">{</span><span class="s2">"question"</span><span class="p">:</span> <span class="s2">"Read already?"</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">:</span> <span class="s2">"Yes."</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"answered"</span><span class="p">}])</span>
+</span><span data-line="6"><span class="gp">&gt;&gt;&gt; </span><span class="n">found</span><span class="p">[</span><span class="s2">"unread"</span><span class="p">],</span> <span class="n">found</span><span class="p">[</span><span class="s2">"asked"</span><span class="p">],</span> <span class="n">found</span><span class="p">[</span><span class="s2">"rows"</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">"q"</span><span class="p">],</span> <span class="n">found</span><span class="p">[</span><span class="s2">"rows"</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">"who"</span><span class="p">]</span>
+</span><span data-line="7"><span class="go">(1, 2, 'Why so slow?', 'cn')</span>
+</span><span data-line="8"><span class="gp">&gt;&gt;&gt; </span><span class="n">many</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"question"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"q</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"answered_at"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"2026-11-</span><span class="si">{</span><span class="n">i</span><span class="si">:</span><span class="s2">02</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"unread"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+</span><span data-line="9"><span class="gp">... </span>        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">8</span><span class="p">)]</span>
+</span><span data-line="10"><span class="gp">&gt;&gt;&gt; </span><span class="n">few</span> <span class="o">=</span> <span class="n">inbox_answers</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">shown</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+</span><span data-line="11"><span class="gp">&gt;&gt;&gt; </span><span class="n">few</span><span class="p">[</span><span class="s2">"unread"</span><span class="p">],</span> <span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"q"</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">few</span><span class="p">[</span><span class="s2">"rows"</span><span class="p">]]</span>
+</span><span data-line="12"><span class="go">(7, ['q7', 'q6'])</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.relations_page.render_relations_page">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.relations_page.</span></span><span class="sig-name descname"><span class="pre">render_relations_page</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'crowsnest'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'map'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nav</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">current</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stale_minutes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">every</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/relations_page.html#render_relations_page"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.relations_page.render_relations_page" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.relations_page.</span></span><span class="sig-name descname"><span class="pre">render_relations_page</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'crowsnest'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'map'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nav</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">current</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stale_minutes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">every</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">answers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">questions_href</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/relations_page.html#render_relations_page"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.relations_page.render_relations_page" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">doc</span></code> (<a class="reference internal" href="crowsnest.relations.html#crowsnest.relations.relations" title="crowsnest.relations.relations"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.relations.relations()</span></code></a>’s document) as one self-contained
 HTML page.</p>
 <p><code class="docutils literal notranslate"><span class="pre">entry</span></code> is the lens it opens on (<a class="reference internal" href="#crowsnest.relations_page.ENTRIES" title="crowsnest.relations_page.ENTRIES"><code class="xref py py-data docutils literal notranslate"><span class="pre">ENTRIES</span></code></a>); a lens named in the page’s
@@ -278,6 +327,10 @@ window (the page is usually framed); <code class="docutils literal notranslate">
 them. <code class="docutils literal notranslate"><span class="pre">stale_minutes</span></code> is when the page’s “as of” turns into a warning, and
 <code class="docutils literal notranslate"><span class="pre">every</span></code> is how many seconds usually pass between two snapshots, when that is
 known: the page says it when asked for a newer snapshot and there is none.</p>
+<p><code class="docutils literal notranslate"><span class="pre">answers</span></code> (<a class="reference internal" href="#crowsnest.relations_page.inbox_answers" title="crowsnest.relations_page.inbox_answers"><code class="xref py py-func docutils literal notranslate"><span class="pre">inbox_answers()</span></code></a>, whose strings are sanitised: pass nothing else)
+are the owner’s unread answers, listed in the inbox under what the sessions ask; <code class="docutils literal notranslate"><span class="pre">None</span></code> leaves that lane out, which is not the
+same as an empty one (“nothing unread”). <code class="docutils literal notranslate"><span class="pre">questions_href</span></code> is the address of the
+full record of the owner’s questions, linked under them.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -327,7 +380,7 @@ known: the page says it when asked for a newer snapshot and there is none.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=3a8547cf"></script>
+      <script src="../_static/documentation_options.js?v=f10cd702"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

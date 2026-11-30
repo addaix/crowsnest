@@ -9,6 +9,7 @@ crowsnest.relations\_page
    .. autosummary::
    
       ENTRIES
+      ANSWERS_SHOWN
       LIBRARY
       DFLT_STALE_MINUTES
    
@@ -16,5 +17,6 @@ crowsnest.relations\_page
 
    .. autosummary::
    
+      inbox_answers
       render_relations_page
    

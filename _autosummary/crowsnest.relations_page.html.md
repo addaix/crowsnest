@@ -6,9 +6,10 @@ The relations graph as a page: one self-contained file, three lenses over one do
 person looks at: it puts that document into a page that opens on the few things worth
 seeing and lets everything else be reached from there.
 
-**Three lenses, one document.** The *map* draws the nodes and links; the *docket* lists
-the sessions that wait on their person, most pressing first; the *board* gives one card
-per place (a repository or a folder). They are three readings of the same
+**Three lenses, one document.** The *inbox* lists what waits on the person: the sessions
+that ask something of them, most pressing first, and the answers to their own questions
+they have not read ([`inbox_answers()`](#crowsnest.relations_page.inbox_answers)). The *map* draws the nodes and links; the
+*board* gives one card per place (a repository or a folder). They are three readings of the same
 nodes-and-links document, so they never disagree, and a view that cannot be read as a
 picture (a small screen, a screen reader) has the same content as a list.
 
@@ -55,8 +56,8 @@ never read from a global.
 ```pycon
 >>> from crowsnest.relations import relations
 >>> doc = relations([{'session_id': 'a1', 'label': 'parser', 'cwd': '/w/x', 'project': 'x'}])
->>> page = render_relations_page(doc, nav=[('Everything', '/all/')], entry='docket')
->>> page.startswith('<!doctype html>'), '"entry": "docket"' in page, 'href="/all/"' in page
+>>> page = render_relations_page(doc, nav=[('Everything', '/all/')], entry='inbox')
+>>> page.startswith('<!doctype html>'), '"entry": "inbox"' in page, 'href="/all/"' in page
 (True, True, True)
 >>> '<script src' in page or 'https://' in page.split('<script', 1)[0]
 False
@@ -66,28 +67,66 @@ False
 
 | [`ENTRIES`](#crowsnest.relations_page.ENTRIES)            | The lens a page may open on.                                              |
 |---------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`ANSWERS_SHOWN`](#crowsnest.relations_page.ANSWERS_SHOWN)      | How many unread answers the page carries, the newest first.               |
 | [`LIBRARY`](#crowsnest.relations_page.LIBRARY)            | The drawing library inlined into the page, and where its licence is kept. |
 | [`DFLT_STALE_MINUTES`](#crowsnest.relations_page.DFLT_STALE_MINUTES) | After how many minutes the page says its document is stale.               |
 
 ### Functions
 
-| [`render_relations_page`](#crowsnest.relations_page.render_relations_page)(doc, \*[, title, ...])   | `doc` ([`crowsnest.relations.relations()`](crowsnest.relations.html.md#crowsnest.relations.relations)'s document) as one self-contained HTML page.   |
-|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`inbox_answers`](#crowsnest.relations_page.inbox_answers)(questions, \*[, shown, ...])   | The owner's unread answers, as the page's inbox lists them.                                                                                                        |
+|-----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`render_relations_page`](#crowsnest.relations_page.render_relations_page)(doc, \*[, title, ...]) | `doc` ([`crowsnest.relations.relations()`](crowsnest.relations.html.md#crowsnest.relations.relations)'s document) as one self-contained HTML page. |
+
+### crowsnest.relations_page.ANSWERS_SHOWN *= 50*
+
+How many unread answers the page carries, the newest first. The count it shows is of
+all of them; the older ones are in the full record the inbox links to.
 
 ### crowsnest.relations_page.DFLT_STALE_MINUTES *= 10*
 
 After how many minutes the page says its document is stale. The page is rendered on a
 schedule; one that has not been replaced in this long is not showing the present.
 
-### crowsnest.relations_page.ENTRIES *= ('map', 'hybrid', 'docket', 'board')*
+### crowsnest.relations_page.ENTRIES *= ('inbox', 'map', 'hybrid', 'docket', 'board')*
 
-The lens a page may open on. `hybrid` is the map with the first few asks above it.
+The lens a page may open on. `inbox` is what waits on the owner; `hybrid` is the
+map with the first few asks above it; `docket` is the inbox’s former name.
 
 ### crowsnest.relations_page.LIBRARY *= 'cytoscape.min.js'*
 
 The drawing library inlined into the page, and where its licence is kept.
 
-### crowsnest.relations_page.render_relations_page(doc, , title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None)
+### crowsnest.relations_page.inbox_answers(questions, , shown=50, answer_limit=3000, question_limit=400)
+
+The owner’s unread answers, as the page’s inbox lists them.
+
+`questions` are question rows that say what the owner’s record holds of each
+(`unread`, `item`, `rev`: [`crowsnest.report.question_marks()`](crowsnest.report.html.md#crowsnest.report.question_marks)). The result
+is `{"rows", "unread", "asked"}`: the `shown` newest unread ones, each with its
+question, its answer (the gist when there is one, and the words with their line
+breaks, up to `answer_limit`), its session and when; how many are unread in all; and how many
+questions there are. Every string goes through the page’s sanitiser, as every string
+of the relations document does.
+
+```pycon
+>>> found = inbox_answers([
+...     {"question": "Why so slow?", "answer": "A low priority.", "state": "answered",
+...      "label": "cn", "answered_at": "2026-11-28T13:31:00Z", "unread": True,
+...      "item": "q:1", "rev": "r1"},
+...     {"question": "Read already?", "answer": "Yes.", "state": "answered"}])
+>>> found["unread"], found["asked"], found["rows"][0]["q"], found["rows"][0]["who"]
+(1, 2, 'Why so slow?', 'cn')
+>>> many = [{"question": f"q{i}", "answered_at": f"2026-11-{i:02}", "unread": True}
+...         for i in range(1, 8)]
+>>> few = inbox_answers(many, shown=2)
+>>> few["unread"], [row["q"] for row in few["rows"]]
+(7, ['q7', 'q6'])
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.relations_page.render_relations_page(doc, , title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='')
 
 `doc` ([`crowsnest.relations.relations()`](crowsnest.relations.html.md#crowsnest.relations.relations)’s document) as one self-contained
 HTML page.
@@ -99,6 +138,11 @@ window (the page is usually framed); `current` is the label of this page among
 them. `stale_minutes` is when the page’s “as of” turns into a warning, and
 `every` is how many seconds usually pass between two snapshots, when that is
 known: the page says it when asked for a newer snapshot and there is none.
+
+`answers` ([`inbox_answers()`](#crowsnest.relations_page.inbox_answers), whose strings are sanitised: pass nothing else)
+are the owner’s unread answers, listed in the inbox under what the sessions ask; `None` leaves that lane out, which is not the
+same as an empty one (“nothing unread”). `questions_href` is the address of the
+full record of the owner’s questions, linked under them.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
