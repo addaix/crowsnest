@@ -10,11 +10,13 @@ crowsnest.intents
    
       KINDS
       STATUSES
+      HELD_FIELDS
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      held
       keyed_id
       put
       status

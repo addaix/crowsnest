@@ -32,16 +32,22 @@ control, format and private-use character (Unicode Cc, Cf, Co) before clipping.
 
 ### Module Attributes
 
-| [`KINDS`](#crowsnest.intents.KINDS)    | the ones handed to a session, then the two the courier answers itself.   |
-|-----------------------------------------------------------|--------------------------------------------------------------------------|
-| [`STATUSES`](#crowsnest.intents.STATUSES) | Every status an intent can have, in the order it goes through them.      |
+| [`KINDS`](#crowsnest.intents.KINDS)       | the ones handed to a session, then the two the courier answers itself.                                          |
+|--------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| [`STATUSES`](#crowsnest.intents.STATUSES)    | Every status an intent can have, in the order it goes through them.                                             |
+| [`HELD_FIELDS`](#crowsnest.intents.HELD_FIELDS) | The fixed shape of one held intent, as [`held()`](#crowsnest.intents.held) lists it (#137). |
 
 ### Functions
 
-| [`keyed_id`](#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry.   |
-|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| [`put`](#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.   |
-| [`status`](#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.            |
+| [`held`](#crowsnest.intents.held)(\*, store)                                  | The intents waiting for the owner's tap on the page, oldest first (#137).        |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`keyed_id`](#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry. |
+| [`put`](#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record. |
+| [`status`](#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.          |
+
+### crowsnest.intents.HELD_FIELDS *= ('id', 'kind', 'session', 'home', 'text', 'source', 'asked_at', 'expires_at')*
+
+The fixed shape of one held intent, as [`held()`](#crowsnest.intents.held) lists it (#137).
 
 ### crowsnest.intents.KINDS *= ('ask', 'tell', 'start', 'recap', 'refresh')*
 
@@ -53,6 +59,20 @@ the ones handed to a session, then the two the courier answers itself.
 ### crowsnest.intents.STATUSES *= ('queued', 'handed', 'done', 'failed')*
 
 Every status an intent can have, in the order it goes through them.
+
+### crowsnest.intents.held(, store)
+
+The intents waiting for the owner’s tap on the page, oldest first (#137).
+
+Each is `{id, kind, session, home, text, source, asked_at, expires_at}`
+([`HELD_FIELDS`](#crowsnest.intents.HELD_FIELDS)), the text exactly as it will be delivered, stripped of control
+characters only. What the owner then does (Approve or Decline on the page) shows in
+[`status()`](#crowsnest.intents.status): `handed` with `waiting for your yes`, then `handed` with
+`delivered to ...` or `failed` with `declined` / `not approved in time`. An
+intent past its `expires_at` is listed until the courier next ticks and settles it.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### crowsnest.intents.keyed_id(key)
 

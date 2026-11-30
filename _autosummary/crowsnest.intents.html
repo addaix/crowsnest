@@ -124,8 +124,10 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.intents.HELD_FIELDS"><code class="docutils literal notranslate"><span class="pre">HELD_FIELDS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.KINDS"><code class="docutils literal notranslate"><span class="pre">KINDS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.STATUSES"><code class="docutils literal notranslate"><span class="pre">STATUSES</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.intents.held"><code class="docutils literal notranslate"><span class="pre">held()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.keyed_id"><code class="docutils literal notranslate"><span class="pre">keyed_id()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.put"><code class="docutils literal notranslate"><span class="pre">put()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.status"><code class="docutils literal notranslate"><span class="pre">status()</span></code></a></li>
@@ -203,6 +205,9 @@ control, format and private-use character (Unicode Cc, Cf, Co) before clipping.<
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.STATUSES" title="crowsnest.intents.STATUSES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STATUSES</span></code></a></p></td>
 <td><p>Every status an intent can have, in the order it goes through them.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.HELD_FIELDS" title="crowsnest.intents.HELD_FIELDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HELD_FIELDS</span></code></a></p></td>
+<td><p>The fixed shape of one held intent, as <a class="reference internal" href="#crowsnest.intents.held" title="crowsnest.intents.held"><code class="xref py py-func docutils literal notranslate"><span class="pre">held()</span></code></a> lists it (#137).</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -210,18 +215,27 @@ control, format and private-use character (Unicode Cc, Cf, Co) before clipping.<
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.keyed_id" title="crowsnest.intents.keyed_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keyed_id</span></code></a>(key)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.held" title="crowsnest.intents.held"><code class="xref py py-obj docutils literal notranslate"><span class="pre">held</span></code></a>(*, store)</p></td>
+<td><p>The intents waiting for the owner's tap on the page, oldest first (#137).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.keyed_id" title="crowsnest.intents.keyed_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keyed_id</span></code></a>(key)</p></td>
 <td><p>The id of the intent queued with idempotency key <code class="docutils literal notranslate"><span class="pre">key</span></code>: the same on every retry.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.put" title="crowsnest.intents.put"><code class="xref py py-obj docutils literal notranslate"><span class="pre">put</span></code></a>(kind, session[, text, idempotency_key, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.put" title="crowsnest.intents.put"><code class="xref py py-obj docutils literal notranslate"><span class="pre">put</span></code></a>(kind, session[, text, idempotency_key, ...])</p></td>
 <td><p>Queue one intent in the console store at <code class="docutils literal notranslate"><span class="pre">store</span></code>, as the page would; its record.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.status" title="crowsnest.intents.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a>(intent, *, store)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.status" title="crowsnest.intents.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a>(intent, *, store)</p></td>
 <td><p>What became of one intent: <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;status&quot;,</span> <span class="pre">&quot;answer&quot;}</span></code>, a fixed shape.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.intents.HELD_FIELDS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">HELD_FIELDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('id',</span> <span class="pre">'kind',</span> <span class="pre">'session',</span> <span class="pre">'home',</span> <span class="pre">'text',</span> <span class="pre">'source',</span> <span class="pre">'asked_at',</span> <span class="pre">'expires_at')</span></span><a class="headerlink" href="#crowsnest.intents.HELD_FIELDS" title="Link to this definition">#</a></dt>
+<dd><p>The fixed shape of one held intent, as <a class="reference internal" href="#crowsnest.intents.held" title="crowsnest.intents.held"><code class="xref py py-func docutils literal notranslate"><span class="pre">held()</span></code></a> lists it (#137).</p>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.intents.KINDS">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">KINDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('ask',</span> <span class="pre">'tell',</span> <span class="pre">'start',</span> <span class="pre">'recap',</span> <span class="pre">'refresh')</span></span><a class="headerlink" href="#crowsnest.intents.KINDS" title="Link to this definition">#</a></dt>
@@ -237,6 +251,23 @@ control, format and private-use character (Unicode Cc, Cf, Co) before clipping.<
 <dt class="sig sig-object py" id="crowsnest.intents.STATUSES">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">STATUSES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('queued',</span> <span class="pre">'handed',</span> <span class="pre">'done',</span> <span class="pre">'failed')</span></span><a class="headerlink" href="#crowsnest.intents.STATUSES" title="Link to this definition">#</a></dt>
 <dd><p>Every status an intent can have, in the order it goes through them.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.intents.held">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">held</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/intents.html#held"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.intents.held" title="Link to this definition">#</a></dt>
+<dd><p>The intents waiting for the owner’s tap on the page, oldest first (#137).</p>
+<p>Each is <code class="docutils literal notranslate"><span class="pre">{id,</span> <span class="pre">kind,</span> <span class="pre">session,</span> <span class="pre">home,</span> <span class="pre">text,</span> <span class="pre">source,</span> <span class="pre">asked_at,</span> <span class="pre">expires_at}</span></code>
+(<a class="reference internal" href="#crowsnest.intents.HELD_FIELDS" title="crowsnest.intents.HELD_FIELDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HELD_FIELDS</span></code></a>), the text exactly as it will be delivered, stripped of control
+characters only. What the owner then does (Approve or Decline on the page) shows in
+<a class="reference internal" href="#crowsnest.intents.status" title="crowsnest.intents.status"><code class="xref py py-func docutils literal notranslate"><span class="pre">status()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">handed</span></code> with <code class="docutils literal notranslate"><span class="pre">waiting</span> <span class="pre">for</span> <span class="pre">your</span> <span class="pre">yes</span></code>, then <code class="docutils literal notranslate"><span class="pre">handed</span></code> with
+<code class="docutils literal notranslate"><span class="pre">delivered</span> <span class="pre">to</span> <span class="pre">...</span></code> or <code class="docutils literal notranslate"><span class="pre">failed</span></code> with <code class="docutils literal notranslate"><span class="pre">declined</span></code> / <code class="docutils literal notranslate"><span class="pre">not</span> <span class="pre">approved</span> <span class="pre">in</span> <span class="pre">time</span></code>. An
+intent past its <code class="docutils literal notranslate"><span class="pre">expires_at</span></code> is listed until the courier next ticks and settles it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -330,7 +361,7 @@ one, else <code class="xref py py-data docutils literal notranslate"><span class
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=2eeefeaa"></script>
+      <script src="../_static/documentation_options.js?v=8a967ab3"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
