@@ -547,7 +547,7 @@ def original_record(
         if assistant:
             return {"model": assistant, "effort": "", "source": "assistant"}
         return none
-    first = next((t for t, _ in requests if t is not None), None)
+    first = next((r[0] for r in requests if r[0] is not None), None)
     from crowsnest.lineage import unrecorded_since
 
     marks = [
