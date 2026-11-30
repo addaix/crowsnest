@@ -888,6 +888,54 @@ def sigterm_closer(
     return f"signalled, but it had not exited after {wait:.0f}s"
 
 
+#: The ntfy relay a bare topic (what a Keychain entry holds) is sent to.
+NTFY_RELAY = "https://ntfy.sh"
+
+
+def notify_url(value: str, *, secret=None) -> str:
+    """The URL a ``notify`` setting names: itself, or, for ``keychain:SERVICE``, the ntfy
+    topic held in the macOS Keychain under SERVICE (so no topic sits in a config file),
+    as ``https://ntfy.sh/<topic>``; ``""`` when the entry is missing or this is not a Mac.
+
+    ``secret`` is the reader, ``(service) -> str`` (``security find-generic-password``).
+
+    >>> notify_url('https://ntfy.example.com/t'), notify_url('')
+    ('https://ntfy.example.com/t', '')
+    >>> notify_url('keychain:svc', secret=lambda s: 'abc123' if s == 'svc' else '')
+    'https://ntfy.sh/abc123'
+    >>> notify_url('keychain:none', secret=lambda s: '')
+    ''
+    """
+    value = (value or "").strip()
+    if not value.startswith("keychain:"):
+        return value
+    read = _keychain_secret if secret is None else secret
+    topic = read(value.removeprefix("keychain:").strip()).strip()
+    if not topic:
+        return ""
+    return topic if "://" in topic else f"{NTFY_RELAY}/{topic}"
+
+
+def _keychain_secret(service: str) -> str:
+    """A generic password from the macOS Keychain, or ``""`` (absent, or not a Mac)."""
+    import shutil
+    import subprocess
+
+    if not service or not shutil.which("security"):
+        return ""
+    try:
+        done = subprocess.run(
+            ["security", "find-generic-password", "-s", service, "-w"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
 def notify(
     url: str, title: str, body: str, *, timeout: float = 10.0, click: str = ""
 ) -> bool:
