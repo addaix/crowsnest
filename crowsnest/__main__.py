@@ -1936,6 +1936,25 @@ def revive(
     return f"{r['name']}: {r['action']} pid {r['pid']} {link}{same}{extra}"
 
 
+def rewatch(
+    name: str,
+    *,
+    min_minutes: float = 30.0,
+    text: str = tools.DFLT_REWATCH_TEXT,
+    home: str | None = None,
+) -> str:
+    """Wake the lookout NAME when no `crowsnest watch` runs under it (#177).
+
+    For a watchdog, beside `revive`. Without a watcher an `ask`, `tell` or `start` intent
+    waits unread. A live, idle lookout with none is sent `--text` through its inbox, at most
+    once per `--min-minutes`; a busy one is left alone and asked again next tick. Prints one
+    line: the action and why.
+    """
+    r = tools.rewatch(name, min_minutes=min_minutes, text=text, home=home)
+    extra = f": {r['reason']}" if r.get("reason") else ""
+    return f"{r['name']}: {r['action']}{extra}"
+
+
 def guard_tick(*, home: str | None = None) -> str:
     """What the guard timer runs: OOM tiers, then the reaper in `[guard] reap`'s mode."""
     out = tools.guard_tick(home=home)
@@ -2014,6 +2033,7 @@ _commands = [
     hook,
     spawn,
     revive,
+    rewatch,
     reap,
     close,
     open,
