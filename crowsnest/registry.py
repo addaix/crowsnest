@@ -26,7 +26,7 @@ import os
 import re
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -250,15 +250,31 @@ def _socket_of(rec: dict) -> str:
     return str(rec.get("messagingSocketPath") or "")
 
 
-def pid_domain() -> str:
-    """This host's pid domain in Claude Code's form: ``linux:<boot id>:pid:[<ns>]`` on
-    Linux, else the platform name (``darwin``)."""
+#: Where Claude Code reads the host id of its ``pidDomain`` on Linux, in order. It is the
+#: machine id, not the boot id: a record written before a reboot must still read as local
+#: when its pid is reused, and every record on a host carries the same id across boots.
+MACHINE_ID_FILES = (
+    "/etc/machine-id",
+    "/var/lib/dbus/machine-id",
+    "/proc/sys/kernel/random/boot_id",
+)
+
+
+def pid_domain(*, id_files: Sequence[str] = MACHINE_ID_FILES) -> str:
+    """This host's pid domain in Claude Code's form: ``linux:<machine id>:pid:[<ns>]`` on
+    Linux, else the platform name (``darwin``). ``id_files`` are tried in order."""
     try:
-        boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
         namespace = os.readlink("/proc/self/ns/pid")
     except OSError:
         return sys.platform
-    return f"{sys.platform}:{boot.replace('-', '')}:{namespace}"
+    for f in id_files:
+        try:
+            ident = Path(f).read_text().strip()
+        except OSError:
+            continue
+        if ident:
+            return f"{sys.platform}:{ident.replace('-', '')}:{namespace}"
+    return sys.platform
 
 
 def is_local(domain: str, *, here: str | None = None) -> bool:
