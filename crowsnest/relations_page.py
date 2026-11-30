@@ -64,6 +64,7 @@ from __future__ import annotations
 
 import html as _html
 import json
+import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
@@ -249,6 +250,8 @@ def inbox_answers(
         text = str(row.get("answered_at") or row.get("asked_at") or "").strip()
         if text.endswith(("Z", "z")):
             text = text[:-1] + "+00:00"
+        # Python 3.10 reads a fraction of seconds only as 3 or 6 digits: pad it.
+        text = re.sub(r"\.(\d{1,6})\d*", lambda m: "." + m.group(1).ljust(6, "0"), text)
         try:
             found = datetime.fromisoformat(text)
         except ValueError:
