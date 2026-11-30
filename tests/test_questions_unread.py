@@ -154,7 +154,7 @@ def test_publish_sends_the_register_to_its_own_destination(tmp_path, monkeypatch
     )
     result = tools.publish(config=cfg, home=home, page_path=tmp_path / "k.html", tz="UTC")
     sent = (out / "questions.html").read_text()
-    assert result["questions"]["bytes"] == len(sent.encode())
+    assert result["questions"]["bytes"] == (out / "questions.html").stat().st_size
     assert "Your questions" in sent
     # without the table, nothing is sent
     cfg.write_text(f"[publish]\nto = '{out / 'i2.html'}'\nquestions = true\n")
