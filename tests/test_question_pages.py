@@ -146,8 +146,9 @@ def test_the_pages_folder_is_replaced_whole_and_only_html_is_touched(tmp_path):
     # the report beside the pages, and anything else, is never touched
     assert (dest / "index.html").read_text() == "the report"
     assert (dest / "keep.txt").read_text() == "not mine"
-    for made in (root / "session-s1.html", dest / "session-s1.html"):
-        assert oct(made.stat().st_mode & 0o777) == "0o600"
+    if sys.platform != "win32":  # Windows has no owner-only mode bits to read back
+        for made in (root / "session-s1.html", dest / "session-s1.html"):
+            assert oct(made.stat().st_mode & 0o777) == "0o600"
 
 
 def test_a_hostile_session_id_is_not_a_file_name(tmp_path):
