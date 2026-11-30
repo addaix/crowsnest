@@ -615,10 +615,16 @@ def questions_settings(*, path: str | Path | None = None) -> QuestionsSettings:
             f"pages are sent: a place only you can read) and pages_href (the address "
             f"they are served at); a page of a whole session goes nowhere by default"
         )
-    if texts["pages_href"] and not is_page_address(texts["pages_href"]):
+    href = texts["pages_href"]
+    if href and not (href.startswith("https://") or (href.startswith("/") and not href.startswith("//"))):
         raise ValueError(
             f"{file}: [{QUESTIONS_KEY}] pages_href must be a path of the same site "
-            f"(/path/) or a web address (https://...), not {texts['pages_href']!r}"
+            f"(/path/) or an https address, not {href!r}: whole sessions are never "
+            f"linked in the clear"
+        )
+    if texts["pages_to"].startswith("-"):
+        raise ValueError(
+            f"{file}: [{QUESTIONS_KEY}] pages_to must name a folder, not {texts['pages_to']!r}"
         )
     return QuestionsSettings(keep_days=float(days), to=to.strip(), pages=pages, **texts)
 

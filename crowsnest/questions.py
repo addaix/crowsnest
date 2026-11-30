@@ -201,10 +201,8 @@ def bridge_url(bridge: str) -> str:
     """
     from crowsnest.registry import CLAUDE_AI_SESSIONS
 
-    tail = str(bridge or "").strip()
-    if not tail or not re.fullmatch(r"[A-Za-z0-9_]+", tail):
-        return ""
-    return f"{CLAUDE_AI_SESSIONS}session_{tail.split('_', 1)[1] if '_' in tail else tail}"
+    found = re.fullmatch(r"(?:cse|session)_([A-Za-z0-9]+)", str(bridge or "").strip())
+    return f"{CLAUDE_AI_SESSIONS}session_{found.group(1)}" if found else ''
 
 
 def _carried(found: Sequence[Any], i: int) -> tuple[str, str]:
