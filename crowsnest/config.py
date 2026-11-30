@@ -533,6 +533,58 @@ def report_settings(*, path: str | Path | None = None) -> ReportSettings:
 QUESTIONS_KEY = "questions"
 
 
+@dataclass(frozen=True)
+class QuestionsSettings:
+    """The config file's ``[questions]`` table (#129, #233).
+
+    >>> QuestionsSettings().keep_days, QuestionsSettings().to
+    (14.0, '')
+    """
+
+    #: How many days a question stays on the page.
+    keep_days: float = 14.0
+    #: Where the register's own page goes, as ``[publish] to`` is written; a directory
+    #: (a trailing slash) gets ``questions.html``. Empty: the page is not sent. Like the
+    #: report, it quotes what the sessions asked and answered, so it is a place only its
+    #: owner can read.
+    to: str = ""
+
+
+def questions_settings(*, path: str | Path | None = None) -> QuestionsSettings:
+    """The config file's ``[questions]`` table, or the defaults when it has none.
+
+    .. code-block:: toml
+
+        [questions]
+        keep_days = 7
+        to = "me@myserver:/srv/crowsnest/questions/"   # the register's own page
+
+    A key the table does not know is an error.
+    """
+    file = config_path(path)
+    table = _loaded(path).get(QUESTIONS_KEY)
+    if table is None:
+        return QuestionsSettings()
+    if not isinstance(table, dict):
+        raise ValueError(f"{file}: [{QUESTIONS_KEY}] must be a table")  # noqa: TRY004
+    known = {f.name for f in fields(QuestionsSettings)}
+    unknown = sorted(set(table) - known)
+    if unknown:
+        raise ValueError(
+            f"{file}: [{QUESTIONS_KEY}] has no {', '.join(unknown)}; "
+            f"it knows {', '.join(sorted(known))}"
+        )
+    days = table.get("keep_days", QuestionsSettings.keep_days)
+    if isinstance(days, bool) or not isinstance(days, (int, float)) or days <= 0:
+        raise ValueError(
+            f"{file}: [{QUESTIONS_KEY}] keep_days must be a positive number, not {days!r}"
+        )
+    to = table.get("to", QuestionsSettings.to)
+    if not isinstance(to, str):
+        raise ValueError(f"{file}: [{QUESTIONS_KEY}] to must be a string, not {to!r}")  # noqa: TRY004
+    return QuestionsSettings(keep_days=float(days), to=to.strip())
+
+
 def question_keep_days(*, path: str | Path | None = None, dflt: float = 14.0) -> float:
     """How many days a question stays on the page: the ``[questions]`` table's
     ``keep_days``, else ``dflt``.
@@ -542,23 +594,11 @@ def question_keep_days(*, path: str | Path | None = None, dflt: float = 14.0) ->
         [questions]
         keep_days = 7
     """
-    file = config_path(path)
     table = _loaded(path).get(QUESTIONS_KEY)
-    if table is None:
+    if not isinstance(table, dict) or "keep_days" not in table:
+        questions_settings(path=path)  # raises for a table that is not one, or has a bad key
         return dflt
-    if not isinstance(table, dict):
-        raise ValueError(f"{file}: [{QUESTIONS_KEY}] must be a table")  # noqa: TRY004
-    unknown = sorted(set(table) - {"keep_days"})
-    if unknown:
-        raise ValueError(
-            f"{file}: [{QUESTIONS_KEY}] has no {', '.join(unknown)}; it knows keep_days"
-        )
-    days = table.get("keep_days", dflt)
-    if isinstance(days, bool) or not isinstance(days, (int, float)) or days <= 0:
-        raise ValueError(
-            f"{file}: [{QUESTIONS_KEY}] keep_days must be a positive number, not {days!r}"
-        )
-    return float(days)
+    return questions_settings(path=path).keep_days
 
 
 #: The config table naming the person's themes (:mod:`crowsnest.themes`).

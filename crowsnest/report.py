@@ -1148,7 +1148,9 @@ CONSOLE_SCRIPT = r"""
     }
     // A question is read once marked Seen, Later or Done; a running turn is never counted.
     const READ = [A.SEEN, A.LATER, A.DONE];
-    const unread = (li) => !li.classList.contains("qrow--pending") && !READ.includes(li.dataset.live || li.dataset.shown);
+    // `data-by-reply`: the person typed after the answer, or none came (#233); the page's
+    // register counts answers not read, as report._answers_unread does.
+    const unread = (li) => !li.classList.contains("qrow--pending") && !li.hasAttribute("data-by-reply") && !READ.includes(li.dataset.live || li.dataset.shown);
     function recount(block) {
       if (!block) return;
       const count = block.id === "questions"
@@ -3561,6 +3563,13 @@ def _quiet_register(
 #: How many questions show before the rest fold under *more*.
 QUESTIONS_SHOWN = 10
 
+#: How many *probably read* questions a register lists (#233); the summary counts them all.
+PROBABLY_READ_SHOWN = 100
+
+#: The same on the register's own page (#233), which is where the unread answers are read:
+#: more of them show, and the rest still fold, so the page stays small on a phone.
+QUESTIONS_PAGE_SHOWN = 15
+
 #: How much of a message and an answer a question's fold carries; the page's sanitiser
 #: runs first (`crowsnest.live.publishable`), so a clip never cuts a secret in half (#83).
 QUESTION_TEXT_LIMIT = 2500
@@ -3634,6 +3643,16 @@ def _is_unread(row: Mapping[str, Any]) -> bool:
     return _view.get().shown(row) not in _QUESTION_READ
 
 
+def _answers_unread(row: Mapping[str, Any]) -> bool:
+    """An answer the person has probably not read (#233): :func:`_is_unread`, and, when
+    the row says (``probably_unread``, from :func:`crowsnest.questions.probably_unread`),
+    an answer after which they typed nothing in that session. A row that does not say
+    counts as :func:`_is_unread` does, as every row did before."""
+    if "probably_unread" not in row:
+        return _is_unread(row)
+    return bool(row["probably_unread"]) and _is_unread(row) and _noted(row) != "pair"
+
+
 def question_marks(
     questions: Sequence[Mapping[str, Any]],
     *,
@@ -3680,6 +3699,7 @@ def question_marks(
                     "rev": attended.rev if attended else "",
                     "shown": attended.shown if attended else "",
                     "unread": _is_unread(row),
+                    "probably_unread": _answers_unread(row),
                     "noted": _noted(row),
                 }
             )
@@ -3688,13 +3708,37 @@ def question_marks(
         _view.reset(token)
 
 
+def _is_ranked(rows: Sequence[Mapping[str, Any]]) -> bool:
+    """Whether the rows say which answers were probably read (#233). Rows built by an
+    older caller do not, and keep the order and the single list they always had."""
+    return any("probably_unread" in r for r in rows)
+
+
+def _question_group(row: Mapping[str, Any]) -> int:
+    """Where a ranked question stands (#233): ``0`` an answer probably unread, ``1``
+    waiting (no answer yet, or put off to Later), ``2`` probably read: the person typed
+    again after the answer, or marked it Seen. A ranking, never a verdict."""
+    if _answers_unread(row):
+        return 0
+    shown = _view.get().shown(row)
+    if shown == _attention.LATER:
+        return 1
+    if shown in _QUESTION_READ:
+        return 2
+    answerless = row.get("state") in ("unanswered", "pending") or _noted(row) == "pair"
+    return 1 if answerless else 2
+
+
 def _question_order(rows: Sequence[Mapping[str, Any]]) -> list:
-    """Unanswered first, then the freshest asked; one message's questions keep their order.
-    Seen and Later do not move a row."""
+    """Probably-unread answers first, then those still waiting, then the rest, each the
+    freshest asked first (#233); one message's questions keep their order. Rows that do
+    not say which answers were read (:func:`_is_ranked`) keep the older order: unanswered
+    first, then the freshest asked. Seen and Later do not move a row in that order."""
+    ranked = _is_ranked(rows)
     return sorted(
         rows,
         key=lambda r: (
-            r.get("state") != "unanswered",
+            _question_group(r) if ranked else r.get("state") != "unanswered",
             -float(r.get("asked_epoch") or 0),
             str(r.get("prompt_uuid") or ""),
             int(r.get("k") or 0),
@@ -3741,8 +3785,13 @@ def _question_row(
     *,
     homes: int,
     limit: int = QUESTION_TEXT_LIMIT,
+    lean: bool = False,
 ) -> str:
-    """One question: its gist, its answer's, where it was asked; the words in a fold."""
+    """One question: its gist, its answer's, where it was asked; the words in a fold.
+
+    ``lean`` leaves out the opening of the reply and the fold (the rows of the *probably
+    read* fold, #233, of which a page may hold hundreds and which few are opened): the
+    gists and where the session is stay, and the words are in the session."""
     attended = _view.get().of(row)
     put_off = " qrow--put-off" if attended and attended.shown == _attention.LATER else ""
     noted = _noted(row)
@@ -3769,6 +3818,8 @@ def _question_row(
         + ("not a question" if noted == "question" else "unsure")
         + "</span>"
     )
+    # A lean row says what the label means once, on the question's.
+    a_tag = made.replace(f' title="{GENERATED_NOTE}"', "") if lean else made
     if row.get("q_gist"):
         question = f"{_published(row['q_gist'], ANSWER_GIST_LIMIT)}{made}"
     else:
@@ -3782,8 +3833,14 @@ def _question_row(
     elif row.get("a_gist"):
         # The gist leads; the reply's opening stays out to check it by.
         answer = (
-            f'<p class="a-gist">{_published(row["a_gist"], ANSWER_GIST_LIMIT)}{made}</p>'
-            f'<p class="said-clip">It said: {_published(row["answer"], 400)}</p>'
+            f'<p class="a-gist">{_published(row["a_gist"], ANSWER_GIST_LIMIT)}'
+            f"{a_tag}</p>"
+            + (
+                ""
+                # Under *more* the fold holds the same opening: say it once.
+                if lean or limit < QUESTION_TEXT_LIMIT
+                else f'<p class="said-clip">It said: {_published(row["answer"], 400)}</p>'
+            )
         )
     else:
         answer = (
@@ -3832,7 +3889,7 @@ def _question_row(
         '<p class="where">' + ' <span class="sep">·</span> '.join(where) + "</p>",
         *_attention_lines(safe, attended, clock, loud=False),
         _question_controls(safe, row),
-        fold,
+        "" if lean else fold,
     ]
     # Which answer a "wrong pair" is said of: a digest, never the words.
     answer_attr = (
@@ -3840,6 +3897,10 @@ def _question_row(
         if _interactive.get() and row.get("answer_hash")
         else ""
     )
+    # An answer the person probably read (they typed after it) or none yet: the page's
+    # script counts unread by the same rule (`unread` in ATTENTION_SCRIPT, #233).
+    if _interactive.get() and "probably_unread" in row and (noted or not row["probably_unread"]):
+        answer_attr += " data-by-reply"
     ident = (
         attended.item
         if attended
@@ -3865,12 +3926,19 @@ def _said_epoch(stamp: Any) -> float | None:
 
 
 def _questions_register(
-    safe: _Sanitizer, rows: Sequence[Mapping[str, Any]], clock: _Clock
+    safe: _Sanitizer,
+    rows: Sequence[Mapping[str, Any]],
+    clock: _Clock,
+    *,
+    shown_n: int = QUESTIONS_SHOWN,
 ) -> str:
     """*Your questions*: what the person asked their sessions, each with its answer (#129).
 
-    The figure is the unread count, the questions asked beside it. Ten show, unanswered
-    first and then the freshest; the rest, and those marked Done, fold under *more*.
+    The figure is the unread count, the questions asked beside it. Ten (``shown_n``) show,
+    unanswered first and then the freshest; the rest, and those marked Done, fold under
+    *more*. Rows that say which answers were probably read (#233) show the probably
+    unread answers first, then those still waiting for one, and fold the rest under
+    *probably read*; the figure then counts the answers not read.
     """
     homes = len({r.get("home") for r in rows if r.get("home")})
     ordered = _question_order(rows)
@@ -3884,8 +3952,12 @@ def _questions_register(
     ]
     folded = {id(r) for r in filed}
     active = [r for r in ordered if id(r) not in folded]
-    shown, rest = active[:QUESTIONS_SHOWN], active[QUESTIONS_SHOWN:] + filed
-    unread = sum(1 for r in rows if _is_unread(r))
+    read: list = []
+    if _is_ranked(rows):
+        read = [r for r in active if _question_group(r) == 2]
+        active = [r for r in active if _question_group(r) < 2]
+    shown, rest = active[:shown_n], active[shown_n:] + filed
+    unread = sum(1 for r in rows if _answers_unread(r))
     if rows:
         # *Read them* walks the unread one card at a time where script runs; without it,
         # it is the link to this register.
@@ -3902,6 +3974,20 @@ def _questions_register(
                 f'<ol class="rows">{"".join(_question_row(safe, r, clock, homes=homes, limit=QUESTION_FOLDED_LIMIT) for r in rest)}</ol>'
                 "</details>"
             )
+        if read:
+            # Most of a fortnight's questions are here and few are opened: the newest
+            # show, in lean rows, and the count says how many more there are.
+            # A question with no answer, or one still partly answered, is never left out.
+            listed = read[:PROBABLY_READ_SHOWN] + [
+                r for r in read[PROBABLY_READ_SHOWN:] if r.get("state") != "answered"
+            ]
+            older = len(read) - len(listed)
+            body += (
+                f'<details class="more more--read"><summary>probably read · {len(read)}</summary>'
+                f'<ol class="rows">{"".join(_question_row(safe, r, clock, homes=homes, limit=QUESTION_FOLDED_LIMIT, lean=True) for r in listed)}</ol>'
+                + (f'<p class="empty">{older} older answered ones are not listed: `crowsnest questions --json` has them.</p>' if older else "")
+                + "</details>"
+            )
         if view.arm:
             # Scoped to this register: the page's *Seen above* would mark the Needs-you
             # rows above it too. Like it, it leaves what a closed fold holds alone.
@@ -3916,7 +4002,12 @@ def _questions_register(
         name="Your questions",
         figure=str(unread),
         tone="waits",
-        rule=f"What you asked your sessions, with what each answered. Unread until you say Seen. {len(rows)} asked.",
+        rule=(
+            "Answers you have not read first: nothing typed after them in that session. "
+            f"The rest is folded. {len(rows)} asked."
+            if _is_ranked(rows)
+            else f"What you asked your sessions, with what each answered. Unread until you say Seen. {len(rows)} asked."
+        ),
         body=body,
         folds=bool(rows),
     )
@@ -4247,7 +4338,7 @@ DECK_SCRIPT = r"""
   const noun = reading ? "unread" : "need you";
   const READ = ["seen", "later", "done"];
   const unread = (li) => !li.hidden && !li.classList.contains("qrow--pending")
-    && !READ.includes(li.dataset.live || li.dataset.shown);
+    && !li.hasAttribute("data-by-reply") && !READ.includes(li.dataset.live || li.dataset.shown);
   const MOVES_ON = ["seen", "later", "done"];
   const MAX_DOTS = 40;
   let cards = [], at = 0, on = false;
@@ -4925,8 +5016,13 @@ def render_report(
     blocked=None,
     themes=None,
     questions=None,
+    only: str | None = None,
 ) -> str:
     """The roster :func:`crowsnest.tools.roster` returns as one self-contained HTML page.
+
+    ``only="questions"`` draws *Your questions* alone, on its own small page (#233): the
+    masthead, the register and the footer, from the same ``questions`` rows, store and
+    options as the whole page, so the two never disagree about what is unread.
 
     ``made_at`` is the moment the snapshot claims to be from and is printed in the
     largest type on the page; it is a required argument (not a hidden ``now()``) so that
@@ -5087,6 +5183,7 @@ def render_report(
                 view=view,
                 settings=settings,
                 questions=questions,
+                only=only,
             )
         finally:
             _view.reset(view_token)
@@ -5111,6 +5208,7 @@ def _render(
     view: _View,
     settings: AttentionSettings,
     questions: Sequence[Mapping[str, Any]] | None = None,
+    only: str | None = None,
 ) -> str:
     safe = _Sanitizer()
     sessions = list(roster.get("sessions") or [])
@@ -5118,6 +5216,22 @@ def _render(
     rendered_at = datetime.fromtimestamp(clock.now, tz=timezone.utc).strftime(
         "%Y-%m-%d %H:%M UTC"
     )
+    if only == "questions":
+        asked = list(questions or ())
+        return _sheet(
+            [
+                _masthead(safe, stamp, title, zone=_zone_name(clock), settings=settings),
+                _questions_register(safe, asked, clock, shown_n=QUESTIONS_PAGE_SHOWN),
+                _footer(safe, rendered_at),
+            ],
+            safe=safe,
+            title=title,
+            unread=sum(1 for q in asked if _answers_unread(q)),
+            fragment=fragment,
+            view=view,
+        )
+    if only:
+        raise ValueError(f"only must be 'questions' or None, not {only!r}")
 
     # A roster classified by `crowsnest.triage` organises the page by what each session
     # *needs*, which is the question a person actually has. Without verdicts the page
@@ -5269,7 +5383,7 @@ def _render(
                 "questions",
                 "unread",
                 "waits",
-                count=sum(1 for q in questions if _is_unread(q)),
+                count=sum(1 for q in questions if _answers_unread(q)),
             ),
         )
     parts = [
@@ -5336,6 +5450,22 @@ def _render(
     unread = sum(
         1 for s in (needs_you if triaged else waiting) if view.shown(s) in _UNREAD
     )
+    return _sheet(
+        parts, safe=safe, title=title, unread=unread, fragment=fragment, view=view
+    )
+
+
+def _sheet(
+    parts: Sequence[str],
+    *,
+    safe: _Sanitizer,
+    title: str,
+    unread: int,
+    fragment: bool,
+    view: _View,
+) -> str:
+    """``parts`` as the page: its title (with the unread count), its one stylesheet, its
+    body and the scripts the mode wants, in a document or, for a host, a fragment."""
     title_tag = f"<title>{safe.text(f'{title} ({unread})' if unread else title)}</title>"
     # One <style>, not two: the figure's rules belong with the page's rules, and the
     # interactive mode's own block is the only thing that earns a second tag.

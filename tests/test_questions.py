@@ -53,6 +53,11 @@ def rows(home, **kw):
     return questions.question_rows(found, now=NOW, **kw)
 
 
+def unread_rows(home, **kw):
+    """The question as a person who walked away has it: nothing typed after the answer."""
+    return rows(home, found=asked(home, more=False), **kw)
+
+
 def test_a_question_is_paired_with_its_turns_reply(tmp_path):
     (row,) = rows(tmp_path)
     assert row["question"] == "Why is CI slow?"
@@ -126,7 +131,7 @@ def test_no_questions_argument_leaves_the_page_as_it_was():
 
 
 def test_the_register_shows_the_gists_and_folds_the_words(tmp_path):
-    html = register(page(rows(tmp_path)))
+    html = register(page(unread_rows(tmp_path)))
     assert (
         '<p class="q-gist">Why is CI slow? <span class="gen-tag">raw</span></p>' in html
     )
@@ -137,7 +142,7 @@ def test_the_register_shows_the_gists_and_folds_the_words(tmp_path):
 
 
 def test_the_figure_and_legend_count_unread_and_seen_takes_one_off(tmp_path):
-    found = rows(tmp_path)
+    found = unread_rows(tmp_path)
     html = page(found)
     assert re.search(r'id="questions"[^>]*>.*?class="figure">1<', html, re.DOTALL)
     assert '<a href="#questions"><b>1</b> <span>unread</span></a>' in html
@@ -172,7 +177,7 @@ def test_question_marks_are_the_rule_the_register_counts_by(tmp_path):
 
 
 def test_past_the_first_ten_the_rest_fold_under_more(tmp_path):
-    (one,) = rows(tmp_path)
+    (one,) = unread_rows(tmp_path)
     many = [{**one, "prompt_uuid": f"p{i}", "asked_epoch": NOW - i} for i in range(13)]
     html = register(page(many))
     assert f"<summary>more · {13 - QUESTIONS_SHOWN}</summary>" in html
@@ -215,7 +220,7 @@ def test_a_session_waiting_on_a_permission_prompt_has_not_answered_yet(tmp_path)
 
 
 def test_the_fold_keeps_the_messages_line_breaks(tmp_path):
-    (row,) = rows(tmp_path)
+    (row,) = unread_rows(tmp_path)
     html = register(page([{**row, "prompt": "Fix it.\nWhy is CI slow?\nThanks."}]))
     assert "Fix it.\n<mark>Why is CI slow?</mark>\nThanks." in html
 
@@ -233,7 +238,7 @@ def noted(store, row, text):
 
 
 def test_read_them_walks_the_unread_where_script_runs(tmp_path):
-    html = register(page(rows(tmp_path)))
+    html = register(page(unread_rows(tmp_path)))
     assert (
         '<a class="go-through" href="#questions" data-deck-unread>Read them (1)</a>'
         in html
@@ -284,7 +289,7 @@ def test_keep_days_comes_from_the_config(tmp_path):
 
 
 def test_a_question_under_more_carries_its_words_but_not_its_message(tmp_path):
-    (one,) = rows(tmp_path)
+    (one,) = unread_rows(tmp_path)
     many = [
         {
             **one,

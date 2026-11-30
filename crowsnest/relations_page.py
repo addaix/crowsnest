@@ -222,7 +222,7 @@ def inbox_answers(
     """The owner's unread answers, as the page's inbox lists them.
 
     ``questions`` are question rows that say what the owner's record holds of each
-    (``unread``, ``item``, ``rev``: :func:`crowsnest.report.question_marks`). The result
+    (``unread``, ``probably_unread``, ``item``, ``rev``: :func:`crowsnest.report.question_marks`). The result
     is ``{"rows", "unread", "asked"}``: the ``shown`` newest unread ones, each with its
     question, its answer (the gist when there is one, and the words with their line
     breaks, up to ``answer_limit``), its session and when; how many are unread in all; and how many
@@ -261,7 +261,14 @@ def inbox_answers(
         return found.timestamp()
 
     asked = list(questions)
-    unread = sorted((r for r in asked if r.get("unread")), key=when, reverse=True)
+    # An answer the owner has probably not read (#233: nothing typed after it, and not
+    # marked Seen), the same count as the questions register's head. A row that does not
+    # say keeps the older reading: not marked.
+    unread = sorted(
+        (r for r in asked if r.get("probably_unread", r.get("unread"))),
+        key=when,
+        reverse=True,
+    )
 
     def beginning(text) -> tuple[str, bool]:
         """Sanitised ``text`` with its line breaks, and whether it was cut to fit: at

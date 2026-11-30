@@ -117,8 +117,9 @@ def test_the_page_tags_generated_gists_and_folds_the_unsure():
     assert "It said: Fixed." in register
     _shown, fold = register.split('<details class="more">', 1)
     assert "Can you add a test?" in fold and "unsure" in fold
-    # Unread counts the two real questions, not the unsure one.
-    assert '<a href="#questions"><b>2</b> <span>unread</span></a>' in html
+    # Unread counts the answers not read (#233): the unanswered question and the unsure
+    # one are not answers.
+    assert '<a href="#questions"><b>1</b> <span>unread</span></a>' in html
 
 
 def relayed():

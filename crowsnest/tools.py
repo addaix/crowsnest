@@ -707,6 +707,7 @@ def report(
     themes=None,
     questions: bool = False,
     question_cache=None,
+    questions_page: bool = False,
 ) -> dict:
     """The roster as one self-contained HTML page: :func:`crowsnest.report.render_report`
     over what :func:`roster` returns. ``fragment`` drops the document wrapper for a host
@@ -775,6 +776,8 @@ def report(
     cache is stale, so both are off by default and the page says so; a failure to reach it
     renders the register as unavailable, with its reason, never as empty.
     ``themes`` is the board's ``[themes]`` table; ``None`` reads the config file's.
+    ``questions_page=True`` also draws the register alone, as ``"questions_html"``
+    (:func:`crowsnest.report.render_report`'s ``only="questions"``; ``None`` otherwise).
     ``questions=True`` adds *Your questions* (:func:`questions`), read from a per-file
     cache (``question_cache``) that this call brings up to date.
 
@@ -924,8 +927,33 @@ def report(
         themes=themes,
         questions=asked,
     )
+    # The register on a page of its own (#233), drawn from the same rows, store and
+    # moment, so that it never disagrees with the page it was taken from.
+    questions_html = (
+        render_report(
+            {"sessions": [], "counts": {}},
+            made_at=made_at,
+            title="Your questions",
+            fragment=fragment,
+            interactive=interactive,
+            tz=tz,
+            stale_after=stale_after,
+            store=store,
+            plain=plain,
+            row_context=ctx,
+            links=links,
+            attention_settings=settings,
+            open_helper=open_helper,
+            console=console,
+            questions=asked,
+            only="questions",
+        )
+        if questions_page and asked is not None
+        else None
+    )
     return {
         "html": html,
+        "questions_html": questions_html,
         "made_at": made_at,
         "fragment": fragment,
         "interactive": interactive,
@@ -1004,10 +1032,19 @@ def publish(
 
     began = datetime.now(timezone.utc)
     settings = publish_settings(path=config)
-    from crowsnest.config import relations_settings
+    from crowsnest.config import questions_settings, relations_settings
 
     wanted = relations_settings(path=config)
     beside_to = _relations_destination(wanted.to, to or settings.to)
+    asked_to = _questions_destination(
+        questions_settings(path=config).to, to or settings.to, beside_to
+    )
+    name = Path(page_path).name if page_path else ""
+    if name in (RELATIONS_PAGE_NAME, QUESTIONS_PAGE_NAME):
+        raise ValueError(
+            f"page_path {name!r} is the name of a page kept beside the report; "
+            "give the kept report another name"
+        )
     if console is None:
         console = settings.console
     if refs is None:
@@ -1020,6 +1057,8 @@ def publish(
         blocked = settings.blocked
     if questions is None:
         questions = settings.questions
+    # A destination for the register's own page asks for the register.
+    questions = bool(questions or asked_to)
     if publisher is None:
         if not to and not command:
             to, command = settings.to, list(settings.command)
@@ -1047,6 +1086,7 @@ def publish(
         owed=owed,
         blocked=blocked,
         questions=questions,
+        questions_page=bool(asked_to),
     )
     page = (
         Path(page_path).expanduser()
@@ -1079,6 +1119,14 @@ def publish(
             "to": _publish.dflt_publisher(beside_to)(beside, beside_to),
             "bytes": beside.stat().st_size,
             "counts": drawn["counts"],
+        }
+    if asked_to and made.get("questions_html"):
+        # The register on its own page: small enough to open on a phone first (#233).
+        alone = page.with_name(QUESTIONS_PAGE_NAME)
+        alone.write_text(made["questions_html"], encoding="utf-8")
+        result["questions"] = {
+            "to": _publish.dflt_publisher(asked_to)(alone, asked_to),
+            "bytes": alone.stat().st_size,
         }
     # What this run did, beside the page it kept: the moment the page shows and how long
     # the run took. A run that took hours has just published an old moment, and this is
@@ -1118,23 +1166,68 @@ def _relations_destination(to: str, report_to: str) -> str:
       ...
     ValueError: [relations] to is the report's own destination (box:/srv/index.html); give the relations page its own file
     """
+    return _beside_destination(
+        to,
+        [report_to],
+        RELATIONS_PAGE_NAME,
+        clash="[relations] to is the report's own destination ({to}); give the relations page its own file",
+    )
+
+
+def _beside_destination(
+    to: str,
+    others: Sequence[str],
+    name: str,
+    *,
+    clash: str = "[questions] to is another page's destination ({to}); give it its own file",
+) -> str:
+    """Where a page that sits beside the report goes, given its ``to`` and the destinations
+    already taken (the report's, and any page placed before it).
+
+    A destination that is a directory (it ends with a slash, or is one on this machine)
+    gets ``name``, never the report's own file name. One that would be another page's
+    file is refused (``clash``, with ``{to}``), before anything is rendered or sent. A
+    taken destination that is a directory is its ``index.html``.
+    """
     to = (to or "").strip()
     if not to:
         return ""
     from crowsnest import publish as _publish
 
-    local = not _publish.is_remote(to)
-    if to.endswith(("/", os.sep)) or (local and Path(to).expanduser().is_dir()):
-        to = to.rstrip("/" + os.sep) + "/" + RELATIONS_PAGE_NAME
-    same = to == (report_to or "").strip()
-    if local and report_to and not _publish.is_remote(report_to):
-        same = same or Path(to).expanduser() == Path(report_to).expanduser()
-    if same:
-        raise ValueError(
-            f"[relations] to is the report's own destination ({to}); "
-            "give the relations page its own file"
-        )
+    def whole(dest: str, file: str) -> str:
+        dest = dest.strip()
+        local_dir = not _publish.is_remote(dest) and Path(dest).expanduser().is_dir()
+        if dest.endswith(("/", os.sep)) or local_dir:
+            return dest.rstrip("/" + os.sep) + "/" + file
+        return dest
+
+    to = whole(to, name)
+    for other in others:
+        if not other:
+            continue
+        other = whole(other, "index.html")
+        same = to == other
+        if not _publish.is_remote(to) and not _publish.is_remote(other):
+            same = same or Path(to).expanduser() == Path(other).expanduser()
+        if same:
+            raise ValueError(clash.format(to=to))
     return to
+
+
+#: The file name the questions page takes where its destination is a directory (#233).
+QUESTIONS_PAGE_NAME = "questions.html"
+
+
+def _questions_destination(to: str, report_to: str, relations_to: str) -> str:
+    """Where the register's own page goes, given ``[questions] to``, the report's ``to`` and
+    the relations page's destination.
+
+    >>> _questions_destination('', 'box:/srv/index.html', '')
+    ''
+    >>> _questions_destination('box:/srv/q/', 'box:/srv/index.html', '')
+    'box:/srv/q/questions.html'
+    """
+    return _beside_destination(to, [report_to, relations_to], QUESTIONS_PAGE_NAME)
 
 
 def push_ledgers(
@@ -1509,14 +1602,26 @@ def questions(
 
     ``{"questions": [...], "counts": {...}}``, newest first; ``unanswered`` keeps only
     those no turn answered. Each row names its session, the question, the message it was
-    in, the reply and its state (``answered``, ``unanswered``, ``pending``).
+    in, the reply and its state (``answered``, ``unanswered``, ``pending``). Each row says
+    whether its answer is ``probably_unread`` (#233), and ``counts`` totals them.
     """
+    from crowsnest.report import question_marks
+
     data = roster(home=home, all_homes=all_homes, config=config)
     rows = questions_rows(data["sessions"], home=home, all_homes=all_homes, config=config)
     counts = Counter(r["state"] for r in rows)
+    # What the person's marks say of each (#233): ``probably_unread`` is an answer with
+    # nothing typed after it that they have not marked Seen, Later or Done.
+    ctx = dflt_row_context(config=config)
+    marks = question_marks(rows, row_context=ctx)
+    rows = [{**r, "probably_unread": m["probably_unread"]} for r, m in zip(rows, marks)]
+    unread = sum(1 for r in rows if r["probably_unread"])
     if unanswered:
         rows = [r for r in rows if r["state"] == "unanswered"]
-    return {"questions": rows, "counts": {"asked": sum(counts.values()), **counts}}
+    return {
+        "questions": rows,
+        "counts": {"asked": sum(counts.values()), "probably_unread": unread, **counts},
+    }
 
 
 #: What ``groups`` can group by.

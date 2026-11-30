@@ -692,7 +692,8 @@ def questions(
 
     Newest first, one line per question: when, the session, the question, and the first
     words of the answer (`--unanswered` for those no turn answered). `--json` gives each
-    row whole, with the message it was in and the full reply.
+    row whole, with the message it was in and the full reply, and whether its answer is
+    `probably_unread` (nothing typed after it, and not marked Seen, Later or Done).
     """
     import json as _json
 
@@ -708,7 +709,8 @@ def questions(
     counts = found["counts"]
     out.append(
         f"-- {counts.get('asked', 0)} asked, {counts.get('unanswered', 0)} unanswered, "
-        f"{counts.get('pending', 0)} still running"
+        f"{counts.get('pending', 0)} still running, "
+        f"{counts.get('probably_unread', 0)} answers probably unread"
     )
     return "\n".join(out)
 
