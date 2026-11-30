@@ -2489,245 +2489,355 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="2261"><span class="p">)</span>
 </span><span data-line="2262">
 </span><span data-line="2263">
+</span><span data-line="2264"><span class="n">DFLT_REWATCH_TEXT</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="2265">    <span class="s2">"Your `crowsnest watch` is not running, so intents and page buttons reach you only "</span>
+</span><span data-line="2266">    <span class="s2">"when you look. Start it again under the Monitor tool, then carry on."</span>
+</span><span data-line="2267"><span class="p">)</span>
+</span><span data-line="2268"><span class="n">_WATCH_COMMAND</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:^|[\s/])(?:crowsnest|cw)(?:\s+\S+)*?\s+watch(?:\s|$)"</span><span class="p">)</span>
+</span><span data-line="2269">
+</span><span data-line="2270">
+</span><span data-line="2271"><span class="k">def</span><span class="w"> </span><span class="nf">watcher_pids</span><span class="p">(</span>
+</span><span data-line="2272">    <span class="n">session_pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">table</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="2273"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+</span><span data-line="2274"><span class="w">    </span><span class="sd">"""Pids of ``crowsnest watch`` processes below ``session_pid`` in the process tree.</span>
+</span><span data-line="2275">
+</span><span data-line="2276"><span class="sd">    A lookout runs its watch under the ``Monitor`` tool, so the watcher is a descendant of</span>
+</span><span data-line="2277"><span class="sd">    the session's pid. ``table`` is the seam: ``(pid, ppid, command)`` rows, by default</span>
+</span><span data-line="2278"><span class="sd">    :func:`crowsnest.lineage._process_table`; empty when the table cannot be read.</span>
+</span><span data-line="2279"><span class="sd">    """</span>
+</span><span data-line="2280">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">_process_table</span>
+</span><span data-line="2281">
+</span><span data-line="2282">    <span class="n">rows</span> <span class="o">=</span> <span class="n">_process_table</span><span class="p">()</span> <span class="k">if</span> <span class="n">table</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">table</span>
+</span><span data-line="2283">    <span class="n">parent_of</span> <span class="o">=</span> <span class="p">{</span><span class="n">pid</span><span class="p">:</span> <span class="n">ppid</span> <span class="k">for</span> <span class="n">pid</span><span class="p">,</span> <span class="n">ppid</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">}</span>
+</span><span data-line="2284">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="2285">    <span class="k">for</span> <span class="n">pid</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">command</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="2286">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_WATCH_COMMAND</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
+</span><span data-line="2287">            <span class="k">continue</span>
+</span><span data-line="2288">        <span class="n">seen</span><span class="p">,</span> <span class="n">cur</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(),</span> <span class="n">pid</span>
+</span><span data-line="2289">        <span class="k">while</span> <span class="n">cur</span> <span class="ow">in</span> <span class="n">parent_of</span> <span class="ow">and</span> <span class="n">cur</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+</span><span data-line="2290">            <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">cur</span><span class="p">)</span>
+</span><span data-line="2291">            <span class="n">cur</span> <span class="o">=</span> <span class="n">parent_of</span><span class="p">[</span><span class="n">cur</span><span class="p">]</span>
+</span><span data-line="2292">            <span class="k">if</span> <span class="n">cur</span> <span class="o">==</span> <span class="n">session_pid</span><span class="p">:</span>
+</span><span data-line="2293">                <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="2294">                <span class="k">break</span>
+</span><span data-line="2295">    <span class="k">return</span> <span class="n">found</span>
+</span><span data-line="2296">
+</span><span data-line="2297">
+</span><span data-line="2298"><span class="k">def</span><span class="w"> </span><span class="nf">rewatch</span><span class="p">(</span>
+</span><span data-line="2299">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="2300">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="2301">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_REWATCH_TEXT</span><span class="p">,</span>
+</span><span data-line="2302">    <span class="n">min_minutes</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">30.0</span><span class="p">,</span>
+</span><span data-line="2303">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2304">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2305">    <span class="n">table</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2306">    <span class="n">deliver</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2307">    <span class="n">now</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2308">    <span class="n">state_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2309">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2310"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="2311"><span class="w">    </span><span class="sd">"""For a watchdog: wake the lookout ``name`` when nothing runs its ``crowsnest watch``.</span>
+</span><span data-line="2312">
+</span><span data-line="2313"><span class="sd">    ``{"action": ...}`` is ``"absent"`` (no live session of that name: :func:`revive`'s</span>
+</span><span data-line="2314"><span class="sd">    business), ``"watching"``, ``"unknown"`` (the process table could not be read: never</span>
+</span><span data-line="2315"><span class="sd">    a reason to wake anyone), ``"busy"`` (it is working or waiting on its human; a</span>
+</span><span data-line="2316"><span class="sd">    message would derail it, and the next tick asks again), ``"waited"`` (woken less than</span>
+</span><span data-line="2317"><span class="sd">    ``min_minutes`` ago), or ``"woken"`` (``text`` was sent through :func:`tell`; a</span>
+</span><span data-line="2318"><span class="sd">    refusal comes back as ``"refused"`` with the ``reason``). Never raises on a session</span>
+</span><span data-line="2319"><span class="sd">    that is simply not there. ``state_path`` holds the last wake time, in</span>
+</span><span data-line="2320"><span class="sd">    ``data_dir()/rewatch.json`` by default (#177).</span>
+</span><span data-line="2321"><span class="sd">    """</span>
+</span><span data-line="2322">    <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span data-line="2323">    <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+</span><span data-line="2324">
+</span><span data-line="2325">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">switchboard</span>
+</span><span data-line="2326">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.paths</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
+</span><span data-line="2327">
+</span><span data-line="2328">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2329">        <span class="n">target</span> <span class="o">=</span> <span class="n">resolve</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">exact</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="2330">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span data-line="2331">        <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"absent"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">}</span>
+</span><span data-line="2332">    <span class="n">rows</span> <span class="o">=</span> <span class="n">_process_table_rows</span><span class="p">(</span><span class="n">table</span><span class="p">)</span>
+</span><span data-line="2333">    <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="2334">        <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"pid"</span><span class="p">:</span> <span class="n">target</span><span class="o">.</span><span class="n">pid</span><span class="p">}</span>
+</span><span data-line="2335">    <span class="n">pids</span> <span class="o">=</span> <span class="n">watcher_pids</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">rows</span><span class="p">)</span>
+</span><span data-line="2336">    <span class="k">if</span> <span class="n">pids</span><span class="p">:</span>
+</span><span data-line="2337">        <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"watching"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"pid"</span><span class="p">:</span> <span class="n">target</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span> <span class="s2">"watchers"</span><span class="p">:</span> <span class="n">pids</span><span class="p">}</span>
+</span><span data-line="2338">    <span class="k">if</span> <span class="n">target</span><span class="o">.</span><span class="n">status</span> <span class="o">!=</span> <span class="s2">"idle"</span><span class="p">:</span>
+</span><span data-line="2339">        <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"pid"</span><span class="p">:</span> <span class="n">target</span><span class="o">.</span><span class="n">pid</span><span class="p">}</span>
+</span><span data-line="2340">    <span class="n">when</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="2341">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">state_path</span><span class="p">)</span> <span class="k">if</span> <span class="n">state_path</span> <span class="k">else</span> <span class="n">data_dir</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"rewatch.json"</span>
+</span><span data-line="2342">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2343">        <span class="n">last</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+</span><span data-line="2344">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+</span><span data-line="2345">        <span class="n">last</span> <span class="o">=</span> <span class="mf">0.0</span>
+</span><span data-line="2346">    <span class="k">if</span> <span class="n">when</span> <span class="o">-</span> <span class="n">last</span> <span class="o">&lt;</span> <span class="n">min_minutes</span> <span class="o">*</span> <span class="mi">60</span><span class="p">:</span>
+</span><span data-line="2347">        <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"waited"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"pid"</span><span class="p">:</span> <span class="n">target</span><span class="o">.</span><span class="n">pid</span><span class="p">}</span>
+</span><span data-line="2348">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2349">        <span class="n">tell</span><span class="p">(</span>
+</span><span data-line="2350">            <span class="n">name</span><span class="p">,</span>
+</span><span data-line="2351">            <span class="n">text</span><span class="p">,</span>
+</span><span data-line="2352">            <span class="n">sender</span><span class="o">=</span><span class="s2">"watchdog"</span><span class="p">,</span>
+</span><span data-line="2353">            <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span>
+</span><span data-line="2354">            <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+</span><span data-line="2355">            <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span>
+</span><span data-line="2356">            <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
+</span><span data-line="2357">        <span class="p">)</span>
+</span><span data-line="2358">    <span class="k">except</span> <span class="p">(</span><span class="n">switchboard</span><span class="o">.</span><span class="n">Refused</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span data-line="2359">        <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"refused"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"pid"</span><span class="p">:</span> <span class="n">target</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)}</span>
+</span><span data-line="2360">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2361">        <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="2362">        <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="n">name</span><span class="p">:</span> <span class="n">when</span><span class="p">}))</span>
+</span><span data-line="2363">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="2364">        <span class="k">pass</span>
+</span><span data-line="2365">    <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"woken"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"pid"</span><span class="p">:</span> <span class="n">target</span><span class="o">.</span><span class="n">pid</span><span class="p">}</span>
+</span><span data-line="2366">
+</span><span data-line="2367">
+</span><span data-line="2368"><span class="k">def</span><span class="w"> </span><span class="nf">_process_table_rows</span><span class="p">(</span><span class="n">table</span><span class="p">):</span>
+</span><span data-line="2369">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">_process_table</span>
+</span><span data-line="2370">
+</span><span data-line="2371">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">_process_table</span><span class="p">()</span> <span class="k">if</span> <span class="n">table</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">table</span><span class="p">)</span>
+</span><span data-line="2372">
+</span><span data-line="2373">
 <div class="viewcode-block" id="guard_tick">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.tools.html#crowsnest.guard_tick">[docs]</a>
-</span><span data-line="2264"><span class="k">def</span><span class="w"> </span><span class="nf">guard_tick</span><span class="p">(</span>
-</span><span data-line="2265">    <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="2266"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="2267"><span class="w">    </span><span class="sd">"""The OOM pass, then the reaper in the mode ``[guard] reap`` names (report by default)."""</span>
-</span><span data-line="2268">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
-</span><span data-line="2269">
-</span><span data-line="2270">    <span class="k">return</span> <span class="n">guard</span><span class="o">.</span><span class="n">tick</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span></div>
+</span><span data-line="2374"><span class="k">def</span><span class="w"> </span><span class="nf">guard_tick</span><span class="p">(</span>
+</span><span data-line="2375">    <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="2376"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="2377"><span class="w">    </span><span class="sd">"""The OOM pass, then the reaper in the mode ``[guard] reap`` names (report by default)."""</span>
+</span><span data-line="2378">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
+</span><span data-line="2379">
+</span><span data-line="2380">    <span class="k">return</span> <span class="n">guard</span><span class="o">.</span><span class="n">tick</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span></div>
 
-</span><span data-line="2271">
-</span><span data-line="2272">
+</span><span data-line="2381">
+</span><span data-line="2382">
 <div class="viewcode-block" id="reap">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.tools.html#crowsnest.reap">[docs]</a>
-</span><span data-line="2273"><span class="k">def</span><span class="w"> </span><span class="nf">reap</span><span class="p">(</span>
-</span><span data-line="2274">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="2275">    <span class="n">apply</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="2276">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2277">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2278"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="2279"><span class="w">    </span><span class="sd">"""Which sessions the reaper would close, and why every other one is kept.</span>
-</span><span data-line="2280">
-</span><span data-line="2281"><span class="sd">    ``apply=True`` closes them (at most ``[guard] max_closes``), each re-verified first,</span>
-</span><span data-line="2282"><span class="sd">    with SIGTERM; the default only reports. See :mod:`crowsnest.guard` for the checks.</span>
-</span><span data-line="2283"><span class="sd">    """</span>
-</span><span data-line="2284">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
-</span><span data-line="2285">
-</span><span data-line="2286">    <span class="k">return</span> <span class="n">guard</span><span class="o">.</span><span class="n">reap</span><span class="p">(</span><span class="n">apply</span><span class="o">=</span><span class="n">apply</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span></div>
+</span><span data-line="2383"><span class="k">def</span><span class="w"> </span><span class="nf">reap</span><span class="p">(</span>
+</span><span data-line="2384">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="2385">    <span class="n">apply</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="2386">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2387">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2388"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="2389"><span class="w">    </span><span class="sd">"""Which sessions the reaper would close, and why every other one is kept.</span>
+</span><span data-line="2390">
+</span><span data-line="2391"><span class="sd">    ``apply=True`` closes them (at most ``[guard] max_closes``), each re-verified first,</span>
+</span><span data-line="2392"><span class="sd">    with SIGTERM; the default only reports. See :mod:`crowsnest.guard` for the checks.</span>
+</span><span data-line="2393"><span class="sd">    """</span>
+</span><span data-line="2394">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
+</span><span data-line="2395">
+</span><span data-line="2396">    <span class="k">return</span> <span class="n">guard</span><span class="o">.</span><span class="n">reap</span><span class="p">(</span><span class="n">apply</span><span class="o">=</span><span class="n">apply</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span></div>
 
-</span><span data-line="2287">
-</span><span data-line="2288">
+</span><span data-line="2397">
+</span><span data-line="2398">
 <div class="viewcode-block" id="close">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.tools.html#crowsnest.close">[docs]</a>
-</span><span data-line="2289"><span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span>
-</span><span data-line="2290">    <span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span data-line="2291">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="2292">    <span class="n">apply</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="2293">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2294">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2295"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="2296"><span class="w">    </span><span class="sd">"""Close the named sessions (whole name or id), each through the reaper's checks.</span>
-</span><span data-line="2297">
-</span><span data-line="2298"><span class="sd">    Naming a session stands in for the reaper's idle-age and ledger checks; a protected</span>
-</span><span data-line="2299"><span class="sd">    session, one at work, a parent of a live session or one with unlanded work is kept.</span>
-</span><span data-line="2300"><span class="sd">    ``apply=False`` only plans. See :func:`crowsnest.guard.close`.</span>
-</span><span data-line="2301"><span class="sd">    """</span>
-</span><span data-line="2302">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
-</span><span data-line="2303">
-</span><span data-line="2304">    <span class="k">return</span> <span class="n">guard</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">names</span><span class="p">),</span> <span class="n">apply</span><span class="o">=</span><span class="n">apply</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span></div>
+</span><span data-line="2399"><span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span>
+</span><span data-line="2400">    <span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span data-line="2401">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="2402">    <span class="n">apply</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="2403">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2404">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2405"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="2406"><span class="w">    </span><span class="sd">"""Close the named sessions (whole name or id), each through the reaper's checks.</span>
+</span><span data-line="2407">
+</span><span data-line="2408"><span class="sd">    Naming a session stands in for the reaper's idle-age and ledger checks; a protected</span>
+</span><span data-line="2409"><span class="sd">    session, one at work, a parent of a live session or one with unlanded work is kept.</span>
+</span><span data-line="2410"><span class="sd">    ``apply=False`` only plans. See :func:`crowsnest.guard.close`.</span>
+</span><span data-line="2411"><span class="sd">    """</span>
+</span><span data-line="2412">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
+</span><span data-line="2413">
+</span><span data-line="2414">    <span class="k">return</span> <span class="n">guard</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">names</span><span class="p">),</span> <span class="n">apply</span><span class="o">=</span><span class="n">apply</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span></div>
 
-</span><span data-line="2305">
-</span><span data-line="2306">
+</span><span data-line="2415">
+</span><span data-line="2416">
 <div class="viewcode-block" id="finished">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.tools.html#crowsnest.finished">[docs]</a>
-</span><span data-line="2307"><span class="k">def</span><span class="w"> </span><span class="nf">finished</span><span class="p">(</span>
-</span><span data-line="2308">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="2309">    <span class="n">idle_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2310">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2311">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2312"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="2313"><span class="w">    </span><span class="sd">"""Which sessions look finished (ledger says done) and which to review (it says</span>
-</span><span data-line="2314"><span class="sd">    nothing), with the ``crowsnest close`` line for the finished. Closes nothing.</span>
-</span><span data-line="2315">
-</span><span data-line="2316"><span class="sd">    See :func:`crowsnest.guard.finished`.</span>
-</span><span data-line="2317"><span class="sd">    """</span>
-</span><span data-line="2318">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
-</span><span data-line="2319">
-</span><span data-line="2320">    <span class="k">return</span> <span class="n">guard</span><span class="o">.</span><span class="n">finished</span><span class="p">(</span><span class="n">idle_hours</span><span class="o">=</span><span class="n">idle_hours</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span></div>
+</span><span data-line="2417"><span class="k">def</span><span class="w"> </span><span class="nf">finished</span><span class="p">(</span>
+</span><span data-line="2418">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="2419">    <span class="n">idle_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2420">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2421">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2422"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="2423"><span class="w">    </span><span class="sd">"""Which sessions look finished (ledger says done) and which to review (it says</span>
+</span><span data-line="2424"><span class="sd">    nothing), with the ``crowsnest close`` line for the finished. Closes nothing.</span>
+</span><span data-line="2425">
+</span><span data-line="2426"><span class="sd">    See :func:`crowsnest.guard.finished`.</span>
+</span><span data-line="2427"><span class="sd">    """</span>
+</span><span data-line="2428">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
+</span><span data-line="2429">
+</span><span data-line="2430">    <span class="k">return</span> <span class="n">guard</span><span class="o">.</span><span class="n">finished</span><span class="p">(</span><span class="n">idle_hours</span><span class="o">=</span><span class="n">idle_hours</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span></div>
 
-</span><span data-line="2321">
-</span><span data-line="2322">
-</span><span data-line="2323"><span class="k">def</span><span class="w"> </span><span class="nf">_url_of</span><span class="p">(</span>
-</span><span data-line="2324">    <span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">wait</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">20.0</span><span class="p">,</span> <span class="n">step</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span>
-</span><span data-line="2325"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="2326"><span class="w">    </span><span class="sd">"""The Remote Control link of the session running as ``pid``; it can register a</span>
-</span><span data-line="2327"><span class="sd">    moment after the session does, so this waits up to ``wait`` seconds for it."""</span>
-</span><span data-line="2328">    <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-</span><span data-line="2329">
-</span><span data-line="2330">    <span class="n">deadline</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">wait</span>
-</span><span data-line="2331">    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
-</span><span data-line="2332">        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">):</span>
-</span><span data-line="2333">            <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">pid</span> <span class="o">==</span> <span class="n">pid</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">session_url</span><span class="p">:</span>
-</span><span data-line="2334">                <span class="k">return</span> <span class="n">s</span><span class="o">.</span><span class="n">session_url</span>
-</span><span data-line="2335">        <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">deadline</span><span class="p">:</span>
-</span><span data-line="2336">            <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="2337">        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">step</span><span class="p">)</span>
-</span><span data-line="2338">
-</span><span data-line="2339">
-</span><span data-line="2340"><span class="k">def</span><span class="w"> </span><span class="nf">_no_gate</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="o">**</span><span class="n">_</span><span class="p">):</span>
-</span><span data-line="2341"><span class="w">    </span><span class="sd">"""A restart replaces a session that died; it never adds one, so it is never refused."""</span>
-</span><span data-line="2342">
-</span><span data-line="2343">
-</span><span data-line="2344"><span class="k">def</span><span class="w"> </span><span class="nf">_close_stuck</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="2345"><span class="w">    </span><span class="sd">"""End a tmux session left by a start that never registered, so the next can begin."""</span>
-</span><span data-line="2346">    <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
-</span><span data-line="2347">
-</span><span data-line="2348">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">tmux_exact</span>
-</span><span data-line="2349">
-</span><span data-line="2350">    <span class="k">if</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"tmux"</span><span class="p">):</span>
-</span><span data-line="2351">        <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-</span><span data-line="2352">            <span class="p">[</span><span class="s2">"tmux"</span><span class="p">,</span> <span class="s2">"kill-session"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">tmux_exact</span><span class="p">(</span><span class="n">name</span><span class="p">)],</span>
-</span><span data-line="2353">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="2354">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="2355">        <span class="p">)</span>
-</span><span data-line="2356">
-</span><span data-line="2357">
+</span><span data-line="2431">
+</span><span data-line="2432">
+</span><span data-line="2433"><span class="k">def</span><span class="w"> </span><span class="nf">_url_of</span><span class="p">(</span>
+</span><span data-line="2434">    <span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">wait</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">20.0</span><span class="p">,</span> <span class="n">step</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span>
+</span><span data-line="2435"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="2436"><span class="w">    </span><span class="sd">"""The Remote Control link of the session running as ``pid``; it can register a</span>
+</span><span data-line="2437"><span class="sd">    moment after the session does, so this waits up to ``wait`` seconds for it."""</span>
+</span><span data-line="2438">    <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+</span><span data-line="2439">
+</span><span data-line="2440">    <span class="n">deadline</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">wait</span>
+</span><span data-line="2441">    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+</span><span data-line="2442">        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">):</span>
+</span><span data-line="2443">            <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">pid</span> <span class="o">==</span> <span class="n">pid</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">session_url</span><span class="p">:</span>
+</span><span data-line="2444">                <span class="k">return</span> <span class="n">s</span><span class="o">.</span><span class="n">session_url</span>
+</span><span data-line="2445">        <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">deadline</span><span class="p">:</span>
+</span><span data-line="2446">            <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="2447">        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">step</span><span class="p">)</span>
+</span><span data-line="2448">
+</span><span data-line="2449">
+</span><span data-line="2450"><span class="k">def</span><span class="w"> </span><span class="nf">_no_gate</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="o">**</span><span class="n">_</span><span class="p">):</span>
+</span><span data-line="2451"><span class="w">    </span><span class="sd">"""A restart replaces a session that died; it never adds one, so it is never refused."""</span>
+</span><span data-line="2452">
+</span><span data-line="2453">
+</span><span data-line="2454"><span class="k">def</span><span class="w"> </span><span class="nf">_close_stuck</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="2455"><span class="w">    </span><span class="sd">"""End a tmux session left by a start that never registered, so the next can begin."""</span>
+</span><span data-line="2456">    <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
+</span><span data-line="2457">
+</span><span data-line="2458">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">tmux_exact</span>
+</span><span data-line="2459">
+</span><span data-line="2460">    <span class="k">if</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"tmux"</span><span class="p">):</span>
+</span><span data-line="2461">        <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span data-line="2462">            <span class="p">[</span><span class="s2">"tmux"</span><span class="p">,</span> <span class="s2">"kill-session"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">tmux_exact</span><span class="p">(</span><span class="n">name</span><span class="p">)],</span>
+</span><span data-line="2463">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="2464">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="2465">        <span class="p">)</span>
+</span><span data-line="2466">
+</span><span data-line="2467">
 <div class="viewcode-block" id="revive">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.tools.html#crowsnest.revive">[docs]</a>
-</span><span data-line="2358"><span class="k">def</span><span class="w"> </span><span class="nf">revive</span><span class="p">(</span>
-</span><span data-line="2359">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="2360">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="2361">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="2362">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="2363">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2364">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="2365">    <span class="n">resume_within_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">168.0</span><span class="p">,</span>
-</span><span data-line="2366">    <span class="n">resume_prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_RESUME_PROMPT</span><span class="p">,</span>
-</span><span data-line="2367">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2368">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2369">    <span class="n">spawner</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2370"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="2371"><span class="w">    </span><span class="sd">"""Make sure a session named ``name`` runs -- the one it was, when that is possible.</span>
-</span><span data-line="2372">
-</span><span data-line="2373"><span class="sd">    For a watchdog. Already live: nothing is done. Otherwise the last session that went by</span>
-</span><span data-line="2374"><span class="sd">    the name (:func:`crowsnest.guard.last_session`), and that is not running under any</span>
-</span><span data-line="2375"><span class="sd">    other name, is resumed in its own folder when its transcript changed within</span>
-</span><span data-line="2376"><span class="sd">    ``resume_within_hours``. That keeps its Remote Control link -- a phone still open on</span>
-</span><span data-line="2377"><span class="sd">    it reconnects instead of facing a dead link -- and it is sent ``resume_prompt``. With</span>
-</span><span data-line="2378"><span class="sd">    nothing to resume, or a resume that never registers (its tmux session is then</span>
-</span><span data-line="2379"><span class="sd">    closed), a fresh session starts in ``cwd`` with ``prompt``; its new link is pushed to</span>
-</span><span data-line="2380"><span class="sd">    ``[guard] notify``. A restart is never refused by the memory gate: it replaces a</span>
-</span><span data-line="2381"><span class="sd">    session, it does not add one.</span>
-</span><span data-line="2382">
-</span><span data-line="2383"><span class="sd">    Returns ``{"action": "alive"|"resumed"|"fresh"|"failed", "name", "pid",</span>
-</span><span data-line="2384"><span class="sd">    "session_id", "session_url", "same_link"}``.</span>
-</span><span data-line="2385"><span class="sd">    """</span>
-</span><span data-line="2386">    <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-</span><span data-line="2387">
-</span><span data-line="2388">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
-</span><span data-line="2389">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard_settings</span>
-</span><span data-line="2390">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">spawn</span> <span class="k">as</span> <span class="n">_spawn_session</span>
-</span><span data-line="2391">
-</span><span data-line="2392">    <span class="n">live</span> <span class="o">=</span> <span class="n">guard</span><span class="o">.</span><span class="n">_local_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">guard</span><span class="o">.</span><span class="n">claude_alive</span><span class="p">)</span>
-</span><span data-line="2393">    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live</span><span class="p">:</span>
-</span><span data-line="2394">        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
-</span><span data-line="2395">            <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="2396">                <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"alive"</span><span class="p">,</span>
-</span><span data-line="2397">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="2398">                <span class="s2">"pid"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span>
-</span><span data-line="2399">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="2400">                <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">session_url</span><span class="p">,</span>
-</span><span data-line="2401">                <span class="s2">"same_link"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="2402">            <span class="p">}</span>
-</span><span data-line="2403">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="2404">        <span class="n">push</span> <span class="o">=</span> <span class="n">guard_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span><span class="o">.</span><span class="n">notify</span>
-</span><span data-line="2405">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="2406">        <span class="n">push</span> <span class="o">=</span> <span class="s2">""</span>  <span class="c1"># a broken [guard] table must not stop the lookout coming back</span>
-</span><span data-line="2407">    <span class="n">common</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="2408">        <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span>
-</span><span data-line="2409">        <span class="s2">"effort"</span><span class="p">:</span> <span class="n">effort</span><span class="p">,</span>
-</span><span data-line="2410">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">home</span><span class="p">,</span>
-</span><span data-line="2411">        <span class="s2">"config"</span><span class="p">:</span> <span class="n">config</span><span class="p">,</span>
-</span><span data-line="2412">        <span class="s2">"spawner"</span><span class="p">:</span> <span class="n">spawner</span><span class="p">,</span>
-</span><span data-line="2413">        <span class="s2">"gate"</span><span class="p">:</span> <span class="n">_no_gate</span><span class="p">,</span>
-</span><span data-line="2414">    <span class="p">}</span>
-</span><span data-line="2415">    <span class="n">last</span> <span class="o">=</span> <span class="n">guard</span><span class="o">.</span><span class="n">last_session</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="2416">    <span class="n">running</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">:</span> <span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live</span><span class="p">}</span>
-</span><span data-line="2417">    <span class="k">if</span> <span class="n">last</span> <span class="ow">and</span> <span class="n">last</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">running</span><span class="p">:</span>
-</span><span data-line="2418">        <span class="c1"># Alive under another name, or none: starting another would make two lookouts.</span>
-</span><span data-line="2419">        <span class="n">s</span> <span class="o">=</span> <span class="n">running</span><span class="p">[</span><span class="n">last</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]]</span>
-</span><span data-line="2420">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="2421">            <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"alive"</span><span class="p">,</span>
-</span><span data-line="2422">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="2423">            <span class="s2">"pid"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span>
-</span><span data-line="2424">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="2425">            <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">session_url</span><span class="p">,</span>
-</span><span data-line="2426">            <span class="s2">"same_link"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="2427">        <span class="p">}</span>
-</span><span data-line="2428">    <span class="k">if</span> <span class="n">last</span> <span class="ow">and</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">last</span><span class="p">[</span><span class="s2">"active_at"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">resume_within_hours</span> <span class="o">*</span> <span class="mi">3600</span><span class="p">:</span>
-</span><span data-line="2429">        <span class="n">where</span> <span class="o">=</span> <span class="n">last</span><span class="p">[</span><span class="s2">"cwd"</span><span class="p">]</span> <span class="k">if</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">Path</span><span class="p">(</span><span class="n">last</span><span class="p">[</span><span class="s2">"cwd"</span><span class="p">])</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="k">else</span> <span class="n">cwd</span>
-</span><span data-line="2430">        <span class="n">started</span> <span class="o">=</span> <span class="n">_spawn_session</span><span class="p">(</span>
-</span><span data-line="2431">            <span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">where</span><span class="p">,</span> <span class="n">resume</span><span class="o">=</span><span class="n">last</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span> <span class="n">prompt</span><span class="o">=</span><span class="n">resume_prompt</span><span class="p">,</span> <span class="o">**</span><span class="n">common</span>
-</span><span data-line="2432">        <span class="p">)</span>
-</span><span data-line="2433">        <span class="k">if</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">]:</span>
-</span><span data-line="2434">            <span class="n">url</span> <span class="o">=</span> <span class="n">_url_of</span><span class="p">(</span><span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="2435">            <span class="n">same</span> <span class="o">=</span> <span class="n">guard</span><span class="o">.</span><span class="n">same_link</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bridge_session_id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="2436">            <span class="k">if</span> <span class="n">url</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">same</span><span class="p">:</span>
-</span><span data-line="2437">                <span class="n">guard</span><span class="o">.</span><span class="n">notify</span><span class="p">(</span><span class="n">push</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is back on a new link"</span><span class="p">,</span> <span class="n">url</span><span class="p">)</span>
-</span><span data-line="2438">            <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="2439">                <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"resumed"</span><span class="p">,</span>
-</span><span data-line="2440">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="2441">                <span class="s2">"pid"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span>
-</span><span data-line="2442">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span>
-</span><span data-line="2443">                <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">url</span><span class="p">,</span>
-</span><span data-line="2444">                <span class="s2">"same_link"</span><span class="p">:</span> <span class="n">same</span><span class="p">,</span>
-</span><span data-line="2445">            <span class="p">}</span>
-</span><span data-line="2446">        <span class="k">if</span> <span class="n">spawner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="2447">            <span class="n">_close_stuck</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="2448">    <span class="n">started</span> <span class="o">=</span> <span class="n">_spawn_session</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span> <span class="o">**</span><span class="n">common</span><span class="p">)</span>
-</span><span data-line="2449">    <span class="k">if</span> <span class="ow">not</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">]:</span>
-</span><span data-line="2450">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="2451">            <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"failed"</span><span class="p">,</span>
-</span><span data-line="2452">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="2453">            <span class="s2">"pid"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-</span><span data-line="2454">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="2455">            <span class="s2">"session_url"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="2456">            <span class="s2">"same_link"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="2457">            <span class="s2">"how"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"how"</span><span class="p">],</span>
-</span><span data-line="2458">        <span class="p">}</span>
-</span><span data-line="2459">    <span class="n">url</span> <span class="o">=</span> <span class="n">_url_of</span><span class="p">(</span><span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="2460">    <span class="n">guard</span><span class="o">.</span><span class="n">notify</span><span class="p">(</span>
-</span><span data-line="2461">        <span class="n">push</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> restarted on a new link"</span><span class="p">,</span> <span class="n">url</span> <span class="ow">or</span> <span class="s2">"(no Remote Control link)"</span>
-</span><span data-line="2462">    <span class="p">)</span>
-</span><span data-line="2463">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="2464">        <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"fresh"</span><span class="p">,</span>
-</span><span data-line="2465">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="2466">        <span class="s2">"pid"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span>
-</span><span data-line="2467">        <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span>
-</span><span data-line="2468">        <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">url</span><span class="p">,</span>
-</span><span data-line="2469">        <span class="s2">"same_link"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="2470">    <span class="p">}</span></div>
+</span><span data-line="2468"><span class="k">def</span><span class="w"> </span><span class="nf">revive</span><span class="p">(</span>
+</span><span data-line="2469">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="2470">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="2471">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="2472">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="2473">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2474">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="2475">    <span class="n">resume_within_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">168.0</span><span class="p">,</span>
+</span><span data-line="2476">    <span class="n">resume_prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_RESUME_PROMPT</span><span class="p">,</span>
+</span><span data-line="2477">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2478">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2479">    <span class="n">spawner</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2480"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="2481"><span class="w">    </span><span class="sd">"""Make sure a session named ``name`` runs -- the one it was, when that is possible.</span>
+</span><span data-line="2482">
+</span><span data-line="2483"><span class="sd">    For a watchdog. Already live: nothing is done. Otherwise the last session that went by</span>
+</span><span data-line="2484"><span class="sd">    the name (:func:`crowsnest.guard.last_session`), and that is not running under any</span>
+</span><span data-line="2485"><span class="sd">    other name, is resumed in its own folder when its transcript changed within</span>
+</span><span data-line="2486"><span class="sd">    ``resume_within_hours``. That keeps its Remote Control link -- a phone still open on</span>
+</span><span data-line="2487"><span class="sd">    it reconnects instead of facing a dead link -- and it is sent ``resume_prompt``. With</span>
+</span><span data-line="2488"><span class="sd">    nothing to resume, or a resume that never registers (its tmux session is then</span>
+</span><span data-line="2489"><span class="sd">    closed), a fresh session starts in ``cwd`` with ``prompt``; its new link is pushed to</span>
+</span><span data-line="2490"><span class="sd">    ``[guard] notify``. A restart is never refused by the memory gate: it replaces a</span>
+</span><span data-line="2491"><span class="sd">    session, it does not add one.</span>
+</span><span data-line="2492">
+</span><span data-line="2493"><span class="sd">    Returns ``{"action": "alive"|"resumed"|"fresh"|"failed", "name", "pid",</span>
+</span><span data-line="2494"><span class="sd">    "session_id", "session_url", "same_link"}``.</span>
+</span><span data-line="2495"><span class="sd">    """</span>
+</span><span data-line="2496">    <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+</span><span data-line="2497">
+</span><span data-line="2498">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
+</span><span data-line="2499">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard_settings</span>
+</span><span data-line="2500">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">spawn</span> <span class="k">as</span> <span class="n">_spawn_session</span>
+</span><span data-line="2501">
+</span><span data-line="2502">    <span class="n">live</span> <span class="o">=</span> <span class="n">guard</span><span class="o">.</span><span class="n">_local_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">guard</span><span class="o">.</span><span class="n">claude_alive</span><span class="p">)</span>
+</span><span data-line="2503">    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live</span><span class="p">:</span>
+</span><span data-line="2504">        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
+</span><span data-line="2505">            <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="2506">                <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"alive"</span><span class="p">,</span>
+</span><span data-line="2507">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="2508">                <span class="s2">"pid"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span>
+</span><span data-line="2509">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="2510">                <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">session_url</span><span class="p">,</span>
+</span><span data-line="2511">                <span class="s2">"same_link"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="2512">            <span class="p">}</span>
+</span><span data-line="2513">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2514">        <span class="n">push</span> <span class="o">=</span> <span class="n">guard_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span><span class="o">.</span><span class="n">notify</span>
+</span><span data-line="2515">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="2516">        <span class="n">push</span> <span class="o">=</span> <span class="s2">""</span>  <span class="c1"># a broken [guard] table must not stop the lookout coming back</span>
+</span><span data-line="2517">    <span class="n">common</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="2518">        <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span>
+</span><span data-line="2519">        <span class="s2">"effort"</span><span class="p">:</span> <span class="n">effort</span><span class="p">,</span>
+</span><span data-line="2520">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">home</span><span class="p">,</span>
+</span><span data-line="2521">        <span class="s2">"config"</span><span class="p">:</span> <span class="n">config</span><span class="p">,</span>
+</span><span data-line="2522">        <span class="s2">"spawner"</span><span class="p">:</span> <span class="n">spawner</span><span class="p">,</span>
+</span><span data-line="2523">        <span class="s2">"gate"</span><span class="p">:</span> <span class="n">_no_gate</span><span class="p">,</span>
+</span><span data-line="2524">    <span class="p">}</span>
+</span><span data-line="2525">    <span class="n">last</span> <span class="o">=</span> <span class="n">guard</span><span class="o">.</span><span class="n">last_session</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="2526">    <span class="n">running</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">:</span> <span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live</span><span class="p">}</span>
+</span><span data-line="2527">    <span class="k">if</span> <span class="n">last</span> <span class="ow">and</span> <span class="n">last</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">running</span><span class="p">:</span>
+</span><span data-line="2528">        <span class="c1"># Alive under another name, or none: starting another would make two lookouts.</span>
+</span><span data-line="2529">        <span class="n">s</span> <span class="o">=</span> <span class="n">running</span><span class="p">[</span><span class="n">last</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]]</span>
+</span><span data-line="2530">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="2531">            <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"alive"</span><span class="p">,</span>
+</span><span data-line="2532">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="2533">            <span class="s2">"pid"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span>
+</span><span data-line="2534">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="2535">            <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">session_url</span><span class="p">,</span>
+</span><span data-line="2536">            <span class="s2">"same_link"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="2537">        <span class="p">}</span>
+</span><span data-line="2538">    <span class="k">if</span> <span class="n">last</span> <span class="ow">and</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">last</span><span class="p">[</span><span class="s2">"active_at"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">resume_within_hours</span> <span class="o">*</span> <span class="mi">3600</span><span class="p">:</span>
+</span><span data-line="2539">        <span class="n">where</span> <span class="o">=</span> <span class="n">last</span><span class="p">[</span><span class="s2">"cwd"</span><span class="p">]</span> <span class="k">if</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">Path</span><span class="p">(</span><span class="n">last</span><span class="p">[</span><span class="s2">"cwd"</span><span class="p">])</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="k">else</span> <span class="n">cwd</span>
+</span><span data-line="2540">        <span class="n">started</span> <span class="o">=</span> <span class="n">_spawn_session</span><span class="p">(</span>
+</span><span data-line="2541">            <span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">where</span><span class="p">,</span> <span class="n">resume</span><span class="o">=</span><span class="n">last</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span> <span class="n">prompt</span><span class="o">=</span><span class="n">resume_prompt</span><span class="p">,</span> <span class="o">**</span><span class="n">common</span>
+</span><span data-line="2542">        <span class="p">)</span>
+</span><span data-line="2543">        <span class="k">if</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">]:</span>
+</span><span data-line="2544">            <span class="n">url</span> <span class="o">=</span> <span class="n">_url_of</span><span class="p">(</span><span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="2545">            <span class="n">same</span> <span class="o">=</span> <span class="n">guard</span><span class="o">.</span><span class="n">same_link</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bridge_session_id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="2546">            <span class="k">if</span> <span class="n">url</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">same</span><span class="p">:</span>
+</span><span data-line="2547">                <span class="n">guard</span><span class="o">.</span><span class="n">notify</span><span class="p">(</span><span class="n">push</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is back on a new link"</span><span class="p">,</span> <span class="n">url</span><span class="p">)</span>
+</span><span data-line="2548">            <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="2549">                <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"resumed"</span><span class="p">,</span>
+</span><span data-line="2550">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="2551">                <span class="s2">"pid"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span>
+</span><span data-line="2552">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span>
+</span><span data-line="2553">                <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">url</span><span class="p">,</span>
+</span><span data-line="2554">                <span class="s2">"same_link"</span><span class="p">:</span> <span class="n">same</span><span class="p">,</span>
+</span><span data-line="2555">            <span class="p">}</span>
+</span><span data-line="2556">        <span class="k">if</span> <span class="n">spawner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="2557">            <span class="n">_close_stuck</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="2558">    <span class="n">started</span> <span class="o">=</span> <span class="n">_spawn_session</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span> <span class="o">**</span><span class="n">common</span><span class="p">)</span>
+</span><span data-line="2559">    <span class="k">if</span> <span class="ow">not</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">]:</span>
+</span><span data-line="2560">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="2561">            <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"failed"</span><span class="p">,</span>
+</span><span data-line="2562">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="2563">            <span class="s2">"pid"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+</span><span data-line="2564">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="2565">            <span class="s2">"session_url"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="2566">            <span class="s2">"same_link"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="2567">            <span class="s2">"how"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"how"</span><span class="p">],</span>
+</span><span data-line="2568">        <span class="p">}</span>
+</span><span data-line="2569">    <span class="n">url</span> <span class="o">=</span> <span class="n">_url_of</span><span class="p">(</span><span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="2570">    <span class="n">guard</span><span class="o">.</span><span class="n">notify</span><span class="p">(</span>
+</span><span data-line="2571">        <span class="n">push</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> restarted on a new link"</span><span class="p">,</span> <span class="n">url</span> <span class="ow">or</span> <span class="s2">"(no Remote Control link)"</span>
+</span><span data-line="2572">    <span class="p">)</span>
+</span><span data-line="2573">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="2574">        <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"fresh"</span><span class="p">,</span>
+</span><span data-line="2575">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="2576">        <span class="s2">"pid"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span>
+</span><span data-line="2577">        <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span>
+</span><span data-line="2578">        <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">url</span><span class="p">,</span>
+</span><span data-line="2579">        <span class="s2">"same_link"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="2580">    <span class="p">}</span></div>
 
-</span><span data-line="2471">
-</span><span data-line="2472">
+</span><span data-line="2581">
+</span><span data-line="2582">
 <div class="viewcode-block" id="guard_units">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.tools.html#crowsnest.guard_units">[docs]</a>
-</span><span data-line="2473"><span class="k">def</span><span class="w"> </span><span class="nf">guard_units</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="2474"><span class="w">    </span><span class="sd">"""The systemd units that run the guard, rendered for this machine; written to ``to``</span>
-</span><span data-line="2475"><span class="sd">    (a directory, e.g. ``/etc/systemd/system``) when given."""</span>
-</span><span data-line="2476">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
-</span><span data-line="2477">
-</span><span data-line="2478">    <span class="n">rendered</span> <span class="o">=</span> <span class="n">guard</span><span class="o">.</span><span class="n">units</span><span class="p">()</span>
-</span><span data-line="2479">    <span class="n">written</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="2480">    <span class="k">if</span> <span class="n">to</span><span class="p">:</span>
-</span><span data-line="2481">        <span class="k">for</span> <span class="n">unit</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">rendered</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span data-line="2482">            <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">to</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="o">/</span> <span class="n">unit</span>
-</span><span data-line="2483">            <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="2484">            <span class="n">written</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
-</span><span data-line="2485">    <span class="k">return</span> <span class="p">{</span><span class="s2">"units"</span><span class="p">:</span> <span class="n">rendered</span><span class="p">,</span> <span class="s2">"written"</span><span class="p">:</span> <span class="n">written</span><span class="p">}</span></div>
+</span><span data-line="2583"><span class="k">def</span><span class="w"> </span><span class="nf">guard_units</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="2584"><span class="w">    </span><span class="sd">"""The systemd units that run the guard, rendered for this machine; written to ``to``</span>
+</span><span data-line="2585"><span class="sd">    (a directory, e.g. ``/etc/systemd/system``) when given."""</span>
+</span><span data-line="2586">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
+</span><span data-line="2587">
+</span><span data-line="2588">    <span class="n">rendered</span> <span class="o">=</span> <span class="n">guard</span><span class="o">.</span><span class="n">units</span><span class="p">()</span>
+</span><span data-line="2589">    <span class="n">written</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="2590">    <span class="k">if</span> <span class="n">to</span><span class="p">:</span>
+</span><span data-line="2591">        <span class="k">for</span> <span class="n">unit</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">rendered</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="2592">            <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">to</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="o">/</span> <span class="n">unit</span>
+</span><span data-line="2593">            <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="2594">            <span class="n">written</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+</span><span data-line="2595">    <span class="k">return</span> <span class="p">{</span><span class="s2">"units"</span><span class="p">:</span> <span class="n">rendered</span><span class="p">,</span> <span class="s2">"written"</span><span class="p">:</span> <span class="n">written</span><span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -2756,7 +2866,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=5574531b"></script>
+      <script src="../../_static/documentation_options.js?v=628cd971"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
