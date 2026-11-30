@@ -98,6 +98,10 @@ PENDING, POSTED, WATCHER = "pending", "delivered", "watcher"
 #: never reach the push service or the lock screen.
 PUSH_BODY = "Open the crowsnest page to read it, then Approve or Decline."
 
+#: The push's ntfy priority: a held message is the owner's to answer within hours, and
+#: its topic may carry routine alerts too, so it is sent above them.
+APPROVAL_PRIORITY = "high"
+
 #: How long a failed push waits before it is tried again.
 PUSH_RETRY = timedelta(minutes=15)
 
@@ -109,14 +113,28 @@ DFLT_HOLD = timedelta(minutes=60)
 #: ``expires_at``. Only a source named in ``approve_sources`` is held this way.
 APPROVAL = "approval"
 
-#: What an intent's ``approval.state`` can be: waiting, tapped Approve, tapped Decline, or
-#: not decided in time.
-APPROVAL_STATES = ("pending", "approved", "declined", "expired")
+#: What an intent's ``approval.state`` can be: waiting, tapped Approve, tapped Decline,
+#: not decided in time, or taken back by whoever sent it (:data:`WITHDRAW`).
+APPROVAL_STATES = ("pending", "approved", "declined", "expired", "withdrawn")
 
 #: The documents the page writes when its owner taps Approve or Decline on a held intent:
 #: ``{kind, of: <intent id>, session, text, source: "console"}``. Not in ``intents.KINDS``,
 #: so the CLI a confined connector uses can never write one.
 DECISIONS = ("approve", "decline")
+
+#: The document a sender writes to take back its own message before it is delivered:
+#: ``{kind: "withdraw", of: <intent id>, source}``. It can only stop a message, never send
+#: one, so the source that queued the intent may write it (a connector included), and
+#: the courier settles the intent ``withdrawn`` if it is still queued or waiting for a
+#: tap. Like :data:`DECISIONS` it is not in ``intents.KINDS``: :func:`crowsnest.intents.
+#: withdraw` writes it, after the same checks the courier makes again.
+WITHDRAW = "withdraw"
+
+#: The names a connector uses for "whoever is watching" rather than for one session:
+#: an approved message addressed to one of these goes to the watching session (the
+#: first live name in ``[courier] watcher``, else a session in a lookout's directory),
+#: unless a session really has that name. Compared without case.
+LOOKOUT_NAMES = ("lookout", "the lookout", "bosun", "crowsnest")
 
 #: How long a held intent waits for its owner's tap before it expires, never delivered.
 DFLT_APPROVE_HOLD = timedelta(hours=12)
@@ -157,6 +175,10 @@ STATE_FILE = ".courier.json"
 #: notification's title; neither carries the message itself.
 AWAITING = (
     "waiting for your yes on the crowsnest page (Approve or Decline); expires {at} UTC"
+)
+#: The same, naming the page, so whoever reads the status can say where to tap.
+AWAITING_AT = (
+    "waiting for your yes: open {url} and tap Approve or Decline; expires {at} UTC"
 )
 APPROVAL_TITLE = "A voice message is waiting for your yes"
 
@@ -389,6 +411,7 @@ def tick(
     approve_sources: Iterable[str] = (),
     approve_hold: timedelta = DFLT_APPROVE_HOLD,
     announce: Callable[[str, str], bool] | None = None,
+    approve_url: str = "",
 ) -> dict:
     """Carry the console store at ``remote`` both ways once; the summary of what moved.
 
@@ -431,6 +454,14 @@ def tick(
       ``approve_hold`` expires, never delivered. Approval wins over ``deliver_sources``
       and over the watcher. Which intents were approved is kept in this machine's own
       state, never in a document, so no stored field can approve itself.
+    - ``approve_url`` is the page holding the card: a held intent's status line names it
+      (:data:`AWAITING_AT`), so a voice model reading ``intent status`` can say where to
+      tap. Held intents whose line predates it get the new line on the next tick.
+    - A ``kind: withdraw`` document (:data:`WITHDRAW`) from the source that queued an
+      intent, or from the page, settles that intent ``withdrawn`` while it is still queued
+      or waiting for a tap; nothing is sent. It can never approve.
+    - An approved ``ask`` or ``tell`` addressed to a name in :data:`LOOKOUT_NAMES` that is
+      no live session's goes to the watching session (``watcher``, then ``lookouts``).
     """
     from crowsnest import tools
     from crowsnest.hook import append_event
@@ -598,6 +629,15 @@ def tick(
             )
         remember()
 
+    def awaiting(expires_at: str) -> str:
+        # The status line of a held intent: where to tap, when it expires.
+        at = str(expires_at or "")[11:16]
+        return (
+            AWAITING_AT.format(url=approve_url, at=at)
+            if approve_url
+            else AWAITING.format(at=at)
+        )
+
     def hold_for_approval(intent: str, doc: dict, path: Path) -> None:
         if intent in posted:  # already delivered once: a re-queued id is not sent again
             _write(
@@ -623,7 +663,7 @@ def tick(
                 "asked_at": stamp,
                 "expires_at": _iso(expires),
             },
-            "answer": AWAITING.format(at=_iso(expires)[11:16]),
+            "answer": awaiting(_iso(expires)),
             "answered_at": stamp,
         }
         _write(path, held)
@@ -650,6 +690,43 @@ def tick(
 
     routed_now: set[str] = set()  # approved and routed in this tick: not routed twice
 
+    def withdraw(of: str, doc: dict, close: Callable[[str, str], None]) -> None:
+        # A sender taking back its own message: only ever stops one, so the source that
+        # queued it may ask (the page may withdraw anything). Never sends anything.
+        if of in posted:
+            return close("failed", f"{of} was already delivered: it cannot be withdrawn")
+        if not DOC_ID.match(of):
+            return close("failed", "that names no intent")
+        target_path = mirror / "intents" / f"{of}.json"
+        try:
+            target = json.loads(target_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return close("failed", "no such intent in the courier's mirror")
+        if not isinstance(target, dict) or str(target.get("kind") or "") not in HANDED:
+            return close("failed", f"{of} is not a message that can be withdrawn")
+        by = source_of(doc)
+        if by != CONSOLE_SOURCE and by != source_of(target):
+            return close("failed", "only its sender or the page can withdraw a message")
+        approval = (
+            target.get("approval") if isinstance(target.get("approval"), dict) else {}
+        )
+        status_ = target.get("status", "queued")
+        waiting = (
+            target.get("delivery") == APPROVAL and approval.get("state") == "pending"
+        )
+        if not (waiting or status_ == "queued"):
+            return close(
+                "failed", f"{of} is no longer waiting ({status_}): nothing to withdraw"
+            )
+        settle(
+            target_path,
+            target,
+            "withdrawn",
+            f"withdrawn by its sender at {stamp[11:16]} UTC: nothing was sent",
+        )
+        summary["answered"] += 1
+        close("done", f"withdrew {of}: nothing was sent")
+
     def decide(intent: str, doc: dict, path: Path) -> None:
         # The page's Approve or Decline: a document of source ``console`` that names a held
         # intent and repeats the session and text the owner was shown.
@@ -668,6 +745,8 @@ def tick(
             )
             summary["answered"] += 1
 
+        if kind == WITHDRAW:
+            return withdraw(of, doc, close)
         if source_of(doc) != CONSOLE_SOURCE:
             return close("failed", "only the page itself can approve or decline")
         if of in posted:
@@ -721,7 +800,7 @@ def tick(
     taps = [
         (intent, doc, path)
         for intent, doc, path in _docs(mirror, "intents")
-        if str(doc.get("kind") or "") in DECISIONS
+        if str(doc.get("kind") or "") in (*DECISIONS, WITHDRAW)
         and doc.get("status", "queued") == "queued"
     ]
     # In the order they were tapped, so a Decline made before an Approve wins.
@@ -760,6 +839,10 @@ def tick(
                     settle(path, doc, "expired", "not approved in time: nothing was sent")
                     summary["answered"] += 1
                 else:
+                    line = awaiting(str(approval.get("expires_at") or ""))
+                    if doc.get("answer") != line:  # held before the page was named
+                        doc = {**doc, "answer": line}
+                        _write(path, doc)
                     announce_once(intent, doc)
             continue
         if doc.get("status", "queued") == "handed" and doc.get("delivery") == PENDING:
@@ -796,7 +879,7 @@ def tick(
                 log_failure(f"courier: intent {intent} could not be held: {exc!r}")
                 summary["skipped"] += 1
             continue
-        if kind in DECISIONS:
+        if kind in (*DECISIONS, WITHDRAW):
             continue  # decided above; one that is still queued here failed to apply
         if kind == "recap":
             wanted = f"{session}@{where}" if where and all_homes else session
@@ -946,6 +1029,37 @@ def _brief(intent: str, kind: str, text: str, source: str = CONSOLE_SOURCE) -> s
         "happened, in your own words, never a command's output, a path or a secret: "
         f'crowsnest intent answer {intent} "<your answer>"'
     )
+
+
+def _the_lookout(watcher: Iterable[str], lookouts, find):
+    """The one session a message to "lookout" goes to: the first name in ``watcher`` that
+    ``find`` resolves to a live session, else the first of ``lookouts()`` (sessions in a
+    lookout's directory, by name so the choice is the same every tick); ``None`` if none.
+    A roster that cannot be read is ``None`` as well: nothing is sent on a guess.
+
+    >>> live = {'cn-mac': 'S1'}
+    >>> def find(n):
+    ...     if n in live: return live[n]
+    ...     raise KeyError(n)
+    >>> _the_lookout(('gone', 'cn-mac'), None, find)
+    'S1'
+    >>> _the_lookout((), lambda: [], find) is None
+    True
+    """
+    for who in watcher:
+        try:
+            return find(who)
+        except KeyError:
+            continue
+        except Exception:  # noqa: BLE001 -- the roster could not be read
+            return None
+    if lookouts is None:
+        return None
+    try:
+        found = sorted(lookouts(), key=lambda s: (getattr(s, "label", ""), str(s)))
+    except Exception:  # noqa: BLE001
+        return None
+    return found[0] if found else None
 
 
 def exact_session(
@@ -1327,7 +1441,17 @@ def _route(
     try:
         target = find(f"{name}@{where}" if where and all_homes else name)
     except KeyError:
-        return miss("no live session of that name to deliver to")
+        target = (
+            _the_lookout(watcher, lookouts, find)
+            if approved and not where and name.strip().casefold() in LOOKOUT_NAMES
+            else None
+        )
+        if target is None:
+            return miss(
+                "no lookout session is live to deliver to"
+                if name.strip().casefold() in LOOKOUT_NAMES
+                else "no live session of that name to deliver to"
+            )
     except Exception as exc:  # noqa: BLE001 -- nothing was sent: the old path still works
         from crowsnest.hook import log_failure
 
@@ -1349,7 +1473,10 @@ def _route(
             )
         except switchboard.Refused:
             return miss(f"{target.label}'s inbox did not take it")
-        reply = f"delivered to {target.label} at {stamp[11:16]} UTC; no answer yet"
+        called = " (the lookout)" if name.strip().casefold() in LOOKOUT_NAMES else ""
+        reply = (
+            f"delivered to {target.label}{called} at {stamp[11:16]} UTC; no answer yet"
+        )
         return {"doc": answered(reply, delivery=POSTED), "counted": "delivered"}
     if now - held_since >= hold:
         return miss(f"{target.label} stayed {target.status}")
