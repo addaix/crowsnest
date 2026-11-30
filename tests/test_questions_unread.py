@@ -276,10 +276,10 @@ def test_unread_keeps_the_unread_answers_and_prints_only_their_short_forms(
 
 
 def test_the_questions_command_keeps_u_for_unanswered():
-    from crowsnest.__main__ import main
-
     import contextlib
     import io
+
+    from crowsnest.__main__ import main
 
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf), contextlib.suppress(SystemExit):
@@ -315,3 +315,30 @@ def test_tools_questions_unread_keeps_only_probably_unread(tmp_path):
     assert [q["question"] for q in unread["questions"]] == ["Why is CI slow?"]
     assert all(q["probably_unread"] for q in unread["questions"])
     assert unread["counts"] == every["counts"]
+
+
+def test_questions_without_the_unread_flag_lists_every_question(tmp_path):
+    """`unread` is a flag, not the count of unread answers: a count of 1 once turned it on."""
+    from datetime import datetime, timedelta, timezone
+
+    def ago(minutes):
+        then = datetime.now(timezone.utc) - timedelta(minutes=minutes)
+        return then.isoformat().replace("+00:00", "Z")
+
+    transcript(
+        tmp_path, "a",
+        user("Why is CI slow?", at=ago(50), session="a", uuid="a1"),
+        assistant("Cold cache.", at=ago(49), session="a"),
+    )
+    transcript(
+        tmp_path, "b",
+        user("Why is it red?", at=ago(40), session="b", uuid="b1"),
+        assistant("A flaky test.", at=ago(39), session="b"),
+        user("thanks", at=ago(38), session="b", uuid="b2"),
+    )
+    config = tmp_path / "none.toml"
+    everything = tools.questions(home=tmp_path, config=config)
+    assert len(everything["questions"]) == 2
+    assert everything["counts"]["probably_unread"] == 1
+    only = tools.questions(home=tmp_path, config=config, unread=True)
+    assert [q["question"] for q in only["questions"]] == ["Why is CI slow?"]
