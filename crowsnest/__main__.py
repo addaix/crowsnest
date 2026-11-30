@@ -1988,9 +1988,7 @@ def revive_killed(
     if dry_run:
         return "\n".join(lines + ["(dry run: nothing started)"])
     lines.append(f"started: {len(got['started'])}")
-    lines += [
-        f"  {r['name']} pid {r['pid']}{_settings_line(r)}" for r in got["started"]
-    ]
+    lines += [f"  {r['name']} pid {r['pid']}{_settings_line(r)}" for r in got["started"]]
     lines += [f"  FAILED {r['name']}: {r['how']}" for r in got["failed"]]
     lines += [f"  REFUSED {r['name']}: {r['why']}" for r in got["refused"]]
     lines.append(f"still down: {len(got['after'])}")

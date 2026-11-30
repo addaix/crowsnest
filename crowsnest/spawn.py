@@ -1334,9 +1334,7 @@ def spawn(
     effort_source = "explicit" if effort else "default"
     if resume:
         # A resumed session keeps what it ran on; unknown means omit, never ours.
-        was = original_record(
-            resume, cwd=str(cwd), home=home, lineage_path=lineage_path
-        )
+        was = original_record(resume, cwd=str(cwd), home=home, lineage_path=lineage_path)
         if model is None:
             model, model_source = was["model"], was["source"] or "none"
         if not effort:
