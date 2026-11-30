@@ -337,6 +337,8 @@ def spawn_event(
     source: str = "event",
     confidence: str = "recorded",
     brief: str = "",
+    model: str | None = None,
+    effort: str | None = None,
 ) -> dict:
     """One ``spawn`` line for the event log, shaped like every other line in it.
 
@@ -351,6 +353,10 @@ def spawn_event(
 
     ``brief`` is the prompt the child was started with; the line keeps :func:`brief_of`
     it, under ``brief``, and has no such field when there was none.
+
+    ``model`` and ``effort`` are what the session was started with (``''`` is "passed
+    none"); a line without the keys comes from a version that did not record them, and
+    :func:`unrecorded_since` reads that absence.
     """
     parent = dict(parent or {})
     kept = brief_of(brief)
@@ -369,6 +375,8 @@ def spawn_event(
         "source": source,
         "confidence": confidence,
         **({"brief": kept} if kept else {}),
+        **({"model": model} if model is not None else {}),
+        **({"effort": effort} if effort is not None else {}),
     }
 
 
@@ -382,6 +390,8 @@ def record_spawn(
     lineage_path: str | Path | None = None,
     at: str = "",
     brief: str = "",
+    model: str | None = None,
+    effort: str | None = None,
 ) -> dict:
     """Write the ``spawn`` line for a session just created. **Never raises.**
 
@@ -408,6 +418,8 @@ def record_spawn(
             parent=parent,
             at=at or _now(),
             brief=brief,
+            model=model,
+            effort=effort,
         )
         _append(record, lineage_path=lineage_path)
         return record
@@ -440,6 +452,37 @@ def _edge_from_record(rec: Mapping) -> SpawnEdge | None:
         child_session_id=str(rec.get("session_id") or ""),
         parent_session_id=str(parent.get("session_id") or ""),
     )
+
+
+def unrecorded_since(
+    session_id: str, *, lineage_path: str | Path | None = None
+) -> list[str]:
+    """The ``at`` of every ``spawn`` line for ``session_id`` that recorded no model.
+
+    Such a line is a start (or resume) whose model and effort nobody wrote down: before
+    they were recorded, a resume with no ``--model`` took the resuming process's default,
+    so the transcript's newest requests after that moment are the default's, not the
+    session's. Never raises; unreadable means ``[]``. A resume made outside crowsnest (a hand-typed ``claude --resume``) leaves
+    no line and is not seen. A line missing the model *or* the effort counts.
+    """
+    try:
+        text = _store(lineage_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    found = []
+    for line in text.splitlines():
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if (
+            isinstance(rec, dict)
+            and rec.get("event") == SPAWN_EVENT
+            and rec.get("session_id") == session_id
+            and ("model" not in rec or "effort" not in rec)
+        ):
+            found.append(str(rec.get("at") or ""))
+    return found
 
 
 def spawn_briefs(*, lineage_path: str | Path | None = None) -> dict[str, dict]:

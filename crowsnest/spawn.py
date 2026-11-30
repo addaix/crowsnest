@@ -42,6 +42,7 @@ is the order. Bypass is never implied by anything else.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 import os
 import shlex
 import shutil
@@ -466,18 +467,39 @@ def pick_permission_mode(
     return picked
 
 
+#: A ``spawn`` line is written once the session registers, which can be after its first
+#: request; a line this close to the first request is the original start, not a resume.
+_START_SLACK = timedelta(minutes=10)
+
+
+def _when(stamp) -> "datetime | None":
+    """An ISO timestamp (``Z`` or an offset) as an aware datetime; ``None`` if unreadable."""
+    try:
+        t = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
 def original_settings(
     session_id: str,
     *,
     cwd: str = "",
     home: str | Path | None = None,
     tail_bytes: int = 4 << 20,
+    lineage_path: str | Path | None = None,
 ) -> tuple[str, str]:
     """The ``(model, effort)`` session ``session_id`` last ran on, ``''`` for each unknown.
 
     Read from the newest ``api-request`` record in the tail of its transcript
     (``params.model``, ``params.output_config.effort``), so a ``/model`` or ``/effort``
     during the session counts and the reviver's own defaults never do.
+
+    A resume that recorded no model (``lineage.jsonl``'s ``spawn`` line has none: every
+    revive before the model was recorded) made the session run on the resumer's default,
+    so requests after it are not the session's choice: the newest one *before* the latest
+    such resume wins. A line within ten minutes of the transcript's first request is the original
+    start, no resume. Lines that carry a model are deliberate, so later requests count.
 
     >>> original_settings('no-such-id', home='/no/such/home')
     ('', '')
@@ -492,13 +514,29 @@ def original_settings(
             lines = f.read().splitlines()
     except OSError:
         return "", ""
-    for line in reversed(lines):
+    requests = []
+    for line in lines:
         if b'"api-request"' not in line[:40]:
             continue
         try:
-            params = json.loads(line).get("params") or {}
+            rec = json.loads(line)
         except ValueError:
             continue
+        requests.append((_when(rec.get("timestamp")), rec.get("params") or {}))
+    if not requests:
+        return "", ""
+    first = next((t for t, _ in requests if t is not None), None)
+    from crowsnest.lineage import unrecorded_since
+
+    marks = [
+        t
+        for t in map(_when, unrecorded_since(session_id, lineage_path=lineage_path))
+        if t is not None and first is not None and t - first > _START_SLACK
+    ]
+    if marks:
+        cut = max(marks) - _START_SLACK / 5  # a resume's first request can precede its line
+        requests = [(t, p) for t, p in requests if t is not None and t < cut]
+    for _, params in reversed(requests):
         model = params.get("model")
         effort = (params.get("output_config") or {}).get("effort")
         return (
@@ -1258,7 +1296,9 @@ def spawn(
                 )
     if resume:
         # A resumed session keeps what it ran on; unknown means omit, never ours.
-        was_model, was_effort = original_settings(resume, cwd=str(cwd), home=home)
+        was_model, was_effort = original_settings(
+            resume, cwd=str(cwd), home=home, lineage_path=lineage_path
+        )
         model = was_model if model is None else model
         effort = effort or was_effort
     argv = claude_argv(
@@ -1324,6 +1364,10 @@ def spawn(
         project=Path(cwd).name if cwd else "",
         lineage_path=lineage_path,
         brief=prompt,
+        # Only what is known: a '' (account default) must not read as a deliberate
+        # choice to the next resume (see lineage.unrecorded_since).
+        model=model or None,
+        effort=effort or None,
     )
     parent = record.get("parent", {}) if record else {}
     if found is not None and builtin:
