@@ -3569,6 +3569,9 @@ def _quiet_register(
 #: How many questions show before the rest fold under *more*.
 QUESTIONS_SHOWN = 10
 
+#: The most characters of a half page the page carries (`crowsnest.halves.MAX_CHARS`).
+HALF_PAGE_LIMIT = 1800
+
 #: How many *probably read* questions a register lists (#233); the summary counts them all.
 PROBABLY_READ_SHOWN = 100
 
@@ -3626,8 +3629,10 @@ def _published(value: Any, limit: int) -> str:
 
 def _published_lines(value: Any, limit: int) -> str:
     """``value`` sanitised line by line, its line breaks kept, clipped at ``limit``."""
+    from crowsnest.live import withhold_blocks
+
     out, left = [], limit
-    for line in str(value or "").splitlines():
+    for line in withhold_blocks(value).splitlines():
         if left <= 0:
             out.append("\u2026")
             break
@@ -3804,7 +3809,12 @@ def _half_page(row: Mapping[str, Any], *, lean: bool, limit: int) -> str:
     text = answer if kind == "full" else str(row.get("half_text") or "")
     if not text.strip():
         return ""
-    drawn = markdown(text, clean=lambda line: publishable(line, limit=QUESTION_TEXT_LIMIT))
+    # A private-key block is withheld whole (it spans lines), then the renderer sanitises
+    # each line, and again with its markup marks removed. No `limit` on the sanitiser:
+    # clipping squeezes a line's spaces, and a code block needs its indentation.
+    from crowsnest.live import withhold_blocks
+
+    drawn = markdown(withhold_blocks(text)[: 2 * HALF_PAGE_LIMIT], clean=publishable)
     if not drawn:
         return ""
     tag = {

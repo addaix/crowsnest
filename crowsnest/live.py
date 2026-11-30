@@ -116,6 +116,20 @@ def publishable(value, *, limit: int | None = None) -> str:
     return clipped if clipped == clean else _html.unescape(_Sanitizer().text(clipped))
 
 
+_KEY_BLOCK = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----.*?(?:-----END [^-]*-----|\Z)", re.DOTALL)
+
+
+def withhold_blocks(text: str) -> str:
+    """``text`` with each private-key block replaced by a note. The sanitiser reads a line
+    at a time (a whole reply would be withheld for one secret), and a key's body lines
+    are no credential-shaped line by themselves.
+
+    >>> withhold_blocks("a\\n-----BEGIN PRIVATE KEY-----\\nMIIE\\n-----END PRIVATE KEY-----\\nb")
+    'a\\n[withheld: private key]\\nb'
+    """
+    return _KEY_BLOCK.sub("[withheld: private key]", str(text or ""))
+
+
 #: A sentence's end inside a clip window: where a clip would rather stop.
 _SENTENCE_END = re.compile(r"[.!?](?=\s+[A-Z0-9\[(\"'`*_#-])")
 

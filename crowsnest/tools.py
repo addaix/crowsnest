@@ -1578,7 +1578,25 @@ def questions_rows(
     rows = _questions.question_rows(
         found, now=now, keep_days=keep, live=live, spawned=spawned, gist=gist
     )
-    if generate and not (asked["made"] or asked["failed"] or asked["waiting"]):
+    from crowsnest import halves as _halves
+
+    halves_store = _halves.dflt_store() if half_store is None else half_store
+    spent = asked["made"] + asked["failed"]
+    if generate and not asked["waiting"]:
+        # One budget for the run's model calls: the gists', then what they left for the
+        # half pages, then the pairings only when neither asked anything.
+        replies = [r["answer"] for r in rows if r["probably_unread"] and r["answer"]]
+        made = _halves.refresh(
+            replies,
+            store=halves_store,
+            synthesiser=half_synthesiser,
+            limit=max(0, _gists.DFLT_LIMIT - spent),
+        )
+        spent += made["made"] + made["failed"]
+        if counts is not None:
+            counts["halves"] = made
+
+    if generate and not (spent or asked["waiting"]):
         # An answer given elsewhere is asked about only for what the turn left open.
         wanted = [
             (item_of(r), r["question"], _questions.candidates(r, found))
@@ -1592,22 +1610,6 @@ def questions_rows(
 
     def pair(row, candidates):
         return _gists.pairing(store, item_of(row), row["question"], candidates)
-
-    from crowsnest import halves as _halves
-
-    halves_store = _halves.dflt_store() if half_store is None else half_store
-    if generate and not asked["waiting"]:
-        # The same budget as the gists': what they did not spend.
-        spent = asked["made"] + asked["failed"]
-        replies = [r["answer"] for r in rows if r["probably_unread"] and r["answer"]]
-        made = _halves.refresh(
-            replies,
-            store=halves_store,
-            synthesiser=half_synthesiser,
-            limit=max(0, _gists.DFLT_LIMIT - spent),
-        )
-        if counts is not None:
-            counts["halves"] = made
 
     return _questions.question_rows(
         found,

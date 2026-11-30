@@ -54,11 +54,51 @@ def test_refresh_condenses_each_long_reply_once_within_the_budget():
     assert all("reply" in b for b in seen) and len(seen) == 3
     again = halves.refresh([LONG, *others], store=store, synthesiser=model, limit=3)
     assert again["made"] == 3 and again["current"] == 3 and again["waiting"] == 0
-    # a reply the model could not be reached for is asked again, not stored
-    boom = halves.refresh(
-        [LONG + "!"], store=store, synthesiser=lambda b: (_ for _ in ()).throw(OSError("x"))
+
+
+def test_a_reply_the_model_fails_on_is_asked_again_later_not_every_run():
+    from datetime import datetime, timedelta, timezone
+
+    def boom(brief):
+        raise OSError("down")
+
+    store, calls = {}, []
+    t0 = datetime(2026, 11, 30, 10, tzinfo=timezone.utc)
+    first = halves.refresh([LONG], store=store, synthesiser=boom, now=t0)
+    assert first["failed"] == 1 and store[halves.key_of(LONG)]["tries"] == 1
+    # the card falls back to the raw cut meanwhile
+    assert halves.half_of(store, LONG)["kind"] == "raw"
+    quiet = halves.refresh(
+        [LONG], store=store, synthesiser=lambda b: calls.append(b) or NOT_ASKED_AGAIN,
+        now=t0 + timedelta(minutes=5),
     )
-    assert boom["failed"] == 1 and halves.key_of(LONG + "!") not in store
+    assert quiet["current"] == 1 and calls == []
+    later = halves.refresh(
+        [LONG], store=store, synthesiser=lambda b: calls.append(b) or NOT_ASKED_AGAIN,
+        now=t0 + timedelta(hours=2),
+    )
+    assert later["made"] == 1 and halves.half_of(store, LONG)["kind"] == "generated"
+    # a second failure waits twice as long
+    again = {}
+    halves.refresh([LONG], store=again, synthesiser=boom, now=t0)
+    halves.refresh([LONG], store=again, synthesiser=boom, now=t0 + timedelta(hours=2))
+    assert again[halves.key_of(LONG)]["tries"] == 2
+    assert halves.refresh([LONG], store=again, synthesiser=boom, now=t0 + timedelta(hours=3))["current"] == 1
+
+
+def test_lost_compares_whole_pieces_never_a_part_of_something_longer():
+    assert halves.lost("It took 3 s and 2023 runs.", "2023 runs.") == ["3"]
+    assert halves.lost("see https://e.org/x", "see https://e.org/xyz") == ["https://e.org/x"]
+    assert halves.lost("Run `make` then `make test`", "Run `make test`") == ["make"]
+    # a reply with more numbers than fit in a short text is not refused for the rest
+    many = " ".join(f"line {i} of file.py:{i}00" for i in range(60))
+    text = " ".join(str(i) for i in range(1, 13))
+    assert halves.lost(many, text) == [] or len(halves.lost(many, text)) <= 12
+    assert len(halves._pieces(many)[2]) > halves.MAX_NUMBERS
+
+
+def test_a_condensed_text_over_the_character_cap_is_refused():
+    assert halves.kept({"text": "x" * (halves.MAX_CHARS + 1)}, "short") == ""
 
 
 def test_a_badly_condensed_reply_is_stored_empty_and_falls_back_to_raw():
@@ -163,3 +203,28 @@ def test_generation_spends_what_the_gists_left_and_waits_when_they_wait(tmp_path
         counts=again, now=NOW,
     )
     assert "halves" not in again and len(calls) == 1
+
+
+def test_a_private_key_block_is_withheld_whole_from_the_model_and_the_page(tmp_path):
+    key = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\nabcdEFGH1234\n-----END PRIVATE KEY-----"
+    assert "MIIEvQ" not in halves.brief_of(f"Here:\n{key}\nafter")["reply"]
+    html = drawn(tmp_path, f"Here is the key:\n{key}\n" + "Filler words here. " * 20)
+    assert "MIIEvQ" not in html and "abcdEFGH" not in html and "withheld: private key" in html
+
+
+def test_the_pairings_are_asked_only_when_nothing_else_was(tmp_path, monkeypatch):
+    from crowsnest import gists
+
+    asked(tmp_path, reply=LONG, more=False)
+    monkeypatch.setattr(gists, "refresh", lambda *a, **k: {"made": 0, "failed": 0, "waiting": 0})
+    paired = []
+    monkeypatch.setattr(gists, "refresh_pairs", lambda *a, **k: paired.append(1) or {})
+    tools.questions_rows(
+        home=tmp_path, generate=True, cache_dir=tmp_path / "c", gist_store={},
+        half_store={}, half_synthesiser=lambda b: NOT_ASKED_AGAIN, counts={}, now=NOW,
+    )
+    assert paired == []  # the half page spent the run's budget
+    tools.questions_rows(
+        home=tmp_path, generate=True, cache_dir=tmp_path / "c", gist_store={},
+        half_store={"x": 1}, half_synthesiser=lambda b: NOT_ASKED_AGAIN, counts={}, now=NOW,
+    )

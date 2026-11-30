@@ -63,3 +63,37 @@ def test_the_cleaner_runs_before_anything_is_made_of_a_line():
 
 def test_empty_text_is_empty():
     assert render("") == "" and render(None) == ""
+
+
+def clean_page(line):
+    from crowsnest.live import publishable
+
+    return publishable(line)
+
+
+@pytest.mark.parametrize(
+    "split",
+    ["ghp_**" + "A" * 18 + "**" + "A" * 18, "ghp_`" + "A" * 18 + "`" + "A" * 18],
+)
+def test_a_credential_split_by_markup_is_withheld(split):
+    html = render(f"token {split} here", clean=clean_page)
+    assert "AAAAAAAAAAAAAAAAAA" not in html and "withheld" in html
+
+
+def test_a_code_blocks_indentation_survives_the_page_cleaner():
+    html = render("```python\ndef f():\n    return 1\n```", clean=clean_page)
+    assert "    return 1" in html
+
+
+def test_emphasis_marks_in_an_address_do_not_reach_the_attribute_and_nest_cleanly():
+    html = render("[x](https://e.org/**) and **y**")
+    assert 'href="https://e.org/**"' in html and "<strong>y</strong>" in html
+    assert render("[**bold** link](https://e.org/a)").count("<strong>") == 1
+
+
+def test_a_line_of_brackets_is_not_quadratic():
+    import time
+
+    start = time.perf_counter()
+    render("[" * 20000)
+    assert time.perf_counter() - start < 1.0

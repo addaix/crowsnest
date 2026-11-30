@@ -37,13 +37,20 @@ _INDENTED = re.compile(r"^( {4}|\t)(.*)$")
 _CODE = re.compile(r"`([^`\n]+)`")
 _BOLD = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")
 _ITALIC = re.compile(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])")
-#: ``[text](address)`` as it reads *after* escaping: ``&`` is ``&amp;`` by then.
-_LINK = re.compile(r"\[([^\]\n]+)\]\((https?://[^\s)<>\"']+)\)")
+#: ``[text](address)`` as it reads *after* escaping: ``&`` is ``&amp;`` by then. Bounded, so
+#: a line of brackets cannot make the match quadratic.
+_LINK = re.compile(r"\[([^\[\]\n]{1,500})\]\((https?://[^\s)<>\"']{1,2000})\)")
+#: What markup removes from a line before the sanitiser reads it again (see ``_withheld``).
+_MARKUP = re.compile(r"[*`]")
+
+
+def _emphasis(text: str) -> str:
+    return _ITALIC.sub(r"<em>\1</em>", _BOLD.sub(r"<strong>\1</strong>", text))
 
 
 def _inline(escaped: str) -> str:
     """Inline markup over text that is already escaped: code first (its content is left
-    alone), then links, bold and italics in what is between."""
+    alone), then links and emphasis in what is between."""
     out, last = [], 0
     for found in _CODE.finditer(escaped):
         out.append(_marks(escaped[last : found.start()]))
@@ -54,19 +61,41 @@ def _inline(escaped: str) -> str:
 
 
 def _marks(text: str) -> str:
-    text = _LINK.sub(
-        lambda m: f'<a href="{m.group(2)}" rel="noopener noreferrer" target="_blank">{m.group(1)}</a>',
-        text,
-    )
-    text = _BOLD.sub(r"<strong>\1</strong>", text)
-    return _ITALIC.sub(r"<em>\1</em>", text)
+    """Links, then emphasis, in text with no code span. A link becomes a placeholder
+    first, so emphasis marks inside its address cannot reach its attribute, and its text
+    takes emphasis of its own."""
+    links: list[str] = []
+
+    def keep(m: re.Match) -> str:
+        links.append(
+            f'<a href="{m.group(2)}" rel="noopener noreferrer" target="_blank">'
+            f"{_emphasis(m.group(1))}</a>"
+        )
+        return f"\x00{len(links) - 1}\x00"
+
+    text = _emphasis(_LINK.sub(keep, text))
+    return re.sub(r"\x00(\d+)\x00", lambda m: links[int(m.group(1))], text)
+
+
+def _withheld(line: str, clean: Callable[[str], str] | None) -> str:
+    """``line`` cleaned twice: as written, and with its markup marks taken out, because
+    ``ghp_**AAAA**AAAA`` is no credential until the marks are gone and is one on the page.
+    When the second reading changes anything, the marks-free reading is what is kept."""
+    if clean is None:
+        return line
+    line = clean(line)
+    bare = _MARKUP.sub("", line)
+    cleaned = clean(bare)
+    return line if cleaned == bare else cleaned
 
 
 def render(text: str, *, clean: Callable[[str], str] | None = None) -> str:
     """``text`` (markdown) as a fragment of HTML that carries no script and no attribute
     but a link's ``href``.
 
-    ``clean`` is applied to every source line before it is escaped.
+    ``clean`` is applied to every source line before it is escaped, and again to the line
+with its markup marks (``* ` ``) removed, so a credential-shaped string split by markup
+is withheld too.
 
     >>> render("Use `ls -l`.\\n\\n- one\\n- **two**")
     '<p>Use <code>ls -l</code>.</p><ul><li>one</li><li><strong>two</strong></li></ul>'
@@ -75,7 +104,8 @@ def render(text: str, *, clean: Callable[[str], str] | None = None) -> str:
     >>> render("[docs](https://example.org/a?b=1&c=2)")
     '<p><a href="https://example.org/a?b=1&amp;c=2" rel="noopener noreferrer" target="_blank">docs</a></p>'
     """
-    lines = [(clean(line) if clean else line) for line in str(text or "").splitlines()]
+    text = str(text or "").replace("\x00", "")
+    lines = [_withheld(line, clean) for line in text.splitlines()]
     esc = [html.escape(line, quote=True) for line in lines]
     blocks: list[str] = []
     paragraph: list[str] = []

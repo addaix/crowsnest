@@ -57,6 +57,11 @@ REPLY_LIMIT = 8000
 #: How many replies one refresh condenses: the rest wait for the next publish.
 DFLT_LIMIT = 4
 
+#: How long to wait before asking again about a reply the model failed on, doubling with
+#: each failure up to the longest.
+RETRY_BASE_SECONDS = 3600
+RETRY_MAX_SECONDS = 86400
+
 #: How many calls run at once, and how long one may take (as the gists').
 DFLT_WORKERS = 4
 DFLT_TIMEOUT = 120
@@ -130,29 +135,54 @@ def cut(reply: str, *, limit: int = HALF_PAGE_CHARS) -> str:
 
 
 def brief_of(reply: str) -> dict:
-    """What the model is shown: the reply, sanitised line by line and clipped."""
-    from crowsnest.live import publishable
+    """What the model is shown: the reply, sanitised whole and clipped."""
+    from crowsnest.live import publishable, withhold_blocks
 
-    lines = [publishable(line, limit=REPLY_LIMIT) for line in str(reply or "").splitlines()]
+    lines = [publishable(line) for line in withhold_blocks(reply).splitlines()]
     return {"reply": "\n".join(lines)[:REPLY_LIMIT]}
 
 
+#: How many distinct numbers a condensed text must keep: more than this cannot all fit in
+#: :data:`MAX_WORDS` words, and a rule no reply can meet only sends it to the raw cut.
+MAX_NUMBERS = 12
+
+#: The longest a condensed text may be, in characters.
+MAX_CHARS = 2 * HALF_PAGE_CHARS
+
+
+def _pieces(text: str) -> tuple[list[str], list[str], list[str]]:
+    """The links, the code spans and the numbers (outside both) of ``text``, in order and
+    without repeats."""
+    links = list(dict.fromkeys(m.group(0).rstrip(".,;:") for m in _LINK.finditer(text)))
+    codes = list(dict.fromkeys(m.group(1) for m in _CODE.finditer(text)))
+    bare = _CODE.sub(" ", _LINK.sub(" ", text))
+    numbers = list(dict.fromkeys(m.group(0).rstrip(".,;:") for m in _NUMBER.finditer(bare)))
+    return links, codes, numbers
+
+
 def lost(source: str, text: str) -> list[str]:
-    """What the condensed ``text`` dropped of ``source``: its links, code spans and numbers.
+    """What the condensed ``text`` dropped of ``source``: its links, its code spans and its
+    numbers (the first :data:`MAX_NUMBERS`), each compared as a whole, never as a part of
+    something longer.
 
     >>> lost("Run `make test` (12 tests, https://e.org/x).", "Run `make test`: 12 tests.")
     ['https://e.org/x']
     >>> lost("It took 3 s.", "It was quick.")
     ['3']
+    >>> lost("It took 3 s and 2023 runs.", "2023 runs.")
+    ['3']
+    >>> lost("see https://e.org/x", "see https://e.org/xyz")
+    ['https://e.org/x']
     """
-    missing = []
-    for pattern, kind in ((_LINK, 0), (_CODE, 1), (_NUMBER, 0)):
-        for found in pattern.finditer(source):
-            piece = found.group(kind) if kind else found.group(0)
-            piece = piece.rstrip(".,;:")
-            if piece and piece not in text and piece not in missing:
-                missing.append(piece)
-    return missing
+    (links, codes, numbers), (kept_links, kept_codes, kept_numbers) = (
+        _pieces(source),
+        _pieces(text),
+    )
+    return (
+        [x for x in links if x not in kept_links]
+        + [x for x in codes if x not in kept_codes]
+        + [x for x in numbers[:MAX_NUMBERS] if x not in kept_numbers]
+    )
 
 
 def _words(text: str) -> int:
@@ -164,7 +194,9 @@ def kept(answer: Mapping, source: str) -> str:
     a string of at most :data:`MAX_WORDS` words that lost no link, code span or number of
     the (sanitised) source."""
     text = answer.get("text") if isinstance(answer, Mapping) else None
-    if not isinstance(text, str) or not text.strip() or _words(text) > MAX_WORDS:
+    if not isinstance(text, str) or not text.strip():
+        return ""
+    if _words(text) > MAX_WORDS or len(text) > MAX_CHARS:
         return ""
     if lost(brief_of(source)["reply"], text):
         return ""
@@ -183,7 +215,8 @@ def refresh(
     """Condense each reply (newest first, as given) that has no document yet, at most
     ``limit``, ``workers`` at a time. A reply the model fails on is asked again next time;
     one it condensed badly is stored empty, so it falls back to :func:`cut` and is not asked
-    again until the reply changes. Returns ``{"made", "failed", "current", "waiting"}``.
+    again until the reply changes. A failure is stored too, with the moment and a count, and
+    asked again after an hour, then two, up to a day. Returns ``{"made", "failed", "current", "waiting"}``.
     """
     store = dflt_store() if store is None else store
     if synthesiser is None:
@@ -197,7 +230,8 @@ def refresh(
         if fits(reply) or reply in seen:
             continue
         seen.add(reply)
-        if (store.get(key_of(reply)) or {}).get("rev") == revision_of(reply):
+        doc = store.get(key_of(reply)) or {}
+        if doc.get("rev") == revision_of(reply) and not _retry_due(doc, now):
             current += 1
             continue
         todo.append(reply)
@@ -216,11 +250,19 @@ def refresh(
     for reply, answer in zip(batch, answers, strict=True):
         if answer is None:
             failed += 1
+            tries = int((store.get(key_of(reply)) or {}).get("tries") or 0) + 1
+            # Not condensed, and not asked again at once: the card shows the raw cut.
+            store[key_of(reply)] = {
+                "rev": revision_of(reply),
+                "text": "",
+                "failed_at": now.isoformat(timespec="seconds"),
+                "tries": tries,
+            }
             continue
         store[key_of(reply)] = {
             "rev": revision_of(reply),
             "text": kept(answer, reply),
-            "model": str((answer or {}).get("model") or "") if isinstance(answer, Mapping) else "",
+            "model": str(answer.get("model") or "") if isinstance(answer, Mapping) else "",
             "made_at": now.isoformat(timespec="seconds"),
         }
         made += 1
@@ -230,6 +272,22 @@ def refresh(
         "current": current,
         "waiting": max(0, len(todo) - limit),
     }
+
+
+def _retry_due(doc: Mapping, now: datetime) -> bool:
+    """Whether a document that records a failure is old enough to be asked about again."""
+    if not doc.get("failed_at"):
+        return False
+    try:
+        failed = datetime.fromisoformat(str(doc["failed_at"]))
+    except ValueError:
+        return True
+    if failed.tzinfo is None:
+        failed = failed.replace(tzinfo=timezone.utc)
+    wait = min(
+        RETRY_BASE_SECONDS * 2 ** max(0, int(doc.get("tries") or 1) - 1), RETRY_MAX_SECONDS
+    )
+    return (now - failed).total_seconds() >= wait
 
 
 def half_of(store: Mapping[str, dict], reply: str) -> dict:
