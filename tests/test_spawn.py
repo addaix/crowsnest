@@ -1506,17 +1506,24 @@ def test_a_resume_that_recorded_no_model_cannot_poison_the_next_one(tmp_path):
     rows = [
         req("2026-11-30T08:00:00.000Z", "claude-opus-5-5", "high"),
         req("2026-11-30T08:30:00.000Z", "claude-opus-5-5", "high"),
-        req("2026-11-30T11:00:00.000Z", "claude-sonnet-5-5", "medium"),  # after the revive
+        req(
+            "2026-11-30T11:00:00.000Z", "claude-sonnet-5-5", "medium"
+        ),  # after the revive
     ]
     (d / "s1.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     lineage = tmp_path / "lineage.jsonl"
     start = {"event": "spawn", "session_id": "s1", "at": "2026-11-30T08:00:30+00:00"}
     revive = {"event": "spawn", "session_id": "s1", "at": "2026-11-30T10:55:00+00:00"}
     lineage.write_text(json.dumps(start) + "\n" + json.dumps(revive) + "\n")
-    kw = dict(cwd="/some/repo", home=tmp_path, lineage_path=lineage)
+    kw = {"cwd": "/some/repo", "home": tmp_path, "lineage_path": lineage}
     assert original_settings("s1", **kw) == ("claude-opus-5-5", "high")
     # a later resume that recorded its model is deliberate: the newest request counts again
-    fixed = {**revive, "at": "2026-11-30T12:00:00+00:00", "model": "claude-opus-5-5", "effort": "high"}
+    fixed = {
+        **revive,
+        "at": "2026-11-30T12:00:00+00:00",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+    }
     lineage.write_text(lineage.read_text() + json.dumps(fixed) + "\n")
     rows.append(req("2026-11-30T12:05:00.000Z", "claude-opus-5-5", "high"))
     (d / "s1.jsonl").write_text("\n".join(json.dumps(r) for r in rows))

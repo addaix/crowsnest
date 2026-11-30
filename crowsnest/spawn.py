@@ -534,7 +534,9 @@ def original_settings(
         if t is not None and first is not None and t - first > _START_SLACK
     ]
     if marks:
-        cut = max(marks) - _START_SLACK / 5  # a resume's first request can precede its line
+        cut = (
+            max(marks) - _START_SLACK / 5
+        )  # a resume's first request can precede its line
         requests = [(t, p) for t, p in requests if t is not None and t < cut]
     for _, params in reversed(requests):
         model = params.get("model")
