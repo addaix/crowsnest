@@ -481,19 +481,24 @@ def _when(stamp) -> datetime | None:
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
-def original_settings(
+def original_record(
     session_id: str,
     *,
     cwd: str = "",
     home: str | Path | None = None,
     tail_bytes: int = 4 << 20,
     lineage_path: str | Path | None = None,
-) -> tuple[str, str]:
-    """The ``(model, effort)`` session ``session_id`` last ran on, ``''`` for each unknown.
+) -> dict:
+    """What session ``session_id`` last ran on: ``{model, effort, source}``, ``''`` for each unknown.
 
-    Read from the newest ``api-request`` record in the tail of its transcript
+    ``source`` is ``'api-request'`` or ``'assistant'`` (see below), ``''`` when nothing is
+    recorded. Read from the newest ``api-request`` record in the tail of its transcript
     (``params.model``, ``params.output_config.effort``), so a ``/model`` or ``/effort``
-    during the session counts and the reviver's own defaults never do.
+    during the session counts and the reviver's own defaults never do. Of those, the
+    newest of the main thread (``querySource`` ``repl_main_thread``) wins, since a side
+    request (a title, an SDK call) may use another model; with none, the newest of any
+    kind. A transcript with no request at all falls back to the newest assistant message's
+    ``message.model`` (no effort is recorded there).
 
     A resume that recorded no model (``lineage.jsonl``'s ``spawn`` line has none: every
     revive before the model was recorded) made the session run on the resumer's default,
@@ -501,11 +506,12 @@ def original_settings(
     such resume wins. A line within ten minutes of the transcript's first request is the original
     start, no resume. Lines that carry a model are deliberate, so later requests count.
 
-    >>> original_settings('no-such-id', home='/no/such/home')
-    ('', '')
+    >>> original_record('no-such-id', home='/no/such/home')
+    {'model': '', 'effort': '', 'source': ''}
     """
     from crowsnest.registry import transcript_path
 
+    none = {"model": "", "effort": "", "source": ""}
     path = transcript_path(cwd, session_id, home=home)
     try:
         with open(path, "rb") as f:
@@ -513,18 +519,34 @@ def original_settings(
             f.seek(max(0, f.tell() - tail_bytes))
             lines = f.read().splitlines()
     except OSError:
-        return "", ""
+        return none
     requests = []
+    assistant = ""
     for line in lines:
-        if b'"api-request"' not in line[:40]:
+        head = line[:40]
+        is_request = b'"api-request"' in head
+        if not is_request and b'"assistant"' not in head:
             continue
         try:
             rec = json.loads(line)
         except ValueError:
             continue
-        requests.append((_when(rec.get("timestamp")), rec.get("params") or {}))
+        if is_request:
+            requests.append(
+                (
+                    _when(rec.get("timestamp")),
+                    rec.get("params") or {},
+                    rec.get("querySource") == "repl_main_thread",
+                )
+            )
+            continue
+        m = (rec.get("message") or {}).get("model")
+        if isinstance(m, str) and m and not m.startswith("<"):
+            assistant = m
     if not requests:
-        return "", ""
+        if assistant:
+            return {"model": assistant, "effort": "", "source": "assistant"}
+        return none
     first = next((t for t, _ in requests if t is not None), None)
     from crowsnest.lineage import unrecorded_since
 
@@ -537,15 +559,27 @@ def original_settings(
         cut = (
             max(marks) - _START_SLACK / 5
         )  # a resume's first request can precede its line
-        requests = [(t, p) for t, p in requests if t is not None and t < cut]
-    for _, params in reversed(requests):
+        requests = [r for r in requests if r[0] is not None and r[0] < cut]
+    main = [r for r in requests if r[2]]
+    for _, params, _main in reversed(main or requests):
         model = params.get("model")
         effort = (params.get("output_config") or {}).get("effort")
-        return (
-            model if isinstance(model, str) else "",
-            effort if isinstance(effort, str) else "",
-        )
-    return "", ""
+        return {
+            "model": model if isinstance(model, str) else "",
+            "effort": effort if isinstance(effort, str) else "",
+            "source": "api-request",
+        }
+    return none
+
+
+def original_settings(session_id: str, **kw) -> tuple[str, str]:
+    """The ``(model, effort)`` of :func:`original_record`, same arguments.
+
+    >>> original_settings('no-such-id', home='/no/such/home')
+    ('', '')
+    """
+    r = original_record(session_id, **kw)
+    return r["model"], r["effort"]
 
 
 def claude_argv(
@@ -1296,13 +1330,18 @@ def spawn(
                     f"once by hand (`cd {folder} && claude`, accept the dialog), or "
                     "pass --trust to record it as trusted."
                 )
+    model_source = "explicit" if model is not None else "default"
+    effort_source = "explicit" if effort else "default"
     if resume:
         # A resumed session keeps what it ran on; unknown means omit, never ours.
-        was_model, was_effort = original_settings(
+        was = original_record(
             resume, cwd=str(cwd), home=home, lineage_path=lineage_path
         )
-        model = was_model if model is None else model
-        effort = effort or was_effort
+        if model is None:
+            model, model_source = was["model"], was["source"] or "none"
+        if not effort:
+            effort = was["effort"]
+            effort_source = was["source"] if effort else "none"
     argv = claude_argv(
         name,
         prompt=prompt,
@@ -1395,6 +1434,9 @@ def spawn(
             "home": where,
             "parent": parent,
             "model": model,
+            "effort": effort,
+            "model_source": model_source,
+            "effort_source": effort_source,
         }
     return {
         "name": name,
@@ -1404,4 +1446,7 @@ def spawn(
         "home": where,
         "parent": parent,
         "model": model,
+        "effort": effort,
+        "model_source": model_source,
+        "effort_source": effort_source,
     }

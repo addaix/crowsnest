@@ -1,0 +1,149 @@
+"""A revived session comes back on its own model and effort, and a reboot's casualties come back in bulk.
+
+No real session starts: ``spawner`` is the seam, and records the argv it is handed.
+"""
+
+import importlib
+import json
+import os
+from pathlib import Path
+
+import pytest
+from fixtures import registry_record, write_registry
+
+from crowsnest import guard, registry, tools
+from crowsnest.registry import project_slug
+from crowsnest.spawn import original_record
+
+spawn_module = importlib.import_module("crowsnest.spawn")
+
+CWD = "/w/demo"
+
+
+def _transcript(home, sid, *rows, cwd=CWD):
+    path = home / "projects" / project_slug(cwd) / f"{sid}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    return path
+
+
+def _request(model, effort, source="repl_main_thread"):
+    return {
+        "type": "api-request",
+        "querySource": source,
+        "params": {"model": model, "output_config": {"effort": effort}},
+    }
+
+
+@pytest.fixture
+def started(monkeypatch):
+    """Spawner stand-in: records each argv and registers a live process for the session."""
+    monkeypatch.setattr(
+        spawn_module,
+        "live_sessions",
+        lambda **kw: registry.live_sessions(is_alive=lambda pid: pid >= 5000, **kw),
+    )
+    monkeypatch.setattr(tools, "_url_of", lambda pid, home, **_: "")
+    argvs: list[list[str]] = []
+
+    def spawner(argv, *, cwd, name, home):
+        argvs.append(argv)
+        write_registry(
+            Path(home), registry_record(5000 + len(argvs), f"new{len(argvs)}", name=name, status="busy")
+        )
+
+    spawner.argvs = argvs
+    return spawner
+
+
+def _flag(argv, flag):
+    return argv[argv.index(flag) + 1] if flag in argv else None
+
+
+def _dead_session(home, pid, sid, name, *, status="busy", model="claude-fable-5-2", effort="high"):
+    write_registry(home, registry_record(pid, sid, name=name, cwd=CWD, status=status))
+    rows = [_request(model, effort)] if model else [{"type": "user"}]
+    return _transcript(home, sid, *rows)
+
+
+def test_revive_resumes_on_its_own_model_and_effort(tmp_path, monkeypatch, started):
+    home = tmp_path / "home"
+    _dead_session(home, 901, "s1", "cn-x")
+    monkeypatch.setattr(guard, "claude_alive", lambda pid, proc=None: False)
+    got = tools.revive(
+        "cn-x", cwd=CWD, home=home, config=tmp_path / "none.toml", spawner=started
+    )
+    argv = started.argvs[0]
+    assert _flag(argv, "--resume") == "s1"
+    assert _flag(argv, "--model") == "claude-fable-5-2"
+    assert _flag(argv, "--effort") == "high"
+    assert got["action"] == "resumed"
+    assert (got["model_source"], got["effort_source"]) == ("api-request", "api-request")
+
+
+def test_revive_flags_win(tmp_path, monkeypatch, started):
+    home = tmp_path / "home"
+    _dead_session(home, 901, "s1", "cn-x")
+    monkeypatch.setattr(guard, "claude_alive", lambda pid, proc=None: False)
+    got = tools.revive(
+        "cn-x", cwd=CWD, home=home, config=tmp_path / "none.toml", spawner=started,
+        model="haiku", effort="low",
+    )
+    argv = started.argvs[0]
+    assert (_flag(argv, "--model"), _flag(argv, "--effort")) == ("haiku", "low")
+    assert (got["model_source"], got["effort_source"]) == ("explicit", "explicit")
+
+
+def test_the_main_thread_request_beats_a_newer_side_request(tmp_path):
+    _transcript(
+        tmp_path,
+        "s1",
+        _request("claude-opus-5-5", "xhigh"),
+        _request("claude-haiku-5-5", "low", source="sdk"),
+    )
+    r = original_record("s1", cwd=CWD, home=tmp_path)
+    assert (r["model"], r["effort"]) == ("claude-opus-5-5", "xhigh")
+
+
+def test_a_later_model_switch_is_what_is_kept(tmp_path):
+    _transcript(tmp_path, "s1", _request("claude-sonnet-5-5", "medium"), _request("claude-fable-5-2", "high"))
+    assert original_record("s1", cwd=CWD, home=tmp_path)["model"] == "claude-fable-5-2"
+
+
+def test_without_a_request_the_last_assistant_model_is_used_and_named(tmp_path):
+    _transcript(
+        tmp_path,
+        "s1",
+        {"type": "assistant", "message": {"model": "claude-opus-5-5", "content": []}},
+        {"type": "user"},
+    )
+    r = original_record("s1", cwd=CWD, home=tmp_path)
+    assert r == {"model": "claude-opus-5-5", "effort": "", "source": "assistant"}
+
+
+def test_revive_killed_lists_then_resumes_each_on_its_own_model(tmp_path, started):
+    home = tmp_path / "home"
+    _dead_session(home, 901, "a", "worker-a", model="claude-fable-5-2", effort="high")
+    _dead_session(home, 902, "b", "worker-b", status="waiting", model="claude-opus-5-5", effort="xhigh")
+    _dead_session(home, 903, "c", "worker-c", status="idle")  # nothing in flight
+    _dead_session(home, 904, "d", "worker-d", model="")  # no model recorded
+    write_registry(home, registry_record(os.getpid(), "e", name="worker-e", status="busy"))  # alive
+
+    def alive(pid):
+        return pid >= 5000 or pid == os.getpid()
+
+    cfg = tmp_path / "none.toml"
+    dry = tools.revive_killed(home=home, config=cfg, dry_run=True, is_alive=alive)
+    assert sorted(k["name"] for k in dry["before"]) == ["worker-a", "worker-b", "worker-d"]
+    assert started.argvs == [] and dry["started"] == []
+
+    got = tools.revive_killed(home=home, config=cfg, spawner=started, is_alive=alive)
+    by_name = {r["name"]: r for r in got["started"]}
+    assert set(by_name) == {"worker-a", "worker-b", "worker-d"}
+    by_resume = {_flag(a, "--resume"): a for a in started.argvs}
+    assert (_flag(by_resume["a"], "--model"), _flag(by_resume["a"], "--effort")) == ("claude-fable-5-2", "high")
+    assert (_flag(by_resume["b"], "--model"), _flag(by_resume["b"], "--effort")) == ("claude-opus-5-5", "xhigh")
+    # Nothing recorded: no --model at all, never the reviver's own default.
+    assert "--model" not in by_resume["d"] and "--effort" not in by_resume["d"]
+    assert by_name["worker-d"]["model_source"] == "none"
+    assert got["after"] == []
