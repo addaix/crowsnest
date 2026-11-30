@@ -686,25 +686,35 @@ def questions(
     home: str | None = None,
     all_homes: bool = False,
     unanswered: bool = False,
+    unread: bool = False,
     json: bool = False,
 ):
     """What you asked your sessions in the last two weeks, and what each answered.
 
     Newest first, one line per question: when, the session, the question, and the first
-    words of the answer (`--unanswered` for those no turn answered). `--json` gives each
-    row whole, with the message it was in and the full reply, and whether its answer is
-    `probably_unread` (nothing typed after it, and not marked Seen, Later or Done).
+    words of the answer (`--unanswered` for those no turn answered). `--unread` keeps
+    the answers probably unread (nothing typed after it, and not marked Seen, Later or
+    Done) and prints only short forms: the question's and the answer's gists, never the
+    reply. `--json` gives each row whole, with the message it was in, the full reply and
+    `probably_unread`.
     """
     import json as _json
 
-    found = tools.questions(home=home, all_homes=all_homes, unanswered=unanswered)
+    found = tools.questions(
+        home=home, all_homes=all_homes, unanswered=unanswered, unread=unread
+    )
     if json:
         return _json.dumps(found, indent=2)
     out = []
     for row in found["questions"]:
         when = _when(row["asked_at"])
-        said = row["answer"] if row["answer"] else f"({row['state']})"
-        out.append(f"{when} {row['label'][:20]:<21}{_one_line(row['question'], 70)}")
+        if unread:
+            asked = row.get("q_gist") or row["question"]
+            said = row.get("a_gist") or "(no short form of the answer yet)"
+        else:
+            asked = row["question"]
+            said = row["answer"] if row["answer"] else f"({row['state']})"
+        out.append(f"{when} {row['label'][:20]:<21}{_one_line(asked, 70)}")
         out.append(f"{'':>{len(when) + 22}}-> {_one_line(said, 70)}")
     counts = found["counts"]
     out.append(
@@ -2084,6 +2094,10 @@ def open(session: str, *, home: str | None = None, all_homes: bool = False) -> s
 # and `--profile` gets no short form. `_cw` is the parser's documented function-attribute
 # tier, a plain dict so declaring this costs no import.
 spawn._cw = {"params": {"prompt": {"flags": ["-p", "--prompt"]}}}
+
+# `--unread` collides with `--unanswered` on `u`; `-u` was `--unanswered`'s first, and
+# callers (the hatchway profiles) pass it, so it keeps it and `--unread` has none.
+questions._cw = {"params": {"unanswered": {"flags": ["-u", "--unanswered"]}}}
 
 
 _commands = [
