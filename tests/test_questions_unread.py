@@ -241,3 +241,77 @@ def test_the_kept_report_may_not_take_a_beside_pages_name(tmp_path):
 
     with pytest.raises(ValueError, match="kept beside the report"):
         tools.publish(to=str(tmp_path / "x.html"), page_path=tmp_path / "questions.html")
+
+
+def test_unread_keeps_the_unread_answers_and_prints_only_their_short_forms(
+    tmp_path, monkeypatch
+):
+    from crowsnest import __main__ as cli
+
+    row = {
+        "asked_at": "2026-11-30T10:00:00Z",
+        "label": "away",
+        "question": "Long context. Why is CI slow? More words.",
+        "q_gist": "Why is CI slow?",
+        "answer": "SECRET-REPLY the whole reply text",
+        "a_gist": "The cache was cold.",
+        "state": "answered",
+        "probably_unread": True,
+    }
+    read = {**row, "question": "Read one?", "probably_unread": False}
+    bare = {**row, "q_gist": "", "a_gist": "", "question": "No gist yet?"}
+
+    def fake(*, unread=False, **_):
+        rows = [row, read, bare]
+        rows = [r for r in rows if r["probably_unread"]] if unread else rows
+        return {"questions": rows, "counts": {"asked": 3, "probably_unread": 2}}
+
+    monkeypatch.setattr(cli.tools, "questions", fake)
+    out = cli.questions(unread=True)
+    assert "Why is CI slow?" in out and "The cache was cold." in out
+    assert "Read one?" not in out and "Long context" not in out
+    assert "SECRET-REPLY" not in out
+    assert "No gist yet?" in out and "(no short form of the answer yet)" in out
+    assert "SECRET-REPLY" in cli.questions()  # the default view keeps the first words
+
+
+def test_the_questions_command_keeps_u_for_unanswered():
+    from crowsnest.__main__ import main
+
+    import contextlib
+    import io
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.suppress(SystemExit):
+        main(["questions", "--help"])
+    text = buf.getvalue()
+    assert "--unanswered, -u" in text or "-u, --unanswered" in text
+    assert "--unread" in text
+
+
+def test_tools_questions_unread_keeps_only_probably_unread(tmp_path):
+    from datetime import datetime, timedelta, timezone
+
+    def ago(minutes):
+        then = datetime.now(timezone.utc) - timedelta(minutes=minutes)
+        return then.isoformat().replace("+00:00", "Z")
+
+    transcript(
+        tmp_path,
+        "away",
+        user("Why is CI slow?", at=ago(30), session="away", uuid="a1"),
+        assistant("Because the cache was cold.", at=ago(29), session="away"),
+    )
+    transcript(
+        tmp_path,
+        "here",
+        user("Why is the build red?", at=ago(20), session="here", uuid="h1"),
+        assistant("A flaky test.", at=ago(19), session="here"),
+        user("Thanks, rerunning.", at=ago(18), session="here", uuid="h2"),
+    )
+    cfg = tmp_path / "none.toml"
+    every = tools.questions(home=tmp_path, config=cfg)
+    unread = tools.questions(home=tmp_path, config=cfg, unread=True)
+    assert [q["question"] for q in unread["questions"]] == ["Why is CI slow?"]
+    assert all(q["probably_unread"] for q in unread["questions"])
+    assert unread["counts"] == every["counts"]
