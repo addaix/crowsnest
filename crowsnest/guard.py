@@ -937,17 +937,29 @@ def _keychain_secret(service: str) -> str:
 
 
 def notify(
-    url: str, title: str, body: str, *, timeout: float = 10.0, click: str = ""
+    url: str,
+    title: str,
+    body: str,
+    *,
+    timeout: float = 10.0,
+    click: str = "",
+    priority: str = "",
 ) -> bool:
     """POST ``body`` to an ntfy-style URL; ``False`` (never an exception) when it fails.
 
-    ``click`` is the link a tap on the notification opens (ntfy's ``Click`` header).
+    ``click`` is the link a tap on the notification opens (ntfy's ``Click`` header);
+    ``priority`` is ntfy's ``Priority`` header (``high`` breaks through a quiet topic and,
+    on iOS, is delivered as time-sensitive), unset for the server's default.
     """
     if not url:
         return False
     import urllib.request
 
-    headers = {"Title": title, **({"Click": click} if click else {})}
+    headers = {
+        "Title": title,
+        **({"Click": click} if click else {}),
+        **({"Priority": priority} if priority else {}),
+    }
     req = urllib.request.Request(  # the person's own configured URL
         url, data=body.encode(), headers=headers, method="POST"
     )

@@ -1365,7 +1365,7 @@ def courier(
             "the courier needs the console store's root: --remote HOST:PATH or a "
             "[courier] table in the config file with `remote`"
         )
-    if lookouts is None and settings.watcher:
+    if lookouts is None and (settings.watcher or settings.approve_sources):
         lookouts = partial(
             _courier.lookout_sessions, home=home, all_homes=all_homes, config=config
         )
@@ -1382,7 +1382,13 @@ def courier(
         )
 
         def announce(title: str, body: str) -> bool:
-            return _guard.notify(_guard.notify_url(named), title, body, click=link)
+            return _guard.notify(
+                _guard.notify_url(named),
+                title,
+                body,
+                click=link,
+                priority=_courier.APPROVAL_PRIORITY,
+            )
 
     done = _courier.tick(
         remote,
@@ -1404,6 +1410,11 @@ def courier(
         approve_sources=settings.approve_sources,
         approve_hold=timedelta(hours=settings.approve_hours),
         announce=announce,
+        approve_url=(
+            f"{settings.approve_url.rstrip('/')}/#approvals"
+            if settings.approve_url
+            else ""
+        ),
     )
     # The tick runs on its own schedule, so it is what can say that the publisher is
     # late: one line in the event log when the page goes stale, one when it is current
@@ -1566,6 +1577,19 @@ def intent_held(
     from crowsnest import intents
 
     return intents.held(store=_console_root(store, config))
+
+
+def intent_withdraw(
+    intent: str,
+    *,
+    store: str | Path | None = None,
+    source: str | None = None,
+    config: str | Path | None = None,
+) -> dict:
+    """Ask the courier to take back a message still waiting (:func:`crowsnest.intents.withdraw`)."""
+    from crowsnest import intents
+
+    return intents.withdraw(intent, store=_console_root(store, config), source=source)
 
 
 def _transcript_locator(*, home=None, all_homes: bool = False, config=None):

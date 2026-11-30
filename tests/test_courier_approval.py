@@ -473,9 +473,14 @@ def test_tools_courier_pushes_to_the_guard_url_with_the_page_link(
         (
             "https://ntfy.example.com/topic",
             courier.APPROVAL_TITLE,
-            {"click": "https://example.com/crowsnest/all/#approvals"},
+            {"click": "https://example.com/crowsnest/all/#approvals", "priority": "high"},
         )
     ]
+    # and the status line names the page the push opens
+    assert (
+        "https://example.com/crowsnest/all/#approvals"
+        in read(remote, "intents", "v1")["answer"]
+    )
 
 
 def test_notify_sends_the_click_header(monkeypatch):
@@ -540,3 +545,320 @@ def test_a_keychain_reference_resolves_to_the_topic_url_at_push_time(
         events_path=tmp_path / "events.jsonl",
     )
     assert seen == ["https://ntfy.sh/topic-of-some-service"]
+
+
+# --- bosun-e2e (2026-11-30): where to tap, "lookout", and taking a message back -----------
+
+PAGE = "https://example.com/crowsnest/all/#approvals"
+
+
+def test_the_held_line_names_the_page_to_tap(remote, tmp_path):
+    _hold(remote, tmp_path, approve_url=PAGE)
+    got = read(remote, "intents", "v1")
+    assert PAGE in got["answer"] and "00:00 UTC" in got["answer"]
+    assert PAGE in intents.status("v1", store=remote)["answer"]
+
+
+def test_a_line_held_before_the_page_was_named_gets_it_without_a_second_push(
+    remote, tmp_path
+):
+    _hold(remote, tmp_path)
+    assert PAGE not in read(remote, "intents", "v1")["answer"]
+    sent, announce = _pushes()
+    run(remote, tmp_path, announce=announce, approve_url=PAGE, **HELD)
+    got = read(remote, "intents", "v1")
+    assert PAGE in got["answer"] and sent == []
+    assert got["approval"]["state"] == "pending"
+
+
+def _lookout_board(names, **sockets):
+    return _board(
+        {
+            n: _session(n, socket_path=sockets.get(n, f"/tmp/cc-socks/{n}.sock"))
+            for n in names
+        }
+    )
+
+
+def _hold_for(remote, tmp_path, session):
+    _tell(remote, "v1", source="claude-ai", session=session, text="reply ok")
+    run(remote, tmp_path, **HELD)
+    _tap(remote, "tap1", "v1", session=session, text="reply ok")
+
+
+def test_an_approved_message_to_lookout_goes_to_the_first_live_watcher(remote, tmp_path):
+    _hold_for(remote, tmp_path, "lookout")
+    find, delivered, deliver = _lookout_board(["cn-mac", "cn-mac-iq"])
+    run(
+        remote,
+        tmp_path,
+        find=find,
+        deliver=deliver,
+        watcher=("cn-mac", "cn-mac-iq"),
+        **HELD,
+    )
+    assert [sock for sock, _ in delivered] == ["/tmp/cc-socks/cn-mac.sock"]
+    text = delivered[0][1]
+    # its origin stays visible, with the owner's yes: not passed off as typed on the page
+    assert "reply ok" in text and courier.APPROVED_NOTE in text
+    assert courier.CONSOLE_NOTE not in text and "claude-ai connector" in text
+    got = read(remote, "intents", "v1")
+    assert got["delivery"] == "delivered"
+    assert "delivered to cn-mac (the lookout)" in got["answer"]
+
+
+def test_lookout_falls_back_to_a_session_in_a_lookout_directory(remote, tmp_path):
+    _hold_for(remote, tmp_path, "Lookout")
+    find, delivered, deliver = _lookout_board(["fixer"])
+    found = [
+        _session("cn-z", socket_path="/z.sock"),
+        _session("cn-a", socket_path="/a.sock"),
+    ]
+    run(
+        remote,
+        tmp_path,
+        find=find,
+        deliver=deliver,
+        watcher=("gone",),
+        lookouts=lambda: found,
+        **HELD,
+    )
+    assert [sock for sock, _ in delivered] == [
+        "/a.sock"
+    ]  # one lookout, the same each tick
+
+
+def test_lookout_with_no_lookout_live_is_not_delivered_anywhere(remote, tmp_path):
+    _hold_for(remote, tmp_path, "lookout")
+    find, delivered, deliver = _lookout_board(["fixer"])
+    run(remote, tmp_path, find=find, deliver=deliver, lookouts=list, **HELD)
+    got = read(remote, "intents", "v1")
+    assert delivered == [] and got["delivery"] == "undelivered"
+    assert "no lookout session is live" in got["answer"]
+
+
+def test_a_session_really_named_lookout_wins(remote, tmp_path):
+    _hold_for(remote, tmp_path, "lookout")
+    find, delivered, deliver = _lookout_board(["lookout", "cn-mac"])
+    run(remote, tmp_path, find=find, deliver=deliver, watcher=("cn-mac",), **HELD)
+    assert [sock for sock, _ in delivered] == ["/tmp/cc-socks/lookout.sock"]
+
+
+def test_an_unapproved_message_to_lookout_still_waits(remote, tmp_path):
+    _tell(remote, "v1", source="claude-ai", session="lookout", text="reply ok")
+    find, delivered, deliver = _lookout_board(["cn-mac"])
+    run(remote, tmp_path, find=find, deliver=deliver, watcher=("cn-mac",), **HELD)
+    assert delivered == [] and read(remote, "intents", "v1")["delivery"] == "approval"
+
+
+def test_its_sender_can_withdraw_a_held_message(remote, tmp_path):
+    _hold(remote, tmp_path)
+    got = intents.withdraw("v1", store=remote, source="claude-ai")
+    assert got["reused"] is False
+    assert intents.withdraw("v1", store=remote, source="claude-ai")["reused"] is True
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, **HELD)
+    v1 = read(remote, "intents", "v1")
+    assert delivered == [] and v1["status"] == "failed"
+    assert v1["approval"]["state"] == "withdrawn" and "withdrawn" in v1["answer"]
+    assert read(remote, "intents", got["id"])["status"] == "done"
+    assert intents.held(store=remote) == []
+    # a tap after the withdrawal sends nothing
+    _tap(remote, "tap1", "v1")
+    run(remote, tmp_path, find=find, deliver=deliver, **HELD)
+    assert delivered == [] and read(remote, "intents", "tap1")["status"] == "failed"
+
+
+def test_a_message_withdrawn_before_the_courier_saw_it_is_never_held_or_pushed(
+    remote, tmp_path
+):
+    _tell(remote, "v1", source="claude-ai")
+    intents.withdraw("v1", store=remote, source="claude-ai")
+    sent, announce = _pushes()
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, announce=announce, **HELD)
+    v1 = read(remote, "intents", "v1")
+    assert sent == [] and delivered == [] and v1["delivery"] == "withdrawn"
+
+
+def test_another_source_cannot_withdraw_a_message(remote, tmp_path):
+    _hold(remote, tmp_path)
+    with pytest.raises(ValueError, match="only its sender"):
+        intents.withdraw("v1", store=remote, source="muse")
+    # forged straight into the store: the courier refuses it as well
+    put(
+        remote,
+        "intents",
+        "w1",
+        {"kind": "withdraw", "of": "v1", "status": "queued", "source": "muse"},
+    )
+    run(remote, tmp_path, **HELD)
+    assert read(remote, "intents", "v1")["approval"]["state"] == "pending"
+    assert read(remote, "intents", "w1")["status"] == "failed"
+
+
+def test_the_page_may_withdraw_a_connectors_message(remote, tmp_path):
+    _hold(remote, tmp_path)
+    put(
+        remote,
+        "intents",
+        "w1",
+        {"kind": "withdraw", "of": "v1", "status": "queued", "source": "console"},
+    )
+    run(remote, tmp_path, **HELD)
+    assert read(remote, "intents", "v1")["approval"]["state"] == "withdrawn"
+
+
+def test_a_delivered_message_cannot_be_withdrawn(remote, tmp_path):
+    _hold(remote, tmp_path)
+    _tap(remote, "tap1", "v1")
+    find, _delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, **HELD)
+    with pytest.raises(ValueError, match="no longer waiting"):
+        intents.withdraw("v1", store=remote, source="claude-ai")
+    put(
+        remote,
+        "intents",
+        "w1",
+        {"kind": "withdraw", "of": "v1", "status": "queued", "source": "claude-ai"},
+    )
+    run(remote, tmp_path, find=find, deliver=deliver, **HELD)
+    assert read(remote, "intents", "w1")["status"] == "failed"
+    assert read(remote, "intents", "v1")["delivery"] == "delivered"
+
+
+def test_a_withdraw_never_approves(remote, tmp_path):
+    _hold(remote, tmp_path)
+    intents.withdraw("v1", store=remote, source="claude-ai")
+    run(remote, tmp_path, **HELD)
+    # forge the settled intent back into an approved hold: the courier never approved it
+    v1 = read(remote, "intents", "v1")
+    v1.update(
+        status="handed",
+        delivery="approval",
+        approval={**v1["approval"], "state": "approved"},
+    )
+    put(remote, "intents", "v1", v1)
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, **HELD)
+    assert delivered == []
+
+
+def test_an_ambiguous_lookout_name_is_not_taken_for_the_alias(remote, tmp_path):
+    _hold_for(remote, tmp_path, "bosun")
+    sessions = {"cn-mac": _session("cn-mac", socket_path="/m.sock")}
+
+    def find(name):
+        if name == "bosun":
+            raise KeyError("'bosun' is ambiguous: two sessions match")
+        return sessions[name]
+
+    delivered = []
+    run(
+        remote,
+        tmp_path,
+        find=find,
+        deliver=lambda session, text: delivered.append(session.socket),
+        watcher=("cn-mac",),
+        **HELD,
+    )
+    assert delivered == [] and read(remote, "intents", "v1")["delivery"] == "undelivered"
+
+
+def test_the_owners_cli_can_withdraw_a_connectors_message(remote, tmp_path):
+    _hold(remote, tmp_path)
+    got = intents.withdraw("v1", store=remote)  # no source: the page's own twin
+    assert got["doc"]["source"] == "console"
+    run(remote, tmp_path, **HELD)
+    assert read(remote, "intents", "v1")["approval"]["state"] == "withdrawn"
+    again = intents.withdraw("v1", store=remote)
+    assert again["reused"] and again["doc"]["status"] == "done"
+
+
+def test_a_withdraw_with_no_source_is_refused_by_the_courier(remote, tmp_path):
+    _tell(remote, "v0")  # an intent with no source either
+    put(remote, "intents", "w1", {"kind": "withdraw", "of": "v0", "status": "queued"})
+    run(remote, tmp_path, **HELD)
+    assert read(remote, "intents", "w1")["status"] == "failed"
+    assert read(remote, "intents", "v0").get("delivery") != "withdrawn"
+
+
+def test_an_approve_tapped_before_a_withdraw_in_one_tick_wins(remote, tmp_path):
+    _hold(remote, tmp_path)
+    _tap(remote, "tap1", "v1", at="2026-02-01T12:00:01Z")
+    put(
+        remote,
+        "intents",
+        "w1",
+        {
+            "kind": "withdraw",
+            "of": "v1",
+            "status": "queued",
+            "source": "claude-ai",
+            "at": "2026-02-01T12:00:02Z",
+        },
+    )
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, **HELD)
+    assert len(delivered) == 1 and read(remote, "intents", "w1")["status"] == "failed"
+
+
+def test_withdrawals_use_up_no_send_quota(remote):
+    from datetime import datetime, timezone
+
+    at = datetime(2026, 2, 1, 12, tzinfo=timezone.utc)
+    first = intents.put("tell", "fixer", "a", store=remote, source="claude-ai", now=at)
+    intents.withdraw(first["id"], store=remote, source="claude-ai", now=at)
+    intents.put(
+        "tell", "fixer", "b", store=remote, source="claude-ai", max_per_hour=2, now=at
+    )  # one message and one withdrawal so far: a second message is still allowed
+
+
+def test_tools_courier_finds_the_lookout_when_only_approval_is_on(
+    remote, tmp_path, monkeypatch
+):
+    from crowsnest import tools
+
+    config = tmp_path / "c.toml"
+    config.write_text(
+        f"[courier]\nremote = '{remote}'\napprove_sources = ['claude-ai']\n"
+    )
+    seen = {}
+    monkeypatch.setattr(courier, "tick", lambda *a, **kw: seen.update(kw) or {})
+    tools.courier(config=config, mirror=tmp_path / "mirror", copy=courier.dir_copy)
+    assert seen["lookouts"] is not None and seen["approve_url"] == ""
+
+
+def test_put_refuses_the_courier_only_kinds(remote):
+    for kind in ("withdraw", "approve", "decline"):
+        with pytest.raises(ValueError):
+            intents.put(kind, "fixer", "x", store=remote)
+
+
+def test_the_approval_push_is_sent_high(monkeypatch):
+    import urllib.request
+
+    from crowsnest import guard
+
+    seen = {}
+
+    class Done:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def urlopen(req, timeout):
+        seen.update(req.headers)
+        return Done()
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    assert guard.notify(
+        "https://ntfy.example/t", "T", "B", click="https://x", priority="high"
+    )
+    assert seen.get("Priority") == "high" and seen.get("Click") == "https://x"
+    seen.clear()
+    guard.notify("https://ntfy.example/t", "T", "B")
+    assert "Priority" not in seen
+    assert courier.APPROVAL_PRIORITY == "high"

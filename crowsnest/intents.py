@@ -40,10 +40,27 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from crowsnest.courier import ANSWER_LIMIT, DOC_ID, HANDED, SOURCE, source_of
+from crowsnest.courier import (
+    ANSWER_LIMIT,
+    APPROVAL,
+    DOC_ID,
+    HANDED,
+    SOURCE,
+    WITHDRAW,
+    source_of,
+)
 from crowsnest.live import publishable
 
-__all__ = ["HELD_FIELDS", "KINDS", "STATUSES", "held", "keyed_id", "put", "status"]
+__all__ = [
+    "HELD_FIELDS",
+    "KINDS",
+    "STATUSES",
+    "held",
+    "keyed_id",
+    "put",
+    "status",
+    "withdraw",
+]
 
 #: The page's kinds: the ones handed to a session, then the two the courier answers itself.
 KINDS = (*HANDED, "recap", "refresh")
@@ -83,6 +100,10 @@ SAME_REQUEST = ("kind", "session", "home", "text", "source")
 
 #: The window ``max_per_hour`` counts over.
 RATE_WINDOW = timedelta(hours=1)
+
+#: The longest intent id :func:`withdraw` takes: its document's id is ``withdraw-<id>``,
+#: and an id is at most 200 characters (:data:`crowsnest.courier.DOC_ID`).
+WITHDRAW_ID_ROOM = 200 - len("withdraw-")
 
 #: The prefix of a keyed intent's id.
 KEYED_PREFIX = "key-"
@@ -216,8 +237,8 @@ def _recent(folder: Path, source: str, *, since: datetime, until: datetime) -> i
     count = 0
     for path in folder.glob("*.json"):
         doc = _read(path)
-        if doc is None or source_of(doc) != source:
-            continue
+        if doc is None or source_of(doc) != source or doc.get("kind") not in KINDS:
+            continue  # a withdrawal is not a message: it uses up no quota
         try:
             at = datetime.fromisoformat(str(doc.get("at")).replace("Z", "+00:00"))
         except ValueError:
@@ -296,6 +317,74 @@ def held(*, store: str | Path) -> list[dict]:
             }
         )
     return sorted(out, key=lambda row: (row["asked_at"], row["id"]))
+
+
+def withdraw(
+    intent: str,
+    *,
+    store: str | Path,
+    source: str | None = None,
+    now: datetime | None = None,
+) -> dict:
+    """Queue the withdrawal of a message still waiting; ``{"id", "doc", "reused"}``.
+
+    The courier's next tick settles ``intent`` as ``withdrawn`` (status ``failed``, nothing
+    sent), provided it is then still queued or waiting for the owner's tap, and that
+    ``source`` is the source that queued it (``None`` is the page's own CLI twin, written
+    as ``console``, which may withdraw anything the page could). Checked here so the
+    caller hears why at once, and again by the courier, which alone decides. Withdrawing
+    twice reuses the first document (its id is derived from the intent's), whose
+    ``status`` then says whether that one was applied.
+    """
+    if (
+        not DOC_ID.match(intent)
+        or intent.startswith(f"{WITHDRAW}-")
+        or len(intent) > WITHDRAW_ID_ROOM
+    ):
+        raise ValueError(f"{intent!r} is not an intent id")
+    if source is not None and not SOURCE.match(source):
+        raise ValueError(
+            f"a source is a short lowercase name ([a-z][a-z0-9-]*), not {source!r}"
+        )
+    folder = _intents(store, create=True)
+    name = f"{WITHDRAW}-{intent}"
+    earlier = _read(folder / f"{name}.json")
+    if earlier is not None:
+        return {"id": name, "doc": earlier, "reused": True}
+    target = _read(folder / f"{intent}.json")
+    if target is None:
+        raise ValueError(f"no intent {intent} in the store")
+    if str(target.get("kind") or "") not in HANDED:
+        raise ValueError(f"{intent} is not a message that can be withdrawn")
+    if source is not None and source_of(target) != source:
+        raise ValueError(
+            f"{intent} was not queued by {source}: only its sender can withdraw it"
+        )
+    approval = target.get("approval") if isinstance(target.get("approval"), dict) else {}
+    waiting = target.get("delivery") == APPROVAL and approval.get("state") == "pending"
+    if not (waiting or target.get("status", "queued") == "queued"):
+        raise ValueError(
+            f"{intent} is no longer waiting ({target.get('status')}): nothing to withdraw"
+        )
+    moment = datetime.now(timezone.utc) if now is None else now
+    doc = {
+        "kind": WITHDRAW,
+        "of": intent,
+        "at": moment.astimezone(timezone.utc)
+        .isoformat(timespec="milliseconds")
+        .replace("+00:00", "Z"),
+        "status": "queued",
+        "source": source if source is not None else "console",
+    }
+    if sum(1 for _ in folder.glob("*.json")) >= MAX_DOCS:
+        raise ValueError(f"the store's intents are full ({MAX_DOCS}); nothing was queued")
+    try:
+        _create(folder / f"{name}.json", json.dumps(doc, ensure_ascii=False))
+    except FileExistsError:
+        return {"id": name, "doc": _read(folder / f"{name}.json") or doc, "reused": True}
+    except OSError as exc:
+        raise ValueError(f"could not queue the withdrawal ({exc.strerror})") from None
+    return {"id": name, "doc": doc, "reused": False}
 
 
 def _printable(text: str) -> str:

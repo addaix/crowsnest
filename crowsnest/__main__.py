@@ -1213,6 +1213,25 @@ def intent_held(*, store: str | None = None, json: bool = False):
     )
 
 
+def intent_withdraw(intent: str, *, store: str | None = None, source: str | None = None):
+    """Take back a message that is still waiting: queued, or held for the owner's tap.
+
+    Writes a withdraw document the next `crowsnest courier` tick applies: the intent is
+    then `failed` with "withdrawn by its sender", and nothing is sent. Only the source
+    that queued it (`--source`, as given to `intent put`) or the page may withdraw it; a
+    message already delivered cannot be. `intent status ID` then says what became of
+    it. With no `--source` it is the page's own twin.
+    """
+    got = tools.intent_withdraw(intent, store=store, source=source)
+    if got["reused"] and got["doc"].get("status") not in (None, "queued"):
+        said = got["doc"].get("answer") or got["doc"].get("status")
+        return f"already asked to withdraw {intent}: {said}"
+    return (
+        f"withdrawal of {intent} queued for the courier's next tick (about a minute); "
+        f"`intent status {intent}` then says 'withdrawn by its sender'"
+    )
+
+
 def watch(
     *,
     interval: float = _watch.DFLT_INTERVAL,
@@ -2148,6 +2167,7 @@ _groups = {
         "held": intent_held,
         "put": intent_put,
         "status": intent_status,
+        "withdraw": intent_withdraw,
     },
     "guard": {"tick": guard_tick, "units": guard_units},
 }
