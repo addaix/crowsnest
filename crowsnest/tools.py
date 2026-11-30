@@ -2261,6 +2261,116 @@ DFLT_RESUME_PROMPT = (
 )
 
 
+DFLT_REWATCH_TEXT = (
+    "Your `crowsnest watch` is not running, so intents and page buttons reach you only "
+    "when you look. Start it again under the Monitor tool, then carry on."
+)
+_WATCH_COMMAND = re.compile(r"(?:^|[\s/])(?:crowsnest|cw)(?:\s+\S+)*?\s+watch(?:\s|$)")
+
+
+def watcher_pids(
+    session_pid: int, *, table: Sequence[tuple[int, int, str]] | None = None
+) -> list[int]:
+    """Pids of ``crowsnest watch`` processes below ``session_pid`` in the process tree.
+
+    A lookout runs its watch under the ``Monitor`` tool, so the watcher is a descendant of
+    the session's pid. ``table`` is the seam: ``(pid, ppid, command)`` rows, by default
+    :func:`crowsnest.lineage._process_table`; empty when the table cannot be read.
+    """
+    from crowsnest.lineage import _process_table
+
+    rows = _process_table() if table is None else table
+    parent_of = {pid: ppid for pid, ppid, _ in rows}
+    found = []
+    for pid, _, command in rows:
+        if not _WATCH_COMMAND.search(command):
+            continue
+        seen, cur = set(), pid
+        while cur in parent_of and cur not in seen:
+            seen.add(cur)
+            cur = parent_of[cur]
+            if cur == session_pid:
+                found.append(pid)
+                break
+    return found
+
+
+def rewatch(
+    name: str,
+    *,
+    text: str = DFLT_REWATCH_TEXT,
+    min_minutes: float = 30.0,
+    home: str | Path | None = None,
+    config: str | Path | None = None,
+    table: Sequence[tuple[int, int, str]] | None = None,
+    deliver=None,
+    now: float | None = None,
+    state_path: str | Path | None = None,
+    events_path: str | Path | None = None,
+) -> dict:
+    """For a watchdog: wake the lookout ``name`` when nothing runs its ``crowsnest watch``.
+
+    ``{"action": ...}`` is ``"absent"`` (no live session of that name: :func:`revive`'s
+    business), ``"watching"``, ``"unknown"`` (the process table could not be read: never
+    a reason to wake anyone), ``"busy"`` (it is working or waiting on its human; a
+    message would derail it, and the next tick asks again), ``"waited"`` (woken less than
+    ``min_minutes`` ago), or ``"woken"`` (``text`` was sent through :func:`tell`; a
+    refusal comes back as ``"refused"`` with the ``reason``). Never raises on a session
+    that is simply not there. ``state_path`` holds the last wake time, in
+    ``data_dir()/rewatch.json`` by default (#177).
+    """
+    import json
+    import time
+
+    from crowsnest import switchboard
+    from crowsnest.paths import data_dir
+
+    try:
+        target = resolve(name, home=home, config=config, exact=True)
+    except KeyError:
+        return {"action": "absent", "name": name}
+    rows = _process_table_rows(table)
+    if not rows:
+        return {"action": "unknown", "name": name, "pid": target.pid}
+    pids = watcher_pids(target.pid, table=rows)
+    if pids:
+        return {"action": "watching", "name": name, "pid": target.pid, "watchers": pids}
+    if target.status != "idle":
+        return {"action": "busy", "name": name, "pid": target.pid}
+    when = time.time() if now is None else now
+    path = Path(state_path) if state_path else data_dir() / "rewatch.json"
+    try:
+        last = float(json.loads(path.read_text()).get(name, 0))
+    except (OSError, ValueError, AttributeError):
+        last = 0.0
+    if when - last < min_minutes * 60:
+        return {"action": "waited", "name": name, "pid": target.pid}
+    try:
+        tell(
+            name,
+            text,
+            sender="watchdog",
+            home=home,
+            config=config,
+            deliver=deliver,
+            events_path=events_path,
+        )
+    except (switchboard.Refused, OSError) as e:
+        return {"action": "refused", "name": name, "pid": target.pid, "reason": str(e)}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({name: when}))
+    except OSError:
+        pass
+    return {"action": "woken", "name": name, "pid": target.pid}
+
+
+def _process_table_rows(table):
+    from crowsnest.lineage import _process_table
+
+    return list(_process_table() if table is None else table)
+
+
 def guard_tick(
     *, home: str | Path | None = None, config: str | Path | None = None
 ) -> dict:

@@ -1343,3 +1343,57 @@ def test_the_memory_gate_still_counts_every_account(two_accounts):
     config, homes = two_accounts
     got = guard._local_sessions(home=homes["a"], config=config, is_alive=lambda pid: True)
     assert sorted(s.name for s in got) == ["w-a", "w-b"]
+
+
+# --- rewatch (#177): the watchdog wakes a lookout that is not watching -----------------
+
+
+def _lookout(tmp_path, **kw):
+    home = tmp_path / "home"
+    write_registry(home, registry_record(os.getpid(), "s1", name="cn-tw", **kw))
+    return home
+
+
+def _rewatch(tmp_path, home, table, sent, **kw):
+    return tools.rewatch(
+        "cn-tw",
+        home=home,
+        table=table,
+        deliver=lambda session, text: sent.append(text),
+        state_path=tmp_path / "rewatch.json",
+        events_path=tmp_path / "events.jsonl",
+        **kw,
+    )
+
+
+def test_rewatch_leaves_a_watching_lookout_alone(tmp_path):
+    home, sent = _lookout(tmp_path), []
+    me = os.getpid()
+    table = [(me, 1, "claude"), (50, me, "sh -c"), (51, 50, "crowsnest watch --brief")]
+    got = _rewatch(tmp_path, home, table, sent)
+    assert got["action"] == "watching" and got["watchers"] == [51] and sent == []
+
+
+def test_rewatch_wakes_an_idle_lookout_with_no_watcher_once(tmp_path, monkeypatch):
+    from crowsnest import switchboard
+
+    home, sent = _lookout(tmp_path), []
+    monkeypatch.setattr(switchboard, "same_process", lambda s: True)
+    table = [(os.getpid(), 1, "claude"), (60, 1, "crowsnest watch")]  # not its child
+    assert _rewatch(tmp_path, home, table, sent, now=10_000.0)["action"] == "woken"
+    assert len(sent) == 1
+    assert _rewatch(tmp_path, home, table, sent, now=10_060.0)["action"] == "waited"
+    assert len(sent) == 1
+    assert _rewatch(tmp_path, home, table, sent, now=10_000.0 + 3600)["action"] == "woken"
+
+
+def test_rewatch_never_wakes_on_doubt(tmp_path):
+    sent = []
+    busy = _lookout(tmp_path, status="busy")
+    table = [(os.getpid(), 1, "claude")]
+    assert _rewatch(tmp_path, busy, table, sent)["action"] == "busy"
+    idle = tmp_path / "other"
+    write_registry(idle, registry_record(os.getpid(), "s1", name="cn-tw"))
+    assert _rewatch(tmp_path, idle, [], sent)["action"] == "unknown"
+    assert tools.rewatch("nobody", home=idle, table=table)["action"] == "absent"
+    assert sent == []
