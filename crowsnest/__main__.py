@@ -1132,6 +1132,7 @@ def intent_put(
     idempotency_key: str | None = None,
     source: str | None = None,
     max_per_hour: int | None = None,
+    approve_url: str | None = None,
 ):
     """Queue an intent in the console store, as a page button does; prints its id.
 
@@ -1143,8 +1144,11 @@ def intent_put(
     `--source NAME` says who wrote it (a confined surface pins its own, e.g. `claude-ai`):
     with `[courier] deliver_intents` on, only the sources in `deliver_sources` reach their
     session directly, the rest go to the watching session first. `--max-per-hour N`
-    refuses an intent past N from that source in the last hour.
+    refuses an intent past N from that source in the last hour. `--approve-url URL` (the
+    page's approvals link, e.g. `https://host/crowsnest/all/#approvals`) adds a second line
+    with the link to this message's own card, for a sender whose messages wait for a tap.
     """
+    from crowsnest.courier import approval_link
     from crowsnest.intents import MAX_DOC_BYTES
 
     text = ""
@@ -1176,6 +1180,12 @@ def intent_put(
         print(
             f"crowsnest: that idempotency key already queued {put['id']}; nothing new",
             file=sys.stderr,
+        )
+    if approve_url:
+        link = approval_link(approve_url, put["id"])
+        return (
+            f"{put['id']}\n"
+            f"waits for the owner's Approve or Decline at {link} (the link to give them)"
         )
     return put["id"]
 

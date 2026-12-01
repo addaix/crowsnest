@@ -862,3 +862,75 @@ def test_the_approval_push_is_sent_high(monkeypatch):
     guard.notify("https://ntfy.example/t", "T", "B")
     assert "Priority" not in seen
     assert courier.APPROVAL_PRIORITY == "high"
+
+
+def test_the_held_line_links_the_messages_own_card(remote, tmp_path):
+    _hold(remote, tmp_path, approve_url=PAGE)
+    assert f"{PAGE}/v1 " in read(remote, "intents", "v1")["answer"]
+
+
+def test_the_lookout_is_asked_once_to_push_the_cards_link(remote, tmp_path):
+    _tell(remote, "v1", source="claude-ai", text="rm -rf the thing")
+    find, delivered, deliver = _lookout_board(["fixer", "cn-mac"])
+    for _ in range(2):
+        run(
+            remote,
+            tmp_path,
+            find=find,
+            deliver=deliver,
+            watcher=("cn-mac",),
+            approve_url=PAGE,
+            **HELD,
+        )
+    assert [sock for sock, _ in delivered] == ["/tmp/cc-socks/cn-mac.sock"]
+    text = delivered[0][1]
+    assert f"{PAGE}/v1" in text and "PushNotification" in text
+    assert "rm -rf" not in text and "fixer" not in text  # the link only
+
+
+def test_no_lookout_push_without_a_page_or_a_lookout(remote, tmp_path):
+    _tell(remote, "v1", source="claude-ai")
+    find, delivered, deliver = _lookout_board(["fixer", "cn-mac"])
+    run(remote, tmp_path, find=find, deliver=deliver, watcher=("cn-mac",), **HELD)
+    run(remote, tmp_path, find=find, deliver=deliver, approve_url=PAGE, **HELD)
+    assert delivered == []
+
+
+def test_a_lookout_that_cannot_take_it_is_asked_again_later(remote, tmp_path):
+    _tell(remote, "v1", source="claude-ai")
+    find, delivered, deliver = _lookout_board(["fixer"])  # cn-mac not live yet
+    run(
+        remote,
+        tmp_path,
+        find=find,
+        deliver=deliver,
+        watcher=("cn-mac",),
+        approve_url=PAGE,
+        **HELD,
+    )
+    find, delivered, deliver = _lookout_board(["fixer", "cn-mac"])
+    run(
+        remote,
+        tmp_path,
+        find=find,
+        deliver=deliver,
+        watcher=("cn-mac",),
+        approve_url=PAGE,
+        **HELD,
+    )
+    assert delivered == []  # within PUSH_RETRY of the miss
+    courier.tick(
+        str(remote),
+        mirror=tmp_path / "mirror",
+        copy=courier.dir_copy,
+        recap=lambda *a, **k: {},
+        live=lambda **k: {"sessions": []},
+        events_path=tmp_path / "events.jsonl",
+        now=NOW + timedelta(minutes=16),
+        find=find,
+        deliver=deliver,
+        watcher=("cn-mac",),
+        approve_url=PAGE,
+        **HELD,
+    )
+    assert len(delivered) == 1

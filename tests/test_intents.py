@@ -308,3 +308,25 @@ def test_the_cli_takes_a_source_and_a_cap(store, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         main(argv)
     assert "at most 1" in capsys.readouterr().err
+
+
+def test_the_cli_gives_the_link_to_the_messages_own_card(store, monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", io.StringIO("reply ok"))
+    page = "https://example.com/crowsnest/all/#approvals"
+    main(
+        [
+            "intent",
+            "put",
+            "tell",
+            "fixer",
+            "--store",
+            str(store),
+            "--source",
+            "claude-ai",
+            "--approve-url",
+            page,
+        ]
+    )
+    first, second = capsys.readouterr().out.strip().splitlines()
+    assert SERVER_ID.match(first)
+    assert f"{page}/{first}" in second
