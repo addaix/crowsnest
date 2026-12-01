@@ -944,12 +944,15 @@ def notify(
     timeout: float = 10.0,
     click: str = "",
     priority: str = "",
+    actions: str = "",
 ) -> bool:
     """POST ``body`` to an ntfy-style URL; ``False`` (never an exception) when it fails.
 
     ``click`` is the link a tap on the notification opens (ntfy's ``Click`` header);
     ``priority`` is ntfy's ``Priority`` header (``high`` breaks through a quiet topic and,
-    on iOS, is delivered as time-sensitive), unset for the server's default.
+    on iOS, is delivered as time-sensitive), unset for the server's default; ``actions``
+    is ntfy's ``Actions`` header (buttons, e.g. ``view, Open card, https://..., clear=true``).
+    A header value must be latin-1: ``body`` carries anything else.
     """
     if not url:
         return False
@@ -959,6 +962,7 @@ def notify(
         "Title": title,
         **({"Click": click} if click else {}),
         **({"Priority": priority} if priority else {}),
+        **({"Actions": actions} if actions else {}),
     }
     req = urllib.request.Request(  # the person's own configured URL
         url, data=body.encode(), headers=headers, method="POST"

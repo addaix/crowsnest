@@ -73,7 +73,7 @@ def test_a_bosun_message_is_held_shown_approved_delivered_and_answered(
     intent, link_line = capsys.readouterr().out.strip().splitlines()
     assert f"{PAGE}/{intent}" in link_line  # what Bosun gives the owner at once
 
-    # 2. the courier holds it, pushes once, and asks the lookout for the app's own push
+    # 2. the courier holds it and pushes once, with the link to its card
     pushes = []
     find, inbox, deliver = _board(
         {"cn-mac": _session("cn-mac", socket_path="/cn-mac.sock")}
@@ -85,11 +85,16 @@ def test_a_bosun_message_is_held_shown_approved_delivered_and_answered(
         "approve_sources": ("claude-ai",),
         "approve_url": PAGE,
     }
-    run(remote, tmp_path, announce=lambda t, b: pushes.append(t) or True, **options)
+    run(
+        remote,
+        tmp_path,
+        announce=lambda t, b, **k: pushes.append((t, k.get("link"))) or True,
+        **options,
+    )
     held = read(remote, "intents", intent)
     assert held["delivery"] == "approval" and held["approval"]["state"] == "pending"
-    assert pushes == [courier.APPROVAL_TITLE]
-    assert len(inbox) == 1 and f"{PAGE}/{intent}" in inbox[0][1]  # the lookout's push ask
+    assert pushes == [(courier.APPROVAL_TITLE, f"{PAGE}/{intent}")]
+    assert inbox == []  # no session hears of it before the tap
     status = intents.status(intent, store=remote)
     assert status["status"] == "handed" and f"{PAGE}/{intent}" in status["answer"]
     assert [r["id"] for r in intents.held(store=remote)] == [intent]
@@ -109,7 +114,6 @@ def test_a_bosun_message_is_held_shown_approved_delivered_and_answered(
     (remote / "intents" / "tap1.json").write_text(
         json.dumps(_the_pages_approve(intent, held)), encoding="utf-8"
     )
-    inbox.clear()
     run(remote, tmp_path, **options)
     sent = read(remote, "intents", intent)
     assert sent["delivery"] == "delivered" and "cn-mac (the lookout)" in sent["answer"]

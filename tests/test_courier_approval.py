@@ -48,7 +48,7 @@ def _tap(remote, doc_id, target, kind="approve", **fields):
 def _pushes():
     sent = []
 
-    def announce(title, body):
+    def announce(title, body, **_):
         sent.append((title, body))
         return True
 
@@ -107,7 +107,7 @@ def test_a_failed_push_is_retried_later_not_every_tick(remote, tmp_path):
             live=lambda **k: {"sessions": []},
             events_path=tmp_path / "events.jsonl",
             now=at,
-            announce=lambda t, b: calls.append(at) or ok,
+            announce=lambda t, b, **k: calls.append(at) or ok,
             **HELD,
         )
 
@@ -473,7 +473,12 @@ def test_tools_courier_pushes_to_the_guard_url_with_the_page_link(
         (
             "https://ntfy.example.com/topic",
             courier.APPROVAL_TITLE,
-            {"click": "https://example.com/crowsnest/all/#approvals", "priority": "high"},
+            {
+                # the push opens this message's own card, and offers it as a button
+                "click": "https://example.com/crowsnest/all/#approvals/v1",
+                "priority": "high",
+                "actions": "view, Open card, https://example.com/crowsnest/all/#approvals/v1, clear=true",
+            },
         )
     ]
     # and the status line names the page the push opens
@@ -869,89 +874,38 @@ def test_the_held_line_links_the_messages_own_card(remote, tmp_path):
     assert f"{PAGE}/v1 " in read(remote, "intents", "v1")["answer"]
 
 
-def test_the_lookout_is_asked_once_to_push_the_cards_link(remote, tmp_path):
-    _tell(remote, "v1", source="claude-ai", text="rm -rf the thing")
-    find, delivered, deliver = _lookout_board(["fixer", "cn-mac"])
-    for _ in range(2):
-        run(
-            remote,
-            tmp_path,
-            find=find,
-            deliver=deliver,
-            watcher=("cn-mac",),
-            approve_url=PAGE,
-            **HELD,
-        )
-    assert [sock for sock, _ in delivered] == ["/tmp/cc-socks/cn-mac.sock"]
-    text = delivered[0][1]
-    assert f"{PAGE}/v1" in text and "PushNotification" in text
-    assert "rm -rf" not in text and "fixer" not in text  # the link only
+def _outcome_run(remote, tmp_path, **options):
+    sent = []
 
+    def announce(title, body, **kw):
+        sent.append((title, body))
+        return True
 
-def test_no_lookout_push_without_a_page_or_a_lookout(remote, tmp_path):
-    _tell(remote, "v1", source="claude-ai")
-    find, delivered, deliver = _lookout_board(["fixer", "cn-mac"])
-    run(remote, tmp_path, find=find, deliver=deliver, watcher=("cn-mac",), **HELD)
-    run(remote, tmp_path, find=find, deliver=deliver, approve_url=PAGE, **HELD)
-    assert delivered == []
-
-
-def test_a_lookout_that_cannot_take_it_is_asked_again_later(remote, tmp_path):
-    _tell(remote, "v1", source="claude-ai")
-    find, delivered, deliver = _lookout_board(["fixer"])  # cn-mac not live yet
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
     run(
-        remote,
-        tmp_path,
-        find=find,
-        deliver=deliver,
-        watcher=("cn-mac",),
-        approve_url=PAGE,
-        **HELD,
+        remote, tmp_path, find=find, deliver=deliver, announce=announce, **HELD, **options
     )
-    find, delivered, deliver = _lookout_board(["fixer", "cn-mac"])
-    run(
-        remote,
-        tmp_path,
-        find=find,
-        deliver=deliver,
-        watcher=("cn-mac",),
-        approve_url=PAGE,
-        **HELD,
-    )
-    assert delivered == []  # within PUSH_RETRY of the miss
-    courier.tick(
-        str(remote),
-        mirror=tmp_path / "mirror",
-        copy=courier.dir_copy,
-        recap=lambda *a, **k: {},
-        live=lambda **k: {"sessions": []},
-        events_path=tmp_path / "events.jsonl",
-        now=NOW + timedelta(minutes=16),
-        find=find,
-        deliver=deliver,
-        watcher=("cn-mac",),
-        approve_url=PAGE,
-        **HELD,
-    )
+    return sent, delivered
+
+
+def test_the_asking_push_carries_the_target_and_text_only_when_revealed(remote, tmp_path):
+    _tell(remote, "v1", source="claude-ai", text="Say yes to Jack " + "x" * 400)
+    sent, _ = _outcome_run(remote, tmp_path, approve_url=PAGE, approve_reveal=True)
+    ((_title, body),) = sent
+    assert body.startswith("To fixer: Say yes to Jack") and len(body) <= 200
+    _tell(remote, "v2", source="claude-ai", text="secret plan")
+    sent, _ = _outcome_run(remote, tmp_path, approve_url=PAGE)
+    assert sent == [(courier.APPROVAL_TITLE, courier.PUSH_BODY)]
+
+
+def test_an_outcome_push_closes_the_loop(remote, tmp_path):
+    _hold(remote, tmp_path)
+    _tap(remote, "tap1", "v1")
+    sent, delivered = _outcome_run(remote, tmp_path, approve_reveal=True)
     assert len(delivered) == 1
-
-
-def test_a_withdrawn_message_gets_no_lookout_push_and_the_note_is_the_couriers(
-    remote, tmp_path
-):
-    _tell(remote, "v1", source="claude-ai")
+    assert sent == [("Delivered to fixer", read(remote, "intents", "v1")["answer"])]
     _tell(remote, "v2", source="claude-ai")
-    intents.withdraw("v1", store=remote, source="claude-ai")
-    find, delivered, deliver = _lookout_board(["fixer", "cn-mac"])
-    run(
-        remote,
-        tmp_path,
-        find=find,
-        deliver=deliver,
-        watcher=("cn-mac",),
-        approve_url=PAGE,
-        **HELD,
-    )
-    assert len(delivered) == 1 and f"{PAGE}/v2" in delivered[0][1]
-    assert courier.COURIER_NOTE in delivered[0][1]
-    assert courier.CONSOLE_NOTE not in delivered[0][1]
+    _outcome_run(remote, tmp_path)
+    _tap(remote, "tap2", "v2", kind="decline")
+    sent, _ = _outcome_run(remote, tmp_path)  # not revealed: no target named
+    assert sent == [("Declined: nothing was sent", "Declined: nothing was sent")]

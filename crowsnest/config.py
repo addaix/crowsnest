@@ -935,6 +935,11 @@ class CourierSettings:
     #: The ntfy-style URL the push goes to, or ``keychain:SERVICE`` for a topic kept in
     #: the macOS Keychain; empty means ``[guard] notify``.
     approve_notify: str = ""
+    #: Whether the push names the held message's target and the start of its text (and
+    #: the outcome push its answer), so it can be decided from the lock screen. Off: the
+    #: push says only that something waits. The push service (ntfy.sh) is a public relay
+    #: whose topics are secret only by obscurity, so turning it on is the owner's choice.
+    approve_reveal: bool = False
 
 
 #: The config table holding ``crowsnest watch``'s selection (#141).
@@ -1007,6 +1012,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         approve_hours = 12       # ... expiring undelivered after this long
         approve_url = "https://example.com/crowsnest/"   # what the push opens
         approve_notify = ""      # ntfy URL or keychain:SERVICE; empty: the [guard] notify one
+        approve_reveal = false   # the push names the target and the text's start
 
     Delivery and recording are off by default, so a table that says only ``remote``
     behaves as it did before they existed. ``deliver_sources`` names sources as

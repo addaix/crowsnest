@@ -1375,19 +1375,21 @@ def courier(
         from crowsnest.config import guard_settings
 
         named = settings.approve_notify or guard_settings(path=config).notify
-        link = (
+        page_link = (
             f"{settings.approve_url.rstrip('/')}/#approvals"
             if settings.approve_url
             else ""
         )
 
-        def announce(title: str, body: str) -> bool:
+        def announce(title: str, body: str, *, link: str = "") -> bool:
+            # One card's link when the push is about one, else the page's approvals.
             return _guard.notify(
                 _guard.notify_url(named),
                 title,
                 body,
-                click=link,
+                click=link or page_link,
                 priority=_courier.APPROVAL_PRIORITY,
+                actions=f"view, Open card, {link}, clear=true" if link else "",
             )
 
     done = _courier.tick(
@@ -1415,6 +1417,7 @@ def courier(
             if settings.approve_url
             else ""
         ),
+        approve_reveal=settings.approve_reveal,
     )
     # The tick runs on its own schedule, so it is what can say that the publisher is
     # late: one line in the event log when the page goes stale, one when it is current
