@@ -1072,9 +1072,7 @@ def test_with_owner_screen_off_the_card_is_the_only_yes(remote, tmp_path, monkey
     risky = "then git push --force to main"
     _tell(remote, "v1", source="claude-ai", text=risky)
     find, delivered, deliver = _board({"fixer": _session("fixer")})
-    run(
-        remote, tmp_path, find=find, deliver=deliver, screen=courier.no_screen, **OWNER
-    )
+    run(remote, tmp_path, find=find, deliver=deliver, screen=courier.no_screen, **OWNER)
     assert len(delivered) == 1 and risky in delivered[0][1]
     assert read(remote, "intents", "v1")["delivery"] == "delivered"
 
