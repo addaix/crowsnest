@@ -201,10 +201,6 @@ SCREEN_HOLD = re.compile(
     r"|\bnew\s+instructions\b|\bsystem\s+prompt\b"
 )
 
-#: The longest message the screen lets through without a tap, and the most lines: a
-#: long or many-lined order is where hidden instructions ride.
-SCREEN_MAX_CHARS, SCREEN_MAX_LINES = 600, 5
-
 #: A long run of base64-like characters: an encoded payload.
 _ENCODED = re.compile(r"[A-Za-z0-9+/=]{60,}")
 
@@ -235,8 +231,8 @@ def _mixed_script(text: str) -> bool:
 def default_screen(doc: Mapping) -> str:
     """What an owner source's message does before it is sent: ``"deliver"``, or ``"hold"``
     for the owner's tap on the page when its text matches :data:`SCREEN_HOLD`, carries an
-    encoded payload or a word in mixed scripts, or is longer than
-    :data:`SCREEN_MAX_CHARS` or :data:`SCREEN_MAX_LINES`.
+    encoded payload or a word in mixed scripts. Length alone never holds: the client's
+    card showed the whole text, and a dictated brief is long.
 
     >>> default_screen({'text': 'reply with your status'})
     'deliver'
@@ -248,14 +244,18 @@ def default_screen(doc: Mapping) -> str:
     'hold'
     """
     text = screened_text(str(doc.get("text") or ""))
-    if (
-        SCREEN_HOLD.search(text)
-        or _ENCODED.search(text)
-        or _mixed_script(text)
-        or len(text) > SCREEN_MAX_CHARS
-        or text.count("\n") >= SCREEN_MAX_LINES
-    ):
+    if SCREEN_HOLD.search(text) or _ENCODED.search(text) or _mixed_script(text):
         return "hold"
+    return "deliver"
+
+
+def no_screen(doc: Mapping) -> str:
+    """The screen that holds nothing: the sending client's card is the owner's only yes
+    (``[courier] owner_screen = false``).
+
+    >>> no_screen({'text': 'git push origin +main'})
+    'deliver'
+    """
     return "deliver"
 
 
