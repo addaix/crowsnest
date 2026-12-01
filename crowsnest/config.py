@@ -946,6 +946,11 @@ class CourierSettings:
     #: after a screen that holds risky text for the page's Approve. The courier cannot see
     #: whether the client asked: never set the sending tool to allow without asking.
     owner_sources: tuple[str, ...] = ()
+    #: Whether ``owner_sources`` messages pass that screen first. Off: the client's card
+    #: is the only yes, and nothing from them is held (the per-hour limit and the target
+    #: session's own permission rules still apply). The owner's choice for voice, where a
+    #: second tap on a page cannot be made.
+    owner_screen: bool = True
 
 
 #: The config table holding ``crowsnest watch``'s selection (#141).
@@ -1020,6 +1025,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         approve_notify = ""      # ntfy URL or keychain:SERVICE; empty: the [guard] notify one
         approve_reveal = false   # the push names the target and the text's start
         owner_sources = []       # e.g. ["claude-ai"]: its messages are the owner's words
+        owner_screen = true      # false: their card is the only yes, nothing held
 
     Delivery and recording are off by default, so a table that says only ``remote``
     behaves as it did before they existed. ``deliver_sources`` names sources as
