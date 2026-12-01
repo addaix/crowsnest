@@ -1,0 +1,33 @@
+"""Guards for the whole suite.
+
+No test may post to a live Claude Code session: the switchboard's real transport is
+refused for any socket that exists in Claude Code's own socket folder, so a test that forgets to pass
+a fake ``deliver`` (or reads the real roster) fails loudly instead of messaging whoever
+is running on the machine. ``test_switchboard`` exercises the transport on sockets of its
+own, elsewhere, and is unaffected.
+"""
+
+from pathlib import Path
+
+import pytest
+
+#: Where Claude Code keeps its sessions' sockets.
+LIVE_SOCKETS = "/tmp/cc-socks/"
+
+
+@pytest.fixture(autouse=True)
+def _no_post_to_a_live_session(monkeypatch):
+    from crowsnest import switchboard
+
+    real = switchboard.socket_post
+
+    def guarded(session, *args, **kwargs):
+        sock = str(getattr(session, "socket", "") or "")
+        if sock.startswith(LIVE_SOCKETS) and Path(sock).exists():
+            raise AssertionError(
+                f"a test tried to post to a live session's socket ({session.socket}): "
+                "pass a fake deliver"
+            )
+        return real(session, *args, **kwargs)
+
+    monkeypatch.setattr(switchboard, "socket_post", guarded)

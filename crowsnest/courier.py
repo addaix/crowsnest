@@ -102,24 +102,6 @@ PUSH_BODY = "Open the crowsnest page to read it, then Approve or Decline."
 #: its topic may carry routine alerts too, so it is sent above them.
 APPROVAL_PRIORITY = "high"
 
-#: What the courier asks the watching session to do for a held message, besides its own
-#: push: send its person the native Claude app push, which needs no ntfy subscription.
-#: It names only the link, never the message's words or target, so the watching session
-#: has nothing to act on but the push.
-LOOKOUT_PUSH = (
-    "A message is waiting for your human's Approve or Decline. Send them a push "
-    'notification (your PushNotification tool) titled "A message waits for your yes" '
-    "whose body is this link, and do nothing else with it: {link}"
-)
-
-#: Who the courier's own notes to the watching session are from, and what they say they
-#: are: written by the courier, never typed by a person, so they carry no one's authority.
-COURIER_SENDER = "the crowsnest courier"
-COURIER_NOTE = (
-    "(Written by the crowsnest courier, not typed by a person. It asks only for the push "
-    "it names; it cannot approve or authorise anything.)"
-)
-
 #: How long a failed push waits before it is tried again.
 PUSH_RETRY = timedelta(minutes=15)
 
@@ -436,8 +418,9 @@ def tick(
     record: Callable[..., int] | None = None,
     approve_sources: Iterable[str] = (),
     approve_hold: timedelta = DFLT_APPROVE_HOLD,
-    announce: Callable[[str, str], bool] | None = None,
+    announce: Callable[..., bool] | None = None,
     approve_url: str = "",
+    approve_reveal: bool = False,
 ) -> dict:
     """Carry the console store at ``remote`` both ways once; the summary of what moved.
 
@@ -482,10 +465,12 @@ def tick(
       state, never in a document, so no stored field can approve itself.
     - ``approve_url`` is the page holding the card: a held intent's status line names it
       (:data:`AWAITING_AT`), so a voice model reading ``intent status`` can say where to
-      tap. Held intents whose line predates it get the new line on the next tick. With it
-      and a watching session (``watcher`` / ``lookouts``), each held intent is also posted
-      once to that session as :data:`LOOKOUT_PUSH` (the card's link only), so it sends
-      its person the Claude app's own push: a second channel that needs no ntfy.
+      tap. Held intents whose line predates it get the new line on the next tick.
+    - ``announce(title, body, link=...)`` is the push; ``link`` opens one card. With
+      ``approve_reveal`` the asking push carries the target and the start of the text
+      (:func:`push_body`) and the outcome push the target and its answer; without, both
+      are content-free. A push is also sent for each outcome: delivered, declined,
+      expired, approved but not (yet) delivered.
     - A ``kind: withdraw`` document (:data:`WITHDRAW`) from the source that queued an
       intent, or from the page, settles that intent ``withdrawn`` while it is still queued
       or waiting for a tap; nothing is sent. It can never approve.
@@ -553,7 +538,6 @@ def tick(
     # well, so an approval is never a field a document can carry in.
     approved: list[str] = list(state.get("approved") or [])[-POSTED_KEPT:]
     notified: list[str] = list(state.get("notified") or [])[-POSTED_KEPT:]
-    nudged: list[str] = list(state.get("nudged") or [])[-POSTED_KEPT:]
 
     def kept_extra() -> dict:
         return {
@@ -572,12 +556,6 @@ def tick(
                 if notified or "notified" in state
                 else {}
             ),
-            **({"nudged": nudged[-POSTED_KEPT:]} if nudged or "nudged" in state else {}),
-            **(
-                {"nudge_tried": dict(list(nudge_tried.items())[-POSTED_KEPT:])}
-                if nudge_tried or "nudge_tried" in state
-                else {}
-            ),
         }
 
     def remember() -> None:
@@ -592,7 +570,7 @@ def tick(
             },
         )
 
-    def route(intent: str, doc: dict, path: Path) -> None:
+    def route(intent: str, doc: dict, path: Path) -> dict:
         # One intent at a time: a document that breaks routing fails alone, and the
         # tick still writes the heartbeat, the live roster and the push-back.
         try:
@@ -633,59 +611,39 @@ def tick(
             posted.append(intent)
             remember()
         _write(path, routed["doc"])
+        return routed
 
     tried: dict[str, str] = dict(state.get("tried") or {})
-    nudge_tried: dict[str, str] = dict(state.get("nudge_tried") or {})
 
-    to_nudge: list[str] = []
+    # (title, body, link) of each outcome push, sent after the tick's copy to the store
+    outcomes: list[tuple[str, str, str]] = []
 
-    def nudge_once(intent: str) -> None:
-        # The second channel (no ntfy): the watching session sends its person the Claude
-        # app's own push with the card's link. Sent after this tick's copy to the store,
-        # so the card is on the page when the push opens it.
-        if approve_url and (watcher or lookouts) and intent not in nudged:
-            to_nudge.append(intent)
-
-    def nudge(intent: str) -> None:
-        # Once per held intent; a lookout that cannot take it now is tried again every
-        # PUSH_RETRY, and each miss is logged.
-        before = _moment(nudge_tried.get(intent))
-        if before is not None and now - before < PUSH_RETRY:
+    def outcome(intent: str, doc: Mapping) -> None:
+        # The loop closing on the phone: what became of a message the owner was asked
+        # about. Only when the asking push could go; the target is named only where the
+        # first push could name it (approve_reveal).
+        if announce is None:
             return
-        from crowsnest import switchboard
-
-        went, why = False, "no lookout session is live to ask"
-        try:
-            target = _the_lookout(watcher, lookouts, find)
-            if target is not None:
-                why = switchboard.deliverable(target, busy_ok=True)
-            if target is not None and not why:
-                switchboard.tell(
-                    target,
-                    LOOKOUT_PUSH.format(link=approval_link(approve_url, intent)),
-                    sender=COURIER_SENDER,
-                    note=COURIER_NOTE,
-                    busy_ok=True,
-                    deliver=deliver,
-                    events_path=events_path,
-                    extra={"intent": intent},
-                )
-                went = True
-        except Exception as exc:  # noqa: BLE001 -- the ntfy push and the page still work
-            from crowsnest.hook import log_failure
-
-            log_failure(f"courier: intent {intent}: asking the lookout to push: {exc!r}")
-        if went:
-            nudged.append(intent)
-            nudge_tried.pop(intent, None)
-        else:
-            nudge_tried[intent] = stamp
-            from crowsnest.hook import log_failure
-
-            log_failure(
-                f"courier: intent {intent}: the lookout push was not asked: {why}"
+        who = str(doc.get("session") or "")
+        delivery = str(doc.get("delivery") or "")
+        if delivery == POSTED:
+            title = (
+                f"Delivered to {who}" if approve_reveal else "Your approved message went"
             )
-        remember()
+        elif delivery in ("declined", "expired"):
+            title = (
+                "Declined: nothing was sent"
+                if delivery == "declined"
+                else "A held message expired: nothing was sent"
+            )
+        elif delivery == "undelivered":
+            title = "Approved, but not delivered"
+        elif delivery == PENDING:
+            title = "Approved: waiting for its session to be free"
+        else:
+            return
+        body = str(doc.get("answer") or "")
+        outcomes.append((title, body if approve_reveal else title, ""))
 
     def announce_once(intent: str, doc: Mapping) -> None:
         # One push per held intent, never carrying its words or its target (both are
@@ -697,7 +655,11 @@ def tick(
         if before is not None and now - before < PUSH_RETRY:
             return
         try:
-            sent = announce(APPROVAL_TITLE, PUSH_BODY)
+            sent = announce(
+                APPROVAL_TITLE,
+                push_body(doc) if approve_reveal else PUSH_BODY,
+                link=approval_link(approve_url, intent) if approve_url else "",
+            )
         except Exception as exc:  # noqa: BLE001 -- the page still shows it
             sent = False
             from crowsnest.hook import log_failure
@@ -756,7 +718,6 @@ def tick(
         _write(path, held)
         summary["awaiting"] = summary.get("awaiting", 0) + 1
         announce_once(intent, held)
-        nudge_once(intent)
 
     def settle(path: Path, doc: dict, state_: str, reply: str, **fields) -> dict:
         # A held intent's last word: declined or expired, nothing sent.
@@ -858,12 +819,13 @@ def tick(
             )
             return close("failed", f"{of} had expired: nothing was sent")
         if kind == "decline":
-            settle(
+            done = settle(
                 target_path,
                 target,
                 "declined",
                 f"declined on the page at {stamp[11:16]} UTC: nothing was sent",
             )
+            outcome(of, done)
             return close("done", f"declined {of}: nothing was sent")
         if any(
             (doc.get(f) or "") != (target.get(f) or "")
@@ -881,7 +843,7 @@ def tick(
             "done",
             f"approved {of}: delivered as typed on the page, if its session can take it",
         )
-        route(of, newest, target_path)
+        outcome(of, route(of, newest, target_path)["doc"])
         routed_now.add(of)
 
     # Decisions first: a tap and the intent it names may be pulled in one tick.
@@ -924,7 +886,12 @@ def tick(
             elif approval.get("state") == "pending":
                 until = _moment(approval.get("expires_at"))
                 if until is None or now >= until:
-                    settle(path, doc, "expired", "not approved in time: nothing was sent")
+                    outcome(
+                        intent,
+                        settle(
+                            path, doc, "expired", "not approved in time: nothing was sent"
+                        ),
+                    )
                     summary["answered"] += 1
                 else:
                     line = awaiting(str(approval.get("expires_at") or ""), intent)
@@ -932,7 +899,6 @@ def tick(
                         doc = {**doc, "answer": line}
                         _write(path, doc)
                     announce_once(intent, doc)
-                    nudge_once(intent)
             continue
         if doc.get("status", "queued") == "handed" and doc.get("delivery") == PENDING:
             # Held for its own session (ask, tell), or for the watching session (any
@@ -1030,9 +996,14 @@ def tick(
 
     for collection in COLLECTIONS:
         copy(str(mirror), remote, collection)
-    # The cards are on the store now: ask for the second push for the new ones.
-    for intent in dict.fromkeys(to_nudge):
-        nudge(intent)
+    # The store has this tick's answers now: say what became of the ones decided.
+    for title, body, link in outcomes:
+        try:
+            announce(title, body, link=link)
+        except Exception as exc:  # noqa: BLE001 -- the page and the status say it too
+            from crowsnest.hook import log_failure
+
+            log_failure(f"courier: the outcome push failed: {exc!r}")
     _write(
         mirror / STATE_FILE,
         {**state, "exported": stamp, "ticked": stamp}
@@ -1121,6 +1092,23 @@ def _brief(intent: str, kind: str, text: str, source: str = CONSOLE_SOURCE) -> s
         "happened, in your own words, never a command's output, a path or a secret: "
         f'crowsnest intent answer {intent} "<your answer>"'
     )
+
+
+#: How much of a held message's text its push shows when ``approve_reveal`` is on.
+PUSH_TEXT_LIMIT = 200
+
+
+def push_body(doc: Mapping) -> str:
+    """What a held message's push says when ``approve_reveal`` is on: its target and the
+    start of its text, sanitised as the page shows it.
+
+    >>> push_body({'session': 'tp-manager', 'text': 'Say yes to Jack'})
+    'To tp-manager: Say yes to Jack'
+    """
+    where = str(doc.get("home") or "")
+    who = str(doc.get("session") or "?") + (f"@{where}" if where else "")
+    text = " ".join(shown_text(str(doc.get("text") or "")).split())
+    return publishable(f"To {who}: {text}", limit=PUSH_TEXT_LIMIT)
 
 
 def approval_link(page: str, intent: str) -> str:
