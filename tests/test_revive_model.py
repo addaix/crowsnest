@@ -6,6 +6,8 @@ No real session starts: ``spawner`` is the seam, and records the argv it is hand
 import importlib
 import json
 import os
+import time
+import time
 from pathlib import Path
 
 import pytest
@@ -182,3 +184,31 @@ def test_revive_killed_lists_then_resumes_each_on_its_own_model(tmp_path, starte
     assert "--model" not in by_resume["d"] and "--effort" not in by_resume["d"]
     assert by_name["worker-d"]["model_source"] == "none"
     assert got["after"] == []
+
+
+def test_a_fresh_revive_takes_the_last_sessions_model_and_effort(
+    tmp_path, monkeypatch, started
+):
+    """The last session is too old to resume: the new one still starts on its model."""
+    home = tmp_path / "home"
+    path = _dead_session(home, 901, "old", "book-lead")
+    long_ago = time.time() - 9 * 24 * 3600
+    os.utime(path, (long_ago, long_ago))
+    monkeypatch.setattr(guard, "claude_alive", lambda pid, proc=None: False)
+    got = tools.revive(
+        "book-lead", cwd=CWD, prompt="BRIEF", home=home,
+        config=tmp_path / "none.toml", spawner=started,
+    )
+    argv = started.argvs[0]
+    assert got["action"] == "fresh" and "--resume" not in argv
+    assert (_flag(argv, "--model"), _flag(argv, "--effort")) == ("claude-fable-5-2", "high")
+    assert got["model_source"].startswith("last session old, api-request")
+
+
+def test_a_fresh_revive_with_no_history_uses_the_default(tmp_path, monkeypatch, started):
+    home = tmp_path / "home"
+    monkeypatch.setattr(guard, "claude_alive", lambda pid, proc=None: False)
+    got = tools.revive(
+        "nobody", cwd=CWD, home=home, config=tmp_path / "none.toml", spawner=started
+    )
+    assert got["action"] == "fresh" and got["model_source"] == "default"
