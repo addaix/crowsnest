@@ -943,7 +943,8 @@ class CourierSettings:
     #: The sources whose messages speak for the owner, because the sending client asks
     #: them to allow each one before it is sent (claude.ai's approval card): delivered
     #: straight (list them in ``deliver_sources`` too) and signed as the owner's words,
-    #: after a screen that holds risky text for the page's Approve.
+    #: after a screen that holds risky text for the page's Approve. The courier cannot see
+    #: whether the client asked: never set the sending tool to allow without asking.
     owner_sources: tuple[str, ...] = ()
 
 
@@ -1041,6 +1042,18 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         raise ValueError(
             f"{config_path(path)}: [{COURIER_KEY}] owner_sources has "
             f"{', '.join(map(repr, bad))}, not a source name"
+        )
+    stray = [s for s in got.owner_sources if s not in got.deliver_sources]
+    if stray:
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}] owner_sources {stray} must also be "
+            "in deliver_sources, or their messages go to the watching session"
+        )
+    both = [s for s in got.owner_sources if s in got.approve_sources]
+    if both:
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}] {both} is in both owner_sources and "
+            "approve_sources: choose one (approve_sources holds every message)"
         )
     bad = [s for s in got.approve_sources if not SOURCE.match(s)]
     if bad:
