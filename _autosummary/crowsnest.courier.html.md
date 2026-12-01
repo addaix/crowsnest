@@ -147,7 +147,10 @@ unless the config file’s `[courier]` table turns them on (read by
   state, never in a document, so no stored field can approve itself.
 - `approve_url` is the page holding the card: a held intent’s status line names it
   (`AWAITING_AT`), so a voice model reading `intent status` can say where to
-  tap. Held intents whose line predates it get the new line on the next tick.
+  tap. Held intents whose line predates it get the new line on the next tick. With it
+  and a watching session (`watcher` / `lookouts`), each held intent is also posted
+  once to that session as `LOOKOUT_PUSH` (the card’s link only), so it sends
+  its person the Claude app’s own push: a second channel that needs no ntfy.
 - A `kind: withdraw` document (`WITHDRAW`) from the source that queued an
   intent, or from the page, settles that intent `withdrawn` while it is still queued
   or waiting for a tap; nothing is sent. It can never approve.

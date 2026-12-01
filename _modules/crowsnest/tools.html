@@ -3094,194 +3094,192 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="2849">    <span class="k">if</span> <span class="n">last</span><span class="p">:</span>
 </span><span data-line="2850">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">original_record</span>
 </span><span data-line="2851">
-</span><span data-line="2852">        <span class="n">was</span> <span class="o">=</span> <span class="n">original_record</span><span class="p">(</span>
-</span><span data-line="2853">            <span class="n">last</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span> <span class="n">cwd</span><span class="o">=</span><span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span>
-</span><span data-line="2854">        <span class="p">)</span>
-</span><span data-line="2855">        <span class="k">if</span> <span class="n">was</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]:</span>
-</span><span data-line="2856">            <span class="n">inherited</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"last session </span><span class="si">{</span><span class="n">last</span><span class="p">[</span><span class="s1">'session_id'</span><span class="p">][:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">was</span><span class="p">[</span><span class="s1">'source'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="2857">            <span class="k">if</span> <span class="n">fresh</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="2858">                <span class="n">fresh</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span> <span class="o">=</span> <span class="n">was</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span>
-</span><span data-line="2859">            <span class="n">fresh</span><span class="p">[</span><span class="s2">"effort"</span><span class="p">]</span> <span class="o">=</span> <span class="n">fresh</span><span class="p">[</span><span class="s2">"effort"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">was</span><span class="p">[</span><span class="s2">"effort"</span><span class="p">]</span>
-</span><span data-line="2860">    <span class="n">started</span> <span class="o">=</span> <span class="n">_spawn_session</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span> <span class="o">**</span><span class="n">fresh</span><span class="p">)</span>
-</span><span data-line="2861">    <span class="k">if</span> <span class="n">inherited</span><span class="p">:</span>
-</span><span data-line="2862">        <span class="k">if</span> <span class="n">started</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"model"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">common</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="2863">            <span class="n">started</span><span class="p">[</span><span class="s2">"model_source"</span><span class="p">]</span> <span class="o">=</span> <span class="n">inherited</span>
-</span><span data-line="2864">        <span class="k">if</span> <span class="n">started</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"effort"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">common</span><span class="p">[</span><span class="s2">"effort"</span><span class="p">]:</span>
-</span><span data-line="2865">            <span class="n">started</span><span class="p">[</span><span class="s2">"effort_source"</span><span class="p">]</span> <span class="o">=</span> <span class="n">inherited</span>
-</span><span data-line="2866">    <span class="k">if</span> <span class="ow">not</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">]:</span>
-</span><span data-line="2867">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="2868">            <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"failed"</span><span class="p">,</span>
-</span><span data-line="2869">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="2870">            <span class="s2">"pid"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-</span><span data-line="2871">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="2872">            <span class="s2">"session_url"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="2873">            <span class="s2">"same_link"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="2874">            <span class="s2">"how"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"how"</span><span class="p">],</span>
-</span><span data-line="2875">        <span class="p">}</span>
-</span><span data-line="2876">    <span class="n">url</span> <span class="o">=</span> <span class="n">_url_of</span><span class="p">(</span><span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="2877">    <span class="n">guard</span><span class="o">.</span><span class="n">notify</span><span class="p">(</span>
-</span><span data-line="2878">        <span class="n">push</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> restarted on a new link"</span><span class="p">,</span> <span class="n">url</span> <span class="ow">or</span> <span class="s2">"(no Remote Control link)"</span>
-</span><span data-line="2879">    <span class="p">)</span>
-</span><span data-line="2880">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="2881">        <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"fresh"</span><span class="p">,</span>
-</span><span data-line="2882">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="2883">        <span class="s2">"pid"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span>
-</span><span data-line="2884">        <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span>
-</span><span data-line="2885">        <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">url</span><span class="p">,</span>
-</span><span data-line="2886">        <span class="s2">"same_link"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="2887">        <span class="o">**</span><span class="n">_settings_of</span><span class="p">(</span><span class="n">started</span><span class="p">),</span>
-</span><span data-line="2888">    <span class="p">}</span></div>
+</span><span data-line="2852">        <span class="n">was</span> <span class="o">=</span> <span class="n">original_record</span><span class="p">(</span><span class="n">last</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span> <span class="n">cwd</span><span class="o">=</span><span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="2853">        <span class="k">if</span> <span class="n">was</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]:</span>
+</span><span data-line="2854">            <span class="n">inherited</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"last session </span><span class="si">{</span><span class="n">last</span><span class="p">[</span><span class="s1">'session_id'</span><span class="p">][:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">was</span><span class="p">[</span><span class="s1">'source'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="2855">            <span class="k">if</span> <span class="n">fresh</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="2856">                <span class="n">fresh</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span> <span class="o">=</span> <span class="n">was</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span>
+</span><span data-line="2857">            <span class="n">fresh</span><span class="p">[</span><span class="s2">"effort"</span><span class="p">]</span> <span class="o">=</span> <span class="n">fresh</span><span class="p">[</span><span class="s2">"effort"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">was</span><span class="p">[</span><span class="s2">"effort"</span><span class="p">]</span>
+</span><span data-line="2858">    <span class="n">started</span> <span class="o">=</span> <span class="n">_spawn_session</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span> <span class="o">**</span><span class="n">fresh</span><span class="p">)</span>
+</span><span data-line="2859">    <span class="k">if</span> <span class="n">inherited</span><span class="p">:</span>
+</span><span data-line="2860">        <span class="k">if</span> <span class="n">started</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"model"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">common</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="2861">            <span class="n">started</span><span class="p">[</span><span class="s2">"model_source"</span><span class="p">]</span> <span class="o">=</span> <span class="n">inherited</span>
+</span><span data-line="2862">        <span class="k">if</span> <span class="n">started</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"effort"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">common</span><span class="p">[</span><span class="s2">"effort"</span><span class="p">]:</span>
+</span><span data-line="2863">            <span class="n">started</span><span class="p">[</span><span class="s2">"effort_source"</span><span class="p">]</span> <span class="o">=</span> <span class="n">inherited</span>
+</span><span data-line="2864">    <span class="k">if</span> <span class="ow">not</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">]:</span>
+</span><span data-line="2865">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="2866">            <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"failed"</span><span class="p">,</span>
+</span><span data-line="2867">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="2868">            <span class="s2">"pid"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+</span><span data-line="2869">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="2870">            <span class="s2">"session_url"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="2871">            <span class="s2">"same_link"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="2872">            <span class="s2">"how"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"how"</span><span class="p">],</span>
+</span><span data-line="2873">        <span class="p">}</span>
+</span><span data-line="2874">    <span class="n">url</span> <span class="o">=</span> <span class="n">_url_of</span><span class="p">(</span><span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="2875">    <span class="n">guard</span><span class="o">.</span><span class="n">notify</span><span class="p">(</span>
+</span><span data-line="2876">        <span class="n">push</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> restarted on a new link"</span><span class="p">,</span> <span class="n">url</span> <span class="ow">or</span> <span class="s2">"(no Remote Control link)"</span>
+</span><span data-line="2877">    <span class="p">)</span>
+</span><span data-line="2878">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="2879">        <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"fresh"</span><span class="p">,</span>
+</span><span data-line="2880">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="2881">        <span class="s2">"pid"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span>
+</span><span data-line="2882">        <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span>
+</span><span data-line="2883">        <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">url</span><span class="p">,</span>
+</span><span data-line="2884">        <span class="s2">"same_link"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="2885">        <span class="o">**</span><span class="n">_settings_of</span><span class="p">(</span><span class="n">started</span><span class="p">),</span>
+</span><span data-line="2886">    <span class="p">}</span></div>
 
-</span><span data-line="2889">
-</span><span data-line="2890">
-</span><span data-line="2891"><span class="c1">#: What a reboot interrupts: a session that was working, waiting on the person, or running</span>
-</span><span data-line="2892"><span class="c1">#: a shell command. An ``idle`` one had nothing in flight and is left unless asked for.</span>
-</span><span data-line="2893"><span class="n">UNFINISHED</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">)</span>
-</span><span data-line="2894">
-</span><span data-line="2895">
-</span><span data-line="2896"><span class="k">def</span><span class="w"> </span><span class="nf">killed_sessions</span><span class="p">(</span>
-</span><span data-line="2897">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="2898">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2899">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2900">    <span class="n">statuses</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">UNFINISHED</span><span class="p">,</span>
-</span><span data-line="2901">    <span class="n">is_alive</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2902"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="2903"><span class="w">    </span><span class="sd">"""The sessions a kill (a reboot, an OOM) left behind: a registry record whose process</span>
-</span><span data-line="2904"><span class="sd">    is gone, in a status of ``statuses``, that is not running again under its session id or</span>
-</span><span data-line="2905"><span class="sd">    its name. One per session id, newest first.</span>
-</span><span data-line="2906">
-</span><span data-line="2907"><span class="sd">    Each is ``{session_id, name, cwd, status, home, status_since, model, effort,</span>
-</span><span data-line="2908"><span class="sd">    model_source}``: the model and effort it last ran on, read from its transcript</span>
-</span><span data-line="2909"><span class="sd">    (:func:`crowsnest.spawn.original_record`). ``home`` narrows to one account, as in</span>
-</span><span data-line="2910"><span class="sd">    :func:`crowsnest.guard.reap`; else every local home. Read-only.</span>
-</span><span data-line="2911"><span class="sd">    """</span>
-</span><span data-line="2912">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
-</span><span data-line="2913">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">live_sessions</span> <span class="k">as</span> <span class="n">_live</span>
-</span><span data-line="2914">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">original_record</span>
-</span><span data-line="2915">
-</span><span data-line="2916">    <span class="n">alive</span> <span class="o">=</span> <span class="n">is_alive</span> <span class="ow">or</span> <span class="n">guard</span><span class="o">.</span><span class="n">claude_alive</span>
-</span><span data-line="2917">    <span class="n">one</span> <span class="o">=</span> <span class="n">guard</span><span class="o">.</span><span class="n">scoped_home</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="2918">    <span class="n">roots</span> <span class="o">=</span> <span class="p">[</span><span class="n">one</span> <span class="k">if</span> <span class="n">one</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">guard</span><span class="o">.</span><span class="n">claude_home</span><span class="p">(</span><span class="n">home</span><span class="p">)]</span>
-</span><span data-line="2919">    <span class="k">if</span> <span class="n">one</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="2920">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="2921">            <span class="n">roots</span> <span class="o">+=</span> <span class="p">[</span><span class="n">h</span><span class="o">.</span><span class="n">path</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">configured_homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">h</span><span class="o">.</span><span class="n">remote</span><span class="p">]</span>
-</span><span data-line="2922">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="2923">            <span class="k">pass</span>
-</span><span data-line="2924">    <span class="n">roots</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">roots</span><span class="p">))</span>
-</span><span data-line="2925">    <span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="2926">    <span class="n">running_ids</span><span class="p">,</span> <span class="n">running_names</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(),</span> <span class="nb">set</span><span class="p">()</span>
-</span><span data-line="2927">    <span class="k">for</span> <span class="n">root</span> <span class="ow">in</span> <span class="n">roots</span><span class="p">:</span>
-</span><span data-line="2928">        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_live</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">is_live</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="kc">True</span><span class="p">):</span>
-</span><span data-line="2929">            <span class="k">if</span> <span class="n">alive</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">pid</span><span class="p">):</span>
-</span><span data-line="2930">                <span class="n">running_ids</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">)</span>
-</span><span data-line="2931">                <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
-</span><span data-line="2932">                    <span class="n">running_names</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="2933">            <span class="k">else</span><span class="p">:</span>
-</span><span data-line="2934">                <span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">root</span><span class="p">,</span> <span class="n">s</span><span class="p">))</span>
-</span><span data-line="2935">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="2936">    <span class="k">for</span> <span class="n">root</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">status_since</span><span class="p">):</span>
-</span><span data-line="2937">        <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="2938">            <span class="n">s</span><span class="o">.</span><span class="n">status</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">statuses</span>
-</span><span data-line="2939">            <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span> <span class="ow">in</span> <span class="n">running_ids</span>
-</span><span data-line="2940">            <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span> <span class="ow">in</span> <span class="n">out</span>
-</span><span data-line="2941">            <span class="ow">or</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">running_names</span><span class="p">)</span>
-</span><span data-line="2942">        <span class="p">):</span>
-</span><span data-line="2943">            <span class="k">continue</span>
-</span><span data-line="2944">        <span class="n">was</span> <span class="o">=</span> <span class="n">original_record</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
-</span><span data-line="2945">        <span class="n">out</span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="2946">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="2947">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
-</span><span data-line="2948">            <span class="s2">"cwd"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span>
-</span><span data-line="2949">            <span class="s2">"status"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-</span><span data-line="2950">            <span class="s2">"home"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">root</span><span class="p">),</span>
-</span><span data-line="2951">            <span class="s2">"status_since"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">status_since</span><span class="p">,</span>
-</span><span data-line="2952">            <span class="s2">"model"</span><span class="p">:</span> <span class="n">was</span><span class="p">[</span><span class="s2">"model"</span><span class="p">],</span>
-</span><span data-line="2953">            <span class="s2">"effort"</span><span class="p">:</span> <span class="n">was</span><span class="p">[</span><span class="s2">"effort"</span><span class="p">],</span>
-</span><span data-line="2954">            <span class="s2">"model_source"</span><span class="p">:</span> <span class="n">was</span><span class="p">[</span><span class="s2">"source"</span><span class="p">],</span>
-</span><span data-line="2955">        <span class="p">}</span>
-</span><span data-line="2956">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
-</span><span data-line="2957">
-</span><span data-line="2958">
+</span><span data-line="2887">
+</span><span data-line="2888">
+</span><span data-line="2889"><span class="c1">#: What a reboot interrupts: a session that was working, waiting on the person, or running</span>
+</span><span data-line="2890"><span class="c1">#: a shell command. An ``idle`` one had nothing in flight and is left unless asked for.</span>
+</span><span data-line="2891"><span class="n">UNFINISHED</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">)</span>
+</span><span data-line="2892">
+</span><span data-line="2893">
+</span><span data-line="2894"><span class="k">def</span><span class="w"> </span><span class="nf">killed_sessions</span><span class="p">(</span>
+</span><span data-line="2895">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="2896">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2897">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2898">    <span class="n">statuses</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">UNFINISHED</span><span class="p">,</span>
+</span><span data-line="2899">    <span class="n">is_alive</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2900"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="2901"><span class="w">    </span><span class="sd">"""The sessions a kill (a reboot, an OOM) left behind: a registry record whose process</span>
+</span><span data-line="2902"><span class="sd">    is gone, in a status of ``statuses``, that is not running again under its session id or</span>
+</span><span data-line="2903"><span class="sd">    its name. One per session id, newest first.</span>
+</span><span data-line="2904">
+</span><span data-line="2905"><span class="sd">    Each is ``{session_id, name, cwd, status, home, status_since, model, effort,</span>
+</span><span data-line="2906"><span class="sd">    model_source}``: the model and effort it last ran on, read from its transcript</span>
+</span><span data-line="2907"><span class="sd">    (:func:`crowsnest.spawn.original_record`). ``home`` narrows to one account, as in</span>
+</span><span data-line="2908"><span class="sd">    :func:`crowsnest.guard.reap`; else every local home. Read-only.</span>
+</span><span data-line="2909"><span class="sd">    """</span>
+</span><span data-line="2910">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
+</span><span data-line="2911">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">live_sessions</span> <span class="k">as</span> <span class="n">_live</span>
+</span><span data-line="2912">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">original_record</span>
+</span><span data-line="2913">
+</span><span data-line="2914">    <span class="n">alive</span> <span class="o">=</span> <span class="n">is_alive</span> <span class="ow">or</span> <span class="n">guard</span><span class="o">.</span><span class="n">claude_alive</span>
+</span><span data-line="2915">    <span class="n">one</span> <span class="o">=</span> <span class="n">guard</span><span class="o">.</span><span class="n">scoped_home</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="2916">    <span class="n">roots</span> <span class="o">=</span> <span class="p">[</span><span class="n">one</span> <span class="k">if</span> <span class="n">one</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">guard</span><span class="o">.</span><span class="n">claude_home</span><span class="p">(</span><span class="n">home</span><span class="p">)]</span>
+</span><span data-line="2917">    <span class="k">if</span> <span class="n">one</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="2918">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2919">            <span class="n">roots</span> <span class="o">+=</span> <span class="p">[</span><span class="n">h</span><span class="o">.</span><span class="n">path</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">configured_homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">h</span><span class="o">.</span><span class="n">remote</span><span class="p">]</span>
+</span><span data-line="2920">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="2921">            <span class="k">pass</span>
+</span><span data-line="2922">    <span class="n">roots</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">roots</span><span class="p">))</span>
+</span><span data-line="2923">    <span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="2924">    <span class="n">running_ids</span><span class="p">,</span> <span class="n">running_names</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(),</span> <span class="nb">set</span><span class="p">()</span>
+</span><span data-line="2925">    <span class="k">for</span> <span class="n">root</span> <span class="ow">in</span> <span class="n">roots</span><span class="p">:</span>
+</span><span data-line="2926">        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_live</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">is_live</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="kc">True</span><span class="p">):</span>
+</span><span data-line="2927">            <span class="k">if</span> <span class="n">alive</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">pid</span><span class="p">):</span>
+</span><span data-line="2928">                <span class="n">running_ids</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">)</span>
+</span><span data-line="2929">                <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
+</span><span data-line="2930">                    <span class="n">running_names</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="2931">            <span class="k">else</span><span class="p">:</span>
+</span><span data-line="2932">                <span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">root</span><span class="p">,</span> <span class="n">s</span><span class="p">))</span>
+</span><span data-line="2933">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="2934">    <span class="k">for</span> <span class="n">root</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">status_since</span><span class="p">):</span>
+</span><span data-line="2935">        <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="2936">            <span class="n">s</span><span class="o">.</span><span class="n">status</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">statuses</span>
+</span><span data-line="2937">            <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span> <span class="ow">in</span> <span class="n">running_ids</span>
+</span><span data-line="2938">            <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span> <span class="ow">in</span> <span class="n">out</span>
+</span><span data-line="2939">            <span class="ow">or</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">running_names</span><span class="p">)</span>
+</span><span data-line="2940">        <span class="p">):</span>
+</span><span data-line="2941">            <span class="k">continue</span>
+</span><span data-line="2942">        <span class="n">was</span> <span class="o">=</span> <span class="n">original_record</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+</span><span data-line="2943">        <span class="n">out</span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="2944">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="2945">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
+</span><span data-line="2946">            <span class="s2">"cwd"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span>
+</span><span data-line="2947">            <span class="s2">"status"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+</span><span data-line="2948">            <span class="s2">"home"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">root</span><span class="p">),</span>
+</span><span data-line="2949">            <span class="s2">"status_since"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">status_since</span><span class="p">,</span>
+</span><span data-line="2950">            <span class="s2">"model"</span><span class="p">:</span> <span class="n">was</span><span class="p">[</span><span class="s2">"model"</span><span class="p">],</span>
+</span><span data-line="2951">            <span class="s2">"effort"</span><span class="p">:</span> <span class="n">was</span><span class="p">[</span><span class="s2">"effort"</span><span class="p">],</span>
+</span><span data-line="2952">            <span class="s2">"model_source"</span><span class="p">:</span> <span class="n">was</span><span class="p">[</span><span class="s2">"source"</span><span class="p">],</span>
+</span><span data-line="2953">        <span class="p">}</span>
+</span><span data-line="2954">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+</span><span data-line="2955">
+</span><span data-line="2956">
 <div class="viewcode-block" id="revive_killed">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.tools.html#crowsnest.revive_killed">[docs]</a>
-</span><span data-line="2959"><span class="k">def</span><span class="w"> </span><span class="nf">revive_killed</span><span class="p">(</span>
-</span><span data-line="2960">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="2961">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2962">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2963">    <span class="n">statuses</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">UNFINISHED</span><span class="p">,</span>
-</span><span data-line="2964">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="2965">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2966">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="2967">    <span class="n">resume_prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_RESUME_PROMPT</span><span class="p">,</span>
-</span><span data-line="2968">    <span class="n">spawner</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2969">    <span class="n">is_alive</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2970"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="2971"><span class="w">    </span><span class="sd">"""Resume every unfinished session a reboot killed, each on its own model and effort.</span>
-</span><span data-line="2972">
-</span><span data-line="2973"><span class="sd">    ``{"before": [...], "started": [...], "failed": [...], "refused": [...],</span>
-</span><span data-line="2974"><span class="sd">    "after": [...]}``: the list :func:`killed_sessions` gives, what each resume</span>
-</span><span data-line="2975"><span class="sd">    started (with the model and effort passed and where they were read from), and the</span>
-</span><span data-line="2976"><span class="sd">    list again afterwards. ``dry_run`` only lists. ``model``/``effort`` override every</span>
-</span><span data-line="2977"><span class="sd">    session's own, as on ``crowsnest revive``. Sessions are resumed one at a time through</span>
-</span><span data-line="2978"><span class="sd">    the spawn gate, so a machine that cannot hold them all stops at the cap: the rest are</span>
-</span><span data-line="2979"><span class="sd">    ``refused`` and a second run takes them.</span>
-</span><span data-line="2980"><span class="sd">    """</span>
-</span><span data-line="2981">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpawnRefused</span>
-</span><span data-line="2982">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">spawn</span> <span class="k">as</span> <span class="n">_spawn_session</span>
-</span><span data-line="2983">
-</span><span data-line="2984">    <span class="n">found</span> <span class="o">=</span> <span class="n">killed_sessions</span><span class="p">(</span>
-</span><span data-line="2985">        <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">statuses</span><span class="o">=</span><span class="n">statuses</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">is_alive</span>
-</span><span data-line="2986">    <span class="p">)</span>
-</span><span data-line="2987">    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"before"</span><span class="p">:</span> <span class="n">found</span><span class="p">,</span> <span class="s2">"started"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"failed"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"refused"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"after"</span><span class="p">:</span> <span class="p">[]}</span>
-</span><span data-line="2988">    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
-</span><span data-line="2989">        <span class="k">return</span> <span class="n">out</span>
-</span><span data-line="2990">    <span class="n">stop</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="2991">    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
-</span><span data-line="2992">        <span class="k">if</span> <span class="n">stop</span><span class="p">:</span>
-</span><span data-line="2993">            <span class="n">out</span><span class="p">[</span><span class="s2">"refused"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">k</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"after the gate refused"</span><span class="p">})</span>
-</span><span data-line="2994">            <span class="k">continue</span>
-</span><span data-line="2995">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="2996">            <span class="n">started</span> <span class="o">=</span> <span class="n">_spawn_session</span><span class="p">(</span>
-</span><span data-line="2997">                <span class="n">k</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
-</span><span data-line="2998">                <span class="n">cwd</span><span class="o">=</span><span class="n">k</span><span class="p">[</span><span class="s2">"cwd"</span><span class="p">],</span>
-</span><span data-line="2999">                <span class="n">resume</span><span class="o">=</span><span class="n">k</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span>
-</span><span data-line="3000">                <span class="n">prompt</span><span class="o">=</span><span class="n">resume_prompt</span><span class="p">,</span>
-</span><span data-line="3001">                <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
-</span><span data-line="3002">                <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
-</span><span data-line="3003">                <span class="n">home</span><span class="o">=</span><span class="n">k</span><span class="p">[</span><span class="s2">"home"</span><span class="p">],</span>
-</span><span data-line="3004">                <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
-</span><span data-line="3005">                <span class="n">spawner</span><span class="o">=</span><span class="n">spawner</span><span class="p">,</span>
-</span><span data-line="3006">            <span class="p">)</span>
-</span><span data-line="3007">        <span class="k">except</span> <span class="n">SpawnRefused</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span data-line="3008">            <span class="n">out</span><span class="p">[</span><span class="s2">"refused"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">k</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="s2">"why"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)})</span>
-</span><span data-line="3009">            <span class="n">stop</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="3010">            <span class="k">continue</span>
-</span><span data-line="3011">        <span class="n">row</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">k</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">k</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span> <span class="o">**</span><span class="n">_settings_of</span><span class="p">(</span><span class="n">started</span><span class="p">)}</span>
-</span><span data-line="3012">        <span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"started"</span><span class="p">]</span> <span class="k">if</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">]</span> <span class="k">else</span> <span class="n">out</span><span class="p">[</span><span class="s2">"failed"</span><span class="p">])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="3013">            <span class="p">{</span><span class="o">**</span><span class="n">row</span><span class="p">,</span> <span class="s2">"pid"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span> <span class="s2">"how"</span><span class="p">:</span> <span class="n">started</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"how"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)}</span>
-</span><span data-line="3014">        <span class="p">)</span>
-</span><span data-line="3015">    <span class="n">out</span><span class="p">[</span><span class="s2">"after"</span><span class="p">]</span> <span class="o">=</span> <span class="n">killed_sessions</span><span class="p">(</span>
-</span><span data-line="3016">        <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">statuses</span><span class="o">=</span><span class="n">statuses</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">is_alive</span>
-</span><span data-line="3017">    <span class="p">)</span>
-</span><span data-line="3018">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span data-line="2957"><span class="k">def</span><span class="w"> </span><span class="nf">revive_killed</span><span class="p">(</span>
+</span><span data-line="2958">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="2959">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2960">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2961">    <span class="n">statuses</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">UNFINISHED</span><span class="p">,</span>
+</span><span data-line="2962">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="2963">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2964">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="2965">    <span class="n">resume_prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_RESUME_PROMPT</span><span class="p">,</span>
+</span><span data-line="2966">    <span class="n">spawner</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2967">    <span class="n">is_alive</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2968"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="2969"><span class="w">    </span><span class="sd">"""Resume every unfinished session a reboot killed, each on its own model and effort.</span>
+</span><span data-line="2970">
+</span><span data-line="2971"><span class="sd">    ``{"before": [...], "started": [...], "failed": [...], "refused": [...],</span>
+</span><span data-line="2972"><span class="sd">    "after": [...]}``: the list :func:`killed_sessions` gives, what each resume</span>
+</span><span data-line="2973"><span class="sd">    started (with the model and effort passed and where they were read from), and the</span>
+</span><span data-line="2974"><span class="sd">    list again afterwards. ``dry_run`` only lists. ``model``/``effort`` override every</span>
+</span><span data-line="2975"><span class="sd">    session's own, as on ``crowsnest revive``. Sessions are resumed one at a time through</span>
+</span><span data-line="2976"><span class="sd">    the spawn gate, so a machine that cannot hold them all stops at the cap: the rest are</span>
+</span><span data-line="2977"><span class="sd">    ``refused`` and a second run takes them.</span>
+</span><span data-line="2978"><span class="sd">    """</span>
+</span><span data-line="2979">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpawnRefused</span>
+</span><span data-line="2980">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">spawn</span> <span class="k">as</span> <span class="n">_spawn_session</span>
+</span><span data-line="2981">
+</span><span data-line="2982">    <span class="n">found</span> <span class="o">=</span> <span class="n">killed_sessions</span><span class="p">(</span>
+</span><span data-line="2983">        <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">statuses</span><span class="o">=</span><span class="n">statuses</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">is_alive</span>
+</span><span data-line="2984">    <span class="p">)</span>
+</span><span data-line="2985">    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"before"</span><span class="p">:</span> <span class="n">found</span><span class="p">,</span> <span class="s2">"started"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"failed"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"refused"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"after"</span><span class="p">:</span> <span class="p">[]}</span>
+</span><span data-line="2986">    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+</span><span data-line="2987">        <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="2988">    <span class="n">stop</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="2989">    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+</span><span data-line="2990">        <span class="k">if</span> <span class="n">stop</span><span class="p">:</span>
+</span><span data-line="2991">            <span class="n">out</span><span class="p">[</span><span class="s2">"refused"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">k</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"after the gate refused"</span><span class="p">})</span>
+</span><span data-line="2992">            <span class="k">continue</span>
+</span><span data-line="2993">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2994">            <span class="n">started</span> <span class="o">=</span> <span class="n">_spawn_session</span><span class="p">(</span>
+</span><span data-line="2995">                <span class="n">k</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
+</span><span data-line="2996">                <span class="n">cwd</span><span class="o">=</span><span class="n">k</span><span class="p">[</span><span class="s2">"cwd"</span><span class="p">],</span>
+</span><span data-line="2997">                <span class="n">resume</span><span class="o">=</span><span class="n">k</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span>
+</span><span data-line="2998">                <span class="n">prompt</span><span class="o">=</span><span class="n">resume_prompt</span><span class="p">,</span>
+</span><span data-line="2999">                <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+</span><span data-line="3000">                <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
+</span><span data-line="3001">                <span class="n">home</span><span class="o">=</span><span class="n">k</span><span class="p">[</span><span class="s2">"home"</span><span class="p">],</span>
+</span><span data-line="3002">                <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+</span><span data-line="3003">                <span class="n">spawner</span><span class="o">=</span><span class="n">spawner</span><span class="p">,</span>
+</span><span data-line="3004">            <span class="p">)</span>
+</span><span data-line="3005">        <span class="k">except</span> <span class="n">SpawnRefused</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span data-line="3006">            <span class="n">out</span><span class="p">[</span><span class="s2">"refused"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">k</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="s2">"why"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)})</span>
+</span><span data-line="3007">            <span class="n">stop</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="3008">            <span class="k">continue</span>
+</span><span data-line="3009">        <span class="n">row</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">k</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">k</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">],</span> <span class="o">**</span><span class="n">_settings_of</span><span class="p">(</span><span class="n">started</span><span class="p">)}</span>
+</span><span data-line="3010">        <span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"started"</span><span class="p">]</span> <span class="k">if</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">]</span> <span class="k">else</span> <span class="n">out</span><span class="p">[</span><span class="s2">"failed"</span><span class="p">])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="3011">            <span class="p">{</span><span class="o">**</span><span class="n">row</span><span class="p">,</span> <span class="s2">"pid"</span><span class="p">:</span> <span class="n">started</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span> <span class="s2">"how"</span><span class="p">:</span> <span class="n">started</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"how"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)}</span>
+</span><span data-line="3012">        <span class="p">)</span>
+</span><span data-line="3013">    <span class="n">out</span><span class="p">[</span><span class="s2">"after"</span><span class="p">]</span> <span class="o">=</span> <span class="n">killed_sessions</span><span class="p">(</span>
+</span><span data-line="3014">        <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">statuses</span><span class="o">=</span><span class="n">statuses</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">is_alive</span>
+</span><span data-line="3015">    <span class="p">)</span>
+</span><span data-line="3016">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span data-line="3019">
-</span><span data-line="3020">
+</span><span data-line="3017">
+</span><span data-line="3018">
 <div class="viewcode-block" id="guard_units">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.tools.html#crowsnest.guard_units">[docs]</a>
-</span><span data-line="3021"><span class="k">def</span><span class="w"> </span><span class="nf">guard_units</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="3022"><span class="w">    </span><span class="sd">"""The systemd units that run the guard, rendered for this machine; written to ``to``</span>
-</span><span data-line="3023"><span class="sd">    (a directory, e.g. ``/etc/systemd/system``) when given."""</span>
-</span><span data-line="3024">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
-</span><span data-line="3025">
-</span><span data-line="3026">    <span class="n">rendered</span> <span class="o">=</span> <span class="n">guard</span><span class="o">.</span><span class="n">units</span><span class="p">()</span>
-</span><span data-line="3027">    <span class="n">written</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="3028">    <span class="k">if</span> <span class="n">to</span><span class="p">:</span>
-</span><span data-line="3029">        <span class="k">for</span> <span class="n">unit</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">rendered</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span data-line="3030">            <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">to</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="o">/</span> <span class="n">unit</span>
-</span><span data-line="3031">            <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="3032">            <span class="n">written</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
-</span><span data-line="3033">    <span class="k">return</span> <span class="p">{</span><span class="s2">"units"</span><span class="p">:</span> <span class="n">rendered</span><span class="p">,</span> <span class="s2">"written"</span><span class="p">:</span> <span class="n">written</span><span class="p">}</span></div>
+</span><span data-line="3019"><span class="k">def</span><span class="w"> </span><span class="nf">guard_units</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3020"><span class="w">    </span><span class="sd">"""The systemd units that run the guard, rendered for this machine; written to ``to``</span>
+</span><span data-line="3021"><span class="sd">    (a directory, e.g. ``/etc/systemd/system``) when given."""</span>
+</span><span data-line="3022">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
+</span><span data-line="3023">
+</span><span data-line="3024">    <span class="n">rendered</span> <span class="o">=</span> <span class="n">guard</span><span class="o">.</span><span class="n">units</span><span class="p">()</span>
+</span><span data-line="3025">    <span class="n">written</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="3026">    <span class="k">if</span> <span class="n">to</span><span class="p">:</span>
+</span><span data-line="3027">        <span class="k">for</span> <span class="n">unit</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">rendered</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="3028">            <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">to</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="o">/</span> <span class="n">unit</span>
+</span><span data-line="3029">            <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="3030">            <span class="n">written</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+</span><span data-line="3031">    <span class="k">return</span> <span class="p">{</span><span class="s2">"units"</span><span class="p">:</span> <span class="n">rendered</span><span class="p">,</span> <span class="s2">"written"</span><span class="p">:</span> <span class="n">written</span><span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -3310,7 +3308,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=cbf0c937"></script>
+      <script src="../../_static/documentation_options.js?v=6f884d2e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

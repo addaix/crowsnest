@@ -364,7 +364,10 @@ and over the watcher. Which intents were approved is kept in this machine’s ow
 state, never in a document, so no stored field can approve itself.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">approve_url</span></code> is the page holding the card: a held intent’s status line names it
 (<code class="xref py py-data docutils literal notranslate"><span class="pre">AWAITING_AT</span></code>), so a voice model reading <code class="docutils literal notranslate"><span class="pre">intent</span> <span class="pre">status</span></code> can say where to
-tap. Held intents whose line predates it get the new line on the next tick.</p></li>
+tap. Held intents whose line predates it get the new line on the next tick. With it
+and a watching session (<code class="docutils literal notranslate"><span class="pre">watcher</span></code> / <code class="docutils literal notranslate"><span class="pre">lookouts</span></code>), each held intent is also posted
+once to that session as <code class="xref py py-data docutils literal notranslate"><span class="pre">LOOKOUT_PUSH</span></code> (the card’s link only), so it sends
+its person the Claude app’s own push: a second channel that needs no ntfy.</p></li>
 <li><p>A <code class="docutils literal notranslate"><span class="pre">kind:</span> <span class="pre">withdraw</span></code> document (<code class="xref py py-data docutils literal notranslate"><span class="pre">WITHDRAW</span></code>) from the source that queued an
 intent, or from the page, settles that intent <code class="docutils literal notranslate"><span class="pre">withdrawn</span></code> while it is still queued
 or waiting for a tap; nothing is sent. It can never approve.</p></li>
@@ -420,7 +423,7 @@ no live session’s goes to the watching session (<code class="docutils literal 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=cbf0c937"></script>
+      <script src="../_static/documentation_options.js?v=6f884d2e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
