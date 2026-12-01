@@ -1,4 +1,4 @@
-> built 2026-12-01 15:49 UTC from 8beee9b (main) · crowsnest 0.0.149. Details: build_info.json
+> built 2026-12-01 16:08 UTC from f793bf0 (main) · crowsnest 0.0.150. Details: build_info.json
 
 # index.html.md
 
@@ -2262,7 +2262,7 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='')
+### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False)
 
 Carry the console store at `remote` both ways once; the summary of what moved.
 
@@ -2307,10 +2307,12 @@ unless the config file’s `[courier]` table turns them on (read by
   state, never in a document, so no stored field can approve itself.
 - `approve_url` is the page holding the card: a held intent’s status line names it
   (`AWAITING_AT`), so a voice model reading `intent status` can say where to
-  tap. Held intents whose line predates it get the new line on the next tick. With it
-  and a watching session (`watcher` / `lookouts`), each held intent is also posted
-  once to that session as `LOOKOUT_PUSH` (the card’s link only), so it sends
-  its person the Claude app’s own push: a second channel that needs no ntfy.
+  tap. Held intents whose line predates it get the new line on the next tick.
+- `announce(title, body, link=...)` is the push; `link` opens one card. With
+  `approve_reveal` the asking push carries the target and the start of the text
+  (`push_body()`) and the outcome push the target and its answer; without, both
+  are content-free. A push is also sent for each outcome: delivered, declined,
+  expired, approved but not (yet) delivered.
 - A `kind: withdraw` document (`WITHDRAW`) from the source that queued an
   intent, or from the page, settles that intent `withdrawn` while it is still queued
   or waiting for a tap; nothing is sent. It can never approve.
@@ -2981,13 +2983,15 @@ The opening and the end of the session’s last reply, on one line; `""` if none
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### crowsnest.guard.notify(url, title, body, , timeout=10.0, click='', priority='')
+### crowsnest.guard.notify(url, title, body, , timeout=10.0, click='', priority='', actions='')
 
 POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.
 
 `click` is the link a tap on the notification opens (ntfy’s `Click` header);
 `priority` is ntfy’s `Priority` header (`high` breaks through a quiet topic and,
-on iOS, is delivered as time-sensitive), unset for the server’s default.
+on iOS, is delivered as time-sensitive), unset for the server’s default; `actions`
+is ntfy’s `Actions` header (buttons, e.g. `view, Open card, https://..., clear=true`).
+A header value must be latin-1: `body` carries anything else.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -10018,7 +10022,7 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-01 15:49 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/8beee9bb12d27268ba6ee5dc67f49f89181172d8"><code>8beee9b</code></a> on branch <code>main</code>, for **crowsnest 0.0.149** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 16:08 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/f793bf04f1acde4730f7297a425bfba5debf2144"><code>f793bf0</code></a> on branch <code>main</code>, for **crowsnest 0.0.150** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10027,7 +10031,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/8beee9bb12d27268ba6ee5dc67f49f89181172d8"><code>8beee9bb12d27268ba6ee5dc67f49f89181172d8</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/f793bf04f1acde4730f7297a425bfba5debf2144"><code>f793bf04f1acde4730f7297a425bfba5debf2144</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -10038,9 +10042,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46683213287">46683213287</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46687143848">46687143848</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>8beee9bb12d27268ba6ee5dc67f49f89181172d8</code> (in the history of the built commit) |
+| Event commit | <code>f793bf04f1acde4730f7297a425bfba5debf2144</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10065,13 +10069,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.149/">0.0.149</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.150/">0.0.150</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 8beee9bb12d27268ba6ee5dc67f49f89181172d8
+git checkout f793bf04f1acde4730f7297a425bfba5debf2144
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

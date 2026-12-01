@@ -209,13 +209,15 @@ The opening and the end of the session’s last reply, on one line; `""` if none
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### crowsnest.guard.notify(url, title, body, , timeout=10.0, click='', priority='')
+### crowsnest.guard.notify(url, title, body, , timeout=10.0, click='', priority='', actions='')
 
 POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.
 
 `click` is the link a tap on the notification opens (ntfy’s `Click` header);
 `priority` is ntfy’s `Priority` header (`high` breaks through a quiet topic and,
-on iOS, is delivered as time-sensitive), unset for the server’s default.
+on iOS, is delivered as time-sensitive), unset for the server’s default; `actions`
+is ntfy’s `Actions` header (buttons, e.g. `view, Open card, https://..., clear=true`).
+A header value must be latin-1: `body` carries anything else.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

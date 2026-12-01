@@ -102,7 +102,7 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='')
+### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False)
 
 Carry the console store at `remote` both ways once; the summary of what moved.
 
@@ -147,10 +147,12 @@ unless the config file’s `[courier]` table turns them on (read by
   state, never in a document, so no stored field can approve itself.
 - `approve_url` is the page holding the card: a held intent’s status line names it
   (`AWAITING_AT`), so a voice model reading `intent status` can say where to
-  tap. Held intents whose line predates it get the new line on the next tick. With it
-  and a watching session (`watcher` / `lookouts`), each held intent is also posted
-  once to that session as `LOOKOUT_PUSH` (the card’s link only), so it sends
-  its person the Claude app’s own push: a second channel that needs no ntfy.
+  tap. Held intents whose line predates it get the new line on the next tick.
+- `announce(title, body, link=...)` is the push; `link` opens one card. With
+  `approve_reveal` the asking push carries the target and the start of the text
+  (`push_body()`) and the outcome push the target and its answer; without, both
+  are content-free. A push is also sent for each outcome: delivered, declined,
+  expired, approved but not (yet) delivered.
 - A `kind: withdraw` document (`WITHDRAW`) from the source that queued an
   intent, or from the page, settles that intent `withdrawn` while it is still queued
   or waiting for a tap; nothing is sent. It can never approve.
