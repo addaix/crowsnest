@@ -1,4 +1,4 @@
-> built 2026-12-01 16:08 UTC from f793bf0 (main) · crowsnest 0.0.150. Details: build_info.json
+> built 2026-12-01 16:30 UTC from d15fe9a (main) · crowsnest 0.0.151. Details: build_info.json
 
 # index.html.md
 
@@ -2262,7 +2262,7 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False)
+### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), screen=None)
 
 Carry the console store at `remote` both ways once; the summary of what moved.
 
@@ -2313,6 +2313,16 @@ unless the config file’s `[courier]` table turns them on (read by
   (`push_body()`) and the outcome push the target and its answer; without, both
   are content-free. A push is also sent for each outcome: delivered, declined,
   expired, approved but not (yet) delivered.
+- `owner_sources` names the sources whose messages speak for the owner, because the
+  sending client asked them to allow each one (claude.ai’s approval card): delivered
+  straight (they must also be in `deliver_sources`), signed with `OWNER_NOTE`,
+  and `lookout` reaches the watching session. `screen(doc)` (default
+  `default_screen()`) runs first and may answer `"hold"` (held for the page’s
+  > Approve, as an `approve_sources` message is) or `"refuse"` (failed, nothing sent).
+
+  The screen, the card and the session all see one text (`screened_text()`).
+  The courier cannot see whether the client asked: the sending tool must never be set
+  to allow without asking, and the screen is the floor, not the gate.
 - A `kind: withdraw` document (`WITHDRAW`) from the source that queued an
   intent, or from the page, settles that intent `withdrawn` while it is still queued
   or waiting for a tap; nothing is sent. It can never approve.
@@ -10022,7 +10032,7 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-01 16:08 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/f793bf04f1acde4730f7297a425bfba5debf2144"><code>f793bf0</code></a> on branch <code>main</code>, for **crowsnest 0.0.150** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 16:30 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/d15fe9a22dbd01474df77b26ea83af0c7c47e639"><code>d15fe9a</code></a> on branch <code>main</code>, for **crowsnest 0.0.151** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10031,7 +10041,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/f793bf04f1acde4730f7297a425bfba5debf2144"><code>f793bf04f1acde4730f7297a425bfba5debf2144</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/d15fe9a22dbd01474df77b26ea83af0c7c47e639"><code>d15fe9a22dbd01474df77b26ea83af0c7c47e639</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -10042,9 +10052,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46687143848">46687143848</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46691579700">46691579700</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f793bf04f1acde4730f7297a425bfba5debf2144</code> (in the history of the built commit) |
+| Event commit | <code>d15fe9a22dbd01474df77b26ea83af0c7c47e639</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10069,13 +10079,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.150/">0.0.150</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.151/">0.0.151</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout f793bf04f1acde4730f7297a425bfba5debf2144
+git checkout d15fe9a22dbd01474df77b26ea83af0c7c47e639
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -102,7 +102,7 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False)
+### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), screen=None)
 
 Carry the console store at `remote` both ways once; the summary of what moved.
 
@@ -153,6 +153,16 @@ unless the config file’s `[courier]` table turns them on (read by
   (`push_body()`) and the outcome push the target and its answer; without, both
   are content-free. A push is also sent for each outcome: delivered, declined,
   expired, approved but not (yet) delivered.
+- `owner_sources` names the sources whose messages speak for the owner, because the
+  sending client asked them to allow each one (claude.ai’s approval card): delivered
+  straight (they must also be in `deliver_sources`), signed with `OWNER_NOTE`,
+  and `lookout` reaches the watching session. `screen(doc)` (default
+  `default_screen()`) runs first and may answer `"hold"` (held for the page’s
+  > Approve, as an `approve_sources` message is) or `"refuse"` (failed, nothing sent).
+
+  The screen, the card and the session all see one text (`screened_text()`).
+  The courier cannot see whether the client asked: the sending tool must never be set
+  to allow without asking, and the screen is the floor, not the gate.
 - A `kind: withdraw` document (`WITHDRAW`) from the source that queued an
   intent, or from the page, settles that intent `withdrawn` while it is still queued
   or waiting for a tap; nothing is sent. It can never approve.
