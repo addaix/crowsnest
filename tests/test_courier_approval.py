@@ -934,3 +934,24 @@ def test_a_lookout_that_cannot_take_it_is_asked_again_later(remote, tmp_path):
         **HELD,
     )
     assert len(delivered) == 1
+
+
+def test_a_withdrawn_message_gets_no_lookout_push_and_the_note_is_the_couriers(
+    remote, tmp_path
+):
+    _tell(remote, "v1", source="claude-ai")
+    _tell(remote, "v2", source="claude-ai")
+    intents.withdraw("v1", store=remote, source="claude-ai")
+    find, delivered, deliver = _lookout_board(["fixer", "cn-mac"])
+    run(
+        remote,
+        tmp_path,
+        find=find,
+        deliver=deliver,
+        watcher=("cn-mac",),
+        approve_url=PAGE,
+        **HELD,
+    )
+    assert len(delivered) == 1 and f"{PAGE}/v2" in delivered[0][1]
+    assert courier.COURIER_NOTE in delivered[0][1]
+    assert courier.CONSOLE_NOTE not in delivered[0][1]

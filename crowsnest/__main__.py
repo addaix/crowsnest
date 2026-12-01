@@ -1182,15 +1182,29 @@ def intent_put(
             f"crowsnest: that idempotency key already queued {put['id']}; nothing new",
             file=sys.stderr,
         )
-    if not approve_url and source:
+    if not approve_url and source and _held_here(source):
         approve_url = _approvals_page()
-    if approve_url:
+    if approve_url and not put["reused"]:
         link = approval_link(approve_url, put["id"])
         return (
             f"{put['id']}\n"
-            f"waits for the owner's Approve or Decline at {link} (the link to give them)"
+            "Held for the owner's Approve or Decline; the push opens its card. The card's "
+            f"link, to show on screen (not to read aloud): {link}"
         )
     return put["id"]
+
+
+def _held_here(source: str) -> bool:
+    """Whether this machine's config says ``source``'s messages wait for a tap: listed in
+    ``[courier] approve_sources``, or, when that list is empty here (a machine whose
+    store another one's courier carries), any source the config gives a page for."""
+    from crowsnest.config import courier_settings
+
+    try:
+        listed = courier_settings().approve_sources
+    except (OSError, ValueError):
+        return False
+    return source in listed if listed else True
 
 
 def _approvals_page() -> str:

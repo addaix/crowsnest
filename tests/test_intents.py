@@ -349,3 +349,28 @@ def test_the_cli_takes_the_approvals_page_from_the_config_for_a_sourced_put(
         ["intent", "put", "tell", "fixer", "--store", str(store)]
     )  # the page's twin: no link
     assert len(capsys.readouterr().out.strip().splitlines()) == 1
+
+
+def test_no_link_for_a_retry_or_a_source_this_machine_does_not_hold(
+    store, tmp_path, monkeypatch, capsys
+):
+    config = tmp_path / "config.toml"
+    config.write_text(
+        "[courier]\napprove_url = 'https://example.com/crowsnest/all/'\n"
+        "approve_sources = ['claude-ai']\n"
+    )
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(config))
+    for source, lines in (("muse", 1), ("claude-ai", 2)):
+        monkeypatch.setattr("sys.stdin", io.StringIO("go"))
+        main(
+            ["intent", "put", "tell", "fixer", "--store", str(store), "--source", source]
+        )
+        assert len(capsys.readouterr().out.strip().splitlines()) == lines, source
+    args = ["intent", "put", "tell", "fixer", "--store", str(store)]
+    args += ["--source", "claude-ai", "--idempotency-key", "k1"]
+    monkeypatch.setattr("sys.stdin", io.StringIO("same"))
+    main(args)
+    assert len(capsys.readouterr().out.strip().splitlines()) == 2
+    monkeypatch.setattr("sys.stdin", io.StringIO("same"))
+    main(args)  # a retry: the first call's id alone, no claim about where it is now
+    assert len(capsys.readouterr().out.strip().splitlines()) == 1

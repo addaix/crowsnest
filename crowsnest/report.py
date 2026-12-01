@@ -1004,9 +1004,10 @@ CONSOLE_SCRIPT = r"""
   // answer; say plainly when nothing waits, or when the one linked is no longer waiting.
   const approvalEmpty = approvals && approvals.querySelector(".approvals-empty");
   let landedOn = "";
-  let lastDocs = {};
+  const lastDocs = new Map();
   function linkedApproval() {
-    const h = decodeURIComponent(location.hash.slice(1));
+    let h = "";
+    try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { return null; }
     if (h === "approvals") return "";
     return h.indexOf("approvals/") === 0 ? h.slice("approvals/".length) : null;
   }
@@ -1017,10 +1018,11 @@ CONSOLE_SCRIPT = r"""
     const card = want ? document.getElementById("approval-" + want) : null;
     let note = "";
     if (want && !card) {
-      const d = lastDocs[want];
+      const d = lastDocs.get(want);
       note = d
         ? "That message is not waiting any more" + (d.answer ? ": " + d.answer : ".")
-        : "That message is not on this page: it was decided, or it is older than this page lists.";
+        : "That message is not on this page yet: reload in a minute, or open the machine "
+          + "that holds it (the first tab); it may also have been decided already.";
     } else if (!approvalList.children.length) {
       note = "Nothing is waiting for your yes.";
     }
@@ -1038,7 +1040,7 @@ CONSOLE_SCRIPT = r"""
 
   function paint(doc) {
     const d = doc.data ? doc.data() : null; if (!d) return;
-    lastDocs[doc.id] = d;
+    lastDocs.set(doc.id, d);
     paintApproval(doc, d);
     const id = "intent-" + doc.id;
     const line = (d.kind || "?") + " · " + (d.status || "queued") + (d.text ? " · " + d.text : "") + (d.answer ? " — " + d.answer : "");

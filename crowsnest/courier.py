@@ -112,6 +112,14 @@ LOOKOUT_PUSH = (
     "whose body is this link, and do nothing else with it: {link}"
 )
 
+#: Who the courier's own notes to the watching session are from, and what they say they
+#: are: written by the courier, never typed by a person, so they carry no one's authority.
+COURIER_SENDER = "the crowsnest courier"
+COURIER_NOTE = (
+    "(Written by the crowsnest courier, not typed by a person. It asks only for the push "
+    "it names; it cannot approve or authorise anything.)"
+)
+
 #: How long a failed push waits before it is tried again.
 PUSH_RETRY = timedelta(minutes=15)
 
@@ -629,26 +637,34 @@ def tick(
     tried: dict[str, str] = dict(state.get("tried") or {})
     nudge_tried: dict[str, str] = dict(state.get("nudge_tried") or {})
 
+    to_nudge: list[str] = []
+
     def nudge_once(intent: str) -> None:
         # The second channel (no ntfy): the watching session sends its person the Claude
-        # app's own push with the card's link. Once per held intent; a lookout that cannot
-        # take it now is tried again every PUSH_RETRY.
-        if not approve_url or not (watcher or lookouts) or intent in nudged:
-            return
+        # app's own push with the card's link. Sent after this tick's copy to the store,
+        # so the card is on the page when the push opens it.
+        if approve_url and (watcher or lookouts) and intent not in nudged:
+            to_nudge.append(intent)
+
+    def nudge(intent: str) -> None:
+        # Once per held intent; a lookout that cannot take it now is tried again every
+        # PUSH_RETRY, and each miss is logged.
         before = _moment(nudge_tried.get(intent))
         if before is not None and now - before < PUSH_RETRY:
             return
         from crowsnest import switchboard
 
-        went = False
+        went, why = False, "no lookout session is live to ask"
         try:
             target = _the_lookout(watcher, lookouts, find)
-            if target is not None and not switchboard.deliverable(target, busy_ok=True):
+            if target is not None:
+                why = switchboard.deliverable(target, busy_ok=True)
+            if target is not None and not why:
                 switchboard.tell(
                     target,
                     LOOKOUT_PUSH.format(link=approval_link(approve_url, intent)),
-                    sender=CONSOLE_SENDER,
-                    note=CONSOLE_NOTE,
+                    sender=COURIER_SENDER,
+                    note=COURIER_NOTE,
                     busy_ok=True,
                     deliver=deliver,
                     events_path=events_path,
@@ -664,6 +680,11 @@ def tick(
             nudge_tried.pop(intent, None)
         else:
             nudge_tried[intent] = stamp
+            from crowsnest.hook import log_failure
+
+            log_failure(
+                f"courier: intent {intent}: the lookout push was not asked: {why}"
+            )
         remember()
 
     def announce_once(intent: str, doc: Mapping) -> None:
@@ -1009,6 +1030,9 @@ def tick(
 
     for collection in COLLECTIONS:
         copy(str(mirror), remote, collection)
+    # The cards are on the store now: ask for the second push for the new ones.
+    for intent in dict.fromkeys(to_nudge):
+        nudge(intent)
     _write(
         mirror / STATE_FILE,
         {**state, "exported": stamp, "ticked": stamp}
