@@ -2842,7 +2842,27 @@ def revive(
             }
         if spawner is None:
             _close_stuck(name)
-    started = _spawn_session(name, cwd=cwd, prompt=prompt, **common)
+    # A fresh start (the last session too old to resume, or none) is still *that* session's
+    # successor: it takes the model and effort the last one ran on, never the default.
+    fresh = dict(common)
+    inherited = ""
+    if last:
+        from crowsnest.spawn import original_record
+
+        was = original_record(
+            last["session_id"], cwd=last.get("cwd") or cwd, home=home
+        )
+        if was["source"]:
+            inherited = f"last session {last['session_id'][:8]}, {was['source']}"
+            if fresh["model"] is None:
+                fresh["model"] = was["model"]
+            fresh["effort"] = fresh["effort"] or was["effort"]
+    started = _spawn_session(name, cwd=cwd, prompt=prompt, **fresh)
+    if inherited:
+        if started.get("model") and common["model"] is None:
+            started["model_source"] = inherited
+        if started.get("effort") and not common["effort"]:
+            started["effort_source"] = inherited
     if not started["pid"]:
         return {
             "action": "failed",
