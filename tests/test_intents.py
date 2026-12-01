@@ -330,3 +330,22 @@ def test_the_cli_gives_the_link_to_the_messages_own_card(store, monkeypatch, cap
     first, second = capsys.readouterr().out.strip().splitlines()
     assert SERVER_ID.match(first)
     assert f"{page}/{first}" in second
+
+
+def test_the_cli_takes_the_approvals_page_from_the_config_for_a_sourced_put(
+    store, tmp_path, monkeypatch, capsys
+):
+    config = tmp_path / "config.toml"
+    config.write_text("[courier]\napprove_url = 'https://example.com/crowsnest/all/'\n")
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(config))
+    monkeypatch.setattr("sys.stdin", io.StringIO("reply ok"))
+    main(
+        ["intent", "put", "tell", "fixer", "--store", str(store), "--source", "claude-ai"]
+    )
+    first, second = capsys.readouterr().out.strip().splitlines()
+    assert f"https://example.com/crowsnest/all/#approvals/{first}" in second
+    monkeypatch.setattr("sys.stdin", io.StringIO("again"))
+    main(
+        ["intent", "put", "tell", "fixer", "--store", str(store)]
+    )  # the page's twin: no link
+    assert len(capsys.readouterr().out.strip().splitlines()) == 1

@@ -1146,7 +1146,8 @@ def intent_put(
     session directly, the rest go to the watching session first. `--max-per-hour N`
     refuses an intent past N from that source in the last hour. `--approve-url URL` (the
     page's approvals link, e.g. `https://host/crowsnest/all/#approvals`) adds a second line
-    with the link to this message's own card, for a sender whose messages wait for a tap.
+    with the link to this message's own card, for a sender whose messages wait for a tap;
+    with a `--source` and no flag, the config file's `[courier] approve_url` gives it.
     """
     from crowsnest.courier import approval_link
     from crowsnest.intents import MAX_DOC_BYTES
@@ -1181,6 +1182,8 @@ def intent_put(
             f"crowsnest: that idempotency key already queued {put['id']}; nothing new",
             file=sys.stderr,
         )
+    if not approve_url and source:
+        approve_url = _approvals_page()
     if approve_url:
         link = approval_link(approve_url, put["id"])
         return (
@@ -1188,6 +1191,17 @@ def intent_put(
             f"waits for the owner's Approve or Decline at {link} (the link to give them)"
         )
     return put["id"]
+
+
+def _approvals_page() -> str:
+    """The page's approvals link from this machine's ``[courier] approve_url``, or ``""``."""
+    from crowsnest.config import courier_settings
+
+    try:
+        url = courier_settings().approve_url
+    except (OSError, ValueError):
+        return ""
+    return f"{url.rstrip('/')}/#approvals" if url else ""
 
 
 def intent_status(intent: str, *, store: str | None = None, json: bool = False):
