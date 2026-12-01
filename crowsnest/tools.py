@@ -1370,7 +1370,7 @@ def courier(
             _courier.lookout_sessions, home=home, all_homes=all_homes, config=config
         )
     announce = None
-    if settings.approve_sources:
+    if settings.approve_sources or settings.owner_sources:  # a screen may hold too
         from crowsnest import guard as _guard
         from crowsnest.config import guard_settings
 
@@ -1418,6 +1418,7 @@ def courier(
             else ""
         ),
         approve_reveal=settings.approve_reveal,
+        owner_sources=settings.owner_sources,
     )
     # The tick runs on its own schedule, so it is what can say that the publisher is
     # late: one line in the event log when the page goes stale, one when it is current

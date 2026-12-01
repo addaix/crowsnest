@@ -940,6 +940,11 @@ class CourierSettings:
     #: push says only that something waits. The push service (ntfy.sh) is a public relay
     #: whose topics are secret only by obscurity, so turning it on is the owner's choice.
     approve_reveal: bool = False
+    #: The sources whose messages speak for the owner, because the sending client asks
+    #: them to allow each one before it is sent (claude.ai's approval card): delivered
+    #: straight (list them in ``deliver_sources`` too) and signed as the owner's words,
+    #: after a screen that holds risky text for the page's Approve.
+    owner_sources: tuple[str, ...] = ()
 
 
 #: The config table holding ``crowsnest watch``'s selection (#141).
@@ -1013,6 +1018,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         approve_url = "https://example.com/crowsnest/"   # what the push opens
         approve_notify = ""      # ntfy URL or keychain:SERVICE; empty: the [guard] notify one
         approve_reveal = false   # the push names the target and the text's start
+        owner_sources = []       # e.g. ["claude-ai"]: its messages are the owner's words
 
     Delivery and recording are off by default, so a table that says only ``remote``
     behaves as it did before they existed. ``deliver_sources`` names sources as
@@ -1029,6 +1035,12 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         raise ValueError(
             f"{config_path(path)}: [{COURIER_KEY}] approve_hours is at most "
             f"{MAX_APPROVE_HOURS} (a week) and above zero, not {got.approve_hours}"
+        )
+    bad = [s for s in got.owner_sources if not SOURCE.match(s)]
+    if bad:
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}] owner_sources has "
+            f"{', '.join(map(repr, bad))}, not a source name"
         )
     bad = [s for s in got.approve_sources if not SOURCE.match(s)]
     if bad:

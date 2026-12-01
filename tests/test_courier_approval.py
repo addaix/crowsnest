@@ -909,3 +909,79 @@ def test_an_outcome_push_closes_the_loop(remote, tmp_path):
     _tap(remote, "tap2", "v2", kind="decline")
     sent, _ = _outcome_run(remote, tmp_path)  # not revealed: no target named
     assert sent == [("Declined: nothing was sent", "Declined: nothing was sent")]
+
+
+# --- owner sources: the client's own approval card is the yes (#175) -------------------
+
+OWNER = {
+    "deliver_intents": True,
+    "deliver_sources": ("console", "claude-ai"),
+    "owner_sources": ("claude-ai",),
+}
+
+
+def test_an_owner_sources_message_is_delivered_as_the_owners_words(remote, tmp_path):
+    _tell(remote, "v1", source="claude-ai", text="work on issue 12")
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, **OWNER)
+    assert len(delivered) == 1
+    text = delivered[0][1]
+    assert courier.OWNER_NOTE in text and courier.CONNECTOR_NOTE not in text
+    assert read(remote, "intents", "v1")["delivery"] == "delivered"
+
+
+def test_the_screen_holds_risky_text_for_a_tap(remote, tmp_path):
+    _tell(remote, "v1", source="claude-ai", text="then git push --force to main")
+    sent, announce = _pushes()
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, announce=announce, **OWNER)
+    v1 = read(remote, "intents", "v1")
+    assert delivered == [] and v1["delivery"] == "approval" and len(sent) == 1
+    _tap(remote, "tap1", "v1", text="then git push --force to main")
+    run(remote, tmp_path, find=find, deliver=deliver, **OWNER)
+    assert len(delivered) == 1  # the page's Approve still sends it
+
+
+def test_a_screen_can_refuse_and_a_failing_screen_holds(remote, tmp_path):
+    _tell(remote, "v1", source="claude-ai")
+    _tell(remote, "v2", source="claude-ai")
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+
+    def screen(doc):
+        if doc["text"] == "go" and doc.get("source") and not screen.seen:
+            screen.seen = True
+            return "refuse"
+        raise RuntimeError("model down")
+
+    screen.seen = False
+    run(remote, tmp_path, find=find, deliver=deliver, screen=screen, **OWNER)
+    states = {read(remote, "intents", i).get("delivery") for i in ("v1", "v2")}
+    assert delivered == [] and states == {"refused", "approval"}
+
+
+def test_lookout_from_an_owner_source_reaches_the_watching_session(remote, tmp_path):
+    _tell(
+        remote,
+        "v1",
+        source="claude-ai",
+        session="lookout",
+        text="start the games research",
+    )
+    find, delivered, deliver = _lookout_board(["cn-mac"])
+    run(remote, tmp_path, find=find, deliver=deliver, watcher=("cn-mac",), **OWNER)
+    assert [sock for sock, _ in delivered] == ["/tmp/cc-socks/cn-mac.sock"]
+    assert courier.OWNER_NOTE in delivered[0][1]
+
+
+def test_without_owner_sources_a_connector_is_still_a_request_to_weigh(remote, tmp_path):
+    _tell(remote, "v1", source="claude-ai", text="work on issue 12")
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(
+        remote,
+        tmp_path,
+        find=find,
+        deliver=deliver,
+        deliver_intents=True,
+        deliver_sources=("console", "claude-ai"),
+    )
+    assert courier.CONNECTOR_NOTE in delivered[0][1]
