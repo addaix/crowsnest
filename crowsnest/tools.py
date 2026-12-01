@@ -2849,9 +2849,7 @@ def revive(
     if last:
         from crowsnest.spawn import original_record
 
-        was = original_record(
-            last["session_id"], cwd=last.get("cwd") or cwd, home=home
-        )
+        was = original_record(last["session_id"], cwd=last.get("cwd") or cwd, home=home)
         if was["source"]:
             inherited = f"last session {last['session_id'][:8]}, {was['source']}"
             if fresh["model"] is None:

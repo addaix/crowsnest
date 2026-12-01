@@ -196,12 +196,19 @@ def test_a_fresh_revive_takes_the_last_sessions_model_and_effort(
     os.utime(path, (long_ago, long_ago))
     monkeypatch.setattr(guard, "claude_alive", lambda pid, proc=None: False)
     got = tools.revive(
-        "book-lead", cwd=CWD, prompt="BRIEF", home=home,
-        config=tmp_path / "none.toml", spawner=started,
+        "book-lead",
+        cwd=CWD,
+        prompt="BRIEF",
+        home=home,
+        config=tmp_path / "none.toml",
+        spawner=started,
     )
     argv = started.argvs[0]
     assert got["action"] == "fresh" and "--resume" not in argv
-    assert (_flag(argv, "--model"), _flag(argv, "--effort")) == ("claude-fable-5-2", "high")
+    assert (_flag(argv, "--model"), _flag(argv, "--effort")) == (
+        "claude-fable-5-2",
+        "high",
+    )
     assert got["model_source"].startswith("last session old, api-request")
 
 
