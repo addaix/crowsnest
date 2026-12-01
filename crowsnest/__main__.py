@@ -1132,6 +1132,7 @@ def intent_put(
     idempotency_key: str | None = None,
     source: str | None = None,
     max_per_hour: int | None = None,
+    approve_url: str | None = None,
 ):
     """Queue an intent in the console store, as a page button does; prints its id.
 
@@ -1143,8 +1144,12 @@ def intent_put(
     `--source NAME` says who wrote it (a confined surface pins its own, e.g. `claude-ai`):
     with `[courier] deliver_intents` on, only the sources in `deliver_sources` reach their
     session directly, the rest go to the watching session first. `--max-per-hour N`
-    refuses an intent past N from that source in the last hour.
+    refuses an intent past N from that source in the last hour. `--approve-url URL` (the
+    page's approvals link, e.g. `https://host/crowsnest/all/#approvals`) adds a second line
+    with the link to this message's own card, for a sender whose messages wait for a tap;
+    with a `--source` and no flag, the config file's `[courier] approve_url` gives it.
     """
+    from crowsnest.courier import approval_link
     from crowsnest.intents import MAX_DOC_BYTES
 
     text = ""
@@ -1177,7 +1182,40 @@ def intent_put(
             f"crowsnest: that idempotency key already queued {put['id']}; nothing new",
             file=sys.stderr,
         )
+    if not approve_url and source and _held_here(source):
+        approve_url = _approvals_page()
+    if approve_url and not put["reused"]:
+        link = approval_link(approve_url, put["id"])
+        return (
+            f"{put['id']}\n"
+            "Held for the owner's Approve or Decline; the push opens its card. The card's "
+            f"link, to show on screen (not to read aloud): {link}"
+        )
     return put["id"]
+
+
+def _held_here(source: str) -> bool:
+    """Whether this machine's config says ``source``'s messages wait for a tap: listed in
+    ``[courier] approve_sources``, or, when that list is empty here (a machine whose
+    store another one's courier carries), any source the config gives a page for."""
+    from crowsnest.config import courier_settings
+
+    try:
+        listed = courier_settings().approve_sources
+    except (OSError, ValueError):
+        return False
+    return source in listed if listed else True
+
+
+def _approvals_page() -> str:
+    """The page's approvals link from this machine's ``[courier] approve_url``, or ``""``."""
+    from crowsnest.config import courier_settings
+
+    try:
+        url = courier_settings().approve_url
+    except (OSError, ValueError):
+        return ""
+    return f"{url.rstrip('/')}/#approvals" if url else ""
 
 
 def intent_status(intent: str, *, store: str | None = None, json: bool = False):

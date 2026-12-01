@@ -335,6 +335,9 @@ CONSOLE_CSS = """
 .approvals ul{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.8rem}
 .approvals .to{margin:0;font-family:var(--mono);font-size:.72rem;color:var(--ink-soft)}
 .approvals .words{margin:.25rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.approvals-empty{margin:.4rem 0 0;color:var(--ink-soft)}
+.approvals li.is-target{outline:2px solid var(--accent);outline-offset:4px}
+.approvals .acts button{min-height:44px;min-width:6.5rem}
 """
 
 #: The live status chips as the console's script paints them (crowsnest#58), with no DOM
@@ -995,8 +998,49 @@ CONSOLE_SCRIPT = r"""
     approvalList.prepend(li); approvals.hidden = false;
   }
 
+  // A link to the held messages (#approvals, or #approvals/<intent id> for one of them):
+  // the section is drawn after the store answers, so the browser's own jump to the anchor
+  // found it hidden and stayed at the top. Land here instead, once per link, after each
+  // answer; say plainly when nothing waits, or when the one linked is no longer waiting.
+  const approvalEmpty = approvals && approvals.querySelector(".approvals-empty");
+  let landedOn = "";
+  const lastDocs = new Map();
+  function linkedApproval() {
+    let h = "";
+    try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { return null; }
+    if (h === "approvals") return "";
+    return h.indexOf("approvals/") === 0 ? h.slice("approvals/".length) : null;
+  }
+  function landApprovals() {
+    if (!approvals || !approvalList) return;
+    const want = linkedApproval();
+    if (want === null) return;
+    const card = want ? document.getElementById("approval-" + want) : null;
+    let note = "";
+    if (want && !card) {
+      const d = lastDocs.get(want);
+      note = d
+        ? "That message is not waiting any more" + (d.answer ? ": " + d.answer : ".")
+        : "That message is not on this page yet: reload in a minute, or open the machine "
+          + "that holds it (the first tab); it may also have been decided already.";
+    } else if (!approvalList.children.length) {
+      note = "Nothing is waiting for your yes.";
+    }
+    if (approvalEmpty) { approvalEmpty.textContent = note; approvalEmpty.hidden = !note; }
+    approvals.hidden = false;
+    approvalList.querySelectorAll("li.is-target").forEach((li) => li.classList.remove("is-target"));
+    if (card) card.classList.add("is-target");
+    if (landedOn === location.hash) return;
+    landedOn = location.hash;
+    (card || approvals).scrollIntoView({ block: "start" });
+  }
+  if (typeof addEventListener === "function") {
+    addEventListener("hashchange", () => { landedOn = ""; landApprovals(); });
+  }
+
   function paint(doc) {
     const d = doc.data ? doc.data() : null; if (!d) return;
+    lastDocs.set(doc.id, d);
     paintApproval(doc, d);
     const id = "intent-" + doc.id;
     const line = (d.kind || "?") + " · " + (d.status || "queued") + (d.text ? " · " + d.text : "") + (d.answer ? " — " + d.answer : "");
@@ -1016,6 +1060,7 @@ CONSOLE_SCRIPT = r"""
     intents.orderBy("at", "desc").limit(60).onSnapshot((snap) => {
       const docs = snap && snap.docs ? snap.docs : [];
       if (docs.length) docs.forEach(paint); else if (snap && typeof snap.forEach === "function") snap.forEach(paint);
+      landApprovals();
     }, (err) => say("console lost its feed: " + codeOf(err)));
   } catch (e) { say("console cannot subscribe: " + codeOf(e)); }
 
@@ -4567,6 +4612,11 @@ def _console(settings: AttentionSettings) -> str:
         else ""
     )
     return (
+        # First in the masthead: a held message is the one thing here that waits on a
+        # tap, and on a phone anything under the console's log is screens away.
+        '<section class="approvals" id="approvals" data-approvals hidden>'
+        '<p class="approvals-head">Waiting for your yes</p>'
+        '<p class="approvals-empty" hidden></p><ul></ul></section>'
         f'<div class="console"{where}>'
         '<button type="button" data-kind="refresh" data-console hidden>Refresh</button>'
         '<span id="console-status">console: connecting to this page\'s store…</span>'
@@ -4577,8 +4627,6 @@ def _console(settings: AttentionSettings) -> str:
         f' data-repaint-seconds="{LIVE_REPAINT_SECONDS}"></span>'
         "</div>"
         '<ul class="answers" id="console-log" data-console hidden></ul>'
-        '<section class="approvals" id="approvals" data-approvals hidden>'
-        '<p class="approvals-head">Waiting for your yes</p><ul></ul></section>'
         + _attention_arm(settings)
     )
 

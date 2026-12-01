@@ -313,3 +313,20 @@ def test_the_held_message_card_is_hidden_until_the_script_finds_one_pending():
     card = card[: card.index("function paint(doc)")]
     assert "innerHTML" not in card
     assert 'source: "console"' in card and "kind, of: doc.id" in card
+
+
+def test_the_held_messages_come_first_and_a_link_lands_on_them():
+    """On a phone the console's log is many screens long: the held messages are drawn above
+    it, and a link to them (#approvals, #approvals/<id>) scrolls there once the store has
+    answered, saying so when nothing waits."""
+    page = render_report({"sessions": [row("a")]}, interactive=True, made_at=STAMP)
+    assert page.index('id="approvals"') < page.index('class="console"')
+    assert page.index('id="approvals"') < page.index('id="console-log"')
+    assert '<p class="approvals-empty" hidden></p>' in page
+    land = CONSOLE_SCRIPT[CONSOLE_SCRIPT.index("function landApprovals") :]
+    land = land[: land.index("function paint(doc)")]
+    assert "scrollIntoView" in land and "Nothing is waiting for your yes." in land
+    assert '"approvals/"' in CONSOLE_SCRIPT and "innerHTML" not in land
+    assert (
+        "landApprovals();" in CONSOLE_SCRIPT[CONSOLE_SCRIPT.index("onSnapshot((snap)") :]
+    )

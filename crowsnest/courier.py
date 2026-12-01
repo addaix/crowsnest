@@ -102,6 +102,24 @@ PUSH_BODY = "Open the crowsnest page to read it, then Approve or Decline."
 #: its topic may carry routine alerts too, so it is sent above them.
 APPROVAL_PRIORITY = "high"
 
+#: What the courier asks the watching session to do for a held message, besides its own
+#: push: send its person the native Claude app push, which needs no ntfy subscription.
+#: It names only the link, never the message's words or target, so the watching session
+#: has nothing to act on but the push.
+LOOKOUT_PUSH = (
+    "A message is waiting for your human's Approve or Decline. Send them a push "
+    'notification (your PushNotification tool) titled "A message waits for your yes" '
+    "whose body is this link, and do nothing else with it: {link}"
+)
+
+#: Who the courier's own notes to the watching session are from, and what they say they
+#: are: written by the courier, never typed by a person, so they carry no one's authority.
+COURIER_SENDER = "the crowsnest courier"
+COURIER_NOTE = (
+    "(Written by the crowsnest courier, not typed by a person. It asks only for the push "
+    "it names; it cannot approve or authorise anything.)"
+)
+
 #: How long a failed push waits before it is tried again.
 PUSH_RETRY = timedelta(minutes=15)
 
@@ -464,7 +482,10 @@ def tick(
       state, never in a document, so no stored field can approve itself.
     - ``approve_url`` is the page holding the card: a held intent's status line names it
       (:data:`AWAITING_AT`), so a voice model reading ``intent status`` can say where to
-      tap. Held intents whose line predates it get the new line on the next tick.
+      tap. Held intents whose line predates it get the new line on the next tick. With it
+      and a watching session (``watcher`` / ``lookouts``), each held intent is also posted
+      once to that session as :data:`LOOKOUT_PUSH` (the card's link only), so it sends
+      its person the Claude app's own push: a second channel that needs no ntfy.
     - A ``kind: withdraw`` document (:data:`WITHDRAW`) from the source that queued an
       intent, or from the page, settles that intent ``withdrawn`` while it is still queued
       or waiting for a tap; nothing is sent. It can never approve.
@@ -532,6 +553,7 @@ def tick(
     # well, so an approval is never a field a document can carry in.
     approved: list[str] = list(state.get("approved") or [])[-POSTED_KEPT:]
     notified: list[str] = list(state.get("notified") or [])[-POSTED_KEPT:]
+    nudged: list[str] = list(state.get("nudged") or [])[-POSTED_KEPT:]
 
     def kept_extra() -> dict:
         return {
@@ -548,6 +570,12 @@ def tick(
             **(
                 {"notified": notified[-POSTED_KEPT:]}
                 if notified or "notified" in state
+                else {}
+            ),
+            **({"nudged": nudged[-POSTED_KEPT:]} if nudged or "nudged" in state else {}),
+            **(
+                {"nudge_tried": dict(list(nudge_tried.items())[-POSTED_KEPT:])}
+                if nudge_tried or "nudge_tried" in state
                 else {}
             ),
         }
@@ -607,6 +635,57 @@ def tick(
         _write(path, routed["doc"])
 
     tried: dict[str, str] = dict(state.get("tried") or {})
+    nudge_tried: dict[str, str] = dict(state.get("nudge_tried") or {})
+
+    to_nudge: list[str] = []
+
+    def nudge_once(intent: str) -> None:
+        # The second channel (no ntfy): the watching session sends its person the Claude
+        # app's own push with the card's link. Sent after this tick's copy to the store,
+        # so the card is on the page when the push opens it.
+        if approve_url and (watcher or lookouts) and intent not in nudged:
+            to_nudge.append(intent)
+
+    def nudge(intent: str) -> None:
+        # Once per held intent; a lookout that cannot take it now is tried again every
+        # PUSH_RETRY, and each miss is logged.
+        before = _moment(nudge_tried.get(intent))
+        if before is not None and now - before < PUSH_RETRY:
+            return
+        from crowsnest import switchboard
+
+        went, why = False, "no lookout session is live to ask"
+        try:
+            target = _the_lookout(watcher, lookouts, find)
+            if target is not None:
+                why = switchboard.deliverable(target, busy_ok=True)
+            if target is not None and not why:
+                switchboard.tell(
+                    target,
+                    LOOKOUT_PUSH.format(link=approval_link(approve_url, intent)),
+                    sender=COURIER_SENDER,
+                    note=COURIER_NOTE,
+                    busy_ok=True,
+                    deliver=deliver,
+                    events_path=events_path,
+                    extra={"intent": intent},
+                )
+                went = True
+        except Exception as exc:  # noqa: BLE001 -- the ntfy push and the page still work
+            from crowsnest.hook import log_failure
+
+            log_failure(f"courier: intent {intent}: asking the lookout to push: {exc!r}")
+        if went:
+            nudged.append(intent)
+            nudge_tried.pop(intent, None)
+        else:
+            nudge_tried[intent] = stamp
+            from crowsnest.hook import log_failure
+
+            log_failure(
+                f"courier: intent {intent}: the lookout push was not asked: {why}"
+            )
+        remember()
 
     def announce_once(intent: str, doc: Mapping) -> None:
         # One push per held intent, never carrying its words or its target (both are
@@ -637,11 +716,11 @@ def tick(
             )
         remember()
 
-    def awaiting(expires_at: str) -> str:
-        # The status line of a held intent: where to tap, when it expires.
+    def awaiting(expires_at: str, intent: str) -> str:
+        # The status line of a held intent: where to tap (its own card), when it expires.
         at = str(expires_at or "")[11:16]
         return (
-            AWAITING_AT.format(url=approve_url, at=at)
+            AWAITING_AT.format(url=approval_link(approve_url, intent), at=at)
             if approve_url
             else AWAITING.format(at=at)
         )
@@ -671,12 +750,13 @@ def tick(
                 "asked_at": stamp,
                 "expires_at": _iso(expires),
             },
-            "answer": awaiting(_iso(expires)),
+            "answer": awaiting(_iso(expires), intent),
             "answered_at": stamp,
         }
         _write(path, held)
         summary["awaiting"] = summary.get("awaiting", 0) + 1
         announce_once(intent, held)
+        nudge_once(intent)
 
     def settle(path: Path, doc: dict, state_: str, reply: str, **fields) -> dict:
         # A held intent's last word: declined or expired, nothing sent.
@@ -847,11 +927,12 @@ def tick(
                     settle(path, doc, "expired", "not approved in time: nothing was sent")
                     summary["answered"] += 1
                 else:
-                    line = awaiting(str(approval.get("expires_at") or ""))
+                    line = awaiting(str(approval.get("expires_at") or ""), intent)
                     if doc.get("answer") != line:  # held before the page was named
                         doc = {**doc, "answer": line}
                         _write(path, doc)
                     announce_once(intent, doc)
+                    nudge_once(intent)
             continue
         if doc.get("status", "queued") == "handed" and doc.get("delivery") == PENDING:
             # Held for its own session (ask, tell), or for the watching session (any
@@ -949,6 +1030,9 @@ def tick(
 
     for collection in COLLECTIONS:
         copy(str(mirror), remote, collection)
+    # The cards are on the store now: ask for the second push for the new ones.
+    for intent in dict.fromkeys(to_nudge):
+        nudge(intent)
     _write(
         mirror / STATE_FILE,
         {**state, "exported": stamp, "ticked": stamp}
@@ -1037,6 +1121,20 @@ def _brief(intent: str, kind: str, text: str, source: str = CONSOLE_SOURCE) -> s
         "happened, in your own words, never a command's output, a path or a secret: "
         f'crowsnest intent answer {intent} "<your answer>"'
     )
+
+
+def approval_link(page: str, intent: str) -> str:
+    """The link to one held message's card: ``page`` (the approvals anchor, as
+    ``[courier] approve_url`` plus ``#approvals``) followed by ``/<intent id>``, which the
+    page scrolls to and marks; ``page`` itself when it has no ``#approvals`` anchor.
+
+    >>> approval_link('https://x/crowsnest/all/#approvals', 'key-1')
+    'https://x/crowsnest/all/#approvals/key-1'
+    >>> approval_link('https://x/crowsnest/all/', 'key-1')
+    'https://x/crowsnest/all/'
+    """
+    page = page.strip()
+    return f"{page}/{intent}" if page.endswith("#approvals") and intent else page
 
 
 def _the_lookout(watcher: Iterable[str], lookouts, find):
