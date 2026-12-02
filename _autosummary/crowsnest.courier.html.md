@@ -168,6 +168,15 @@ unless the config file’s `[courier]` table turns them on (read by
   or waiting for a tap; nothing is sent. It can never approve.
 - An approved `ask` or `tell` addressed to a name in `LOOKOUT_NAMES` that is
   no live session’s goes to the watching session (`watcher`, then `lookouts`).
+- **The hourly limit** (#288): a queued message that carries a `rate`
+  (its sender’s hourly limit, pinned by [`crowsnest.intents.put()`](crowsnest.intents.html.md#crowsnest.intents.put)) is released
+  only while its source has room: at most that many released in the last hour, oldest
+  first by `at`, so a later message never overtakes an earlier one. The rest keep
+  waiting, `queued`, their status line giving their place in the queue
+  (`rate_line()`). A `kind: limit` document ([`crowsnest.intents.limit()`](crowsnest.intents.html.md#crowsnest.intents.limit))
+  changes a source’s limit, kept in this machine’s state: a lower limit, or `0`
+  (pause), applies at once; a higher one is held for the page’s Approve like a held
+  message, and applies only on that tap. Every change is pushed (`announce`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

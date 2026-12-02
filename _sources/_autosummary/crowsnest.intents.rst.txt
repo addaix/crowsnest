@@ -18,6 +18,8 @@ crowsnest.intents
    
       held
       keyed_id
+      limit
+      limit_text
       put
       status
       withdraw

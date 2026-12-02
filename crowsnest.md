@@ -1,4 +1,4 @@
-> built 2026-12-02 17:57 UTC from 0718b6e (main) · crowsnest 0.0.153. Details: build_info.json
+> built 2026-12-02 19:32 UTC from a0779b2 (main) · crowsnest 0.0.155. Details: build_info.json
 
 # index.html.md
 
@@ -460,7 +460,7 @@ watcher = ["cn"]         # the watching session: posted to, not only logged for
 
 With `deliver_intents`, an intent reaches its session without a watching session in between: the session named exactly (never a prefix), and only when its home’s `crossSessionInbound` is `accept`, since otherwise it would sit unapproved. An Ask with no text becomes a status request. The session reads the text marked as typed on the console page, with no more authority than a message from another session; that is also the trust it changes: page text reaches a session without the watching session reading it first. A `start`, an intent for a session that is gone or has no inbox here, and one held past `hold_minutes` still go to the watching session, as before.
 
-**Who wrote it decides whether it skips the watcher.** Every intent says its `source`: the page stamps `console`, and a confined surface pins its own (`crowsnest intent put --source claude-ai`, which hatchway’s claude.ai connector passes, its caller unable to change it). Only the sources in `deliver_sources` (default: `console` alone) are delivered directly; any other, and an intent that names no source, goes to the watching session first, marked `(from <source>)`. A listed connector’s intent arrives signed by that connector, under a note saying its words may carry text other people wrote. `--max-per-hour N` caps one source’s intents. So with `deliver_intents` on, `crowsnest intent put` from a shell reaches its session directly only with `--source console`, and an intent queued before sources existed (or from a page tab opened before) goes to the watching session, tagged `(source unknown)`: nothing is lost while a watcher runs.
+**Who wrote it decides whether it skips the watcher.** Every intent says its `source`: the page stamps `console`, and a confined surface pins its own (`crowsnest intent put --source claude-ai`, which hatchway’s claude.ai connector passes, its caller unable to change it). Only the sources in `deliver_sources` (default: `console` alone) are delivered directly; any other, and an intent that names no source, goes to the watching session first, marked `(from <source>)`. A listed connector’s intent arrives signed by that connector, under a note saying its words may carry text other people wrote. `--max-per-hour N` is one source’s hourly limit (see below: past it, messages wait their turn). So with `deliver_intents` on, `crowsnest intent put` from a shell reaches its session directly only with `--source console`, and an intent queued before sources existed (or from a page tab opened before) goes to the watching session, tagged `(source unknown)`: nothing is lost while a watcher runs.
 
 **Name the watching session, or nothing reaches it unless a watch is armed.** What goes to the watching session is always one `intent` line in the event log, which only a `crowsnest watch` under that session’s Monitor reads: when no watch runs, the intent says “handed” and nobody has read it. `watcher` names the lookout (exact session names, first live one wins), and the courier then also posts each such intent to it through the switchboard, between its tool calls if it is busy, as a message saying whom it was for and why it came to the lookout, under the same sender and note as a direct delivery. While no named watcher can take it (gone, waiting on its person, a home that would hold it for approval) it is held, for at most `hold_minutes`, and then its status says it is only in the event log. Rename the lookout, and update `watcher` with it.
 
@@ -469,13 +469,25 @@ With `deliver_intents`, an intent reaches its session without a watching session
 A connector whose client asks the person before each call (claude.ai’s approval card for an MCP tool) can be listed in `[courier] owner_sources`. Its messages then go straight to the session they name, signed as the person’s own words under a note that they authorise nothing the session’s own rules would not. The path, end to end:
 
 1. The client calls the connector’s message tool. The connector marks that tool `destructiveHint: true`, so a client that honours it can ask first; **whether it asks is the client’s per-tool setting, which the server cannot see.** Set to always allow, no card appears and the call goes through.
-2. The connector’s confined gate (hatchway) runs `crowsnest intent put tell SESSION --source <connector> --max-per-hour N`: the source is pinned, and the per-hour limit refuses the call past N.
-3. The courier, once a minute on the machine that runs the session, copies the store, delivers through the switchboard, and copies the session’s answer back. With `owner_screen = true` (the default) a message whose text matches the screen (destructive commands, secrets, encoded payloads, look-alike letters, an instruction to ignore instructions) is held for a tap on the console page instead; length alone never holds. `owner_screen = false` makes the client’s card the only yes.
+2. The connector’s confined gate (hatchway) runs `crowsnest intent put tell SESSION --source <connector> --max-per-hour N`: the source is pinned, and so is its hourly limit N, which the courier enforces (step 3).
+3. The courier, once a minute on the machine that runs the session, copies the store, releases at most N of the source’s messages in any hour (oldest first; the rest wait, `queued`, their place in the queue as their status line), delivers through the switchboard, and copies the session’s answer back. With `owner_screen = true` (the default) a message whose text matches the screen (destructive commands, secrets, encoded payloads, look-alike letters, an instruction to ignore instructions) is held for a tap on the console page instead; length alone never holds. `owner_screen = false` makes the client’s card the only yes.
 4. The session answers with `crowsnest intent answer ID "…"`, and the connector’s status tool reads it.
 
-**What can break, and what says so.** The client’s card is off (nothing breaks, but nobody asked); the gate refuses (the limit, or a rule); the courier is not running (the message stays `queued`); a screen or an `approve_sources` entry holds it (`waiting for your yes`); the session is gone, busy, or never answers. `crowsnest canary SESSION PROFILE --host HOST` sends one message carrying a fresh word through the same gate rule the connector uses, follows it, and prints `ok`, or `FAILED at STAGE` (send, held, failed, delivery, answer) after a push to the courier’s `approve_notify` (or `[guard] notify`). Run it daily against a session kept for the purpose. A used-up per-hour limit is `skipped` (exit 75), never an alarm: the canary shares the connector’s source, so it checks the real path and also counts against its limit. The client’s own front door (its sign-in and its card) is outside the check, since a scheduled job cannot be a person in a chat.
+**What can break, and what says so.** The client’s card is off (nothing breaks, but nobody asked); the gate refuses (a rule, or a full queue: three hours’ worth already waiting); the courier is not running (the message stays `queued`); a screen or an `approve_sources` entry holds it (`waiting for your yes`); the session is gone, busy, or never answers. `crowsnest canary SESSION PROFILE --host HOST` sends one message carrying a fresh word through the same gate rule the connector uses, follows it, and prints `ok`, or `FAILED at STAGE` (send, held, failed, delivery, answer) after a push to the courier’s `approve_notify` (or `[guard] notify`). Run it daily against a session kept for the purpose. A message waiting behind the hourly limit, or refused by a full queue, is `skipped` (exit 75), never an alarm: the canary shares the connector’s source, so it checks the real path and also counts against its limit. The client’s own front door (its sign-in and its card) is outside the check, since a scheduled job cannot be a person in a chat.
 
-**The trade.** With the card off and `owner_screen = false`, anything that can make the client call the tool (a page or document the model read, telling it to) can message a live session, up to the per-hour limit. What still bounds it: the limit, the note under every message, and each session’s own permission rules and checks, which the message cannot raise. Keep the tool on “ask” unless that trade is the one you want.
+**The trade.** With the card off and `owner_screen = false`, anything that can make the client call the tool (a page or document the model read, telling it to) can message a live session, up to the hourly limit. What still bounds it: the limit, the note under every message, and each session’s own permission rules and checks, which the message cannot raise. Keep the tool on “ask” unless that trade is the one you want.
+
+### The hourly limit: messages wait their turn, and only you raise it (#288)
+
+A connector’s messages carry its hourly limit (`--max-per-hour N`, pinned by its gate). Past it, nothing fails: the courier releases at most N of that source’s messages in any hour, oldest first, and a later message never overtakes an earlier one. `intent put` says on a second line that the message is queued behind the limit, and `intent status ID` gives its place (`waiting for the hourly limit (10 an hour from claude-ai): 2 ahead of it; room from about 18:05 UTC`). A message still waiting can be withdrawn. `intent put` refuses only when three hours’ worth already wait, so a flood stays bounded, and a waiting message is screened when its turn comes, like any other.
+
+```bash
+crowsnest intent limit claude-ai 0     # pause: its messages keep waiting, none is released
+crowsnest intent limit claude-ai 5     # lower: applies at the next tick
+crowsnest intent limit claude-ai 15    # raise: held for your Approve on the page, applied only then
+```
+
+The page’s own messages (`console`) are never limited. Until you set one, a source’s limit is the smallest its waiting messages carry, never above 10. The limit you set is kept in the courier’s own state, never in a store document, so nothing a connector writes can change it, and it stays until you change it again (it then wins over the connector’s pinned N). A raise is shown on the page’s approval card like a held message; only the page’s own Approve applies it, and an approve document from any other source is refused. One raise per source waits at a time (whoever asked can withdraw it), a later change supersedes it, and the limit applied is always the one the card’s words say. Each change goes to the event log and is pushed. Anyone may ask (a session, the CLI, a connector given a rule for it); lowering is always safe, so it needs no tap. The design and its security argument: `docs/adr/0001-hourly-limit-queues.md`.
 
 ## One walk, end to end
 
@@ -1745,8 +1757,9 @@ message and waited. [`run_canary()`](_autosummary/crowsnest.canary.html.md#crows
 session, through the same gate rule, and reads its status through that gate until the
 session answers with the word, or a stage fails:
 
-- `busy`: the sender’s per-hour limit is used up (the owner’s own messages): nothing
-  was checked, and that is not a failure of the path;
+- `busy`: the sender’s hourly limit is used up (the owner’s own messages): the canary
+  was refused, or waits in the queue behind that limit (#288) and will be delivered in
+  turn; nothing was checked, and that is not a failure of the path;
 - `send`: the gate refused the message, or could not be reached;
 - `held`: the courier held it for a tap (a second gate the sender did not expect);
 - `failed`: the courier refused it, or found no such session;
@@ -2442,6 +2455,15 @@ unless the config file’s `[courier]` table turns them on (read by
   or waiting for a tap; nothing is sent. It can never approve.
 - An approved `ask` or `tell` addressed to a name in `LOOKOUT_NAMES` that is
   no live session’s goes to the watching session (`watcher`, then `lookouts`).
+- **The hourly limit** (#288): a queued message that carries a `rate`
+  (its sender’s hourly limit, pinned by [`crowsnest.intents.put()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put)) is released
+  only while its source has room: at most that many released in the last hour, oldest
+  first by `at`, so a later message never overtakes an earlier one. The rest keep
+  waiting, `queued`, their status line giving their place in the queue
+  (`rate_line()`). A `kind: limit` document ([`crowsnest.intents.limit()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limit))
+  changes a source’s limit, kept in this machine’s state: a lower limit, or `0`
+  (pause), applies at once; a higher one is held for the page’s Approve like a held
+  message, and applies only on that tap. Every change is pushed (`announce`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -4309,6 +4331,14 @@ session or text is refused, never silently mapped to the first.
 A session’s answer can quote that session’s work, so [`status()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.status) also drops every
 control, format and private-use character (Unicode Cc, Cf, Co) before clipping.
 
+**The hourly limit queues, it never refuses** (#288). `max_per_hour`
+pins a source’s limit on the intent (`rate`); the courier, the store’s one consumer,
+releases that source’s messages oldest first, at most that many in any hour, and keeps
+the rest waiting with their place in the queue as their status line. [`put()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put) refuses
+only when `QUEUE_HOURS` hours’ worth already wait, so a flood stays bounded. The
+owner changes a source’s limit with [`limit()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limit): lowering (`0` pauses) applies at the
+courier’s next tick, raising waits for the owner’s Approve on the page, like a held message.
+
 ### Module Attributes
 
 | [`KINDS`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.KINDS)       | the ones handed to a session, then the two the courier answers itself.                                          |
@@ -4318,12 +4348,14 @@ control, format and private-use character (Unicode Cc, Cf, Co) before clipping.
 
 ### Functions
 
-| [`held`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.held)(\*, store)                                  | The intents waiting for the owner's tap on the page, oldest first (#137).        |
-|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`keyed_id`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry. |
-| [`put`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record. |
-| [`status`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.          |
-| [`withdraw`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.      |
+| [`held`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.held)(\*, store)                                  | The intents waiting for the owner's tap on the page, oldest first (#137).                                   |
+|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| [`keyed_id`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry.                            |
+| [`limit`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limit)(source, per_hour, \*, store[, by, now])    | Ask the courier to set `source`'s hourly limit to `per_hour`; the record.                                   |
+| [`limit_text`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limit_text)(source, per_hour)                     | What a limit request says, on the owner's card: the courier applies only one whose words are exactly these. |
+| [`put`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                            |
+| [`status`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                     |
+| [`withdraw`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.                                 |
 
 ### crowsnest.intents.HELD_FIELDS *= ('id', 'kind', 'session', 'home', 'text', 'source', 'asked_at', 'expires_at')*
 
@@ -4366,6 +4398,33 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### crowsnest.intents.limit(source, per_hour, , store, by=None, now=None)
+
+Ask the courier to set `source`’s hourly limit to `per_hour`; the record.
+
+Writes a `LIMIT` document the courier’s next tick applies. Lowering, and `0`
+(pause: nothing from `source` is released, its messages keep waiting), take effect
+at once; raising is held for the owner’s Approve on the page, exactly as a held
+message is, so no sender, connector or session can raise a limit by itself. `by`
+is the source of the request (as [`put()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put)’s `source`), shown on the card. The
+limit stays until changed again; [`status()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.status) on the id says what became of it.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.intents.limit_text(source, per_hour)
+
+What a limit request says, on the owner’s card: the courier applies only one whose
+words are exactly these.
+
+```pycon
+>>> limit_text('claude-ai', 0)
+"set claude-ai's hourly message limit to 0 (pause)"
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### crowsnest.intents.put(kind, session, text='', , store, idempotency_key=None, source=None, max_per_hour=None, now=None)
 
 Queue one intent in the console store at `store`, as the page would; its record.
@@ -4377,9 +4436,12 @@ queued with it, whose id is returned and nothing is written.
 
 `source` says who wrote it (`crowsnest.courier.SOURCE`; none for the page’s
 own CLI twin), and decides whether the courier may post it straight to its session
-(`[courier] deliver_sources`). `max_per_hour` refuses a new intent when that many
-from the same `source` were queued in the last hour; it needs a `source`. A
-retry that finds its keyed intent is never refused by it.
+(`[courier] deliver_sources`). `max_per_hour` is that source’s hourly limit,
+pinned on the intent (`RATE`); it needs a `source`. The courier releases the
+source’s messages oldest first within it, so a message past the limit waits its turn
+(`waits` in the record is true when the last hour’s count already reached it). It is
+refused only when `QUEUE_HOURS` times the limit already wait. A retry that finds
+its keyed intent is never refused.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -10147,20 +10209,20 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-02 17:57 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/0718b6eb6ea7896a64890a27f44c406a69ccd1a0"><code>0718b6e</code></a> on branch <code>main</code>, for **crowsnest 0.0.153** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 19:32 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/a0779b20e69d36d5a25dc8a7e0f4b5ca029e40c6"><code>a0779b2</code></a> on branch <code>main</code>, for **crowsnest 0.0.155** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.153) is behind the latest release on PyPI (0.0.154): `pip install crowsnest` gives newer code than these docs describe.
+- The documented version (0.0.155) is ahead of the latest release on PyPI (0.0.154): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/0718b6eb6ea7896a64890a27f44c406a69ccd1a0"><code>0718b6eb6ea7896a64890a27f44c406a69ccd1a0</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/a0779b20e69d36d5a25dc8a7e0f4b5ca029e40c6"><code>a0779b20e69d36d5a25dc8a7e0f4b5ca029e40c6</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
-| Tags at this commit | none                                                                                                                                                        |
+| Tags at this commit | <code>0.0.155</code>                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
 | Remote              | <code>https://github.com/thorwhalen/crowsnest</code>                                                                                                        |
 
@@ -10169,9 +10231,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46935048990">46935048990</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46952585451">46952585451</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0718b6eb6ea7896a64890a27f44c406a69ccd1a0</code> (in the history of the built commit) |
+| Event commit | <code>0eb65b76e6300b29425da4b9642b67b99215468c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10196,13 +10258,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.154/">0.0.154</a>, newer than the documented version (0.0.153).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.154/">0.0.154</a>, older than the documented version (0.0.155).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 0718b6eb6ea7896a64890a27f44c406a69ccd1a0
+git checkout a0779b20e69d36d5a25dc8a7e0f4b5ca029e40c6
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

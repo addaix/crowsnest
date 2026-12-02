@@ -388,6 +388,15 @@ intent, or from the page, settles that intent <code class="docutils literal notr
 or waiting for a tap; nothing is sent. It can never approve.</p></li>
 <li><p>An approved <code class="docutils literal notranslate"><span class="pre">ask</span></code> or <code class="docutils literal notranslate"><span class="pre">tell</span></code> addressed to a name in <code class="xref py py-data docutils literal notranslate"><span class="pre">LOOKOUT_NAMES</span></code> that is
 no live session’s goes to the watching session (<code class="docutils literal notranslate"><span class="pre">watcher</span></code>, then <code class="docutils literal notranslate"><span class="pre">lookouts</span></code>).</p></li>
+<li><p><strong>The hourly limit</strong> (#288): a queued message that carries a <code class="docutils literal notranslate"><span class="pre">rate</span></code>
+(its sender’s hourly limit, pinned by <a class="reference internal" href="crowsnest.intents.html#crowsnest.intents.put" title="crowsnest.intents.put"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.intents.put()</span></code></a>) is released
+only while its source has room: at most that many released in the last hour, oldest
+first by <code class="docutils literal notranslate"><span class="pre">at</span></code>, so a later message never overtakes an earlier one. The rest keep
+waiting, <code class="docutils literal notranslate"><span class="pre">queued</span></code>, their status line giving their place in the queue
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">rate_line()</span></code>). A <code class="docutils literal notranslate"><span class="pre">kind:</span> <span class="pre">limit</span></code> document (<a class="reference internal" href="crowsnest.intents.html#crowsnest.intents.limit" title="crowsnest.intents.limit"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.intents.limit()</span></code></a>)
+changes a source’s limit, kept in this machine’s state: a lower limit, or <code class="docutils literal notranslate"><span class="pre">0</span></code>
+(pause), applies at once; a higher one is held for the page’s Approve like a held
+message, and applies only on that tap. Every change is pushed (<code class="docutils literal notranslate"><span class="pre">announce</span></code>).</p></li>
 </ul>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -438,7 +447,7 @@ no live session’s goes to the watching session (<code class="docutils literal 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=bb54a016"></script>
+      <script src="../_static/documentation_options.js?v=d4a5b4c2"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

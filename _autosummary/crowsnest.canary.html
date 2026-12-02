@@ -181,8 +181,9 @@ message and waited. <a class="reference internal" href="#crowsnest.canary.run_ca
 session, through the same gate rule, and reads its status through that gate until the
 session answers with the word, or a stage fails:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">busy</span></code>: the sender’s per-hour limit is used up (the owner’s own messages): nothing
-was checked, and that is not a failure of the path;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">busy</span></code>: the sender’s hourly limit is used up (the owner’s own messages): the canary
+was refused, or waits in the queue behind that limit (#288) and will be delivered in
+turn; nothing was checked, and that is not a failure of the path;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">send</span></code>: the gate refused the message, or could not be reached;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">held</span></code>: the courier held it for a tap (a second gate the sender did not expect);</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">failed</span></code>: the courier refused it, or found no such session;</p></li>
@@ -331,7 +332,7 @@ answered with the word, else the first stage in <a class="reference internal" hr
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=bb54a016"></script>
+      <script src="../_static/documentation_options.js?v=d4a5b4c2"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

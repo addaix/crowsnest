@@ -133,6 +133,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.intents.STATUSES"><code class="docutils literal notranslate"><span class="pre">STATUSES</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.held"><code class="docutils literal notranslate"><span class="pre">held()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.keyed_id"><code class="docutils literal notranslate"><span class="pre">keyed_id()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.intents.limit"><code class="docutils literal notranslate"><span class="pre">limit()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.intents.limit_text"><code class="docutils literal notranslate"><span class="pre">limit_text()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.put"><code class="docutils literal notranslate"><span class="pre">put()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.status"><code class="docutils literal notranslate"><span class="pre">status()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.withdraw"><code class="docutils literal notranslate"><span class="pre">withdraw()</span></code></a></li>
@@ -200,6 +202,13 @@ key queue one intent. A retry must say the same thing: the same key with another
 session or text is refused, never silently mapped to the first.</p>
 <p>A session’s answer can quote that session’s work, so <a class="reference internal" href="#crowsnest.intents.status" title="crowsnest.intents.status"><code class="xref py py-func docutils literal notranslate"><span class="pre">status()</span></code></a> also drops every
 control, format and private-use character (Unicode Cc, Cf, Co) before clipping.</p>
+<p><strong>The hourly limit queues, it never refuses</strong> (#288). <code class="docutils literal notranslate"><span class="pre">max_per_hour</span></code>
+pins a source’s limit on the intent (<code class="docutils literal notranslate"><span class="pre">rate</span></code>); the courier, the store’s one consumer,
+releases that source’s messages oldest first, at most that many in any hour, and keeps
+the rest waiting with their place in the queue as their status line. <a class="reference internal" href="#crowsnest.intents.put" title="crowsnest.intents.put"><code class="xref py py-func docutils literal notranslate"><span class="pre">put()</span></code></a> refuses
+only when <code class="xref py py-data docutils literal notranslate"><span class="pre">QUEUE_HOURS</span></code> hours’ worth already wait, so a flood stays bounded. The
+owner changes a source’s limit with <a class="reference internal" href="#crowsnest.intents.limit" title="crowsnest.intents.limit"><code class="xref py py-func docutils literal notranslate"><span class="pre">limit()</span></code></a>: lowering (<code class="docutils literal notranslate"><span class="pre">0</span></code> pauses) applies at the
+courier’s next tick, raising waits for the owner’s Approve on the page, like a held message.</p>
 <p class="rubric">Module Attributes</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -225,6 +234,12 @@ control, format and private-use character (Unicode Cc, Cf, Co) before clipping.<
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.keyed_id" title="crowsnest.intents.keyed_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keyed_id</span></code></a>(key)</p></td>
 <td><p>The id of the intent queued with idempotency key <code class="docutils literal notranslate"><span class="pre">key</span></code>: the same on every retry.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.limit" title="crowsnest.intents.limit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">limit</span></code></a>(source, per_hour, *, store[, by, now])</p></td>
+<td><p>Ask the courier to set <code class="docutils literal notranslate"><span class="pre">source</span></code>'s hourly limit to <code class="docutils literal notranslate"><span class="pre">per_hour</span></code>; the record.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.limit_text" title="crowsnest.intents.limit_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">limit_text</span></code></a>(source, per_hour)</p></td>
+<td><p>What a limit request says, on the owner's card: the courier applies only one whose words are exactly these.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.put" title="crowsnest.intents.put"><code class="xref py py-obj docutils literal notranslate"><span class="pre">put</span></code></a>(kind, session[, text, idempotency_key, ...])</p></td>
 <td><p>Queue one intent in the console store at <code class="docutils literal notranslate"><span class="pre">store</span></code>, as the page would; its record.</p></td>
@@ -294,6 +309,39 @@ intent past its <code class="docutils literal notranslate"><span class="pre">exp
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.intents.limit">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">limit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">per_hour</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/intents.html#limit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.intents.limit" title="Link to this definition">#</a></dt>
+<dd><p>Ask the courier to set <code class="docutils literal notranslate"><span class="pre">source</span></code>’s hourly limit to <code class="docutils literal notranslate"><span class="pre">per_hour</span></code>; the record.</p>
+<p>Writes a <code class="xref py py-data docutils literal notranslate"><span class="pre">LIMIT</span></code> document the courier’s next tick applies. Lowering, and <code class="docutils literal notranslate"><span class="pre">0</span></code>
+(pause: nothing from <code class="docutils literal notranslate"><span class="pre">source</span></code> is released, its messages keep waiting), take effect
+at once; raising is held for the owner’s Approve on the page, exactly as a held
+message is, so no sender, connector or session can raise a limit by itself. <code class="docutils literal notranslate"><span class="pre">by</span></code>
+is the source of the request (as <a class="reference internal" href="#crowsnest.intents.put" title="crowsnest.intents.put"><code class="xref py py-func docutils literal notranslate"><span class="pre">put()</span></code></a>’s <code class="docutils literal notranslate"><span class="pre">source</span></code>), shown on the card. The
+limit stays until changed again; <a class="reference internal" href="#crowsnest.intents.status" title="crowsnest.intents.status"><code class="xref py py-func docutils literal notranslate"><span class="pre">status()</span></code></a> on the id says what became of it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.intents.limit_text">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">limit_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">per_hour</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/intents.html#limit_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.intents.limit_text" title="Link to this definition">#</a></dt>
+<dd><p>What a limit request says, on the owner’s card: the courier applies only one whose
+words are exactly these.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">limit_text</span><span class="p">(</span><span class="s1">'claude-ai'</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">"set claude-ai's hourly message limit to 0 (pause)"</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.intents.put">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">put</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">session</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idempotency_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_per_hour</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/intents.html#put"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.intents.put" title="Link to this definition">#</a></dt>
 <dd><p>Queue one intent in the console store at <code class="docutils literal notranslate"><span class="pre">store</span></code>, as the page would; its record.</p>
@@ -303,9 +351,12 @@ another home (<code class="docutils literal notranslate"><span class="pre">refre
 queued with it, whose id is returned and nothing is written.</p>
 <p><code class="docutils literal notranslate"><span class="pre">source</span></code> says who wrote it (<code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.courier.SOURCE</span></code>; none for the page’s
 own CLI twin), and decides whether the courier may post it straight to its session
-(<code class="docutils literal notranslate"><span class="pre">[courier]</span> <span class="pre">deliver_sources</span></code>). <code class="docutils literal notranslate"><span class="pre">max_per_hour</span></code> refuses a new intent when that many
-from the same <code class="docutils literal notranslate"><span class="pre">source</span></code> were queued in the last hour; it needs a <code class="docutils literal notranslate"><span class="pre">source</span></code>. A
-retry that finds its keyed intent is never refused by it.</p>
+(<code class="docutils literal notranslate"><span class="pre">[courier]</span> <span class="pre">deliver_sources</span></code>). <code class="docutils literal notranslate"><span class="pre">max_per_hour</span></code> is that source’s hourly limit,
+pinned on the intent (<code class="xref py py-data docutils literal notranslate"><span class="pre">RATE</span></code>); it needs a <code class="docutils literal notranslate"><span class="pre">source</span></code>. The courier releases the
+source’s messages oldest first within it, so a message past the limit waits its turn
+(<code class="docutils literal notranslate"><span class="pre">waits</span></code> in the record is true when the last hour’s count already reached it). It is
+refused only when <code class="xref py py-data docutils literal notranslate"><span class="pre">QUEUE_HOURS</span></code> times the limit already wait. A retry that finds
+its keyed intent is never refused.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -387,7 +438,7 @@ twice reuses the first document (its id is derived from the intent’s), whose
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=bb54a016"></script>
+      <script src="../_static/documentation_options.js?v=d4a5b4c2"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -30,6 +30,14 @@ session or text is refused, never silently mapped to the first.
 A session’s answer can quote that session’s work, so [`status()`](#crowsnest.intents.status) also drops every
 control, format and private-use character (Unicode Cc, Cf, Co) before clipping.
 
+**The hourly limit queues, it never refuses** (#288). `max_per_hour`
+pins a source’s limit on the intent (`rate`); the courier, the store’s one consumer,
+releases that source’s messages oldest first, at most that many in any hour, and keeps
+the rest waiting with their place in the queue as their status line. [`put()`](#crowsnest.intents.put) refuses
+only when `QUEUE_HOURS` hours’ worth already wait, so a flood stays bounded. The
+owner changes a source’s limit with [`limit()`](#crowsnest.intents.limit): lowering (`0` pauses) applies at the
+courier’s next tick, raising waits for the owner’s Approve on the page, like a held message.
+
 ### Module Attributes
 
 | [`KINDS`](#crowsnest.intents.KINDS)       | the ones handed to a session, then the two the courier answers itself.                                          |
@@ -39,12 +47,14 @@ control, format and private-use character (Unicode Cc, Cf, Co) before clipping.
 
 ### Functions
 
-| [`held`](#crowsnest.intents.held)(\*, store)                                  | The intents waiting for the owner's tap on the page, oldest first (#137).        |
-|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`keyed_id`](#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry. |
-| [`put`](#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record. |
-| [`status`](#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.          |
-| [`withdraw`](#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.      |
+| [`held`](#crowsnest.intents.held)(\*, store)                                  | The intents waiting for the owner's tap on the page, oldest first (#137).                                   |
+|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| [`keyed_id`](#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry.                            |
+| [`limit`](#crowsnest.intents.limit)(source, per_hour, \*, store[, by, now])    | Ask the courier to set `source`'s hourly limit to `per_hour`; the record.                                   |
+| [`limit_text`](#crowsnest.intents.limit_text)(source, per_hour)                     | What a limit request says, on the owner's card: the courier applies only one whose words are exactly these. |
+| [`put`](#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                            |
+| [`status`](#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                     |
+| [`withdraw`](#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.                                 |
 
 ### crowsnest.intents.HELD_FIELDS *= ('id', 'kind', 'session', 'home', 'text', 'source', 'asked_at', 'expires_at')*
 
@@ -87,6 +97,33 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### crowsnest.intents.limit(source, per_hour, , store, by=None, now=None)
+
+Ask the courier to set `source`’s hourly limit to `per_hour`; the record.
+
+Writes a `LIMIT` document the courier’s next tick applies. Lowering, and `0`
+(pause: nothing from `source` is released, its messages keep waiting), take effect
+at once; raising is held for the owner’s Approve on the page, exactly as a held
+message is, so no sender, connector or session can raise a limit by itself. `by`
+is the source of the request (as [`put()`](#crowsnest.intents.put)’s `source`), shown on the card. The
+limit stays until changed again; [`status()`](#crowsnest.intents.status) on the id says what became of it.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.intents.limit_text(source, per_hour)
+
+What a limit request says, on the owner’s card: the courier applies only one whose
+words are exactly these.
+
+```pycon
+>>> limit_text('claude-ai', 0)
+"set claude-ai's hourly message limit to 0 (pause)"
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### crowsnest.intents.put(kind, session, text='', , store, idempotency_key=None, source=None, max_per_hour=None, now=None)
 
 Queue one intent in the console store at `store`, as the page would; its record.
@@ -98,9 +135,12 @@ queued with it, whose id is returned and nothing is written.
 
 `source` says who wrote it (`crowsnest.courier.SOURCE`; none for the page’s
 own CLI twin), and decides whether the courier may post it straight to its session
-(`[courier] deliver_sources`). `max_per_hour` refuses a new intent when that many
-from the same `source` were queued in the last hour; it needs a `source`. A
-retry that finds its keyed intent is never refused by it.
+(`[courier] deliver_sources`). `max_per_hour` is that source’s hourly limit,
+pinned on the intent (`RATE`); it needs a `source`. The courier releases the
+source’s messages oldest first within it, so a message past the limit waits its turn
+(`waits` in the record is true when the last hour’s count already reached it). It is
+refused only when `QUEUE_HOURS` times the limit already wait. A retry that finds
+its keyed intent is never refused.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

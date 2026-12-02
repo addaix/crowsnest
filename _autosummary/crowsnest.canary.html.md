@@ -10,8 +10,9 @@ message and waited. [`run_canary()`](#crowsnest.canary.run_canary) sends a messa
 session, through the same gate rule, and reads its status through that gate until the
 session answers with the word, or a stage fails:
 
-- `busy`: the sender’s per-hour limit is used up (the owner’s own messages): nothing
-  was checked, and that is not a failure of the path;
+- `busy`: the sender’s hourly limit is used up (the owner’s own messages): the canary
+  was refused, or waits in the queue behind that limit (#288) and will be delivered in
+  turn; nothing was checked, and that is not a failure of the path;
 - `send`: the gate refused the message, or could not be reached;
 - `held`: the courier held it for a tap (a second gate the sender did not expect);
 - `failed`: the courier refused it, or found no such session;
