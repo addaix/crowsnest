@@ -1,4 +1,4 @@
-> built 2026-12-02 19:45 UTC from 89cd2eb (main) · crowsnest 0.0.155. Details: build_info.json
+> built 2026-12-02 20:54 UTC from d16d16c (main) · crowsnest 0.0.156. Details: build_info.json
 
 # index.html.md
 
@@ -7282,6 +7282,15 @@ True
 0.0
 ```
 
+An embedded assistant at its prompt waits on its application, not on its person, so
+its status never raises it:
+
+```pycon
+>>> dflt_interest({'type': 'session', 'data': {'group': 'assistant',
+...                                            'status': 'waiting'}}, as_of=now)
+0.1
+```
+
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
@@ -10209,18 +10218,18 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-02 19:45 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/89cd2ebd9d7ddeb0965ca92322c0890aa29c1e13"><code>89cd2eb</code></a> on branch <code>main</code>, for **crowsnest 0.0.155** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 20:54 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/d16d16cc442df760e1f42aa650c4cc69e49e3e54"><code>d16d16c</code></a> on branch <code>main</code>, for **crowsnest 0.0.156** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.155) is behind the latest release on PyPI (0.0.156): `pip install crowsnest` gives newer code than these docs describe.
+- The documented version (0.0.156) is behind the latest release on PyPI (0.0.157): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/89cd2ebd9d7ddeb0965ca92322c0890aa29c1e13"><code>89cd2ebd9d7ddeb0965ca92322c0890aa29c1e13</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/d16d16cc442df760e1f42aa650c4cc69e49e3e54"><code>d16d16cc442df760e1f42aa650c4cc69e49e3e54</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -10231,9 +10240,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46955220937">46955220937</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46968097796">46968097796</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>89cd2ebd9d7ddeb0965ca92322c0890aa29c1e13</code> (in the history of the built commit) |
+| Event commit | <code>d16d16cc442df760e1f42aa650c4cc69e49e3e54</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10258,13 +10267,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.156/">0.0.156</a>, newer than the documented version (0.0.155).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.157/">0.0.157</a>, newer than the documented version (0.0.156).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 89cd2ebd9d7ddeb0965ca92322c0890aa29c1e13
+git checkout d16d16cc442df760e1f42aa650c4cc69e49e3e54
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

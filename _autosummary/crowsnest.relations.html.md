@@ -198,6 +198,15 @@ True
 0.0
 ```
 
+An embedded assistant at its prompt waits on its application, not on its person, so
+its status never raises it:
+
+```pycon
+>>> dflt_interest({'type': 'session', 'data': {'group': 'assistant',
+...                                            'status': 'waiting'}}, as_of=now)
+0.1
+```
+
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
