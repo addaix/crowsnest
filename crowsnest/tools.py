@@ -3034,3 +3034,47 @@ def guard_units(*, to: str = "") -> dict:
             path.write_text(text)
             written.append(str(path))
     return {"units": rendered, "written": written}
+
+
+def canary(
+    session: str,
+    *,
+    profile: str,
+    host: str = "",
+    wait: float | None = None,
+    notify: str | None = None,
+    config: str | Path | None = None,
+    runner=None,
+) -> dict:
+    """Send one canary message to ``session`` through ``hatchway gate`` (``profile``, on
+    ``host`` over ssh) and follow it to its answer (:func:`crowsnest.canary.run_canary`).
+
+    A failure is pushed to ``notify`` (an ntfy-style URL or ``keychain:SERVICE``; default
+    the courier's ``approve_notify``, else ``[guard] notify``): title "Canary failed:
+    STAGE". A pass, or ``busy`` (the per-hour limit used up), sends nothing. Returns the canary's record, plus ``pushed``.
+    """
+    from crowsnest import canary as _canary
+    from crowsnest import guard as _guard
+    from crowsnest.config import courier_settings, guard_settings
+
+    send, status = runner or _canary.gate_runner(host=host, profile=profile)
+    got = _canary.run_canary(
+        session,
+        send=send,
+        status=status,
+        wait=_canary.DFLT_WAIT if wait is None else wait,
+    )
+    got["pushed"] = False
+    if not got["ok"] and got["stage"] != "busy":
+        named = notify
+        if named is None:
+            named = courier_settings(path=config).approve_notify
+            named = named or guard_settings(path=config).notify
+        if named:
+            got["pushed"] = _guard.notify(
+                _guard.notify_url(named),
+                f"Canary failed: {got['stage']}",
+                f"To {session}: {got['detail'] or 'no detail'}",
+                priority="high",
+            )
+    return got
