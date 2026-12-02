@@ -75,7 +75,8 @@
     ['talk', 'Talk', 'Who messaged whom, and what you asked of a session.'],
     ['free', 'Free', 'Everything shown, pulled together by its links: what clusters around what.']
   ];
-  var S = { lens: CFG.entry === 'inbox' || CFG.entry === 'docket' ? 'inbox' : CFG.entry === 'board' ? 'board' : 'map', box: 'all', view: 'all', show: 'key', focus: '', sel: '', explore: '', on: [], refs: false };
+  var OPENS_ON = CFG.entry === 'inbox' || CFG.entry === 'docket' ? 'inbox' : CFG.entry === 'board' ? 'board' : 'map'; /* the lens an address that names none means */
+  var S = { lens: OPENS_ON, box: 'all', view: 'all', show: 'key', focus: '', sel: '', explore: '', on: [], refs: false };
   var ANSWERS = CFG.answers || null; /* null: the page was made without the person's questions */
   var expanded = new Set();
   function readHash() {
@@ -104,7 +105,7 @@
   var carry = null; /* what was chosen in a mode that is being left by going back: it stays chosen */
   window.addEventListener('popstate', function () {
     var ours = !!(history.state && history.state.ours);
-    S.sel = ''; S.focus = ''; S.explore = ''; S.box = 'all';
+    S.sel = ''; S.focus = ''; S.explore = ''; S.box = 'all'; S.lens = OPENS_ON;
     readHash();
     if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; carry = null; writeHash(); }
     if (S.explore && (WIDE.matches || S.lens !== 'map')) { S.explore = ''; writeHash(); }
@@ -860,9 +861,18 @@
     into.textContent = '';
     var rank = { decision: 0, action: 1 }, first = BY_CLASS.needs.slice().sort(function (a, b) { var x = rank[a.data.why], y = rank[b.data.why]; return ((x === undefined ? 2 : x) - (y === undefined ? 2 : y)) || byInterest(a, b); });
     first.slice(0, cap).forEach(function (n) { into.appendChild(docketRow(n)); });
-    if (BY_CLASS.needs.length > cap) into.appendChild(el('button', { class: 'all', type: 'button', text: (BY_CLASS.needs.length - cap) + ' more in the inbox', on: { click: function () { S.lens = 'inbox'; S.box = ANSWERS ? 'asks' : 'all'; writeHash(true); render(); window.scrollTo(0, 0); } } }));
-    if (BY_CLASS.needs.length > cap) into.lastChild.insertAdjacentHTML('beforeend', CHEVRON);
+    /* The ways on from the brief, on one line: the asks it did not list, and the
+       answers not read yet. Both open the inbox on that list. */
+    var on = [], rest = BY_CLASS.needs.length - cap, unread = ANSWERS ? ANSWERS.unread : 0;
+    function onward(text, box) {
+      var b = el('button', { class: 'all', type: 'button', text: text, on: { click: function () { S.lens = 'inbox'; S.box = box; writeHash(true); render(); window.scrollTo(0, 0); } } });
+      b.insertAdjacentHTML('beforeend', CHEVRON);
+      return b;
+    }
+    if (rest > 0) on.push(onward(ANSWERS ? rest + ' more ' + (rest === 1 ? 'ask' : 'asks') : rest + ' more in the inbox', ANSWERS ? 'asks' : 'all'));
+    if (unread > 0) on.push(onward(unread + ' unread ' + (unread === 1 ? 'answer' : 'answers'), 'answers'));
     if (!BY_CLASS.needs.length) into.appendChild(el('p', { class: 'calm', text: 'Nothing waits on you.' }));
+    if (on.length) into.appendChild(el('div', { class: 'onward' }, on));
   }
 
   /* ---------- the board: one card per place ---------- */
