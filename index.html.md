@@ -134,6 +134,8 @@ To be reported well, a session writes the ledger’s `open questions` field, or 
 
 `crowsnest report` organises the page the same way: **Needs you** first, then **Safe to close**, then what is working and what is quiet.
 
+**Embedded assistants.** A program that runs Claude Code sessions as the model behind an assistant (a chat box on a page, a voice loop) marks each session’s working folder with a `.crowsnest-assistant` file (JSON: `host`, `profile`). Such a session lands in its own triage group, `assistant`, never in what needs you, and `revive` leaves it to its host; its transcript is kept like any other. The roster row carries the marker as `assistant`.
+
 ## What you have already dealt with
 
 Triage says what each session needs; it cannot know that you read three of them, put two off until this evening, and handled a fourth. That is a second record, kept apart from the first: yours, not the sessions’, one small JSON document per item under `~/.local/share/crowsnest/attention/`.

@@ -91,15 +91,16 @@ whose own store is already a seam) is the reader this exists to make room for.
 
 ### Functions
 
-| [`asks_in`](#crowsnest.triage.asks_in)(text, \*[, owner])                       | What free `text` -- a turn's final message, say -- asks of a person, each whole.                                        |
-|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
-| [`classify`](#crowsnest.triage.classify)(rows, \*[, ledgers, verdicts, owner])   | Every session, grouped by what it needs.                                                                                |
-| [`classify_row`](#crowsnest.triage.classify_row)(row, \*[, ledger, verdicts, owner]) | One session's verdict, as a JSON-able dict.                                                                             |
-| [`dflt_verdicts`](#crowsnest.triage.dflt_verdicts)([owner])                           | The readers [`classify()`](#crowsnest.triage.classify) uses when a caller names none, strongest first. |
-| [`from_ledger`](#crowsnest.triage.from_ledger)(row, ledger, \*[, owner])            | What the session wrote down for a person to read.                                                                       |
-| [`from_registry`](#crowsnest.triage.from_registry)(row, ledger)                       | What the registry says *right now*, which outranks anything written earlier.                                            |
-| [`latest_section`](#crowsnest.triage.latest_section)(text)                             | The last section of a ledger's free part -- the most recent thing it appended.                                          |
-| [`without_code`](#crowsnest.triage.without_code)(text)                               | `text` with fenced code blocks blanked, lengths preserved.                                                              |
+| [`asks_in`](#crowsnest.triage.asks_in)(text, \*[, owner])                       | What free `text` -- a turn's final message, say -- asks of a person, each whole.                                                                                   |
+|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`classify`](#crowsnest.triage.classify)(rows, \*[, ledgers, verdicts, owner])   | Every session, grouped by what it needs.                                                                                                                           |
+| [`classify_row`](#crowsnest.triage.classify_row)(row, \*[, ledger, verdicts, owner]) | One session's verdict, as a JSON-able dict.                                                                                                                        |
+| [`dflt_verdicts`](#crowsnest.triage.dflt_verdicts)([owner])                           | The readers [`classify()`](#crowsnest.triage.classify) uses when a caller names none, strongest first.                                            |
+| [`from_assistant`](#crowsnest.triage.from_assistant)(row, ledger)                      | An embedded assistant's session (the roster row's `assistant` field) is in its own group, whatever its status says: it waits on its application, not on the owner. |
+| [`from_ledger`](#crowsnest.triage.from_ledger)(row, ledger, \*[, owner])            | What the session wrote down for a person to read.                                                                                                                  |
+| [`from_registry`](#crowsnest.triage.from_registry)(row, ledger)                       | What the registry says *right now*, which outranks anything written earlier.                                                                                       |
+| [`latest_section`](#crowsnest.triage.latest_section)(text)                             | The last section of a ledger's free part -- the most recent thing it appended.                                                                                     |
+| [`without_code`](#crowsnest.triage.without_code)(text)                               | `text` with fenced code blocks blanked, lengths preserved.                                                                                                         |
 
 ### Classes
 
@@ -127,10 +128,12 @@ source gives a time.
 Whose attention the “for <person>” family is about, when a caller does not say. “you”
 is matched either way, so a session that does not know the name still classifies.
 
-### crowsnest.triage.GROUPS *= ('needs_you', 'safe_to_close', 'working', 'unclassified')*
+### crowsnest.triage.GROUPS *= ('needs_you', 'safe_to_close', 'working', 'assistant', 'unclassified')*
 
 The groups, in the order a person needs them. `unclassified` is last because it is
 the residue, not a finding.
+`assistant` holds the sessions that are the model behind an application
+([`crowsnest.assistant`](crowsnest.assistant.html.md#module-crowsnest.assistant)): never waiting on anyone, so never in `needs_you`.
 
 ### crowsnest.triage.REASON_LIMIT *= 200*
 
@@ -232,7 +235,8 @@ has not told anyone where it stands\*, and that is actionable in a way a guess i
 
 The readers [`classify()`](#crowsnest.triage.classify) uses when a caller names none, strongest first.
 
-The registry is first because it is the only one that is true *now*:
+An embedded assistant’s marker comes first: it says what the session *is*, which no
+status changes. Then the registry, because it is the only one that is true *now*:
 [`crowsnest.tools.brief()`](crowsnest.tools.html.md#crowsnest.tools.brief)’s openloops digest is the reader this order leaves room
 for, and it belongs after both.
 
@@ -242,6 +246,21 @@ another parameter on the reader signature, so the seam stays `(row, ledger)`.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [`Verdict`](#crowsnest.triage.Verdict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)], [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### crowsnest.triage.from_assistant(row, ledger)
+
+An embedded assistant’s session (the roster row’s `assistant` field) is in its own
+group, whatever its status says: it waits on its application, not on the owner.
+
+```pycon
+>>> from_assistant({'assistant': {'host': 'speakingtube', 'profile': 'desk'}}, {}).group
+'assistant'
+>>> from_assistant({'status': 'waiting'}, {}) is None
+True
+```
+
+* **Return type:**
+  [`Verdict`](#crowsnest.triage.Verdict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.triage.from_ledger(row, ledger, , owner='')
 

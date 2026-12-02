@@ -69,6 +69,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.account.html">crowsnest.account</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.actions.html">crowsnest.actions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.assistant.html">crowsnest.assistant</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.attention.html">crowsnest.attention</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.blocked.html">crowsnest.blocked</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.canary.html">crowsnest.canary</a></li>
@@ -322,6 +323,7 @@ data-aria-dark="Switch to auto color mode">
 <p><strong><code class="docutils literal notranslate"><span class="pre">unclassified</span></code> is the honest group, and it is the point.</strong> A wrong “safe to close” is the expensive error — somebody closes a terminal on unfinished work and nothing ever tells them — so a verdict is only reached on <em>positive</em> evidence. A session that has not said where it stands is reported as not having said. Nothing infers “finished” from silence, because silence is also what an interrupted session leaves behind.</p>
 <p>To be reported well, a session writes the ledger’s <code class="docutils literal notranslate"><span class="pre">open</span> <span class="pre">questions</span></code> field, or says “nothing outstanding” in its notes when it is done. The shipped <code class="docutils literal notranslate"><span class="pre">crowsnest-worker</span></code> skill teaches both, so the signal improves as sessions run.</p>
 <p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">report</span></code> organises the page the same way: <strong>Needs you</strong> first, then <strong>Safe to close</strong>, then what is working and what is quiet.</p>
+<p><strong>Embedded assistants.</strong> A program that runs Claude Code sessions as the model behind an assistant (a chat box on a page, a voice loop) marks each session’s working folder with a <code class="docutils literal notranslate"><span class="pre">.crowsnest-assistant</span></code> file (JSON: <code class="docutils literal notranslate"><span class="pre">host</span></code>, <code class="docutils literal notranslate"><span class="pre">profile</span></code>). Such a session lands in its own triage group, <code class="docutils literal notranslate"><span class="pre">assistant</span></code>, never in what needs you, and <code class="docutils literal notranslate"><span class="pre">revive</span></code> leaves it to its host; its transcript is kept like any other. The roster row carries the marker as <code class="docutils literal notranslate"><span class="pre">assistant</span></code>.</p>
 </section>
 <section id="what-you-have-already-dealt-with">
 <h2>What you have already dealt with<a class="headerlink" href="#what-you-have-already-dealt-with" title="Link to this heading">#</a></h2>
@@ -736,7 +738,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-02 20:54 UTC from <a href="https://github.com/thorwhalen/crowsnest/commit/d16d16cc442df760e1f42aa650c4cc69e49e3e54">d16d16c</a> (main) · crowsnest 0.0.156 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-02 21:09 UTC from <a href="https://github.com/thorwhalen/crowsnest/commit/91a0fed1b2f0551a21c63e7fe58efef0b7debcd7">91a0fed</a> (main) · crowsnest 0.0.157 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -771,7 +773,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=e35d3ea8"></script>
+      <script src="_static/documentation_options.js?v=4725bab1"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,0 +1,18 @@
+crowsnest.assistant
+===================
+
+.. automodule:: crowsnest.assistant
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MARKER
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      assistant_marker
+   

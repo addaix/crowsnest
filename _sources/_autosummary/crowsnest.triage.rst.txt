@@ -21,6 +21,7 @@ crowsnest.triage
       classify
       classify_row
       dflt_verdicts
+      from_assistant
       from_ledger
       from_registry
       latest_section

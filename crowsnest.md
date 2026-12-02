@@ -1,4 +1,4 @@
-> built 2026-12-02 20:54 UTC from d16d16c (main) · crowsnest 0.0.156. Details: build_info.json
+> built 2026-12-02 21:09 UTC from 91a0fed (main) · crowsnest 0.0.157. Details: build_info.json
 
 # index.html.md
 
@@ -137,6 +137,8 @@ Every item says **when its words were said**, taken from where they were said. F
 To be reported well, a session writes the ledger’s `open questions` field, or says “nothing outstanding” in its notes when it is done. The shipped `crowsnest-worker` skill teaches both, so the signal improves as sessions run.
 
 `crowsnest report` organises the page the same way: **Needs you** first, then **Safe to close**, then what is working and what is quiet.
+
+**Embedded assistants.** A program that runs Claude Code sessions as the model behind an assistant (a chat box on a page, a voice loop) marks each session’s working folder with a `.crowsnest-assistant` file (JSON: `host`, `profile`). Such a session lands in its own triage group, `assistant`, never in what needs you, and `revive` leaves it to its host; its transcript is kept like any other. The roster row carries the marker as `assistant`.
 
 ## What you have already dealt with
 
@@ -998,6 +1000,59 @@ line of a window that starts mid-file is a fragment and is dropped.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
+
+# _autosummary/crowsnest.assistant.html.md
+
+# crowsnest.assistant
+
+Embedded assistants: sessions that are the model behind an application, not work.
+
+A program that embeds an assistant (a chat box on a page, a voice loop) starts Claude Code
+sessions that answer one person’s questions and never wait on anyone. In the roster they
+are noise in the list whose job is to say what needs the owner. The starter marks the
+session’s working folder with one file, [`MARKER`](_autosummary/crowsnest.assistant.html.md#crowsnest.assistant.MARKER), holding JSON such as
+`{"host": "speakingtube", "profile": "desk-assistant"}`; crowsnest reads it here, once,
+and every surface takes it from the roster row’s `assistant` field:
+
+- triage puts the session in its own group, `assistant`, never in `needs_you`;
+- `revive` does not offer to resume one a reboot killed (its host opens its own);
+- the transcript is untouched, so tools that read past sessions still see what was asked.
+
+```pycon
+>>> import json, tempfile
+>>> from pathlib import Path
+>>> d = Path(tempfile.mkdtemp())
+>>> assistant_marker(str(d)) is None
+True
+>>> _ = (d / MARKER).write_text(json.dumps({"host": "speakingtube", "profile": "desk"}))
+>>> assistant_marker(str(d))
+{'host': 'speakingtube', 'profile': 'desk'}
+```
+
+### Module Attributes
+
+| [`MARKER`](_autosummary/crowsnest.assistant.html.md#crowsnest.assistant.MARKER)   | The file, in a session's working folder, that says the session is an embedded assistant.   |
+|-----------------------------------------------------------|--------------------------------------------------------------------------------------------|
+
+### Functions
+
+| [`assistant_marker`](_autosummary/crowsnest.assistant.html.md#crowsnest.assistant.assistant_marker)(cwd)   | `{"host", "profile"}` when `cwd` holds the marker, else `None`.   |
+|--------------------------------------------------------------------------|-------------------------------------------------------------------|
+
+### crowsnest.assistant.MARKER *= '.crowsnest-assistant'*
+
+The file, in a session’s working folder, that says the session is an embedded assistant.
+
+### crowsnest.assistant.assistant_marker(cwd)
+
+`{"host", "profile"}` when `cwd` holds the marker, else `None`.
+
+A marker that is not a JSON object still marks the folder (`host` is then `""`):
+the file’s presence is the claim, its content only names who made it.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/crowsnest.attention.html.md
@@ -4089,6 +4144,7 @@ silently wrote nothing would be worse than a stack trace.
 |-------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
 | [`actions`](_autosummary/crowsnest.actions.html.md#module-crowsnest.actions)               | One generated line per Needs-you item: what the person must do, in at most eight words.                                              |
 | [`activity`](_autosummary/crowsnest.activity.html.md#module-crowsnest.activity)             | What a session is doing right now, read from the tail of its transcript.                                                             |
+| [`assistant`](_autosummary/crowsnest.assistant.html.md#module-crowsnest.assistant)           | Embedded assistants: sessions that are the model behind an application, not work.                                                    |
 | [`attention`](_autosummary/crowsnest.attention.html.md#module-crowsnest.attention)           | What the person did about each item the report shows: seen, put off, done, a note.                                                   |
 | [`blocked`](_autosummary/crowsnest.blocked.html.md#module-crowsnest.blocked)               | What is free to proceed (crowsnest#85): openloops' `blocked_by` edges, cached.                                                       |
 | [`canary`](_autosummary/crowsnest.canary.html.md#module-crowsnest.canary)                 | The canary: one synthetic message, end to end, through the gate a connector uses.                                                    |
@@ -9685,15 +9741,16 @@ whose own store is already a seam) is the reader this exists to make room for.
 
 ### Functions
 
-| [`asks_in`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.asks_in)(text, \*[, owner])                       | What free `text` -- a turn's final message, say -- asks of a person, each whole.                                        |
-|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
-| [`classify`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.classify)(rows, \*[, ledgers, verdicts, owner])   | Every session, grouped by what it needs.                                                                                |
-| [`classify_row`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.classify_row)(row, \*[, ledger, verdicts, owner]) | One session's verdict, as a JSON-able dict.                                                                             |
-| [`dflt_verdicts`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.dflt_verdicts)([owner])                           | The readers [`classify()`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.classify) uses when a caller names none, strongest first. |
-| [`from_ledger`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.from_ledger)(row, ledger, \*[, owner])            | What the session wrote down for a person to read.                                                                       |
-| [`from_registry`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.from_registry)(row, ledger)                       | What the registry says *right now*, which outranks anything written earlier.                                            |
-| [`latest_section`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.latest_section)(text)                             | The last section of a ledger's free part -- the most recent thing it appended.                                          |
-| [`without_code`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.without_code)(text)                               | `text` with fenced code blocks blanked, lengths preserved.                                                              |
+| [`asks_in`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.asks_in)(text, \*[, owner])                       | What free `text` -- a turn's final message, say -- asks of a person, each whole.                                                                                   |
+|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`classify`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.classify)(rows, \*[, ledgers, verdicts, owner])   | Every session, grouped by what it needs.                                                                                                                           |
+| [`classify_row`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.classify_row)(row, \*[, ledger, verdicts, owner]) | One session's verdict, as a JSON-able dict.                                                                                                                        |
+| [`dflt_verdicts`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.dflt_verdicts)([owner])                           | The readers [`classify()`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.classify) uses when a caller names none, strongest first.                                            |
+| [`from_assistant`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.from_assistant)(row, ledger)                      | An embedded assistant's session (the roster row's `assistant` field) is in its own group, whatever its status says: it waits on its application, not on the owner. |
+| [`from_ledger`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.from_ledger)(row, ledger, \*[, owner])            | What the session wrote down for a person to read.                                                                                                                  |
+| [`from_registry`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.from_registry)(row, ledger)                       | What the registry says *right now*, which outranks anything written earlier.                                                                                       |
+| [`latest_section`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.latest_section)(text)                             | The last section of a ledger's free part -- the most recent thing it appended.                                                                                     |
+| [`without_code`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.without_code)(text)                               | `text` with fenced code blocks blanked, lengths preserved.                                                                                                         |
 
 ### Classes
 
@@ -9721,10 +9778,12 @@ source gives a time.
 Whose attention the “for <person>” family is about, when a caller does not say. “you”
 is matched either way, so a session that does not know the name still classifies.
 
-### crowsnest.triage.GROUPS *= ('needs_you', 'safe_to_close', 'working', 'unclassified')*
+### crowsnest.triage.GROUPS *= ('needs_you', 'safe_to_close', 'working', 'assistant', 'unclassified')*
 
 The groups, in the order a person needs them. `unclassified` is last because it is
 the residue, not a finding.
+`assistant` holds the sessions that are the model behind an application
+([`crowsnest.assistant`](_autosummary/crowsnest.assistant.html.md#module-crowsnest.assistant)): never waiting on anyone, so never in `needs_you`.
 
 ### crowsnest.triage.REASON_LIMIT *= 200*
 
@@ -9826,7 +9885,8 @@ has not told anyone where it stands\*, and that is actionable in a way a guess i
 
 The readers [`classify()`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.classify) uses when a caller names none, strongest first.
 
-The registry is first because it is the only one that is true *now*:
+An embedded assistant’s marker comes first: it says what the session *is*, which no
+status changes. Then the registry, because it is the only one that is true *now*:
 [`crowsnest.tools.brief()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.brief)’s openloops digest is the reader this order leaves room
 for, and it belongs after both.
 
@@ -9836,6 +9896,21 @@ another parameter on the reader signature, so the seam stays `(row, ledger)`.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [`Verdict`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.Verdict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)], [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### crowsnest.triage.from_assistant(row, ledger)
+
+An embedded assistant’s session (the roster row’s `assistant` field) is in its own
+group, whatever its status says: it waits on its application, not on the owner.
+
+```pycon
+>>> from_assistant({'assistant': {'host': 'speakingtube', 'profile': 'desk'}}, {}).group
+'assistant'
+>>> from_assistant({'status': 'waiting'}, {}) is None
+True
+```
+
+* **Return type:**
+  [`Verdict`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.Verdict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.triage.from_ledger(row, ledger, , owner='')
 
@@ -10218,18 +10293,16 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-02 20:54 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/d16d16cc442df760e1f42aa650c4cc69e49e3e54"><code>d16d16c</code></a> on branch <code>main</code>, for **crowsnest 0.0.156** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 21:09 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/91a0fed1b2f0551a21c63e7fe58efef0b7debcd7"><code>91a0fed</code></a> on branch <code>main</code>, for **crowsnest 0.0.157** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.156) is behind the latest release on PyPI (0.0.157): `pip install crowsnest` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/d16d16cc442df760e1f42aa650c4cc69e49e3e54"><code>d16d16cc442df760e1f42aa650c4cc69e49e3e54</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/91a0fed1b2f0551a21c63e7fe58efef0b7debcd7"><code>91a0fed1b2f0551a21c63e7fe58efef0b7debcd7</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -10240,9 +10313,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46968097796">46968097796</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46970826628">46970826628</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d16d16cc442df760e1f42aa650c4cc69e49e3e54</code> (in the history of the built commit) |
+| Event commit | <code>91a0fed1b2f0551a21c63e7fe58efef0b7debcd7</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10267,13 +10340,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.157/">0.0.157</a>, newer than the documented version (0.0.156).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.157/">0.0.157</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout d16d16cc442df760e1f42aa650c4cc69e49e3e54
+git checkout 91a0fed1b2f0551a21c63e7fe58efef0b7debcd7
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
