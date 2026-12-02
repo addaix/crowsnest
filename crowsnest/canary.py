@@ -33,9 +33,9 @@ import secrets
 import shlex
 import subprocess
 import time
-from typing import Callable
+from collections.abc import Callable
 
-__all__ = ["run_canary", "gate_runner", "canary_text", "STAGES"]
+__all__ = ["STAGES", "canary_text", "gate_runner", "run_canary"]
 
 #: The stages a canary can stop at, in the order a message passes them.
 STAGES = ("busy", "send", "held", "failed", "delivery", "answer", "done")
