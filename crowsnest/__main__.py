@@ -479,6 +479,7 @@ _TRIAGE_HEADINGS = (
     ("needs_you", "NEEDS YOU"),
     ("safe_to_close", "SAFE TO CLOSE"),
     ("working", "WORKING"),
+    ("assistant", "ASSISTANTS — embedded in an application, never waiting on you"),
     ("unclassified", "UNCLASSIFIED — has not said where it stands"),
 )
 

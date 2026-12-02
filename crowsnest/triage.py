@@ -113,6 +113,7 @@ __all__ = [
     "classify",
     "classify_row",
     "dflt_verdicts",
+    "from_assistant",
     "from_ledger",
     "from_registry",
     "latest_section",
@@ -121,7 +122,9 @@ __all__ = [
 
 #: The groups, in the order a person needs them. ``unclassified`` is last because it is
 #: the residue, not a finding.
-GROUPS = ("needs_you", "safe_to_close", "working", "unclassified")
+#: ``assistant`` holds the sessions that are the model behind an application
+#: (:mod:`crowsnest.assistant`): never waiting on anyone, so never in ``needs_you``.
+GROUPS = ("needs_you", "safe_to_close", "working", "assistant", "unclassified")
 
 #: Why a session needs a person, when it does. ``question`` is one it actually asked;
 #: ``decision`` is a choice only a person can make; ``action`` is something only a person
@@ -956,6 +959,26 @@ def _why(text: str) -> str:
 # The readers
 
 
+def from_assistant(row: Mapping, ledger: Mapping) -> Verdict | None:
+    """An embedded assistant's session (the roster row's ``assistant`` field) is in its own
+    group, whatever its status says: it waits on its application, not on the owner.
+
+    >>> from_assistant({'assistant': {'host': 'speakingtube', 'profile': 'desk'}}, {}).group
+    'assistant'
+    >>> from_assistant({'status': 'waiting'}, {}) is None
+    True
+    """
+    marker = row.get("assistant")
+    if not isinstance(marker, Mapping):
+        return None
+    who = " ".join(x for x in (marker.get("host"), marker.get("profile")) if x)
+    return Verdict(
+        "assistant",
+        reason=f"embedded assistant{': ' + who if who else ''}",
+        source="assistant",
+    )
+
+
 def from_registry(row: Mapping, ledger: Mapping) -> Verdict | None:
     """What the registry says *right now*, which outranks anything written earlier.
 
@@ -1222,7 +1245,8 @@ def dflt_verdicts(
 ) -> tuple[Callable[[Mapping, Mapping], Verdict | None], ...]:
     """The readers :func:`classify` uses when a caller names none, strongest first.
 
-    The registry is first because it is the only one that is true *now*:
+    An embedded assistant's marker comes first: it says what the session *is*, which no
+    status changes. Then the registry, because it is the only one that is true *now*:
     :func:`crowsnest.tools.brief`'s openloops digest is the reader this order leaves room
     for, and it belongs after both.
 
@@ -1231,8 +1255,8 @@ def dflt_verdicts(
     another parameter on the reader signature, so the seam stays ``(row, ledger)``.
     """
     if not owner:
-        return (from_registry, from_ledger)
-    return (from_registry, partial(from_ledger, owner=owner))
+        return (from_assistant, from_registry, from_ledger)
+    return (from_assistant, from_registry, partial(from_ledger, owner=owner))
 
 
 # --------------------------------------------------------------------------------------
