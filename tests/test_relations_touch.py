@@ -406,6 +406,49 @@ def test_a_link_to_the_docket_opens_the_inbox_and_no_questions_means_no_lane(
     context.close()
 
 
+def test_the_brief_leads_on_to_the_asks_it_left_out_and_to_the_unread_answers(
+    browser, tmp_path
+):
+    doc = R.relations(_rows(), as_of="2026-01-01T12:00:00+00:00")
+    target = tmp_path / "relations.html"
+    target.write_text(
+        render_relations_page(doc, entry="hybrid", answers=_answers()), encoding="utf-8"
+    )
+    context = browser.new_context(viewport=PHONE, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(target.as_uri())
+    page.wait_for_timeout(400)
+    assert page.get_attribute("body", "data-lens") == "map"
+    ways = page.locator("#brief .onward .all")
+    assert ways.all_inner_texts() == ["11 more asks", "7 unread answers"]
+    # both on one line, each a full touch target, and the map still starts on screen
+    tops = {round(ways.nth(i).bounding_box()["y"]) for i in range(2)}
+    assert len(tops) == 1
+    assert all(ways.nth(i).bounding_box()["height"] >= 44 for i in range(2))
+    assert page.locator("#cy").bounding_box()["y"] < PHONE["height"]
+    ways.nth(1).tap()
+    page.wait_for_timeout(250)
+    assert page.get_attribute("body", "data-lens") == "inbox"
+    assert (
+        page.locator("#boxes .pick[aria-pressed=true]").inner_text().startswith("Answers")
+    )
+    assert page.locator("#asks").count() == 0
+    page.go_back()  # going on from the brief is an entry: Back is the brief again
+    page.wait_for_timeout(250)
+    assert page.get_attribute("body", "data-lens") == "map"
+    assert not errors
+    context.close()
+
+
+def test_a_brief_with_nothing_more_to_lead_to_ends_at_its_asks(phone):
+    # no questions were given: the one way on is to the rest of the asks, by its old name
+    assert phone.locator("#brief .onward .all").all_inner_texts() == [
+        "11 more in the inbox"
+    ]
+
+
 @pytest.fixture
 def served(browser, tmp_path):
     """The page behind a real HTTP server (one that says when the file was written)."""
