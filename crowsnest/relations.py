@@ -847,6 +847,8 @@ _GROUP_INTEREST = {
     ("working", ""): 0.6,
     ("unclassified", ""): 0.25,
     ("safe_to_close", ""): 0.15,
+    # the model behind an application (triage's ``assistant`` group): never the owner's
+    ("assistant", ""): 0.1,
 }
 
 #: The least an old ask is worth, as a share of a fresh one: it still waits.
@@ -885,6 +887,13 @@ def dflt_interest(found: Mapping, *, as_of: datetime | None = None) -> float:
     0.6
     >>> dflt_interest({'type': 'repo', 'data': {}}, as_of=now)
     0.0
+
+    An embedded assistant at its prompt waits on its application, not on its person, so
+    its status never raises it:
+
+    >>> dflt_interest({'type': 'session', 'data': {'group': 'assistant',
+    ...                                            'status': 'waiting'}}, as_of=now)
+    0.1
     """
     if found.get("type") != "session":
         return 0.0
@@ -892,12 +901,14 @@ def dflt_interest(found: Mapping, *, as_of: datetime | None = None) -> float:
     group, why = str(data.get("group") or ""), str(data.get("why") or "")
     level = _GROUP_INTEREST.get((group, why), _GROUP_INTEREST.get((group, ""), 0.25))
     status = str(data.get("status") or "")
+    if status == "exited":
+        return 0.05
+    if group == "assistant":
+        return level
     if status in ("busy", "shell"):
         level = max(level, _GROUP_INTEREST[("working", "")])
     if status == "waiting":
         level = max(level, _GROUP_INTEREST[("needs_you", "question")])
-    if status == "exited":
-        return 0.05
     said = _when(str(data.get("said_at") or data.get("since") or ""))
     if said is None or as_of is None or level <= _GROUP_INTEREST[("working", "")]:
         return round(level, 3)

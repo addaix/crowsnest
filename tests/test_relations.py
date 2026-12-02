@@ -195,6 +195,38 @@ def test_interest_puts_the_owner_first_then_what_needs_them():
     assert score("issue:i2mint/mergeset#7") > score("doc:https://example.org/page")
 
 
+def test_an_embedded_assistant_never_waits_on_the_owner_and_is_the_least_interesting():
+    # triage's ``assistant`` group: the model behind an application, whatever its status
+    rows = [
+        {
+            "session_id": "bot",
+            "label": "desk-bot",
+            "status": "waiting",
+            "assistant": {"host": "speakingtube", "profile": "desk"},
+            "verdict": {
+                "group": "assistant",
+                "reason": "embedded assistant: speakingtube desk",
+                "source": "assistant",
+            },
+        },
+        {
+            "session_id": "idle",
+            "label": "idler",
+            "status": "idle",
+            "verdict": {"group": "safe_to_close", "reason": "done"},
+        },
+    ]
+    doc = R.relations(rows, as_of="2026-01-01T12:00:00+00:00")
+    by_id = {n["id"]: n["data"] for n in doc["nodes"]}
+    bot = by_id["session:bot"]
+    assert (bot["group"], bot["state"]) == (
+        "assistant",
+        "embedded assistant: speakingtube desk",
+    )
+    assert links_of(doc, "waits_on_owner") == []
+    assert bot["interest"] == 0.1 < by_id["session:idle"]["interest"]
+
+
 def test_interest_is_a_seam():
     doc = graph(interest=lambda node: 0.5)
     assert {n["data"]["interest"] for n in doc["nodes"] if n["type"] == "session"} == {
