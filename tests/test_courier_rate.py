@@ -1,0 +1,595 @@
+"""The hourly limit queues instead of refusing (#288), end to end through the
+courier's tick against a store in a directory.
+
+A connector's messages carry their sender's hourly limit (``rate``). The courier releases
+at most that many per source in any hour, oldest first, and the rest wait, ``queued``, with
+their place as their status line. A ``limit`` document changes a source's limit: lower (or
+0, pause) at once, higher only on the page's Approve.
+"""
+
+# ruff: noqa: F811  (the fixtures are imported by name, as pytest finds them)
+from __future__ import annotations
+
+import re
+from datetime import timedelta
+
+from test_courier import (  # noqa: F401  (the fixtures are used by name)
+    NOW,
+    _accepting_home,
+    _board,
+    _session,
+    fake_live,
+    fake_recap,
+    put,
+    read,
+    remote,
+)
+
+from crowsnest import courier, intents
+
+OWNER = {
+    "deliver_intents": True,
+    "deliver_sources": ("console", "claude-ai"),
+    "owner_sources": ("claude-ai",),
+}
+
+
+def _msg(remote, doc_id, at, *, per_hour=2, source="claude-ai", text=None):
+    put(
+        remote,
+        "intents",
+        doc_id,
+        {
+            "kind": "tell",
+            "session": "fixer",
+            "text": text or f"payload-{doc_id}",
+            "status": "queued",
+            "source": source,
+            "at": at,
+            "rate": {"per_hour": per_hour},
+        },
+    )
+
+
+def _tick(remote, tmp_path, at=NOW, **options):
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    pushes = []
+    moved = courier.tick(
+        str(remote),
+        mirror=tmp_path / "mirror",
+        copy=courier.dir_copy,
+        recap=fake_recap,
+        live=fake_live,
+        events_path=tmp_path / "events.jsonl",
+        now=at,
+        find=find,
+        deliver=deliver,
+        announce=lambda title, body, **_: pushes.append((title, body)) or True,
+        **{**OWNER, **options},
+    )
+    return moved, delivered, pushes
+
+
+def _texts(delivered):
+    return [m.group(1) for _, t in delivered if (m := re.search(r"payload-([\w-]+)", t))]
+
+
+def test_past_the_limit_messages_wait_oldest_first_and_go_when_there_is_room(
+    remote, tmp_path
+):
+    # ids out of time order: the queue goes by when they were sent, not by id
+    _msg(remote, "z-first", "2026-02-01T11:00:00Z")
+    _msg(remote, "a-second", "2026-02-01T11:00:01Z")
+    _msg(remote, "m-third", "2026-02-01T11:00:02Z")
+    _msg(remote, "b-fourth", "2026-02-01T11:00:03Z")
+    moved, delivered, _ = _tick(remote, tmp_path)
+    assert _texts(delivered) == ["z-first", "a-second"]
+    assert moved["waiting"] == 2
+    third, fourth = (
+        read(remote, "intents", "m-third"),
+        read(remote, "intents", "b-fourth"),
+    )
+    assert third["status"] == fourth["status"] == "queued"
+    assert intents.QUEUE_MARK in third["answer"] and "next in line" in third["answer"]
+    assert "1 ahead of it" in fourth["answer"]
+    status = intents.status("b-fourth", store=remote)
+    assert status["status"] == "queued" and intents.QUEUE_MARK in status["answer"]
+    # within the hour: nothing more
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(minutes=30))
+    assert delivered == []
+    # an hour after the first two: the next two, in order
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(hours=1, minutes=1))
+    assert _texts(delivered) == ["m-third", "b-fourth"]
+
+
+def test_a_new_message_never_overtakes_one_already_waiting(remote, tmp_path):
+    _msg(remote, "m1", "2026-02-01T11:00:00Z", per_hour=1)
+    _msg(remote, "m2", "2026-02-01T11:00:01Z", per_hour=1)
+    _tick(remote, tmp_path)
+    _msg(remote, "m3", "2026-02-01T12:59:00Z", per_hour=1)
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(hours=1, minutes=1))
+    assert _texts(delivered) == ["m2"]
+    assert "next in line" in read(remote, "intents", "m3")["answer"]
+
+
+def test_other_sources_and_unrated_messages_are_not_limited(remote, tmp_path):
+    for i in range(3):
+        _msg(remote, f"c{i}", f"2026-02-01T11:00:0{i}Z", per_hour=1)
+    put(
+        remote,
+        "intents",
+        "page",
+        {
+            "kind": "tell",
+            "session": "fixer",
+            "text": "payload-page",
+            "status": "queued",
+            "source": "console",
+            "at": "2026-02-01T11:00:00Z",
+        },
+    )
+    _, delivered, _ = _tick(remote, tmp_path)
+    assert sorted(_texts(delivered)) == ["c0", "page"]
+
+
+def test_lowering_applies_at_once_and_zero_pauses(remote, tmp_path):
+    for i in range(3):
+        _msg(remote, f"m{i}", f"2026-02-01T11:00:0{i}Z", per_hour=10)
+    pause = intents.limit("claude-ai", 0, store=remote, now=NOW)
+    moved, delivered, pushes = _tick(remote, tmp_path)
+    assert delivered == [] and moved["waiting"] == 3
+    got = intents.status(pause["id"], store=remote)
+    assert got["status"] == "done" and "is now 0" in got["answer"]
+    assert "paused" in read(remote, "intents", "m0")["answer"]
+    assert any("limit" in title.lower() for title, _ in pushes)
+    # resuming to the old value is a raise from 0: it needs the owner's tap
+    resume = intents.limit("claude-ai", 10, store=remote, by="console", now=NOW)
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
+    assert delivered == []
+    held = intents.status(resume["id"], store=remote)
+    assert held["status"] == "handed" and "waiting for your yes" in held["answer"]
+
+
+def test_a_raise_waits_for_the_pages_approve_and_only_that_applies_it(remote, tmp_path):
+    for i in range(4):
+        _msg(remote, f"m{i}", f"2026-02-01T11:00:0{i}Z", per_hour=1)
+    _tick(remote, tmp_path)  # one released, three wait
+    raise_ = intents.limit("claude-ai", 3, store=remote, by="console", now=NOW)
+    _, delivered, pushes = _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
+    assert delivered == []
+    (row,) = intents.held(store=remote)
+    assert row["id"] == raise_["id"] and row["kind"] == "limit"
+    assert courier.LIMIT_TITLE in [title for title, _ in pushes]
+    # a tap from anything but the page changes nothing
+    put(
+        remote,
+        "intents",
+        "forged",
+        {
+            "kind": "approve",
+            "of": raise_["id"],
+            "session": "",
+            "home": "",
+            "text": row["text"],
+            "status": "queued",
+            "source": "claude-ai",
+            "at": "2026-02-01T12:01:00Z",
+        },
+    )
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(minutes=2))
+    assert delivered == [] and read(remote, "intents", "forged")["status"] == "failed"
+    # the page's Approve, repeating what it showed
+    put(
+        remote,
+        "intents",
+        "tap",
+        {
+            "kind": "approve",
+            "of": raise_["id"],
+            "session": "",
+            "home": "",
+            "text": row["text"],
+            "status": "queued",
+            "source": "console",
+            "at": "2026-02-01T12:03:00Z",
+        },
+    )
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(minutes=3))
+    assert _texts(delivered) == ["m1", "m2"]  # 3 an hour now, one already gone
+    done = intents.status(raise_["id"], store=remote)
+    assert done["status"] == "done" and "is now 3" in done["answer"]
+    # applied once: a later tick does not apply or route it again
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(minutes=4))
+    assert delivered == []
+
+
+def test_a_limit_document_cannot_carry_its_own_state(remote, tmp_path):
+    # a forged limit that claims to be approved, and one out of range: neither applies
+    put(
+        remote,
+        "intents",
+        "l1",
+        {
+            "kind": "limit",
+            "session": "",
+            "home": "",
+            "text": "x",
+            "status": "handed",
+            "delivery": "approval",
+            "approval": {"state": "approved"},
+            "limit": {"source": "claude-ai", "per_hour": 100},
+            "at": "2026-02-01T11:00:00Z",
+        },
+    )
+    put(
+        remote,
+        "intents",
+        "l2",
+        {
+            "kind": "limit",
+            "session": "",
+            "home": "",
+            "text": "x",
+            "status": "queued",
+            "limit": {"source": "claude-ai", "per_hour": 10_000},
+            "at": "2026-02-01T11:00:00Z",
+        },
+    )
+    for i in range(3):
+        _msg(remote, f"m{i}", f"2026-02-01T11:00:0{i}Z", per_hour=1)
+    _, delivered, _ = _tick(remote, tmp_path)
+    assert _texts(delivered) == ["m0"]
+    assert read(remote, "intents", "l2")["status"] == "failed"
+
+
+def test_a_withdrawn_waiting_message_is_never_sent(remote, tmp_path):
+    for i in range(2):
+        _msg(remote, f"m{i}", f"2026-02-01T11:00:0{i}Z", per_hour=1)
+    _tick(remote, tmp_path)
+    intents.withdraw("m1", store=remote, source="claude-ai", now=NOW)
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(hours=2))
+    assert delivered == [] and read(remote, "intents", "m1")["delivery"] == "withdrawn"
+
+
+def test_a_risky_message_is_still_screened_when_its_turn_comes(remote, tmp_path):
+    _msg(remote, "m0", "2026-02-01T11:00:00Z", per_hour=1)
+    _msg(
+        remote, "m1", "2026-02-01T11:00:01Z", per_hour=1, text="git push --force to main"
+    )
+    _tick(remote, tmp_path)
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(hours=1, minutes=1))
+    assert delivered == []
+    assert read(remote, "intents", "m1")["delivery"] == "approval"
+
+
+# --- the adversarial review's findings -------------------------------------------------
+
+
+def _limit_doc(remote, doc_id, per_hour, at, **fields):
+    put(
+        remote,
+        "intents",
+        doc_id,
+        {
+            "kind": "limit",
+            "session": "",
+            "home": "",
+            "text": intents.limit_text("claude-ai", per_hour),
+            "limit": {"source": "claude-ai", "per_hour": per_hour},
+            "status": "queued",
+            "at": at,
+            **fields,
+        },
+    )
+
+
+def test_a_message_carrying_a_higher_rate_cannot_widen_the_cap(remote, tmp_path):
+    for i in range(5):
+        _msg(remote, f"m{i}", f"2026-02-01T11:00:0{i}Z", per_hour=2)
+    _msg(remote, "wide", "2026-02-01T11:00:09Z", per_hour=120)
+    _, delivered, _ = _tick(remote, tmp_path)
+    assert _texts(delivered) == ["m0", "m1"]  # the smallest rate decides
+
+
+def test_a_high_rate_in_the_store_cannot_turn_a_raise_into_a_lower(remote, tmp_path):
+    _msg(remote, "m0", "2026-02-01T11:00:00Z", per_hour=10)
+    _msg(remote, "wide", "2026-02-01T11:00:01Z", per_hour=120)
+    raise_ = intents.limit("claude-ai", 100, store=remote, by="claude-ai", now=NOW)
+    _tick(remote, tmp_path)
+    assert intents.status(raise_["id"], store=remote)["status"] == "handed"  # held
+
+
+def test_a_pause_holds_messages_that_carry_no_rate(remote, tmp_path):
+    intents.limit("claude-ai", 0, store=remote, now=NOW)
+    put(
+        remote,
+        "intents",
+        "bare",
+        {
+            "kind": "tell",
+            "session": "fixer",
+            "text": "payload-bare",
+            "status": "queued",
+            "source": "claude-ai",
+            "at": "2026-02-01T11:59:00Z",
+        },
+    )
+    _, delivered, _ = _tick(remote, tmp_path)
+    assert delivered == [] and "paused" in read(remote, "intents", "bare")["answer"]
+
+
+def test_a_limit_rewritten_after_its_card_is_not_applied(remote, tmp_path):
+    _msg(remote, "m0", "2026-02-01T11:00:00Z", per_hour=1)
+    raise_ = intents.limit("claude-ai", 15, store=remote, by="console", now=NOW)
+    _tick(remote, tmp_path)
+    path = remote / "intents" / f"{raise_['id']}.json"
+    held = read(remote, "intents", raise_["id"])
+    put(
+        remote,
+        "intents",
+        raise_["id"],
+        {**held, "limit": {"source": "claude-ai", "per_hour": 120}},
+    )
+    put(
+        remote,
+        "intents",
+        "tap",
+        {
+            "kind": "approve",
+            "of": raise_["id"],
+            "session": "",
+            "home": "",
+            "text": held["text"],
+            "status": "queued",
+            "source": "console",
+            "at": "2026-02-01T12:01:00Z",
+        },
+    )
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
+    assert "is now" not in str(read(remote, "intents", raise_["id"]).get("answer"))
+    assert path.exists()
+    # words that do not match the limit are never applied either
+    _limit_doc(
+        remote,
+        "lie",
+        0,
+        "2026-02-01T12:02:00Z",
+        text="set claude-ai's hourly message limit to 1",
+    )
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=2))
+    assert read(remote, "intents", "lie")["status"] == "failed"
+
+
+def test_an_applied_limit_is_never_applied_again(remote, tmp_path):
+    for i in range(3):
+        _msg(remote, f"m{i}", f"2026-02-01T11:00:0{i}Z", per_hour=1)
+    raise_ = intents.limit("claude-ai", 3, store=remote, by="console", now=NOW)
+    _tick(remote, tmp_path)
+    held = read(remote, "intents", raise_["id"])
+    put(
+        remote,
+        "intents",
+        "tap",
+        {
+            "kind": "approve",
+            "of": raise_["id"],
+            "session": "",
+            "home": "",
+            "text": held["text"],
+            "status": "queued",
+            "source": "console",
+            "at": "2026-02-01T12:01:00Z",
+        },
+    )
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
+    intents.limit("claude-ai", 1, store=remote, now=NOW + timedelta(minutes=2))
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=2))
+    # replay: the applied raise rewritten to look approved and handed again
+    put(
+        remote,
+        "intents",
+        raise_["id"],
+        {
+            **read(remote, "intents", raise_["id"]),
+            "status": "handed",
+            "delivery": "approval",
+        },
+    )
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=3))
+    _msg(remote, "late", "2026-02-01T12:03:30Z", per_hour=1)
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(minutes=4))
+    assert delivered == []  # still 1 an hour, not 3
+
+
+def test_one_raise_waits_at_a_time_and_a_later_change_supersedes_it(remote, tmp_path):
+    _msg(remote, "m0", "2026-02-01T11:00:00Z", per_hour=1)
+    first = intents.limit("claude-ai", 50, store=remote, by="claude-ai", now=NOW)
+    second = intents.limit(
+        "claude-ai", 60, store=remote, by="claude-ai", now=NOW + timedelta(seconds=1)
+    )
+    _, _, pushes = _tick(remote, tmp_path)
+    assert intents.status(first["id"], store=remote)["status"] == "handed"
+    assert intents.status(second["id"], store=remote)["status"] == "failed"
+    assert [t for t, _ in pushes].count(courier.LIMIT_TITLE) == 1
+    intents.limit("claude-ai", 0, store=remote, now=NOW + timedelta(minutes=1))
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
+    got = intents.status(first["id"], store=remote)
+    assert got["status"] == "failed" and "superseded" in got["answer"]
+
+
+def test_a_pending_raise_can_be_withdrawn_by_who_asked(remote, tmp_path):
+    _msg(remote, "m0", "2026-02-01T11:00:00Z", per_hour=1)
+    raise_ = intents.limit("claude-ai", 50, store=remote, by="claude-ai", now=NOW)
+    _tick(remote, tmp_path)
+    intents.withdraw(raise_["id"], store=remote, source="claude-ai", now=NOW)
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
+    assert read(remote, "intents", raise_["id"])["delivery"] == "withdrawn"
+    assert intents.held(store=remote) == []
+
+
+def test_put_also_bounds_an_hour_for_a_courier_that_predates_the_limit(
+    remote, monkeypatch
+):
+    import pytest
+
+    monkeypatch.setattr(intents, "MAX_LIMIT", 6)  # the hourly bound, whatever the limit
+    for i in range(6):
+        intents.put(
+            "tell",
+            "fixer",
+            f"t{i}",
+            store=remote,
+            source="claude-ai",
+            max_per_hour=2,
+            now=NOW,
+        )
+        # an old courier released it at once: it is no longer queued
+        for q in (remote / "intents").glob("*.json"):
+            q.write_text(q.read_text().replace('"queued"', '"handed"'))
+    with pytest.raises(ValueError, match=intents.QUEUE_MARK):
+        intents.put(
+            "tell",
+            "fixer",
+            "t6",
+            store=remote,
+            source="claude-ai",
+            max_per_hour=2,
+            now=NOW,
+        )
+    with pytest.raises(ValueError):
+        intents.put(
+            "tell",
+            "fixer",
+            "x",
+            store=remote,
+            source="claude-ai",
+            max_per_hour=7,
+            now=NOW,
+        )
+
+
+def test_an_unrated_message_from_a_limited_source_waits_its_turn(remote, tmp_path):
+    for i in range(3):
+        _msg(remote, f"m{i}", f"2026-02-01T11:00:0{i}Z", per_hour=1)
+    put(
+        remote,
+        "intents",
+        "bare",
+        {
+            "kind": "tell",
+            "session": "fixer",
+            "text": "payload-bare",
+            "status": "queued",
+            "source": "claude-ai",
+            "at": "2026-02-01T11:00:09Z",
+        },
+    )
+    _, delivered, _ = _tick(remote, tmp_path)
+    assert _texts(delivered) == ["m0"]
+
+
+def test_the_pages_own_messages_are_never_limited(remote, tmp_path):
+    import pytest
+
+    with pytest.raises(ValueError, match="never limited"):
+        intents.limit("console", 0, store=remote, now=NOW)
+    put(
+        remote,
+        "intents",
+        "forged",
+        {
+            "kind": "limit",
+            "session": "",
+            "home": "",
+            "status": "queued",
+            "text": intents.limit_text("console", 0),
+            "limit": {"source": "console", "per_hour": 0},
+            "at": "2026-02-01T11:00:00Z",
+        },
+    )
+    put(
+        remote,
+        "intents",
+        "page",
+        {
+            "kind": "tell",
+            "session": "fixer",
+            "text": "payload-page",
+            "status": "queued",
+            "source": "console",
+            "at": "2026-02-01T11:00:01Z",
+        },
+    )
+    _, delivered, _ = _tick(remote, tmp_path)
+    assert _texts(delivered) == ["page"]
+    assert read(remote, "intents", "forged")["status"] == "failed"
+
+
+def test_no_message_can_raise_the_floor_above_the_default(remote, tmp_path):
+    # only a high-rate message in the store: the default still decides, and 120 is a raise
+    _msg(remote, "wide", "2026-02-01T11:00:00Z", per_hour=100)
+    raise_ = intents.limit("claude-ai", 120, store=remote, by="claude-ai", now=NOW)
+    _tick(remote, tmp_path)
+    assert intents.status(raise_["id"], store=remote)["status"] == "handed"
+    # an old delivered message at rate 1 does not hold the source at 1
+    put(
+        remote,
+        "intents",
+        "old",
+        {
+            "kind": "tell",
+            "session": "fixer",
+            "text": "payload-old",
+            "status": "done",
+            "source": "claude-ai",
+            "at": "2026-02-01T09:00:00Z",
+            "rate": {"per_hour": 1},
+        },
+    )
+    for i in range(3):
+        _msg(remote, f"n{i}", f"2026-02-01T11:30:0{i}Z", per_hour=10)
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
+    assert len(_texts(delivered)) == 3
+
+
+def test_the_owners_request_replaces_a_waiting_card_and_a_failed_apply_says_so(
+    remote, tmp_path
+):
+    _msg(remote, "m0", "2026-02-01T11:00:00Z", per_hour=1)
+    theirs = intents.limit("claude-ai", 50, store=remote, by="claude-ai", now=NOW)
+    _tick(remote, tmp_path)
+    mine = intents.limit("claude-ai", 30, store=remote, now=NOW + timedelta(minutes=1))
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
+    assert "superseded" in intents.status(theirs["id"], store=remote)["answer"]
+    assert intents.status(mine["id"], store=remote)["status"] == "handed"
+    # the connector lowering does not supersede the owner's waiting raise
+    intents.limit(
+        "claude-ai", 1, store=remote, by="claude-ai", now=NOW + timedelta(minutes=2)
+    )
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=2))
+    assert intents.status(mine["id"], store=remote)["status"] == "handed"
+    # a tap on a card whose words no longer match: the tap itself says it failed
+    held = read(remote, "intents", mine["id"])
+    put(
+        remote,
+        "intents",
+        mine["id"],
+        {**held, "text": "set claude-ai's hourly message limit to 31"},
+    )
+    put(
+        remote,
+        "intents",
+        "tap",
+        {
+            "kind": "approve",
+            "of": mine["id"],
+            "session": "",
+            "home": "",
+            "text": "set claude-ai's hourly message limit to 31",
+            "status": "queued",
+            "source": "console",
+            "at": "2026-02-01T12:03:00Z",
+        },
+    )
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=3))
+    assert read(remote, "intents", "tap")["status"] == "failed"
