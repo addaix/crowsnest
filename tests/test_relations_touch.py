@@ -449,6 +449,41 @@ def test_a_brief_with_nothing_more_to_lead_to_ends_at_its_asks(phone):
     ]
 
 
+def test_an_embedded_assistant_at_its_prompt_is_not_an_ask(browser, tmp_path):
+    bot = {
+        "session_id": "bot",
+        "label": "desk-bot",
+        "status": "waiting",  # at its prompt: it waits on its application
+        "cwd": "/w/place0",
+        "project": "place0",
+        "verdict": {
+            "group": "assistant",
+            "reason": "embedded assistant: speakingtube desk",
+            "source": "assistant",
+        },
+    }
+    doc = R.relations([*_rows(), bot], as_of="2026-01-01T12:00:00+00:00")
+    target = tmp_path / "relations.html"
+    target.write_text(render_relations_page(doc, entry="inbox"), encoding="utf-8")
+    context = browser.new_context(viewport=PHONE, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(target.as_uri() + "#sel=session:bot")
+    page.wait_for_timeout(500)
+    assert page.locator("#asks h2 .count").inner_text() == "14"  # the 14 asks, no more
+    assert page.locator("#asks .row", has_text="desk-bot").count() == 0
+    quiet = page.locator("#not-waiting .row", has_text="desk-bot")
+    assert quiet.count() == 1
+    # (in a folded list, so read what it holds, not what is drawn)
+    assert "embedded assistant: speakingtube desk" in quiet.text_content()
+    # its details name it for what it is, and draw no link to the owner
+    assert page.locator("#sheet .sheet-head .chip").inner_text() == "assistant"
+    assert "waits on you" not in page.locator("#sheet").inner_text().lower()
+    assert not errors
+    context.close()
+
+
 @pytest.fixture
 def served(browser, tmp_path):
     """The page behind a real HTTP server (one that says when the file was written)."""

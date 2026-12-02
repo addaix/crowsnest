@@ -38,6 +38,7 @@
   function cls(n) {
     var d = n.data;
     if (d.status === 'exited') return 'gone';
+    if (d.group === 'assistant') return 'quiet'; /* the model behind an application: at its prompt it waits on that application, never on its person */
     if (d.group === 'needs_you' || d.status === 'waiting') return 'needs';
     if (d.group === 'working' || d.status === 'busy' || d.status === 'shell') return 'working';
     if (d.group === 'safe_to_close') return 'closable';
@@ -171,6 +172,7 @@
     out.appendChild(document.createTextNode(text.slice(last)));
     return out;
   }
+  function says(n) { return n.data.group === 'assistant' ? 'assistant' : CLASS_WORDS[cls(n)]; } /* the word for one session */
   function plainAsk(n) { return String(n.data.ask || n.data.state || n.data.waiting_for || '').replace(/^[\s\-–•*]+/, '').replace(/^owner( items?)?:\s*/i, ''); }
 
   /* ---------- the details sheet: one node, what it says, what it is linked to ---------- */
@@ -203,7 +205,7 @@
     if (!n) return closeSheet();
     var d = n.data, kind = n.type === 'session' ? cls(n) : n.type;
     body.appendChild(el('div', { class: 'sheet-head' }, [el('span', { class: 'dot big ' + kind }), el('h3', { text: d.label || id }),
-      chip(n.type === 'session' ? CLASS_WORDS[kind] : n.type, kind)]));
+      chip(n.type === 'session' ? says(n) : n.type, kind)]));
     var said = d.ask || d.state || d.waiting_for;
     if (said) {
       body.appendChild(el('p', { class: 'said' }, [d.said_at ? el('time', { text: clock(d.said_at) + ' · ' + age(d.said_at) + ' ' }) : null, linked(plainAsk(n))]));
@@ -233,7 +235,7 @@
     } else {
       var here = uniq(t('works_on', 'in').concat(t('works_in', 'in')).concat(t('mentions', 'in')).concat(t('runs_on', 'in')));
       here.sort(function (a, b) { return byInterest(N.get(a), N.get(b)); });
-      [section(n.type === 'repo' || n.type === 'folder' || n.type === 'machine' ? 'Sessions here' : 'Referred to by', here, function (s) { return CLASS_WORDS[cls(N.get(s))]; }, 8),
+      [section(n.type === 'repo' || n.type === 'folder' || n.type === 'machine' ? 'Sessions here' : 'Referred to by', here, function (s) { return says(N.get(s)); }, 8),
         section('Folders', t('in_repo', 'in')), section('Repository', t('in_repo'))].forEach(function (s) { if (s) body.appendChild(s); });
     }
     openSheet();
@@ -243,7 +245,7 @@
     if (!b) return closeSheet();
     body.appendChild(el('div', { class: 'sheet-head' }, [el('h3', { text: b.title })]));
     body.appendChild(el('div', { class: 'acts' }, [el('button', { class: 'btn', type: 'button', text: 'Show these on the map', on: { click: function () { press(this); b.members.forEach(function (m) { expanded.add(m); }); closeSheet(); render(); } } })]));
-    body.appendChild(section('Sessions', b.members, function (s) { return CLASS_WORDS[cls(N.get(s))]; }, 12));
+    body.appendChild(section('Sessions', b.members, function (s) { return says(N.get(s)); }, 12));
     openSheet();
   }
   var sheetPushed = false, focusPushed = false;
@@ -704,7 +706,7 @@
   function docketRow(n) {
     var d = n.data, c = cls(n), where = placeOf(n.id);
     return el('button', { class: 'row ' + c, type: 'button', on: { click: function () { select(n.id); } } }, [
-      el('span', { class: 'row-say', text: plainAsk(n) || CLASS_WORDS[c] }),
+      el('span', { class: 'row-say', text: plainAsk(n) || says(n) }),
       el('span', { class: 'row-meta' }, [el('time', { text: clock(d.said_at || d.since) }), el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null])]);
   }
   function listOf(title, nodes, open, cap) {
