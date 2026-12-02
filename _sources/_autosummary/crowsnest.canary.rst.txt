@@ -1,0 +1,20 @@
+crowsnest.canary
+================
+
+.. automodule:: crowsnest.canary
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      STAGES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      canary_text
+      gate_runner
+      run_canary
+   

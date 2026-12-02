@@ -460,6 +460,19 @@ With `deliver_intents`, an intent reaches its session without a watching session
 
 **Name the watching session, or nothing reaches it unless a watch is armed.** What goes to the watching session is always one `intent` line in the event log, which only a `crowsnest watch` under that session’s Monitor reads: when no watch runs, the intent says “handed” and nobody has read it. `watcher` names the lookout (exact session names, first live one wins), and the courier then also posts each such intent to it through the switchboard, between its tool calls if it is busy, as a message saying whom it was for and why it came to the lookout, under the same sender and note as a direct delivery. While no named watcher can take it (gone, waiting on its person, a home that would hold it for approval) it is held, for at most `hold_minutes`, and then its status says it is only in the event log. Rename the lookout, and update `watcher` with it.
 
+### A connector that speaks for you: one yes, and a canary
+
+A connector whose client asks the person before each call (claude.ai’s approval card for an MCP tool) can be listed in `[courier] owner_sources`. Its messages then go straight to the session they name, signed as the person’s own words under a note that they authorise nothing the session’s own rules would not. The path, end to end:
+
+1. The client calls the connector’s message tool. The connector marks that tool `destructiveHint: true`, so a client that honours it can ask first; **whether it asks is the client’s per-tool setting, which the server cannot see.** Set to always allow, no card appears and the call goes through.
+2. The connector’s confined gate (hatchway) runs `crowsnest intent put tell SESSION --source <connector> --max-per-hour N`: the source is pinned, and the per-hour limit refuses the call past N.
+3. The courier, once a minute on the machine that runs the session, copies the store, delivers through the switchboard, and copies the session’s answer back. With `owner_screen = true` (the default) a message whose text matches the screen (destructive commands, secrets, encoded payloads, look-alike letters, an instruction to ignore instructions) is held for a tap on the console page instead; length alone never holds. `owner_screen = false` makes the client’s card the only yes.
+4. The session answers with `crowsnest intent answer ID "…"`, and the connector’s status tool reads it.
+
+**What can break, and what says so.** The client’s card is off (nothing breaks, but nobody asked); the gate refuses (the limit, or a rule); the courier is not running (the message stays `queued`); a screen or an `approve_sources` entry holds it (`waiting for your yes`); the session is gone, busy, or never answers. `crowsnest canary SESSION PROFILE --host HOST` sends one message carrying a fresh word through the same gate rule the connector uses, follows it, and prints `ok`, or `FAILED at STAGE` (send, held, failed, delivery, answer) after a push to the courier’s `approve_notify` (or `[guard] notify`). Run it daily against a session kept for the purpose. A used-up per-hour limit is `skipped` (exit 75), never an alarm: the canary shares the connector’s source, so it checks the real path and also counts against its limit. The client’s own front door (its sign-in and its card) is outside the check, since a scheduled job cannot be a person in a chat.
+
+**The trade.** With the card off and `owner_screen = false`, anything that can make the client call the tool (a page or document the model read, telling it to) can message a live session, up to the per-hour limit. What still bounds it: the limit, the note under every message, and each session’s own permission rules and checks, which the message cannot raise. Keep the tool on “ask” unless that trade is the one you want.
+
 ## One walk, end to end
 
 A morning with a fleet, from the lookout session. Everything in italics is something you say; everything else it does.

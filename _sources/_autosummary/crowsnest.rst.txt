@@ -42,6 +42,7 @@
    activity
    attention
    blocked
+   canary
    config
    courier
    egress

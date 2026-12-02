@@ -1,4 +1,4 @@
-> built 2026-12-01 21:06 UTC from 81ceb81 (main) · crowsnest 0.0.152. Details: build_info.json
+> built 2026-12-02 17:57 UTC from 0718b6e (main) · crowsnest 0.0.153. Details: build_info.json
 
 # index.html.md
 
@@ -463,6 +463,19 @@ With `deliver_intents`, an intent reaches its session without a watching session
 **Who wrote it decides whether it skips the watcher.** Every intent says its `source`: the page stamps `console`, and a confined surface pins its own (`crowsnest intent put --source claude-ai`, which hatchway’s claude.ai connector passes, its caller unable to change it). Only the sources in `deliver_sources` (default: `console` alone) are delivered directly; any other, and an intent that names no source, goes to the watching session first, marked `(from <source>)`. A listed connector’s intent arrives signed by that connector, under a note saying its words may carry text other people wrote. `--max-per-hour N` caps one source’s intents. So with `deliver_intents` on, `crowsnest intent put` from a shell reaches its session directly only with `--source console`, and an intent queued before sources existed (or from a page tab opened before) goes to the watching session, tagged `(source unknown)`: nothing is lost while a watcher runs.
 
 **Name the watching session, or nothing reaches it unless a watch is armed.** What goes to the watching session is always one `intent` line in the event log, which only a `crowsnest watch` under that session’s Monitor reads: when no watch runs, the intent says “handed” and nobody has read it. `watcher` names the lookout (exact session names, first live one wins), and the courier then also posts each such intent to it through the switchboard, between its tool calls if it is busy, as a message saying whom it was for and why it came to the lookout, under the same sender and note as a direct delivery. While no named watcher can take it (gone, waiting on its person, a home that would hold it for approval) it is held, for at most `hold_minutes`, and then its status says it is only in the event log. Rename the lookout, and update `watcher` with it.
+
+### A connector that speaks for you: one yes, and a canary
+
+A connector whose client asks the person before each call (claude.ai’s approval card for an MCP tool) can be listed in `[courier] owner_sources`. Its messages then go straight to the session they name, signed as the person’s own words under a note that they authorise nothing the session’s own rules would not. The path, end to end:
+
+1. The client calls the connector’s message tool. The connector marks that tool `destructiveHint: true`, so a client that honours it can ask first; **whether it asks is the client’s per-tool setting, which the server cannot see.** Set to always allow, no card appears and the call goes through.
+2. The connector’s confined gate (hatchway) runs `crowsnest intent put tell SESSION --source <connector> --max-per-hour N`: the source is pinned, and the per-hour limit refuses the call past N.
+3. The courier, once a minute on the machine that runs the session, copies the store, delivers through the switchboard, and copies the session’s answer back. With `owner_screen = true` (the default) a message whose text matches the screen (destructive commands, secrets, encoded payloads, look-alike letters, an instruction to ignore instructions) is held for a tap on the console page instead; length alone never holds. `owner_screen = false` makes the client’s card the only yes.
+4. The session answers with `crowsnest intent answer ID "…"`, and the connector’s status tool reads it.
+
+**What can break, and what says so.** The client’s card is off (nothing breaks, but nobody asked); the gate refuses (the limit, or a rule); the courier is not running (the message stays `queued`); a screen or an `approve_sources` entry holds it (`waiting for your yes`); the session is gone, busy, or never answers. `crowsnest canary SESSION PROFILE --host HOST` sends one message carrying a fresh word through the same gate rule the connector uses, follows it, and prints `ok`, or `FAILED at STAGE` (send, held, failed, delivery, answer) after a push to the courier’s `approve_notify` (or `[guard] notify`). Run it daily against a session kept for the purpose. A used-up per-hour limit is `skipped` (exit 75), never an alarm: the canary shares the connector’s source, so it checks the real path and also counts against its limit. The client’s own front door (its sign-in and its card) is outside the check, since a scheduled job cannot be a person in a chat.
+
+**The trade.** With the card off and `owner_screen = false`, anything that can make the client call the tool (a page or document the model read, telling it to) can message a live session, up to the per-hour limit. What still bounds it: the limit, the note under every message, and each session’s own permission rules and checks, which the message cannot raise. Keep the tool on “ask” unless that trade is the one you want.
 
 ## One walk, end to end
 
@@ -1713,6 +1726,107 @@ envelope the page will read.
 `resolve=True` (without it every row reads `unknown`). A lister that raises – or
 an openloops that cannot be imported – leaves the cache as it was, flagged
 `refresh_error`, or is an unlisted envelope saying why when there is no cache.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
+# _autosummary/crowsnest.canary.html.md
+
+# crowsnest.canary
+
+The canary: one synthetic message, end to end, through the gate a connector uses.
+
+A connector (claude.ai’s, through hatchway) queues a message for a session with
+`crowsnest intent put` behind a confined gate, a courier delivers it, the session answers
+with `crowsnest intent answer`, and the connector reads `crowsnest intent status`. Each
+link has broken on its own at some point, and nothing said so until someone sent a real
+message and waited. [`run_canary()`](_autosummary/crowsnest.canary.html.md#crowsnest.canary.run_canary) sends a message carrying a fresh word to a canary
+session, through the same gate rule, and reads its status through that gate until the
+session answers with the word, or a stage fails:
+
+- `busy`: the sender’s per-hour limit is used up (the owner’s own messages): nothing
+  was checked, and that is not a failure of the path;
+- `send`: the gate refused the message, or could not be reached;
+- `held`: the courier held it for a tap (a second gate the sender did not expect);
+- `failed`: the courier refused it, or found no such session;
+- `delivery`: still queued at the deadline (the courier is not running);
+- `answer`: delivered, but no answer, or not the word, by the deadline (the session is
+  busy, gone, or not reading).
+
+The connector’s own front door (its OAuth and the client’s card) is outside the check: a
+scheduled job cannot be a person in a chat. Everything from the gate inward is the
+connector’s path.
+
+```pycon
+>>> got = run_canary('sink', send=lambda s, t: 'i1', status=lambda i: 'done: ' + WORD,
+...                  word=WORD, sleep=lambda s: None)
+>>> got['ok'], got['stage']
+(True, 'done')
+```
+
+### Module Attributes
+
+| [`STAGES`](_autosummary/crowsnest.canary.html.md#crowsnest.canary.STAGES)   | The stages a canary can stop at, in the order a message passes them.   |
+|-----------------------------------------------------------|------------------------------------------------------------------------|
+
+### Functions
+
+| [`canary_text`](_autosummary/crowsnest.canary.html.md#crowsnest.canary.canary_text)(word)                                  | The message a canary sends: a plain request for one word, no work.                                                                                                                                                                                                     |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`gate_runner`](_autosummary/crowsnest.canary.html.md#crowsnest.canary.gate_runner)(\*[, host, agent, timeout, run])       | `(send, status)` for [`run_canary()`](_autosummary/crowsnest.canary.html.md#crowsnest.canary.run_canary) through `hatchway gate`: the rule a connector's `message_session` and `intent_status` use, on `host` over ssh (empty: here), as `agent` so the gate's log tells canary calls apart. |
+| [`run_canary`](_autosummary/crowsnest.canary.html.md#crowsnest.canary.run_canary)(session, \*, send, status[, word, ...]) | Send one canary message to `session` and follow it to its answer.                                                                                                                                                                                                      |
+
+### crowsnest.canary.STAGES *= ('busy', 'send', 'held', 'failed', 'delivery', 'answer', 'done')*
+
+The stages a canary can stop at, in the order a message passes them.
+
+### crowsnest.canary.canary_text(word)
+
+The message a canary sends: a plain request for one word, no work.
+
+```pycon
+>>> canary_text('canary-1')
+'Canary check of the message path: reply with the single word canary-1 and nothing else; no other work.'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.canary.gate_runner(\*, host='', profile, agent='canary', timeout=60.0, run=<function run>)
+
+`(send, status)` for [`run_canary()`](_autosummary/crowsnest.canary.html.md#crowsnest.canary.run_canary) through `hatchway gate`: the rule a
+connector’s `message_session` and `intent_status` use, on `host` over ssh (empty:
+here), as `agent` so the gate’s log tells canary calls apart.
+
+```pycon
+>>> calls = []
+>>> fake = lambda argv, **kw: calls.append(argv) or subprocess.CompletedProcess(argv, 0, 'i1\n', '')
+>>> send, status = gate_runner(host='box', profile='p', run=fake)
+>>> send('sink', 'say ok')
+'i1'
+>>> calls[0][0], calls[0][-2], calls[0][-1].startswith('hatchway gate --agent canary')
+('ssh', 'box', True)
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### crowsnest.canary.run_canary(session, \*, send, status, word=None, wait=300.0, every=15.0, sleep=<built-in function sleep>, clock=<built-in function monotonic>)
+
+Send one canary message to `session` and follow it to its answer.
+
+`send(session, text)` queues the message and returns the intent id;
+`status(intent)` returns `intent status`’s line, `STATUS: ANSWER`. Returns
+`{ok, stage, intent, word, detail}`: `stage` is `"done"` when the session
+answered with the word, else the first stage in [`STAGES`](_autosummary/crowsnest.canary.html.md#crowsnest.canary.STAGES) that failed.
+
+```pycon
+>>> lines = iter(['queued: queued', 'handed: waiting for your yes: open the page'])
+>>> run_canary('s', send=lambda s, t: 'i', status=lambda i: next(lines),
+...            word='w', sleep=lambda s: None)['stage']
+'held'
+```
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3955,6 +4069,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`activity`](_autosummary/crowsnest.activity.html.md#module-crowsnest.activity)             | What a session is doing right now, read from the tail of its transcript.                                                             |
 | [`attention`](_autosummary/crowsnest.attention.html.md#module-crowsnest.attention)           | What the person did about each item the report shows: seen, put off, done, a note.                                                   |
 | [`blocked`](_autosummary/crowsnest.blocked.html.md#module-crowsnest.blocked)               | What is free to proceed (crowsnest#85): openloops' `blocked_by` edges, cached.                                                       |
+| [`canary`](_autosummary/crowsnest.canary.html.md#module-crowsnest.canary)                 | The canary: one synthetic message, end to end, through the gate a connector uses.                                                    |
 | [`config`](_autosummary/crowsnest.config.html.md#module-crowsnest.config)                 | The homes a roster covers, and the `claude` a spawn starts -- what a config file says.                                               |
 | [`courier`](_autosummary/crowsnest.courier.html.md#module-crowsnest.courier)               | The console's courier with no LLM: carry an owner-served console store both ways.                                                    |
 | [`egress`](_autosummary/crowsnest.egress.html.md#module-crowsnest.egress)                 | The page's sanitiser, made safe against text that an earlier clip has already cut (#83).                                             |
@@ -10032,18 +10147,18 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-01 21:06 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/81ceb81a905319e0166f623b530a932e0d1b9418"><code>81ceb81</code></a> on branch <code>main</code>, for **crowsnest 0.0.152** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 17:57 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/0718b6eb6ea7896a64890a27f44c406a69ccd1a0"><code>0718b6e</code></a> on branch <code>main</code>, for **crowsnest 0.0.153** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.152) is behind the latest release on PyPI (0.0.153): `pip install crowsnest` gives newer code than these docs describe.
+- The documented version (0.0.153) is behind the latest release on PyPI (0.0.154): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/81ceb81a905319e0166f623b530a932e0d1b9418"><code>81ceb81a905319e0166f623b530a932e0d1b9418</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/0718b6eb6ea7896a64890a27f44c406a69ccd1a0"><code>0718b6eb6ea7896a64890a27f44c406a69ccd1a0</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -10054,9 +10169,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46744724631">46744724631</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46935048990">46935048990</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>81ceb81a905319e0166f623b530a932e0d1b9418</code> (in the history of the built commit) |
+| Event commit | <code>0718b6eb6ea7896a64890a27f44c406a69ccd1a0</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10081,13 +10196,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.153/">0.0.153</a>, newer than the documented version (0.0.152).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.154/">0.0.154</a>, newer than the documented version (0.0.153).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 81ceb81a905319e0166f623b530a932e0d1b9418
+git checkout 0718b6eb6ea7896a64890a27f44c406a69ccd1a0
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
