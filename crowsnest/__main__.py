@@ -2157,6 +2157,42 @@ spawn._cw = {"params": {"prompt": {"flags": ["-p", "--prompt"]}}}
 questions._cw = {"params": {"unanswered": {"flags": ["-u", "--unanswered"]}}}
 
 
+def canary(
+    session: str,
+    *,
+    profile: str,
+    host: str = "",
+    wait: float = 300.0,
+    notify: str = "",
+    json: bool = False,
+):
+    """Send one canary message to SESSION through `hatchway gate --profile PROFILE` (on
+    HOST over ssh) and wait for it to answer with the word it was given.
+
+    One line: `ok: answered in the path's own words` or `FAILED at STAGE: DETAIL`, where
+    STAGE is send, held, failed, delivery or answer; exits 1 on a failure, after a push
+    to `--notify` (default the courier's approve_notify, else [guard] notify). Meant for
+    a daily schedule, so a broken message path is found before a real message is lost.
+    When the sender's per-hour limit is used up it prints `skipped: ...` and exits 75.
+    """
+    got = tools.canary(
+        session, profile=profile, host=host, wait=float(wait), notify=notify or None
+    )
+    if json:
+        line = _json.dumps(got, ensure_ascii=False)
+    elif got["ok"]:
+        line = f"ok: {session} answered {got['word']} (intent {got['intent']})"
+    else:
+        line = f"FAILED at {got['stage']}: {got['detail']} (intent {got['intent'] or 'none'})"
+    if got["stage"] == "busy":  # nothing was checked: try later, not an alarm
+        print(f"skipped: {got['detail']}")
+        raise SystemExit(EX_TEMPFAIL)
+    if not got["ok"]:
+        print(line)
+        raise SystemExit(1)
+    return line
+
+
 _commands = [
     roster,
     show,
@@ -2176,6 +2212,7 @@ _commands = [
     report,
     publish,
     courier,
+    canary,
     seen,
     unseen,
     later,
