@@ -23,6 +23,7 @@ from pathlib import Path
 from openloops.tools import show as _openloops_digest
 
 from crowsnest.activity import RECENT_TOOLS, read_activity, read_turns
+from crowsnest.assistant import assistant_marker
 from crowsnest.config import (
     attention_settings,
     configured_homes,
@@ -379,6 +380,9 @@ def _roster_row(
     row = s.as_dict()
     row["open_command"] = _open_command(row, home_dir=home_dir)
     row["repo_url"] = repo_url(s.cwd)
+    marker = assistant_marker(s.cwd)
+    if marker is not None:
+        row["assistant"] = marker  # an embedded assistant (crowsnest.assistant)
     if activity:
         act = read_activity(s.transcript, session_id=s.session_id, recent=3)
         row["activity"] = {
@@ -2953,6 +2957,7 @@ def killed_sessions(
     for root, s in sorted(records, key=lambda r: -r[1].status_since):
         if (
             s.status not in statuses
+            or assistant_marker(s.cwd) is not None  # its host opens its own
             or s.session_id in running_ids
             or s.session_id in out
             or (s.name and s.name in running_names)
