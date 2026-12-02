@@ -108,7 +108,12 @@ def run_canary(
         state, _, answer = line.partition(": ")
         if state == "done":
             ok = word in answer
-            return {**out, "ok": ok, "stage": "done" if ok else "answer", "detail": answer}
+            return {
+                **out,
+                "ok": ok,
+                "stage": "done" if ok else "answer",
+                "detail": answer,
+            }
         if state == "failed":
             return {**out, "stage": "failed", "detail": answer}
         if _HELD in answer:

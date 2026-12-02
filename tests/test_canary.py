@@ -67,7 +67,9 @@ def test_the_gate_gets_one_quoted_line_over_ssh():
     assert send("sink", "it's one line; $HOME stays text") == "i9"
     remote = calls[0][0][-1]
     assert calls[0][0][:2] == ["ssh", "-o"] and calls[0][0][-2] == "box"
-    assert remote.startswith("hatchway gate --agent canary --profile claude-ai-x --request ")
+    assert remote.startswith(
+        "hatchway gate --agent canary --profile claude-ai-x --request "
+    )
     assert "'\"'\"'" in remote  # the text's quote survives two shells
     status("i9")
     assert calls[1][0][-1].endswith("'crowsnest intent status i9'")
@@ -81,7 +83,11 @@ def test_a_failure_is_pushed_and_a_pass_is_not(monkeypatch):
     monkeypatch.setattr(canary, "DFLT_WAIT", 0.0)
     fail = (lambda s, t: "i1", lambda i: "queued: queued")
     got = tools.canary("sink", profile="p", notify="https://ntfy.example/t", runner=fail)
-    assert got["stage"] == "delivery" and got["pushed"] and pushed == ["Canary failed: delivery"]
+    assert (
+        got["stage"] == "delivery"
+        and got["pushed"]
+        and pushed == ["Canary failed: delivery"]
+    )
 
     def ok_status(intent):
         return "done: " + ok_status.word
@@ -90,7 +96,9 @@ def test_a_failure_is_pushed_and_a_pass_is_not(monkeypatch):
         ok_status.word = text.split("single word ")[1].split()[0]
         return "i2"
 
-    got = tools.canary("sink", profile="p", notify="https://ntfy.example/t", runner=(ok_send, ok_status))
+    got = tools.canary(
+        "sink", profile="p", notify="https://ntfy.example/t", runner=(ok_send, ok_status)
+    )
     assert got["ok"] and not got["pushed"] and len(pushed) == 1
 
 
@@ -99,7 +107,11 @@ def test_a_used_up_limit_is_busy_and_never_pushed(monkeypatch):
     monkeypatch.setattr(guard, "notify", lambda *a, **kw: pushed.append(a) or True)
 
     def send(session, text):
-        raise RuntimeError("crowsnest: claude-ai already queued 6 intents in the last hour")
+        raise RuntimeError(
+            "crowsnest: claude-ai already queued 6 intents in the last hour"
+        )
 
-    got = tools.canary("sink", profile="p", notify="https://ntfy.example/t", runner=(send, None))
+    got = tools.canary(
+        "sink", profile="p", notify="https://ntfy.example/t", runner=(send, None)
+    )
     assert got["stage"] == "busy" and not got["ok"] and pushed == []

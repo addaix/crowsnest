@@ -2162,8 +2162,8 @@ def canary(
     *,
     profile: str,
     host: str = "",
-    wait: float | None = None,
-    notify: str | None = None,
+    wait: float = 300.0,
+    notify: str = "",
     json: bool = False,
 ):
     """Send one canary message to SESSION through `hatchway gate --profile PROFILE` (on
@@ -2175,7 +2175,9 @@ def canary(
     a daily schedule, so a broken message path is found before a real message is lost.
     When the sender's per-hour limit is used up it prints `skipped: ...` and exits 75.
     """
-    got = tools.canary(session, profile=profile, host=host, wait=wait, notify=notify)
+    got = tools.canary(
+        session, profile=profile, host=host, wait=float(wait), notify=notify or None
+    )
     if json:
         line = _json.dumps(got, ensure_ascii=False)
     elif got["ok"]:
