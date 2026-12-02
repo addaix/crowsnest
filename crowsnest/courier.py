@@ -289,6 +289,9 @@ AWAITING_AT = (
 )
 APPROVAL_TITLE = "A voice message is waiting for your yes"
 
+#: The push's title for a raise of a source's hourly limit, held for the same tap (#288).
+LIMIT_TITLE = "A raise of a message limit is waiting for your yes"
+
 Copy = Callable[[str, str, str], None]
 
 
@@ -490,6 +493,7 @@ SUMMARY_KEYS = (
     "skipped",
     "delivered",
     "held",
+    "waiting",
 )
 
 
@@ -586,7 +590,17 @@ def tick(
       or waiting for a tap; nothing is sent. It can never approve.
     - An approved ``ask`` or ``tell`` addressed to a name in :data:`LOOKOUT_NAMES` that is
       no live session's goes to the watching session (``watcher``, then ``lookouts``).
+    - **The hourly limit** (#288): a queued message that carries a ``rate``
+      (its sender's hourly limit, pinned by :func:`crowsnest.intents.put`) is released
+      only while its source has room: at most that many released in the last hour, oldest
+      first by ``at``, so a later message never overtakes an earlier one. The rest keep
+      waiting, ``queued``, their status line giving their place in the queue
+      (:func:`rate_line`). A ``kind: limit`` document (:func:`crowsnest.intents.limit`)
+      changes a source's limit, kept in this machine's state: a lower limit, or ``0``
+      (pause), applies at once; a higher one is held for the page's Approve like a held
+      message, and applies only on that tap. Every change is pushed (``announce``).
     """
+    from crowsnest import intents as _intents
     from crowsnest import tools
     from crowsnest.hook import append_event
 
@@ -655,9 +669,37 @@ def tick(
     # as already handed) is held for a tap instead of routed.
     screened: list[str] = list(state.get("screened") or [])[-POSTED_KEPT:]
     notified: list[str] = list(state.get("notified") or [])[-POSTED_KEPT:]
+    # The hourly limit (#288): the owner's limit per source, the limit documents already
+    # applied, and when each source's messages were released, all kept here, so no
+    # document can change a limit, apply one twice or hide a release.
+    limits: dict[str, dict] = {
+        str(k): v
+        for k, v in (state.get("limits") or {}).items()
+        if isinstance(v, dict) and isinstance(v.get("per_hour"), int)
+    }
+    # The smallest limit any of a source's messages carries (derived each tick, never
+    # kept): a document can only lower it, so it can never make a raise look like a lower.
+    floor: dict[str, int] = {}
+    applied: list[str] = list(state.get("applied") or [])[-POSTED_KEPT:]
+    released: dict[str, list[str]] = {}
+    for src, stamps in (state.get("released") or {}).items():
+        kept = [
+            t
+            for t in stamps or ()
+            if (m := _moment(t)) is not None and now - m < _intents.RATE_WINDOW
+        ]
+        if kept:
+            released[str(src)] = kept
 
     def kept_extra() -> dict:
         return {
+            **({"limits": limits} if limits or "limits" in state else {}),
+            **(
+                {"applied": applied[-POSTED_KEPT:]}
+                if applied or "applied" in state
+                else {}
+            ),
+            **({"released": released} if released or "released" in state else {}),
             **(
                 {"approved": approved[-POSTED_KEPT:]}
                 if approved or "approved" in state
@@ -779,7 +821,7 @@ def tick(
             return
         try:
             sent = announce(
-                APPROVAL_TITLE,
+                LIMIT_TITLE if doc.get("kind") == "limit" else APPROVAL_TITLE,
                 push_body(doc) if approve_reveal else PUSH_BODY,
                 link=approval_link(approve_url, intent) if approve_url else "",
             )
@@ -862,6 +904,158 @@ def tick(
 
     routed_now: set[str] = set()  # approved and routed in this tick: not routed twice
 
+    def effective(source: str) -> int | None:
+        # The owner's limit for a source, else the smallest its messages carry, else none.
+        if source in limits:
+            return limits[source]["per_hour"]
+        return floor.get(source, _intents.DFLT_LIMIT)
+
+    def limit_cards(source: str, *, but: str = "") -> list[tuple[str, dict, Path]]:
+        # The raises of ``source``'s limit still waiting for the owner's tap.
+        return [
+            (i, d, pth)
+            for i, d, pth in _docs(mirror, "intents")
+            if i != but
+            and str(d.get("kind") or "") == _intents.LIMIT
+            and d.get("delivery") == APPROVAL
+            and (d.get("approval") or {}).get("state") == "pending"
+            and (d.get("limit") or {}).get("source") == source
+        ]
+
+    def set_limit(intent: str, doc: dict, path: Path, *, how: str) -> bool:
+        # Apply one limit document: kept in this machine's state, answered, pushed. Once
+        # only, and only if its words say what it sets (the card shows the words).
+        if intent in applied:
+            return False
+        want = doc.get("limit") if isinstance(doc.get("limit"), dict) else {}
+        source, per_hour = str(want.get("source") or ""), want.get("per_hour")
+        if (
+            not SOURCE.match(source)
+            or not isinstance(per_hour, int)
+            or isinstance(per_hour, bool)
+            or not 0 <= per_hour <= _intents.MAX_LIMIT
+            or doc.get("text") != _intents.limit_text(source, per_hour)
+            or source == CONSOLE_SOURCE
+        ):
+            _write(
+                path,
+                {
+                    **doc,
+                    "status": "failed",
+                    "answer": "not applied: its words and its limit do not match",
+                    "answered_at": stamp,
+                },
+            )
+            summary["answered"] += 1
+            return False
+        was = effective(source)
+        applied.append(intent)
+        limits[source] = {
+            "per_hour": per_hour,
+            "at": stamp,
+            "by": source_of(doc),
+            "intent": intent,
+        }
+        remember()
+        line = (
+            f"{source}'s hourly limit is now {per_hour}"
+            + (" (paused)" if per_hour == 0 else "")
+            + f", was {'not set' if was is None else was}; {how}"
+        )
+        _write(
+            path,
+            {
+                **doc,
+                "status": "done",
+                "answer": publishable(line, limit=ANSWER_LIMIT),
+                "answered_at": stamp,
+            },
+        )
+        summary["answered"] += 1
+        append_event(
+            {
+                "event": "limit",
+                "at": stamp,
+                "name": source,
+                "intent": intent,
+                "detail": line,
+            },
+            events_path=events_path,
+        )
+        if announce is not None:
+            outcomes.append(("Message limit changed", line, ""))
+        # A raise still waiting for a tap is out of date now: it would undo this change.
+        by_owner = source_of(doc) in ("", CONSOLE_SOURCE)
+        for old, old_doc, old_path in limit_cards(source, but=intent):
+            if source_of(old_doc) in ("", CONSOLE_SOURCE) and not by_owner:
+                continue  # the owner's own request stands until the owner changes it
+            settle(
+                old_path,
+                old_doc,
+                "superseded",
+                f"superseded by {intent} at {stamp[11:16]} UTC: nothing applied",
+            )
+            summary["answered"] += 1
+        return True
+
+    def change_limit(intent: str, doc: dict, path: Path) -> None:
+        # A queued limit document: lower or pause at once, raise only on the page's tap.
+        want = doc.get("limit") if isinstance(doc.get("limit"), dict) else {}
+        source, per_hour = want.get("source"), want.get("per_hour")
+        if (
+            not isinstance(source, str)
+            or not SOURCE.match(source)
+            or not isinstance(per_hour, int)
+            or isinstance(per_hour, bool)
+            or not 0 <= per_hour <= _intents.MAX_LIMIT
+            or source == CONSOLE_SOURCE
+        ):
+            _write(
+                path,
+                {
+                    **doc,
+                    "status": "failed",
+                    "answer": "not a limit: a source other than the page, and 0 to "
+                    f"{_intents.MAX_LIMIT} an hour",
+                    "answered_at": stamp,
+                },
+            )
+            summary["answered"] += 1
+            return
+        current = effective(source)
+        if per_hour == 0 or (current is not None and per_hour <= current):
+            set_limit(intent, doc, path, how=f"lowered at {stamp[11:16]} UTC")
+        elif source_of(doc) in ("", CONSOLE_SOURCE) and (
+            cards := limit_cards(source, but=intent)
+        ):
+            # The owner's own request replaces a waiting one (theirs or another's).
+            for _old, old_doc, old_path in cards:
+                settle(
+                    old_path,
+                    old_doc,
+                    "superseded",
+                    f"superseded by the owner's request {intent}: nothing applied",
+                )
+                summary["answered"] += 1
+            hold_for_approval(intent, doc, path)
+        elif limit_cards(source, but=intent):
+            # One raise at a time waits for the owner: no flood of cards and pushes.
+            _write(
+                path,
+                {
+                    **doc,
+                    "status": "failed",
+                    "answer": f"a raise of {source}'s limit already waits for the "
+                    "owner's tap: decide or withdraw that one first",
+                    "answered_at": stamp,
+                },
+            )
+            summary["answered"] += 1
+        else:
+            hold_for_approval(
+                intent, doc, path
+            )  # a raise: only the owner's tap applies it
+
     def withdraw(of: str, doc: dict, close: Callable[[str, str], None]) -> None:
         # A sender taking back its own message: only ever stops one, so the source that
         # queued it may ask (the page may withdraw anything). Never sends anything.
@@ -874,7 +1068,10 @@ def tick(
             target = json.loads(target_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return close("failed", "no such intent in the courier's mirror")
-        if not isinstance(target, dict) or str(target.get("kind") or "") not in HANDED:
+        if not isinstance(target, dict) or str(target.get("kind") or "") not in (
+            *HANDED,
+            _intents.LIMIT,
+        ):
             return close("failed", f"{of} is not a message that can be withdrawn")
         by = source_of(doc)
         if not by or (by != CONSOLE_SOURCE and by != source_of(target)):
@@ -962,6 +1159,16 @@ def tick(
         was = {**approval, "state": "approved", "decided_at": stamp}
         newest = {**target, "approval": was}
         _write(target_path, newest)
+        if str(target.get("kind") or "") == _intents.LIMIT:
+            done = set_limit(
+                of, newest, target_path, how=f"approved on the page at {stamp[11:16]} UTC"
+            )
+            routed_now.add(of)
+            if not done:
+                return close(
+                    "failed", f"approved {of}, but it was not applied: see its status"
+                )
+            return close("done", f"approved {of}: the new limit applies now")
         close(
             "done",
             f"approved {of}: delivered as typed on the page, if its session can take it",
@@ -995,16 +1202,90 @@ def tick(
                 },
             )
 
-    # Intents: answer what disk can answer, hand the rest to a session.
-    for intent, doc, path in _docs(mirror, "intents"):
+    # A limited source's floor: the smallest limit its waiting messages carry, never above
+    # DFLT_LIMIT, so no document (nor an old one, nor a higher pin) can raise it.
+    for _, doc, _ in _docs(mirror, "intents"):
+        rate = doc.get(_intents.RATE)
+        per = rate.get("per_hour") if isinstance(rate, dict) else None
+        source = source_of(doc)
+        if (
+            isinstance(per, int)
+            and not isinstance(per, bool)
+            and per >= 0
+            and doc.get("status", "queued") == "queued"
+            and source != CONSOLE_SOURCE
+        ):
+            floor[source] = min(per, floor.get(source, _intents.DFLT_LIMIT))
+
+    # Limit changes first, in the order they were asked, so a pause stops this very tick.
+    changes = [
+        (_order(intent, doc), intent, doc, path)
+        for intent, doc, path in _docs(mirror, "intents")
+        if str(doc.get("kind") or "") == _intents.LIMIT
+        and doc.get("status", "queued") == "queued"
+    ]
+    for _, intent, doc, path in sorted(changes):
+        try:
+            change_limit(intent, doc, path)
+        except Exception as exc:  # noqa: BLE001 -- one bad request holds up no other
+            from crowsnest.hook import log_failure
+
+            log_failure(f"courier: limit {intent} could not be applied: {exc!r}")
+            summary["skipped"] += 1
+
+    # The hourly limit (#288): which waiting messages each source may release now, oldest
+    # first, and the place in the queue of the rest.
+    queues: dict[str, list[tuple[tuple, str]]] = {}
+    for intent, doc, _ in _docs(mirror, "intents"):
+        source = source_of(doc)
+        if (
+            str(doc.get("kind") or "") in HANDED
+            and doc.get("status", "queued") == "queued"
+            and intent not in posted
+            and source != CONSOLE_SOURCE  # the page's own messages are never limited
+            and (
+                isinstance(doc.get(_intents.RATE), dict)
+                or source in limits
+                or source in floor
+            )
+        ):
+            queues.setdefault(source, []).append((_order(intent, doc), intent))
+    waiting: dict[str, str] = {}  # intent -> its status line while it waits
+    for source, items in queues.items():
+        items.sort()
+        cap = effective(source)
+        cap = 0 if cap is None else cap
+        gone = released.setdefault(source, [])
+        room = max(0, cap - len(gone))
+        for _ in items[:room]:
+            gone.append(stamp)
+        for ahead, (_, intent) in enumerate(items[room:]):
+            waiting[intent] = rate_line(source, cap, ahead, gone)
+    if any(released.values()):
+        remember()
+
+    # Intents: answer what disk can answer, hand the rest to a session, in the order they
+    # were queued (so the messages one source may release go oldest first).
+    for intent, doc, path in sorted(
+        _docs(mirror, "intents"), key=lambda t: _order(t[0], t[1])
+    ):
         if intent in routed_now:
+            continue
+        if intent in waiting:
+            if doc.get("answer") != waiting[intent]:
+                _write(path, {**doc, "answer": waiting[intent]})
+            summary["waiting"] = summary.get("waiting", 0) + 1
             continue
         if doc.get("delivery") == APPROVAL and doc.get("status", "queued") == "handed":
             approval = (
                 doc.get("approval") if isinstance(doc.get("approval"), dict) else {}
             )
             if approval.get("state") == "approved":
-                if f"{intent}:{_digest(doc)}" in approved and intent not in posted:
+                if f"{intent}:{_digest(doc)}" not in approved or intent in posted:
+                    pass
+                elif str(doc.get("kind") or "") == _intents.LIMIT:
+                    set_limit(intent, doc, path, how="approved on the page")
+                else:
                     route(intent, doc, path)  # approved but not yet sent: a tick died
             elif approval.get("state") == "pending":
                 until = _moment(approval.get("expires_at"))
@@ -1173,6 +1454,36 @@ def tick(
         | kept_extra(),
     )
     return summary
+
+
+def rate_line(source: str, cap: int, ahead: int, released: Iterable[str]) -> str:
+    """The status line of a message waiting behind its source's hourly limit.
+
+    ``released`` is when the source's messages of the last hour were released, so the
+    next room opens an hour after the oldest of them.
+
+    >>> rate_line('claude-ai', 1, 0, ['2026-12-02T17:05:00Z'])
+    'waiting for the hourly limit (1 an hour from claude-ai): next in line; room from about 18:05 UTC'
+    >>> rate_line('claude-ai', 0, 2, [])
+    'waiting for the hourly limit: claude-ai is paused (limit 0); 2 ahead of it'
+    >>> rate_line('claude-ai', 2, 2, ['2026-12-02T12:00:00Z'] * 2)[-20:]
+    'from about 14:00 UTC'
+    """
+    from crowsnest.intents import QUEUE_MARK, RATE_WINDOW
+
+    place = "next in line" if ahead == 0 else f"{ahead} ahead of it"
+    if cap <= 0:
+        return f"{QUEUE_MARK}: {source} is paused (limit 0); {place}"
+    times = sorted(m for t in released if (m := _moment(t)) is not None)
+    opens = None
+    for _ in range(ahead + 1):  # each one ahead takes the next room as it opens
+        if len(times) < cap:
+            opens = None
+            break
+        opens = times[len(times) - cap] + RATE_WINDOW
+        times.append(opens)
+    when = f"; room from about {opens:%H:%M} UTC" if opens else ""
+    return f"{QUEUE_MARK} ({cap} an hour from {source}): {place}{when}"
 
 
 #: What an ``ask`` with no text of its own asks: the status request the watcher used to
@@ -1443,13 +1754,22 @@ def shown_text(text: str) -> str:
     return _INVISIBLE.sub("", clean(str(text))).strip()
 
 
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
+def _order(intent: str, doc: Mapping) -> tuple:
+    """The order intents are handled in: when they were queued (any ISO offset), then id;
+    one with no readable time first."""
+    return (_moment(doc.get("at")) or _EPOCH, intent)
+
+
 def _digest(doc: Mapping) -> str:
     """What an approval covers: the target and the words, so a document rewritten after the
     tap (same id, other text) is not what was approved."""
-    body = json.dumps(
-        [doc.get("kind"), doc.get("session"), doc.get("home"), doc.get("text")],
-        ensure_ascii=False,
-    )
+    covered = [doc.get("kind"), doc.get("session"), doc.get("home"), doc.get("text")]
+    if doc.get("kind") == "limit":  # what a limit sets, as well as what its card says
+        covered.append(doc.get("limit"))
+    body = json.dumps(covered, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(body.encode("utf-8")).hexdigest()[:24]
 
 

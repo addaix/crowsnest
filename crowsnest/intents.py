@@ -27,6 +27,14 @@ session or text is refused, never silently mapped to the first.
 
 A session's answer can quote that session's work, so :func:`status` also drops every
 control, format and private-use character (Unicode Cc, Cf, Co) before clipping.
+
+**The hourly limit queues, it never refuses** (#288). ``max_per_hour``
+pins a source's limit on the intent (``rate``); the courier, the store's one consumer,
+releases that source's messages oldest first, at most that many in any hour, and keeps
+the rest waiting with their place in the queue as their status line. :func:`put` refuses
+only when :data:`QUEUE_HOURS` hours' worth already wait, so a flood stays bounded. The
+owner changes a source's limit with :func:`limit`: lowering (``0`` pauses) applies at the
+courier's next tick, raising waits for the owner's Approve on the page, like a held message.
 """
 
 from __future__ import annotations
@@ -40,6 +48,7 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from crowsnest.config import CONSOLE_SOURCE
 from crowsnest.courier import (
     ANSWER_LIMIT,
     APPROVAL,
@@ -57,6 +66,8 @@ __all__ = [
     "STATUSES",
     "held",
     "keyed_id",
+    "limit",
+    "limit_text",
     "put",
     "status",
     "withdraw",
@@ -108,6 +119,28 @@ WITHDRAW_ID_ROOM = 200 - len("withdraw-")
 #: The prefix of a keyed intent's id.
 KEYED_PREFIX = "key-"
 
+#: The field of an intent that carries its source's hourly limit, as the sender pinned it.
+RATE = "rate"
+
+#: How many hours' worth of a source's messages may wait behind its hourly limit.
+QUEUE_HOURS = 3
+
+#: What a message's status says while it waits behind its source's hourly limit, and what
+#: a refusal says when too many already wait (the canary reads both as "busy").
+QUEUE_MARK = "waiting for the hourly limit"
+
+#: The kind of a document that changes a source's hourly limit (:func:`limit`).
+LIMIT = "limit"
+
+#: The highest hourly limit :func:`limit` accepts: about two a minute, the courier's pace.
+#: Also the most messages :func:`put` takes from one limited source in any hour, whatever
+#: its limit, so a courier that predates the limit (and releases everything) is bounded.
+MAX_LIMIT = 120
+
+#: A limited source's limit until the owner sets one: the courier never goes above it on a
+#: message's word, so a higher pin in a profile needs the owner's raise to take effect.
+DFLT_LIMIT = 10
+
 
 def keyed_id(key: str) -> str:
     """The id of the intent queued with idempotency key ``key``: the same on every retry.
@@ -138,9 +171,12 @@ def put(
 
     ``source`` says who wrote it (:data:`crowsnest.courier.SOURCE`; none for the page's
     own CLI twin), and decides whether the courier may post it straight to its session
-    (``[courier] deliver_sources``). ``max_per_hour`` refuses a new intent when that many
-    from the same ``source`` were queued in the last hour; it needs a ``source``. A
-    retry that finds its keyed intent is never refused by it.
+    (``[courier] deliver_sources``). ``max_per_hour`` is that source's hourly limit,
+    pinned on the intent (:data:`RATE`); it needs a ``source``. The courier releases the
+    source's messages oldest first within it, so a message past the limit waits its turn
+    (``waits`` in the record is true when the last hour's count already reached it). It is
+    refused only when :data:`QUEUE_HOURS` times the limit already wait. A retry that finds
+    its keyed intent is never refused.
     """
     if kind not in KINDS:
         raise ValueError(f"an intent's kind is one of {', '.join(KINDS)}, not {kind!r}")
@@ -157,8 +193,12 @@ def put(
         raise ValueError(
             f"a source is a short lowercase name ([a-z][a-z0-9-]*), not {source!r}"
         )
-    if max_per_hour is not None and (source is None or max_per_hour < 1):
-        raise ValueError("--max-per-hour needs a --source and a count of at least 1")
+    if max_per_hour is not None and (
+        source is None or not 1 <= max_per_hour <= MAX_LIMIT
+    ):
+        raise ValueError(
+            f"--max-per-hour needs a --source and a count from 1 to {MAX_LIMIT}"
+        )
     folder = _intents(store, create=True)
     moment = datetime.now(timezone.utc) if now is None else now
     doc = {
@@ -173,6 +213,8 @@ def put(
     }
     if source is not None:
         doc["source"] = source
+    if max_per_hour is not None:
+        doc[RATE] = {"per_hour": max_per_hour}
     if idempotency_key is not None:
         doc["idempotency_key"] = idempotency_key
         intent = keyed_id(idempotency_key)
@@ -183,13 +225,22 @@ def put(
         intent = (
             f"{moment.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}-{secrets.token_hex(4)}"
         )
+    waits = False
     if max_per_hour is not None:
-        recent = _recent(folder, source, since=moment - RATE_WINDOW, until=moment)
-        if recent >= max_per_hour:
+        waiting = _waiting(folder, source)
+        if waiting >= max_per_hour * QUEUE_HOURS:
             raise ValueError(
-                f"{source} already queued {recent} intents in the last hour (at most "
-                f"{max_per_hour}); nothing was queued"
+                f"{source} has {waiting} messages {QUEUE_MARK} (at most "
+                f"{max_per_hour * QUEUE_HOURS} may wait); nothing was queued"
             )
+        recent = _recent(folder, source, since=moment - RATE_WINDOW, until=moment)
+        if recent >= MAX_LIMIT:
+            # A courier that predates the limit would release all of these: bounded here too.
+            raise ValueError(
+                f"{source} queued {recent} messages in the last hour, {QUEUE_MARK} (at "
+                f"most {MAX_LIMIT} an hour); nothing was queued"
+            )
+        waits = recent >= max_per_hour
     body = json.dumps(doc, ensure_ascii=False)
     if len(body.encode("utf-8")) > MAX_DOC_BYTES:
         raise ValueError(
@@ -207,7 +258,88 @@ def put(
         return _reused(intent, was, doc)
     except OSError as exc:
         raise ValueError(f"could not queue the intent ({exc.strerror})") from None
-    return {"id": intent, "doc": doc, "reused": False}
+    return {"id": intent, "doc": doc, "reused": False, "waits": waits}
+
+
+def _waiting(folder: Path, source: str) -> int:
+    """How many of ``source``'s messages in ``folder`` are still queued, not yet released."""
+    count = 0
+    for path in folder.glob("*.json"):
+        doc = _read(path)
+        if (
+            doc is not None
+            and source_of(doc) == source
+            and doc.get("kind") in HANDED
+            and doc.get("status", "queued") == "queued"
+        ):
+            count += 1
+    return count
+
+
+def limit_text(source: str, per_hour: int) -> str:
+    """What a limit request says, on the owner's card: the courier applies only one whose
+    words are exactly these.
+
+    >>> limit_text('claude-ai', 0)
+    "set claude-ai's hourly message limit to 0 (pause)"
+    """
+    return f"set {source}'s hourly message limit to {per_hour}" + (
+        " (pause)" if per_hour == 0 else ""
+    )
+
+
+def limit(
+    source: str,
+    per_hour: int,
+    *,
+    store: str | Path,
+    by: str | None = None,
+    now: datetime | None = None,
+) -> dict:
+    """Ask the courier to set ``source``'s hourly limit to ``per_hour``; the record.
+
+    Writes a :data:`LIMIT` document the courier's next tick applies. Lowering, and ``0``
+    (pause: nothing from ``source`` is released, its messages keep waiting), take effect
+    at once; raising is held for the owner's Approve on the page, exactly as a held
+    message is, so no sender, connector or session can raise a limit by itself. ``by``
+    is the source of the request (as :func:`put`'s ``source``), shown on the card. The
+    limit stays until changed again; :func:`status` on the id says what became of it.
+    """
+    if not SOURCE.match(str(source or "")):
+        raise ValueError(f"a source is a short lowercase name, not {source!r}")
+    if source == CONSOLE_SOURCE:
+        raise ValueError("the page's own messages are never limited")
+    if by is not None and not SOURCE.match(by):
+        raise ValueError(f"a source is a short lowercase name, not {by!r}")
+    try:
+        per_hour = int(per_hour)
+    except (TypeError, ValueError):
+        raise ValueError(f"a limit is a whole number, not {per_hour!r}") from None
+    if not 0 <= per_hour <= MAX_LIMIT:
+        raise ValueError(f"a limit is 0 (pause) to {MAX_LIMIT} an hour, not {per_hour}")
+    folder = _intents(store, create=True)
+    if sum(1 for _ in folder.glob("*.json")) >= MAX_DOCS:
+        raise ValueError(f"the store's intents are full ({MAX_DOCS}); nothing was queued")
+    moment = datetime.now(timezone.utc) if now is None else now
+    doc = {
+        "kind": LIMIT,
+        "session": "",
+        "home": "",
+        "text": limit_text(source, per_hour),
+        "limit": {"source": source, "per_hour": per_hour},
+        "at": moment.astimezone(timezone.utc)
+        .isoformat(timespec="milliseconds")
+        .replace("+00:00", "Z"),
+        "status": "queued",
+    }
+    if by is not None:
+        doc["source"] = by
+    intent = f"{moment.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}-{secrets.token_hex(4)}"
+    try:
+        _create(folder / f"{intent}.json", json.dumps(doc, ensure_ascii=False))
+    except OSError as exc:
+        raise ValueError(f"could not queue the limit ({exc.strerror})") from None
+    return {"id": intent, "doc": doc}
 
 
 def _reused(intent: str, was: dict, doc: dict) -> dict:
@@ -354,7 +486,7 @@ def withdraw(
     target = _read(folder / f"{intent}.json")
     if target is None:
         raise ValueError(f"no intent {intent} in the store")
-    if str(target.get("kind") or "") not in HANDED:
+    if str(target.get("kind") or "") not in (*HANDED, LIMIT):
         raise ValueError(f"{intent} is not a message that can be withdrawn")
     if source is not None and source_of(target) != source:
         raise ValueError(

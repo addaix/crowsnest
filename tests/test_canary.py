@@ -115,3 +115,44 @@ def test_a_used_up_limit_is_busy_and_never_pushed(monkeypatch):
         "sink", profile="p", notify="https://ntfy.example/t", runner=(send, None)
     )
     assert got["stage"] == "busy" and not got["ok"] and pushed == []
+
+
+def test_a_canary_behind_the_hourly_limit_is_busy_not_a_delivery_failure():
+    from crowsnest.intents import QUEUE_MARK
+
+    # put's note is only a hint: the courier's status line decides (a dead courier is
+    # never read as busy), and the id is the first line
+    queued_note = f"i1\nQueued, {QUEUE_MARK}: claude-ai sent 10 in the last hour."
+    got = canary.run_canary(
+        "sink",
+        send=lambda s, t: queued_note,
+        status=lambda i: f"queued: {QUEUE_MARK} (10 an hour): next in line",
+        word="w",
+        sleep=lambda s: None,
+    )
+    assert got["stage"] == "busy" and got["intent"] == "i1"
+    got = _run(
+        ["queued: waiting for the courier's next tick"] * 9, send=lambda s, t: queued_note
+    )
+    assert got["stage"] == "delivery"
+    # queued when sent, then waiting in the queue: busy as soon as the status says so
+    got = canary.run_canary(
+        "sink",
+        send=lambda s, t: "i2",
+        status=lambda i: f"queued: {QUEUE_MARK} (10 an hour): next in line",
+        word="w",
+        sleep=lambda s: None,
+    )
+    assert got["stage"] == "busy" and got["intent"] == "i2"
+
+
+def test_a_full_queue_refusal_is_busy():
+    from crowsnest.intents import QUEUE_MARK
+
+    def refuse(s, t):
+        raise RuntimeError(f"claude-ai has 30 messages {QUEUE_MARK}; nothing was queued")
+
+    got = canary.run_canary(
+        "sink", send=refuse, status=lambda i: "x", word="w", sleep=lambda s: None
+    )
+    assert got["stage"] == "busy"

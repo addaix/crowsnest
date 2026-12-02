@@ -8,8 +8,9 @@ message and waited. :func:`run_canary` sends a message carrying a fresh word to 
 session, through the same gate rule, and reads its status through that gate until the
 session answers with the word, or a stage fails:
 
-- ``busy``: the sender's per-hour limit is used up (the owner's own messages): nothing
-  was checked, and that is not a failure of the path;
+- ``busy``: the sender's hourly limit is used up (the owner's own messages): the canary
+  was refused, or waits in the queue behind that limit (#288) and will be delivered in
+  turn; nothing was checked, and that is not a failure of the path;
 - ``send``: the gate refused the message, or could not be reached;
 - ``held``: the courier held it for a tap (a second gate the sender did not expect);
 - ``failed``: the courier refused it, or found no such session;
@@ -35,6 +36,8 @@ import subprocess
 import time
 from collections.abc import Callable
 
+from crowsnest.intents import QUEUE_MARK
+
 __all__ = ["STAGES", "canary_text", "gate_runner", "run_canary"]
 
 #: The stages a canary can stop at, in the order a message passes them.
@@ -49,8 +52,9 @@ DFLT_WAIT, DFLT_EVERY = 300.0, 15.0
 #: What a held message's status says (crowsnest's courier, AWAITING_AT).
 _HELD = "waiting for your yes"
 
-#: What ``intent put`` says when the per-hour limit is used up.
-_LIMIT = "in the last hour"
+#: What ``intent put`` and ``intent status`` say about a message behind the hourly limit
+#: (queued in turn, or refused when the queue is full); the older refusal's words too.
+_LIMITS = (QUEUE_MARK, "in the last hour")
 
 
 def canary_text(word: str) -> str:
@@ -91,11 +95,14 @@ def run_canary(
     word = word or f"canary-{secrets.token_hex(4)}"
     out = {"ok": False, "stage": "send", "intent": "", "word": word, "detail": ""}
     try:
-        out["intent"] = intent = send(session, canary_text(word)).strip()
+        sent = send(session, canary_text(word)).strip()
     except Exception as exc:  # noqa: BLE001 -- any failure to queue is the finding
         detail = _one_line(exc)
-        stage = "busy" if _LIMIT in detail else "send"
+        stage = "busy" if any(m in detail for m in _LIMITS) else "send"
         return {**out, "stage": stage, "detail": detail}
+    # A second line is a note (held, or waiting behind the limit), never the id: the
+    # courier's own status line decides, so a dead courier is never read as busy.
+    out["intent"] = intent = sent.partition("\n")[0].strip()
     if not intent:
         return {**out, "detail": "the gate returned no intent id"}
     deadline = clock() + wait
@@ -118,6 +125,8 @@ def run_canary(
             return {**out, "stage": "failed", "detail": answer}
         if _HELD in answer:
             return {**out, "stage": "held", "detail": answer}
+        if state == "queued" and QUEUE_MARK in answer:
+            return {**out, "stage": "busy", "detail": answer}
         if clock() >= deadline:
             stage = "delivery" if state in ("queued", "unreadable") else "answer"
             return {**out, "stage": stage, "detail": line}

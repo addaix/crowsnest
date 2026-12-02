@@ -1584,6 +1584,20 @@ def intent_held(
     return intents.held(store=_console_root(store, config))
 
 
+def intent_limit(
+    source: str,
+    per_hour: int,
+    *,
+    store: str | Path | None = None,
+    by: str | None = None,
+    config: str | Path | None = None,
+) -> dict:
+    """Ask the courier to change a source's hourly limit (:func:`crowsnest.intents.limit`)."""
+    from crowsnest import intents
+
+    return intents.limit(source, per_hour, store=_console_root(store, config), by=by)
+
+
 def intent_withdraw(
     intent: str,
     *,

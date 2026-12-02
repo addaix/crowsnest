@@ -245,7 +245,7 @@ def test_a_keyed_retry_still_matches_an_intent_queued_before_sources(store):
     ]
 
 
-def test_max_per_hour_counts_one_source_and_never_refuses_a_retry(store):
+def test_max_per_hour_queues_past_the_limit_and_refuses_only_a_full_queue(store):
     from datetime import timedelta
 
     def connector(text, key=None, at=NOW):
@@ -260,33 +260,30 @@ def test_max_per_hour_counts_one_source_and_never_refuses_a_retry(store):
             now=at,
         )
 
-    connector("one", key="a")
-    connector("two")
+    first = connector("one", key="a")
+    assert first["doc"]["rate"] == {"per_hour": 2} and not first["waits"]
+    assert not connector("two")["waits"]
     intents.put("tell", "fixer", "page", store=store, now=NOW)  # another source
-    with pytest.raises(ValueError, match="at most 2"):
-        connector("three")
-    assert connector("one", key="a")["reused"]  # a retry gets its id, not a refusal
-    assert connector("later", at=NOW + timedelta(hours=1, seconds=1))["id"]
-    # a document dated ahead of now is not counted, so it cannot lock the source out
-    folder = store / "intents"
-    (folder / "ahead.json").write_text(
-        json.dumps(
-            {
-                "kind": "tell",
-                "session": "x",
-                "text": "t",
-                "status": "queued",
-                "source": "claude-ai",
-                "at": "2030-01-01T00:00:00Z",
-            }
-        )
-    )
-    assert connector("after", at=NOW + timedelta(hours=3))["id"]
+    third = connector("three")
+    assert third["waits"] and third["id"]  # past the limit: queued, never refused
+    assert connector("one", key="a")["reused"]  # a retry gets its id
+    assert not connector("later", at=NOW + timedelta(hours=1, seconds=1))["waits"]
+    # 2 an hour, 3 hours' worth may wait: 4 queued so far, 2 more fit, the 7th is refused
+    connector("five")
+    connector("six")
+    with pytest.raises(ValueError, match=intents.QUEUE_MARK):
+        connector("seven")
+    # one released by the courier (no longer queued) makes room again
+    one = store / "intents" / f"{first['id']}.json"
+    one.write_text(json.dumps({**json.loads(one.read_text()), "status": "handed"}))
+    assert connector("seven")["id"]
     with pytest.raises(ValueError, match="needs a --source"):
         intents.put("tell", "fixer", "go", store=store, max_per_hour=3)
 
 
-def test_the_cli_takes_a_source_and_a_cap(store, monkeypatch, capsys):
+def test_the_cli_takes_a_source_and_a_limit_and_says_when_it_waits(
+    store, monkeypatch, capsys
+):
     argv = [
         "intent",
         "put",
@@ -303,11 +300,29 @@ def test_the_cli_takes_a_source_and_a_cap(store, monkeypatch, capsys):
     main(argv)
     intent = capsys.readouterr().out.strip()
     doc = json.loads((store / "intents" / f"{intent}.json").read_text())
-    assert doc["source"] == "claude-ai"
+    assert doc["source"] == "claude-ai" and doc["rate"] == {"per_hour": 1}
     monkeypatch.setattr("sys.stdin", io.StringIO("again"))
-    with pytest.raises(SystemExit):
-        main(argv)
-    assert "at most 1" in capsys.readouterr().err
+    main(argv)
+    first, second = capsys.readouterr().out.strip().split("\n")
+    assert (store / "intents" / f"{first}.json").exists()
+    assert intents.QUEUE_MARK in second
+
+
+def test_limit_writes_a_request_the_courier_applies(store):
+    got = intents.limit("claude-ai", 15, store=store, by="console", now=NOW)
+    doc = got["doc"]
+    assert doc["kind"] == "limit" and doc["limit"] == {
+        "source": "claude-ai",
+        "per_hour": 15,
+    }
+    assert intents.status(got["id"], store=store)["status"] == "queued"
+    for bad in (-1, intents.MAX_LIMIT + 1, "x"):
+        with pytest.raises(ValueError):
+            intents.limit("claude-ai", bad, store=store)
+    with pytest.raises(ValueError):
+        intents.limit("Not A Source", 3, store=store)
+    with pytest.raises(ValueError):
+        intents.put("limit", "", "x", store=store)  # only limit() writes one
 
 
 def test_the_cli_gives_the_link_to_the_messages_own_card(store, monkeypatch, capsys):

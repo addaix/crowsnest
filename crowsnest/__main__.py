@@ -1143,14 +1143,16 @@ def intent_put(
     tick carries it. `--idempotency-key K` makes a retry print the first call's id.
     `--source NAME` says who wrote it (a confined surface pins its own, e.g. `claude-ai`):
     with `[courier] deliver_intents` on, only the sources in `deliver_sources` reach their
-    session directly, the rest go to the watching session first. `--max-per-hour N`
-    refuses an intent past N from that source in the last hour. `--approve-url URL` (the
+    session directly, the rest go to the watching session first. `--max-per-hour N` is
+    that source's hourly limit: past it the message waits its turn (the courier releases
+    the oldest first) and a second line says so; it is refused only when three hours'
+    worth already wait. `intent limit` changes the limit. `--approve-url URL` (the
     page's approvals link, e.g. `https://host/crowsnest/all/#approvals`) adds a second line
     with the link to this message's own card, for a sender whose messages wait for a tap;
     with a `--source` and no flag, the config file's `[courier] approve_url` gives it.
     """
     from crowsnest.courier import approval_link
-    from crowsnest.intents import MAX_DOC_BYTES
+    from crowsnest.intents import MAX_DOC_BYTES, QUEUE_MARK
 
     text = ""
     if sys.stdin is not None and not sys.stdin.isatty():
@@ -1184,6 +1186,12 @@ def intent_put(
         )
     if not approve_url and source and _held_here(source):
         approve_url = _approvals_page()
+    if put.get("waits"):
+        return (
+            f"{put['id']}\n"
+            f"Queued, {QUEUE_MARK}: {source} sent {max_per_hour} in the last hour. It "
+            "goes in turn, oldest first; intent status says its place, withdraw takes it back."
+        )
     if approve_url and not put["reused"]:
         link = approval_link(approve_url, put["id"])
         return (
@@ -1248,6 +1256,26 @@ def intent_held(*, store: str | None = None, json: bool = False):
         f"({r['kind']}, from {r['source'] or 'unknown'}): "
         f"{' '.join(r['text'].split())[:100]}"
         for r in reversed(rows)
+    )
+
+
+def intent_limit(
+    source: str, per_hour: int, *, store: str | None = None, by: str | None = None
+):
+    """Set SOURCE's hourly message limit to PER_HOUR (0 pauses it); prints the request's id.
+
+    The next `crowsnest courier` tick applies it. A lower limit, or 0, applies at once: past
+    it, messages from SOURCE wait in their queue (oldest first) instead of failing. A higher
+    one is held for the owner's Approve on the crowsnest page, as a held message is, so
+    nothing a session or a connector sends can raise it alone. `intent status ID` says what
+    became of it; `--by NAME` names who asked (shown on the card).
+    """
+    got = tools.intent_limit(source, int(per_hour), store=store, by=by)
+    return (
+        f"{got['id']}\n"
+        f"Queued for the courier's next tick (about a minute): lowering applies then; "
+        f"raising waits for the owner's Approve on the page. `crowsnest intent status "
+        f"{got['id']}` says which."
     )
 
 
@@ -2240,6 +2268,7 @@ _groups = {
     "intent": {
         "answer": intent_answer,
         "held": intent_held,
+        "limit": intent_limit,
         "put": intent_put,
         "status": intent_status,
         "withdraw": intent_withdraw,
