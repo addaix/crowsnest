@@ -403,8 +403,9 @@ def standing(
 
     Landed: an ancestor of a default branch, or the head of a merged pull request. Held:
     the head of an open pull request that is a draft or states its hold -- the pull
-    request must carry this very tip, or local commits past it would hide behind it. A
-    merged pull request counts only into a default branch: one merged into a stacked
+    request must carry this very tip, or local commits past it would hide behind it, and
+    a hold must come from this repository, not a fork. A merged pull request counts only
+    into a default branch: one merged into a stacked
     branch never reached main (the rule priv#443 uses too).
     """
     if is_landed(repo, rev):
@@ -421,14 +422,17 @@ def standing(
         memo[key] = prs(slug, branch)
     tip = git(["rev-parse", rev], cwd=repo).strip()
     owner = slug.partition("/")[0]
-    ours = [p for p in memo[key] if p.get("headRefOid") == tip and _from(p, owner)]
+    at_tip = [p for p in memo[key] if p.get("headRefOid") == tip]
+    # Merged at this very commit into a default branch: its commits are on main, whoever's
+    # fork the pull request came from. A hold is a promise about this repository's branch,
+    # so a fork's same-named draft holds nothing.
     if any(
         str(p.get("state", "")).upper() == "MERGED"
         and (not p.get("baseRefName") or p["baseRefName"] in set(defaults))
-        for p in ours
+        for p in at_tip
     ):
         return "landed"
-    if any(is_held(p) for p in ours):
+    if any(is_held(p) and _from(p, owner) for p in at_tip):
         return "held"
     return None
 
