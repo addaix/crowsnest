@@ -180,7 +180,12 @@ def test_a_command_under_a_different_matcher_is_not_duplicated():
 
 def test_the_snippet_is_what_a_person_would_paste():
     snippet = settings_snippet()
-    assert set(snippet["hooks"]) == {"Notification", "Stop", "SessionStart", "PostToolUse"}
+    assert set(snippet["hooks"]) == {
+        "Notification",
+        "Stop",
+        "SessionStart",
+        "PostToolUse",
+    }
     assert json.loads(json.dumps(snippet)) == snippet  # JSON-able, no surprises
 
 
