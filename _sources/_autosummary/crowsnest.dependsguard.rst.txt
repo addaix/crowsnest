@@ -1,0 +1,27 @@
+crowsnest.dependsguard
+======================
+
+.. automodule:: crowsnest.dependsguard
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PRE_MERGE
+      MCP_MERGE
+      DEADLINE
+      abandoned
+      UNRESOLVABLE
+      Checker
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      handle
+      hook_output
+      merge_targets
+      reason_for
+      resolve_target
+   

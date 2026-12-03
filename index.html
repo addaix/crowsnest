@@ -77,6 +77,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.config.html">crowsnest.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.egress.html">crowsnest.egress</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.eventlog.html">crowsnest.eventlog</a></li>
@@ -146,6 +147,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#which-permission-mode-a-spawned-session-starts-in">Which permission mode a spawned session starts in</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#landing-in-order-across-repositories">Landing in order across repositories</a></li>
 <li><a class="reference internal" href="#keeping-a-machine-inside-its-memory">Keeping a machine inside its memory</a></li>
 <li><a class="reference internal" href="#the-ledger-what-a-session-leaves-behind">The ledger: what a session leaves behind</a><ul>
 <li><a class="reference internal" href="#reading-ledgers-from-elsewhere">Reading ledgers from elsewhere</a></li>
@@ -205,7 +207,7 @@ data-aria-dark="Switch to auto color mode">
 </span></pre></div>
 </div>
 <p>Run the lookout from a directory of its own, such as <code class="docutils literal notranslate"><span class="pre">~/lookout</span></code>, not from your projects folder. Claude Code loads <code class="docutils literal notranslate"><span class="pre">CLAUDE.md</span></code> from a session’s directory and from every directory above it, so a lookout <code class="docutils literal notranslate"><span class="pre">CLAUDE.md</span></code> above your repositories reaches every session started in one of them and tells it never to do corpus work. <code class="docutils literal notranslate"><span class="pre">init</span></code> counts the git repositories beneath its directory and will not write the file there without <code class="docutils literal notranslate"><span class="pre">--force</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">init</span></code> writes that directory’s <code class="docutils literal notranslate"><span class="pre">CLAUDE.md</span></code> (the rules that keep a watching session small enough to be cleared at any moment), creates <code class="docutils literal notranslate"><span class="pre">~/.local/share/crowsnest/</span></code>, and — with <code class="docutils literal notranslate"><span class="pre">--hooks</span></code> — adds three lines to your <code class="docutils literal notranslate"><span class="pre">settings.json</span></code>, after backing it up and removing nothing. Without <code class="docutils literal notranslate"><span class="pre">--hooks</span></code> it prints them for you to paste. The two that push events (<code class="docutils literal notranslate"><span class="pre">Stop</span></code>, <code class="docutils literal notranslate"><span class="pre">Notification</span></code>) are registered <code class="docutils literal notranslate"><span class="pre">async</span></code>, so watching costs the watched sessions no wall-clock; the <code class="docutils literal notranslate"><span class="pre">SessionStart</span></code> one blocks, because its roster is meant to be read.</p>
+<p><code class="docutils literal notranslate"><span class="pre">init</span></code> writes that directory’s <code class="docutils literal notranslate"><span class="pre">CLAUDE.md</span></code> (the rules that keep a watching session small enough to be cleared at any moment), creates <code class="docutils literal notranslate"><span class="pre">~/.local/share/crowsnest/</span></code>, and — with <code class="docutils literal notranslate"><span class="pre">--hooks</span></code> — adds its hook lines to your <code class="docutils literal notranslate"><span class="pre">settings.json</span></code>, after backing it up and removing nothing. Without <code class="docutils literal notranslate"><span class="pre">--hooks</span></code> it prints them for you to paste. The two that push events (<code class="docutils literal notranslate"><span class="pre">Stop</span></code>, <code class="docutils literal notranslate"><span class="pre">Notification</span></code>) are registered <code class="docutils literal notranslate"><span class="pre">async</span></code>, so watching costs the watched sessions no wall-clock; the <code class="docutils literal notranslate"><span class="pre">SessionStart</span></code> one blocks, because its roster is meant to be read.</p>
 <p>Then open a session, name it, and ask in whatever words you would have used anyway:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">claude<span class="w"> </span>-n<span class="w"> </span>lookout
 </span></pre></div>
@@ -457,6 +459,14 @@ data-aria-dark="Switch to auto color mode">
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">--permission-mode</span> <span class="pre">MODE</span></code> on <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">spawn</span></code> (or <code class="docutils literal notranslate"><span class="pre">permission_mode=</span></code> in Python) overrides both for one spawn. <code class="docutils literal notranslate"><span class="pre">bypass</span></code> is emitted as <code class="docutils literal notranslate"><span class="pre">--dangerously-skip-permissions</span></code>, which Claude Code refuses as root unless <code class="docutils literal notranslate"><span class="pre">IS_SANDBOX=1</span></code> is set (#101). So as root crowsnest passes it only where it will work: <code class="docutils literal notranslate"><span class="pre">IS_SANDBOX=1</span></code> is in the environment of the spawn (crowsnest hands it on to the new session), or the config file says <code class="docutils literal notranslate"><span class="pre">root_bypass_ok</span> <span class="pre">=</span> <span class="pre">true</span></code>, for a <code class="docutils literal notranslate"><span class="pre">claude_bin</span></code> launcher that sets the variable itself (#161). Anywhere else an explicit <code class="docutils literal notranslate"><span class="pre">--permission-mode</span> <span class="pre">bypass</span></code> is refused, and an inherited or configured one is dropped with a warning naming these two fixes. An unknown mode name is refused before anything starts.</p>
 </section>
+</section>
+<section id="landing-in-order-across-repositories">
+<h2>Landing in order across repositories<a class="headerlink" href="#landing-in-order-across-repositories" title="Link to this heading">#</a></h2>
+<p>A change in one repository can need a change in another (an app calls what its library is gaining), and git cannot see it. The change says so in its description, one line per change it needs, as Zuul does:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="n">owner</span><span class="o">/</span><span class="n">lib</span><span class="c1">#12</span>
+</span></pre></div>
+</div>
+<p>With <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">init</span> <span class="pre">--hooks</span></code>, <code class="docutils literal notranslate"><span class="pre">PreToolUse</span></code> hooks run before every <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">merge</span></code>, every <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">api</span></code> merge and every merge through the GitHub connector, and refuse the merge while a declared change has not landed on its default branch, or has landed and is not yet in a release of a repository that tags its releases (a consumer that installs from a registry sees nothing before that). A <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> line that cannot be read refuses too. The refusal says what the change waits on and how to wait: <code class="docutils literal notranslate"><span class="pre">mergeset</span> <span class="pre">depends</span> <span class="pre">owner/app#5</span> <span class="pre">--wait</span> <span class="pre">1800</span></code>. A PR that declares nothing costs one GraphQL call and passes. A merge the hooks cannot see (one inside a script or a landing tool that calls <code class="docutils literal notranslate"><span class="pre">gh</span></code> itself) has to ask <code class="docutils literal notranslate"><span class="pre">mergeset</span> <span class="pre">depends</span></code> on its own. The reading and the state are mergeset’s (the <code class="docutils literal notranslate"><span class="pre">integrate</span></code> extra); <code class="docutils literal notranslate"><span class="pre">[depends_on]</span> <span class="pre">enabled</span> <span class="pre">=</span> <span class="pre">false</span></code> in the config file turns it off on a machine.</p>
 </section>
 <section id="keeping-a-machine-inside-its-memory">
 <h2>Keeping a machine inside its memory<a class="headerlink" href="#keeping-a-machine-inside-its-memory" title="Link to this heading">#</a></h2>
@@ -741,7 +751,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-03 19:09 UTC from <a href="https://github.com/thorwhalen/crowsnest/commit/005c8d7a11501b74d1a6f2200527263056a7fc0f">005c8d7</a> (main) · crowsnest 0.0.164 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-03 19:49 UTC from <a href="https://github.com/thorwhalen/crowsnest/commit/aa05b348ce4a43ebf3e576afaf26f673e9793650">aa05b34</a> (main) · crowsnest 0.0.165 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -776,7 +786,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=dd8d4017"></script>
+      <script src="_static/documentation_options.js?v=79f5c40e"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

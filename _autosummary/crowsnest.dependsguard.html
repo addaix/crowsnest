@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.dependsguard - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.egress" href="crowsnest.egress.html" /><link rel="prev" title="crowsnest.courier" href="crowsnest.courier.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.dependsguard"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.dependsguard.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.dependsguard.Checker"><code class="docutils literal notranslate"><span class="pre">Checker</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.dependsguard.DEADLINE"><code class="docutils literal notranslate"><span class="pre">DEADLINE</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.dependsguard.MCP_MERGE"><code class="docutils literal notranslate"><span class="pre">MCP_MERGE</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.dependsguard.PRE_MERGE"><code class="docutils literal notranslate"><span class="pre">PRE_MERGE</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.dependsguard.UNRESOLVABLE"><code class="docutils literal notranslate"><span class="pre">UNRESOLVABLE</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.dependsguard.abandoned"><code class="docutils literal notranslate"><span class="pre">abandoned</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.dependsguard.handle"><code class="docutils literal notranslate"><span class="pre">handle()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.dependsguard.hook_output"><code class="docutils literal notranslate"><span class="pre">hook_output()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.dependsguard.merge_targets"><code class="docutils literal notranslate"><span class="pre">merge_targets()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.dependsguard.reason_for"><code class="docutils literal notranslate"><span class="pre">reason_for()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.dependsguard.resolve_target"><code class="docutils literal notranslate"><span class="pre">resolve_target()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.dependsguard</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.dependsguard">
+<span id="crowsnest-dependsguard"></span><h1>crowsnest.dependsguard<a class="headerlink" href="#module-crowsnest.dependsguard" title="Link to this heading">#</a></h1>
+<p>Land in order across repositories: refuse a merge whose declared dependencies are not in (#309).</p>
+<p>A change in one repository can need a change in another, and git cannot see it. The
+change says so in its description, <code class="docutils literal notranslate"><span class="pre">Depends-On:</span> <span class="pre">owner/lib#12</span></code> (Zuul’s word), and
+mergeset reads the declaration and the state of each change it names
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.depends.check_change()</span></code>): landed on the default branch, and released
+where the repository makes releases, since a consumer that installs from a registry
+sees nothing before that. This module is the mode around it: <em>when</em> to ask (just before
+a merge), and what to do with a change that must not land yet (refuse, and say what it
+waits on).</p>
+<dl class="simple">
+<dt>When</dt><dd><p><code class="docutils literal notranslate"><span class="pre">PreToolUse</span></code> hooks (<a class="reference internal" href="crowsnest.init.html#crowsnest.init.HOOKS" title="crowsnest.init.HOOKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.init.HOOKS</span></code></a>), all answered by <a class="reference internal" href="#crowsnest.dependsguard.handle" title="crowsnest.dependsguard.handle"><code class="xref py py-func docutils literal notranslate"><span class="pre">handle()</span></code></a>:
+<code class="docutils literal notranslate"><span class="pre">Bash</span></code> filtered by Claude Code’s <code class="docutils literal notranslate"><span class="pre">if</span></code> to <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">merge</span></code> (<code class="docutils literal notranslate"><span class="pre">pre-merge</span></code>) and to
+<code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">api</span> <span class="pre">...</span> <span class="pre">/pulls/N/merge</span></code> (<code class="docutils literal notranslate"><span class="pre">pre-merge-api</span></code>), and the GitHub connector’s
+<code class="docutils literal notranslate"><span class="pre">merge_pull_request</span></code> tool (<code class="docutils literal notranslate"><span class="pre">pre-merge-tool</span></code>). A merge the session’s own tool
+call does not show is not seen: one run inside a script or another command (a
+landing tool that calls <code class="docutils literal notranslate"><span class="pre">gh</span></code> itself must ask mergeset on its own), a <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">push</span></code>
+to the default branch, a merge in the forge’s web page.</p>
+</dd>
+<dt>What it says</dt><dd><p>Nothing, when the PR declares no dependency or every one is ready. Otherwise a
+<code class="docutils literal notranslate"><span class="pre">deny</span></code> whose reason is mergeset’s report: each dependency waiting (open, merged
+into another branch, or landed and not yet released), blocked (closed without
+landing) or unknown, or a declaration that cannot be read; and how to wait.</p>
+</dd>
+<dt>The switch</dt><dd><p><code class="docutils literal notranslate"><span class="pre">[depends_on]</span> <span class="pre">enabled</span></code> in the config file, on by default: the declaration is the
+opt-in, and a PR without a <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> line costs one GraphQL call.</p>
+</dd>
+</dl>
+<p>A hook runs inside somebody else’s turn, so <a class="reference internal" href="#crowsnest.dependsguard.handle" title="crowsnest.dependsguard.handle"><code class="xref py py-func docutils literal notranslate"><span class="pre">handle()</span></code></a> never raises. It fails open
+on what it cannot read about the merge itself (which PR it is, or the PR’s own
+description): the merge goes ahead and <code class="docutils literal notranslate"><span class="pre">hook.log</span></code> says why. It never fails open on a
+declaration: a line it cannot read, a dependency it cannot read, and a check that does
+not finish within <a class="reference internal" href="#crowsnest.dependsguard.DEADLINE" title="crowsnest.dependsguard.DEADLINE"><code class="xref py py-data docutils literal notranslate"><span class="pre">DEADLINE</span></code></a> seconds all refuse. <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> is the
+<code class="docutils literal notranslate"><span class="pre">integrate</span></code> extra; without it (or with one too old to have <code class="docutils literal notranslate"><span class="pre">mergeset.depends</span></code>)
+the mode is silent.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.dependsguard.PRE_MERGE" title="crowsnest.dependsguard.PRE_MERGE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PRE_MERGE</span></code></a></p></td>
+<td><p>The hook kinds this module answers (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">hook</span> <span class="pre">&lt;kind&gt;</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.dependsguard.MCP_MERGE" title="crowsnest.dependsguard.MCP_MERGE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MCP_MERGE</span></code></a></p></td>
+<td><p>The GitHub connector's merge tool, as Claude Code names an MCP tool.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.dependsguard.DEADLINE" title="crowsnest.dependsguard.DEADLINE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEADLINE</span></code></a></p></td>
+<td><p>under the hooks' own timeout (60 s), past which Claude Code would let the merge go unchecked.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.dependsguard.abandoned" title="crowsnest.dependsguard.abandoned"><code class="xref py py-obj docutils literal notranslate"><span class="pre">abandoned</span></code></a></p></td>
+<td><p>True once a check was abandoned at its deadline with <code class="docutils literal notranslate"><span class="pre">gh</span></code> calls still running in worker threads; the CLI then exits without waiting for them.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.dependsguard.UNRESOLVABLE" title="crowsnest.dependsguard.UNRESOLVABLE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNRESOLVABLE</span></code></a></p></td>
+<td><p>A target that only the shell knows (a variable, a substitution, piped arguments).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.dependsguard.Checker" title="crowsnest.dependsguard.Checker"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Checker</span></code></a></p></td>
+<td><p>Where a PR's description and a dependency's state come from: <code class="docutils literal notranslate"><span class="pre">(repo_spec,</span> <span class="pre">number)</span> <span class="pre">-&gt;</span> <span class="pre">mergeset.depends.DependsReport</span></code>; raises when the PR itself cannot be read.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.dependsguard.handle" title="crowsnest.dependsguard.handle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">handle</span></code></a>(kind, payload, *[, config, checker, ...])</p></td>
+<td><p>Answer one <code class="docutils literal notranslate"><span class="pre">PreToolUse</span></code> hook: <code class="docutils literal notranslate"><span class="pre">{&quot;deny&quot;:</span> <span class="pre">reason}</span></code>, <code class="docutils literal notranslate"><span class="pre">{&quot;ok&quot;:</span> <span class="pre">[...]}</span></code>, or <code class="docutils literal notranslate"><span class="pre">{&quot;skipped&quot;:</span> <span class="pre">why}</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.dependsguard.hook_output" title="crowsnest.dependsguard.hook_output"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hook_output</span></code></a>(result)</p></td>
+<td><p>The JSON a <code class="docutils literal notranslate"><span class="pre">PreToolUse</span></code> hook prints for <code class="docutils literal notranslate"><span class="pre">result</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> to print nothing.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.dependsguard.merge_targets" title="crowsnest.dependsguard.merge_targets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_targets</span></code></a>(command)</p></td>
+<td><p>Every merge in <code class="docutils literal notranslate"><span class="pre">command</span></code>: <code class="docutils literal notranslate"><span class="pre">{&quot;pr&quot;:</span> <span class="pre">number</span> <span class="pre">|</span> <span class="pre">url</span> <span class="pre">|</span> <span class="pre">branch</span> <span class="pre">|</span> <span class="pre">&quot;&quot;</span> <span class="pre">|</span> <span class="pre">&quot;?&quot;,</span> <span class="pre">&quot;repo&quot;:</span> <span class="pre">spec</span> <span class="pre">|</span> <span class="pre">&quot;&quot;}</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.dependsguard.reason_for" title="crowsnest.dependsguard.reason_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reason_for</span></code></a>(reports)</p></td>
+<td><p>The text a refused merge shows the session: mergeset's lines, then what to do.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.dependsguard.resolve_target" title="crowsnest.dependsguard.resolve_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_target</span></code></a>(target, directories, *[, ...])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(owner/name,</span> <span class="pre">number)</span></code> of the PR a merge names, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.dependsguard.Checker">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.dependsguard.</span></span><span class="sig-name descname"><span class="pre">Checker</span></span><a class="headerlink" href="#crowsnest.dependsguard.Checker" title="Link to this definition">#</a></dt>
+<dd><p>Where a PR’s description and a dependency’s state come from:
+<code class="docutils literal notranslate"><span class="pre">(repo_spec,</span> <span class="pre">number)</span> <span class="pre">-&gt;</span> <span class="pre">mergeset.depends.DependsReport</span></code>; raises when the PR itself
+cannot be read.</p>
+<p>alias of <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a>]</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.dependsguard.DEADLINE">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.dependsguard.</span></span><span class="sig-name descname"><span class="pre">DEADLINE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">45.0</span></span><a class="headerlink" href="#crowsnest.dependsguard.DEADLINE" title="Link to this definition">#</a></dt>
+<dd><p>under the hooks’ own timeout (60 s), past which
+Claude Code would let the merge go unchecked.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Seconds the whole check may take</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.dependsguard.MCP_MERGE">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.dependsguard.</span></span><span class="sig-name descname"><span class="pre">MCP_MERGE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('^mcp__.*github.*__merge_pull_request$')</span></span><a class="headerlink" href="#crowsnest.dependsguard.MCP_MERGE" title="Link to this definition">#</a></dt>
+<dd><p>The GitHub connector’s merge tool, as Claude Code names an MCP tool.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.dependsguard.PRE_MERGE">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.dependsguard.</span></span><span class="sig-name descname"><span class="pre">PRE_MERGE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'pre-merge'</span></span><a class="headerlink" href="#crowsnest.dependsguard.PRE_MERGE" title="Link to this definition">#</a></dt>
+<dd><p>The hook kinds this module answers (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">hook</span> <span class="pre">&lt;kind&gt;</span></code>). Three commands, not
+one, because <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">init</span></code> registers a command once per event.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.dependsguard.UNRESOLVABLE">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.dependsguard.</span></span><span class="sig-name descname"><span class="pre">UNRESOLVABLE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'?'</span></span><a class="headerlink" href="#crowsnest.dependsguard.UNRESOLVABLE" title="Link to this definition">#</a></dt>
+<dd><p>A target that only the shell knows (a variable, a substitution, piped arguments).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.dependsguard.abandoned">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.dependsguard.</span></span><span class="sig-name descname"><span class="pre">abandoned</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#crowsnest.dependsguard.abandoned" title="Link to this definition">#</a></dt>
+<dd><p>True once a check was abandoned at its deadline with <code class="docutils literal notranslate"><span class="pre">gh</span></code> calls still running in
+worker threads; the CLI then exits without waiting for them.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.dependsguard.handle">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.dependsguard.</span></span><span class="sig-name descname"><span class="pre">handle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">payload</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">checker</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_mergeset_checker&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">find_pr</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">open_pr_of&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deadline</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">45.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/dependsguard.html#handle"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.dependsguard.handle" title="Link to this definition">#</a></dt>
+<dd><p>Answer one <code class="docutils literal notranslate"><span class="pre">PreToolUse</span></code> hook: <code class="docutils literal notranslate"><span class="pre">{&quot;deny&quot;:</span> <span class="pre">reason}</span></code>, <code class="docutils literal notranslate"><span class="pre">{&quot;ok&quot;:</span> <span class="pre">[...]}</span></code>, or <code class="docutils literal notranslate"><span class="pre">{&quot;skipped&quot;:</span> <span class="pre">why}</span></code>.</p>
+<p>Never raises: a failure is a line in <code class="docutils literal notranslate"><span class="pre">hook.log</span></code> and <code class="docutils literal notranslate"><span class="pre">{&quot;skipped&quot;:</span> <span class="pre">...}</span></code>, and the
+merge goes ahead.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.dependsguard.hook_output">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.dependsguard.</span></span><span class="sig-name descname"><span class="pre">hook_output</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/dependsguard.html#hook_output"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.dependsguard.hook_output" title="Link to this definition">#</a></dt>
+<dd><p>The JSON a <code class="docutils literal notranslate"><span class="pre">PreToolUse</span></code> hook prints for <code class="docutils literal notranslate"><span class="pre">result</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> to print nothing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.dependsguard.merge_targets">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.dependsguard.</span></span><span class="sig-name descname"><span class="pre">merge_targets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/dependsguard.html#merge_targets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.dependsguard.merge_targets" title="Link to this definition">#</a></dt>
+<dd><p>Every merge in <code class="docutils literal notranslate"><span class="pre">command</span></code>: <code class="docutils literal notranslate"><span class="pre">{&quot;pr&quot;:</span> <span class="pre">number</span> <span class="pre">|</span> <span class="pre">url</span> <span class="pre">|</span> <span class="pre">branch</span> <span class="pre">|</span> <span class="pre">&quot;&quot;</span> <span class="pre">|</span> <span class="pre">&quot;?&quot;,</span> <span class="pre">&quot;repo&quot;:</span> <span class="pre">spec</span> <span class="pre">|</span> <span class="pre">&quot;&quot;}</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">&quot;?&quot;</span></code> is a PR only the shell knows (<code class="docutils literal notranslate"><span class="pre">$n</span></code>, <code class="docutils literal notranslate"><span class="pre">$(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">xargs</span></code>).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">merge_targets</span><span class="p">(</span><span class="s1">'gh pr merge 12 --squash -R o/r'</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">[{'pr': '12', 'repo': 'o/r'}]</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">merge_targets</span><span class="p">(</span><span class="s1">'cd app &amp;&amp; gh pr merge --squash --delete-branch'</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">[{'pr': '', 'repo': ''}]</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">merge_targets</span><span class="p">(</span><span class="s1">'gh pr checks 3 &amp;&amp; gh pr merge https://github.com/o/r/pull/3 --squash'</span><span class="p">)</span>
+</span><span data-line="6"><span class="go">[{'pr': 'https://github.com/o/r/pull/3', 'repo': ''}]</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">merge_targets</span><span class="p">(</span><span class="s1">'GH_REPO=o/x gh pr merge 5'</span><span class="p">)</span>
+</span><span data-line="8"><span class="go">[{'pr': '5', 'repo': 'o/x'}]</span>
+</span><span data-line="9"><span class="gp">&gt;&gt;&gt; </span><span class="n">merge_targets</span><span class="p">(</span><span class="s1">'gh api -X PUT repos/o/r/pulls/7/merge'</span><span class="p">)</span>
+</span><span data-line="10"><span class="go">[{'pr': '7', 'repo': 'o/r'}]</span>
+</span><span data-line="11"><span class="gp">&gt;&gt;&gt; </span><span class="n">merge_targets</span><span class="p">(</span><span class="s1">'echo 5 | xargs gh pr merge'</span><span class="p">)</span>
+</span><span data-line="12"><span class="go">[{'pr': '?', 'repo': ''}]</span>
+</span><span data-line="13"><span class="gp">&gt;&gt;&gt; </span><span class="n">merge_targets</span><span class="p">(</span><span class="s1">'gh pr view 3'</span><span class="p">)</span>
+</span><span data-line="14"><span class="go">[]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.dependsguard.reason_for">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.dependsguard.</span></span><span class="sig-name descname"><span class="pre">reason_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reports</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/dependsguard.html#reason_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.dependsguard.reason_for" title="Link to this definition">#</a></dt>
+<dd><p>The text a refused merge shows the session: mergeset’s lines, then what to do.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.dependsguard.resolve_target">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.dependsguard.</span></span><span class="sig-name descname"><span class="pre">resolve_target</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="pre">target,</span> <span class="pre">directories,</span> <span class="pre">*,</span> <span class="pre">find_pr=&lt;function</span> <span class="pre">open_pr_of&gt;,</span> <span class="pre">environ=environ({'SHELL':</span> <span class="pre">'/bin/bash',</span> <span class="pre">'SELENIUM_JAR_PATH':</span> <span class="pre">'/usr/share/java/selenium-server.jar',</span> <span class="pre">'GITHUB_WORKSPACE':</span> <span class="pre">'/home/runner/work/crowsnest/crowsnest',</span> <span class="pre">'JAVA_HOME_11_X64':</span> <span class="pre">'/usr/lib/jvm/temurin-11-jdk-amd64',</span> <span class="pre">'JAVA_HOME_25_X64':</span> <span class="pre">'/usr/lib/jvm/temurin-25-jdk-amd64',</span> <span class="pre">'PROJECT_NAME':</span> <span class="pre">'crowsnest',</span> <span class="pre">'PKG_CONFIG_PATH':</span> <span class="pre">'/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig',</span> <span class="pre">'GITHUB_PATH':</span> <span class="pre">'/home/runner/work/_temp/_runner_file_commands/add_path_ca77498c-f927-4bdc-ba0b-087e046690d7',</span> <span class="pre">'GITHUB_ACTION':</span> <span class="pre">'__i2mint_epythet',</span> <span class="pre">'JAVA_HOME':</span> <span class="pre">'/usr/lib/jvm/temurin-25-jdk-amd64',</span> <span class="pre">'GITHUB_RUN_NUMBER':</span> <span class="pre">'762',</span> <span class="pre">'RUNNER_NAME':</span> <span class="pre">'GitHub</span> <span class="pre">Actions</span> <span class="pre">1000077819',</span> <span class="pre">'GRADLE_HOME':</span> <span class="pre">'/usr/share/gradle-9.9.3',</span> <span class="pre">'GITHUB_REPOSITORY_OWNER_ID':</span> <span class="pre">'1906276',</span> <span class="pre">'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE':</span> <span class="pre">'/opt/actionarchivecache',</span> <span class="pre">'XDG_CONFIG_HOME':</span> <span class="pre">'/home/runner/.config',</span> <span class="pre">'Python_ROOT_DIR':</span> <span class="pre">'/opt/hostedtoolcache/Python/3.12.16/x64',</span> <span class="pre">'MEMORY_PRESSURE_WRITE':</span> <span class="pre">'c29tZSAyMDAwMDAgMjAwMDAwMAA=',</span> <span class="pre">'DOTNET_SKIP_FIRST_TIME_EXPERIENCE':</span> <span class="pre">'1',</span> <span class="pre">'ANT_HOME':</span> <span class="pre">'/usr/share/ant',</span> <span class="pre">'GITHUB_TRIGGERING_ACTOR':</span> <span class="pre">'thorwhalen',</span> <span class="pre">'pythonLocation':</span> <span class="pre">'/opt/hostedtoolcache/Python/3.12.16/x64',</span> <span class="pre">'GITHUB_REF_TYPE':</span> <span class="pre">'branch',</span> <span class="pre">'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS':</span> <span class="pre">'3650',</span> <span class="pre">'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED':</span> <span class="pre">'1',</span> <span class="pre">'ANDROID_NDK':</span> <span class="pre">'/usr/local/lib/android/sdk/ndk/27.3.13750724',</span> <span class="pre">'BOOTSTRAP_HASKELL_NONINTERACTIVE':</span> <span class="pre">'1',</span> <span class="pre">'PWD':</span> <span class="pre">'/home/runner/work/crowsnest/crowsnest',</span> <span class="pre">'PIPX_BIN_DIR':</span> <span class="pre">'/opt/pipx_bin',</span> <span class="pre">'LOGNAME':</span> <span class="pre">'runner',</span> <span class="pre">'GITHUB_ARTIFACTS_LIST':</span> <span class="pre">'/home/runner/work/_temp/_runner_file_commands/artifacts_list_ca77498c-f927-4bdc-ba0b-087e046690d7',</span> <span class="pre">'GITHUB_REPOSITORY_ID':</span> <span class="pre">'1359083935',</span> <span class="pre">'GITHUB_ACTIONS':</span> <span class="pre">'true',</span> <span class="pre">'USE_BAZEL_FALLBACK_VERSION':</span> <span class="pre">'silent:',</span> <span class="pre">'ANDROID_NDK_LATEST_HOME':</span> <span class="pre">'/usr/local/lib/android/sdk/ndk/30.0.16248370',</span> <span class="pre">'SYSTEMD_EXEC_PID':</span> <span class="pre">'1960',</span> <span class="pre">'GITHUB_SHA':</span> <span class="pre">'aa05b348ce4a43ebf3e576afaf26f673e9793650',</span> <span class="pre">'GITHUB_WORKFLOW_REF':</span> <span class="pre">'thorwhalen/crowsnest/.github/workflows/ci.yml&#64;refs/heads/main',</span> <span class="pre">'POWERSHELL_DISTRIBUTION_CHANNEL':</span> <span class="pre">'GitHub-Actions-Linux',</span> <span class="pre">'RUNNER_ENVIRONMENT':</span> <span class="pre">'github-hosted',</span> <span class="pre">'DOTNET_MULTILEVEL_LOOKUP':</span> <span class="pre">'0',</span> <span class="pre">'GOROOT_1_27_X64':</span> <span class="pre">'/opt/hostedtoolcache/go/1.27.4/x64',</span> <span class="pre">'GITHUB_REF':</span> <span class="pre">'refs/heads/main',</span> <span class="pre">'RUNNER_OS':</span> <span class="pre">'Linux',</span> <span class="pre">'GITHUB_REF_PROTECTED':</span> <span class="pre">'false',</span> <span class="pre">'HOME':</span> <span class="pre">'/home/runner',</span> <span class="pre">'GITHUB_API_URL':</span> <span class="pre">'https://api.github.com',</span> <span class="pre">'LANG':</span> <span class="pre">'C.UTF-8',</span> <span class="pre">'GOROOT_1_25_X64':</span> <span class="pre">'/opt/hostedtoolcache/go/1.25.14/x64',</span> <span class="pre">'RUNNER_TRACKING_ID':</span> <span class="pre">'github_8c4ccf4c-3e58-47a4-86bf-2ee7c295ef8a',</span> <span class="pre">'RUNNER_ARCH':</span> <span class="pre">'X64',</span> <span class="pre">'MEMORY_PRESSURE_WATCH':</span> <span class="pre">'/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure',</span> <span class="pre">'RUNNER_TEMP':</span> <span class="pre">'/home/runner/work/_temp',</span> <span class="pre">'GITHUB_STATE':</span> <span class="pre">'/home/runner/work/_temp/_runner_file_commands/save_state_ca77498c-f927-4bdc-ba0b-087e046690d7',</span> <span class="pre">'EDGEWEBDRIVER':</span> <span class="pre">'/usr/local/share/edge_driver',</span> <span class="pre">'JAVA_HOME_21_X64':</span> <span class="pre">'/usr/lib/jvm/temurin-21-jdk-amd64',</span> <span class="pre">'GITHUB_ENV':</span> <span class="pre">'/home/runner/work/_temp/_runner_file_commands/set_env_ca77498c-f927-4bdc-ba0b-087e046690d7',</span> <span class="pre">'GITHUB_EVENT_PATH':</span> <span class="pre">'/home/runner/work/_temp/_github_workflow/event.json',</span> <span class="pre">'INVOCATION_ID':</span> <span class="pre">'b3d29acb759c4fdeab996d833aba10d3',</span> <span class="pre">'GITHUB_EVENT_NAME':</span> <span class="pre">'push',</span> <span class="pre">'GITHUB_RUN_ID':</span> <span class="pre">'47188805781',</span> <span class="pre">'JAVA_HOME_17_X64':</span> <span class="pre">'/usr/lib/jvm/temurin-17-jdk-amd64',</span> <span class="pre">'ANDROID_NDK_HOME':</span> <span class="pre">'/usr/local/lib/android/sdk/ndk/27.3.13750724',</span> <span class="pre">'GITHUB_STEP_SUMMARY':</span> <span class="pre">'/home/runner/work/_temp/_runner_file_commands/step_summary_ca77498c-f927-4bdc-ba0b-087e046690d7',</span> <span class="pre">'HOMEBREW_NO_AUTO_UPDATE':</span> <span class="pre">'1',</span> <span class="pre">'GITHUB_ACTOR':</span> <span class="pre">'thorwhalen',</span> <span class="pre">'NVM_DIR':</span> <span class="pre">'/home/runner/.nvm',</span> <span class="pre">'SGX_AESM_ADDR':</span> <span class="pre">'1',</span> <span class="pre">'GITHUB_RUN_ATTEMPT':</span> <span class="pre">'1',</span> <span class="pre">'ANDROID_HOME':</span> <span class="pre">'/usr/local/lib/android/sdk',</span> <span class="pre">'GITHUB_GRAPHQL_URL':</span> <span class="pre">'https://api.github.com/graphql',</span> <span class="pre">'ACCEPT_EULA':</span> <span class="pre">'Y',</span> <span class="pre">'USER':</span> <span class="pre">'runner',</span> <span class="pre">'PSModulePath':</span> <span class="pre">'/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1',</span> <span class="pre">'GITHUB_ACTION_PATH':</span> <span class="pre">'/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages',</span> <span class="pre">'GITHUB_SERVER_URL':</span> <span class="pre">'https://github.com',</span> <span class="pre">'PIPX_HOME':</span> <span class="pre">'/opt/pipx',</span> <span class="pre">'GECKOWEBDRIVER':</span> <span class="pre">'/usr/local/share/gecko_driver',</span> <span class="pre">'CHROMEWEBDRIVER':</span> <span class="pre">'/usr/local/share/chromedriver-linux64',</span> <span class="pre">'SHLVL':</span> <span class="pre">'1',</span> <span class="pre">'ANDROID_SDK_ROOT':</span> <span class="pre">'/usr/local/lib/android/sdk',</span> <span class="pre">'VCPKG_INSTALLATION_ROOT':</span> <span class="pre">'/usr/local/share/vcpkg',</span> <span class="pre">'GITHUB_ACTOR_ID':</span> <span class="pre">'1906276',</span> <span class="pre">'ACTIONS_ORCHESTRATION_ID':</span> <span class="pre">'5a669be7-cec0-88b8-aca9-811208f9ce9a.ci.github-pages.__default',</span> <span class="pre">'RUNNER_TOOL_CACHE':</span> <span class="pre">'/opt/hostedtoolcache',</span> <span class="pre">'ImageVersion':</span> <span class="pre">'20261129.15.1',</span> <span class="pre">'Python3_ROOT_DIR':</span> <span class="pre">'/opt/hostedtoolcache/Python/3.12.16/x64',</span> <span class="pre">'DOTNET_NOLOGO':</span> <span class="pre">'1',</span> <span class="pre">'GITHUB_ARTIFACTS':</span> <span class="pre">'/home/runner/work/_temp/_runner_file_commands/artifacts_ca77498c-f927-4bdc-ba0b-087e046690d7',</span> <span class="pre">'GITHUB_WORKFLOW_SHA':</span> <span class="pre">'aa05b348ce4a43ebf3e576afaf26f673e9793650',</span> <span class="pre">'GITHUB_REF_NAME':</span> <span class="pre">'main',</span> <span class="pre">'GITHUB_JOB':</span> <span class="pre">'github-pages',</span> <span class="pre">'LD_LIBRARY_PATH':</span> <span class="pre">'/opt/hostedtoolcache/Python/3.12.16/x64/lib',</span> <span class="pre">'XDG_RUNTIME_DIR':</span> <span class="pre">'/run/user/1001',</span> <span class="pre">'AZURE_EXTENSION_DIR':</span> <span class="pre">'/opt/az/azcliextensions',</span> <span class="pre">'GOROOT_1_26_X64':</span> <span class="pre">'/opt/hostedtoolcache/go/1.26.11/x64',</span> <span class="pre">'GITHUB_REPOSITORY':</span> <span class="pre">'thorwhalen/crowsnest',</span> <span class="pre">'Python2_ROOT_DIR':</span> <span class="pre">'/opt/hostedtoolcache/Python/3.12.16/x64',</span> <span class="pre">'CHROME_BIN':</span> <span class="pre">'/usr/bin/google-chrome',</span> <span class="pre">'ANDROID_NDK_ROOT':</span> <span class="pre">'/usr/local/lib/android/sdk/ndk/27.3.13750724',</span> <span class="pre">'GITHUB_RETENTION_DAYS':</span> <span class="pre">'90',</span> <span class="pre">'JOURNAL_STREAM':</span> <span class="pre">'10:12246',</span> <span class="pre">'RUNNER_WORKSPACE':</span> <span class="pre">'/home/runner/work/crowsnest',</span> <span class="pre">'GITHUB_ACTION_REPOSITORY':</span> <span class="pre">'',</span> <span class="pre">'HCA_CLOUD_PROVIDER':</span> <span class="pre">'azure',</span> <span class="pre">'PATH':</span> <span class="pre">'/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin',</span> <span class="pre">'GITHUB_BASE_REF':</span> <span class="pre">'',</span> <span class="pre">'GHCUP_INSTALL_BASE_PREFIX':</span> <span class="pre">'/usr/local',</span> <span class="pre">'CI':</span> <span class="pre">'true',</span> <span class="pre">'SWIFT_PATH':</span> <span class="pre">'/usr/share/swift/usr/bin',</span> <span class="pre">'ImageOS':</span> <span class="pre">'ubuntu26',</span> <span class="pre">'GITHUB_REPOSITORY_OWNER':</span> <span class="pre">'thorwhalen',</span> <span class="pre">'GITHUB_HEAD_REF':</span> <span class="pre">'',</span> <span class="pre">'GITHUB_ACTION_REF':</span> <span class="pre">'',</span> <span class="pre">'ENABLE_RUNNER_TRACING':</span> <span class="pre">'true',</span> <span class="pre">'GITHUB_WORKFLOW':</span> <span class="pre">'Continuous</span> <span class="pre">Integration',</span> <span class="pre">'DEBIAN_FRONTEND':</span> <span class="pre">'noninteractive',</span> <span class="pre">'GITHUB_OUTPUT':</span> <span class="pre">'/home/runner/work/_temp/_runner_file_commands/set_output_ca77498c-f927-4bdc-ba0b-087e046690d7',</span> <span class="pre">'AGENT_TOOLSDIRECTORY':</span> <span class="pre">'/opt/hostedtoolcache',</span> <span class="pre">'_':</span> <span class="pre">'/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet',</span> <span class="pre">'EPYTHET_PROJECT_DIR':</span> <span class="pre">'/home/runner/work/crowsnest/crowsnest',</span> <span class="pre">'EPYTHET_OVERRIDES':</span> <span class="pre">'{&quot;api_generator&quot;:</span> <span class="pre">&quot;autosummary&quot;,</span> <span class="pre">&quot;ignore&quot;:</span> <span class="pre">[&quot;tests/&quot;,</span> <span class="pre">&quot;scrap/&quot;,</span> <span class="pre">&quot;examples/&quot;]}',</span> <span class="pre">'EPYTHET_BUILD_INFO':</span> <span class="pre">'{&quot;schema_version&quot;:</span> <span class="pre">1,</span> <span class="pre">&quot;built_at&quot;:</span> <span class="pre">&quot;2026-12-03T19:49:31Z&quot;,</span> <span class="pre">&quot;package&quot;:</span> <span class="pre">{&quot;name&quot;:</span> <span class="pre">&quot;crowsnest&quot;,</span> <span class="pre">&quot;version&quot;:</span> <span class="pre">&quot;0.0.165&quot;,</span> <span class="pre">&quot;display_name&quot;:</span> <span class="pre">&quot;crowsnest&quot;,</span> <span class="pre">&quot;source&quot;:</span> <span class="pre">&quot;pyproject.toml&quot;},</span> <span class="pre">&quot;git&quot;:</span> <span class="pre">{&quot;available&quot;:</span> <span class="pre">true,</span> <span class="pre">&quot;commit&quot;:</span> <span class="pre">&quot;aa05b348ce4a43ebf3e576afaf26f673e9793650&quot;,</span> <span class="pre">&quot;short_commit&quot;:</span> <span class="pre">&quot;aa05b34&quot;,</span> <span class="pre">&quot;branch&quot;:</span> <span class="pre">&quot;main&quot;,</span> <span class="pre">&quot;tags&quot;:</span> <span class="pre">[],</span> <span class="pre">&quot;dirty&quot;:</span> <span class="pre">false,</span> <span class="pre">&quot;remote_url&quot;:</span> <span class="pre">&quot;https://github.com/thorwhalen/crowsnest&quot;,</span> <span class="pre">&quot;commit_url&quot;:</span> <span class="pre">&quot;https://github.com/thorwhalen/crowsnest/commit/aa05b348ce4a43ebf3e576afaf26f673e9793650&quot;,</span> <span class="pre">&quot;error&quot;:</span> <span class="pre">null},</span> <span class="pre">&quot;ci&quot;:</span> <span class="pre">{&quot;provider&quot;:</span> <span class="pre">&quot;github&quot;,</span> <span class="pre">&quot;repository&quot;:</span> <span class="pre">&quot;thorwhalen/crowsnest&quot;,</span> <span class="pre">&quot;sha&quot;:</span> <span class="pre">&quot;aa05b348ce4a43ebf3e576afaf26f673e9793650&quot;,</span> <span class="pre">&quot;sha_in_history&quot;:</span> <span class="pre">true,</span> <span class="pre">&quot;ref&quot;:</span> <span class="pre">&quot;refs/heads/main&quot;,</span> <span class="pre">&quot;ref_name&quot;:</span> <span class="pre">&quot;main&quot;,</span> <span class="pre">&quot;run_id&quot;:</span> <span class="pre">&quot;47188805781&quot;,</span> <span class="pre">&quot;run_url&quot;:</span> <span class="pre">&quot;https://github.com/thorwhalen/crowsnest/actions/runs/47188805781&quot;,</span> <span class="pre">&quot;server_url&quot;:</span> <span class="pre">&quot;https://github.com&quot;},</span> <span class="pre">&quot;tools&quot;:</span> <span class="pre">{&quot;epythet&quot;:</span> <span class="pre">&quot;0.2.25&quot;,</span> <span class="pre">&quot;sphinx&quot;:</span> <span class="pre">&quot;9.1.1&quot;,</span> <span class="pre">&quot;docutils&quot;:</span> <span class="pre">&quot;0.22.4&quot;,</span> <span class="pre">&quot;python&quot;:</span> <span class="pre">&quot;3.12.16&quot;},</span> <span class="pre">&quot;config&quot;:</span> <span class="pre">{&quot;theme&quot;:</span> <span class="pre">&quot;auto&quot;,</span> <span class="pre">&quot;html_theme&quot;:</span> <span class="pre">&quot;shibuya&quot;,</span> <span class="pre">&quot;accent&quot;:</span> <span class="pre">&quot;#91390a&quot;,</span> <span class="pre">&quot;mode&quot;:</span> <span class="pre">&quot;auto&quot;,</span> <span class="pre">&quot;api_generator&quot;:</span> <span class="pre">&quot;autosummary&quot;,</span> <span class="pre">&quot;ignore&quot;:</span> <span class="pre">[&quot;tests/&quot;,</span> <span class="pre">&quot;scrap/&quot;,</span> <span class="pre">&quot;examples/&quot;],</span> <span class="pre">&quot;agent_outputs&quot;:</span> <span class="pre">true,</span> <span class="pre">&quot;aggregates&quot;:</span> <span class="pre">[&quot;md&quot;],</span> <span class="pre">&quot;ai_artifacts&quot;:</span> <span class="pre">true,</span> <span class="pre">&quot;provenance&quot;:</span> <span class="pre">true,</span> <span class="pre">&quot;docs_dir&quot;:</span> <span class="pre">&quot;docsrc&quot;},</span> <span class="pre">&quot;site&quot;:</span> <span class="pre">{&quot;modules_documented&quot;:</span> <span class="pre">null,</span> <span class="pre">&quot;objects_documented&quot;:</span> <span class="pre">null},</span> <span class="pre">&quot;pypi&quot;:</span> <span class="pre">{&quot;checked&quot;:</span> <span class="pre">true,</span> <span class="pre">&quot;latest&quot;:</span> <span class="pre">&quot;0.0.166&quot;,</span> <span class="pre">&quot;relation&quot;:</span> <span class="pre">&quot;behind&quot;,</span> <span class="pre">&quot;error&quot;:</span> <span class="pre">null},</span> <span class="pre">&quot;reproduce&quot;:</span> <span class="pre">&quot;git</span> <span class="pre">clone</span> <span class="pre">https://github.com/thorwhalen/crowsnest</span> <span class="pre">&amp;&amp;</span> <span class="pre">cd</span> <span class="pre">crowsnest\\ngit</span> <span class="pre">checkout</span> <span class="pre">aa05b348ce4a43ebf3e576afaf26f673e9793650\\npip</span> <span class="pre">install</span> <span class="pre">\\&quot;epythet==0.2.25\\&quot;\\nepythet</span> <span class="pre">quickstart</span> <span class="pre">.</span> <span class="pre">--ignore</span> <span class="pre">tests/</span> <span class="pre">scrap/</span> <span class="pre">examples/&quot;,</span> <span class="pre">&quot;warnings&quot;:</span> <span class="pre">[],</span> <span class="pre">&quot;alignment&quot;:</span> <span class="pre">{&quot;aligned&quot;:</span> <span class="pre">false,</span> <span class="pre">&quot;notes&quot;:</span> <span class="pre">[&quot;The</span> <span class="pre">documented</span> <span class="pre">version</span> <span class="pre">(0.0.165)</span> <span class="pre">is</span> <span class="pre">behind</span> <span class="pre">the</span> <span class="pre">latest</span> <span class="pre">release</span> <span class="pre">on</span> <span class="pre">PyPI</span> <span class="pre">(0.0.166):</span> <span class="pre">`pip</span> <span class="pre">install</span> <span class="pre">crowsnest`</span> <span class="pre">gives</span> <span class="pre">newer</span> <span class="pre">code</span> <span class="pre">than</span> <span class="pre">these</span> <span class="pre">docs</span> <span class="pre">describe.&quot;]}}',</span> <span class="pre">'DOCUTILSCONFIG':</span> <span class="pre">'/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'})</span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/dependsguard.html#resolve_target"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.dependsguard.resolve_target" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(owner/name,</span> <span class="pre">number)</span></code> of the PR a merge names, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<p>As <code class="docutils literal notranslate"><span class="pre">gh</span></code> reads it: a url names both; otherwise the repository is <code class="docutils literal notranslate"><span class="pre">--repo</span></code>, else
+<code class="docutils literal notranslate"><span class="pre">$GH_REPO</span></code>, else the checkout the command runs in; no argument, or a branch name,
+is that branch’s open PR.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.courier.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.courier</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.egress.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.egress</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=79f5c40e"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>
