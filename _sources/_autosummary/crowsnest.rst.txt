@@ -46,6 +46,7 @@
    canary
    claims
    config
+   conflictwarn
    courier
    egress
    envelope_cache

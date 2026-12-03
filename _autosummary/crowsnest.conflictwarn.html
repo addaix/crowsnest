@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.conflictwarn - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.courier" href="crowsnest.courier.html" /><link rel="prev" title="crowsnest.config" href="crowsnest.config.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.conflictwarn"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.conflictwarn.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.CALL_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">CALL_TIMEOUT</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.MAX_PRS"><code class="docutils literal notranslate"><span class="pre">MAX_PRS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.OPENED"><code class="docutils literal notranslate"><span class="pre">OPENED</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.ORACLE_BUDGET"><code class="docutils literal notranslate"><span class="pre">ORACLE_BUDGET</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.Oracle"><code class="docutils literal notranslate"><span class="pre">Oracle</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.SENDER"><code class="docutils literal notranslate"><span class="pre">SENDER</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.clone_for"><code class="docutils literal notranslate"><span class="pre">clone_for()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.context_for"><code class="docutils literal notranslate"><span class="pre">context_for()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.directories_named"><code class="docutils literal notranslate"><span class="pre">directories_named()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.enrolled"><code class="docutils literal notranslate"><span class="pre">enrolled()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.handle"><code class="docutils literal notranslate"><span class="pre">handle()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.hook_output"><code class="docutils literal notranslate"><span class="pre">hook_output()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.notify_owners"><code class="docutils literal notranslate"><span class="pre">notify_owners()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.open_pr_of"><code class="docutils literal notranslate"><span class="pre">open_pr_of()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.owners"><code class="docutils literal notranslate"><span class="pre">owners()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.conflictwarn.pr_in_output"><code class="docutils literal notranslate"><span class="pre">pr_in_output()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.conflictwarn</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.conflictwarn">
+<span id="crowsnest-conflictwarn"></span><h1>crowsnest.conflictwarn<a class="headerlink" href="#module-crowsnest.conflictwarn" title="Link to this heading">#</a></h1>
+<p>Early conflict warning: when a change opens as a PR, say what it will collide with (#305).</p>
+<p>Two sessions working in parallel lanes of one repository find out that they edited the
+same lines when the second one lands, an hour or a day later, and has to update and
+resolve. The collision was knowable the moment the second PR opened: <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">merge-tree</span>
+<span class="pre">--write-tree</span></code> against each other open PR, chained through the base, answers it in
+milliseconds with no checkout. The oracle that does so is mergeset’s
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.collide.pr_collisions()</span></code>); this module is the mode around it: <em>when</em> to
+ask, <em>whom</em> to tell, and the switch that turns it on.</p>
+<dl class="simple">
+<dt>When</dt><dd><p>A <code class="docutils literal notranslate"><span class="pre">PostToolUse</span></code> hook on <code class="docutils literal notranslate"><span class="pre">Bash</span></code>, filtered by Claude Code’s <code class="docutils literal notranslate"><span class="pre">if</span></code> to
+<code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">create</span></code> (and, with <code class="docutils literal notranslate"><span class="pre">on_push</span></code>, to <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">push</span></code>), runs
+<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">hook</span> <span class="pre">pr-opened</span></code> / <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">hook</span> <span class="pre">pushed</span></code> (<a class="reference internal" href="crowsnest.init.html#crowsnest.init.HOOKS" title="crowsnest.init.HOOKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.init.HOOKS</span></code></a>).
+The PR is read from the command’s own output (<code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">create</span></code> prints its url), or,
+for a push, looked up by the pushed branch.</p>
+</dd>
+<dt>Who is told</dt><dd><p>The session that opened or pushed, in the same turn: the hook’s
+<code class="docutils literal notranslate"><span class="pre">additionalContext</span></code>, which Claude Code shows the model next to the tool result. And,
+with <code class="docutils literal notranslate"><span class="pre">tell_owners</span></code>, each live session whose checkout is on the other PR’s branch, by
+<a class="reference internal" href="crowsnest.switchboard.html#crowsnest.switchboard.tell" title="crowsnest.switchboard.tell"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.switchboard.tell()</span></code></a>.</p>
+</dd>
+<dt>What they are told</dt><dd><p>A certain textual <strong>conflict</strong> (git’s own list of files) apart from **shares files,
+may interact** (a clean merge of changes to the same files, which only a test can
+clear). The oracle’s words: <code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.collide.describe()</span></code>.</p>
+</dd>
+<dt>The switch</dt><dd><p><code class="docutils literal notranslate"><span class="pre">[conflict_warn]</span> <span class="pre">repos</span></code> in the config file (<code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.config.conflict_warn_settings()</span></code>).
+Empty is off, and a repository not listed is never checked: the mode is rolled out
+to the repositories with parallel lanes first.</p>
+</dd>
+</dl>
+<p>A hook runs inside somebody else’s turn, so <a class="reference internal" href="#crowsnest.conflictwarn.handle" title="crowsnest.conflictwarn.handle"><code class="xref py py-func docutils literal notranslate"><span class="pre">handle()</span></code></a> never raises: every failure is
+one line in <code class="docutils literal notranslate"><span class="pre">hook.log</span></code> and a <code class="docutils literal notranslate"><span class="pre">skipped</span></code> reason in the result, and the turn goes on.
+<code class="docutils literal notranslate"><span class="pre">mergeset</span></code> is the <code class="docutils literal notranslate"><span class="pre">integrate</span></code> extra; without it the mode is silent.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.OPENED" title="crowsnest.conflictwarn.OPENED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OPENED</span></code></a></p></td>
+<td><p>The two hook kinds this module answers (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">hook</span> <span class="pre">&lt;kind&gt;</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.SENDER" title="crowsnest.conflictwarn.SENDER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SENDER</span></code></a></p></td>
+<td><p>The sender a told session sees.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.CALL_TIMEOUT" title="crowsnest.conflictwarn.CALL_TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CALL_TIMEOUT</span></code></a></p></td>
+<td><p>Seconds any one <code class="docutils literal notranslate"><span class="pre">git</span></code>/<code class="docutils literal notranslate"><span class="pre">gh</span></code> call here may take.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.ORACLE_BUDGET" title="crowsnest.conflictwarn.ORACLE_BUDGET"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ORACLE_BUDGET</span></code></a></p></td>
+<td><p>Seconds the oracle may take in all (<code class="docutils literal notranslate"><span class="pre">gh</span></code>, fetches, merges); what it leaves no time for is reported as not compared.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.MAX_PRS" title="crowsnest.conflictwarn.MAX_PRS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_PRS</span></code></a></p></td>
+<td><p>At most this many open PRs are compared.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.Oracle" title="crowsnest.conflictwarn.Oracle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Oracle</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(repo_spec,</span> <span class="pre">number,</span> <span class="pre">*,</span> <span class="pre">repo)</span> <span class="pre">-&gt;</span> <span class="pre">report</span></code> with mergeset's report shape.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.check" title="crowsnest.conflictwarn.check"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check</span></code></a>(repo_spec, number, *, repo[, ...])</p></td>
+<td><p>Run the oracle for <code class="docutils literal notranslate"><span class="pre">repo_spec#number</span></code> in the clone <code class="docutils literal notranslate"><span class="pre">repo</span></code>, and tell the owners.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.clone_for" title="crowsnest.conflictwarn.clone_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clone_for</span></code></a>(repo_spec, directories)</p></td>
+<td><p>The first of <code class="docutils literal notranslate"><span class="pre">directories</span></code> that is a checkout of <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code>, or <code class="docutils literal notranslate"><span class="pre">''</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.context_for" title="crowsnest.conflictwarn.context_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">context_for</span></code></a>(result)</p></td>
+<td><p>What the opening session is shown: the oracle's lines, and who else was told.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.directories_named" title="crowsnest.conflictwarn.directories_named"><code class="xref py py-obj docutils literal notranslate"><span class="pre">directories_named</span></code></a>(command, cwd)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cwd</span></code>, then every directory the command moves to or points git at, in order.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.enrolled" title="crowsnest.conflictwarn.enrolled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">enrolled</span></code></a>(repo_spec, patterns)</p></td>
+<td><p>True when <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code> matches one of the <code class="docutils literal notranslate"><span class="pre">[conflict_warn]</span> <span class="pre">repos</span></code> patterns.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.handle" title="crowsnest.conflictwarn.handle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">handle</span></code></a>(kind, payload, *[, config, home, find_pr])</p></td>
+<td><p>Answer one <code class="docutils literal notranslate"><span class="pre">PostToolUse</span></code> hook: <code class="docutils literal notranslate"><span class="pre">{&quot;context&quot;:</span> <span class="pre">text}</span></code>, or <code class="docutils literal notranslate"><span class="pre">{&quot;skipped&quot;:</span> <span class="pre">why}</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.hook_output" title="crowsnest.conflictwarn.hook_output"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hook_output</span></code></a>(result)</p></td>
+<td><p>The JSON a <code class="docutils literal notranslate"><span class="pre">PostToolUse</span></code> hook prints for <code class="docutils literal notranslate"><span class="pre">result</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> to print nothing.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.notify_owners" title="crowsnest.conflictwarn.notify_owners"><code class="xref py py-obj docutils literal notranslate"><span class="pre">notify_owners</span></code></a>(repo_spec, report, *[, ...])</p></td>
+<td><p>Tell each live session working on a PR in <code class="docutils literal notranslate"><span class="pre">report.collisions</span></code>; <code class="docutils literal notranslate"><span class="pre">(told,</span> <span class="pre">not_told)</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.open_pr_of" title="crowsnest.conflictwarn.open_pr_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open_pr_of</span></code></a>(repo_spec, branch)</p></td>
+<td><p>The number of the open PR whose head is <code class="docutils literal notranslate"><span class="pre">branch</span></code> in <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code>, if any.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.owners" title="crowsnest.conflictwarn.owners"><code class="xref py py-obj docutils literal notranslate"><span class="pre">owners</span></code></a>(repo_spec, branches, sessions, *[, ...])</p></td>
+<td><p>Which live sessions work on each of <code class="docutils literal notranslate"><span class="pre">branches</span></code> (head ref -&gt; key) of <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.conflictwarn.pr_in_output" title="crowsnest.conflictwarn.pr_in_output"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pr_in_output</span></code></a>(text)</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">(owner/name,</span> <span class="pre">number)</span></code> of the last PR url in <code class="docutils literal notranslate"><span class="pre">text</span></code> (what <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">create</span></code> prints).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.CALL_TIMEOUT">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">CALL_TIMEOUT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">30</span></span><a class="headerlink" href="#crowsnest.conflictwarn.CALL_TIMEOUT" title="Link to this definition">#</a></dt>
+<dd><p>Seconds any one <code class="docutils literal notranslate"><span class="pre">git</span></code>/<code class="docutils literal notranslate"><span class="pre">gh</span></code> call here may take.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.MAX_PRS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">MAX_PRS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">100</span></span><a class="headerlink" href="#crowsnest.conflictwarn.MAX_PRS" title="Link to this definition">#</a></dt>
+<dd><p>At most this many open PRs are compared.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.OPENED">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">OPENED</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'pr-opened'</span></span><a class="headerlink" href="#crowsnest.conflictwarn.OPENED" title="Link to this definition">#</a></dt>
+<dd><p>The two hook kinds this module answers (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">hook</span> <span class="pre">&lt;kind&gt;</span></code>).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.ORACLE_BUDGET">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">ORACLE_BUDGET</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">60.0</span></span><a class="headerlink" href="#crowsnest.conflictwarn.ORACLE_BUDGET" title="Link to this definition">#</a></dt>
+<dd><p>Seconds the oracle may take in all (<code class="docutils literal notranslate"><span class="pre">gh</span></code>, fetches, merges); what it leaves no time
+for is reported as not compared. Under the hooks’ own timeout (<a class="reference internal" href="crowsnest.init.html#crowsnest.init.HOOKS" title="crowsnest.init.HOOKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.init.HOOKS</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.Oracle">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">Oracle</span></span><a class="headerlink" href="#crowsnest.conflictwarn.Oracle" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(repo_spec,</span> <span class="pre">number,</span> <span class="pre">*,</span> <span class="pre">repo)</span> <span class="pre">-&gt;</span> <span class="pre">report</span></code> with mergeset’s report shape.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The oracle</p>
+</dd>
+</dl>
+<p>alias of <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[…], <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a>]</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.SENDER">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">SENDER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'crowsnest</span> <span class="pre">conflict</span> <span class="pre">warning'</span></span><a class="headerlink" href="#crowsnest.conflictwarn.SENDER" title="Link to this definition">#</a></dt>
+<dd><p>The sender a told session sees.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.check">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">number</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opener_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opener</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tell_owners</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">oracle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tell</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">owners_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">owners&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">accepts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_accepts&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">head</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">told_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">events_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/conflictwarn.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.conflictwarn.check" title="Link to this definition">#</a></dt>
+<dd><p>Run the oracle for <code class="docutils literal notranslate"><span class="pre">repo_spec#number</span></code> in the clone <code class="docutils literal notranslate"><span class="pre">repo</span></code>, and tell the owners.</p>
+<p>Returns <code class="docutils literal notranslate"><span class="pre">{&quot;repo&quot;,</span> <span class="pre">&quot;pr&quot;,</span> <span class="pre">&quot;text&quot;,</span> <span class="pre">&quot;report&quot;,</span> <span class="pre">&quot;told&quot;,</span> <span class="pre">&quot;not_told&quot;}</span></code>: <code class="docutils literal notranslate"><span class="pre">text</span></code> is what the
+opening session reads, <code class="docutils literal notranslate"><span class="pre">told</span></code> the sessions working on a collided PR that were told.
+<code class="docutils literal notranslate"><span class="pre">oracle</span></code>, <code class="docutils literal notranslate"><span class="pre">sessions</span></code> and <code class="docutils literal notranslate"><span class="pre">tell</span></code> are seams (mergeset’s <code class="docutils literal notranslate"><span class="pre">pr_collisions</span></code>, this
+machine’s live sessions, <a class="reference internal" href="crowsnest.switchboard.html#crowsnest.switchboard.tell" title="crowsnest.switchboard.tell"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.switchboard.tell()</span></code></a>); who is told, and when,
+is <a class="reference internal" href="#crowsnest.conflictwarn.notify_owners" title="crowsnest.conflictwarn.notify_owners"><code class="xref py py-func docutils literal notranslate"><span class="pre">notify_owners()</span></code></a>. <code class="docutils literal notranslate"><span class="pre">head</span></code> is the asking PR’s commit when the caller knows it better than the forge. Raises
+what the oracle raises; <a class="reference internal" href="#crowsnest.conflictwarn.handle" title="crowsnest.conflictwarn.handle"><code class="xref py py-func docutils literal notranslate"><span class="pre">handle()</span></code></a> is the caller that may not.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.clone_for">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">clone_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">directories</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/conflictwarn.html#clone_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.conflictwarn.clone_for" title="Link to this definition">#</a></dt>
+<dd><p>The first of <code class="docutils literal notranslate"><span class="pre">directories</span></code> that is a checkout of <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code>, or <code class="docutils literal notranslate"><span class="pre">''</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.context_for">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">context_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/conflictwarn.html#context_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.conflictwarn.context_for" title="Link to this definition">#</a></dt>
+<dd><p>What the opening session is shown: the oracle’s lines, and who else was told.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.directories_named">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">directories_named</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/conflictwarn.html#directories_named"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.conflictwarn.directories_named" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">cwd</span></code>, then every directory the command moves to or points git at, in order.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">posix</span><span class="p">(</span><span class="n">paths</span><span class="p">):</span> <span class="k">return</span> <span class="p">[</span><span class="n">Path</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">paths</span><span class="p">]</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">posix</span><span class="p">(</span><span class="n">directories_named</span><span class="p">(</span><span class="s1">'cd /w/app &amp;&amp; gh pr create --fill'</span><span class="p">,</span> <span class="s1">'/home'</span><span class="p">))</span>
+</span><span data-line="3"><span class="go">['/home', '/w/app']</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">posix</span><span class="p">(</span><span class="n">directories_named</span><span class="p">(</span><span class="s1">'git -C ../lib push'</span><span class="p">,</span> <span class="s1">'/w/app'</span><span class="p">))</span>
+</span><span data-line="5"><span class="go">['/w/app', '/w/lib']</span>
+</span><span data-line="6"><span class="gp">&gt;&gt;&gt; </span><span class="n">posix</span><span class="p">(</span><span class="n">directories_named</span><span class="p">(</span><span class="s1">'cd a &amp;&amp; cd b &amp;&amp; grep -C 3 x'</span><span class="p">,</span> <span class="s1">'/w'</span><span class="p">))</span>
+</span><span data-line="7"><span class="go">['/w', '/w/a', '/w/a/b']</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.enrolled">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">enrolled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">patterns</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/conflictwarn.html#enrolled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.conflictwarn.enrolled" title="Link to this definition">#</a></dt>
+<dd><p>True when <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code> matches one of the <code class="docutils literal notranslate"><span class="pre">[conflict_warn]</span> <span class="pre">repos</span></code> patterns.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">enrolled</span><span class="p">(</span><span class="s1">'me/app'</span><span class="p">,</span> <span class="p">[</span><span class="s1">'me/*'</span><span class="p">]),</span> <span class="n">enrolled</span><span class="p">(</span><span class="s1">'Me/App'</span><span class="p">,</span> <span class="p">[</span><span class="s1">'me/app'</span><span class="p">]),</span> <span class="n">enrolled</span><span class="p">(</span><span class="s1">'me/app'</span><span class="p">,</span> <span class="p">[])</span>
+</span><span data-line="2"><span class="go">(True, True, False)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.handle">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">handle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">payload</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">find_pr</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">open_pr_of&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">**check_kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/conflictwarn.html#handle"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.conflictwarn.handle" title="Link to this definition">#</a></dt>
+<dd><p>Answer one <code class="docutils literal notranslate"><span class="pre">PostToolUse</span></code> hook: <code class="docutils literal notranslate"><span class="pre">{&quot;context&quot;:</span> <span class="pre">text}</span></code>, or <code class="docutils literal notranslate"><span class="pre">{&quot;skipped&quot;:</span> <span class="pre">why}</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">kind</span></code> is <a class="reference internal" href="#crowsnest.conflictwarn.OPENED" title="crowsnest.conflictwarn.OPENED"><code class="xref py py-data docutils literal notranslate"><span class="pre">OPENED</span></code></a> or <code class="xref py py-data docutils literal notranslate"><span class="pre">PUSHED</span></code>. Never raises: a failure is a line in
+<code class="docutils literal notranslate"><span class="pre">hook.log</span></code> and <code class="docutils literal notranslate"><span class="pre">{&quot;skipped&quot;:</span> <span class="pre">...}</span></code>. Off unless the repository is enrolled.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.hook_output">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">hook_output</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/conflictwarn.html#hook_output"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.conflictwarn.hook_output" title="Link to this definition">#</a></dt>
+<dd><p>The JSON a <code class="docutils literal notranslate"><span class="pre">PostToolUse</span></code> hook prints for <code class="docutils literal notranslate"><span class="pre">result</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> to print nothing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.notify_owners">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">notify_owners</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">report</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opener</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opener_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tell</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">owners_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">owners&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">accepts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_accepts&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">told_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/conflictwarn.html#notify_owners"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.conflictwarn.notify_owners" title="Link to this definition">#</a></dt>
+<dd><p>Tell each live session working on a PR in <code class="docutils literal notranslate"><span class="pre">report.collisions</span></code>; <code class="docutils literal notranslate"><span class="pre">(told,</span> <span class="pre">not_told)</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">report</span></code> is mergeset’s <code class="xref py py-class docutils literal notranslate"><span class="pre">CollisionReport</span></code> shape (its
+<code class="docutils literal notranslate"><span class="pre">meta</span></code> and each collision’s carry the PR’s <code class="docutils literal notranslate"><span class="pre">number</span></code>, <code class="docutils literal notranslate"><span class="pre">title</span></code>, <code class="docutils literal notranslate"><span class="pre">head_ref</span></code>).
+A session is told only when its home accepts messages from other sessions
+(<code class="docutils literal notranslate"><span class="pre">accepts</span></code>), and only once per distinct collision (<code class="docutils literal notranslate"><span class="pre">told_path</span></code>). A PR from a
+fork, or one whose head is named like the base, is never matched to a session: its
+branch name says nothing about this repository’s checkouts.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.open_pr_of">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">open_pr_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">branch</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/conflictwarn.html#open_pr_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.conflictwarn.open_pr_of" title="Link to this definition">#</a></dt>
+<dd><p>The number of the open PR whose head is <code class="docutils literal notranslate"><span class="pre">branch</span></code> in <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code>, if any.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.owners">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">owners</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">branches</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sessions</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">branch_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_branch_at&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_repo_spec_at&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/conflictwarn.html#owners"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.conflictwarn.owners" title="Link to this definition">#</a></dt>
+<dd><p>Which live sessions work on each of <code class="docutils literal notranslate"><span class="pre">branches</span></code> (head ref -&gt; key) of <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code>.</p>
+<p>A session owns a branch when its working directory is a checkout of the repository
+with that branch checked out (a worktree per lane, or a lane in the main checkout).
+<code class="docutils literal notranslate"><span class="pre">exclude</span></code> is a session id left out: the one asking. Each directory is read once.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="crowsnest.registry.html#crowsnest.registry.LiveSession" title="crowsnest.registry.LiveSession"><code class="xref py py-class docutils literal notranslate"><span class="pre">LiveSession</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.conflictwarn.pr_in_output">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.conflictwarn.</span></span><span class="sig-name descname"><span class="pre">pr_in_output</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/conflictwarn.html#pr_in_output"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.conflictwarn.pr_in_output" title="Link to this definition">#</a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">(owner/name,</span> <span class="pre">number)</span></code> of the last PR url in <code class="docutils literal notranslate"><span class="pre">text</span></code> (what <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">create</span></code> prints).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">pr_in_output</span><span class="p">(</span><span class="s1">'Creating pull request...</span><span class="se">\n</span><span class="s1">https://github.com/o/r/pull/12</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">('o/r', 12)</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">pr_in_output</span><span class="p">(</span><span class="s1">'no url here'</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span data-line="4"><span class="go">True</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.config.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.config</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.courier.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.courier</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=dd8d4017"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

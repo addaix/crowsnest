@@ -15,6 +15,7 @@
 - [crowsnest.canary](crowsnest.canary.html.md): The canary: one synthetic message, end to end, through the gate a connector uses.
 - [crowsnest.claims](crowsnest.claims.html.md): A session’s own “I can be archived” signal, kept by session id (#303).
 - [crowsnest.config](crowsnest.config.html.md): The homes a roster covers, and the &#96;claude&#96; a spawn starts – what a config file says.
+- [crowsnest.conflictwarn](crowsnest.conflictwarn.html.md): Early conflict warning: when a change opens as a PR, say what it will collide with (#305).
 - [crowsnest.courier](crowsnest.courier.html.md): The console’s courier with no LLM: carry an owner-served console store both ways.
 - [crowsnest.egress](crowsnest.egress.html.md): The page’s sanitiser, made safe against text that an earlier clip has already cut (#83).
 - [crowsnest.envelope_cache](crowsnest.envelope_cache.html.md): A cached openloops envelope: asked for at most once per &#96;every&#96;, read by the page.

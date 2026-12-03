@@ -1,0 +1,33 @@
+crowsnest.conflictwarn
+======================
+
+.. automodule:: crowsnest.conflictwarn
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      OPENED
+      SENDER
+      CALL_TIMEOUT
+      ORACLE_BUDGET
+      MAX_PRS
+      Oracle
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check
+      clone_for
+      context_for
+      directories_named
+      enrolled
+      handle
+      hook_output
+      notify_owners
+      open_pr_of
+      owners
+      pr_in_output
+   

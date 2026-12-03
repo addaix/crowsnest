@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.conflictwarn - crowsnest</title><link rel="index" title="Index" href="../../genindex.html" /><link rel="search" title="Search" href="../../search.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.conflictwarn"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">API reference</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../_autosummary/crowsnest.html">crowsnest</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.watch.html">crowsnest.watch</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">Module code</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.conflictwarn</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <h1>Source code for crowsnest.conflictwarn</h1><div class="highlight"><pre>
+<span></span><span data-line="1"><span class="sd">"""Early conflict warning: when a change opens as a PR, say what it will collide with (#305).</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="sd">Two sessions working in parallel lanes of one repository find out that they edited the</span>
+</span><span data-line="4"><span class="sd">same lines when the second one lands, an hour or a day later, and has to update and</span>
+</span><span data-line="5"><span class="sd">resolve. The collision was knowable the moment the second PR opened: ``git merge-tree</span>
+</span><span data-line="6"><span class="sd">--write-tree`` against each other open PR, chained through the base, answers it in</span>
+</span><span data-line="7"><span class="sd">milliseconds with no checkout. The oracle that does so is mergeset's</span>
+</span><span data-line="8"><span class="sd">(:func:`mergeset.collide.pr_collisions`); this module is the mode around it: *when* to</span>
+</span><span data-line="9"><span class="sd">ask, *whom* to tell, and the switch that turns it on.</span>
+</span><span data-line="10">
+</span><span data-line="11"><span class="sd">When</span>
+</span><span data-line="12"><span class="sd">    A ``PostToolUse`` hook on ``Bash``, filtered by Claude Code's ``if`` to</span>
+</span><span data-line="13"><span class="sd">    ``gh pr create`` (and, with ``on_push``, to ``git push``), runs</span>
+</span><span data-line="14"><span class="sd">    ``crowsnest hook pr-opened`` / ``crowsnest hook pushed`` (:data:`crowsnest.init.HOOKS`).</span>
+</span><span data-line="15"><span class="sd">    The PR is read from the command's own output (``gh pr create`` prints its url), or,</span>
+</span><span data-line="16"><span class="sd">    for a push, looked up by the pushed branch.</span>
+</span><span data-line="17"><span class="sd">Who is told</span>
+</span><span data-line="18"><span class="sd">    The session that opened or pushed, in the same turn: the hook's</span>
+</span><span data-line="19"><span class="sd">    ``additionalContext``, which Claude Code shows the model next to the tool result. And,</span>
+</span><span data-line="20"><span class="sd">    with ``tell_owners``, each live session whose checkout is on the other PR's branch, by</span>
+</span><span data-line="21"><span class="sd">    :func:`crowsnest.switchboard.tell`.</span>
+</span><span data-line="22"><span class="sd">What they are told</span>
+</span><span data-line="23"><span class="sd">    A certain textual **conflict** (git's own list of files) apart from **shares files,</span>
+</span><span data-line="24"><span class="sd">    may interact** (a clean merge of changes to the same files, which only a test can</span>
+</span><span data-line="25"><span class="sd">    clear). The oracle's words: :func:`mergeset.collide.describe`.</span>
+</span><span data-line="26"><span class="sd">The switch</span>
+</span><span data-line="27"><span class="sd">    ``[conflict_warn] repos`` in the config file (:func:`crowsnest.config.conflict_warn_settings`).</span>
+</span><span data-line="28"><span class="sd">    Empty is off, and a repository not listed is never checked: the mode is rolled out</span>
+</span><span data-line="29"><span class="sd">    to the repositories with parallel lanes first.</span>
+</span><span data-line="30">
+</span><span data-line="31"><span class="sd">A hook runs inside somebody else's turn, so :func:`handle` never raises: every failure is</span>
+</span><span data-line="32"><span class="sd">one line in ``hook.log`` and a ``skipped`` reason in the result, and the turn goes on.</span>
+</span><span data-line="33"><span class="sd">``mergeset`` is the ``integrate`` extra; without it the mode is silent.</span>
+</span><span data-line="34"><span class="sd">"""</span>
+</span><span data-line="35">
+</span><span data-line="36"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="37">
+</span><span data-line="38"><span class="kn">import</span><span class="w"> </span><span class="nn">fnmatch</span>
+</span><span data-line="39"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span data-line="40"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+</span><span data-line="41"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+</span><span data-line="42"><span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
+</span><span data-line="43"><span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+</span><span data-line="44"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+</span><span data-line="45"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="46">
+</span><span data-line="47"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">_identify</span><span class="p">,</span> <span class="n">_log</span><span class="p">,</span> <span class="n">_now</span><span class="p">,</span> <span class="n">_one_line</span><span class="p">,</span> <span class="n">append_event</span>
+</span><span data-line="48"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.links</span><span class="w"> </span><span class="kn">import</span> <span class="n">github_ref</span>
+</span><span data-line="49"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">LiveSession</span>
+</span><span data-line="50">
+</span><span data-line="51"><span class="c1">#: The two hook kinds this module answers (``crowsnest hook &lt;kind&gt;``).</span>
+</span><span data-line="52"><span class="n">OPENED</span> <span class="o">=</span> <span class="s2">"pr-opened"</span>
+</span><span data-line="53"><span class="n">PUSHED</span> <span class="o">=</span> <span class="s2">"pushed"</span>
+</span><span data-line="54"><span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="n">OPENED</span><span class="p">,</span> <span class="n">PUSHED</span><span class="p">)</span>
+</span><span data-line="55">
+</span><span data-line="56"><span class="c1">#: The sender a told session sees.</span>
+</span><span data-line="57"><span class="n">SENDER</span> <span class="o">=</span> <span class="s2">"crowsnest conflict warning"</span>
+</span><span data-line="58">
+</span><span data-line="59"><span class="c1">#: Seconds any one ``git``/``gh`` call here may take.</span>
+</span><span data-line="60"><span class="n">CALL_TIMEOUT</span> <span class="o">=</span> <span class="mi">30</span>
+</span><span data-line="61">
+</span><span data-line="62"><span class="c1">#: Seconds the oracle may take in all (``gh``, fetches, merges); what it leaves no time</span>
+</span><span data-line="63"><span class="c1">#: for is reported as not compared. Under the hooks' own timeout (:data:`crowsnest.init.HOOKS`).</span>
+</span><span data-line="64"><span class="n">ORACLE_BUDGET</span> <span class="o">=</span> <span class="mf">60.0</span>
+</span><span data-line="65">
+</span><span data-line="66"><span class="c1">#: At most this many open PRs are compared.</span>
+</span><span data-line="67"><span class="n">MAX_PRS</span> <span class="o">=</span> <span class="mi">100</span>
+</span><span data-line="68">
+</span><span data-line="69"><span class="c1">#: The commands each kind answers. Claude Code's ``if`` filters first; these hold when a</span>
+</span><span data-line="70"><span class="c1">#: build ignores ``if``, or a settings file reached a machine whose Claude Code predates it.</span>
+</span><span data-line="71"><span class="n">_OPENS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bgh\s+pr\s+create\b"</span><span class="p">)</span>
+</span><span data-line="72"><span class="n">_PUSHES</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bgit\b(?:\s+-C\s+\S+)*\s+push\b"</span><span class="p">)</span>
+</span><span data-line="73">
+</span><span data-line="74"><span class="n">_PR_URL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+"</span><span class="p">)</span>
+</span><span data-line="75">
+</span><span data-line="76"><span class="c1">#: The oracle: ``(repo_spec, number, *, repo) -&gt; report`` with mergeset's report shape.</span>
+</span><span data-line="77"><span class="n">Oracle</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span>
+</span><span data-line="78">
+</span><span data-line="79">
+<div class="viewcode-block" id="enrolled">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.conflictwarn.html#crowsnest.conflictwarn.enrolled">[docs]</a>
+</span><span data-line="80"><span class="k">def</span><span class="w"> </span><span class="nf">enrolled</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">patterns</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="81"><span class="w">    </span><span class="sd">"""True when ``repo_spec`` matches one of the ``[conflict_warn] repos`` patterns.</span>
+</span><span data-line="82">
+</span><span data-line="83"><span class="sd">    &gt;&gt;&gt; enrolled('me/app', ['me/*']), enrolled('Me/App', ['me/app']), enrolled('me/app', [])</span>
+</span><span data-line="84"><span class="sd">    (True, True, False)</span>
+</span><span data-line="85"><span class="sd">    """</span>
+</span><span data-line="86">    <span class="n">spec</span> <span class="o">=</span> <span class="n">repo_spec</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="87">    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">fnmatch</span><span class="o">.</span><span class="n">fnmatchcase</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">patterns</span><span class="p">)</span></div>
+
+</span><span data-line="88">
+</span><span data-line="89">
+<div class="viewcode-block" id="pr_in_output">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.conflictwarn.html#crowsnest.conflictwarn.pr_in_output">[docs]</a>
+</span><span data-line="90"><span class="k">def</span><span class="w"> </span><span class="nf">pr_in_output</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="91"><span class="w">    </span><span class="sd">"""The ``(owner/name, number)`` of the last PR url in ``text`` (what ``gh pr create`` prints).</span>
+</span><span data-line="92">
+</span><span data-line="93"><span class="sd">    &gt;&gt;&gt; pr_in_output('Creating pull request...\\nhttps://github.com/o/r/pull/12\\n')</span>
+</span><span data-line="94"><span class="sd">    ('o/r', 12)</span>
+</span><span data-line="95"><span class="sd">    &gt;&gt;&gt; pr_in_output('no url here') is None</span>
+</span><span data-line="96"><span class="sd">    True</span>
+</span><span data-line="97"><span class="sd">    """</span>
+</span><span data-line="98">    <span class="n">found</span> <span class="o">=</span> <span class="n">_PR_URL</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="99">    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+</span><span data-line="100">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="101">    <span class="n">_</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">github_ref</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+</span><span data-line="102">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">number</span><span class="p">)</span></div>
+
+</span><span data-line="103">
+</span><span data-line="104">
+</span><span data-line="105"><span class="k">def</span><span class="w"> </span><span class="nf">_output_of</span><span class="p">(</span><span class="n">payload</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="106"><span class="w">    </span><span class="sd">"""The Bash tool's output in a ``PostToolUse`` payload, stdout and stderr together."""</span>
+</span><span data-line="107">    <span class="n">response</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tool_response"</span><span class="p">)</span>
+</span><span data-line="108">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+</span><span data-line="109">        <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span data-line="110">            <span class="nb">str</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"stdout"</span><span class="p">,</span> <span class="s2">"stderr"</span><span class="p">,</span> <span class="s2">"output"</span><span class="p">)</span>
+</span><span data-line="111">        <span class="p">)</span>
+</span><span data-line="112">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">response</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="113">
+</span><span data-line="114">
+</span><span data-line="115"><span class="k">def</span><span class="w"> </span><span class="nf">_command_of</span><span class="p">(</span><span class="n">payload</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="116">    <span class="n">tool_input</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tool_input"</span><span class="p">)</span>
+</span><span data-line="117">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">tool_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"command"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">tool_input</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="118">
+</span><span data-line="119">
+<div class="viewcode-block" id="directories_named">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.conflictwarn.html#crowsnest.conflictwarn.directories_named">[docs]</a>
+</span><span data-line="120"><span class="k">def</span><span class="w"> </span><span class="nf">directories_named</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="121"><span class="w">    </span><span class="sd">"""``cwd``, then every directory the command moves to or points git at, in order.</span>
+</span><span data-line="122">
+</span><span data-line="123"><span class="sd">    &gt;&gt;&gt; def posix(paths): return [Path(p).as_posix() for p in paths]</span>
+</span><span data-line="124"><span class="sd">    &gt;&gt;&gt; posix(directories_named('cd /w/app &amp;&amp; gh pr create --fill', '/home'))</span>
+</span><span data-line="125"><span class="sd">    ['/home', '/w/app']</span>
+</span><span data-line="126"><span class="sd">    &gt;&gt;&gt; posix(directories_named('git -C ../lib push', '/w/app'))</span>
+</span><span data-line="127"><span class="sd">    ['/w/app', '/w/lib']</span>
+</span><span data-line="128"><span class="sd">    &gt;&gt;&gt; posix(directories_named('cd a &amp;&amp; cd b &amp;&amp; grep -C 3 x', '/w'))</span>
+</span><span data-line="129"><span class="sd">    ['/w', '/w/a', '/w/a/b']</span>
+</span><span data-line="130"><span class="sd">    """</span>
+</span><span data-line="131">    <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">cwd</span><span class="p">]</span> <span class="k">if</span> <span class="n">cwd</span> <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="132">    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">:</span>
+</span><span data-line="133">        <span class="c1"># shlex reads a backslash as an escape; a Windows path is full of them.</span>
+</span><span data-line="134">        <span class="n">command</span> <span class="o">=</span> <span class="n">command</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"/"</span><span class="p">)</span>
+</span><span data-line="135">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="136">        <span class="n">words</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">command</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"&amp;&amp;"</span><span class="p">,</span> <span class="s2">" ; "</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">";"</span><span class="p">,</span> <span class="s2">" ; "</span><span class="p">))</span>
+</span><span data-line="137">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="138">        <span class="k">return</span> <span class="n">found</span>
+</span><span data-line="139">    <span class="n">here</span> <span class="o">=</span> <span class="n">cwd</span> <span class="ow">or</span> <span class="s2">"."</span>
+</span><span data-line="140">    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+</span><span data-line="141">        <span class="n">before</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span>
+</span><span data-line="142">        <span class="k">if</span> <span class="n">before</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"cd"</span><span class="p">,</span> <span class="s2">"pushd"</span><span class="p">):</span>
+</span><span data-line="143">            <span class="n">here</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">here</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">word</span><span class="p">))</span>
+</span><span data-line="144">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">here</span><span class="p">)</span>
+</span><span data-line="145">        <span class="k">elif</span> <span class="n">before</span> <span class="o">==</span> <span class="s2">"-C"</span> <span class="ow">and</span> <span class="s2">"git"</span> <span class="ow">in</span> <span class="n">words</span><span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">i</span> <span class="o">-</span> <span class="mi">3</span><span class="p">)</span> <span class="p">:</span> <span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]:</span>
+</span><span data-line="146">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">here</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">word</span><span class="p">)))</span>
+</span><span data-line="147">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normpath</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">p</span><span class="p">))</span></div>
+
+</span><span data-line="148">
+</span><span data-line="149">
+</span><span data-line="150"><span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="151"><span class="w">    </span><span class="sd">"""stdout of ``argv``, or ``''`` when it fails or takes too long."""</span>
+</span><span data-line="152">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="153">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span data-line="154">            <span class="nb">list</span><span class="p">(</span><span class="n">argv</span><span class="p">),</span>
+</span><span data-line="155">            <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="156">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="157">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="158">            <span class="n">timeout</span><span class="o">=</span><span class="n">CALL_TIMEOUT</span><span class="p">,</span>
+</span><span data-line="159">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="160">        <span class="p">)</span>
+</span><span data-line="161">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+</span><span data-line="162">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="163">    <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="164">
+</span><span data-line="165">
+</span><span data-line="166"><span class="k">def</span><span class="w"> </span><span class="nf">_repo_spec_at</span><span class="p">(</span><span class="n">directory</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="167"><span class="w">    </span><span class="sd">"""``owner/name`` of ``directory``'s ``origin`` on GitHub, or ``''``."""</span>
+</span><span data-line="168">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.tools</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="169">        <span class="n">repo_url</span><span class="p">,</span>
+</span><span data-line="170">    <span class="p">)</span>
+</span><span data-line="171">
+</span><span data-line="172">    <span class="n">kind</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">github_ref</span><span class="p">(</span><span class="n">repo_url</span><span class="p">(</span><span class="n">directory</span><span class="p">))</span>
+</span><span data-line="173">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"repo"</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="174">
+</span><span data-line="175">
+<div class="viewcode-block" id="clone_for">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.conflictwarn.html#crowsnest.conflictwarn.clone_for">[docs]</a>
+</span><span data-line="176"><span class="k">def</span><span class="w"> </span><span class="nf">clone_for</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">directories</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="177"><span class="w">    </span><span class="sd">"""The first of ``directories`` that is a checkout of ``repo_spec``, or ``''``."""</span>
+</span><span data-line="178">    <span class="k">for</span> <span class="n">directory</span> <span class="ow">in</span> <span class="n">directories</span><span class="p">:</span>
+</span><span data-line="179">        <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="180">            <span class="n">directory</span>
+</span><span data-line="181">            <span class="ow">and</span> <span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+</span><span data-line="182">            <span class="ow">and</span> <span class="n">_repo_spec_at</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="n">repo_spec</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="183">        <span class="p">):</span>
+</span><span data-line="184">            <span class="k">return</span> <span class="n">directory</span>
+</span><span data-line="185">    <span class="k">return</span> <span class="s2">""</span></div>
+
+</span><span data-line="186">
+</span><span data-line="187">
+</span><span data-line="188"><span class="k">def</span><span class="w"> </span><span class="nf">_branch_at</span><span class="p">(</span><span class="n">directory</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="189">    <span class="n">branch</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="s2">"git"</span><span class="p">,</span> <span class="s2">"-C"</span><span class="p">,</span> <span class="n">directory</span><span class="p">,</span> <span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"--abbrev-ref"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">])</span>
+</span><span data-line="190">    <span class="k">return</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">branch</span> <span class="o">==</span> <span class="s2">"HEAD"</span> <span class="k">else</span> <span class="n">branch</span>
+</span><span data-line="191">
+</span><span data-line="192">
+<div class="viewcode-block" id="open_pr_of">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.conflictwarn.html#crowsnest.conflictwarn.open_pr_of">[docs]</a>
+</span><span data-line="193"><span class="k">def</span><span class="w"> </span><span class="nf">open_pr_of</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">branch</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="194"><span class="w">    </span><span class="sd">"""The number of the open PR whose head is ``branch`` in ``repo_spec``, if any."""</span>
+</span><span data-line="195">    <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span>
+</span><span data-line="196">        <span class="p">[</span>
+</span><span data-line="197">            <span class="s2">"gh"</span><span class="p">,</span>
+</span><span data-line="198">            <span class="s2">"pr"</span><span class="p">,</span>
+</span><span data-line="199">            <span class="s2">"list"</span><span class="p">,</span>
+</span><span data-line="200">            <span class="s2">"--repo"</span><span class="p">,</span>
+</span><span data-line="201">            <span class="n">repo_spec</span><span class="p">,</span>
+</span><span data-line="202">            <span class="s2">"--head"</span><span class="p">,</span>
+</span><span data-line="203">            <span class="n">branch</span><span class="p">,</span>
+</span><span data-line="204">            <span class="s2">"--state"</span><span class="p">,</span>
+</span><span data-line="205">            <span class="s2">"open"</span><span class="p">,</span>
+</span><span data-line="206">            <span class="s2">"--json"</span><span class="p">,</span>
+</span><span data-line="207">            <span class="s2">"number"</span><span class="p">,</span>
+</span><span data-line="208">            <span class="s2">"--jq"</span><span class="p">,</span>
+</span><span data-line="209">            <span class="s2">".[0].number"</span><span class="p">,</span>
+</span><span data-line="210">        <span class="p">]</span>
+</span><span data-line="211">    <span class="p">)</span>
+</span><span data-line="212">    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+</span><span data-line="213">
+</span><span data-line="214">
+<div class="viewcode-block" id="owners">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.conflictwarn.html#crowsnest.conflictwarn.owners">[docs]</a>
+</span><span data-line="215"><span class="k">def</span><span class="w"> </span><span class="nf">owners</span><span class="p">(</span>
+</span><span data-line="216">    <span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="217">    <span class="n">branches</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
+</span><span data-line="218">    <span class="n">sessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">],</span>
+</span><span data-line="219">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="220">    <span class="n">exclude</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="221">    <span class="n">branch_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">_branch_at</span><span class="p">,</span>
+</span><span data-line="222">    <span class="n">repo_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">_repo_spec_at</span><span class="p">,</span>
+</span><span data-line="223"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]]:</span>
+</span><span data-line="224"><span class="w">    </span><span class="sd">"""Which live sessions work on each of ``branches`` (head ref -&gt; key) of ``repo_spec``.</span>
+</span><span data-line="225">
+</span><span data-line="226"><span class="sd">    A session owns a branch when its working directory is a checkout of the repository</span>
+</span><span data-line="227"><span class="sd">    with that branch checked out (a worktree per lane, or a lane in the main checkout).</span>
+</span><span data-line="228"><span class="sd">    ``exclude`` is a session id left out: the one asking. Each directory is read once.</span>
+</span><span data-line="229"><span class="sd">    """</span>
+</span><span data-line="230">    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="231">    <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="232">    <span class="k">for</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">sessions</span><span class="p">:</span>
+</span><span data-line="233">        <span class="k">if</span> <span class="ow">not</span> <span class="n">session</span><span class="o">.</span><span class="n">cwd</span> <span class="ow">or</span> <span class="n">session</span><span class="o">.</span><span class="n">session_id</span> <span class="o">==</span> <span class="n">exclude</span><span class="p">:</span>
+</span><span data-line="234">            <span class="k">continue</span>
+</span><span data-line="235">        <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">cwd</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+</span><span data-line="236">            <span class="n">seen</span><span class="p">[</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">repo_of</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">branch_of</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">))</span>
+</span><span data-line="237">        <span class="n">spec</span><span class="p">,</span> <span class="n">branch</span> <span class="o">=</span> <span class="n">seen</span><span class="p">[</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">]</span>
+</span><span data-line="238">        <span class="k">if</span> <span class="n">spec</span> <span class="o">==</span> <span class="n">repo_spec</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">and</span> <span class="n">branch</span> <span class="ow">in</span> <span class="n">branches</span><span class="p">:</span>
+</span><span data-line="239">            <span class="n">found</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">branches</span><span class="p">[</span><span class="n">branch</span><span class="p">],</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">session</span><span class="p">)</span>
+</span><span data-line="240">    <span class="k">return</span> <span class="n">found</span></div>
+
+</span><span data-line="241">
+</span><span data-line="242">
+</span><span data-line="243"><span class="k">def</span><span class="w"> </span><span class="nf">_default_oracle</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">number</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">head</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">):</span>
+</span><span data-line="244">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.collide</span><span class="w"> </span><span class="kn">import</span> <span class="n">pr_collisions</span>
+</span><span data-line="245">
+</span><span data-line="246">    <span class="k">return</span> <span class="n">pr_collisions</span><span class="p">(</span>
+</span><span data-line="247">        <span class="n">repo_spec</span><span class="p">,</span>
+</span><span data-line="248">        <span class="n">number</span><span class="p">,</span>
+</span><span data-line="249">        <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span>
+</span><span data-line="250">        <span class="n">head</span><span class="o">=</span><span class="n">head</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="251">        <span class="n">limit</span><span class="o">=</span><span class="n">MAX_PRS</span><span class="p">,</span>
+</span><span data-line="252">        <span class="n">budget</span><span class="o">=</span><span class="n">ORACLE_BUDGET</span><span class="p">,</span>
+</span><span data-line="253">    <span class="p">)</span>
+</span><span data-line="254">
+</span><span data-line="255">
+</span><span data-line="256"><span class="k">def</span><span class="w"> </span><span class="nf">_accepts</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="257"><span class="w">    </span><span class="sd">"""Whether ``session``'s home takes messages from other sessions (``accept``)."""</span>
+</span><span data-line="258">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.switchboard</span><span class="w"> </span><span class="kn">import</span> <span class="n">inbound_of</span>
+</span><span data-line="259">
+</span><span data-line="260">    <span class="k">return</span> <span class="n">inbound_of</span><span class="p">(</span><span class="n">session</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"accept"</span>
+</span><span data-line="261">
+</span><span data-line="262">
+</span><span data-line="263"><span class="k">def</span><span class="w"> </span><span class="nf">_told_path</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="264">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.paths</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
+</span><span data-line="265">
+</span><span data-line="266">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">if</span> <span class="n">path</span> <span class="k">else</span> <span class="n">data_dir</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"conflictwarn"</span> <span class="o">/</span> <span class="s2">"told.json"</span>
+</span><span data-line="267">
+</span><span data-line="268">
+</span><span data-line="269"><span class="k">def</span><span class="w"> </span><span class="nf">_told</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="270"><span class="w">    </span><span class="sd">"""What each session was last told, ``{key: verdict}``: one small JSON object per</span>
+</span><span data-line="271"><span class="sd">    machine, so a session is told again only when what collides changes (a new pair, a</span>
+</span><span data-line="272"><span class="sd">    conflict that became an overlap, other files), never on every push of the same one."""</span>
+</span><span data-line="273">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="274">        <span class="n">told</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span data-line="275">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="276">        <span class="k">return</span> <span class="p">{}</span>
+</span><span data-line="277">    <span class="k">return</span> <span class="n">told</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">told</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="278">
+</span><span data-line="279">
+</span><span data-line="280"><span class="k">def</span><span class="w"> </span><span class="nf">_record_told</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">verdict</span><span class="p">:</span> <span class="nb">list</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="281">    <span class="n">told</span> <span class="o">=</span> <span class="n">_told</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="282">    <span class="n">told</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">verdict</span>
+</span><span data-line="283">    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="284">    <span class="n">tmp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".tmp"</span><span class="p">)</span>
+</span><span data-line="285">    <span class="n">tmp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">told</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</span><span data-line="286">    <span class="n">tmp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="287">
+</span><span data-line="288">
+</span><span data-line="289"><span class="k">def</span><span class="w"> </span><span class="nf">_describe</span><span class="p">(</span><span class="n">report</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="290">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.collide</span><span class="w"> </span><span class="kn">import</span> <span class="n">describe</span>
+</span><span data-line="291">
+</span><span data-line="292">    <span class="k">return</span> <span class="n">describe</span><span class="p">(</span><span class="n">report</span><span class="p">)</span>
+</span><span data-line="293">
+</span><span data-line="294">
+</span><span data-line="295"><span class="k">def</span><span class="w"> </span><span class="nf">_owner_message</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">report</span><span class="p">,</span> <span class="n">collision</span><span class="p">,</span> <span class="n">opener</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="296">    <span class="n">me</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">meta</span>
+</span><span data-line="297">    <span class="n">them</span> <span class="o">=</span> <span class="n">collision</span><span class="o">.</span><span class="n">meta</span>
+</span><span data-line="298">    <span class="n">files</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">collision</span><span class="o">.</span><span class="n">files</span><span class="p">)[:</span><span class="mi">5</span><span class="p">])</span>
+</span><span data-line="299">    <span class="n">what</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="300">        <span class="sa">f</span><span class="s2">"conflicts textually with your #</span><span class="si">{</span><span class="n">them</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="si">}</span><span class="s2"> on </span><span class="si">{</span><span class="n">files</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="301">        <span class="k">if</span> <span class="n">collision</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"conflict"</span>
+</span><span data-line="302">        <span class="k">else</span> <span class="sa">f</span><span class="s2">"shares files with your #</span><span class="si">{</span><span class="n">them</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="si">}</span><span class="s2"> and may interact: </span><span class="si">{</span><span class="n">files</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="303">    <span class="p">)</span>
+</span><span data-line="304">    <span class="n">by</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">", opened by </span><span class="si">{</span><span class="n">opener</span><span class="si">}</span><span class="s2">,"</span> <span class="k">if</span> <span class="n">opener</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="305">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="306">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo_spec</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'title'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'head_ref'</span><span class="p">)</span><span class="si">}</span><span class="s2">)</span><span class="si">{</span><span class="n">by</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">. "</span>
+</span><span data-line="307">        <span class="s2">"Whichever lands second will have to update from the base; agree on an order, "</span>
+</span><span data-line="308">        <span class="s2">"or run the other's tests on the merge, before either lands."</span>
+</span><span data-line="309">    <span class="p">)</span>
+</span><span data-line="310">
+</span><span data-line="311">
+<div class="viewcode-block" id="notify_owners">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.conflictwarn.html#crowsnest.conflictwarn.notify_owners">[docs]</a>
+</span><span data-line="312"><span class="k">def</span><span class="w"> </span><span class="nf">notify_owners</span><span class="p">(</span>
+</span><span data-line="313">    <span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="314">    <span class="n">report</span><span class="p">,</span>
+</span><span data-line="315">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="316">    <span class="n">opener</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="317">    <span class="n">opener_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="318">    <span class="n">sessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="319">    <span class="n">tell</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="320">    <span class="n">owners_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="n">owners</span><span class="p">,</span>
+</span><span data-line="321">    <span class="n">accepts</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">LiveSession</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">_accepts</span><span class="p">,</span>
+</span><span data-line="322">    <span class="n">told_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="323"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]:</span>
+</span><span data-line="324"><span class="w">    </span><span class="sd">"""Tell each live session working on a PR in ``report.collisions``; ``(told, not_told)``.</span>
+</span><span data-line="325">
+</span><span data-line="326"><span class="sd">    ``report`` is mergeset's :class:`~mergeset.collide.CollisionReport` shape (its</span>
+</span><span data-line="327"><span class="sd">    ``meta`` and each collision's carry the PR's ``number``, ``title``, ``head_ref``).</span>
+</span><span data-line="328"><span class="sd">    A session is told only when its home accepts messages from other sessions</span>
+</span><span data-line="329"><span class="sd">    (``accepts``), and only once per distinct collision (``told_path``). A PR from a</span>
+</span><span data-line="330"><span class="sd">    fork, or one whose head is named like the base, is never matched to a session: its</span>
+</span><span data-line="331"><span class="sd">    branch name says nothing about this repository's checkouts.</span>
+</span><span data-line="332"><span class="sd">    """</span>
+</span><span data-line="333">    <span class="n">told</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="334">    <span class="n">not_told</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="335">    <span class="k">if</span> <span class="n">sessions</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="336">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">_local_sessions</span>
+</span><span data-line="337">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">pid_alive</span>
+</span><span data-line="338">
+</span><span data-line="339">        <span class="n">sessions</span> <span class="o">=</span> <span class="n">_local_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">pid_alive</span><span class="p">)</span>
+</span><span data-line="340">    <span class="k">if</span> <span class="n">tell</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="341">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.switchboard</span><span class="w"> </span><span class="kn">import</span> <span class="n">tell</span>
+</span><span data-line="342">    <span class="n">path</span> <span class="o">=</span> <span class="n">_told_path</span><span class="p">(</span><span class="n">told_path</span><span class="p">)</span>
+</span><span data-line="343">    <span class="n">by_id</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="o">.</span><span class="n">other</span><span class="p">:</span> <span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">collisions</span><span class="p">}</span>
+</span><span data-line="344">    <span class="n">base_ref</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_ref"</span><span class="p">)</span>
+</span><span data-line="345">    <span class="n">by_branch</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="346">        <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">):</span> <span class="n">c</span><span class="o">.</span><span class="n">other</span>
+</span><span data-line="347">        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">collisions</span>
+</span><span data-line="348">        <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">)</span>
+</span><span data-line="349">        <span class="ow">and</span> <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">base_ref</span>
+</span><span data-line="350">        <span class="ow">and</span> <span class="ow">not</span> <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cross_repository"</span><span class="p">)</span>
+</span><span data-line="351">    <span class="p">}</span>
+</span><span data-line="352">    <span class="n">me</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)</span>
+</span><span data-line="353">    <span class="k">for</span> <span class="n">other</span><span class="p">,</span> <span class="n">workers</span> <span class="ow">in</span> <span class="n">owners_of</span><span class="p">(</span>
+</span><span data-line="354">        <span class="n">repo_spec</span><span class="p">,</span> <span class="n">by_branch</span><span class="p">,</span> <span class="n">sessions</span><span class="p">,</span> <span class="n">exclude</span><span class="o">=</span><span class="n">opener_id</span>
+</span><span data-line="355">    <span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="356">        <span class="n">collision</span> <span class="o">=</span> <span class="n">by_id</span><span class="p">[</span><span class="n">other</span><span class="p">]</span>
+</span><span data-line="357">        <span class="n">message</span> <span class="o">=</span> <span class="n">_owner_message</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">report</span><span class="p">,</span> <span class="n">collision</span><span class="p">,</span> <span class="n">opener</span><span class="p">)</span>
+</span><span data-line="358">        <span class="n">verdict</span> <span class="o">=</span> <span class="p">[</span><span class="n">collision</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">collision</span><span class="o">.</span><span class="n">files</span><span class="p">)]</span>
+</span><span data-line="359">        <span class="k">for</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">workers</span><span class="p">:</span>
+</span><span data-line="360">            <span class="k">if</span> <span class="ow">not</span> <span class="n">accepts</span><span class="p">(</span><span class="n">session</span><span class="p">):</span>
+</span><span data-line="361">                <span class="n">not_told</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="362">                    <span class="p">{</span><span class="s2">"session"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"takes no cross-session messages"</span><span class="p">}</span>
+</span><span data-line="363">                <span class="p">)</span>
+</span><span data-line="364">                <span class="k">continue</span>
+</span><span data-line="365">            <span class="n">key</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo_spec</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">me</span><span class="si">}</span><span class="s2">|#</span><span class="si">{</span><span class="n">collision</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">session_id</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="366">            <span class="k">if</span> <span class="n">_told</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">==</span> <span class="n">verdict</span><span class="p">:</span>
+</span><span data-line="367">                <span class="n">not_told</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"session"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"already told"</span><span class="p">})</span>
+</span><span data-line="368">                <span class="k">continue</span>
+</span><span data-line="369">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="370">                <span class="n">tell</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">sender</span><span class="o">=</span><span class="n">SENDER</span><span class="p">,</span> <span class="n">busy_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="371">            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- one refusal must not stop the rest</span>
+</span><span data-line="372">                <span class="n">not_told</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"session"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)})</span>
+</span><span data-line="373">                <span class="k">continue</span>
+</span><span data-line="374">            <span class="n">_record_told</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">verdict</span><span class="p">)</span>
+</span><span data-line="375">            <span class="n">told</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"session"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">,</span> <span class="s2">"pr"</span><span class="p">:</span> <span class="n">collision</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)})</span>
+</span><span data-line="376">    <span class="k">return</span> <span class="n">told</span><span class="p">,</span> <span class="n">not_told</span></div>
+
+</span><span data-line="377">
+</span><span data-line="378">
+<div class="viewcode-block" id="check">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.conflictwarn.html#crowsnest.conflictwarn.check">[docs]</a>
+</span><span data-line="379"><span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span>
+</span><span data-line="380">    <span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="381">    <span class="n">number</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+</span><span data-line="382">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="383">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="384">    <span class="n">opener_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="385">    <span class="n">opener</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="386">    <span class="n">tell_owners</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="387">    <span class="n">oracle</span><span class="p">:</span> <span class="n">Oracle</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="388">    <span class="n">sessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="389">    <span class="n">tell</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="390">    <span class="n">owners_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="n">owners</span><span class="p">,</span>
+</span><span data-line="391">    <span class="n">accepts</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">LiveSession</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">_accepts</span><span class="p">,</span>
+</span><span data-line="392">    <span class="n">head</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="393">    <span class="n">told_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="394">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="395"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="396"><span class="w">    </span><span class="sd">"""Run the oracle for ``repo_spec#number`` in the clone ``repo``, and tell the owners.</span>
+</span><span data-line="397">
+</span><span data-line="398"><span class="sd">    Returns ``{"repo", "pr", "text", "report", "told", "not_told"}``: ``text`` is what the</span>
+</span><span data-line="399"><span class="sd">    opening session reads, ``told`` the sessions working on a collided PR that were told.</span>
+</span><span data-line="400"><span class="sd">    ``oracle``, ``sessions`` and ``tell`` are seams (mergeset's ``pr_collisions``, this</span>
+</span><span data-line="401"><span class="sd">    machine's live sessions, :func:`crowsnest.switchboard.tell`); who is told, and when,</span>
+</span><span data-line="402"><span class="sd">    is :func:`notify_owners`. ``head`` is the asking PR's commit when the caller knows it better than the forge. Raises</span>
+</span><span data-line="403"><span class="sd">    what the oracle raises; :func:`handle` is the caller that may not.</span>
+</span><span data-line="404"><span class="sd">    """</span>
+</span><span data-line="405">    <span class="n">oracle</span> <span class="o">=</span> <span class="n">oracle</span> <span class="ow">or</span> <span class="n">_default_oracle</span>
+</span><span data-line="406">    <span class="n">report</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="407">        <span class="n">oracle</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">head</span><span class="o">=</span><span class="n">head</span><span class="p">)</span>
+</span><span data-line="408">        <span class="k">if</span> <span class="n">head</span>
+</span><span data-line="409">        <span class="k">else</span> <span class="n">oracle</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)</span>
+</span><span data-line="410">    <span class="p">)</span>
+</span><span data-line="411">    <span class="n">text</span> <span class="o">=</span> <span class="n">_describe</span><span class="p">(</span><span class="n">report</span><span class="p">)</span>
+</span><span data-line="412">    <span class="n">told</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="413">    <span class="n">not_told</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="414">    <span class="k">if</span> <span class="n">tell_owners</span> <span class="ow">and</span> <span class="n">report</span><span class="o">.</span><span class="n">collisions</span><span class="p">:</span>
+</span><span data-line="415">        <span class="n">told</span><span class="p">,</span> <span class="n">not_told</span> <span class="o">=</span> <span class="n">notify_owners</span><span class="p">(</span>
+</span><span data-line="416">            <span class="n">repo_spec</span><span class="p">,</span>
+</span><span data-line="417">            <span class="n">report</span><span class="p">,</span>
+</span><span data-line="418">            <span class="n">opener</span><span class="o">=</span><span class="n">opener</span><span class="p">,</span>
+</span><span data-line="419">            <span class="n">opener_id</span><span class="o">=</span><span class="n">opener_id</span><span class="p">,</span>
+</span><span data-line="420">            <span class="n">sessions</span><span class="o">=</span><span class="n">sessions</span><span class="p">,</span>
+</span><span data-line="421">            <span class="n">tell</span><span class="o">=</span><span class="n">tell</span><span class="p">,</span>
+</span><span data-line="422">            <span class="n">owners_of</span><span class="o">=</span><span class="n">owners_of</span><span class="p">,</span>
+</span><span data-line="423">            <span class="n">accepts</span><span class="o">=</span><span class="n">accepts</span><span class="p">,</span>
+</span><span data-line="424">            <span class="n">told_path</span><span class="o">=</span><span class="n">told_path</span><span class="p">,</span>
+</span><span data-line="425">        <span class="p">)</span>
+</span><span data-line="426">    <span class="n">append_event</span><span class="p">(</span>
+</span><span data-line="427">        <span class="p">{</span>
+</span><span data-line="428">            <span class="s2">"at"</span><span class="p">:</span> <span class="n">_now</span><span class="p">(),</span>
+</span><span data-line="429">            <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"collision"</span><span class="p">,</span>
+</span><span data-line="430">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">opener_id</span><span class="p">,</span>
+</span><span data-line="431">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">opener</span><span class="p">,</span>
+</span><span data-line="432">            <span class="s2">"project"</span><span class="p">:</span> <span class="n">repo_spec</span><span class="p">,</span>
+</span><span data-line="433">            <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_one_line</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo_spec</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
+</span><span data-line="434">            <span class="s2">"conflicts"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">conflicts</span><span class="p">),</span>
+</span><span data-line="435">            <span class="s2">"overlaps"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">overlaps</span><span class="p">),</span>
+</span><span data-line="436">            <span class="s2">"told"</span><span class="p">:</span> <span class="p">[</span><span class="n">t</span><span class="p">[</span><span class="s2">"session"</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">told</span><span class="p">],</span>
+</span><span data-line="437">        <span class="p">},</span>
+</span><span data-line="438">        <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
+</span><span data-line="439">    <span class="p">)</span>
+</span><span data-line="440">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="441">        <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo_spec</span><span class="p">,</span>
+</span><span data-line="442">        <span class="s2">"pr"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span>
+</span><span data-line="443">        <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">,</span>
+</span><span data-line="444">        <span class="s2">"report"</span><span class="p">:</span> <span class="n">report</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">(),</span>
+</span><span data-line="445">        <span class="s2">"told"</span><span class="p">:</span> <span class="n">told</span><span class="p">,</span>
+</span><span data-line="446">        <span class="s2">"not_told"</span><span class="p">:</span> <span class="n">not_told</span><span class="p">,</span>
+</span><span data-line="447">    <span class="p">}</span></div>
+
+</span><span data-line="448">
+</span><span data-line="449">
+<div class="viewcode-block" id="context_for">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.conflictwarn.html#crowsnest.conflictwarn.context_for">[docs]</a>
+</span><span data-line="450"><span class="k">def</span><span class="w"> </span><span class="nf">context_for</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="451"><span class="w">    </span><span class="sd">"""What the opening session is shown: the oracle's lines, and who else was told."""</span>
+</span><span data-line="452">    <span class="n">head</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Conflict check for </span><span class="si">{</span><span class="n">result</span><span class="p">[</span><span class="s1">'repo'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">result</span><span class="p">[</span><span class="s1">'pr'</span><span class="p">]</span><span class="si">}</span><span class="s2"> against the other open PRs (crowsnest):"</span>
+</span><span data-line="453">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">head</span><span class="p">,</span> <span class="n">result</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]]</span>
+</span><span data-line="454">    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"told"</span><span class="p">):</span>
+</span><span data-line="455">        <span class="n">names</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">({</span><span class="n">t</span><span class="p">[</span><span class="s2">"session"</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">result</span><span class="p">[</span><span class="s2">"told"</span><span class="p">]}))</span>
+</span><span data-line="456">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Told the sessions working on the other PRs: </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+</span><span data-line="457">    <span class="k">if</span> <span class="n">result</span><span class="p">[</span><span class="s2">"report"</span><span class="p">][</span><span class="s2">"collisions"</span><span class="p">]:</span>
+</span><span data-line="458">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="459">            <span class="s2">"A conflict is certain: the second to land must update and resolve it. "</span>
+</span><span data-line="460">            <span class="s2">"'May interact' merges cleanly but changes the same files: run the other "</span>
+</span><span data-line="461">            <span class="s2">"change's tests on the merge before landing."</span>
+</span><span data-line="462">        <span class="p">)</span>
+</span><span data-line="463">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
+
+</span><span data-line="464">
+</span><span data-line="465">
+<div class="viewcode-block" id="handle">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.conflictwarn.html#crowsnest.conflictwarn.handle">[docs]</a>
+</span><span data-line="466"><span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span>
+</span><span data-line="467">    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="468">    <span class="n">payload</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="469">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="470">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="471">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="472">    <span class="n">find_pr</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">open_pr_of</span><span class="p">,</span>
+</span><span data-line="473">    <span class="o">**</span><span class="n">check_kwargs</span><span class="p">,</span>
+</span><span data-line="474"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="475"><span class="w">    </span><span class="sd">"""Answer one ``PostToolUse`` hook: ``{"context": text}``, or ``{"skipped": why}``.</span>
+</span><span data-line="476">
+</span><span data-line="477"><span class="sd">    ``kind`` is :data:`OPENED` or :data:`PUSHED`. Never raises: a failure is a line in</span>
+</span><span data-line="478"><span class="sd">    ``hook.log`` and ``{"skipped": ...}``. Off unless the repository is enrolled.</span>
+</span><span data-line="479"><span class="sd">    """</span>
+</span><span data-line="480">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="481">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">conflict_warn_settings</span>
+</span><span data-line="482">
+</span><span data-line="483">        <span class="n">settings</span> <span class="o">=</span> <span class="n">conflict_warn_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="484">        <span class="k">if</span> <span class="ow">not</span> <span class="n">settings</span><span class="o">.</span><span class="n">repos</span><span class="p">:</span>
+</span><span data-line="485">            <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"off: [conflict_warn] repos is empty"</span><span class="p">}</span>
+</span><span data-line="486">        <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">KINDS</span><span class="p">:</span>
+</span><span data-line="487">            <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"not a kind this answers: </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">"</span><span class="p">}</span>
+</span><span data-line="488">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="n">PUSHED</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">settings</span><span class="o">.</span><span class="n">on_push</span><span class="p">:</span>
+</span><span data-line="489">            <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"off for pushes: [conflict_warn] on_push is false"</span><span class="p">}</span>
+</span><span data-line="490">        <span class="n">cwd</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="491">        <span class="n">command</span> <span class="o">=</span> <span class="n">_command_of</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+</span><span data-line="492">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="n">OPENED</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_OPENS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
+</span><span data-line="493">            <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"not a gh pr create"</span><span class="p">}</span>
+</span><span data-line="494">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="n">PUSHED</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="n">_PUSHES</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">command</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_OPENS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">command</span><span class="p">)):</span>
+</span><span data-line="495">            <span class="c1"># A push chained with `gh pr create` is answered once, by pr-opened.</span>
+</span><span data-line="496">            <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"not a git push, or one pr-opened answers"</span><span class="p">}</span>
+</span><span data-line="497">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="n">PUSHED</span> <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s(--delete|-d)\b"</span><span class="p">,</span> <span class="n">command</span><span class="p">):</span>
+</span><span data-line="498">            <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"a push that deletes"</span><span class="p">}</span>
+</span><span data-line="499">        <span class="n">directories</span> <span class="o">=</span> <span class="n">directories_named</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">cwd</span><span class="p">)</span>
+</span><span data-line="500">        <span class="n">head</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="501">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="n">OPENED</span><span class="p">:</span>
+</span><span data-line="502">            <span class="n">found</span> <span class="o">=</span> <span class="n">pr_in_output</span><span class="p">(</span><span class="n">_output_of</span><span class="p">(</span><span class="n">payload</span><span class="p">))</span>
+</span><span data-line="503">            <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="504">                <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"no PR url in the command's output"</span><span class="p">}</span>
+</span><span data-line="505">            <span class="n">repo_spec</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">found</span>
+</span><span data-line="506">            <span class="k">if</span> <span class="ow">not</span> <span class="n">enrolled</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">settings</span><span class="o">.</span><span class="n">repos</span><span class="p">):</span>
+</span><span data-line="507">                <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo_spec</span><span class="si">}</span><span class="s2"> is not enrolled"</span><span class="p">}</span>
+</span><span data-line="508">            <span class="n">repo</span> <span class="o">=</span> <span class="n">clone_for</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">directories</span><span class="p">)</span>
+</span><span data-line="509">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="510">            <span class="n">repo</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">directories</span><span class="p">)</span> <span class="k">if</span> <span class="n">_repo_spec_at</span><span class="p">(</span><span class="n">d</span><span class="p">)),</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="511">            <span class="n">repo_spec</span> <span class="o">=</span> <span class="n">_repo_spec_at</span><span class="p">(</span><span class="n">repo</span><span class="p">)</span> <span class="k">if</span> <span class="n">repo</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="512">            <span class="k">if</span> <span class="ow">not</span> <span class="n">repo_spec</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">enrolled</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">settings</span><span class="o">.</span><span class="n">repos</span><span class="p">):</span>
+</span><span data-line="513">                <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="514">                    <span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo_spec</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'no GitHub repository'</span><span class="si">}</span><span class="s2"> is not enrolled"</span>
+</span><span data-line="515">                <span class="p">}</span>
+</span><span data-line="516">            <span class="n">branch</span> <span class="o">=</span> <span class="n">_branch_at</span><span class="p">(</span><span class="n">repo</span><span class="p">)</span>
+</span><span data-line="517">            <span class="n">number</span> <span class="o">=</span> <span class="n">find_pr</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">branch</span><span class="p">)</span> <span class="k">if</span> <span class="n">branch</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="518">            <span class="c1"># What was just pushed; the forge's headRefOid can lag it by seconds.</span>
+</span><span data-line="519">            <span class="n">head</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="s2">"git"</span><span class="p">,</span> <span class="s2">"-C"</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">])</span>
+</span><span data-line="520">            <span class="k">if</span> <span class="n">number</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="521">                <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="522">                    <span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"no open PR has </span><span class="si">{</span><span class="n">branch</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'this checkout'</span><span class="si">}</span><span class="s2"> as its head"</span>
+</span><span data-line="523">                <span class="p">}</span>
+</span><span data-line="524">        <span class="k">if</span> <span class="ow">not</span> <span class="n">repo</span><span class="p">:</span>
+</span><span data-line="525">            <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"no checkout of </span><span class="si">{</span><span class="n">repo_spec</span><span class="si">}</span><span class="s2"> among </span><span class="si">{</span><span class="n">directories</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
+</span><span data-line="526">        <span class="n">session_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="527">        <span class="n">opener</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_identify</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span> <span class="k">if</span> <span class="n">session_id</span> <span class="k">else</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="528">        <span class="n">result</span> <span class="o">=</span> <span class="n">check</span><span class="p">(</span>
+</span><span data-line="529">            <span class="n">repo_spec</span><span class="p">,</span>
+</span><span data-line="530">            <span class="n">number</span><span class="p">,</span>
+</span><span data-line="531">            <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span>
+</span><span data-line="532">            <span class="n">opener_id</span><span class="o">=</span><span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="533">            <span class="n">opener</span><span class="o">=</span><span class="n">opener</span><span class="p">,</span>
+</span><span data-line="534">            <span class="n">tell_owners</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">tell_owners</span><span class="p">,</span>
+</span><span data-line="535">            <span class="n">head</span><span class="o">=</span><span class="n">head</span><span class="p">,</span>
+</span><span data-line="536">            <span class="o">**</span><span class="n">check_kwargs</span><span class="p">,</span>
+</span><span data-line="537">        <span class="p">)</span>
+</span><span data-line="538">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"context"</span><span class="p">:</span> <span class="n">context_for</span><span class="p">(</span><span class="n">result</span><span class="p">)}</span>
+</span><span data-line="539">    <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="540">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"conflict warning: mergeset is not installed (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+</span><span data-line="541">        <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"mergeset is not installed (the integrate extra)"</span><span class="p">}</span>
+</span><span data-line="542">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a hook may not break the turn it runs in</span>
+</span><span data-line="543">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"conflict warning </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="544">        <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"failed: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span></div>
+
+</span><span data-line="545">
+</span><span data-line="546">
+<div class="viewcode-block" id="hook_output">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.conflictwarn.html#crowsnest.conflictwarn.hook_output">[docs]</a>
+</span><span data-line="547"><span class="k">def</span><span class="w"> </span><span class="nf">hook_output</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="548"><span class="w">    </span><span class="sd">"""The JSON a ``PostToolUse`` hook prints for ``result``, or ``None`` to print nothing."""</span>
+</span><span data-line="549">    <span class="n">context</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"context"</span><span class="p">)</span>
+</span><span data-line="550">    <span class="k">if</span> <span class="ow">not</span> <span class="n">context</span><span class="p">:</span>
+</span><span data-line="551">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="552">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="553">        <span class="s2">"hookSpecificOutput"</span><span class="p">:</span> <span class="p">{</span>
+</span><span data-line="554">            <span class="s2">"hookEventName"</span><span class="p">:</span> <span class="s2">"PostToolUse"</span><span class="p">,</span>
+</span><span data-line="555">            <span class="s2">"additionalContext"</span><span class="p">:</span> <span class="n">context</span><span class="p">,</span>
+</span><span data-line="556">        <span class="p">}</span>
+</span><span data-line="557">    <span class="p">}</span></div>
+
+</span></pre></div>
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../../_static/documentation_options.js?v=dd8d4017"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script></body>
+</html>

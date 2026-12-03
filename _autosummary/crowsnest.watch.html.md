@@ -73,12 +73,12 @@ session’s conversation.
 Seconds between snapshots. A turn takes seconds to minutes; five seconds is invisible
 to a human and two file listings per tick is nothing.
 
-### crowsnest.watch.HOOK_KINDS *= {'ask': 'ask', 'intent': 'intent', 'notification': 'needs-you', 'page_fresh': 'fresh', 'page_stale': 'stale', 'stop': 'stopped'}*
+### crowsnest.watch.HOOK_KINDS *= {'ask': 'ask', 'collision': 'collision', 'intent': 'intent', 'notification': 'needs-you', 'page_fresh': 'fresh', 'page_stale': 'stale', 'stop': 'stopped'}*
 
 What a hook event is called in the stream. `needs-you` and `stopped` are named for
 what the human should do about them, which is what the registry statuses are not.
 
-### crowsnest.watch.KINDS *= frozenset({'ask', 'busy', 'error', 'exited', 'fresh', 'idle', 'intent', 'needs-you', 'shell', 'stale', 'started', 'stopped', 'waiting', 'woke'})*
+### crowsnest.watch.KINDS *= frozenset({'ask', 'busy', 'collision', 'error', 'exited', 'fresh', 'idle', 'intent', 'needs-you', 'shell', 'stale', 'started', 'stopped', 'waiting', 'woke'})*
 
 the registry diff’s, the hook log’s, and `woke`.
 

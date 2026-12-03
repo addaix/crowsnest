@@ -24,7 +24,7 @@ Three things get set up, and each is idempotent because a person will run this a
 
 ```pycon
 >>> [h['event'] for h in HOOKS]
-['Notification', 'Stop', 'SessionStart']
+['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'SessionStart']
 ```
 
 ### Module Attributes
@@ -42,7 +42,7 @@ Three things get set up, and each is idempotent because a person will run this a
 | [`template_path`](#crowsnest.init.template_path)()                                  | The bundled `CLAUDE.md` a watching session is given.                                 |
 | [`template_text`](#crowsnest.init.template_text)()                                  | The text of the bundled `CLAUDE.md`.                                                 |
 
-### crowsnest.init.HOOKS *= ({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'})*
+### crowsnest.init.HOOKS *= ({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest hook pr-opened', 'event': 'PostToolUse', 'if': 'Bash(\*gh pr create\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': 'a PR opened: warn of the open PRs it collides with ([conflict_warn], #305)'}, {'async': False, 'command': 'crowsnest hook pushed', 'event': 'PostToolUse', 'if': 'Bash(\*git\*push\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': "a PR's branch was pushed: warn again of its collisions ([conflict_warn], #305)"}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'})*
 
 The hooks a watching session wants, as `settings.json` speaks of them.
 
@@ -56,6 +56,12 @@ The third is the anti-amnesia one – `crowsnest --brief` costs nothing (it read
 registry, not a single transcript) and its output is re-injected on every start, clear
 and compaction, which is what makes the roster part of the content that survives. That
 output is the whole point, so this one stays synchronous.
+
+The two `PostToolUse` hooks are the early conflict warning (#305). They are
+synchronous because their output is the point (`additionalContext`, read by the
+model in the same turn), and filtered by Claude Code’s `if` so Python starts only
+for `gh pr create` and `git push`. Neither does anything unless the repository is
+listed in `[conflict_warn] repos`.
 
 `scope` says which settings file each belongs in. The two push hooks are `user`
 hooks: every session on the machine is a session worth watching, so they go in the
@@ -89,7 +95,7 @@ not written without `force`; one already there is reported, never moved.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.init.merged_hooks(settings, hooks=({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'}))
+### crowsnest.init.merged_hooks(settings, hooks=({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest hook pr-opened', 'event': 'PostToolUse', 'if': 'Bash(\*gh pr create\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': 'a PR opened: warn of the open PRs it collides with ([conflict_warn], #305)'}, {'async': False, 'command': 'crowsnest hook pushed', 'event': 'PostToolUse', 'if': 'Bash(\*git\*push\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': "a PR's branch was pushed: warn again of its collisions ([conflict_warn], #305)"}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'}))
 
 A copy of `settings` with every hook present, and the ones that were added.
 
@@ -128,7 +134,7 @@ directories (#116), and one repository answers it as well as its submodules woul
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### crowsnest.init.settings_snippet(hooks=({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'}))
+### crowsnest.init.settings_snippet(hooks=({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest hook pr-opened', 'event': 'PostToolUse', 'if': 'Bash(\*gh pr create\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': 'a PR opened: warn of the open PRs it collides with ([conflict_warn], #305)'}, {'async': False, 'command': 'crowsnest hook pushed', 'event': 'PostToolUse', 'if': 'Bash(\*git\*push\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': "a PR's branch was pushed: warn again of its collisions ([conflict_warn], #305)"}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'}))
 
 The `settings.json` fragment these hooks amount to, for a human to paste.
 

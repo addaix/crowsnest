@@ -1,4 +1,4 @@
-> built 2026-12-03 18:03 UTC from 3f6a689 (main) · crowsnest 0.0.163. Details: build_info.json
+> built 2026-12-03 19:09 UTC from 005c8d7 (main) · crowsnest 0.0.164. Details: build_info.json
 
 # index.html.md
 
@@ -2416,6 +2416,223 @@ a key the table does not know, is an error, as in `[attention]`.
   [`WatchSettings`](_autosummary/crowsnest.config.html.md#crowsnest.config.WatchSettings)
 
 
+# _autosummary/crowsnest.conflictwarn.html.md
+
+# crowsnest.conflictwarn
+
+Early conflict warning: when a change opens as a PR, say what it will collide with (#305).
+
+Two sessions working in parallel lanes of one repository find out that they edited the
+same lines when the second one lands, an hour or a day later, and has to update and
+resolve. The collision was knowable the moment the second PR opened: `git merge-tree
+--write-tree` against each other open PR, chained through the base, answers it in
+milliseconds with no checkout. The oracle that does so is mergeset’s
+(`mergeset.collide.pr_collisions()`); this module is the mode around it: *when* to
+ask, *whom* to tell, and the switch that turns it on.
+
+When
+: A `PostToolUse` hook on `Bash`, filtered by Claude Code’s `if` to
+  `gh pr create` (and, with `on_push`, to `git push`), runs
+  `crowsnest hook pr-opened` / `crowsnest hook pushed` ([`crowsnest.init.HOOKS`](_autosummary/crowsnest.init.html.md#crowsnest.init.HOOKS)).
+  The PR is read from the command’s own output (`gh pr create` prints its url), or,
+  for a push, looked up by the pushed branch.
+
+Who is told
+: The session that opened or pushed, in the same turn: the hook’s
+  `additionalContext`, which Claude Code shows the model next to the tool result. And,
+  with `tell_owners`, each live session whose checkout is on the other PR’s branch, by
+  [`crowsnest.switchboard.tell()`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.tell).
+
+What they are told
+: A certain textual **conflict** (git’s own list of files) apart from \*\*shares files,
+  may interact\*\* (a clean merge of changes to the same files, which only a test can
+  clear). The oracle’s words: `mergeset.collide.describe()`.
+
+The switch
+: `[conflict_warn] repos` in the config file (`crowsnest.config.conflict_warn_settings()`).
+  Empty is off, and a repository not listed is never checked: the mode is rolled out
+  to the repositories with parallel lanes first.
+
+A hook runs inside somebody else’s turn, so [`handle()`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.handle) never raises: every failure is
+one line in `hook.log` and a `skipped` reason in the result, and the turn goes on.
+`mergeset` is the `integrate` extra; without it the mode is silent.
+
+### Module Attributes
+
+| [`OPENED`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.OPENED)        | The two hook kinds this module answers (`crowsnest hook <kind>`).                                                   |
+|----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------|
+| [`SENDER`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.SENDER)        | The sender a told session sees.                                                                                     |
+| [`CALL_TIMEOUT`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.CALL_TIMEOUT)  | Seconds any one `git`/`gh` call here may take.                                                                      |
+| [`ORACLE_BUDGET`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.ORACLE_BUDGET) | Seconds the oracle may take in all (`gh`, fetches, merges); what it leaves no time for is reported as not compared. |
+| [`MAX_PRS`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.MAX_PRS)       | At most this many open PRs are compared.                                                                            |
+| [`Oracle`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.Oracle)        | `(repo_spec, number, *, repo) -> report` with mergeset's report shape.                                              |
+
+### Functions
+
+| [`check`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.check)(repo_spec, number, \*, repo[, ...])          | Run the oracle for `repo_spec#number` in the clone `repo`, and tell the owners.       |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`clone_for`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.clone_for)(repo_spec, directories)                  | The first of `directories` that is a checkout of `repo_spec`, or `''`.                |
+| [`context_for`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.context_for)(result)                                | What the opening session is shown: the oracle's lines, and who else was told.         |
+| [`directories_named`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.directories_named)(command, cwd)                    | `cwd`, then every directory the command moves to or points git at, in order.          |
+| [`enrolled`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.enrolled)(repo_spec, patterns)                      | True when `repo_spec` matches one of the `[conflict_warn] repos` patterns.            |
+| [`handle`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.handle)(kind, payload, \*[, config, home, find_pr]) | Answer one `PostToolUse` hook: `{"context": text}`, or `{"skipped": why}`.            |
+| [`hook_output`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.hook_output)(result)                                | The JSON a `PostToolUse` hook prints for `result`, or `None` to print nothing.        |
+| [`notify_owners`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.notify_owners)(repo_spec, report, \*[, ...])        | Tell each live session working on a PR in `report.collisions`; `(told, not_told)`.    |
+| [`open_pr_of`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.open_pr_of)(repo_spec, branch)                      | The number of the open PR whose head is `branch` in `repo_spec`, if any.              |
+| [`owners`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.owners)(repo_spec, branches, sessions, \*[, ...])   | Which live sessions work on each of `branches` (head ref -> key) of `repo_spec`.      |
+| [`pr_in_output`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.pr_in_output)(text)                                 | The `(owner/name, number)` of the last PR url in `text` (what `gh pr create` prints). |
+
+### crowsnest.conflictwarn.CALL_TIMEOUT *= 30*
+
+Seconds any one `git`/`gh` call here may take.
+
+### crowsnest.conflictwarn.MAX_PRS *= 100*
+
+At most this many open PRs are compared.
+
+### crowsnest.conflictwarn.OPENED *= 'pr-opened'*
+
+The two hook kinds this module answers (`crowsnest hook <kind>`).
+
+### crowsnest.conflictwarn.ORACLE_BUDGET *= 60.0*
+
+Seconds the oracle may take in all (`gh`, fetches, merges); what it leaves no time
+for is reported as not compared. Under the hooks’ own timeout ([`crowsnest.init.HOOKS`](_autosummary/crowsnest.init.html.md#crowsnest.init.HOOKS)).
+
+### crowsnest.conflictwarn.Oracle
+
+`(repo_spec, number, *, repo) -> report` with mergeset’s report shape.
+
+* **Type:**
+  The oracle
+
+alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[…], [`object`](https://docs.python.org/3/builtins/functions.html#object)]
+
+### crowsnest.conflictwarn.SENDER *= 'crowsnest conflict warning'*
+
+The sender a told session sees.
+
+### crowsnest.conflictwarn.check(repo_spec, number, \*, repo, opener_id='', opener='', tell_owners=True, oracle=None, sessions=None, tell=None, owners_of=<function owners>, accepts=<function \_accepts>, head='', told_path=None, events_path=None)
+
+Run the oracle for `repo_spec#number` in the clone `repo`, and tell the owners.
+
+Returns `{"repo", "pr", "text", "report", "told", "not_told"}`: `text` is what the
+opening session reads, `told` the sessions working on a collided PR that were told.
+`oracle`, `sessions` and `tell` are seams (mergeset’s `pr_collisions`, this
+machine’s live sessions, [`crowsnest.switchboard.tell()`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.tell)); who is told, and when,
+is [`notify_owners()`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.notify_owners). `head` is the asking PR’s commit when the caller knows it better than the forge. Raises
+what the oracle raises; [`handle()`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.handle) is the caller that may not.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.conflictwarn.clone_for(repo_spec, directories)
+
+The first of `directories` that is a checkout of `repo_spec`, or `''`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.conflictwarn.context_for(result)
+
+What the opening session is shown: the oracle’s lines, and who else was told.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.conflictwarn.directories_named(command, cwd)
+
+`cwd`, then every directory the command moves to or points git at, in order.
+
+```pycon
+>>> def posix(paths): return [Path(p).as_posix() for p in paths]
+>>> posix(directories_named('cd /w/app && gh pr create --fill', '/home'))
+['/home', '/w/app']
+>>> posix(directories_named('git -C ../lib push', '/w/app'))
+['/w/app', '/w/lib']
+>>> posix(directories_named('cd a && cd b && grep -C 3 x', '/w'))
+['/w', '/w/a', '/w/a/b']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.conflictwarn.enrolled(repo_spec, patterns)
+
+True when `repo_spec` matches one of the `[conflict_warn] repos` patterns.
+
+```pycon
+>>> enrolled('me/app', ['me/*']), enrolled('Me/App', ['me/app']), enrolled('me/app', [])
+(True, True, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.conflictwarn.handle(kind, payload, \*, config=None, home=None, find_pr=<function open_pr_of>, \*\*check_kwargs)
+
+Answer one `PostToolUse` hook: `{"context": text}`, or `{"skipped": why}`.
+
+`kind` is [`OPENED`](_autosummary/crowsnest.conflictwarn.html.md#crowsnest.conflictwarn.OPENED) or `PUSHED`. Never raises: a failure is a line in
+`hook.log` and `{"skipped": ...}`. Off unless the repository is enrolled.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.conflictwarn.hook_output(result)
+
+The JSON a `PostToolUse` hook prints for `result`, or `None` to print nothing.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.conflictwarn.notify_owners(repo_spec, report, \*, opener='', opener_id='', sessions=None, tell=None, owners_of=<function owners>, accepts=<function \_accepts>, told_path=None)
+
+Tell each live session working on a PR in `report.collisions`; `(told, not_told)`.
+
+`report` is mergeset’s `CollisionReport` shape (its
+`meta` and each collision’s carry the PR’s `number`, `title`, `head_ref`).
+A session is told only when its home accepts messages from other sessions
+(`accepts`), and only once per distinct collision (`told_path`). A PR from a
+fork, or one whose head is named like the base, is never matched to a session: its
+branch name says nothing about this repository’s checkouts.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
+
+### crowsnest.conflictwarn.open_pr_of(repo_spec, branch)
+
+The number of the open PR whose head is `branch` in `repo_spec`, if any.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.conflictwarn.owners(repo_spec, branches, sessions, \*, exclude='', branch_of=<function \_branch_at>, repo_of=<function \_repo_spec_at>)
+
+Which live sessions work on each of `branches` (head ref -> key) of `repo_spec`.
+
+A session owns a branch when its working directory is a checkout of the repository
+with that branch checked out (a worktree per lane, or a lane in the main checkout).
+`exclude` is a session id left out: the one asking. Each directory is read once.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`object`](https://docs.python.org/3/builtins/functions.html#object), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`LiveSession`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.LiveSession)]]
+
+### crowsnest.conflictwarn.pr_in_output(text)
+
+The `(owner/name, number)` of the last PR url in `text` (what `gh pr create` prints).
+
+```pycon
+>>> pr_in_output('Creating pull request...\nhttps://github.com/o/r/pull/12\n')
+('o/r', 12)
+>>> pr_in_output('no url here') is None
+True
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
 # _autosummary/crowsnest.courier.html.md
 
 # crowsnest.courier
@@ -4304,6 +4521,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`canary`](_autosummary/crowsnest.canary.html.md#module-crowsnest.canary)                 | The canary: one synthetic message, end to end, through the gate a connector uses.                                                    |
 | [`claims`](_autosummary/crowsnest.claims.html.md#module-crowsnest.claims)                 | A session's own "I can be archived" signal, kept by session id (#303).                                                               |
 | [`config`](_autosummary/crowsnest.config.html.md#module-crowsnest.config)                 | The homes a roster covers, and the `claude` a spawn starts -- what a config file says.                                               |
+| [`conflictwarn`](_autosummary/crowsnest.conflictwarn.html.md#module-crowsnest.conflictwarn)     | Early conflict warning: when a change opens as a PR, say what it will collide with (#305).                                           |
 | [`courier`](_autosummary/crowsnest.courier.html.md#module-crowsnest.courier)               | The console's courier with no LLM: carry an owner-served console store both ways.                                                    |
 | [`egress`](_autosummary/crowsnest.egress.html.md#module-crowsnest.egress)                 | The page's sanitiser, made safe against text that an earlier clip has already cut (#83).                                             |
 | [`envelope_cache`](_autosummary/crowsnest.envelope_cache.html.md#module-crowsnest.envelope_cache) | A cached openloops envelope: asked for at most once per `every`, read by the page.                                                   |
@@ -4373,7 +4591,7 @@ Three things get set up, and each is idempotent because a person will run this a
 
 ```pycon
 >>> [h['event'] for h in HOOKS]
-['Notification', 'Stop', 'SessionStart']
+['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'SessionStart']
 ```
 
 ### Module Attributes
@@ -4391,7 +4609,7 @@ Three things get set up, and each is idempotent because a person will run this a
 | [`template_path`](_autosummary/crowsnest.init.html.md#crowsnest.init.template_path)()                                  | The bundled `CLAUDE.md` a watching session is given.                                 |
 | [`template_text`](_autosummary/crowsnest.init.html.md#crowsnest.init.template_text)()                                  | The text of the bundled `CLAUDE.md`.                                                 |
 
-### crowsnest.init.HOOKS *= ({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'})*
+### crowsnest.init.HOOKS *= ({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest hook pr-opened', 'event': 'PostToolUse', 'if': 'Bash(\*gh pr create\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': 'a PR opened: warn of the open PRs it collides with ([conflict_warn], #305)'}, {'async': False, 'command': 'crowsnest hook pushed', 'event': 'PostToolUse', 'if': 'Bash(\*git\*push\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': "a PR's branch was pushed: warn again of its collisions ([conflict_warn], #305)"}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'})*
 
 The hooks a watching session wants, as `settings.json` speaks of them.
 
@@ -4405,6 +4623,12 @@ The third is the anti-amnesia one – `crowsnest --brief` costs nothing (it read
 registry, not a single transcript) and its output is re-injected on every start, clear
 and compaction, which is what makes the roster part of the content that survives. That
 output is the whole point, so this one stays synchronous.
+
+The two `PostToolUse` hooks are the early conflict warning (#305). They are
+synchronous because their output is the point (`additionalContext`, read by the
+model in the same turn), and filtered by Claude Code’s `if` so Python starts only
+for `gh pr create` and `git push`. Neither does anything unless the repository is
+listed in `[conflict_warn] repos`.
 
 `scope` says which settings file each belongs in. The two push hooks are `user`
 hooks: every session on the machine is a session worth watching, so they go in the
@@ -4438,7 +4662,7 @@ not written without `force`; one already there is reported, never moved.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.init.merged_hooks(settings, hooks=({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'}))
+### crowsnest.init.merged_hooks(settings, hooks=({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest hook pr-opened', 'event': 'PostToolUse', 'if': 'Bash(\*gh pr create\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': 'a PR opened: warn of the open PRs it collides with ([conflict_warn], #305)'}, {'async': False, 'command': 'crowsnest hook pushed', 'event': 'PostToolUse', 'if': 'Bash(\*git\*push\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': "a PR's branch was pushed: warn again of its collisions ([conflict_warn], #305)"}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'}))
 
 A copy of `settings` with every hook present, and the ones that were added.
 
@@ -4477,7 +4701,7 @@ directories (#116), and one repository answers it as well as its submodules woul
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### crowsnest.init.settings_snippet(hooks=({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'}))
+### crowsnest.init.settings_snippet(hooks=({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest hook pr-opened', 'event': 'PostToolUse', 'if': 'Bash(\*gh pr create\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': 'a PR opened: warn of the open PRs it collides with ([conflict_warn], #305)'}, {'async': False, 'command': 'crowsnest hook pushed', 'event': 'PostToolUse', 'if': 'Bash(\*git\*push\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': "a PR's branch was pushed: warn again of its collisions ([conflict_warn], #305)"}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'}))
 
 The `settings.json` fragment these hooks amount to, for a human to paste.
 
@@ -10420,12 +10644,12 @@ session’s conversation.
 Seconds between snapshots. A turn takes seconds to minutes; five seconds is invisible
 to a human and two file listings per tick is nothing.
 
-### crowsnest.watch.HOOK_KINDS *= {'ask': 'ask', 'intent': 'intent', 'notification': 'needs-you', 'page_fresh': 'fresh', 'page_stale': 'stale', 'stop': 'stopped'}*
+### crowsnest.watch.HOOK_KINDS *= {'ask': 'ask', 'collision': 'collision', 'intent': 'intent', 'notification': 'needs-you', 'page_fresh': 'fresh', 'page_stale': 'stale', 'stop': 'stopped'}*
 
 What a hook event is called in the stream. `needs-you` and `stopped` are named for
 what the human should do about them, which is what the registry statuses are not.
 
-### crowsnest.watch.KINDS *= frozenset({'ask', 'busy', 'error', 'exited', 'fresh', 'idle', 'intent', 'needs-you', 'shell', 'stale', 'started', 'stopped', 'waiting', 'woke'})*
+### crowsnest.watch.KINDS *= frozenset({'ask', 'busy', 'collision', 'error', 'exited', 'fresh', 'idle', 'intent', 'needs-you', 'shell', 'stale', 'started', 'stopped', 'waiting', 'woke'})*
 
 the registry diff’s, the hook log’s, and `woke`.
 
@@ -10649,16 +10873,18 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-03 18:03 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/3f6a689962f611ebab57ff33ff10a0dd3076ffd2"><code>3f6a689</code></a> on branch <code>main</code>, for **crowsnest 0.0.163** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 19:09 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/005c8d7a11501b74d1a6f2200527263056a7fc0f"><code>005c8d7</code></a> on branch <code>main</code>, for **crowsnest 0.0.164** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.164) is behind the latest release on PyPI (0.0.165): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/3f6a689962f611ebab57ff33ff10a0dd3076ffd2"><code>3f6a689962f611ebab57ff33ff10a0dd3076ffd2</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/005c8d7a11501b74d1a6f2200527263056a7fc0f"><code>005c8d7a11501b74d1a6f2200527263056a7fc0f</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -10669,9 +10895,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47169046506">47169046506</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47181498350">47181498350</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>3f6a689962f611ebab57ff33ff10a0dd3076ffd2</code> (in the history of the built commit) |
+| Event commit | <code>005c8d7a11501b74d1a6f2200527263056a7fc0f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10696,13 +10922,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.163/">0.0.163</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.165/">0.0.165</a>, newer than the documented version (0.0.164).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 3f6a689962f611ebab57ff33ff10a0dd3076ffd2
+git checkout 005c8d7a11501b74d1a6f2200527263056a7fc0f
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
