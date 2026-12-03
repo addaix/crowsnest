@@ -11,11 +11,15 @@ crowsnest.guard
       DFLT_CHECKS
       NAMED_CHECKS
       SELECT_CHECKS
+      ARCHIVE_CHECKS
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      archivable
+      archive_context
+      archive_state
       claude_alive
       close
       finished

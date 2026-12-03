@@ -157,7 +157,7 @@ How recently a remote home’s registry record must have changed to count as liv
 
 The config table bounding how many sessions a machine runs, and how it sheds them (#171).
 
-### *class* crowsnest.config.GuardSettings(protect=frozenset({}), max_sessions=None, min_available_mb=1536, session_mb=330, reserve_mb=2048, idle_hours=24.0, require_done=True, reap='report', max_closes=3, notify='', oom=<factory>)
+### *class* crowsnest.config.GuardSettings(protect=frozenset({}), max_sessions=None, min_available_mb=1536, session_mb=330, reserve_mb=2048, idle_hours=24.0, archive_quiet_minutes=15.0, require_done=True, reap='report', max_closes=3, notify='', oom=<factory>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -305,6 +305,7 @@ min_available = "1.5G"     # refuse a spawn that would leave less MemAvailable
 session_mb = 330           # what one more session is expected to take
 reserve = "2G"             # memory kept for everything that is not a session
 idle_hours = 24            # the reaper's idle threshold
+archive_quiet_minutes = 15 # a session that said it can be archived, quiet this long
 require_done = true        # the reaper closes only a session whose ledger says done
 reap = "report"            # what `crowsnest guard tick` does: off, report, apply
 max_closes = 3             # at most this many closes per run

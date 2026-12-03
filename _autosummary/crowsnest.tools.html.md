@@ -18,7 +18,7 @@ here prints, exits, or knows which surface called it.
 | [`attention_import`](#crowsnest.tools.attention_import)(docs, \*[, store])                | Take attention documents into the store, last write winning by `updated_at`.                                                                                                                                                              |
 | [`backfill_lineage`](#crowsnest.tools.backfill_lineage)(\*[, home, all_homes, ...])       | Recover parentage from transcripts, once, and write it into the lineage log.                                                                                                                                                              |
 | [`brief`](#crowsnest.tools.brief)(session, \*[, home, all_homes, config, ...]) | openloops' digest for one live session: what it has been doing, dated, in its words.                                                                                                                                                      |
-| [`close`](#crowsnest.tools.close)(names, \*[, apply, home, config])            | Close the named sessions (whole name or id), each through the reaper's checks.                                                                                                                                                            |
+| [`close`](#crowsnest.tools.close)(names, \*[, apply, archivable, home, ...])   | Close the named sessions (whole name or id), each through the reaper's checks.                                                                                                                                                            |
 | [`done`](#crowsnest.tools.done)(session, \*[, home, all_homes, config, ...])  | Mark `session`'s item handled: hidden until what it asks for changes.                                                                                                                                                                     |
 | [`finished`](#crowsnest.tools.finished)(\*[, idle_hours, home, config])           | Which sessions look finished (ledger says done) and which to review (it says nothing), with the `crowsnest close` line for the finished.                                                                                                  |
 | [`guard_tick`](#crowsnest.tools.guard_tick)(\*[, home, config])                     | The OOM pass, then the reaper in the mode `[guard] reap` names (report by default).                                                                                                                                                       |
@@ -102,13 +102,14 @@ state for a session started minutes ago – and `why` says so.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.close(names, , apply=True, home=None, config=None)
+### crowsnest.tools.close(names, , apply=True, archivable=False, home=None, config=None)
 
 Close the named sessions (whole name or id), each through the reaper’s checks.
 
 Naming a session stands in for the reaper’s idle-age and ledger checks; a protected
 session, one at work, a parent of a live session or one with unlanded work is kept.
-`apply=False` only plans. See [`crowsnest.guard.close()`](crowsnest.guard.html.md#crowsnest.guard.close).
+`apply=False` only plans. `archivable=True` closes only sessions whose “can be
+archived” claim still holds now. See [`crowsnest.guard.close()`](crowsnest.guard.html.md#crowsnest.guard.close).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -423,7 +424,7 @@ the spawn gate, so a machine that cannot hold them all stops at the cap: the res
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, \_pages=None)
+### crowsnest.tools.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, \_pages=None)
 
 Every live session, most urgent first, each with a clipped view of its activity.
 
@@ -453,6 +454,14 @@ Every row carries `said_at` and `said_at_basis`, which say when the thing the ro
 quotes was said, taken from its source ([`crowsnest.said`](crowsnest.said.html.md#module-crowsnest.said)). That thing is the last
 words, the question the session waits on, or the call in flight. Both are empty when
 no source gives a time. Every surface renders the time from these two fields.
+
+`archive=True` (#303) gives each session that said it can be archived
+(`archivable()`) an `archive` field, `{"archivable": bool, "why": str}`:
+archivable only when the closing checks agree ([`crowsnest.guard.archive_state()`](crowsnest.guard.html.md#crowsnest.guard.archive_state)),
+so one with unlanded work of its own is not, whatever it said. Off by default, since
+it runs git for those sessions; a session on another machine is never judged (its
+checkouts are not here), and a failure leaves the rows unmarked and says why in
+`archive_error`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

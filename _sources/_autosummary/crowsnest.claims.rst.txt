@@ -1,0 +1,20 @@
+crowsnest.claims
+================
+
+.. automodule:: crowsnest.claims
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      dflt_store
+      record
+      state_for
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      ClaimStore
+   

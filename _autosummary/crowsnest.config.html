@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="orange" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.config - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.courier" href="crowsnest.courier.html" /><link rel="prev" title="crowsnest.canary" href="crowsnest.canary.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.config - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.courier" href="crowsnest.courier.html" /><link rel="prev" title="crowsnest.claims" href="crowsnest.claims.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
@@ -73,6 +73,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
@@ -421,7 +422,7 @@ and nothing in this module pretends otherwise.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="crowsnest.config.GuardSettings">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.config.</span></span><span class="sig-name descname"><span class="pre">GuardSettings</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">protect</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_available_mb</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1536</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">session_mb</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">330</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reserve_mb</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2048</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idle_hours</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">24.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_done</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'report'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_closes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">oom</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/config.html#GuardSettings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.config.GuardSettings" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.config.</span></span><span class="sig-name descname"><span class="pre">GuardSettings</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">protect</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_available_mb</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1536</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">session_mb</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">330</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reserve_mb</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2048</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idle_hours</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">24.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive_quiet_minutes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">15.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_done</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'report'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_closes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">oom</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/config.html#GuardSettings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.config.GuardSettings" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>The <code class="docutils literal notranslate"><span class="pre">[guard]</span></code> table, validated: the spawn gate, the reaper and the OOM tiers.</p>
 <p>Sizes are in megabytes. <code class="docutils literal notranslate"><span class="pre">max_sessions</span></code> <code class="docutils literal notranslate"><span class="pre">None</span></code> derives the cap from the machine’s
@@ -598,16 +599,17 @@ command printed for later pasting (<a class="reference internal" href="crowsnest
 </span><span data-line="5"><span class="n">session_mb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">330</span><span class="w">           </span><span class="c1"># what one more session is expected to take</span>
 </span><span data-line="6"><span class="n">reserve</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"2G"</span><span class="w">             </span><span class="c1"># memory kept for everything that is not a session</span>
 </span><span data-line="7"><span class="n">idle_hours</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">24</span><span class="w">            </span><span class="c1"># the reaper's idle threshold</span>
-</span><span data-line="8"><span class="n">require_done</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">        </span><span class="c1"># the reaper closes only a session whose ledger says done</span>
-</span><span data-line="9"><span class="n">reap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"report"</span><span class="w">            </span><span class="c1"># what `crowsnest guard tick` does: off, report, apply</span>
-</span><span data-line="10"><span class="n">max_closes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="w">             </span><span class="c1"># at most this many closes per run</span>
-</span><span data-line="11"><span class="n">notify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://ntfy.sh/&lt;topic&gt;"</span><span class="w">   </span><span class="c1"># where closes and new lookout links are pushed</span>
-</span><span data-line="12">
-</span><span data-line="13"><span class="k">[guard.oom]</span>
-</span><span data-line="14"><span class="n">protected</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-300</span>
-</span><span data-line="15"><span class="n">busy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">300</span>
-</span><span data-line="16"><span class="n">waiting</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">500</span>
-</span><span data-line="17"><span class="n">idle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">800</span>
+</span><span data-line="8"><span class="n">archive_quiet_minutes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">15</span><span class="w"> </span><span class="c1"># a session that said it can be archived, quiet this long</span>
+</span><span data-line="9"><span class="n">require_done</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">        </span><span class="c1"># the reaper closes only a session whose ledger says done</span>
+</span><span data-line="10"><span class="n">reap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"report"</span><span class="w">            </span><span class="c1"># what `crowsnest guard tick` does: off, report, apply</span>
+</span><span data-line="11"><span class="n">max_closes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="w">             </span><span class="c1"># at most this many closes per run</span>
+</span><span data-line="12"><span class="n">notify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://ntfy.sh/&lt;topic&gt;"</span><span class="w">   </span><span class="c1"># where closes and new lookout links are pushed</span>
+</span><span data-line="13">
+</span><span data-line="14"><span class="k">[guard.oom]</span>
+</span><span data-line="15"><span class="n">protected</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-300</span>
+</span><span data-line="16"><span class="n">busy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">300</span>
+</span><span data-line="17"><span class="n">waiting</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">500</span>
+</span><span data-line="18"><span class="n">idle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">800</span>
 </span></pre></div>
 </div>
 <p>A key the table does not know is an error, as in <code class="docutils literal notranslate"><span class="pre">[attention]</span></code>.</p>
@@ -752,10 +754,10 @@ a key the table does not know, is an error, as in <code class="docutils literal 
   </svg>
   <span>Back to top</span>
 </button><div class="navigation flex print:hidden"><div class="navigation-prev">
-    <a href="crowsnest.canary.html">
+    <a href="crowsnest.claims.html">
       <i class="i-lucide chevron-left"></i>
       <div class="page-info">
-        <span>Previous</span><div class="title">crowsnest.canary</div></div>
+        <span>Previous</span><div class="title">crowsnest.claims</div></div>
     </a>
   </div><div class="navigation-next">
     <a href="crowsnest.courier.html">
@@ -786,7 +788,7 @@ a key the table does not know, is an error, as in <code class="docutils literal 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=b27c54c3"></script>
+      <script src="../_static/documentation_options.js?v=1604d0da"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

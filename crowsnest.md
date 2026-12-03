@@ -1,4 +1,4 @@
-> built 2026-12-03 17:26 UTC from 0f95f3d (main) · crowsnest 0.0.162. Details: build_info.json
+> built 2026-12-03 18:03 UTC from 3f6a689 (main) · crowsnest 0.0.163. Details: build_info.json
 
 # index.html.md
 
@@ -1900,6 +1900,83 @@ answered with the word, else the first stage in [`STAGES`](_autosummary/crowsnes
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 
+# _autosummary/crowsnest.claims.html.md
+
+# crowsnest.claims
+
+A session’s own “I can be archived” signal, kept by session id (#303).
+
+A session that has finished says so with `crowsnest archivable "<evidence>"`, run from
+inside it. That does two things:
+
+* writes its ledger’s `state` as `done — <evidence>`, which triage already reads as
+  `safe_to_close`, so every surface that reads the ledger sees it;
+* records a **claim**, `{session_id, name, ledger, state, at}`, under
+  `data_dir()/claims/`, one JSON file per session id.
+
+The claim exists because the ledger alone cannot carry this signal. A ledger is keyed by
+name, so a new session that takes the name inherits its `state`. Also, its file is
+rewritten by the Stop hook every turn, so the file’s time says nothing about when
+`state` was written. The claim has its own time and its writer’s id. It is withdrawn
+without anyone deleting it: the session is prompted after it (its time is older than the
+last prompt), or its ledger’s `state` no longer reads what it claimed.
+
+The claim is the session’s word; [`crowsnest.guard.archive_state()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.archive_state) is the verifier,
+which runs the closing checks and keeps a session with unlanded work of its own.
+
+```pycon
+>>> store = {}
+>>> doc = record({'session_id': 's1', 'name': 'w'}, ledger='/l/w.md',
+...              state='done — PR merged', at='2026-01-01T00:00:00Z', store=store)
+>>> sorted(store['s1'])
+['at', 'ledger', 'name', 'session_id', 'state']
+```
+
+### Functions
+
+| [`dflt_store`](_autosummary/crowsnest.claims.html.md#crowsnest.claims.dflt_store)()                                    | The claims under `data_dir()/claims/`.                             |
+|--------------------------------------------------------------------------------------------------|--------------------------------------------------------------------|
+| [`record`](_autosummary/crowsnest.claims.html.md#crowsnest.claims.record)(session, \*, ledger, state[, at, store]) | Keep `session`'s claim (`session_id` and `name`) and return it.    |
+| [`state_for`](_autosummary/crowsnest.claims.html.md#crowsnest.claims.state_for)([evidence])                           | The ledger `state` a claim writes: `done`, or `done — <evidence>`. |
+
+### Classes
+
+| [`ClaimStore`](_autosummary/crowsnest.claims.html.md#crowsnest.claims.ClaimStore)(folder)   | One JSON file per session id in a folder; a key that is not an id is refused.   |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------|
+
+### *class* crowsnest.claims.ClaimStore(folder)
+
+Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+
+One JSON file per session id in a folder; a key that is not an id is refused.
+
+### crowsnest.claims.dflt_store()
+
+The claims under `data_dir()/claims/`.
+
+* **Return type:**
+  [`ClaimStore`](_autosummary/crowsnest.claims.html.md#crowsnest.claims.ClaimStore)
+
+### crowsnest.claims.record(session, , ledger, state, at='', store=None)
+
+Keep `session`’s claim (`session_id` and `name`) and return it.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.claims.state_for(evidence='')
+
+The ledger `state` a claim writes: `done`, or `done — <evidence>`.
+
+```pycon
+>>> state_for(), state_for('  PR #3 merged  ')
+('done', 'done — PR #3 merged')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
 # _autosummary/crowsnest.config.html.md
 
 # crowsnest.config
@@ -2061,7 +2138,7 @@ How recently a remote home’s registry record must have changed to count as liv
 
 The config table bounding how many sessions a machine runs, and how it sheds them (#171).
 
-### *class* crowsnest.config.GuardSettings(protect=frozenset({}), max_sessions=None, min_available_mb=1536, session_mb=330, reserve_mb=2048, idle_hours=24.0, require_done=True, reap='report', max_closes=3, notify='', oom=<factory>)
+### *class* crowsnest.config.GuardSettings(protect=frozenset({}), max_sessions=None, min_available_mb=1536, session_mb=330, reserve_mb=2048, idle_hours=24.0, archive_quiet_minutes=15.0, require_done=True, reap='report', max_closes=3, notify='', oom=<factory>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -2209,6 +2286,7 @@ min_available = "1.5G"     # refuse a spawn that would leave less MemAvailable
 session_mb = 330           # what one more session is expected to take
 reserve = "2G"             # memory kept for everything that is not a session
 idle_hours = 24            # the reaper's idle threshold
+archive_quiet_minutes = 15 # a session that said it can be archived, quiet this long
 require_done = true        # the reaper closes only a session whose ledger says done
 reap = "report"            # what `crowsnest guard tick` does: off, report, apply
 max_closes = 3             # at most this many closes per run
@@ -2998,7 +3076,9 @@ Three mechanisms here, each answering one way that happened:
   A person closes by name with [`close()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.close) (#193), where naming a session stands in for
   the idle-age and ledger checks and nothing else; [`finished()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.finished) proposes the names,
   splitting what passes into finished (the ledger says done) and for review (it says
-  nothing), and closes nothing.
+  nothing), and closes nothing. A session that says it is done can be archived
+  ([`archive_state()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.archive_state), #303) when the closing checks agree: its claim stands in for
+  the idle age, as naming does, and [`finished()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.finished) lists those first.
 * **OOM tiers** ([`oom_pass()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.oom_pass)): every registered session’s process tree gets an
   `oom_score_adj` by what it is doing, so that when memory runs out anyway the kernel
   takes an idle worker first and the lookout last.
@@ -3019,32 +3099,36 @@ cap applies only when `max_sessions` is configured.
 
 ### Module Attributes
 
-| [`DFLT_CHECKS`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.DFLT_CHECKS)   | The reaper's checks, cheap first.                |
-|----------------------------------------------------------------|--------------------------------------------------|
-| [`NAMED_CHECKS`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.NAMED_CHECKS)  | The checks on a session a person closes by name. |
-| [`SELECT_CHECKS`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.SELECT_CHECKS) | the reaper's, less the ledger gate.              |
+| [`DFLT_CHECKS`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.DFLT_CHECKS)    | The reaper's checks, cheap first.                                                                                                                                                                             |
+|-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`NAMED_CHECKS`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.NAMED_CHECKS)   | The checks on a session a person closes by name.                                                                                                                                                              |
+| [`SELECT_CHECKS`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.SELECT_CHECKS)  | the reaper's, less the ledger gate.                                                                                                                                                                           |
+| [`ARCHIVE_CHECKS`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.ARCHIVE_CHECKS) | the named-close checks (naming stands in for the idle age and the ledger, and so does the claim), with the claim itself and a short quiet period added before the expensive unlanded check, which stays last. |
 
 ### Functions
 
-| [`claude_alive`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.claude_alive)(pid, \*[, proc])                      | Is `pid` a running `claude`? With `/proc`, its command line must say so.                                               |
-|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| [`close`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.close)(names, \*[, apply, home, config, ...])       | Close the sessions a person names, through the reaper's own checks and closer.                                         |
-| [`finished`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.finished)(\*[, idle_hours, home, config, ...])      | Propose what to close: the sessions that pass every check but the ledger's, sorted.                                    |
-| [`gate`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.gate)(name, \*[, home, config, settings, mem, ...]) | Refuse a spawn of `name` when the machine is full; else say what was measured.                                         |
-| [`last_session`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.last_session)(name, \*[, home, names])              | The most recent session that went by `name`: `{session_id, cwd, transcript, active_at, bridge_session_id}`, or `None`. |
-| [`last_words`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.last_words)(session)                                | The opening and the end of the session's last reply, on one line; `""` if none.                                        |
-| [`meminfo`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.meminfo)([path])                                    | `/proc/meminfo` in bytes, `{}` where there is none (macOS, a test's path).                                             |
-| [`notify`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.notify)(url, title, body, \*[, timeout, ...])       | POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.                                          |
-| [`oom_pass`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.oom_pass)(\*[, home, config, settings, ...])        | Write each registered session's tier into its process and every descendant.                                            |
-| [`plan`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.plan)(\*[, home, config, settings, sessions, ...])  | Every live session, each `{"session": row, "close": bool, "keep_because": [...]}`.                                     |
-| [`reap`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.reap)(\*[, apply, home, config, settings, ...])     | The plan, and -- only with `apply=True` -- the closes, at most `max_closes`.                                           |
-| [`resume_line`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.resume_line)(session, \*[, settings])               | The shell line that brings a closed session back, in its own account and on its own model.                             |
-| [`scoped_home`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.scoped_home)(home, \*[, config])                    | The one home `home` names, or `None` for "this machine's homes".                                                       |
-| [`session_cap`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.session_cap)(settings, mem)                         | How many sessions this machine may run: `max_sessions`, else derived from memory.                                      |
-| [`tick`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.tick)(\*[, home, config, settings])                 | What the timer runs: the OOM pass, then the reaper in `[guard] reap`'s mode.                                           |
-| [`tier_of`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.tier_of)(session, settings)                         | The `oom_score_adj` a session's processes get, by what it is doing.                                                    |
-| [`units`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.units)(\*[, python, home, path])                    | The systemd units that run [`tick()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.tick), rendered for this machine.         |
-| [`unlanded`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.unlanded)(dirs, \*, since[, is_landed])             | Why work in these directories is not landed; `[]` when all of it is.                                                   |
+| [`archivable`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.archivable)(sessions, \*, ctx[, checks])            | [`archive_state()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.archive_state) of every session in `sessions` that made a claim, by id.   |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| [`archive_context`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.archive_context)(\*, sessions[, settings, config])  | A context for [`archive_state()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.archive_state) alone: no triage, which it does not read.    |
+| [`archive_state`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.archive_state)(session, ctx, \*[, checks])          | Whether a session that said it can be archived can be; `None` when it never said.                                           |
+| [`claude_alive`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.claude_alive)(pid, \*[, proc])                      | Is `pid` a running `claude`? With `/proc`, its command line must say so.                                                    |
+| [`close`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.close)(names, \*[, apply, home, config, ...])       | Close the sessions a person names, through the reaper's own checks and closer.                                              |
+| [`finished`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.finished)(\*[, idle_hours, home, config, ...])      | Propose what to close: the sessions that pass every check but the ledger's, sorted.                                         |
+| [`gate`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.gate)(name, \*[, home, config, settings, mem, ...]) | Refuse a spawn of `name` when the machine is full; else say what was measured.                                              |
+| [`last_session`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.last_session)(name, \*[, home, names])              | The most recent session that went by `name`: `{session_id, cwd, transcript, active_at, bridge_session_id}`, or `None`.      |
+| [`last_words`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.last_words)(session)                                | The opening and the end of the session's last reply, on one line; `""` if none.                                             |
+| [`meminfo`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.meminfo)([path])                                    | `/proc/meminfo` in bytes, `{}` where there is none (macOS, a test's path).                                                  |
+| [`notify`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.notify)(url, title, body, \*[, timeout, ...])       | POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.                                               |
+| [`oom_pass`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.oom_pass)(\*[, home, config, settings, ...])        | Write each registered session's tier into its process and every descendant.                                                 |
+| [`plan`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.plan)(\*[, home, config, settings, sessions, ...])  | Every live session, each `{"session": row, "close": bool, "keep_because": [...]}`.                                          |
+| [`reap`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.reap)(\*[, apply, home, config, settings, ...])     | The plan, and -- only with `apply=True` -- the closes, at most `max_closes`.                                                |
+| [`resume_line`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.resume_line)(session, \*[, settings])               | The shell line that brings a closed session back, in its own account and on its own model.                                  |
+| [`scoped_home`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.scoped_home)(home, \*[, config])                    | The one home `home` names, or `None` for "this machine's homes".                                                            |
+| [`session_cap`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.session_cap)(settings, mem)                         | How many sessions this machine may run: `max_sessions`, else derived from memory.                                           |
+| [`tick`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.tick)(\*[, home, config, settings])                 | What the timer runs: the OOM pass, then the reaper in `[guard] reap`'s mode.                                                |
+| [`tier_of`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.tier_of)(session, settings)                         | The `oom_score_adj` a session's processes get, by what it is doing.                                                         |
+| [`units`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.units)(\*[, python, home, path])                    | The systemd units that run [`tick()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.tick), rendered for this machine.              |
+| [`unlanded`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.unlanded)(dirs, \*, since[, is_landed])             | Why work in these directories is not landed; `[]` when all of it is.                                                        |
 
 ### Classes
 
@@ -3055,6 +3139,16 @@ cap applies only when `max_sessions` is configured.
 
 | [`SpawnRefused`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.SpawnRefused)   | The machine is at its session cap or memory floor; the spawn was not started.   |
 |-----------------------------------------------------------------|---------------------------------------------------------------------------------|
+
+### crowsnest.guard.ARCHIVE_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](_autosummary/crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](_autosummary/crowsnest.guard.html.md#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>)*
+
+the named-close
+checks (naming stands in for the idle age and the ledger, and so does the claim), with
+the claim itself and a short quiet period added before the expensive unlanded check,
+which stays last. A check added to the reaper reaches this tuple too.
+
+* **Type:**
+  The checks that verify a session’s “can be archived” claim (#303)
 
 ### crowsnest.guard.DFLT_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](_autosummary/crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](_autosummary/crowsnest.guard.html.md#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_nothing_unlanded>)*
 
@@ -3068,7 +3162,7 @@ reaper’s checks – how long it has been idle, and whether its ledger says it 
 (most ledgers say nothing) – and for nothing else: a protected session, one at work,
 the parent of a live session, or one with unlanded work is still kept.
 
-### *class* crowsnest.guard.ReapContext(settings, now=time(), verdicts=dict(), parents=frozenset({}), callers=frozenset({}), argv_of=<function ReapContext.<lambda>>, touched_cache=None, is_landed=None, prs=None, memo=dict())
+### *class* crowsnest.guard.ReapContext(settings, now=time(), verdicts=dict(), parents=frozenset({}), callers=frozenset({}), argv_of=<function ReapContext.<lambda>>, touched_cache=None, is_landed=None, prs=None, memo=dict(), claims=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3080,6 +3174,8 @@ session ids of whoever runs this; `is_landed` is [`unlanded()`](_autosummary/cro
 `prs(slug, branch)` lists a branch’s pull requests, by default
 [`crowsnest.ownwork.gh_prs()`](_autosummary/crowsnest.ownwork.html.md#crowsnest.ownwork.gh_prs) (squash merges and stated holds, #198); `memo`
 keeps git and pull-request answers for the run, so a shared checkout is asked once.
+`claims` maps a session id to its “can be archived” claim ([`crowsnest.claims`](_autosummary/crowsnest.claims.html.md#module-crowsnest.claims));
+`None` reads [`crowsnest.claims.dflt_store()`](_autosummary/crowsnest.claims.html.md#crowsnest.claims.dflt_store) when a check first needs it.
 
 ### crowsnest.guard.SELECT_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](_autosummary/crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](_autosummary/crowsnest.guard.html.md#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_nothing_unlanded>)*
 
@@ -3096,6 +3192,38 @@ Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueEr
 
 The machine is at its session cap or memory floor; the spawn was not started.
 
+### crowsnest.guard.archivable(sessions, \*, ctx, checks=(<function check_protected>, <function check_resting>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>))
+
+[`archive_state()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.archive_state) of every session in `sessions` that made a claim, by id.
+
+Only claims are verified, so git runs for those few sessions alone.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.guard.archive_context(, sessions, settings=None, config=None)
+
+A context for [`archive_state()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.archive_state) alone: no triage, which it does not read.
+
+`sessions` should be every session the caller can see, other machines’ included,
+so that a parent of a live session anywhere is known as one.
+
+* **Return type:**
+  [`ReapContext`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.ReapContext)
+
+### crowsnest.guard.archive_state(session, ctx, \*, checks=(<function check_protected>, <function check_resting>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>))
+
+Whether a session that said it can be archived can be; `None` when it never said.
+
+The signal is `crowsnest archivable "<evidence>"` run inside the session
+([`crowsnest.claims`](_autosummary/crowsnest.claims.html.md#module-crowsnest.claims)). Saying it is not enough: `checks`
+([`ARCHIVE_CHECKS`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.ARCHIVE_CHECKS)) must find nothing to keep, so a session with unlanded work
+of its own is never archivable, whatever it said. Returns
+`{"archivable": bool, "why": str}`; `why` is what keeps it.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### crowsnest.guard.claude_alive(pid, , proc=None)
 
 Is `pid` a running `claude`? With `/proc`, its command line must say so.
@@ -3107,9 +3235,13 @@ A registry file outlives a session that was OOM-killed, and its pid is reused; s
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.guard.close(names, \*, apply=True, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_nothing_unlanded>), closer=None, log_path=None)
+### crowsnest.guard.close(names, , apply=True, home=None, config=None, settings=None, sessions=None, ctx=None, checks=None, archivable=False, closer=None, log_path=None)
 
 Close the sessions a person names, through the reaper’s own checks and closer.
+
+`archivable=True` closes only those whose “can be archived” claim still holds now
+([`ARCHIVE_CHECKS`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.ARCHIVE_CHECKS), #303): the line [`finished()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.finished) proposes for them, which a
+person may answer after the session was given new work. `checks` overrides both.
 
 The person’s naming replaces the idle-age and ledger checks ([`NAMED_CHECKS`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.NAMED_CHECKS));
 every other check still keeps, each close is `sigterm_closer()`’s (re-read, then
@@ -3123,7 +3255,7 @@ the triage group, for the person to see what they are overriding.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.finished(\*, idle_hours=None, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_nothing_unlanded>), words=<function last_words>)
+### crowsnest.guard.finished(\*, idle_hours=None, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_nothing_unlanded>), claimed_checks=(<function check_protected>, <function check_resting>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>), words=<function last_words>)
 
 Propose what to close: the sessions that pass every check but the ledger’s, sorted.
 
@@ -3137,11 +3269,19 @@ Closes nothing. A session that is resting, idle for `idle_hours` (default
   guesses, so a quiet ledger is never taken for a finished one;
 * **kept** when its ledger says anything else (it needs the person, or is working).
 
-`finished` and `review` are session ids, and `command` – the `crowsnest
-close` line for the finished ones, what a lookout proposes and the person answers
-yes to – names them by id: an answer can come hours later, and by then a name may
-belong to a new session that [`close()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.close) would close without the idle and ledger
-checks. A row’s `name` is in `plan`.
+**Archivable** (#303) are the sessions that said they can be archived
+(`crowsnest archivable`, [`crowsnest.claims`](_autosummary/crowsnest.claims.html.md#module-crowsnest.claims)) and that `claimed_checks`
+([`ARCHIVE_CHECKS`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.ARCHIVE_CHECKS)) let through, however recently they stopped: the claim
+stands in for the idle age. They are listed longest idle first, and no archivable
+session is also listed for review.
+
+`archivable`, `finished` and `review` are session ids. `command` is the
+`crowsnest close` line for the finished ones that are not archivable; `archive_command` is the `crowsnest
+close --archivable` line for the archivable ones, which re-verifies each claim when
+it runs, since the answer can come after the session was given new work. Both name
+sessions by id, what a lookout proposes and the person answers yes to: by then a name
+may belong to a new session that [`close()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.close) would close without the idle and
+ledger checks. Every `plan` row carries `archivable` and `name`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3990,7 +4130,7 @@ prefix: an id that happens to begin another session’s id would otherwise be am
 * **Return type:**
   [`LiveSession`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.LiveSession)
 
-### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, \_pages=None)
+### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, \_pages=None)
 
 Every live session, most urgent first, each with a clipped view of its activity.
 
@@ -4020,6 +4160,14 @@ Every row carries `said_at` and `said_at_basis`, which say when the thing the ro
 quotes was said, taken from its source ([`crowsnest.said`](_autosummary/crowsnest.said.html.md#module-crowsnest.said)). That thing is the last
 words, the question the session waits on, or the call in flight. Both are empty when
 no source gives a time. Every surface renders the time from these two fields.
+
+`archive=True` (#303) gives each session that said it can be archived
+(`archivable()`) an `archive` field, `{"archivable": bool, "why": str}`:
+archivable only when the closing checks agree ([`crowsnest.guard.archive_state()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.archive_state)),
+so one with unlanded work of its own is not, whatever it said. Off by default, since
+it runs git for those sessions; a session on another machine is never judged (its
+checkouts are not here), and a failure leaves the rows unmarked and says why in
+`archive_error`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -4154,6 +4302,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`attention`](_autosummary/crowsnest.attention.html.md#module-crowsnest.attention)           | What the person did about each item the report shows: seen, put off, done, a note.                                                   |
 | [`blocked`](_autosummary/crowsnest.blocked.html.md#module-crowsnest.blocked)               | What is free to proceed (crowsnest#85): openloops' `blocked_by` edges, cached.                                                       |
 | [`canary`](_autosummary/crowsnest.canary.html.md#module-crowsnest.canary)                 | The canary: one synthetic message, end to end, through the gate a connector uses.                                                    |
+| [`claims`](_autosummary/crowsnest.claims.html.md#module-crowsnest.claims)                 | A session's own "I can be archived" signal, kept by session id (#303).                                                               |
 | [`config`](_autosummary/crowsnest.config.html.md#module-crowsnest.config)                 | The homes a roster covers, and the `claude` a spawn starts -- what a config file says.                                               |
 | [`courier`](_autosummary/crowsnest.courier.html.md#module-crowsnest.courier)               | The console's courier with no LLM: carry an owner-served console store both ways.                                                    |
 | [`egress`](_autosummary/crowsnest.egress.html.md#module-crowsnest.egress)                 | The page's sanitiser, made safe against text that an earlier clip has already cut (#83).                                             |
@@ -9108,7 +9257,7 @@ here prints, exits, or knows which surface called it.
 | [`attention_import`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.attention_import)(docs, \*[, store])                | Take attention documents into the store, last write winning by `updated_at`.                                                                                                                                                              |
 | [`backfill_lineage`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.backfill_lineage)(\*[, home, all_homes, ...])       | Recover parentage from transcripts, once, and write it into the lineage log.                                                                                                                                                              |
 | [`brief`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.brief)(session, \*[, home, all_homes, config, ...]) | openloops' digest for one live session: what it has been doing, dated, in its words.                                                                                                                                                      |
-| [`close`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.close)(names, \*[, apply, home, config])            | Close the named sessions (whole name or id), each through the reaper's checks.                                                                                                                                                            |
+| [`close`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.close)(names, \*[, apply, archivable, home, ...])   | Close the named sessions (whole name or id), each through the reaper's checks.                                                                                                                                                            |
 | [`done`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.done)(session, \*[, home, all_homes, config, ...])  | Mark `session`'s item handled: hidden until what it asks for changes.                                                                                                                                                                     |
 | [`finished`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.finished)(\*[, idle_hours, home, config])           | Which sessions look finished (ledger says done) and which to review (it says nothing), with the `crowsnest close` line for the finished.                                                                                                  |
 | [`guard_tick`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.guard_tick)(\*[, home, config])                     | The OOM pass, then the reaper in the mode `[guard] reap` names (report by default).                                                                                                                                                       |
@@ -9192,13 +9341,14 @@ state for a session started minutes ago – and `why` says so.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.close(names, , apply=True, home=None, config=None)
+### crowsnest.tools.close(names, , apply=True, archivable=False, home=None, config=None)
 
 Close the named sessions (whole name or id), each through the reaper’s checks.
 
 Naming a session stands in for the reaper’s idle-age and ledger checks; a protected
 session, one at work, a parent of a live session or one with unlanded work is kept.
-`apply=False` only plans. See [`crowsnest.guard.close()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.close).
+`apply=False` only plans. `archivable=True` closes only sessions whose “can be
+archived” claim still holds now. See [`crowsnest.guard.close()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.close).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -9513,7 +9663,7 @@ the spawn gate, so a machine that cannot hold them all stops at the cap: the res
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, \_pages=None)
+### crowsnest.tools.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, \_pages=None)
 
 Every live session, most urgent first, each with a clipped view of its activity.
 
@@ -9543,6 +9693,14 @@ Every row carries `said_at` and `said_at_basis`, which say when the thing the ro
 quotes was said, taken from its source ([`crowsnest.said`](_autosummary/crowsnest.said.html.md#module-crowsnest.said)). That thing is the last
 words, the question the session waits on, or the call in flight. Both are empty when
 no source gives a time. Every surface renders the time from these two fields.
+
+`archive=True` (#303) gives each session that said it can be archived
+(`archivable()`) an `archive` field, `{"archivable": bool, "why": str}`:
+archivable only when the closing checks agree ([`crowsnest.guard.archive_state()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.archive_state)),
+so one with unlanded work of its own is not, whatever it said. Off by default, since
+it runs git for those sessions; a session on another machine is never judged (its
+checkouts are not here), and a failure leaves the rows unmarked and says why in
+`archive_error`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -10491,18 +10649,16 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-03 17:26 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/0f95f3d1a5a98ed452cab22f4697881b2defff49"><code>0f95f3d</code></a> on branch <code>main</code>, for **crowsnest 0.0.162** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 18:03 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/3f6a689962f611ebab57ff33ff10a0dd3076ffd2"><code>3f6a689</code></a> on branch <code>main</code>, for **crowsnest 0.0.163** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.162) is behind the latest release on PyPI (0.0.163): `pip install crowsnest` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/0f95f3d1a5a98ed452cab22f4697881b2defff49"><code>0f95f3d1a5a98ed452cab22f4697881b2defff49</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/3f6a689962f611ebab57ff33ff10a0dd3076ffd2"><code>3f6a689962f611ebab57ff33ff10a0dd3076ffd2</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -10513,9 +10669,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47161966273">47161966273</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47169046506">47169046506</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0f95f3d1a5a98ed452cab22f4697881b2defff49</code> (in the history of the built commit) |
+| Event commit | <code>3f6a689962f611ebab57ff33ff10a0dd3076ffd2</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10540,13 +10696,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.163/">0.0.163</a>, newer than the documented version (0.0.162).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.163/">0.0.163</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 0f95f3d1a5a98ed452cab22f4697881b2defff49
+git checkout 3f6a689962f611ebab57ff33ff10a0dd3076ffd2
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

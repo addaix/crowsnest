@@ -297,7 +297,7 @@ prefix: an id that happens to begin another session’s id would otherwise be am
 * **Return type:**
   [`LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession)
 
-### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, \_pages=None)
+### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, \_pages=None)
 
 Every live session, most urgent first, each with a clipped view of its activity.
 
@@ -327,6 +327,14 @@ Every row carries `said_at` and `said_at_basis`, which say when the thing the ro
 quotes was said, taken from its source ([`crowsnest.said`](crowsnest.said.html.md#module-crowsnest.said)). That thing is the last
 words, the question the session waits on, or the call in flight. Both are empty when
 no source gives a time. Every surface renders the time from these two fields.
+
+`archive=True` (#303) gives each session that said it can be archived
+(`archivable()`) an `archive` field, `{"archivable": bool, "why": str}`:
+archivable only when the closing checks agree ([`crowsnest.guard.archive_state()`](crowsnest.guard.html.md#crowsnest.guard.archive_state)),
+so one with unlanded work of its own is not, whatever it said. Off by default, since
+it runs git for those sessions; a session on another machine is never judged (its
+checkouts are not here), and a failure leaves the rows unmarked and says why in
+`archive_error`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -461,6 +469,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`attention`](crowsnest.attention.html.md#module-crowsnest.attention)           | What the person did about each item the report shows: seen, put off, done, a note.                                                   |
 | [`blocked`](crowsnest.blocked.html.md#module-crowsnest.blocked)               | What is free to proceed (crowsnest#85): openloops' `blocked_by` edges, cached.                                                       |
 | [`canary`](crowsnest.canary.html.md#module-crowsnest.canary)                 | The canary: one synthetic message, end to end, through the gate a connector uses.                                                    |
+| [`claims`](crowsnest.claims.html.md#module-crowsnest.claims)                 | A session's own "I can be archived" signal, kept by session id (#303).                                                               |
 | [`config`](crowsnest.config.html.md#module-crowsnest.config)                 | The homes a roster covers, and the `claude` a spawn starts -- what a config file says.                                               |
 | [`courier`](crowsnest.courier.html.md#module-crowsnest.courier)               | The console's courier with no LLM: carry an owner-served console store both ways.                                                    |
 | [`egress`](crowsnest.egress.html.md#module-crowsnest.egress)                 | The page's sanitiser, made safe against text that an earlier clip has already cut (#83).                                             |

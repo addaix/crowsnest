@@ -44,6 +44,7 @@
    attention
    blocked
    canary
+   claims
    config
    courier
    egress
