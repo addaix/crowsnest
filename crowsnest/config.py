@@ -1150,6 +1150,36 @@ def conflict_warn_settings(*, path: str | Path | None = None) -> ConflictWarnSet
     return _typed_table(path, CONFLICT_WARN_KEY, ConflictWarnSettings)
 
 
+#: The config file's table for landing in order across repositories (:mod:`crowsnest.dependsguard`).
+DEPENDS_ON_KEY = "depends_on"
+
+
+@dataclass(frozen=True)
+class DependsOnSettings:
+    """The ``[depends_on]`` table: refuse a merge whose ``Depends-On`` changes are not in (#309).
+
+    ``enabled``, the default, checks every ``gh pr merge`` and every merge through the
+    GitHub connector: a PR that declares no dependency costs one ``gh pr view`` and
+    passes. False turns the check off on this machine.
+
+    >>> DependsOnSettings().enabled
+    True
+    """
+
+    enabled: bool = True
+
+
+def depends_on_settings(*, path: str | Path | None = None) -> DependsOnSettings:
+    """The config file's ``[depends_on]`` table, or the defaults (on).
+
+    .. code-block:: toml
+
+        [depends_on]
+        enabled = false
+    """
+    return _typed_table(path, DEPENDS_ON_KEY, DependsOnSettings)
+
+
 #: The config file's table for carrying ledgers to their page (:mod:`crowsnest.ledger_mirror`).
 LEDGERS_KEY = "ledgers"
 

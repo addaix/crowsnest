@@ -13,12 +13,14 @@ useful thing.
 from __future__ import annotations
 
 import json as _json
+import os as _os
 import sys
 import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 
 from crowsnest import conflictwarn as _conflictwarn
+from crowsnest import dependsguard as _dependsguard
 from crowsnest import hook as _hook
 from crowsnest import init as _init
 from crowsnest import ledger as _ledger
@@ -1495,6 +1497,12 @@ def hook(event: str, *, home: str | None = None):
     on `gh pr create` and `git push`: in a repository listed in `[conflict_warn] repos`
     they print the collisions for the session to read, and tell the sessions working on
     the other PRs. Off by default.
+
+    `pre-merge`, `pre-merge-api` and `pre-merge-tool` land in order across
+    repositories (#309), `PreToolUse` hooks on `gh pr merge`, a `gh api` merge and the
+    GitHub connector's merge tool: a PR whose description says
+    `Depends-On: owner/repo#N` is refused until that change has landed (and been
+    released, where its repository makes releases). On by default (`[depends_on]`).
     """
     try:
         try:
@@ -1502,6 +1510,17 @@ def hook(event: str, *, home: str | None = None):
         except ValueError:
             payload = {}  # `handle` logs the why; the hook still exits 0
         payload = payload if isinstance(payload, dict) else {}
+        if event in _dependsguard.KINDS:
+            # A PreToolUse hook that may refuse a merge: land in order (#309).
+            out = _dependsguard.hook_output(_dependsguard.handle(event, payload))
+            if out:
+                print(_json.dumps(out))
+            if _dependsguard.abandoned:
+                # A check past its deadline left `gh` calls running in worker threads,
+                # which an ordinary exit would wait for, past the hook's own timeout.
+                sys.stdout.flush()
+                _os._exit(0)
+            return
         if event in _conflictwarn.KINDS:
             # A PostToolUse hook whose output the model reads: the conflict warning (#305).
             out = _conflictwarn.hook_output(

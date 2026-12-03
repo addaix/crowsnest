@@ -185,6 +185,7 @@ def test_the_snippet_is_what_a_person_would_paste():
         "Stop",
         "SessionStart",
         "PostToolUse",
+        "PreToolUse",
     }
     assert json.loads(json.dumps(snippet)) == snippet  # JSON-able, no surprises
 

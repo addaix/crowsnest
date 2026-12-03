@@ -16,7 +16,7 @@ crowsnest init --hooks         # in the directory you will run the lookout from
 
 Run the lookout from a directory of its own, such as `~/lookout`, not from your projects folder. Claude Code loads `CLAUDE.md` from a session's directory and from every directory above it, so a lookout `CLAUDE.md` above your repositories reaches every session started in one of them and tells it never to do corpus work. `init` counts the git repositories beneath its directory and will not write the file there without `--force`.
 
-`init` writes that directory's `CLAUDE.md` (the rules that keep a watching session small enough to be cleared at any moment), creates `~/.local/share/crowsnest/`, and — with `--hooks` — adds three lines to your `settings.json`, after backing it up and removing nothing. Without `--hooks` it prints them for you to paste. The two that push events (`Stop`, `Notification`) are registered `async`, so watching costs the watched sessions no wall-clock; the `SessionStart` one blocks, because its roster is meant to be read.
+`init` writes that directory's `CLAUDE.md` (the rules that keep a watching session small enough to be cleared at any moment), creates `~/.local/share/crowsnest/`, and — with `--hooks` — adds its hook lines to your `settings.json`, after backing it up and removing nothing. Without `--hooks` it prints them for you to paste. The two that push events (`Stop`, `Notification`) are registered `async`, so watching costs the watched sessions no wall-clock; the `SessionStart` one blocks, because its roster is meant to be read.
 
 Then open a session, name it, and ask in whatever words you would have used anyway:
 
@@ -297,6 +297,16 @@ spawn_permission_mode = "bypass"   # or "acceptEdits", "plan", "auto", ...; "" =
 ```
 
 `--permission-mode MODE` on `crowsnest spawn` (or `permission_mode=` in Python) overrides both for one spawn. `bypass` is emitted as `--dangerously-skip-permissions`, which Claude Code refuses as root unless `IS_SANDBOX=1` is set (#101). So as root crowsnest passes it only where it will work: `IS_SANDBOX=1` is in the environment of the spawn (crowsnest hands it on to the new session), or the config file says `root_bypass_ok = true`, for a `claude_bin` launcher that sets the variable itself (#161). Anywhere else an explicit `--permission-mode bypass` is refused, and an inherited or configured one is dropped with a warning naming these two fixes. An unknown mode name is refused before anything starts.
+
+## Landing in order across repositories
+
+A change in one repository can need a change in another (an app calls what its library is gaining), and git cannot see it. The change says so in its description, one line per change it needs, as Zuul does:
+
+```
+Depends-On: owner/lib#12
+```
+
+With `crowsnest init --hooks`, `PreToolUse` hooks run before every `gh pr merge`, every `gh api` merge and every merge through the GitHub connector, and refuse the merge while a declared change has not landed on its default branch, or has landed and is not yet in a release of a repository that tags its releases (a consumer that installs from a registry sees nothing before that). A `Depends-On` line that cannot be read refuses too. The refusal says what the change waits on and how to wait: `mergeset depends owner/app#5 --wait 1800`. A PR that declares nothing costs one GraphQL call and passes. A merge the hooks cannot see (one inside a script or a landing tool that calls `gh` itself) has to ask `mergeset depends` on its own. The reading and the state are mergeset's (the `integrate` extra); `[depends_on] enabled = false` in the config file turns it off on a machine.
 
 ## Keeping a machine inside its memory
 
