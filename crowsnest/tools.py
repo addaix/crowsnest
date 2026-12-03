@@ -264,6 +264,7 @@ def roster(
     ledger_dir: str | Path | None = None,
     resolvers=None,
     text_limit: int = ROSTER_TEXT_LIMIT,
+    archive: bool = False,
     _pages: dict | None = None,
 ) -> dict:
     """Every live session, most urgent first, each with a clipped view of its activity.
@@ -294,6 +295,14 @@ def roster(
     quotes was said, taken from its source (:mod:`crowsnest.said`). That thing is the last
     words, the question the session waits on, or the call in flight. Both are empty when
     no source gives a time. Every surface renders the time from these two fields.
+
+    ``archive=True`` (#303) gives each session that said it can be archived
+    (:func:`archivable`) an ``archive`` field, ``{"archivable": bool, "why": str}``:
+    archivable only when the closing checks agree (:func:`crowsnest.guard.archive_state`),
+    so one with unlanded work of its own is not, whatever it said. Off by default, since
+    it runs git for those sessions; a session on another machine is never judged (its
+    checkouts are not here), and a failure leaves the rows unmarked and says why in
+    ``archive_error``.
     """
     links = activity if links is None else links
     if links:  # the only use of a ledger; `--brief` reads no config table it does not use
@@ -327,9 +336,35 @@ def roster(
         row["model"], row["model_source"] = _model_row(
             s, home=home, all_homes=all_homes, config=config
         )
+    out = {}
+    if archive:
+        states = _archive_states(found, config=config)
+        if "" in states:
+            out["archive_error"] = states.pop("")["error"]
+        for s, row in zip(found, rows):
+            if s.session_id in states:
+                row["archive"] = states[s.session_id]
     from crowsnest.said import with_said
 
-    return {"sessions": [with_said(r) for r in rows], "counts": _counts(rows)}
+    return {"sessions": [with_said(r) for r in rows], "counts": _counts(rows), **out}
+
+
+def _archive_states(found, *, config) -> dict[str, dict]:
+    """:func:`crowsnest.guard.archivable` for this machine's sessions among ``found``.
+
+    Every row of ``found``, other machines' included, tells who is a parent; only this
+    machine's are judged, since only their checkouts are here. A failure judges none:
+    the mark decorates the roster and must never cost it.
+    """
+    from crowsnest import guard
+    from crowsnest.registry import is_local
+
+    try:
+        ctx = guard.archive_context(sessions=found, config=config)
+        here = [s for s in found if is_local(s.pid_domain)]
+        return guard.archivable(here, ctx=ctx)
+    except Exception as exc:  # noqa: BLE001 -- decoration; reported, never raised
+        return {"": {"error": f"{type(exc).__name__}: {exc}"}}
 
 
 def _session_model(pid: int, *, home: str | Path | None = None) -> tuple[str, str]:
@@ -2703,6 +2738,7 @@ def close(
     names: Iterable[str],
     *,
     apply: bool = True,
+    archivable: bool = False,
     home: str | Path | None = None,
     config: str | Path | None = None,
 ) -> dict:
@@ -2710,11 +2746,57 @@ def close(
 
     Naming a session stands in for the reaper's idle-age and ledger checks; a protected
     session, one at work, a parent of a live session or one with unlanded work is kept.
-    ``apply=False`` only plans. See :func:`crowsnest.guard.close`.
+    ``apply=False`` only plans. ``archivable=True`` closes only sessions whose "can be
+    archived" claim still holds now. See :func:`crowsnest.guard.close`.
     """
     from crowsnest import guard
 
-    return guard.close(list(names), apply=apply, home=home, config=config)
+    return guard.close(
+        list(names), apply=apply, archivable=archivable, home=home, config=config
+    )
+
+
+def archivable(
+    evidence: str = "",
+    *,
+    ledger_dir: str | Path | None = None,
+    store=None,
+    session: Mapping | None = None,
+) -> dict:
+    """Say that the session running this can be archived (#303).
+
+    Writes its ledger's ``state`` as ``done — <evidence>`` and records the claim by
+    session id (:mod:`crowsnest.claims`). Say it when every PR it opened is merged or
+    held with a ``Held:`` line, nothing of its own is uncommitted, and nothing is owed.
+    The closing check verifies it: the roster marks the session archivable, and
+    ``close --finished`` lists it, only when that check finds nothing to keep.
+
+    The ledger is the one the Stop hook writes, named after the session's label
+    (``ledger_dir`` is for tests). Raises ``ValueError`` outside a session, and when the
+    evidence takes the claim back ("not merged yet"), which triage would read as
+    unfinished.
+    """
+    from crowsnest import claims
+    from crowsnest.ledger import ledger_path, update_ledger
+    from crowsnest.lineage import current_session
+    from crowsnest.triage import _stated_status
+
+    me = dict(current_session() if session is None else session)
+    if not me.get("session_id"):
+        raise ValueError("run it from inside the session that can be archived")
+    label = str(me.get("name") or me["session_id"][:8])
+    state = claims.state_for(evidence)
+    if not _stated_status(state):
+        raise ValueError(
+            f"{state!r} reads as unfinished; say what remains in the ledger's state "
+            "with `working — ...` instead"
+        )
+    from crowsnest.ledger import ledger_dir as dflt_ledger_dir
+
+    folder = dflt_ledger_dir(ledger_dir)
+    update_ledger(label, ledger_dir=folder, state=state)
+    path = ledger_path(label, ledger_dir=folder).resolve()
+    return claims.record({**me, "name": label}, ledger=path, state=state, store=store)
 
 
 def finished(

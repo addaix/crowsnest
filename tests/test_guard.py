@@ -1436,3 +1436,264 @@ def test_another_sessions_leftovers_in_a_shared_checkout_do_not_keep_it(repo, tm
         sessions=[s], ctx=_ctx(verdicts=_done(s), touched_cache=tmp_path / "d")
     )
     assert not rows[0]["close"] and "theirs.py" in rows[0]["keep_because"][0]
+
+
+# --------------------------------------------------------------------------------------
+# The done signal (#303): a session's own claim, verified by the closing check
+
+
+def _claim(s, tmp_path, *, at="2026-01-01T00:05:00Z", state="done — PR merged"):
+    """``s``'s claim, made after its last prompt, with its ledger saying ``state``."""
+    from crowsnest.ledger import ledger_path, update_ledger
+
+    folder = tmp_path / "ledgers"
+    update_ledger(s.name, ledger_dir=folder, state=state)
+    _append(s, _call(f"crowsnest archivable {state[7:]}", at=at))
+    return {
+        s.session_id: {
+            "session_id": s.session_id,
+            "name": s.name,
+            "ledger": str(ledger_path(s.name, ledger_dir=folder)),
+            "state": state,
+            "at": at,
+        }
+    }
+
+
+def _append(s, *records):
+    with open(s.transcript, "a") as f:
+        f.writelines(json.dumps(record) + "\n" for record in records)
+
+
+def _call(command, *, at, **inputs):
+    from fixtures import assistant, tool_use
+
+    block = tool_use("Bash", {"command": command, **inputs}, call_id=f"c-{at}")
+    return assistant(at=at, blocks=[block])
+
+
+def _own_dirt(repo, s, pid):
+    (repo / f"wip{pid}.py").write_text("x")
+    with open(s.transcript, "a") as f:
+        f.write(json.dumps(_wrote(repo / f"wip{pid}.py")) + "\n")
+
+
+LATER = "2026-01-01T02:00:00Z"  # two hours after the fixtures' only turn
+
+
+def test_a_claim_is_archivable_only_when_the_closing_check_agrees(repo, tmp_path):
+    clean = _worker(repo, tmp_path, 1, name="clean")
+    dirty = _worker(repo, tmp_path, 2, name="dirty")
+    _own_dirt(repo, dirty, 2)
+    quiet = _worker(repo, tmp_path, 3, name="quiet")
+    claims = {**_claim(clean, tmp_path), **_claim(dirty, tmp_path)}
+    ctx = _ctx(claims=claims, touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)  # idle 2h: far from the reaper's 24h
+    got = guard.archivable([clean, dirty, quiet], ctx=ctx)
+    assert got[clean.session_id] == {"archivable": True, "why": ""}
+    assert got[dirty.session_id]["archivable"] is False
+    assert "unlanded" in got[dirty.session_id]["why"]
+    assert quiet.session_id not in got  # it said nothing, so nothing is judged
+
+
+def test_a_claim_is_withdrawn_by_a_later_prompt_a_new_state_or_another_writer(
+    repo, tmp_path
+):
+    s = _worker(repo, tmp_path, 1, name="w")
+    ctx = _ctx(touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)
+    # Claimed before its last prompt: it was given work since.
+    ctx.claims = _claim(s, tmp_path, at="2025-12-31T00:00:00Z")
+    assert "prompted after" in guard.archive_state(s, ctx)["why"]
+    # Its ledger's state was rewritten after the claim.
+    ctx.claims = _claim(s, tmp_path)
+    from crowsnest.ledger import update_ledger
+
+    update_ledger("w", ledger_dir=tmp_path / "ledgers", state="working — new issue")
+    assert "state has changed" in guard.archive_state(s, ctx)["why"]
+    # A new session that took the name inherits nothing: claims are by session id.
+    update_ledger("w", ledger_dir=tmp_path / "ledgers", state="done — PR merged")
+    heir = _worker(repo, tmp_path, 2, name="w")
+    assert guard.archive_state(heir, ctx) is None
+
+
+def test_a_claim_waits_out_a_short_quiet_period(repo, tmp_path):
+    s = _worker(repo, tmp_path, 1, name="w")
+    ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch("2026-01-01T00:06:00Z")
+    got = guard.archive_state(s, ctx)
+    assert not got["archivable"] and "archivable after 15m" in got["why"]
+
+
+def test_finished_lists_archivable_sessions_first_however_recent(repo, tmp_path):
+    claimed = _worker(repo, tmp_path, 1, name="claimed")
+    dirty = _worker(repo, tmp_path, 2, name="dirty")
+    _own_dirt(repo, dirty, 2)
+    quiet = _worker(repo, tmp_path, 3, name="quiet")
+    ctx = _ctx(
+        verdicts=_done(claimed, dirty),
+        claims={**_claim(claimed, tmp_path), **_claim(dirty, tmp_path)},
+        touched_cache=tmp_path / "c",
+        settings=GuardSettings(idle_hours=1),
+    )
+    ctx.now = guard._epoch(LATER)
+    got = guard.finished(
+        sessions=[quiet, claimed, dirty],
+        settings=GuardSettings(idle_hours=1),
+        ctx=ctx,
+        words=lambda s: "",
+    )
+    assert got["archivable"] == [claimed.session_id]
+    assert got["archive_command"] == (
+        f"crowsnest close --archivable -- {claimed.session_id}"
+    )
+    assert got["finished"] == [claimed.session_id]
+    assert got["command"] == ""  # closed through --archivable, which re-verifies
+    assert got["review"] == [quiet.session_id]
+    rows = {r["session"]["name"]: r for r in got["plan"]}
+    assert [n for n, r in rows.items() if r["archivable"]] == ["claimed"]
+    assert "unlanded" in rows["dirty"]["keep_because"][0]
+    # Not idle long enough to be finished, but archivable all the same.
+    ctx.memo.clear()
+    young = guard.finished(sessions=[claimed], ctx=ctx, idle_hours=24, words=lambda s: "")
+    assert young["archivable"] == [claimed.session_id] and young["finished"] == []
+
+
+def test_closing_as_archivable_verifies_the_claim_again(repo, tmp_path):
+    s = _worker(repo, tmp_path, 1, name="w")
+    closed = []
+    kw = _closing(tmp_path, closed)
+    ctx = _ctx(claims=_claim(s, tmp_path, at="2025-12-31T00:00:00Z"))
+    ctx.now = guard._epoch(LATER)
+    got = guard.close([s.session_id], sessions=[s], ctx=ctx, archivable=True, **kw)
+    assert closed == [] and "prompted after" in got["plan"][0]["keep_because"][0]
+    ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)
+    guard.close([s.session_id], sessions=[s], ctx=ctx, archivable=True, **kw)
+    assert closed == ["w"]
+
+
+def test_the_roster_marks_archivable_only_where_the_check_agrees(
+    repo, tmp_path, monkeypatch
+):
+    from crowsnest import tools
+    from crowsnest.__main__ import _archive_mark
+
+    clean = _worker(repo, tmp_path, 1, name="clean")
+    dirty = _worker(repo, tmp_path, 2, name="dirty")
+    _own_dirt(repo, dirty, 2)
+    quiet = _worker(repo, tmp_path, 3, name="quiet")
+    ctx = _ctx(
+        claims={**_claim(clean, tmp_path), **_claim(dirty, tmp_path)},
+        touched_cache=tmp_path / "c",
+    )
+    ctx.now = guard._epoch(LATER)
+    monkeypatch.setattr(tools, "sessions", lambda **k: [clean, dirty, quiet])
+    monkeypatch.setattr(guard, "archive_context", lambda **k: ctx)
+    monkeypatch.setattr(tools, "_session_model", lambda pid, **k: ("", ""))
+    got = tools.roster(activity=False, archive=True, home=tmp_path)
+    rows = {r["label"]: r for r in got["sessions"]}
+    assert rows["clean"]["archive"] == {"archivable": True, "why": ""}
+    assert rows["dirty"]["archive"]["archivable"] is False
+    assert "archive" not in rows["quiet"] and "archive_error" not in got
+    assert _archive_mark(rows["clean"]) == "[archivable] "
+    assert _archive_mark(rows["dirty"]).startswith("[said archivable; kept: unlanded")
+    assert _archive_mark(rows["quiet"]) == ""
+    plain = tools.roster(activity=False, home=tmp_path)["sessions"]
+    assert all("archive" not in r for r in plain)  # off unless asked: it runs git
+
+    def broken(**k):
+        raise ValueError("bad [guard] table")
+
+    monkeypatch.setattr(guard, "archive_context", broken)
+    got = tools.roster(activity=False, archive=True, home=tmp_path)
+    assert "bad [guard] table" in got["archive_error"]  # the roster itself still answers
+    assert all("archive" not in r for r in got["sessions"])
+
+
+def test_saying_archivable_writes_the_state_and_a_claim_by_session_id(tmp_path):
+    from crowsnest import tools
+    from crowsnest.ledger import read_ledger
+
+    store = {}
+    me = {"session_id": "sid-9", "name": "w9"}
+    doc = tools.archivable("PR #3 merged", ledger_dir=tmp_path, store=store, session=me)
+    assert read_ledger("w9", ledger_dir=tmp_path)["fields"]["state"] == (
+        "done — PR #3 merged"
+    )
+    assert store["sid-9"] == doc and doc["state"] == "done — PR #3 merged"
+    for bad, kw in (
+        ("not merged yet", {"session": me}),
+        ("", {"session": {"session_id": "", "name": ""}}),
+    ):
+        with pytest.raises(ValueError):
+            tools.archivable(bad, ledger_dir=tmp_path, store={}, **kw)
+    assert read_ledger("w9", ledger_dir=tmp_path)["fields"]["state"].startswith("done")
+
+
+def test_input_after_a_claim_withdraws_it(repo, tmp_path):
+    from fixtures import user
+
+    after = "2026-01-01T00:07:00Z"
+    shapes = {
+        "peer": user(
+            "<cross-session-message from='x'>also deploy</cross-session-message>",
+            at=after,
+            isMeta=True,
+        ),
+        "queued": {
+            "type": "attachment",
+            "timestamp": after,
+            "attachment": {"type": "queued_command", "prompt": "wait for my answer"},
+        },
+        "notice": {
+            "type": "attachment",
+            "timestamp": after,
+            "attachment": {"type": "queued_command", "prompt": "<task-notification>"},
+        },
+    }
+    for pid, (shape, record) in enumerate(shapes.items(), start=1):
+        s = _worker(repo, tmp_path, pid, name=shape)
+        ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")
+        ctx.now = guard._epoch(LATER)
+        assert guard.archive_state(s, ctx)["archivable"], shape
+        _append(s, record)
+        got = guard.archive_state(s, ctx)
+        assert "given input after" in got["why"], shape
+    # A hook's own note is not input: only the marks above make an isMeta record one.
+    s = _worker(repo, tmp_path, 9, name="hooked")
+    ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)
+    _append(s, user("<system-reminder>hook ok</system-reminder>", at=after, isMeta=True))
+    assert guard.archive_state(s, ctx)["archivable"]
+
+
+def test_a_claim_with_a_background_job_unreported_is_kept(repo, tmp_path):
+    s = _worker(repo, tmp_path, 1, name="w")
+    _append(s, _call("sleep 999", at="2026-01-01T00:04:00Z", run_in_background=True))
+    ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)
+    assert "background job" in guard.archive_state(s, ctx)["why"]
+
+
+def test_a_claim_not_made_by_the_sessions_own_turn_is_kept(repo, tmp_path):
+    # A subagent or a child process shares the session id, not its transcript.
+    s = _worker(repo, tmp_path, 1, name="w")
+    claims = _claim(s, tmp_path)
+    claims[s.session_id]["at"] = "2026-01-01T00:30:00Z"  # far from the shell call
+    ctx = _ctx(claims=claims, touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)
+    assert "not made by its own turn" in guard.archive_state(s, ctx)["why"]
+
+
+def test_a_withdrawn_claim_is_not_done_for_the_reaper_either(repo, tmp_path):
+    from fixtures import user
+
+    s = _worker(repo, tmp_path, 1, name="w")
+    claims = _claim(s, tmp_path)
+    _append(s, user("<agent-message>more</agent-message>", at=LATER, isMeta=True))
+    ctx = _ctx(verdicts=_done(s), claims=claims, touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch("2026-01-03T00:00:00Z")
+    rows = guard.plan(sessions=[s], ctx=ctx)
+    assert not rows[0]["close"]
+    assert "given input after" in rows[0]["keep_because"][0]

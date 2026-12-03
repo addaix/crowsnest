@@ -1276,6 +1276,7 @@ class GuardSettings:
     session_mb: int = 330
     reserve_mb: int = 2048
     idle_hours: float = 24.0
+    archive_quiet_minutes: float = 15.0
     require_done: bool = True
     reap: str = "report"
     max_closes: int = 3
@@ -1305,6 +1306,16 @@ class GuardSettings:
         ):
             raise ValueError(
                 f"idle_hours must be a positive number, not {self.idle_hours!r}"
+            )
+        if (
+            isinstance(self.archive_quiet_minutes, bool)
+            or not isinstance(self.archive_quiet_minutes, (int, float))
+            or not math.isfinite(self.archive_quiet_minutes)
+            or self.archive_quiet_minutes < 0
+        ):
+            raise ValueError(
+                "archive_quiet_minutes must be a number of minutes, "
+                f"not {self.archive_quiet_minutes!r}"
             )
         if not isinstance(self.require_done, bool):
             # ValueError: `crowsnest` reports bad config cleanly only as ValueError.
@@ -1340,6 +1351,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         session_mb = 330           # what one more session is expected to take
         reserve = "2G"             # memory kept for everything that is not a session
         idle_hours = 24            # the reaper's idle threshold
+        archive_quiet_minutes = 15 # a session that said it can be archived, quiet this long
         require_done = true        # the reaper closes only a session whose ledger says done
         reap = "report"            # what `crowsnest guard tick` does: off, report, apply
         max_closes = 3             # at most this many closes per run
@@ -1371,6 +1383,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "session_mb",
         "reserve",
         "idle_hours",
+        "archive_quiet_minutes",
         "require_done",
         "reap",
         "max_closes",

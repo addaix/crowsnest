@@ -149,8 +149,15 @@ def roster(
     said, from the transcript. A waiting row has no second time: it began waiting on its
     question when its status changed, so the status age already is that time. `--json`
     prints the rows, each with its time as `said_at` and `said_at_basis`.
+
+    A session that said it can be archived (`crowsnest archivable`) is marked
+    `[archivable]` when the closing check agrees, and `[said archivable; kept: ...]`
+    when it keeps the session, for instance for unlanded work of its own (#303).
+    `--brief` judges none.
     """
-    result = tools.roster(home=home, all_homes=all_homes, activity=not brief)
+    result = tools.roster(
+        home=home, all_homes=all_homes, activity=not brief, archive=not brief
+    )
     if json:
         return _json.dumps(result, indent=2)
     lines = []
@@ -168,9 +175,15 @@ def roster(
             # A registry time is the status change the age column already shows.
             registry = row.get("said_at_basis") == _said.REGISTRY
             when = "" if registry else f"{_when(row.get('said_at', ''))} "
-            quoted = _row_detail(row, max(20, width - len(head) - len(when)))
-            detail = when + quoted if quoted else ""
+            mark = _archive_mark(row)
+            room = max(20, width - len(head) - len(when) - len(mark))
+            quoted = _row_detail(row, room)
+            detail = mark + (when + quoted if quoted else "")
         lines.append((head + detail).rstrip())
+    if result.get("archive_error"):
+        lines.append(
+            f"!! archivable marks skipped: {_one_line(result['archive_error'], 100)}"
+        )
     counts = result["counts"]
     summary = ", ".join(f"{n} {k}" for k, n in counts.items() if n)
     lines.append(f"-- {len(result['sessions'])} live: {summary or 'none'}")
@@ -178,6 +191,25 @@ def roster(
     if alarm:
         lines.append(alarm)
     return "\n".join(lines)
+
+
+#: How much of what keeps a self-declared done session the roster shows.
+ARCHIVE_WHY_SHOWN = 60
+
+
+def _archive_mark(row: dict) -> str:
+    """``[archivable] `` for a session that said so and the closing check agrees (#303);
+    ``[said archivable; kept: <why>] `` for one at rest that it keeps; else ``""``. A
+    busy or waiting claimer shows nothing: its status already says why."""
+    state = row.get("archive")
+    if not state:
+        return ""
+    if state.get("archivable"):
+        return "[archivable] "
+    if row.get("status") != "idle":
+        return ""
+    why = _one_line(state.get("why") or "?", ARCHIVE_WHY_SHOWN)
+    return f"[said archivable; kept: {why}] "
 
 
 def _ledger_alarm(*, config: str | None = None, ledger_dir: str | None = None) -> str:
@@ -1931,10 +1963,29 @@ def reap(*, apply: bool = False, home: str | None = None, json: bool = False) ->
     return "\n".join([head, *lines])
 
 
+def archivable(*evidence: str, json: bool = False):
+    """Say that this session can be archived: run it from inside the session (#303).
+
+    Say it when every PR you opened is merged or held with a `Held:` line, nothing of
+    yours is uncommitted, and nothing is owed. EVIDENCE is the short why ("PR #12
+    merged, CI green"). It writes your ledger's state as `done — EVIDENCE` and records the
+    claim under your session id. The roster marks you `[archivable]`, and `close
+    --finished` lists you first, only when the closing check agrees: unlanded work of
+    your own keeps you, whatever you said. Being prompted again, or rewriting the state,
+    withdraws the claim, and so does any input after it: another session's message, a
+    queued prompt, a background job's notice.
+    """
+    doc = tools.archivable(" ".join(evidence))
+    if json:
+        return _json.dumps(doc, indent=2)
+    return f"{doc['name']}: state: {doc['state']} (claim recorded {doc['at']})"
+
+
 def close(
     *names: str,
     dry_run: bool = False,
     finished: bool = False,
+    archivable: bool = False,
     idle_hours: float | None = None,
     home: str | None = None,
     json: bool = False,
@@ -1950,10 +2001,14 @@ def close(
     and logged with the `claude --resume` line that brings it back (in its own account).
     `--dry-run` only says what would happen.
 
-    `--finished` sorts every session that passes the reaper's other checks, idle for
-    `--idle-hours` (default `[guard] idle_hours`): *finished* when its ledger says done,
-    *review* when it says nothing (shown with its last words, for you to decide), and
-    prints the `crowsnest close` line for the finished ones, by id. A lookout proposes
+    `--finished` lists first the *archivable* sessions (#303): each said so with
+    `crowsnest archivable`, was not prompted since, and the closing check agrees,
+    however recently it stopped. Then the sessions idle for `--idle-hours` (default
+    `[guard] idle_hours`) that pass the reaper's other checks: *finished* when the ledger
+    says done, *review* when it says nothing (shown with their last words, for you to
+    decide). It prints a `crowsnest close --archivable` line for the first and a
+    `crowsnest close` line for the finished, by id. `--archivable` closes only sessions
+    whose claim still holds when it runs. A lookout proposes
     that line; the person runs it. Review sessions are never in it: add one by its id
     once you have read it.
     """
@@ -1966,7 +2021,7 @@ def close(
         return _json.dumps(result, indent=2) if json else _finished_page(result)
     if not names:
         raise ValueError("name the sessions to close, or pass --finished to list them")
-    result = tools.close(names, apply=not dry_run, home=home)
+    result = tools.close(names, apply=not dry_run, archivable=archivable, home=home)
     if json:
         return _json.dumps(result, indent=2)
     lines = [f"?     {n:<20} {why}" for n, why in result["unknown"].items()]
@@ -1987,31 +2042,47 @@ def close(
 
 
 def _finished_page(result: dict) -> str:
-    """`close --finished` as a person reads it: finished, then review, then the line."""
+    """`close --finished` as a person reads it: archivable, finished, review, the lines."""
     rows = {r["session"]["session_id"]: r for r in result["plan"]}
 
     def line(sid: str) -> str:
         s = rows[sid]["session"]
         return f"  {s['name']:<24} {sid}  {s['idle_hours']:>6.1f}h  {s['cwd']}"
 
+    archivable = result.get("archivable") or []
+    finished = [i for i in result["finished"] if i not in archivable]
     head = (
-        f"{len(result['finished'])} finished, {len(result['review'])} to review, of "
-        f"{len(result['plan'])} live sessions (idle {result['idle_hours']:g}h or more, "
-        "nothing unlanded); nothing was closed."
+        f"{len(archivable)} archivable, {len(result['finished'])} finished, "
+        f"{len(result['review'])} to review, of {len(result['plan'])} live sessions; "
+        "nothing was closed."
     )
     out = [head]
-    if result["finished"]:
-        out += ["", "Finished (the ledger says done):"]
-        out += [line(n) for n in result["finished"]]
+    if archivable:
+        out += ["", "Archivable (said so, and the closing check agrees):"]
+        out += [line(n) for n in archivable]
+    if finished:
+        out += [
+            "",
+            (
+                f"Finished (idle {result['idle_hours']:g}h or more, nothing unlanded, "
+                "the ledger says done):"
+            ),
+        ]
+        out += [line(n) for n in finished]
     if result["review"]:
         out += [
             "",
-            "Review (the ledger says nothing; read, then close the done ones by id):",
+            (
+                f"Review (idle {result['idle_hours']:g}h or more, nothing unlanded, the "
+                "ledger says nothing; read, then close the done ones by id):"
+            ),
         ]
         for sid in result["review"]:
             out.append(line(sid))
             words = rows[sid].get("last_words") or "(no reply in view)"
             out.append(f"      {words}")
+    if result.get("archive_command"):
+        out += ["", f"To close the archivable ones: {result['archive_command']}"]
     if result["command"]:
         out += ["", f"To close the finished ones: {result['command']}"]
     return "\n".join(out)
@@ -2261,6 +2332,7 @@ _commands = [
     revive_killed,
     reap,
     close,
+    archivable,
     open,
     init,
     install_skills,

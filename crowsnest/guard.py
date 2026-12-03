@@ -21,7 +21,9 @@ Three mechanisms here, each answering one way that happened:
   A person closes by name with :func:`close` (#193), where naming a session stands in for
   the idle-age and ledger checks and nothing else; :func:`finished` proposes the names,
   splitting what passes into finished (the ledger says done) and for review (it says
-  nothing), and closes nothing.
+  nothing), and closes nothing. A session that says it is done can be archived
+  (:func:`archive_state`, #303) when the closing checks agree: its claim stands in for
+  the idle age, as naming does, and :func:`finished` lists those first.
 * **OOM tiers** (:func:`oom_pass`): every registered session's process tree gets an
   ``oom_score_adj`` by what it is doing, so that when memory runs out anyway the kernel
   takes an idle worker first and the lookout last.
@@ -56,11 +58,15 @@ from crowsnest.paths import data_dir
 from crowsnest.registry import LiveSession, claude_home, live_sessions, pid_alive
 
 __all__ = [
+    "ARCHIVE_CHECKS",
     "DFLT_CHECKS",
     "NAMED_CHECKS",
     "SELECT_CHECKS",
     "ReapContext",
     "SpawnRefused",
+    "archivable",
+    "archive_context",
+    "archive_state",
     "claude_alive",
     "close",
     "finished",
@@ -611,6 +617,8 @@ class ReapContext:
     ``prs(slug, branch)`` lists a branch's pull requests, by default
     :func:`crowsnest.ownwork.gh_prs` (squash merges and stated holds, #198); ``memo``
     keeps git and pull-request answers for the run, so a shared checkout is asked once.
+    ``claims`` maps a session id to its "can be archived" claim (:mod:`crowsnest.claims`);
+    ``None`` reads :func:`crowsnest.claims.dflt_store` when a check first needs it.
     """
 
     settings: GuardSettings
@@ -623,6 +631,7 @@ class ReapContext:
     is_landed: Callable[[Path, str], bool] | None = None
     prs: Callable[[str, str], list[dict]] | None = None
     memo: dict = field(default_factory=dict)
+    claims: Mapping[str, Mapping] | None = None
 
 
 def _add_dirs(argv: Sequence[str] | None) -> list[str]:
@@ -704,7 +713,14 @@ def check_ledger_done(session: LiveSession, ctx: ReapContext) -> str | None:
 
 
 def _not_done(session: LiveSession, ctx: ReapContext) -> str | None:
-    """Why the ledger does not say this session is done now, or ``None`` when it does."""
+    """Why the ledger does not say this session is done now, or ``None`` when it does.
+
+    A session that made a claim (#303) is done only while :func:`check_claimed` holds:
+    its ``state`` was written by the claim, and triage dates a state by the ledger
+    file's time, which the Stop hook moves every turn.
+    """
+    if session.session_id in _claims(ctx):
+        return check_claimed(session, ctx)
     verdict = ctx.verdicts.get(session.session_id) or {}
     group = verdict.get("group", "unclassified")
     if group != "safe_to_close":
@@ -1166,6 +1182,227 @@ SELECT_CHECKS: tuple[Callable[[LiveSession, ReapContext], str | None], ...] = tu
     c for c in DFLT_CHECKS if c is not check_ledger_done
 )
 
+
+def _claims(ctx: ReapContext) -> Mapping[str, Mapping]:
+    if ctx.claims is None:
+        from crowsnest.claims import dflt_store
+
+        ctx.claims = dflt_store()
+    return ctx.claims
+
+
+#: How far a claim's recorded time may sit from the shell call that made it.
+CLAIM_SLACK_S = 120.0
+
+#: What a main-thread record that is not a person's typed prompt carries when it brings
+#: the session new input: another session's message, a subagent's or a teammate's
+#: report, a background job's notice. Matched on the record's text.
+_INPUT_MARKS = (
+    "<cross-session-message",
+    "<agent-message",
+    "<teammate-message",
+    "<task-notification",
+)
+
+#: The command a claim is made with, as it shows in the session's own shell call.
+_CLAIM_CALL = "crowsnest archivable"
+
+
+def _record_text(record: Mapping) -> str:
+    return json.dumps(
+        [record.get("message"), record.get("attachment"), record.get("content")],
+        default=str,
+    )
+
+
+def _tool_uses(record: Mapping) -> list[dict]:
+    content = (record.get("message") or {}).get("content")
+    if not isinstance(content, list):
+        return []
+    return [b for b in content if isinstance(b, dict) and b.get("type") == "tool_use"]
+
+
+def _only_tool_results(record: Mapping) -> bool:
+    content = (record.get("message") or {}).get("content")
+    return (
+        isinstance(content, list)
+        and bool(content)
+        and all(isinstance(b, dict) and b.get("type") == "tool_result" for b in content)
+    )
+
+
+def _brings_input(record: Mapping) -> bool:
+    """Whether a main-thread record hands the session something to act on."""
+    kind = record.get("type")
+    if kind == "attachment":
+        return (record.get("attachment") or {}).get("type") == "queued_command"
+    if kind != "user" or _only_tool_results(record):
+        return False
+    if record.get("isMeta"):
+        text = _record_text(record)
+        return any(mark in text for mark in _INPUT_MARKS)
+    return True
+
+
+def _launches_background(block: Mapping) -> bool:
+    inputs = block.get("input") or {}
+    return bool(inputs.get("run_in_background")) or block.get("name") == "Monitor"
+
+
+def _since_claim(transcript: str | Path, *, said: float, asked: float) -> str | None:
+    """Why the session's own transcript takes its claim back, or ``None``.
+
+    Three readings of record *metadata* (types, timestamps, a shell call's command):
+    the claim must have been made by this session's main thread, a ``crowsnest
+    archivable`` shell call near its time (a subagent or a child process shares the
+    session id, not its transcript); nothing may have brought the session input since
+    (a prompt, a queued one, another session's message, a background job's notice);
+    and every background job it started since its last prompt must have reported.
+    """
+    from crowsnest.activity import tail_records
+
+    def reaches(records: list[dict]) -> bool:
+        return any(0 < _epoch(str(r.get("timestamp") or "")) < asked for r in records)
+
+    records, _ = tail_records(transcript, enough=reaches)
+    made = launched = reported = 0
+    for record in records:
+        if record.get("isSidechain"):
+            continue
+        at = _epoch(str(record.get("timestamp") or ""))
+        for block in _tool_uses(record):
+            command = str((block.get("input") or {}).get("command") or "")
+            if _CLAIM_CALL in command and abs(at - said) <= CLAIM_SLACK_S:
+                made += 1
+            if at >= asked and _launches_background(block):
+                launched += 1
+        if at > said + 1 and _brings_input(record):
+            return "it was given input after it said it can be archived"
+        if at >= asked and "<task-notification" in _record_text(record):
+            reported += 1
+    if not made:
+        return "its claim was not made by its own turn (`crowsnest archivable`)"
+    if launched > reported:
+        return "a background job it started may still be running"
+    return None
+
+
+def check_claimed(session: LiveSession, ctx: ReapContext) -> str | None:
+    """Keep unless this session itself said it can be archived, and still says so (#303).
+
+    The claim (:mod:`crowsnest.claims`) is keyed by session id, so a new session that
+    takes a finished one's name inherits nothing. It is withdrawn when the session is
+    given input after it (:func:`_since_claim`), when its ledger -- the one named after
+    its current label -- no longer reads what it claimed, or when a background job it
+    started has not reported. A last prompt out of view keeps it.
+    """
+    from crowsnest.activity import read_activity
+    from crowsnest.ledger import ledger_path, read_ledger
+
+    claim = _claims(ctx).get(session.session_id)
+    if not claim:
+        return "it has not said it can be archived (`crowsnest archivable`)"
+    ledger = Path(str(claim.get("ledger") or ""))
+    if not ledger.is_absolute() or ledger != ledger_path(
+        session.label, ledger_dir=ledger.parent
+    ):
+        return "its claim names a ledger that is not its current one"
+    state = read_ledger(session.label, ledger_dir=ledger.parent)["fields"]["state"]
+    if state.strip() != str(claim.get("state") or "").strip():
+        return "its ledger's state has changed since it said it can be archived"
+    said = _epoch(str(claim.get("at") or ""))
+    asked = _epoch(
+        read_activity(session.transcript, session_id=session.session_id).last_prompt_at
+    )
+    if not asked:
+        return "its last prompt is out of view, so its claim may predate it"
+    if not said or said < asked:
+        return "it was prompted after it said it can be archived"
+    return _since_claim(session.transcript, said=said, asked=asked)
+
+
+def check_quiet(session: LiveSession, ctx: ReapContext) -> str | None:
+    """Keep a claimer that spoke within ``[guard] archive_quiet_minutes``: a session that
+    said it is done and then waits on a background job is idle, and still at work."""
+    minutes = (ctx.now - _last_active(session)) / 60
+    wanted = ctx.settings.archive_quiet_minutes
+    if minutes < wanted:
+        return f"active {minutes:.0f}m ago (archivable after {wanted:g}m)"
+    return None
+
+
+#: The checks that verify a session's "can be archived" claim (#303): the named-close
+#: checks (naming stands in for the idle age and the ledger, and so does the claim), with
+#: the claim itself and a short quiet period added before the expensive unlanded check,
+#: which stays last. A check added to the reaper reaches this tuple too.
+ARCHIVE_CHECKS: tuple[Callable[[LiveSession, ReapContext], str | None], ...] = (
+    *NAMED_CHECKS[:-1],
+    check_claimed,
+    check_quiet,
+    NAMED_CHECKS[-1],
+)
+
+
+def archive_state(
+    session: LiveSession,
+    ctx: ReapContext,
+    *,
+    checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] = ARCHIVE_CHECKS,
+) -> dict | None:
+    """Whether a session that said it can be archived can be; ``None`` when it never said.
+
+    The signal is ``crowsnest archivable "<evidence>"`` run inside the session
+    (:mod:`crowsnest.claims`). Saying it is not enough: ``checks``
+    (:data:`ARCHIVE_CHECKS`) must find nothing to keep, so a session with unlanded work
+    of its own is never archivable, whatever it said. Returns
+    ``{"archivable": bool, "why": str}``; ``why`` is what keeps it.
+    """
+    if session.session_id not in _claims(ctx):
+        return None
+    reasons = _reasons(session, ctx, checks)
+    return {"archivable": not reasons, "why": "; ".join(reasons)}
+
+
+def archive_context(
+    *, sessions: Sequence[LiveSession], settings: GuardSettings | None = None, config=None
+) -> ReapContext:
+    """A context for :func:`archive_state` alone: no triage, which it does not read.
+
+    ``sessions`` should be every session the caller can see, other machines' included,
+    so that a parent of a live session anywhere is known as one.
+    """
+    from crowsnest.lineage import current_session, from_records
+    from crowsnest.spawn import _process_argv
+
+    settings = guard_settings(path=config) if settings is None else settings
+    live_names = {s.label for s in sessions}
+    me = current_session()
+    return ReapContext(
+        settings=settings,
+        parents=frozenset(e.parent for e in from_records() if e.child in live_names),
+        callers=frozenset({me["session_id"]} - {""}),
+        argv_of=_process_argv,
+    )
+
+
+def archivable(
+    sessions: Sequence[LiveSession],
+    *,
+    ctx: ReapContext,
+    checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] = ARCHIVE_CHECKS,
+) -> dict[str, dict]:
+    """:func:`archive_state` of every session in ``sessions`` that made a claim, by id.
+
+    Only claims are verified, so git runs for those few sessions alone.
+    """
+    out = {}
+    for s in sessions:
+        state = archive_state(s, ctx, checks=checks)
+        if state is not None:
+            out[s.session_id] = state
+    return out
+
+
 #: How much of a session's last reply :func:`finished` shows for review: its opening
 #: (what it did) and its end (where an ask to the person sits).
 LAST_WORDS_HEAD = 160
@@ -1208,11 +1445,16 @@ def close(
     settings: GuardSettings | None = None,
     sessions: Sequence[LiveSession] | None = None,
     ctx: ReapContext | None = None,
-    checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] = NAMED_CHECKS,
+    checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] | None = None,
+    archivable: bool = False,
     closer: Callable[[LiveSession], str] | None = None,
     log_path: str | Path | None = None,
 ) -> dict:
     """Close the sessions a person names, through the reaper's own checks and closer.
+
+    ``archivable=True`` closes only those whose "can be archived" claim still holds now
+    (:data:`ARCHIVE_CHECKS`, #303): the line :func:`finished` proposes for them, which a
+    person may answer after the session was given new work. ``checks`` overrides both.
 
     The person's naming replaces the idle-age and ledger checks (:data:`NAMED_CHECKS`);
     every other check still keeps, each close is :func:`sigterm_closer`'s (re-read, then
@@ -1223,6 +1465,8 @@ def close(
     that matched no single live session to why. Each plan row also carries ``ledger``,
     the triage group, for the person to see what they are overriding.
     """
+    if checks is None:
+        checks = ARCHIVE_CHECKS if archivable else NAMED_CHECKS
     settings = guard_settings(path=config) if settings is None else settings
     if sessions is None:
         sessions = _local_sessions(
@@ -1283,6 +1527,9 @@ def finished(
     sessions: Sequence[LiveSession] | None = None,
     ctx: ReapContext | None = None,
     checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] = SELECT_CHECKS,
+    claimed_checks: Sequence[
+        Callable[[LiveSession, ReapContext], str | None]
+    ] = ARCHIVE_CHECKS,
     words: Callable[[LiveSession], str] = last_words,
 ) -> dict:
     """Propose what to close: the sessions that pass every check but the ledger's, sorted.
@@ -1297,11 +1544,19 @@ def finished(
       guesses, so a quiet ledger is never taken for a finished one;
     * **kept** when its ledger says anything else (it needs the person, or is working).
 
-    ``finished`` and ``review`` are session ids, and ``command`` -- the ``crowsnest
-    close`` line for the finished ones, what a lookout proposes and the person answers
-    yes to -- names them by id: an answer can come hours later, and by then a name may
-    belong to a new session that :func:`close` would close without the idle and ledger
-    checks. A row's ``name`` is in ``plan``.
+    **Archivable** (#303) are the sessions that said they can be archived
+    (``crowsnest archivable``, :mod:`crowsnest.claims`) and that ``claimed_checks``
+    (:data:`ARCHIVE_CHECKS`) let through, however recently they stopped: the claim
+    stands in for the idle age. They are listed longest idle first, and no archivable
+    session is also listed for review.
+
+    ``archivable``, ``finished`` and ``review`` are session ids. ``command`` is the
+    ``crowsnest close`` line for the finished ones that are not archivable; ``archive_command`` is the ``crowsnest
+    close --archivable`` line for the archivable ones, which re-verifies each claim when
+    it runs, since the answer can come after the session was given new work. Both name
+    sessions by id, what a lookout proposes and the person answers yes to: by then a name
+    may belong to a new session that :func:`close` would close without the idle and
+    ledger checks. Every ``plan`` row carries ``archivable`` and ``name``.
     """
     import math
     import shlex
@@ -1323,10 +1578,15 @@ def finished(
         ctx = replace(ctx, settings=replace(ctx.settings, idle_hours=settings.idle_hours))
     by_pid = {s.pid: s for s in sessions}
     rows = plan(sessions=sessions, settings=settings, ctx=ctx, checks=checks)
-    done, review = [], []
+    done, review, archived = [], [], []
     for row in rows:
         s = by_pid[row["session"]["pid"]]
         group = row["ledger"] = _ledger_group(s.session_id, ctx)
+        row["archivable"] = _archivable_row(
+            s, row["keep_because"], ctx, checks, claimed_checks
+        )
+        if row["archivable"]:
+            archived.append(row)
         if not row["close"]:
             continue
         row["close"] = False
@@ -1342,16 +1602,52 @@ def finished(
             done.append(row)
             continue
         row["keep_because"] = [stale or "its ledger says nothing (unclassified)"]
+        if row["archivable"]:
+            continue
         row["last_words"] = words(s)
         review.append(row)
-    ids = [r["session"]["session_id"] for r in done]
+    archived.sort(key=lambda r: -r["session"]["idle_hours"])
+    ids = [r["session"]["session_id"] for r in done if not r["archivable"]]
+    archive_ids = [r["session"]["session_id"] for r in archived]
     return {
         "idle_hours": ctx.settings.idle_hours,
-        "finished": ids,
+        "archivable": archive_ids,
+        "finished": [r["session"]["session_id"] for r in done],
         "review": [r["session"]["session_id"] for r in review],
         "command": "crowsnest close -- " + " ".join(map(shlex.quote, ids)) if ids else "",
+        "archive_command": (
+            "crowsnest close --archivable -- " + " ".join(map(shlex.quote, archive_ids))
+            if archive_ids
+            else ""
+        ),
         "plan": rows,
     }
+
+
+def _archivable_row(
+    session: LiveSession,
+    kept: Sequence[str],
+    ctx: ReapContext,
+    checks: Sequence[Callable[[LiveSession, ReapContext], str | None]],
+    claimed: Sequence[Callable[[LiveSession, ReapContext], str | None]],
+) -> bool:
+    """Whether :func:`finished` lists a session as archivable, asking no check twice.
+
+    Only a claimer whose plan row kept it for nothing, or for its idle age alone, is
+    asked: a row the unlanded check kept is never re-asked, since a second answer would
+    let doubt keep it once and close it the next time. A row that passed every check of
+    ``checks`` is asked only the claimed checks that are not among them.
+    """
+    if session.session_id not in _claims(ctx):
+        return False
+    if not kept:
+        rest = tuple(c for c in claimed if c not in checks)
+    elif list(kept) == [check_idle_for(session, ctx)]:
+        rest = tuple(claimed)
+    else:
+        return False
+    state = archive_state(session, ctx, checks=rest)
+    return bool(state and state["archivable"])
 
 
 # --------------------------------------------------------------------------------------

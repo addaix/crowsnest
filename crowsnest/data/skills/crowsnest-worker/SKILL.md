@@ -94,6 +94,14 @@ fallback, and the report does not show it as your state.
   overwriting it is how you take it back. Evidence that takes it back keeps you out: a
   `not`, `still`, `pending`, `waiting`, `but`, `except` after the word reads as unfinished,
   so write `done` only when it is, and say what remains with `working`.
+  **To say you can be archived**, run `crowsnest archivable "<evidence>"` from inside
+  this session once every PR you opened is merged or held with a `Held:` line, nothing of
+  yours is uncommitted, and nothing is owed. It writes `state: done — <evidence>` and
+  records the claim under your session id; editing the field by hand records no claim.
+  The roster marks you `[archivable]` and `crowsnest close --finished` lists you first
+  only when the closing check agrees: unlanded work of your own shows as `[said
+  archivable; kept: …]`. Any input after it (a prompt, another session's message, a
+  background job's notice), or a new `state`, withdraws the claim: say it again when done.
 - **`open questions`** is what is genuinely blocked on the user. Empty it the moment it is
   answered — the fields are rewritten, not appended, so this is not rewriting history.
   A stale open question puts you in front of the user every time they look, which teaches
