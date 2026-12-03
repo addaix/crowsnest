@@ -1,4 +1,4 @@
-> built 2026-12-02 21:09 UTC from 91a0fed (main) · crowsnest 0.0.157. Details: build_info.json
+> built 2026-12-03 08:18 UTC from 6a73c31 (main) · crowsnest 0.0.158. Details: build_info.json
 
 # index.html.md
 
@@ -10293,7 +10293,7 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-02 21:09 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/91a0fed1b2f0551a21c63e7fe58efef0b7debcd7"><code>91a0fed</code></a> on branch <code>main</code>, for **crowsnest 0.0.157** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 08:18 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/6a73c31134736db7d8f9c60ed0f10eae3b381cbe"><code>6a73c31</code></a> on branch <code>main</code>, for **crowsnest 0.0.158** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10302,7 +10302,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/91a0fed1b2f0551a21c63e7fe58efef0b7debcd7"><code>91a0fed1b2f0551a21c63e7fe58efef0b7debcd7</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/6a73c31134736db7d8f9c60ed0f10eae3b381cbe"><code>6a73c31134736db7d8f9c60ed0f10eae3b381cbe</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -10313,9 +10313,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/46970826628">46970826628</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47064979681">47064979681</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>91a0fed1b2f0551a21c63e7fe58efef0b7debcd7</code> (in the history of the built commit) |
+| Event commit | <code>6a73c31134736db7d8f9c60ed0f10eae3b381cbe</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10340,13 +10340,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.157/">0.0.157</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.158/">0.0.158</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 91a0fed1b2f0551a21c63e7fe58efef0b7debcd7
+git checkout 6a73c31134736db7d8f9c60ed0f10eae3b381cbe
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
