@@ -21,7 +21,7 @@ Three things get set up, and each is idempotent because a person will run this a
    to the existing hook arrays and removing nothing.
 
 >>> [h['event'] for h in HOOKS]
-['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'SessionStart']
+['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'SessionStart']
 """
 
 from __future__ import annotations
@@ -63,6 +63,13 @@ __all__ = [
 #: model in the same turn), and filtered by Claude Code's ``if`` so Python starts only
 #: for ``gh pr create`` and ``git push``. Neither does anything unless the repository is
 #: listed in ``[conflict_warn] repos``.
+#:
+#: The three ``PreToolUse`` hooks land in order across repositories (#309): before a
+#: ``gh pr merge``, a ``gh api`` merge or a merge through the GitHub connector, a PR whose description
+#: declares ``Depends-On`` is refused while what it names has not landed (and been
+#: released, where that repository makes releases). Synchronous, since a refusal is the
+#: output; the ``if`` and the matcher start Python only for a merge. Three commands,
+#: because :func:`merged_hooks` registers a command once per event.
 #:
 #: ``scope`` says which settings file each belongs in. The two push hooks are ``user``
 #: hooks: every session on the machine is a session worth watching, so they go in the
@@ -108,6 +115,35 @@ HOOKS = (
         "why": "a PR's branch was pushed: warn again of its collisions ([conflict_warn], #305)",
     },
     {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "if": "Bash(*gh pr merge*)",
+        "command": "crowsnest hook pre-merge",
+        "async": False,
+        "timeout": 60,
+        "scope": "user",
+        "why": "a PR is about to merge: refuse it while a Depends-On change is not in ([depends_on], #309)",
+    },
+    {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "if": "Bash(*gh api*merge*)",
+        "command": "crowsnest hook pre-merge-api",
+        "async": False,
+        "timeout": 60,
+        "scope": "user",
+        "why": "the same, for a merge through the REST endpoint ([depends_on], #309)",
+    },
+    {
+        "event": "PreToolUse",
+        "matcher": "mcp__.*github.*__merge_pull_request",
+        "command": "crowsnest hook pre-merge-tool",
+        "async": False,
+        "timeout": 60,
+        "scope": "user",
+        "why": "the same, for a merge through the GitHub connector ([depends_on], #309)",
+    },
+    {
         "event": "SessionStart",
         "matcher": "startup|clear|compact",
         "command": "crowsnest --brief",
@@ -124,7 +160,7 @@ def hooks_for(scope: str, hooks=HOOKS) -> tuple:
     """The hook specs that belong in one settings file: ``user`` or ``project``.
 
     >>> [h['event'] for h in hooks_for('user')]
-    ['Notification', 'Stop', 'PostToolUse', 'PostToolUse']
+    ['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse']
     >>> [h['event'] for h in hooks_for('project')]
     ['SessionStart']
     """
