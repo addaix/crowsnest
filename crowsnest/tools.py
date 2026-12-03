@@ -2771,9 +2771,10 @@ def archivable(
     The closing check verifies it: the roster marks the session archivable, and
     ``close --finished`` lists it, only when that check finds nothing to keep.
 
-    Raises ``ValueError`` outside a session, for a session with no name (its ledger is
-    named after it), and when the evidence takes the claim back ("not merged yet"),
-    which triage would read as unfinished.
+    The ledger is the one the Stop hook writes, named after the session's label
+    (``ledger_dir`` is for tests). Raises ``ValueError`` outside a session, and when the
+    evidence takes the claim back ("not merged yet"), which triage would read as
+    unfinished.
     """
     from crowsnest import claims
     from crowsnest.ledger import ledger_path, update_ledger
@@ -2783,21 +2784,19 @@ def archivable(
     me = dict(current_session() if session is None else session)
     if not me.get("session_id"):
         raise ValueError("run it from inside the session that can be archived")
-    if not me.get("name"):
-        raise ValueError(
-            "this session has no name, so it has no ledger to say it in; name it "
-            "(`/rename`) first"
-        )
+    label = str(me.get("name") or me["session_id"][:8])
     state = claims.state_for(evidence)
     if not _stated_status(state):
         raise ValueError(
             f"{state!r} reads as unfinished; say what remains in the ledger's state "
             "with `working — ...` instead"
         )
-    folder = _configured_ledgers(ledger_dir)
-    update_ledger(me["name"], ledger_dir=folder, state=state)
-    path = ledger_path(me["name"], ledger_dir=folder)
-    return claims.record(me, ledger=path, state=state, store=store)
+    from crowsnest.ledger import ledger_dir as dflt_ledger_dir
+
+    folder = dflt_ledger_dir(ledger_dir)
+    update_ledger(label, ledger_dir=folder, state=state)
+    path = ledger_path(label, ledger_dir=folder).resolve()
+    return claims.record({**me, "name": label}, ledger=path, state=state, store=store)
 
 
 def finished(

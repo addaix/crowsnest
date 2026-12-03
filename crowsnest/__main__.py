@@ -1963,7 +1963,7 @@ def reap(*, apply: bool = False, home: str | None = None, json: bool = False) ->
     return "\n".join([head, *lines])
 
 
-def archivable(*evidence: str, ledger_dir: str | None = None, json: bool = False):
+def archivable(*evidence: str, json: bool = False):
     """Say that this session can be archived: run it from inside the session (#303).
 
     Say it when every PR you opened is merged or held with a `Held:` line, nothing of
@@ -1972,9 +1972,10 @@ def archivable(*evidence: str, ledger_dir: str | None = None, json: bool = False
     claim under your session id. The roster marks you `[archivable]`, and `close
     --finished` lists you first, only when the closing check agrees: unlanded work of
     your own keeps you, whatever you said. Being prompted again, or rewriting the state,
-    withdraws the claim.
+    withdraws the claim, and so does any input after it: another session's message, a
+    queued prompt, a background job's notice.
     """
-    doc = tools.archivable(" ".join(evidence), ledger_dir=ledger_dir)
+    doc = tools.archivable(" ".join(evidence))
     if json:
         return _json.dumps(doc, indent=2)
     return f"{doc['name']}: state: {doc['state']} (claim recorded {doc['at']})"

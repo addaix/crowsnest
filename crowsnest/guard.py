@@ -713,7 +713,14 @@ def check_ledger_done(session: LiveSession, ctx: ReapContext) -> str | None:
 
 
 def _not_done(session: LiveSession, ctx: ReapContext) -> str | None:
-    """Why the ledger does not say this session is done now, or ``None`` when it does."""
+    """Why the ledger does not say this session is done now, or ``None`` when it does.
+
+    A session that made a claim (#303) is done only while :func:`check_claimed` holds:
+    its ``state`` was written by the claim, and triage dates a state by the ledger
+    file's time, which the Stop hook moves every turn.
+    """
+    if session.session_id in _claims(ctx):
+        return check_claimed(session, ctx)
     verdict = ctx.verdicts.get(session.session_id) or {}
     group = verdict.get("group", "unclassified")
     if group != "safe_to_close":
@@ -1184,22 +1191,123 @@ def _claims(ctx: ReapContext) -> Mapping[str, Mapping]:
     return ctx.claims
 
 
+#: How far a claim's recorded time may sit from the shell call that made it.
+CLAIM_SLACK_S = 120.0
+
+#: What a main-thread record that is not a person's typed prompt carries when it brings
+#: the session new input: another session's message, a subagent's or a teammate's
+#: report, a background job's notice. Matched on the record's text.
+_INPUT_MARKS = (
+    "<cross-session-message",
+    "<agent-message",
+    "<teammate-message",
+    "<task-notification",
+)
+
+#: The command a claim is made with, as it shows in the session's own shell call.
+_CLAIM_CALL = "crowsnest archivable"
+
+
+def _record_text(record: Mapping) -> str:
+    return json.dumps(
+        [record.get("message"), record.get("attachment"), record.get("content")],
+        default=str,
+    )
+
+
+def _tool_uses(record: Mapping) -> list[dict]:
+    content = (record.get("message") or {}).get("content")
+    if not isinstance(content, list):
+        return []
+    return [b for b in content if isinstance(b, dict) and b.get("type") == "tool_use"]
+
+
+def _only_tool_results(record: Mapping) -> bool:
+    content = (record.get("message") or {}).get("content")
+    return (
+        isinstance(content, list)
+        and bool(content)
+        and all(isinstance(b, dict) and b.get("type") == "tool_result" for b in content)
+    )
+
+
+def _brings_input(record: Mapping) -> bool:
+    """Whether a main-thread record hands the session something to act on."""
+    kind = record.get("type")
+    if kind == "attachment":
+        return (record.get("attachment") or {}).get("type") == "queued_command"
+    if kind != "user" or _only_tool_results(record):
+        return False
+    if record.get("isMeta"):
+        text = _record_text(record)
+        return any(mark in text for mark in _INPUT_MARKS)
+    return True
+
+
+def _launches_background(block: Mapping) -> bool:
+    inputs = block.get("input") or {}
+    return bool(inputs.get("run_in_background")) or block.get("name") == "Monitor"
+
+
+def _since_claim(transcript: str | Path, *, said: float, asked: float) -> str | None:
+    """Why the session's own transcript takes its claim back, or ``None``.
+
+    Three readings of record *metadata* (types, timestamps, a shell call's command):
+    the claim must have been made by this session's main thread, a ``crowsnest
+    archivable`` shell call near its time (a subagent or a child process shares the
+    session id, not its transcript); nothing may have brought the session input since
+    (a prompt, a queued one, another session's message, a background job's notice);
+    and every background job it started since its last prompt must have reported.
+    """
+    from crowsnest.activity import tail_records
+
+    def reaches(records: list[dict]) -> bool:
+        return any(0 < _epoch(str(r.get("timestamp") or "")) < asked for r in records)
+
+    records, _ = tail_records(transcript, enough=reaches)
+    made = launched = reported = 0
+    for record in records:
+        if record.get("isSidechain"):
+            continue
+        at = _epoch(str(record.get("timestamp") or ""))
+        for block in _tool_uses(record):
+            command = str((block.get("input") or {}).get("command") or "")
+            if _CLAIM_CALL in command and abs(at - said) <= CLAIM_SLACK_S:
+                made += 1
+            if at >= asked and _launches_background(block):
+                launched += 1
+        if at > said + 1 and _brings_input(record):
+            return "it was given input after it said it can be archived"
+        if at >= asked and "<task-notification" in _record_text(record):
+            reported += 1
+    if not made:
+        return "its claim was not made by its own turn (`crowsnest archivable`)"
+    if launched > reported:
+        return "a background job it started may still be running"
+    return None
+
+
 def check_claimed(session: LiveSession, ctx: ReapContext) -> str | None:
     """Keep unless this session itself said it can be archived, and still says so (#303).
 
     The claim (:mod:`crowsnest.claims`) is keyed by session id, so a new session that
     takes a finished one's name inherits nothing. It is withdrawn when the session is
-    prompted after it, or when its ledger's ``state`` no longer reads what it claimed.
-    A last prompt out of view keeps it: the claim might predate it.
+    given input after it (:func:`_since_claim`), when its ledger -- the one named after
+    its current label -- no longer reads what it claimed, or when a background job it
+    started has not reported. A last prompt out of view keeps it.
     """
     from crowsnest.activity import read_activity
-    from crowsnest.ledger import read_ledger
+    from crowsnest.ledger import ledger_path, read_ledger
 
     claim = _claims(ctx).get(session.session_id)
     if not claim:
         return "it has not said it can be archived (`crowsnest archivable`)"
     ledger = Path(str(claim.get("ledger") or ""))
-    state = read_ledger(ledger.stem, ledger_dir=ledger.parent)["fields"]["state"]
+    if not ledger.is_absolute() or ledger != ledger_path(
+        session.label, ledger_dir=ledger.parent
+    ):
+        return "its claim names a ledger that is not its current one"
+    state = read_ledger(session.label, ledger_dir=ledger.parent)["fields"]["state"]
     if state.strip() != str(claim.get("state") or "").strip():
         return "its ledger's state has changed since it said it can be archived"
     said = _epoch(str(claim.get("at") or ""))
@@ -1210,7 +1318,7 @@ def check_claimed(session: LiveSession, ctx: ReapContext) -> str | None:
         return "its last prompt is out of view, so its claim may predate it"
     if not said or said < asked:
         return "it was prompted after it said it can be archived"
-    return None
+    return _since_claim(session.transcript, said=said, asked=asked)
 
 
 def check_quiet(session: LiveSession, ctx: ReapContext) -> str | None:
@@ -1443,7 +1551,7 @@ def finished(
     session is also listed for review.
 
     ``archivable``, ``finished`` and ``review`` are session ids. ``command`` is the
-    ``crowsnest close`` line for the finished ones; ``archive_command`` is the ``crowsnest
+    ``crowsnest close`` line for the finished ones that are not archivable; ``archive_command`` is the ``crowsnest
     close --archivable`` line for the archivable ones, which re-verifies each claim when
     it runs, since the answer can come after the session was given new work. Both name
     sessions by id, what a lookout proposes and the person answers yes to: by then a name
@@ -1499,12 +1607,12 @@ def finished(
         row["last_words"] = words(s)
         review.append(row)
     archived.sort(key=lambda r: -r["session"]["idle_hours"])
-    ids = [r["session"]["session_id"] for r in done]
+    ids = [r["session"]["session_id"] for r in done if not r["archivable"]]
     archive_ids = [r["session"]["session_id"] for r in archived]
     return {
         "idle_hours": ctx.settings.idle_hours,
         "archivable": archive_ids,
-        "finished": ids,
+        "finished": [r["session"]["session_id"] for r in done],
         "review": [r["session"]["session_id"] for r in review],
         "command": "crowsnest close -- " + " ".join(map(shlex.quote, ids)) if ids else "",
         "archive_command": (
