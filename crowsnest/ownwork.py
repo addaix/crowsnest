@@ -158,10 +158,10 @@ def _resolve(token: str, cwd: str) -> str | None:
     if not token or token.startswith("-") or "://" in token or "$(" in token:
         return None
     home = str(Path.home())
-    token = re.sub(r"^(?:~|\$HOME|\$\{HOME\})(?=/|$)", home, token)
+    token = re.sub(r"^(?:~|\$HOME|\$\{HOME\})(?=/|$)", lambda _: home, token)
     pp = os.environ.get("PP")
     if pp:
-        token = re.sub(r"^(?:\$PP|\$\{PP\})(?=/|$)", pp, token)
+        token = re.sub(r"^(?:\$PP|\$\{PP\})(?=/|$)", lambda _: pp, token)
     if "$" in token:
         return None
     if not os.path.isabs(token):
