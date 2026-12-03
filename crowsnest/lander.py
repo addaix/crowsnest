@@ -57,7 +57,6 @@ the settings with :func:`mergeset.command_validation`), ``depends=`` (default
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import socket
@@ -812,18 +811,11 @@ def _append_run(folder: Path, row: Mapping) -> None:
 
 @contextmanager
 def _one_at_a_time(folder: Path):
-    """Yield True when this process holds the repository's tick lock, else False."""
-    folder.mkdir(parents=True, exist_ok=True)
-    with (folder / "tick.lock").open("w") as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            yield False
-            return
-        try:
-            yield True
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+    """Yield True when this process holds the tick lock in ``folder``, else False."""
+    from crowsnest.locks import held
+
+    with held(Path(folder) / "tick.lock") as mine:
+        yield mine
 
 
 def _load() -> float:

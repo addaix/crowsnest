@@ -134,6 +134,11 @@ def test_a_timed_out_run_ends_its_whole_process_group(tmp_path):
     import os
     import time
 
+    import pytest
+
+    if not hasattr(os, "killpg"):
+        pytest.skip("process groups are POSIX")
+
     marker = tmp_path / "child.pid"
     log = tmp_path / "run.log"
     code = cadence._shell(

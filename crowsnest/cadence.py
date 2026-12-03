@@ -38,7 +38,6 @@ output is kept under ``data_dir()/cadence/<name>/runs/``. Seams: ``runner=``
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import shlex
@@ -244,7 +243,7 @@ def _shell(command: str, *, env: Mapping[str, str], timeout: float, log: Path) -
             env={**os.environ, **env},
             stdout=out,
             stderr=subprocess.STDOUT,
-            start_new_session=True,
+            start_new_session=hasattr(os, "killpg"),
         )
         try:
             return proc.wait(timeout=timeout)
@@ -255,6 +254,10 @@ def _shell(command: str, *, env: Mapping[str, str], timeout: float, log: Path) -
 
 
 def _end_group(proc: subprocess.Popen) -> None:
+    if not hasattr(os, "killpg"):  # not POSIX: the shell alone
+        proc.kill()
+        proc.wait()
+        return
     for sig, wait in ((signal.SIGTERM, GRACE_S), (signal.SIGKILL, 5)):
         try:
             os.killpg(proc.pid, sig)
@@ -281,17 +284,11 @@ def _dflt_notify(title: str, body: str) -> bool:
 
 @contextmanager
 def _one_at_a_time(folder: Path):
-    folder.mkdir(parents=True, exist_ok=True)
-    with (folder / "tick.lock").open("w") as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            yield False
-            return
-        try:
-            yield True
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+    """Yield True when this process holds the tick lock in ``folder``, else False."""
+    from crowsnest.locks import held
+
+    with held(Path(folder) / "tick.lock") as mine:
+        yield mine
 
 
 def tick(
