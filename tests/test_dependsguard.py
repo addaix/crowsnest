@@ -334,3 +334,43 @@ def test_a_pr_only_the_shell_knows_is_let_go(tmp_path):
         checker=checker,
     )
     assert "skipped" in result and checker.asked == []
+
+
+# --- a repository that lands through its standing lander (#304) -----------------------
+
+
+def test_a_merge_in_a_repository_with_a_lander_is_refused_with_the_hand_off(tmp_path):
+    result = handle(
+        PRE_MERGE,
+        _bash("gh pr merge 5 -R o/app --squash"),
+        config=_config(tmp_path),
+        checker=_checker({("o/app", 5): [READY]}),
+        lander_on=lambda repo: repo == "o/app",
+    )
+    assert "standing lander" in result["deny"]
+    assert "crowsnest land 5 --repo o/app" in result["deny"]
+    assert "crowsnest lander off o/app" in result["deny"]
+
+
+def test_the_lander_refusal_holds_even_with_depends_on_off(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text("[depends_on]\nenabled = false\n")
+    result = handle(
+        PRE_MERGE,
+        _bash("gh pr merge 5 -R o/app"),
+        config=config,
+        checker=_checker({}),
+        lander_on=lambda repo: True,
+    )
+    assert "standing lander" in result["deny"]
+
+
+def test_a_repository_without_a_lander_is_checked_as_before(tmp_path):
+    result = handle(
+        PRE_MERGE,
+        _bash("gh pr merge 5 -R o/app"),
+        config=_config(tmp_path),
+        checker=_checker({("o/app", 5): [READY]}),
+        lander_on=lambda repo: False,
+    )
+    assert "deny" not in result

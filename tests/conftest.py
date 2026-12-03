@@ -31,3 +31,12 @@ def _no_post_to_a_live_session(monkeypatch):
         return real(session, *args, **kwargs)
 
     monkeypatch.setattr(switchboard, "socket_post", guarded)
+
+
+@pytest.fixture(autouse=True)
+def _no_lander_switch_from_the_forge(monkeypatch):
+    """The merge hook asks the forge whether a repository lands through its lander (#304):
+    no test reaches the forge for that; a test that wants it on passes ``lander_on``."""
+    from crowsnest import dependsguard
+
+    monkeypatch.setattr(dependsguard, "_lander_on", lambda repo_spec: False)

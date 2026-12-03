@@ -969,17 +969,20 @@ def _tick_locked(
         persistent_worktree(checkout, base_sha, worktree)
     if analyze is None:
         from mergeset import analyze
+    common = {
+        "base": base_sha,
+        "validate": validate or _default_validate(settings),
+        "base_failure": "report",
+        "narrow_to_failing": bool(settings.narrow),
+        "use_ci_status": False,
+        "reuse_worktree": worktree,
+    }
     analysis = analyze(
         checkout,
         changes,
-        base=base_sha,
-        validate=validate or _default_validate(settings),
         check_base=check_base,
-        base_failure="report",
-        narrow_to_failing=bool(settings.narrow),
-        use_ci_status=False,
         max_evaluations=settings.max_evaluations,
-        reuse_worktree=worktree,
+        **common,
     )
     run = {
         "at": _iso(now),
@@ -991,15 +994,38 @@ def _tick_locked(
         "narrowed": getattr(analysis, "narrowed_evaluations", 0),
     }
     if analysis.pre_existing:
-        told_for = state.get("base_red_for")
-        state["base_red_for"] = base_sha
-        _write_state(folder, state)
-        run.update(outcome="base-red")
-        _append_run(folder, run)
-        note = f"the default branch {base_sha[:8]} fails its own check: {analysis.pre_existing}"
-        if told_for != base_sha:
-            result["note_new"] = True
-        return finish("base-red", "a fix on the default branch", note=note)
+        # A red default branch blames no change, but it must not hold back the change
+        # that fixes it: one run of the whole batch, and if that passes, it lands. Its own
+        # log: in the shared one the failed base marks every set bad unseen.
+        from mergeset import EvaluationLog, MemoryLines
+
+        fixed = analyze(
+            checkout,
+            changes,
+            check_base=False,
+            max_evaluations=1,
+            log=EvaluationLog(MemoryLines()),
+            **common,
+        )
+        run["evaluations"] += fixed.evaluations_this_run
+        whole = {c.id for c in batch}
+        mends = [
+            p
+            for p in fixed.merge_plan()
+            if p.get("verified") and set(p["changes"]) == whole
+        ]
+        if not mends:
+            state["base_red_for"] = base_sha
+            _write_state(folder, state)
+            run.update(outcome="base-red")
+            _append_run(folder, run)
+            note = (
+                f"the default branch {base_sha[:8]} fails its own check, and this batch "
+                f"does not fix it: {analysis.pre_existing}"
+            )
+            return finish("base-red", "a fix on the default branch", note=note)
+        run["fixed_base"] = True
+        analysis = fixed
 
     plans = [p for p in analysis.merge_plan() if p.get("verified")]
     if not plans:

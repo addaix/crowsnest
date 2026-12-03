@@ -536,3 +536,17 @@ def test_why_dropped_says_nothing_for_an_undecided_change():
 
     nothing = SimpleNamespace(singleton_conflicts={}, textual_conflicts=[], conflicts=[])
     assert lander.why_dropped("#1", nothing) == ""
+
+
+def test_a_batch_that_fixes_a_red_base_lands(world, tmp_path):
+    forge = FakeForge(world)
+    sh(world.work, "fetch", "-q", "origin")
+    sh(world.work, "checkout", "-q", "-B", "main", "origin/main")
+    (world.work / "c.txt").write_text("bad\n")
+    sh(world.work, "commit", "-qam", "break main")
+    sh(world.work, "push", "-q", "origin", "main")
+    forge.add_pr(1, "fix", world.branch("fix", {"c.txt": "repaired\n"}))
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed" and world.file_on_main("c.txt") == "repaired"
+    row = json.loads((tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()[-1])
+    assert row["fixed_base"] is True
