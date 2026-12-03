@@ -349,11 +349,11 @@ def _slug(repo: Path, git: Callable) -> str:
 
 def gh_prs(slug: str, branch: str) -> list[dict]:
     """The pull requests whose head branch is ``branch``, any state, from the ``gh`` CLI:
-    ``[{state, headRefOid, headRepositoryOwner, isDraft, title, body}]``. ``[]`` when
+    ``[{state, headRefOid, headRepositoryOwner, baseRefName, isDraft, title, body}]``. ``[]`` when
     ``gh`` cannot answer, which credits nothing."""
     if not slug or not shutil.which("gh"):
         return []
-    fields = "state,headRefOid,headRepositoryOwner,isDraft,title,body"
+    fields = "state,headRefOid,headRepositoryOwner,baseRefName,isDraft,title,body"
     argv = [
         "gh", "pr", "list", "-R", slug, "--head", branch, "--state", "all",
         "--limit", "50", "--json", fields,
@@ -396,13 +396,16 @@ def standing(
     prs: Callable[[str, str], list[dict]],
     git: Callable,
     memo: MutableMapping | None = None,
+    defaults: Iterable[str] = DEFAULT_BRANCHES,
 ) -> str | None:
     """``"landed"``, ``"held"``, or ``None`` (unlanded) for ``rev``, the tip of ``branch``
     (``""`` for a detached HEAD, which only ancestry can land).
 
     Landed: an ancestor of a default branch, or the head of a merged pull request. Held:
     the head of an open pull request that is a draft or states its hold -- the pull
-    request must carry this very tip, or local commits past it would hide behind it.
+    request must carry this very tip, or local commits past it would hide behind it. A
+    merged pull request counts only into a default branch: one merged into a stacked
+    branch never reached main (the rule priv#443 uses too).
     """
     if is_landed(repo, rev):
         return "landed"
@@ -419,7 +422,11 @@ def standing(
     tip = git(["rev-parse", rev], cwd=repo).strip()
     owner = slug.partition("/")[0]
     ours = [p for p in memo[key] if p.get("headRefOid") == tip and _from(p, owner)]
-    if any(str(p.get("state", "")).upper() == "MERGED" for p in ours):
+    if any(
+        str(p.get("state", "")).upper() == "MERGED"
+        and (not p.get("baseRefName") or p["baseRefName"] in set(defaults))
+        for p in ours
+    ):
         return "landed"
     if any(is_held(p) for p in ours):
         return "held"
@@ -462,7 +469,7 @@ class _Run:
     def standing(self, repo: Path, rev: str, branch: str) -> str | None:
         return standing(
             repo, rev, branch, is_landed=self.is_landed, prs=self.prs,
-            git=self.git, memo=self.memo,
+            git=self.git, memo=self.memo, defaults=self.defaults(repo),
         )  # fmt: skip
 
     def defaults(self, repo: Path) -> frozenset[str]:

@@ -439,3 +439,12 @@ def test_a_change_long_after_its_writing_command_is_not_its_own(repo, tmp_path):
     later = os.path.getmtime(repo / "a.txt") + 3 * 86400
     os.utime(repo / "a.txt", (later, later))
     assert _found(work, repo) == []
+
+
+def test_a_pr_merged_into_a_stacked_branch_is_not_landed(repo, tmp_path):
+    tip = _branch(repo, "feat-b")
+    work = _work(tmp_path, _tool("Bash", command="git push -u origin feat-b"), cwd=repo)
+    stacked = [{"state": "MERGED", "headRefOid": tip, "baseRefName": "feat-a"}]
+    assert _found(work, repo, prs=lambda slug, b: stacked)
+    into_main = [{**stacked[0], "baseRefName": "main"}]
+    assert _found(work, repo, prs=lambda slug, b: into_main) == []
