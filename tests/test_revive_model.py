@@ -238,8 +238,17 @@ def _closed(tmp_path, sid):
     from crowsnest.registry import LiveSession
 
     return LiveSession(
-        pid=1, session_id=sid, name="w", cwd=CWD, kind="interactive", status="idle",
-        waiting_for="", status_since=0.0, started_at=0.0, remote_control=True, version="2",
+        pid=1,
+        session_id=sid,
+        name="w",
+        cwd=CWD,
+        kind="interactive",
+        status="idle",
+        waiting_for="",
+        status_since=0.0,
+        started_at=0.0,
+        remote_control=True,
+        version="2",
         transcript=str(tmp_path / "projects" / project_slug(CWD) / f"{sid}.jsonl"),
     )
 
@@ -256,4 +265,9 @@ def test_the_resume_line_carries_the_sessions_own_model_and_effort(tmp_path):
 def test_the_resume_line_states_no_model_when_the_transcript_has_none(tmp_path):
     line = guard.resume_line(_closed(tmp_path, "nothing-recorded"))
     assert "--model" not in line and "--effort" not in line
-    assert guard.resume_line(_closed(tmp_path, "x"), settings=("haiku", "low")).count("--model haiku --effort low") == 1
+    assert (
+        guard.resume_line(_closed(tmp_path, "x"), settings=("haiku", "low")).count(
+            "--model haiku --effort low"
+        )
+        == 1
+    )
