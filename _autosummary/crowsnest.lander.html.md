@@ -78,25 +78,26 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 
 ### Functions
 
-| [`accepting`](#crowsnest.lander.accepting)(repo, \*[, forge, now])                 | `(True, '')` when `repo` lands through a lander that is ticking, else `(False, why)`: switched off, or no tick for [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS).   |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`enrolled`](#crowsnest.lander.enrolled)(repo, \*[, forge])                       | Whether `repo`'s switch is on ([`SWITCH_VARIABLE`](#crowsnest.lander.SWITCH_VARIABLE)).                                                                                        |
-| [`expected_trees`](#crowsnest.lander.expected_trees)(checkout, base, heads)             | The tree after each `(id, head)` lands in turn as one squash commit.                                                                                                                     |
-| [`git`](#crowsnest.lander.git)(checkout, \*args)                             | `git -C checkout args`, stdout stripped; [`LanderError`](#crowsnest.lander.LanderError) on failure.                                                                        |
-| [`hand_off`](#crowsnest.lander.hand_off)(number, repo, \*[, forge, session, ...]) | Hand PR `number` of `repo` to the lander; `{"queued", "why", ...}`.                                                                                                                      |
-| [`handoff_comment`](#crowsnest.lander.handoff_comment)(\*, session, host, at)            | The comment a hand-off leaves: one line for people, one marker for the lander.                                                                                                           |
-| [`land_in_order`](#crowsnest.lander.land_in_order)(checkout, forge, \*, default, ...)  | Land `tips` one at a time onto `default`, each as one squash commit.                                                                                                                     |
-| [`merge_tree`](#crowsnest.lander.merge_tree)(checkout, ours, theirs)                | The tree of merging `theirs` into `ours` (what a squash merge commits), or `None` when they conflict.                                                                                    |
-| [`parse_handoff`](#crowsnest.lander.parse_handoff)(comments)                           | The last hand-off marker among `comments`: `{session, name, host, at}`, or `{}`.                                                                                                         |
-| [`pick_batch`](#crowsnest.lander.pick_batch)(ready, size, \*, default)              | Up to `size` changes, whole stacks only, the stack holding the oldest hand-off first.                                                                                                    |
-| [`queue_name`](#crowsnest.lander.queue_name)(repo)                                  | The repository's name in `crowsnest queue`.                                                                                                                                              |
-| [`send_back`](#crowsnest.lander.send_back)(forge, change, why, \*, tell, repo)     | Take `change` out of the queue, and say why on the PR and to its session.                                                                                                                |
-| [`slug`](#crowsnest.lander.slug)(repo)                                        | A file-system name for `owner/name`.                                                                                                                                                     |
-| [`stacks_of`](#crowsnest.lander.stacks_of)(ready, \*, default)                     | `ready` grouped into stacks, parents first; a change based on a branch that is neither `default` nor a ready change's is left out (it waits for its parent).                             |
-| [`switch`](#crowsnest.lander.switch)(repo, on, \*[, forge, tell])               | Turn `repo`'s lander on or off: one variable on the repository.                                                                                                                          |
-| [`tick`](#crowsnest.lander.tick)(repo, \*[, settings, forge, analyze, ...])   | One pass of the lander over `repo`: collect, validate one batch, land, reply.                                                                                                            |
-| `tree_of`(checkout, ref)                                                                           |                                                                                                                                                                                          |
-| [`why_dropped`](#crowsnest.lander.why_dropped)(change_id, analysis, \*[, ...])       | Why mergeset kept `change_id` out, in one sentence, or `''` when it was not proven bad against what landed: then the change stays queued.                                                |
+| [`accepting`](#crowsnest.lander.accepting)(repo, \*[, forge, now])                 | `(True, '')` when `repo` lands through a lander that is ticking, else `(False, why)`: switched off, or no tick for [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS).                 |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`enrolled`](#crowsnest.lander.enrolled)(repo, \*[, forge])                       | Whether `repo`'s switch is on ([`SWITCH_VARIABLE`](#crowsnest.lander.SWITCH_VARIABLE)).                                                                                                      |
+| [`expected_trees`](#crowsnest.lander.expected_trees)(checkout, base, heads)             | The tree after each `(id, head)` lands in turn as one squash commit.                                                                                                                                   |
+| [`failure_line`](#crowsnest.lander.failure_line)(tail)                                | The line of a validation's output that says what failed: the first that starts with `FAIL` (or a test runner's cross), else the last that is not a package manager's warning; `''` when there is none. |
+| [`git`](#crowsnest.lander.git)(checkout, \*args)                             | `git -C checkout args`, stdout stripped; [`LanderError`](#crowsnest.lander.LanderError) on failure.                                                                                      |
+| [`hand_off`](#crowsnest.lander.hand_off)(number, repo, \*[, forge, session, ...]) | Hand PR `number` of `repo` to the lander; `{"queued", "why", ...}`.                                                                                                                                    |
+| [`handoff_comment`](#crowsnest.lander.handoff_comment)(\*, session, host, at)            | The comment a hand-off leaves: one line for people, one marker for the lander.                                                                                                                         |
+| [`land_in_order`](#crowsnest.lander.land_in_order)(checkout, forge, \*, default, ...)  | Land `tips` one at a time onto `default`, each as one squash commit.                                                                                                                                   |
+| [`merge_tree`](#crowsnest.lander.merge_tree)(checkout, ours, theirs)                | The tree of merging `theirs` into `ours` (what a squash merge commits), or `None` when they conflict.                                                                                                  |
+| [`parse_handoff`](#crowsnest.lander.parse_handoff)(comments)                           | The last hand-off marker among `comments`: `{session, name, host, at}`, or `{}`.                                                                                                                       |
+| [`pick_batch`](#crowsnest.lander.pick_batch)(ready, size, \*, default)              | Up to `size` changes, whole stacks only, the stack holding the oldest hand-off first.                                                                                                                  |
+| [`queue_name`](#crowsnest.lander.queue_name)(repo)                                  | The repository's name in `crowsnest queue`.                                                                                                                                                            |
+| [`send_back`](#crowsnest.lander.send_back)(forge, change, why, \*, tell, repo)     | Take `change` out of the queue, and say why on the PR and to its session.                                                                                                                              |
+| [`slug`](#crowsnest.lander.slug)(repo)                                        | A file-system name for `owner/name`.                                                                                                                                                                   |
+| [`stacks_of`](#crowsnest.lander.stacks_of)(ready, \*, default)                     | `ready` grouped into stacks, parents first; a change based on a branch that is neither `default` nor a ready change's is left out (it waits for its parent).                                           |
+| [`switch`](#crowsnest.lander.switch)(repo, on, \*[, forge, tell])               | Turn `repo`'s lander on or off: one variable on the repository.                                                                                                                                        |
+| [`tick`](#crowsnest.lander.tick)(repo, \*[, settings, forge, analyze, ...])   | One pass of the lander over `repo`: collect, validate one batch, land, reply.                                                                                                                          |
+| `tree_of`(checkout, ref)                                                                           |                                                                                                                                                                                                        |
+| [`why_dropped`](#crowsnest.lander.why_dropped)(change_id, analysis, \*[, ...])       | Why mergeset kept `change_id` out, in one sentence, or `''` when it was not proven bad against what landed: then the change stays queued.                                                              |
 
 ### Classes
 
@@ -227,6 +228,22 @@ the order does not reproduce on the forge, and nothing may land.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.lander.failure_line(tail)
+
+The line of a validation’s output that says what failed: the first that starts
+with `FAIL` (or a test runner’s cross), else the last that is not a package
+manager’s warning; `''` when there is none.
+
+```pycon
+>>> failure_line('PASS  a\nFAIL  test / Test (vitest)\nGATE FAIL\nnpm warn x')
+'FAIL  test / Test (vitest)'
+>>> failure_line('ok\nError: boom\nnpm warn deprecated y')
+'Error: boom'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.lander.git(checkout, \*args)
 

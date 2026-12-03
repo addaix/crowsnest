@@ -27,6 +27,7 @@ crowsnest.lander
       accepting
       enrolled
       expected_trees
+      failure_line
       git
       hand_off
       handoff_comment
