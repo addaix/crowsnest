@@ -384,22 +384,31 @@ def test_a_draft_pr_behind_its_local_tip_holds_nothing(repo, tmp_path):
     assert _found(work, repo, prs=lambda slug, b: [draft])
 
 
-def test_a_forks_pull_request_of_the_same_name_credits_nothing(repo, tmp_path):
+def test_a_forks_draft_of_the_same_name_holds_nothing(repo, tmp_path):
     tip = _branch(repo, "fix-readme")
     _git("remote", "set-url", "origin", "git@github.com:me/proj.git", cwd=repo)
     work = _work(tmp_path, _tool("Bash", command="git checkout fix-readme"), cwd=repo)
     theirs = {
-        "state": "MERGED",
+        "state": "OPEN",
+        "isDraft": True,
         "headRefOid": tip,
         "headRepositoryOwner": {"login": "someone-else"},
     }
-    found = _found(
-        work,
-        repo,
-        prs=lambda slug, b: [theirs],
-        git=guard._git,
-    )
-    assert found
+    assert _found(work, repo, prs=lambda slug, b: [theirs])
+
+
+def test_a_forks_pr_merged_at_this_very_tip_landed_it(repo, tmp_path):
+    """The commit itself is on main: whose fork carried it does not matter (as priv#443)."""
+    tip = _branch(repo, "fix-readme")
+    _git("remote", "set-url", "origin", "git@github.com:me/proj.git", cwd=repo)
+    work = _work(tmp_path, _tool("Bash", command="git checkout fix-readme"), cwd=repo)
+    merged = {
+        "state": "MERGED",
+        "headRefOid": tip,
+        "baseRefName": "main",
+        "headRepositoryOwner": {"login": "someone-else"},
+    }
+    assert _found(work, repo, prs=lambda slug, b: [merged]) == []
 
 
 @pytest.mark.parametrize(
