@@ -127,6 +127,15 @@ Six parts, in this order, and nothing else:
    > Reply in at most five lines. Anything longer goes in your ledger
    > (`~/.local/share/crowsnest/ledger/<name>.md`), and your reply names the path and
    > the ledger's page link (`crowsnest ledger <name> --link`).
+   >
+   > Before you stop, fill three ledger fields (the worker skill has the form):
+   > `files touched` (paths, one per bullet, `[also: <session>]` where another session
+   > touches it too), `not run` (checks you skipped), `stale` (what your change made out
+   > of date). Your reply points at them; it does not repeat them.
+
+   When you read a reply, the `files touched` field is what the overlap check reads
+   (`crowsnest.ledger.files_touched`); two briefs that name overlapping paths belong in
+   separate worktrees or in sequence.
 6. **Who to report to** — your session name, and that a request from you is a request for
    a status line, not permission for anything.
 

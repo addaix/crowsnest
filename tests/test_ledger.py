@@ -100,8 +100,8 @@ def test_a_field_missing_from_a_hand_written_file_is_added_above_the_notes(tmp_p
 
 def test_a_field_that_is_not_one_of_the_five_is_a_named_error(tmp_path):
     with pytest.raises(ValueError) as exc:
-        update_ledger("lookout", stale="yes", ledger_dir=tmp_path)
-    assert "stale" in str(exc.value) and "last_said" in str(exc.value)
+        update_ledger("lookout", mood="yes", ledger_dir=tmp_path)
+    assert "mood" in str(exc.value) and "last_said" in str(exc.value)
 
 
 def test_a_session_name_that_is_not_a_filename_still_gets_a_ledger(tmp_path):
@@ -131,3 +131,26 @@ def test_a_multi_line_value_is_written_under_its_label_and_read_back_whole(tmp_p
     )
     assert "decisions:\nfirst line\nsecond line" in page["text"]
     assert page["fields"]["decisions"] == "first line\nsecond line"
+
+
+def test_the_reply_contract_fields_round_trip_and_files_touched_parses(tmp_path):
+    from crowsnest.ledger import files_touched
+
+    update_ledger(
+        "w",
+        files_touched=[
+            "crowsnest/ledger.py",
+            "crowsnest/roster.py  [also: other, third]",
+        ],
+        not_run=["e2e suite: needs a display"],
+        stale=["the field count in the ledger docstring"],
+        ledger_dir=tmp_path,
+    )
+    page = read_ledger("w", ledger_dir=tmp_path)
+    assert files_touched(page["fields"]["files_touched"]) == [
+        {"path": "crowsnest/ledger.py", "shared_with": []},
+        {"path": "crowsnest/roster.py", "shared_with": ["other", "third"]},
+    ]
+    assert page["fields"]["not_run"] == "- e2e suite: needs a display"
+    assert page["fields"]["stale"].startswith("- the field count")
+    assert files_touched("none") == [] and files_touched("") == []

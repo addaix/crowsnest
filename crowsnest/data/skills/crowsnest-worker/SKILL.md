@@ -105,6 +105,34 @@ something only they can run, approve a spend — say the verb first (`attach …
 `approve …`). That is what tells them whether this is a minute of thought or a trip to
 another window.
 
+### Three fields for the hand-off (in the field block, above the first `##`)
+
+The reply stays five lines; these three go in the ledger and the reply points at them.
+Rewritten in place like `state`, never appended. Empty is `none`, never blank.
+
+- **`files touched`**: one repo-relative path (or glob, or `repo:path` across repositories)
+  per bullet; add `  [also: <session>, ...]` when another session touches it too. A tool
+  reads this (the dispatch overlap check, mergeset's disjoint-files oracle), so nothing
+  else goes on the line.
+- **`not run`**: each test, build, deploy or check you skipped, and why. Say it even when
+  it seems obvious, so the next reader does not assume it ran.
+- **`stale`**: each number, doc, cache or generated file your change made out of date and
+  you did not refresh.
+
+```
+files touched:
+- crowsnest/ledger.py
+- crowsnest/roster.py  [also: other-session]
+not run:
+- Windows matrix: no runner here
+stale:
+- the field count quoted in docs/ledger.md
+```
+
+(Write each as its own label, `not run:` then bullets, exactly as `open questions` is.)
+Machine-read with `crowsnest.ledger.files_touched`. Line 5 of the reply: "fields in
+<ledger path> (<link>)".
+
 **These two fields are quoted verbatim onto a page that gets published**, so the rule
 above applies here most of all: no tokens, no credentials, no internal hostnames, no
 absolute home paths. *"Needs the staging credentials rotated"* is the right amount of
