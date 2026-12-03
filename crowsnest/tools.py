@@ -3179,3 +3179,86 @@ def canary(
                 priority="high",
             )
     return got
+
+
+# --------------------------------------------------------------------------- integration modes
+
+
+def land(number: int | None = None, *, repo: str = "", cwd: str = "") -> dict:
+    """Hand a ready PR to its repository's standing lander (#304).
+
+    ``repo`` defaults to the ``origin`` of ``cwd`` (default: the working directory),
+    ``number`` to the open PR of the branch checked out there. When the repository does
+    not land through the lander, ``queued`` is false and ``why`` says to land it yourself.
+    """
+    from crowsnest import conflictwarn as _cw
+    from crowsnest import lander as _lander
+    from crowsnest.config import lander_settings
+
+    where = cwd or os.getcwd()
+    repo = repo or _cw._repo_spec_at(where)
+    if not repo:
+        raise ValueError("not in a GitHub checkout: pass --repo owner/name")
+    if number is None:
+        branch = _cw._branch_at(where)
+        number = _cw.open_pr_of(repo, branch) if branch else None
+        if number is None:
+            raise ValueError(
+                f"no open PR for the branch checked out in {where}: pass its number"
+            )
+    try:
+        settings = lander_settings(repo)
+    except KeyError:
+        settings = (
+            None  # the label is the default one; the lander's machine knows the rest
+        )
+    return _lander.hand_off(int(number), repo, settings=settings)
+
+
+def lander_tick(repo: str = "") -> list[dict]:
+    """One tick of the standing lander for ``repo``, or for every repository this
+    machine's config says how to land."""
+    from crowsnest import lander as _lander
+    from crowsnest.config import lander_repos
+
+    return [_lander.tick(r) for r in ([repo] if repo else lander_repos())]
+
+
+def lander_switch(repo: str, on: bool) -> dict:
+    """Turn ``repo``'s lander on or off (off sends every queued change back)."""
+    from crowsnest import lander as _lander
+    from crowsnest.config import lander_settings
+
+    try:
+        settings = lander_settings(repo)
+    except KeyError:
+        settings = None
+    return _lander.switch(repo, on, settings=settings)
+
+
+def queue(name: str = "") -> list[dict]:
+    """Every lander's and cadence's status document (#201), each with ``stopped``."""
+    from crowsnest.queues import read_all
+
+    return read_all(name)
+
+
+def cadence_request(name: str, items: Sequence[str]) -> dict:
+    """Ask cadence ``name`` (a deploy, say) to run for ``items`` at its next window."""
+    from crowsnest import cadence as _cadence
+
+    return _cadence.request(name, items)
+
+
+def cadence_tick(name: str, *, now_please: bool = False) -> dict:
+    """Run cadence ``name`` if it is due (``now_please``: now, whatever the window)."""
+    from crowsnest import cadence as _cadence
+
+    return _cadence.tick(name, now_please=now_please)
+
+
+def cadence_switch(name: str, on: bool) -> dict:
+    """Switch cadence ``name`` on or off."""
+    from crowsnest import cadence as _cadence
+
+    return _cadence.switch(name, on)
