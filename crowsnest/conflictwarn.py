@@ -120,14 +120,18 @@ def _command_of(payload: Mapping) -> str:
 def directories_named(command: str, cwd: str) -> list[str]:
     """``cwd``, then every directory the command moves to or points git at, in order.
 
-    >>> directories_named('cd /w/app && gh pr create --fill', '/home')
+    >>> def posix(paths): return [Path(p).as_posix() for p in paths]
+    >>> posix(directories_named('cd /w/app && gh pr create --fill', '/home'))
     ['/home', '/w/app']
-    >>> directories_named('git -C ../lib push', '/w/app')
+    >>> posix(directories_named('git -C ../lib push', '/w/app'))
     ['/w/app', '/w/lib']
-    >>> directories_named('cd a && cd b && grep -C 3 x', '/w')
+    >>> posix(directories_named('cd a && cd b && grep -C 3 x', '/w'))
     ['/w', '/w/a', '/w/a/b']
     """
     found = [cwd] if cwd else []
+    if os.sep == "\\":
+        # shlex reads a backslash as an escape; a Windows path is full of them.
+        command = command.replace("\\", "/")
     try:
         words = shlex.split(command.replace("&&", " ; ").replace(";", " ; "))
     except ValueError:
