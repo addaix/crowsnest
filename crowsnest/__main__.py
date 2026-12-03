@@ -2040,6 +2040,10 @@ def revive(
     A resumed session comes back on the model and effort it last ran on, read from its
     transcript (`-m`/`-e` override); the output says where each was read from, and a
     session whose transcript records none gets no `--model`, never the reviver's own.
+
+    Do not repair a session's settings by typing `/model` or `/effort` into it: that saves
+    the value as the account's default for every *new* session, so it is not a safe way
+    to fix many sessions. Revive them instead, which passes each its own.
     """
     if not cwd:
         raise ValueError("revive requires --cwd <dir>")
