@@ -3215,13 +3215,21 @@ def land(number: int | None = None, *, repo: str = "", cwd: str = "") -> dict:
     return _lander.hand_off(int(number), repo, settings=settings)
 
 
-def lander_tick(repo: str = "") -> list[dict]:
+def lander_tick(
+    repo: str = "", *, dry_run: bool = False, only: Sequence[int] = ()
+) -> list[dict]:
     """One tick of the standing lander for ``repo``, or for every repository this
-    machine's config says how to land."""
+    machine's config says how to land. ``dry_run`` (with ``only``: these PRs, labelled
+    or not) validates and reports what would land, and writes nothing to the forge."""
     from crowsnest import lander as _lander
     from crowsnest.config import lander_repos
 
-    return [_lander.tick(r) for r in ([repo] if repo else lander_repos())]
+    if only and not repo:
+        raise ValueError("name the repository whose PRs these are")
+    return [
+        _lander.tick(r, dry_run=dry_run, only=only)
+        for r in ([repo] if repo else lander_repos())
+    ]
 
 
 def lander_switch(repo: str, on: bool) -> dict:

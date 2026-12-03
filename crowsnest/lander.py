@@ -284,6 +284,39 @@ class GhForge:
                 raise
 
 
+class DryForge:
+    """A forge that reads through ``forge`` and records every write instead of doing it.
+
+    ``only``: these PR numbers stand for the queue, labelled or not, so a repository can
+    be measured before it is enrolled.
+    """
+
+    _WRITES = (
+        "set_variable",
+        "add_label",
+        "remove_label",
+        "comment",
+        "retarget",
+        "squash",
+        "delete_branch",
+    )
+
+    def __init__(self, forge, *, only: Iterable[int] = ()):
+        self.forge = forge
+        self.only = [int(n) for n in only]
+        self.writes: list[tuple] = []
+
+    def queued(self, label: str) -> list[dict]:
+        if self.only:
+            return [self.forge.pr(n) for n in self.only]
+        return self.forge.queued(label)
+
+    def __getattr__(self, name):
+        if name in self._WRITES:
+            return lambda *a, **kw: self.writes.append((name, a, kw))
+        return getattr(self.forge, name)
+
+
 # --------------------------------------------------------------------------- git
 
 
@@ -737,8 +770,16 @@ def tick(
     now: datetime | None = None,
     state_dir: str | Path | None = None,
     queues_dir: str | Path | None = None,
+    dry_run: bool = False,
+    only: Sequence[int] = (),
 ) -> dict:
     """One pass of the lander over ``repo``: collect, validate one batch, land, reply.
+
+    ``dry_run`` validates the batch and says what would land and what would be sent
+    back, writing nothing to the forge, telling no session and leaving the queue status
+    alone; it also runs on a repository that is not enrolled, over the PRs in ``only``
+    (labelled or not), which is how a repository is measured before it is enrolled. Its
+    ``runs.jsonl`` line is marked ``dry_run``.
 
     Returns what it did, JSON-able: ``state`` (``off``, ``busy``, ``waiting``,
     ``idle``, ``base-red``, ``landed``, ``halted``, ``error``), and the ids landed,
@@ -753,6 +794,9 @@ def tick(
     now = now or _now()
     settings = settings or lander_settings(repo)
     forge = forge or GhForge(repo)
+    if dry_run:
+        forge = DryForge(forge, only=only)
+        tell = lambda *a, **kw: "dry run: not told"
     tell = tell or _tell_session
     folder = _state_dir(repo, state_dir)
     status: dict = {
@@ -788,14 +832,18 @@ def tick(
             note=result.get("note", ""),
         )
         try:
-            write_status(queue_name(repo), status, queues_dir=queues_dir, now=now)
+            if not dry_run:
+                write_status(queue_name(repo), status, queues_dir=queues_dir, now=now)
         except OSError as exc:
             result["status_error"] = str(exc)
+        if dry_run:
+            result["dry_run"] = True
+            result["writes_skipped"] = len(forge.writes)
         result["seconds"] = round(time.monotonic() - started, 1)
         return result
 
     try:
-        if not enrolled(repo, forge=forge):
+        if not dry_run and not enrolled(repo, forge=forge):
             return finish("off")
     except LanderError as exc:
         return finish("error", note=str(exc))
@@ -818,6 +866,7 @@ def tick(
                 folder=folder,
                 result=result,
                 finish=finish,
+                dry_run=dry_run,
             )
         except Exception as exc:  # noqa: BLE001 -- a timer must survive one bad tick; the status says why
             return finish("error", note=f"{type(exc).__name__}: {exc}")
@@ -847,6 +896,7 @@ def _tick_locked(
     folder,
     result,
     finish,
+    dry_run=False,
 ):
     label = settings.label
     checkout = os.path.expanduser(settings.checkout)
@@ -1037,6 +1087,21 @@ def _tick_locked(
             note=analysis.aborted or "no verified set",
         )
     plan = plans[0]
+    if dry_run:
+        run.update(
+            outcome="dry-run",
+            dry_run=True,
+            would_land=list(plan["changes"]),
+            would_drop=list(plan["dropped"]),
+            exhausted=analysis.exhausted,
+        )
+        _append_run(folder, run)
+        result["would_land"] = list(plan["changes"])
+        result["would_send_back"] = [
+            {"id": i, "why": why_dropped(i, analysis, landed=plan["changes"])}
+            for i in plan["dropped"]
+        ]
+        return finish("dry-run")
     by_id = {c.id: c for c in batch}
     members = [by_id[i] for i in plan["changes"]]
 

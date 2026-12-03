@@ -2360,14 +2360,27 @@ def _lander_line(r: dict) -> str:
             line += f"; {key.replace('_', ' ')} " + ", ".join(x["id"] for x in r[key])
     if r.get("held"):
         line += "; held " + ", ".join(h["id"] for h in r["held"])
+    if r.get("dry_run"):
+        line += "; would land " + (", ".join(r.get("would_land", [])) or "nothing")
+        line += "".join(
+            f"; would send back {x['id']}: {x['why'] or 'undecided'}"
+            for x in r.get("would_send_back", [])
+        )
     if r.get("note"):
         line += f"; {r['note']}"
     return line
 
 
-def lander_tick(repo: str = "", *, json: bool = False) -> str:
-    """What the lander's timer runs: one pass over REPO, or over every `[lander."o/r"]`."""
-    out = tools.lander_tick(repo)
+def lander_tick(
+    repo: str = "", *prs: int, dry_run: bool = False, json: bool = False
+) -> str:
+    """What the lander's timer runs: one pass over REPO, or over every `[lander."o/r"]`.
+
+    `--dry-run` validates the batch and says what would land and what would be sent
+    back, writing nothing to the forge; with PRS it takes those PRs as the queue,
+    labelled or not, so a repository can be measured before it is enrolled.
+    """
+    out = tools.lander_tick(repo, dry_run=dry_run, only=[int(n) for n in prs])
     if json:
         return _json.dumps(out, indent=2)
     return (

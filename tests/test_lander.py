@@ -548,5 +548,22 @@ def test_a_batch_that_fixes_a_red_base_lands(world, tmp_path):
     forge.add_pr(1, "fix", world.branch("fix", {"c.txt": "repaired\n"}))
     out, _ = run_tick(world, forge, tmp_path)
     assert out["state"] == "landed" and world.file_on_main("c.txt") == "repaired"
-    row = json.loads((tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()[-1])
+    row = json.loads(
+        (tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()[-1]
+    )
     assert row["fixed_base"] is True
+
+
+def test_a_dry_run_measures_a_repository_not_yet_enrolled_and_writes_nothing(world, tmp_path):
+    forge = FakeForge(world, on=False)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}), label=False)
+    forge.add_pr(2, "f2", world.branch("f2", {"b.txt": "bad\n"}), label=False)
+    before = world.main()
+    out, told = run_tick(world, forge, tmp_path, dry_run=True, only=[1, 2])
+    assert out["state"] == "dry-run" and out["would_land"] == ["#1"]
+    assert out["would_send_back"][0]["id"] == "#2" and "fails validation alone" in out["would_send_back"][0]["why"]
+    assert world.main() == before and forge.squashed == [] and told == []
+    assert forge.comments_ == {1: [], 2: []} and forge.labels == {1: set(), 2: set()}
+    assert read_all(queues_dir=tmp_path / "queues") == []
+    row = json.loads((tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()[-1])
+    assert row["dry_run"] is True and row["would_land"] == ["#1"]
