@@ -247,7 +247,7 @@ def test_the_conflict_warning_hooks_are_filtered_and_synchronous():
     entries = settings_snippet()["hooks"]["PostToolUse"][0]["hooks"]
     assert [(e["command"], e["if"]) for e in entries] == [
         ("crowsnest hook pr-opened", "Bash(*gh pr create*)"),
-        ("crowsnest hook pushed", "Bash(*git push*)"),
+        ("crowsnest hook pushed", "Bash(*git*push*)"),
     ]
     assert not any(e.get("async") for e in entries)
     assert all(e["timeout"] >= 60 for e in entries)

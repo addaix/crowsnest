@@ -85,8 +85,9 @@ def fake_oracle(monkeypatch):
         meta={"number": 1, "title": "the opened one", "head_ref": "opened"},
     )
 
-    def oracle(repo_spec, number, *, repo):
+    def oracle(repo_spec, number, *, repo, head=""):
         calls.append((repo_spec, number, repo))
+        oracle.heads.append(head)
         return report
 
     monkeypatch.setattr(
@@ -95,6 +96,8 @@ def fake_oracle(monkeypatch):
         lambda r: "CONFLICT with #2 on app.py.\nShares files with #3",
     )
     oracle.calls = calls
+    oracle.heads = []
+    oracle.report = report
     return oracle
 
 
@@ -147,6 +150,8 @@ def test_an_opened_pr_tells_the_opener_and_the_live_owner_of_the_other(
         oracle=fake_oracle,
         sessions=sessions,
         tell=lambda s, text, **kw: told.append((s.label, text, kw)),
+        accepts=lambda s: True,
+        told_path=tmp_path / "told.json",
     )
     assert fake_oracle.calls == [("o/r", 1, str(clone))]
     assert [t[0] for t in told] == ["clash-lane"], (
@@ -171,7 +176,7 @@ def test_a_push_looks_its_pr_up_by_branch(tmp_path, fake_oracle):
     payload = {
         "session_id": "s",
         "cwd": str(clone),
-        "tool_input": {"command": "git push"},
+        "tool_input": {"command": "git push -u origin opened"},
     }
     result = handle(
         PUSHED,
@@ -184,11 +189,17 @@ def test_a_push_looks_its_pr_up_by_branch(tmp_path, fake_oracle):
     )
     assert asked == [("o/r", "opened")]
     assert result["pr"] == 1 and "context" in result
+    assert fake_oracle.heads == [_git(clone, "rev-parse", "HEAD")], "the pushed commit"
 
 
 def test_on_push_false_leaves_pushes_alone(tmp_path, fake_oracle):
     config = _config(tmp_path, '[conflict_warn]\nrepos = ["o/r"]\non_push = false\n')
-    result = handle(PUSHED, {"cwd": str(tmp_path)}, config=config, oracle=fake_oracle)
+    result = handle(
+        PUSHED,
+        {"cwd": str(tmp_path), "tool_input": {"command": "git push"}},
+        config=config,
+        oracle=fake_oracle,
+    )
     assert "on_push" in result["skipped"]
 
 
@@ -275,3 +286,74 @@ def test_with_the_real_oracle(tmp_path, monkeypatch):
     )
     assert "CONFLICT with #2 (clash) on app.py." in result["context"]
     assert json.loads(json.dumps(result["report"]))["collisions"][0]["kind"] == "conflict"
+
+
+def _told_twice(tmp_path, fake_oracle, *, sessions, accepts=lambda s: True):
+    clone = _checkout(tmp_path / "app", "https://github.com/o/r")
+    told = []
+    for _ in range(2):
+        handle(
+            OPENED,
+            _opened_payload(clone),
+            config=_config(tmp_path, '[conflict_warn]\nrepos = ["o/r"]\n'),
+            oracle=fake_oracle,
+            sessions=sessions(clone),
+            tell=lambda s, text, **kw: told.append(s.label),
+            accepts=accepts,
+            told_path=tmp_path / "told.json",
+        )
+    return told
+
+
+def test_the_same_collision_is_told_once_not_on_every_push(tmp_path, fake_oracle):
+    lane = _checkout(tmp_path / "lane", "https://github.com/o/r", branch="clash")
+    told = _told_twice(
+        tmp_path, fake_oracle, sessions=lambda clone: [_session("l", lane, "clash-lane")]
+    )
+    assert told == ["clash-lane"]
+
+
+def test_a_session_that_takes_no_messages_is_not_told(tmp_path, fake_oracle):
+    lane = _checkout(tmp_path / "lane", "https://github.com/o/r", branch="clash")
+    told = _told_twice(
+        tmp_path,
+        fake_oracle,
+        sessions=lambda clone: [_session("l", lane, "clash-lane")],
+        accepts=lambda s: False,
+    )
+    assert told == []
+
+
+def test_a_fork_pr_is_never_matched_to_a_session_by_its_branch_name(
+    tmp_path, fake_oracle
+):
+    """A fork's head is often `main`: every session on main would read as its owner."""
+    fake_oracle.report.collisions[0].meta.update(head_ref="main", cross_repository=True)
+    fake_oracle.report.collisions[1].meta.update(head_ref="main")
+    fake_oracle.report.meta["base_ref"] = "main"
+    on_main = _checkout(tmp_path / "lookout", "https://github.com/o/r", branch="main")
+    told = _told_twice(
+        tmp_path, fake_oracle, sessions=lambda clone: [_session("m", on_main, "lookout")]
+    )
+    assert told == []
+
+
+@pytest.mark.parametrize(
+    "kind, command",
+    [
+        (OPENED, "gh pr view 1"),
+        (PUSHED, "git push -u origin x && gh pr create --fill"),
+        (PUSHED, "git push origin --delete old"),
+        (PUSHED, "git log --oneline"),
+    ],
+)
+def test_only_the_trigger_commands_run_the_check(tmp_path, fake_oracle, kind, command):
+    clone = _checkout(tmp_path / "app", "https://github.com/o/r")
+    result = handle(
+        kind,
+        _opened_payload(clone, command=command),
+        config=_config(tmp_path, '[conflict_warn]\nrepos = ["o/r"]\n'),
+        oracle=fake_oracle,
+        find_pr=lambda spec, branch: 1,
+    )
+    assert "skipped" in result and fake_oracle.calls == []

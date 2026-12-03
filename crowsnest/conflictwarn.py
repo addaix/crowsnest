@@ -36,7 +36,7 @@ one line in ``hook.log`` and a ``skipped`` reason in the result, and the turn go
 from __future__ import annotations
 
 import fnmatch
-import itertools
+import json
 import os
 import re
 import shlex
@@ -58,6 +58,18 @@ SENDER = "crowsnest conflict warning"
 
 #: Seconds any one ``git``/``gh`` call here may take.
 CALL_TIMEOUT = 30
+
+#: Seconds the oracle may take in all (``gh``, fetches, merges); what it leaves no time
+#: for is reported as not compared. Under the hooks' own timeout (:data:`crowsnest.init.HOOKS`).
+ORACLE_BUDGET = 60.0
+
+#: At most this many open PRs are compared.
+MAX_PRS = 100
+
+#: The commands each kind answers. Claude Code's ``if`` filters first; these hold when a
+#: build ignores ``if``, or a settings file reached a machine whose Claude Code predates it.
+_OPENS = re.compile(r"\bgh\s+pr\s+create\b")
+_PUSHES = re.compile(r"\bgit\b(?:\s+-C\s+\S+)*\s+push\b")
 
 _PR_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
 
@@ -112,16 +124,22 @@ def directories_named(command: str, cwd: str) -> list[str]:
     ['/home', '/w/app']
     >>> directories_named('git -C ../lib push', '/w/app')
     ['/w/app', '/w/lib']
+    >>> directories_named('cd a && cd b && grep -C 3 x', '/w')
+    ['/w', '/w/a', '/w/a/b']
     """
     found = [cwd] if cwd else []
     try:
         words = shlex.split(command.replace("&&", " ; ").replace(";", " ; "))
     except ValueError:
         return found
-    for before, word in itertools.pairwise(words):
-        if before in ("cd", "-C", "pushd"):
-            path = Path(word).expanduser()
-            found.append(str(path if path.is_absolute() else Path(cwd or ".") / path))
+    here = cwd or "."
+    for i, word in enumerate(words[1:], start=1):
+        before = words[i - 1]
+        if before in ("cd", "pushd"):
+            here = os.path.join(here, os.path.expanduser(word))
+            found.append(here)
+        elif before == "-C" and "git" in words[max(0, i - 3) : i - 1]:
+            found.append(os.path.join(here, os.path.expanduser(word)))
     return list(dict.fromkeys(os.path.normpath(p) for p in found if p))
 
 
@@ -218,10 +236,50 @@ def owners(
     return found
 
 
-def _default_oracle(repo_spec: str, number: int, *, repo: str):
+def _default_oracle(repo_spec: str, number: int, *, repo: str, head: str = ""):
     from mergeset.collide import pr_collisions
 
-    return pr_collisions(repo_spec, number, repo=repo)
+    return pr_collisions(
+        repo_spec,
+        number,
+        repo=repo,
+        head=head or None,
+        limit=MAX_PRS,
+        budget=ORACLE_BUDGET,
+    )
+
+
+def _accepts(session: LiveSession) -> bool:
+    """Whether ``session``'s home takes messages from other sessions (``accept``)."""
+    from crowsnest.switchboard import inbound_of
+
+    return inbound_of(session) == "accept"
+
+
+def _told_path(path: str | Path | None = None) -> Path:
+    from crowsnest.paths import data_dir
+
+    return Path(path) if path else data_dir() / "conflictwarn" / "told.json"
+
+
+def _told(path: Path) -> dict:
+    """What each session was last told, ``{key: verdict}``: one small JSON object per
+    machine, so a session is told again only when what collides changes (a new pair, a
+    conflict that became an overlap, other files), never on every push of the same one."""
+    try:
+        told = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return told if isinstance(told, dict) else {}
+
+
+def _record_told(path: Path, key: str, verdict: list) -> None:
+    told = _told(path)
+    told[key] = verdict
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(told, sort_keys=True), encoding="utf-8")
+    tmp.replace(path)
 
 
 def _describe(report) -> str:
@@ -247,6 +305,73 @@ def _owner_message(repo_spec: str, report, collision, opener: str) -> str:
     )
 
 
+def notify_owners(
+    repo_spec: str,
+    report,
+    *,
+    opener: str = "",
+    opener_id: str = "",
+    sessions: Iterable[LiveSession] | None = None,
+    tell: Callable[..., dict] | None = None,
+    owners_of: Callable[..., dict] = owners,
+    accepts: Callable[[LiveSession], bool] = _accepts,
+    told_path: str | Path | None = None,
+) -> tuple[list[dict], list[dict]]:
+    """Tell each live session working on a PR in ``report.collisions``; ``(told, not_told)``.
+
+    ``report`` is mergeset's :class:`~mergeset.collide.CollisionReport` shape (its
+    ``meta`` and each collision's carry the PR's ``number``, ``title``, ``head_ref``).
+    A session is told only when its home accepts messages from other sessions
+    (``accepts``), and only once per distinct collision (``told_path``). A PR from a
+    fork, or one whose head is named like the base, is never matched to a session: its
+    branch name says nothing about this repository's checkouts.
+    """
+    told: list[dict] = []
+    not_told: list[dict] = []
+    if sessions is None:
+        from crowsnest.guard import _local_sessions
+        from crowsnest.registry import pid_alive
+
+        sessions = _local_sessions(home=None, config=None, is_alive=pid_alive)
+    if tell is None:
+        from crowsnest.switchboard import tell
+    path = _told_path(told_path)
+    by_id = {c.other: c for c in report.collisions}
+    base_ref = report.meta.get("base_ref")
+    by_branch = {
+        c.meta.get("head_ref"): c.other
+        for c in report.collisions
+        if c.meta.get("head_ref")
+        and c.meta.get("head_ref") != base_ref
+        and not c.meta.get("cross_repository")
+    }
+    me = report.meta.get("number")
+    for other, workers in owners_of(
+        repo_spec, by_branch, sessions, exclude=opener_id
+    ).items():
+        collision = by_id[other]
+        message = _owner_message(repo_spec, report, collision, opener)
+        verdict = [collision.kind, sorted(collision.files)]
+        for session in workers:
+            if not accepts(session):
+                not_told.append(
+                    {"session": session.label, "why": "takes no cross-session messages"}
+                )
+                continue
+            key = f"{repo_spec}#{me}|#{collision.meta.get('number')}|{session.session_id}"
+            if _told(path).get(key) == verdict:
+                not_told.append({"session": session.label, "why": "already told"})
+                continue
+            try:
+                tell(session, message, sender=SENDER, busy_ok=True)
+            except Exception as exc:  # noqa: BLE001 -- one refusal must not stop the rest
+                not_told.append({"session": session.label, "why": str(exc)})
+                continue
+            _record_told(path, key, verdict)
+            told.append({"session": session.label, "pr": collision.meta.get("number")})
+    return told, not_told
+
+
 def check(
     repo_spec: str,
     number: int,
@@ -259,6 +384,9 @@ def check(
     sessions: Iterable[LiveSession] | None = None,
     tell: Callable[..., dict] | None = None,
     owners_of: Callable[..., dict] = owners,
+    accepts: Callable[[LiveSession], bool] = _accepts,
+    head: str = "",
+    told_path: str | Path | None = None,
     events_path: str | Path | None = None,
 ) -> dict:
     """Run the oracle for ``repo_spec#number`` in the clone ``repo``, and tell the owners.
@@ -266,41 +394,31 @@ def check(
     Returns ``{"repo", "pr", "text", "report", "told", "not_told"}``: ``text`` is what the
     opening session reads, ``told`` the sessions working on a collided PR that were told.
     ``oracle``, ``sessions`` and ``tell`` are seams (mergeset's ``pr_collisions``, this
-    machine's live sessions, :func:`crowsnest.switchboard.tell`). Raises what the oracle
-    raises; :func:`handle` is the caller that may not.
+    machine's live sessions, :func:`crowsnest.switchboard.tell`); who is told, and when,
+    is :func:`notify_owners`. ``head`` is the asking PR's commit when the caller knows it better than the forge. Raises
+    what the oracle raises; :func:`handle` is the caller that may not.
     """
     oracle = oracle or _default_oracle
-    report = oracle(repo_spec, number, repo=repo)
+    report = (
+        oracle(repo_spec, number, repo=repo, head=head)
+        if head
+        else oracle(repo_spec, number, repo=repo)
+    )
     text = _describe(report)
     told: list[dict] = []
     not_told: list[dict] = []
     if tell_owners and report.collisions:
-        if sessions is None:
-            from crowsnest.guard import _local_sessions
-            from crowsnest.registry import pid_alive
-
-            sessions = _local_sessions(home=None, config=None, is_alive=pid_alive)
-        if tell is None:
-            from crowsnest.switchboard import tell
-        by_id = {c.other: c for c in report.collisions}
-        by_branch = {
-            c.meta.get("head_ref"): c.other
-            for c in report.collisions
-            if c.meta.get("head_ref")
-        }
-        for other, workers in owners_of(
-            repo_spec, by_branch, sessions, exclude=opener_id
-        ).items():
-            collision = by_id[other]
-            message = _owner_message(repo_spec, report, collision, opener)
-            for session in workers:
-                try:
-                    tell(session, message, sender=SENDER, busy_ok=True)
-                    told.append(
-                        {"session": session.label, "pr": collision.meta.get("number")}
-                    )
-                except Exception as exc:  # noqa: BLE001 -- one refusal must not stop the rest
-                    not_told.append({"session": session.label, "why": str(exc)})
+        told, not_told = notify_owners(
+            repo_spec,
+            report,
+            opener=opener,
+            opener_id=opener_id,
+            sessions=sessions,
+            tell=tell,
+            owners_of=owners_of,
+            accepts=accepts,
+            told_path=told_path,
+        )
     append_event(
         {
             "at": _now(),
@@ -367,7 +485,15 @@ def handle(
             return {"skipped": "off for pushes: [conflict_warn] on_push is false"}
         cwd = str(payload.get("cwd") or "")
         command = _command_of(payload)
+        if kind == OPENED and not _OPENS.search(command):
+            return {"skipped": "not a gh pr create"}
+        if kind == PUSHED and (not _PUSHES.search(command) or _OPENS.search(command)):
+            # A push chained with `gh pr create` is answered once, by pr-opened.
+            return {"skipped": "not a git push, or one pr-opened answers"}
+        if kind == PUSHED and re.search(r"\s(--delete|-d)\b", command):
+            return {"skipped": "a push that deletes"}
         directories = directories_named(command, cwd)
+        head = ""
         if kind == OPENED:
             found = pr_in_output(_output_of(payload))
             if found is None:
@@ -385,6 +511,8 @@ def handle(
                 }
             branch = _branch_at(repo)
             number = find_pr(repo_spec, branch) if branch else None
+            # What was just pushed; the forge's headRefOid can lag it by seconds.
+            head = _run(["git", "-C", repo, "rev-parse", "HEAD"])
             if number is None:
                 return {
                     "skipped": f"no open PR has {branch or 'this checkout'} as its head"
@@ -400,6 +528,7 @@ def handle(
             opener_id=session_id,
             opener=opener,
             tell_owners=settings.tell_owners,
+            head=head,
             **check_kwargs,
         )
         return {**result, "context": context_for(result)}

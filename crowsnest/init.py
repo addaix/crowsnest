@@ -100,7 +100,7 @@ HOOKS = (
     {
         "event": "PostToolUse",
         "matcher": "Bash",
-        "if": "Bash(*git push*)",
+        "if": "Bash(*git*push*)",
         "command": "crowsnest hook pushed",
         "async": False,
         "timeout": 120,
