@@ -1205,12 +1205,13 @@ class LanderSettings:
     how often the tick is scheduled (the queue status reads as stopped after three);
     ``max_evaluations`` bounds the validation runs one tick may spend; ``max_load`` (0:
     off) holds a batch while the machine's one-minute load average is above it, since a
-    gate on a loaded machine fails on timing tests. ``label`` marks a change handed to
-    the lander. ``worktree`` is the folder validation reuses (default under the data
-    directory), so dependencies install once.
+    gate on a loaded machine fails on timing tests. ``worktree`` is the folder validation
+    reuses (default under the data directory), so dependencies install once. The label
+    that hands a change off is not here: it is the protocol between machines
+    (:data:`crowsnest.lander.LABEL`).
 
-    >>> s = LanderSettings(); s.batch, s.label, s.landing
-    (4, 'lander', 'squash')
+    >>> s = LanderSettings(); s.batch, s.landing
+    (4, 'squash')
     """
 
     checkout: str = ""
@@ -1223,7 +1224,6 @@ class LanderSettings:
     interval_minutes: float = 15.0
     max_evaluations: int = 6
     max_load: float = 0.0
-    label: str = "lander"
     worktree: str = ""
     landing: str = "squash"
 

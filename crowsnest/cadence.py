@@ -18,9 +18,13 @@ Tick
     same one a session would have run, so whatever it guarantees (a deploy's lock, its
     lockfile and rollback) is unchanged; the cadence only decides when.
 Failure
-    A run that fails keeps its requests pending and is retried only once a newer
-    request arrives (which may carry the fix) or a person runs ``tick --now``: a broken
-    command is not repeated every window.
+    A run that fails keeps its requests pending and is retried once a window, up to
+    :data:`RETRIES` times (a deploy lock held elsewhere, a network blip), then held,
+    with one notice through ``notify=``, until a newer request arrives (which may carry
+    the fix) or a person runs ``tick --now``: a broken command is not repeated forever,
+    and the requests it holds are never dropped without a word. A run that outlives its
+    timeout is ended as a whole process group (SIGTERM, then SIGKILL), so a timed-out
+    command never runs on beside the next one.
 The switch
     One file per cadence under the data directory, ``crowsnest cadence on|off <name>``.
     The ``[cadence.<name>]`` table in the config file says how; the switch says whether.
@@ -28,6 +32,7 @@ The switch
 Status is a queue document (:mod:`crowsnest.queues`, ``cadence-<name>``); each run's
 output is kept under ``data_dir()/cadence/<name>/runs/``. Seams: ``runner=``
 (``(argv_text, *, env, timeout, log) -> returncode``, default a shell),
+``notify=`` (``(title, body) -> bool``, default the ``[guard] notify`` push),
 ``state_dir=``, ``queues_dir=``.
 """
 
@@ -37,6 +42,7 @@ import fcntl
 import json
 import os
 import shlex
+import signal
 import socket
 import subprocess
 from collections.abc import Callable, Iterable, Mapping
@@ -51,6 +57,12 @@ ALL = "*"
 
 ON = "on"
 OFF = "off"
+
+#: Retries of a failed run, one a window, before the cadence holds and says so.
+RETRIES = 3
+
+#: Seconds a timed-out run's process group has between SIGTERM and SIGKILL.
+GRACE_S = 30
 
 
 def _now() -> datetime:
@@ -161,6 +173,12 @@ def request(
             f"this machine's config has no [cadence.{name}] command: run your own"
         )
         return out
+    if ALL in items and not settings.command_all:
+        out["why"] = (
+            f"[cadence.{name}] has no command_all, so it cannot run for everything: "
+            "name the items, or run your own"
+        )
+        return out
     now = now or _now()
     if not by:
         from crowsnest.lineage import current_session
@@ -215,23 +233,50 @@ def command_for(items: Iterable[str], settings: CadenceSettings) -> list[str]:
 
 
 def _shell(command: str, *, env: Mapping[str, str], timeout: float, log: Path) -> int:
+    """Run ``command`` in a shell of its own process group; past ``timeout`` the whole
+    group gets SIGTERM, then SIGKILL after :data:`GRACE_S`, and the code is 124."""
     with log.open("a", encoding="utf-8") as out:
         out.write(f"$ {command}\n")
         out.flush()
+        proc = subprocess.Popen(
+            command,
+            shell=True,
+            env={**os.environ, **env},
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
         try:
-            done = subprocess.run(
-                command,
-                shell=True,
-                env={**os.environ, **env},
-                stdout=out,
-                stderr=subprocess.STDOUT,
-                timeout=timeout,
-                check=False,
-            )
+            return proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            out.write(f"\n[timed out after {timeout:.0f} s]\n")
+            out.write(f"\n[timed out after {timeout:.0f} s: ending its process group]\n")
+            _end_group(proc)
             return 124
-    return done.returncode
+
+
+def _end_group(proc: subprocess.Popen) -> None:
+    for sig, wait in ((signal.SIGTERM, GRACE_S), (signal.SIGKILL, 5)):
+        try:
+            os.killpg(proc.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            return
+        try:
+            proc.wait(timeout=wait)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def _dflt_notify(title: str, body: str) -> bool:
+    """The ``[guard] notify`` push; ``False`` when none is set or it fails."""
+    try:
+        from crowsnest import guard
+        from crowsnest.config import guard_settings
+
+        url = guard.notify_url(guard_settings().notify)
+        return bool(url) and guard.notify(url, title, body)
+    except Exception:  # noqa: BLE001 -- a notice that cannot be sent is not a failed tick
+        return False
 
 
 @contextmanager
@@ -255,6 +300,7 @@ def tick(
     now_please: bool = False,
     settings: CadenceSettings | None = None,
     runner: Callable[..., int] = _shell,
+    notify: Callable[[str, str], bool] = _dflt_notify,
     now: datetime | None = None,
     state_dir: str | Path | None = None,
     queues_dir: str | Path | None = None,
@@ -319,19 +365,28 @@ def tick(
             return finish("idle")
         last = _parse(state.get("last_run_at"))
         if not now_please:
-            if state.get("last_ok") is False and not any(
-                (_parse(r["at"]) or now) > (last or now) for r in waiting
-            ):
+            newer = any((_parse(r["at"]) or now) > (last or now) for r in waiting)
+            failures = int(state.get("failures", 0))
+            if state.get("last_ok") is False and not newer and failures > RETRIES:
                 return finish(
-                    "failed", "a new request or `tick --now` after the failed run"
+                    "failed", "a new request or `tick --now` after the failed runs"
                 )
             if last is not None and now - last < timedelta(
                 minutes=settings.window_minutes
             ):
                 due = last + timedelta(minutes=settings.window_minutes)
                 return finish("waiting", f"the window to close at {_iso(due)}")
-        commands = command_for([r["item"] for r in waiting], settings)
+        items = [r["item"] for r in waiting]
+        if ALL in items and not settings.command_all:
+            # Accepted before the table lost its command_all: it can never run, so it
+            # must not hold back the requests behind it.
+            waiting = [r for r in waiting if r["item"] != ALL]
+            items = [r["item"] for r in waiting]
+            result["dropped"] = "a request for everything: no command_all to run it"
+        commands = command_for(items, settings)
         if not commands:
+            state["consumed"] = len(rows)
+            _write_state(folder, state)
             return finish("idle")
         runs = folder / "runs"
         runs.mkdir(parents=True, exist_ok=True)
@@ -358,6 +413,15 @@ def tick(
         )
         if ok:
             state["consumed"] = len(rows)
+            state["failures"] = 0
+        else:
+            state["failures"] = int(state.get("failures", 0)) + 1
+            if state["failures"] == RETRIES + 1:
+                result["notified"] = notify(
+                    f"crowsnest: the {name} cadence failed {state['failures']} times",
+                    f"{len(waiting)} requests wait ({', '.join(sorted(set(items)))}). "
+                    f"Log: {log}. `crowsnest cadence tick {name} --now` runs it again.",
+                )
         _write_state(folder, state)
         with (folder / "runs.jsonl").open("a", encoding="utf-8") as f:
             f.write(

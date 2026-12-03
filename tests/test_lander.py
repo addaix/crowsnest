@@ -82,14 +82,19 @@ class FakeForge:
 
     def __init__(self, world: World, *, on: bool = True):
         self.world = world
-        self.vars = {lander.SWITCH_VARIABLE: lander.ON if on else lander.OFF}
+        self.vars = {
+            lander.SWITCH_VARIABLE: lander.ON if on else lander.OFF,
+            lander.HEARTBEAT_VARIABLE: "2999-01-01T00:00:00+00:00",
+        }
         self.prs: dict[int, dict] = {}
         self.labels: dict[int, set] = {}
         self.comments_: dict[int, list] = {}
         self.deleted: list[str] = []
         self.retargeted: list[tuple] = []
         self.squashed: list[int] = []
+        self.closed: list[int] = []
         self.before_squash = None
+        self.refuse: dict[int, str] = {}
 
     def add_pr(
         self,
@@ -141,7 +146,7 @@ class FakeForge:
         ]
 
     def pr(self, number):
-        return dict(self.prs[number])
+        return {**self.prs[number], "labels": [{"name": x} for x in self.labels[number]]}
 
     def comments(self, number):
         return list(self.comments_[number])
@@ -166,9 +171,15 @@ class FakeForge:
             if p["state"] == "OPEN" and p["baseRefName"] == branch
         ]
 
+    def close(self, number):
+        self.closed.append(number)
+        self.prs[number]["state"] = "CLOSED"
+
     def squash(self, number, *, head_sha, subject, body=""):
         if self.before_squash:
             self.before_squash(number)
+        if number in self.refuse:
+            raise lander.LanderError(self.refuse[number])
         pr = self.prs[number]
         assert pr["headRefOid"] == head_sha
         main = self.world.main()
@@ -397,7 +408,7 @@ def test_main_moving_during_validation_lands_nothing(world, tmp_path):
         return result
 
     out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
-    assert out["state"] == "waiting" and "moved" in out["waiting_on"]
+    assert out["state"] == "halted" and "moved" in out["note"]
     assert forge.squashed == [] and forge.labels[1] == {"lander"}
 
 
@@ -412,8 +423,8 @@ def test_a_head_pushed_during_validation_lands_nothing(world, tmp_path):
         return result
 
     out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
-    assert out["state"] == "waiting" and "#1 changed" in out["waiting_on"]
-    assert forge.squashed == []
+    assert out["state"] == "halted" and "#1 changed" in out["note"]
+    assert forge.squashed == [] and forge.labels[1] == {"lander"}
 
 
 def test_a_forge_that_merges_something_else_halts_the_landing(world, tmp_path):
@@ -443,7 +454,7 @@ def test_a_forge_that_merges_something_else_halts_the_landing(world, tmp_path):
     assert "stopped landing" in out["note"]
 
 
-def test_a_stack_lands_parent_first_and_the_child_is_retargeted(world, tmp_path):
+def test_a_stack_lands_as_one_squash_of_its_tip(world, tmp_path):
     forge = FakeForge(world)
     parent = world.branch("p", {"a.txt": "parent\n"})
     child = world.branch("c", {"b.txt": "child\n"}, base="p")
@@ -451,11 +462,14 @@ def test_a_stack_lands_parent_first_and_the_child_is_retargeted(world, tmp_path)
     forge.add_pr(2, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
     out, _ = run_tick(world, forge, tmp_path)
     assert out["state"] == "landed", out
-    assert forge.squashed == [1, 2]
+    assert forge.squashed == [2] and forge.closed == [1]
     assert (2, "main") in forge.retargeted
     assert (
         world.file_on_main("a.txt") == "parent" and world.file_on_main("b.txt") == "child"
     )
+    assert "inside #2's squash commit" in forge.said(
+        1
+    ) and "stacked on (#1)" in forge.said(2)
 
 
 def test_a_small_batch_waits_for_company_until_the_oldest_waited_long_enough(
@@ -554,16 +568,205 @@ def test_a_batch_that_fixes_a_red_base_lands(world, tmp_path):
     assert row["fixed_base"] is True
 
 
-def test_a_dry_run_measures_a_repository_not_yet_enrolled_and_writes_nothing(world, tmp_path):
+def test_a_dry_run_measures_a_repository_not_yet_enrolled_and_writes_nothing(
+    world, tmp_path
+):
     forge = FakeForge(world, on=False)
     forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}), label=False)
     forge.add_pr(2, "f2", world.branch("f2", {"b.txt": "bad\n"}), label=False)
     before = world.main()
     out, told = run_tick(world, forge, tmp_path, dry_run=True, only=[1, 2])
     assert out["state"] == "dry-run" and out["would_land"] == ["#1"]
-    assert out["would_send_back"][0]["id"] == "#2" and "fails validation alone" in out["would_send_back"][0]["why"]
+    assert (
+        out["would_send_back"][0]["id"] == "#2"
+        and "fails validation alone" in out["would_send_back"][0]["why"]
+    )
     assert world.main() == before and forge.squashed == [] and told == []
     assert forge.comments_ == {1: [], 2: []} and forge.labels == {1: set(), 2: set()}
     assert read_all(queues_dir=tmp_path / "queues") == []
-    row = json.loads((tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()[-1])
+    row = json.loads(
+        (tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()[-1]
+    )
     assert row["dry_run"] is True and row["would_land"] == ["#1"]
+
+
+# --------------------------------------------------------------------------- the review's cases
+
+
+def test_a_stack_whose_child_rewrites_its_parents_line_lands_and_does_not_wedge(
+    world, tmp_path
+):
+    # Squash the parent, then merge the child: a conflict. The child's squash, which
+    # carries the parent, is not (finding 1 of the review).
+    forge = FakeForge(world)
+    parent = world.branch("p", {"a.txt": "parent\n"})
+    child = world.branch("c", {"a.txt": "child\n"}, base="p")
+    forge.add_pr(10, "p", parent, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(9, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [9] and forge.closed == [10]
+    assert world.file_on_main("a.txt") == "child"
+
+
+def test_a_child_lagging_its_parent_is_sent_back_rather_than_wedging(world, tmp_path):
+    forge = FakeForge(world)
+    old_parent = world.branch("p", {"a.txt": "parent\n"})
+    child = world.branch("c", {"a.txt": "child\n"}, base="p")
+    parent = world.branch("p", {"a.txt": "parent, revised\n"})  # moved on after the child
+    assert old_parent != parent
+    forge.add_pr(1, "p", parent, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(2, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
+    first, _ = run_tick(world, forge, tmp_path)
+    assert first["state"] in {"landed", "halted", "idle"}, first
+    second, _ = run_tick(world, forge, tmp_path)
+    # whatever the first tick did, the queue moves: nothing is stuck on the same error
+    assert second["state"] != "error" and first["state"] != "error"
+    queued = [
+        n
+        for n, p in forge.prs.items()
+        if p["state"] == "OPEN" and "lander" in forge.labels[n]
+    ]
+    assert len(queued) < 2
+
+
+def test_a_merge_the_forge_refuses_sends_that_change_back_and_keeps_what_landed(
+    world, tmp_path
+):
+    forge = FakeForge(world)
+    forge.add_pr(
+        1,
+        "f1",
+        world.branch("f1", {"a.txt": "one\n"}),
+        handed="2026-12-03T10:01:00+00:00",
+    )
+    forge.add_pr(
+        2,
+        "f2",
+        world.branch("f2", {"b.txt": "two\n"}),
+        handed="2026-12-03T10:02:00+00:00",
+    )
+    forge.refuse[2] = "405 Required status check is failing"
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "halted"
+    assert [x["id"] for x in out["landed"]] == ["#1"] and "**Landed**" in forge.said(1)
+    assert [x["id"] for x in out["sent_back"]] == ["#2"]
+    assert "Required status check" in forge.said(2) and forge.labels[2] == set()
+
+
+def test_a_failure_after_a_merge_still_replies_for_what_landed(
+    world, tmp_path, monkeypatch
+):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    real = forge.children
+
+    def broken(branch):
+        raise lander.LanderError("gh timed out")
+
+    forge.children = broken
+    out, _ = run_tick(world, forge, tmp_path)
+    forge.children = real
+    assert out["state"] == "landed" and "**Landed**" in forge.said(1)
+    assert forge.labels[1] == set() and out["landed"][0]["cleanup_errors"]
+
+
+def test_switching_off_during_validation_lands_nothing(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    from mergeset import analyze as real
+
+    def analyze(*a, **kw):
+        result = real(*a, **kw)
+        forge.vars[lander.SWITCH_VARIABLE] = lander.OFF
+        return result
+
+    out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+    assert out["state"] == "halted" and "switched off" in out["note"]
+    assert forge.squashed == []
+
+
+def test_a_change_that_fails_alone_on_an_unchecked_base_is_held_not_sent_back(
+    world, tmp_path
+):
+    # The base check was skipped (main is the tree the last batch gated); then the
+    # environment drifted. Nothing alone is blamed until the base is checked again.
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    run_tick(world, forge, tmp_path)
+    forge.add_pr(2, "f2", world.branch("f2", {"b.txt": "two\n"}))
+    out, _ = run_tick(world, forge, tmp_path, validate=files_ok(forbidden=("one",)))
+    assert out["sent_back"] == [] and [h["id"] for h in out["held"]] == ["#2"], out
+    assert lander._read_state(tmp_path / "lander" / "o--app").get("gated") == {}
+
+
+def test_a_red_base_lands_a_fix_that_is_not_in_the_oldest_batch(world, tmp_path):
+    forge = FakeForge(world)
+    sh(world.work, "fetch", "-q", "origin")
+    sh(world.work, "checkout", "-q", "-B", "main", "origin/main")
+    (world.work / "c.txt").write_text("bad\n")
+    sh(world.work, "commit", "-qam", "break main")
+    sh(world.work, "push", "-q", "origin", "main")
+    forge.add_pr(
+        1,
+        "f1",
+        world.branch("f1", {"a.txt": "one\n"}),
+        handed="2026-12-03T10:01:00+00:00",
+    )
+    forge.add_pr(
+        2,
+        "fix",
+        world.branch("fix", {"c.txt": "repaired\n"}),
+        handed="2026-12-03T10:02:00+00:00",
+    )
+    out, _ = run_tick(world, forge, tmp_path, settings=settings(world, batch=1))
+    assert out["state"] == "landed", out
+    assert [x["id"] for x in out["landed"]] == ["#2"] and forge.labels[1] == {"lander"}
+
+
+def test_hand_off_refuses_when_the_lander_has_stopped_ticking(world):
+    forge = FakeForge(world)
+    forge.vars[lander.HEARTBEAT_VARIABLE] = "2020-01-01T00:00:00+00:00"
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}), label=False)
+    out = lander.hand_off(1, "o/app", forge=forge, session={})
+    assert not out["queued"] and "has not ticked" in out["why"]
+
+
+def test_a_tick_stamps_the_heartbeat_and_says_validating_before_the_long_run(
+    world, tmp_path
+):
+    forge = FakeForge(world)
+    forge.vars[lander.HEARTBEAT_VARIABLE] = ""
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    from mergeset import analyze as real
+
+    seen = {}
+
+    def analyze(*a, **kw):
+        (seen["doc"],) = read_all("lander-o-app", queues_dir=tmp_path / "queues")
+        return real(*a, **kw)
+
+    run_tick(world, forge, tmp_path, analyze=analyze)
+    assert seen["doc"]["state"] == "validating" and not seen["doc"]["stopped"]
+    assert lander._parse(forge.vars[lander.HEARTBEAT_VARIABLE]) is not None
+
+
+def test_a_bad_table_is_an_error_before_anything_is_paid_for(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    out, _ = run_tick(world, forge, tmp_path, settings=settings(world, landing="rebase"))
+    assert out["state"] == "error" and "landing" in out["note"] and forge.squashed == []
+
+
+def test_why_dropped_does_not_blame_a_pair_whose_other_member_did_not_land():
+    from types import SimpleNamespace
+
+    analysis = SimpleNamespace(
+        singleton_conflicts={},
+        textual_conflicts=[("#1", "#2", ["x.txt"])],
+        conflicts=[frozenset({"#1", "#3"})],
+        log=None,
+    )
+    assert lander.why_dropped("#1", analysis, landed=["#4"]) == ""
+    assert "conflicts with #2" in lander.why_dropped("#1", analysis, landed=["#2"])
+    assert "together with #3" in lander.why_dropped("#1", analysis, landed=["#3"])

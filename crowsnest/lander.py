@@ -8,40 +8,44 @@ base back in and 40% merged before CI finished). A lander does that once for man
 
 Hand-off
     A session whose change is ready runs ``crowsnest land`` (:func:`hand_off`). Its PR
-    gets the :attr:`~crowsnest.config.LanderSettings.label` and one comment recording
-    who handed it off, and the session stops there: it does not merge.
+    gets the :data:`LABEL` and one comment recording who handed it off, and the session
+    stops there: it does not merge (the merge hook refuses it, :mod:`crowsnest.dependsguard`).
 Tick
     On a cadence (a timer runs ``crowsnest lander tick``), :func:`tick` collects the
     open PRs carrying the label, sets aside drafts and changes whose ``Depends-On``
     changes are not in yet, and takes up to ``batch`` of the rest, oldest first, stacks
     whole. One :func:`mergeset.analyze` validates them merged together onto the default
-    branch: the base is checked first (unless its tree is the one the previous batch
-    gated, i2mint/mergeset#68), and only a failure is narrowed, to the failing tests
-    where the validator can (i2mint/mergeset#72).
+    branch: the base is checked first (unless its tree is the one the last batch gated,
+    with the same validator, less than :data:`BASE_TRUST_HOURS` ago; i2mint/mergeset#68),
+    and only a failure is searched, narrowed to the failing tests where the validator
+    can (i2mint/mergeset#72).
 Landing
-    The best set mergeset verified lands one change at a time, in its merge order, each
-    as one squash commit. Before the first merge every intermediate tree is computed
-    with ``git merge-tree`` and the last must equal the gated tree; after each merge the
-    default branch must have moved by exactly that commit to exactly that tree, or the
-    lander stops (:func:`land_in_order`). So what ends up on the default branch is the
-    tree that was validated, one revertable commit per change.
+    The best set mergeset verified lands one squash commit per stack tip (a lone change
+    is its own tip), in mergeset's order; a stack's lower changes ride in their tip's
+    commit and are closed with a pointer to it. Before the first merge every
+    intermediate tree is computed with ``git merge-tree`` and the last must equal the
+    gated tree; before each merge the default branch, the switch and the PRs are read
+    again; after each merge the default branch must have moved by exactly that commit to
+    exactly that tree. Anything else stops the landing there (:func:`land_in_order`).
 Replies
     Each change gets one PR comment, ``Landed`` or ``Sent back, because ...``, and the
     session that handed it off, when it is alive on this machine and takes messages, is
-    told the same line (:func:`crowsnest.switchboard.tell`). A change mergeset proved
-    bad (it does not merge, it fails alone, or it fails with a change that landed) is
-    sent back; one the budget left undecided stays queued for the next tick.
-The switch
+    told the same line. A change is sent back only when mergeset proved it bad (it does
+    not merge, it fails alone on a base checked this tick, or it fails with changes
+    that landed) or the forge refused to merge it; anything else stays queued.
+The switch, and the heartbeat
     Whether a repository lands through the lander is a variable on the repository
     itself (:data:`SWITCH_VARIABLE`), so every machine a session runs on reads the same
-    answer: ``crowsnest lander on|off owner/name``. Off, ``crowsnest land`` refuses and
-    the session lands its own change as before; turning it off sends every queued change
-    back. This machine's ``[lander."owner/name"]`` table says *how* (checkout,
-    validation command, batch size), never *whether*.
+    answer: ``crowsnest lander on|off owner/name``. Every tick also stamps
+    :data:`HEARTBEAT_VARIABLE`; a lander whose stamp is older than
+    :data:`STALE_AFTER_HOURS` is treated as absent (:func:`accepting`): ``crowsnest land``
+    says so, and the merge hook lets sessions merge again. This machine's
+    ``[lander."owner/name"]`` table says *how* (checkout, validation, batch size).
 Status
-    Every tick writes the repository's queue status (:mod:`crowsnest.queues`, #201) and
-    appends one line per batch to ``runs.jsonl``: members, evaluations, seconds, what
-    landed and what was sent back, which is what measures whether batching pays.
+    Every tick writes the repository's queue status (:mod:`crowsnest.queues`, #201;
+    ``validating`` before the long run) and appends one line per batch to
+    ``runs.jsonl``: members, evaluations, what landed and what was sent back, which is
+    what measures whether batching pays.
 
 Seams, one keyword argument each: ``forge=`` (default :class:`GhForge`, the ``gh``
 CLI), ``analyze=`` (default :func:`mergeset.analyze`), ``validate=`` (default built from
@@ -62,15 +66,28 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 from crowsnest.config import LanderSettings
 
 #: The repository variable that is the switch: ``on`` lands through the lander.
 SWITCH_VARIABLE = "CROWSNEST_LANDER"
+#: The repository variable every tick stamps with the time it started.
+HEARTBEAT_VARIABLE = "CROWSNEST_LANDER_TICK"
 ON = "on"
 OFF = "off"
+
+#: A lander whose last tick is older than this is treated as absent.
+STALE_AFTER_HOURS = 3.0
+
+#: How long a base tree gated by the last batch is trusted without checking it again.
+BASE_TRUST_HOURS = 12.0
+
+#: The label that hands a change to the lander. A protocol between machines, so it is
+#: not configurable per machine.
+LABEL = "lander"
 
 #: The sender a told session sees, and the prefix of every comment the lander writes.
 SENDER = "crowsnest lander"
@@ -84,9 +101,21 @@ CALL_TIMEOUT = 60
 #: The landing strategies :func:`land_in_order` knows.
 LANDINGS = ("squash",)
 
+#: Branch names never deleted after a landing, whatever a PR's head is called.
+KEEP_BRANCHES = frozenset({"main", "master", "develop", "dev", "trunk"})
+
 
 class LanderError(RuntimeError):
     """A forge or git call failed in a way the tick must not paper over."""
+
+
+class Unreproducible(LanderError):
+    """Landing the tips one squash at a time would not give the validated tree;
+    ``change_id`` is the change at which it goes wrong."""
+
+    def __init__(self, change_id: str, why: str):
+        super().__init__(f"{change_id} {why}")
+        self.change_id = change_id
 
 
 def _now() -> datetime:
@@ -95,6 +124,14 @@ def _now() -> datetime:
 
 def _iso(moment: datetime) -> str:
     return moment.isoformat(timespec="seconds")
+
+
+def _parse(at) -> datetime | None:
+    try:
+        moment = datetime.fromisoformat(str(at))
+    except (TypeError, ValueError):
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
 def slug(repo: str) -> str:
@@ -203,11 +240,12 @@ class GhForge:
 
     def comments(self, number: int) -> list[str]:
         out = self._api(
+            "--paginate",
+            "--slurp",
             f"repos/{self.repo}/issues/{number}/comments?per_page=100",
-            "--jq",
-            "[.[].body]",
         )
-        return json.loads(out or "[]")
+        pages = json.loads(out or "[]")
+        return [str(c.get("body") or "") for page in pages for c in page]
 
     def add_label(self, number: int, label: str) -> None:
         try:
@@ -226,7 +264,11 @@ class GhForge:
 
     def remove_label(self, number: int, label: str) -> None:
         try:
-            self._api("-X", "DELETE", f"repos/{self.repo}/issues/{number}/labels/{label}")
+            self._api(
+                "-X",
+                "DELETE",
+                f"repos/{self.repo}/issues/{number}/labels/{quote(label, safe='')}",
+            )
         except LanderError as exc:
             if "label does not exist" not in str(exc).lower():
                 raise
@@ -239,6 +281,11 @@ class GhForge:
     def retarget(self, number: int, base: str) -> None:
         self._api(
             "-X", "PATCH", f"repos/{self.repo}/pulls/{number}", "-f", f"base={base}"
+        )
+
+    def close(self, number: int) -> None:
+        self._api(
+            "-X", "PATCH", f"repos/{self.repo}/pulls/{number}", "-f", "state=closed"
         )
 
     def children(self, branch: str) -> list[int]:
@@ -278,7 +325,11 @@ class GhForge:
 
     def delete_branch(self, branch: str) -> None:
         try:
-            self._api("-X", "DELETE", f"repos/{self.repo}/git/refs/heads/{branch}")
+            self._api(
+                "-X",
+                "DELETE",
+                f"repos/{self.repo}/git/refs/heads/{quote(branch, safe='/')}",
+            )
         except LanderError as exc:
             if "reference does not exist" not in str(exc).lower():
                 raise
@@ -299,6 +350,7 @@ class DryForge:
         "retarget",
         "squash",
         "delete_branch",
+        "close",
     )
 
     def __init__(self, forge, *, only: Iterable[int] = ()):
@@ -342,17 +394,17 @@ def merge_tree(checkout: str, ours: str, theirs: str) -> str | None:
 def expected_trees(
     checkout: str, base: str, heads: Sequence[tuple[str, str]]
 ) -> list[str]:
-    """The tree after each ``(id, head)`` lands in turn, as a squash merge makes them.
+    """The tree after each ``(id, head)`` lands in turn as one squash commit.
 
-    Raises :class:`LanderError` when one would conflict: then the order mergeset gave
-    does not reproduce on the forge, and nothing may land.
+    Raises :class:`Unreproducible` naming the change when one would conflict: then
+    the order does not reproduce on the forge, and nothing may land.
     """
     trees: list[str] = []
     current = base
     for change_id, head in heads:
         tree = merge_tree(checkout, current, head)
         if tree is None:
-            raise LanderError(f"{change_id} conflicts when landed in this order")
+            raise Unreproducible(change_id, "conflicts when landed in this order")
         trees.append(tree)
         current = git(checkout, "commit-tree", tree, "-p", current, "-m", change_id)
     return trees
@@ -392,16 +444,33 @@ def handoff_comment(*, session: Mapping, host: str, at: str) -> str:
 
 
 def enrolled(repo: str, *, forge=None) -> bool:
-    """Whether ``repo`` lands through the lander: its :data:`SWITCH_VARIABLE` is ``on``."""
+    """Whether ``repo``'s switch is on (:data:`SWITCH_VARIABLE`)."""
     forge = forge or GhForge(repo)
     return forge.variable(SWITCH_VARIABLE).strip().lower() == ON
+
+
+def accepting(repo: str, *, forge=None, now: datetime | None = None) -> tuple[bool, str]:
+    """``(True, '')`` when ``repo`` lands through a lander that is ticking, else
+    ``(False, why)``: switched off, or no tick for :data:`STALE_AFTER_HOURS`."""
+    forge = forge or GhForge(repo)
+    if not enrolled(repo, forge=forge):
+        return False, (
+            f"{repo} does not land through the lander ({SWITCH_VARIABLE} is not on)"
+        )
+    last = _parse(forge.variable(HEARTBEAT_VARIABLE))
+    if last is None or (now or _now()) - last > timedelta(hours=STALE_AFTER_HOURS):
+        when = _iso(last) if last else "never"
+        return False, (
+            f"{repo}'s lander is switched on but has not ticked since {when}: it is "
+            f"treated as absent (`crowsnest lander off {repo}` makes that official)"
+        )
+    return True, ""
 
 
 def hand_off(
     number: int,
     repo: str,
     *,
-    settings: LanderSettings | None = None,
     forge=None,
     session: Mapping | None = None,
     host: str | None = None,
@@ -409,18 +478,15 @@ def hand_off(
 ) -> dict:
     """Hand PR ``number`` of ``repo`` to the lander; ``{"queued", "why", ...}``.
 
-    Refused (``queued`` false, ``why`` says what to do instead) when the repository is
-    not enrolled, the PR is not open, or it is a draft. Handing off twice is harmless:
-    the label is already there and the marker is rewritten.
+    Refused (``queued`` false, ``why`` says what to do instead) when the repository has
+    no lander ticking, the PR is not open, or it is a draft. Handing off twice is
+    harmless: the label is already there and the marker is rewritten.
     """
     forge = forge or GhForge(repo)
-    label = (settings or LanderSettings()).label
     out = {"repo": repo, "number": number, "queued": False}
-    if not enrolled(repo, forge=forge):
-        out["why"] = (
-            f"{repo} does not land through the lander ({SWITCH_VARIABLE} is not on): "
-            "land it yourself (the landing-a-branch skill)"
-        )
+    ok, why = accepting(repo, forge=forge, now=now)
+    if not ok:
+        out["why"] = why + ": land it yourself (the landing-a-branch skill)"
         return out
     pr = forge.pr(number)
     if pr.get("state") != "OPEN":
@@ -433,14 +499,14 @@ def hand_off(
         from crowsnest.lineage import current_session
 
         session = current_session()
-    forge.add_label(number, label)
+    forge.add_label(number, LABEL)
     forge.comment(
         number,
         handoff_comment(
             session=session, host=host or socket.gethostname(), at=_iso(now or _now())
         ),
     )
-    out.update(queued=True, title=pr.get("title", ""), label=label)
+    out.update(queued=True, title=pr.get("title", ""), label=LABEL)
     out["why"] = (
         f"#{number} is queued; do not merge it yourself. The lander replies on the PR "
         "(and here, when this session is alive): Landed, or Sent back with the reason."
@@ -487,44 +553,75 @@ class Queued:
         return str(self.handoff.get("at") or "")
 
 
+_NEVER = datetime.max.replace(tzinfo=timezone.utc)
+
+
+def _sort_key(change: Queued):
+    at = _parse(change.handed_at)
+    return (at is None, at or _NEVER, change.number)
+
+
+def stacks_of(ready: Sequence[Queued], *, default: str) -> list[list[Queued]]:
+    """``ready`` grouped into stacks, parents first; a change based on a branch that is
+    neither ``default`` nor a ready change's is left out (it waits for its parent).
+
+    >>> q = lambda n, base='main': Queued({'number': n, 'baseRefName': base, 'headRefName': f'b{n}'})
+    >>> [[c.number for c in s] for s in stacks_of([q(2, 'b1'), q(1), q(3), q(4, 'gone')], default='main')]
+    [[1, 2], [3]]
+    """
+    by_branch = {c.branch: c for c in ready}
+    children: dict[str, list[Queued]] = {}
+    for change in ready:
+        if change.base != default and change.base in by_branch:
+            children.setdefault(change.base, []).append(change)
+    stacks = []
+    for root in ready:
+        if root.base != default:
+            continue
+        stack, todo = [], [root]
+        while todo:
+            change = todo.pop(0)
+            if change in stack:
+                continue
+            stack.append(change)
+            todo += sorted(children.get(change.branch, []), key=_sort_key)
+        stacks.append(stack)
+    return stacks
+
+
 def pick_batch(ready: Sequence[Queued], size: int, *, default: str) -> list[Queued]:
-    """Up to ``size`` changes, oldest hand-off first, stacks whole: a change based on
-    another queued change rides only with it (its parent's tree is not on ``default``).
+    """Up to ``size`` changes, whole stacks only, the stack holding the oldest hand-off
+    first. A stack bigger than ``size`` rides alone when it comes first.
 
     >>> q = lambda n, base='main', at='': Queued({'number': n, 'baseRefName': base,
     ...     'headRefName': f'b{n}'}, {'at': at})
-    >>> [c.number for c in pick_batch([q(3, at='2'), q(1, at='1'), q(2, 'b1', '3')], 2, default='main')]
-    [1, 3]
-    >>> [c.number for c in pick_batch([q(1, at='1'), q(2, 'b1', '2')], 4, default='main')]
+    >>> [c.number for c in pick_batch([q(3, at='2026-01-02'), q(1, at='2026-01-03'),
+    ...     q(2, 'b1', '2026-01-01')], 2, default='main')]
     [1, 2]
+    >>> [c.number for c in pick_batch([q(1, at='2026-01-01'), q(5, at='2026-01-02')], 1, default='main')]
+    [1]
     """
-    by_branch = {c.branch: c for c in ready}
-
-    def root_of(change: Queued) -> Queued:
-        seen = set()
-        while (
-            change.base != default and change.base in by_branch and change.id not in seen
-        ):
-            seen.add(change.id)
-            change = by_branch[change.base]
-        return change
-
+    stacks = sorted(
+        stacks_of(ready, default=default), key=lambda s: min(map(_sort_key, s))
+    )
     chosen: list[Queued] = []
-    for change in sorted(ready, key=lambda c: (c.handed_at or "~", c.number)):
+    for stack in stacks:
+        if chosen and len(chosen) + len(stack) > size:
+            continue
+        chosen += stack
         if len(chosen) >= size:
             break
-        if change.base != default and root_of(change).base != default:
-            continue  # based on a branch that is neither the default nor queued
-        parent = by_branch.get(change.base) if change.base != default else None
-        if parent is not None and parent not in chosen:
-            continue  # its parent did not get a seat: it waits with it
-        chosen.append(change)
     return chosen
 
 
-def why_dropped(change_id: str, analysis, *, landed: Iterable[str] = ()) -> str:
+def why_dropped(
+    change_id: str, analysis, *, landed: Iterable[str] = (), base_checked: bool = True
+) -> str:
     """Why mergeset kept ``change_id`` out, in one sentence, or ``''`` when it was not
-    proven bad (the budget ran out first): then the change stays queued.
+    proven bad against what landed: then the change stays queued.
+
+    A failure alone counts only when the base was checked this tick; a failure (or a
+    textual conflict) with other changes only when every one of them landed.
     """
     landed = set(landed)
     files = analysis.singleton_conflicts.get(change_id)
@@ -534,25 +631,24 @@ def why_dropped(change_id: str, analysis, *, landed: Iterable[str] = ()) -> str:
             "Merge the default branch in, resolve, and hand it off again."
         )
     for a, b, files in analysis.textual_conflicts:
-        if change_id in (a, b):
-            other = b if a == change_id else a
-            when = " (landed in this batch)" if other in landed else ""
+        other = b if a == change_id else a if b == change_id else None
+        if other is not None and other in landed:
             return (
-                f"it conflicts with {other}{when} in {_names(files)}. "
-                "Merge the default branch in after it lands, resolve, and hand it off again."
+                f"it conflicts with {other}, which landed, in {_names(files)}. Merge "
+                "the default branch in, resolve, and hand it off again."
             )
     for conflict in sorted(analysis.conflicts, key=len):
         if change_id not in conflict:
             continue
         others = sorted(conflict - {change_id})
         evidence = _failure_of(analysis, conflict)
-        if not others:
+        if not others and base_checked:
             return f"it fails validation alone on the default branch{evidence}."
-        with_ = ", ".join(o + (" (landed)" if o in landed else "") for o in others)
-        return (
-            f"it fails validation together with {with_}{evidence}. "
-            "Merge the default branch in, fix, and hand it off again."
-        )
+        if others and set(others) <= landed:
+            return (
+                f"it fails validation together with {', '.join(others)}, which landed"
+                f"{evidence}. Merge the default branch in, fix, and hand it off again."
+            )
     return ""
 
 
@@ -575,11 +671,7 @@ def _failure_of(analysis, conflict) -> str:
             tests = list(outcome.failing_tests or outcome.failing_files or ())[:5]
             if tests:
                 return ": " + ", ".join(f"`{t}`" for t in tests)
-            tail = (
-                (outcome.stdout_tail or "").strip().splitlines()[-1:]
-                if outcome.stdout_tail
-                else []
-            )
+            tail = (outcome.stdout_tail or "").strip().splitlines()[-1:]
             return f": `{tail[0][:200]}`" if tail else ""
     return ""
 
@@ -593,54 +685,95 @@ def land_in_order(
     *,
     default: str,
     base_sha: str,
-    members: Sequence[Queued],
+    tips: Sequence[Queued],
     gated_tree: str,
     landing: str = "squash",
+    still_ok: Callable[[Queued], str] | None = None,
     fetch: Callable[[], None] | None = None,
 ) -> dict:
-    """Land ``members`` one at a time onto ``default``, each as one squash commit.
+    """Land ``tips`` one at a time onto ``default``, each as one squash commit.
 
-    Every intermediate tree is computed first; the last must equal ``gated_tree`` (what
-    was validated), or nothing lands. After each merge the default branch must have
-    moved by exactly one commit, from the previous tip, to exactly the expected tree;
-    otherwise the lander stops there (``halted`` says why) and leaves the rest queued.
-    ``{"landed": [(id, sha)], "halted": str}``.
+    Every intermediate tree is computed first; the last must equal ``gated_tree``.
+    Before each merge the default branch must still be the previous tip and
+    ``still_ok(tip)`` must say nothing; after it, the default branch must have moved by
+    exactly one commit to exactly the expected tree. Anything else stops there, and so
+    does a merge the forge refuses (its message is in ``refused``, keyed by id).
+
+    Returns ``{"landed": [(id, sha)], "halted": str, "refused": {id: message},
+    "unreproducible": id}`` (the last only when nothing was merged because the squash
+    sequence would not give the validated tree); it never raises once a merge may have
+    happened, so the caller always replies for what landed.
     """
     if landing not in LANDINGS:
         raise ValueError(f"landing must be one of {LANDINGS}, not {landing!r}")
     fetch = fetch or (lambda: git(checkout, "fetch", "--quiet", "origin"))
-    trees = expected_trees(checkout, base_sha, [(m.id, m.head) for m in members])
+    result: dict = {"landed": [], "halted": "", "refused": {}}
+    try:
+        trees = expected_trees(checkout, base_sha, [(m.id, m.head) for m in tips])
+    except Unreproducible as exc:
+        result["halted"] = f"landing one squash at a time would not work: {exc}"
+        result["unreproducible"] = exc.change_id
+        return result
+    except LanderError as exc:
+        result["halted"] = f"before landing: {exc}"
+        return result
     if trees and trees[-1] != gated_tree:
-        return {
-            "landed": [],
-            "halted": "landing one at a time would not reproduce the validated tree",
-        }
-    landed: list[tuple[str, str]] = []
-    tip = base_sha
-    for member, tree in zip(members, trees):
-        if member.base != default:
-            forge.retarget(member.number, default)
-        forge.squash(
-            member.number,
-            head_sha=member.head,
-            subject=f"{member.title} (#{member.number})",
-            body=f"Landed by {SENDER} with {', '.join(m.id for m in members)}.",
+        result["halted"] = (
+            "landing one squash at a time would not reproduce the validated tree"
         )
-        fetch()
-        new_tip = git(checkout, "rev-parse", f"origin/{default}")
-        parents = git(checkout, "rev-list", "--parents", "-n", "1", new_tip).split()[1:]
-        if parents != [tip] or tree_of(checkout, new_tip) != tree:
-            landed.append((member.id, new_tip))
-            return {
-                "landed": landed,
-                "halted": (
-                    f"after {member.id} the default branch is {new_tip[:8]}, not one "
-                    f"commit on {tip[:8]} with the expected tree: stopped landing"
-                ),
-            }
-        landed.append((member.id, new_tip))
+        result["unreproducible"] = tips[-1].id
+        return result
+    tip = base_sha
+    for member, tree in zip(tips, trees):
+        try:
+            fetch()
+            now_at = git(checkout, "rev-parse", f"origin/{default}")
+            if now_at != tip:
+                result["halted"] = (
+                    f"the default branch moved to {now_at[:8]} (not {tip[:8]}) before "
+                    f"{member.id}: stopped landing"
+                )
+                return result
+            why = still_ok(member) if still_ok else ""
+            if why:
+                result["halted"] = f"{why}: stopped landing"
+                return result
+            if member.base != default:
+                forge.retarget(member.number, default)
+        except LanderError as exc:
+            result["halted"] = f"before {member.id}: {exc}"
+            return result
+        try:
+            forge.squash(
+                member.number,
+                head_sha=member.head,
+                subject=f"{member.title} (#{member.number})",
+                body=f"Landed by {SENDER}.",
+            )
+        except LanderError as exc:
+            result["refused"][member.id] = str(exc)
+            result["halted"] = f"the forge refused to merge {member.id}"
+            return result
+        try:
+            fetch()
+            new_tip = git(checkout, "rev-parse", f"origin/{default}")
+            line = git(checkout, "rev-list", "--parents", "-n", "1", new_tip)
+            moved_right = line.split()[1:] == [tip] and tree_of(checkout, new_tip) == tree
+        except LanderError as exc:
+            result["landed"].append((member.id, ""))
+            result["halted"] = (
+                f"after {member.id}, the default branch was unreadable: {exc}"
+            )
+            return result
+        result["landed"].append((member.id, new_tip))
+        if not moved_right:
+            result["halted"] = (
+                f"after {member.id} the default branch is {new_tip[:8]}, not one commit "
+                f"on {tip[:8]} with the expected tree: stopped landing"
+            )
+            return result
         tip = new_tip
-    return {"landed": landed, "halted": ""}
+    return result
 
 
 # --------------------------------------------------------------------------- the tick
@@ -661,11 +794,14 @@ def _read_state(folder: Path) -> dict:
     return doc if isinstance(doc, dict) else {}
 
 
-def _write_state(folder: Path, state: Mapping) -> None:
+def _update_state(folder: Path, **changes) -> dict:
+    state = _read_state(folder)
+    state.update(changes)
     folder.mkdir(parents=True, exist_ok=True)
     tmp = folder / f"state.json.{os.getpid()}.tmp"
     tmp.write_text(json.dumps(state, indent=1, sort_keys=True), encoding="utf-8")
     os.replace(tmp, folder / "state.json")
+    return state
 
 
 def _append_run(folder: Path, row: Mapping) -> None:
@@ -744,17 +880,67 @@ def _tell_session(
 
 
 def _reply(forge, change: Queued, text: str, *, tell, repo: str) -> dict:
-    forge.comment(change.number, f"**{SENDER}**: {text}")
-    told = tell(
+    out = {"id": change.id, "text": text}
+    try:
+        forge.comment(change.number, f"**{SENDER}**: {text}")
+    except LanderError as exc:
+        out["comment_error"] = str(exc)
+    out["told"] = tell(
         change.handoff, f"{repo}{change.id} {text}", repo=repo, branch=change.branch
     )
-    return {"id": change.id, "text": text, "told": told}
+    return out
 
 
-def send_back(forge, change: Queued, why: str, *, label: str, tell, repo: str) -> dict:
+def send_back(forge, change: Queued, why: str, *, tell, repo: str) -> dict:
     """Take ``change`` out of the queue, and say why on the PR and to its session."""
-    forge.remove_label(change.number, label)
+    try:
+        forge.remove_label(change.number, LABEL)
+    except LanderError as exc:
+        return {"id": change.id, "text": why, "error": str(exc)}
     return _reply(forge, change, f"**Sent back**, because {why}", tell=tell, repo=repo)
+
+
+def _cleanup(
+    forge,
+    change: Queued,
+    text: str,
+    *,
+    default: str,
+    tell,
+    repo: str,
+    close: bool = False,
+) -> dict:
+    """After a landing: children retargeted, label off, closed (a rider), branch
+    deleted, reply sent. Each step on its own: one failure does not lose the reply."""
+    errors = []
+    steps = [
+        lambda: [forge.retarget(c, default) for c in forge.children(change.branch)],
+        lambda: forge.remove_label(change.number, LABEL),
+    ]
+    if close:
+        steps.append(lambda: forge.close(change.number))
+    if change.branch and change.branch != default and change.branch not in KEEP_BRANCHES:
+        steps.append(lambda: forge.delete_branch(change.branch))
+    for step in steps:
+        try:
+            step()
+        except LanderError as exc:
+            errors.append(str(exc))
+    out = _reply(forge, change, text, tell=tell, repo=repo)
+    if errors:
+        out["cleanup_errors"] = errors
+    return out
+
+
+def _check_settings(repo: str, settings: LanderSettings) -> str:
+    """What is wrong with ``settings``, or ``''``: checked before anything is paid for."""
+    if not settings.checkout or not settings.validate:
+        return f'[lander."{repo}"] needs a checkout and a validate command'
+    if settings.landing not in LANDINGS:
+        return f'[lander."{repo}"] landing must be one of {LANDINGS}'
+    if settings.batch < 1 or settings.max_evaluations < 1:
+        return f'[lander."{repo}"] batch and max_evaluations must be at least 1'
+    return ""
 
 
 def tick(
@@ -775,56 +961,41 @@ def tick(
 ) -> dict:
     """One pass of the lander over ``repo``: collect, validate one batch, land, reply.
 
+    Returns what it did, JSON-able: ``state`` (``off``, ``busy``, ``waiting``, ``idle``,
+    ``base-red``, ``landed``, ``halted``, ``error``, ``dry-run``), and the ids landed,
+    sent back and held. It also writes the queue status and, for a batch, one line of
+    ``runs.jsonl``. It never raises: a failure is ``error`` with a ``note``, and the next
+    tick starts again from the forge's state.
+
     ``dry_run`` validates the batch and says what would land and what would be sent
     back, writing nothing to the forge, telling no session and leaving the queue status
     alone; it also runs on a repository that is not enrolled, over the PRs in ``only``
     (labelled or not), which is how a repository is measured before it is enrolled. Its
     ``runs.jsonl`` line is marked ``dry_run``.
-
-    Returns what it did, JSON-able: ``state`` (``off``, ``busy``, ``waiting``,
-    ``idle``, ``base-red``, ``landed``, ``halted``, ``error``), and the ids landed,
-    sent back and held. It also writes the queue status and, for a batch, one line of
-    ``runs.jsonl``. Raises nothing a forge or git hiccup causes: that is ``error``,
-    and the next tick tries again from the forge's state.
     """
-    from crowsnest.config import lander_settings
     from crowsnest.queues import write_status
 
     started = time.monotonic()
-    now = now or _now()
-    settings = settings or lander_settings(repo)
-    forge = forge or GhForge(repo)
-    if dry_run:
-        forge = DryForge(forge, only=only)
-        tell = lambda *a, **kw: "dry run: not told"
-    tell = tell or _tell_session
+    clock = (lambda: now) if now is not None else _now
+    now = clock()
     folder = _state_dir(repo, state_dir)
-    status: dict = {
-        "kind": "lander",
-        "repo": repo,
-        "running": True,
-        "interval_s": int(settings.interval_minutes * 60),
-    }
     result: dict = {"repo": repo, "landed": [], "sent_back": [], "held": []}
+    status: dict = {"kind": "lander", "repo": repo}
 
-    def finish(state: str, waiting_on: str = "", **extra) -> dict:
-        result.update(state=state, **extra)
-        if waiting_on:
-            result["waiting_on"] = waiting_on
-        state_doc = _read_state(folder)
+    def publish(state: str, waiting_on: str = "", *, interval_s: int = 0) -> None:
+        if dry_run:
+            return
         today = now.date().isoformat()
-        landed_today = state_doc.get("landed_today", {})
-        if result["landed"]:
-            landed_today = {today: landed_today.get(today, 0) + len(result["landed"])}
-            state_doc["landed_today"] = landed_today
-            _write_state(folder, state_doc)
+        landed_today = _read_state(folder).get("landed_today", {}).get(today, 0)
+        minutes = settings.interval_minutes if settings else 15.0
         status.update(
             state=state,
             waiting_on=waiting_on,
             running=state != "off",
+            interval_s=interval_s or int(minutes * 60),
             counts={
                 "ready": result.get("ready", 0),
-                "landed_today": landed_today.get(today, 0),
+                "landed_today": landed_today,
                 "held": len(result["held"]),
             },
             held=[{"id": h["id"], "why": h["why"]} for h in result["held"]],
@@ -832,27 +1003,52 @@ def tick(
             note=result.get("note", ""),
         )
         try:
-            if not dry_run:
-                write_status(queue_name(repo), status, queues_dir=queues_dir, now=now)
+            write_status(queue_name(repo), status, queues_dir=queues_dir, now=clock())
         except OSError as exc:
             result["status_error"] = str(exc)
+
+    def finish(state: str, waiting_on: str = "", **extra) -> dict:
+        result.update(state=state, **extra)
+        if waiting_on:
+            result["waiting_on"] = waiting_on
+        if result["landed"] and not dry_run:
+            today = now.date().isoformat()
+            counts = _read_state(folder).get("landed_today", {})
+            _update_state(
+                folder, landed_today={today: counts.get(today, 0) + len(result["landed"])}
+            )
+        publish(state, waiting_on)
         if dry_run:
             result["dry_run"] = True
-            result["writes_skipped"] = len(forge.writes)
         result["seconds"] = round(time.monotonic() - started, 1)
         return result
 
     try:
+        if settings is None:
+            from crowsnest.config import lander_settings
+
+            settings = lander_settings(repo)
+        problem = _check_settings(repo, settings)
+    except (KeyError, ValueError) as exc:
+        problem = str(exc.args[0] if exc.args else exc)
+    if problem:
+        return finish("error", note=problem)
+
+    forge = forge or GhForge(repo)
+    if dry_run:
+        forge = DryForge(forge, only=only)
+        tell = lambda *a, **kw: "dry run: not told"
+    tell = tell or _tell_session
+
+    try:
         if not dry_run and not enrolled(repo, forge=forge):
             return finish("off")
-    except LanderError as exc:
-        return finish("error", note=str(exc))
-
-    with _one_at_a_time(folder) as mine:
-        if not mine:
-            result.update(state="busy", note="another tick of this lander is running")
-            return result
-        try:
+        with _one_at_a_time(folder) as mine:
+            if not mine:
+                result.update(state="busy", note="another tick of this lander is running")
+                return result
+            if not dry_run:
+                forge.set_variable(HEARTBEAT_VARIABLE, _iso(now))
             return _tick_locked(
                 repo,
                 settings=settings,
@@ -866,20 +1062,91 @@ def tick(
                 folder=folder,
                 result=result,
                 finish=finish,
+                publish=publish,
                 dry_run=dry_run,
             )
-        except Exception as exc:  # noqa: BLE001 -- a timer must survive one bad tick; the status says why
-            return finish("error", note=f"{type(exc).__name__}: {exc}")
+    except Exception as exc:  # noqa: BLE001 -- a timer must survive one bad tick; the status says why
+        return finish("error", note=f"{type(exc).__name__}: {exc}")
 
 
 def _age_minutes(at: str, now: datetime) -> float:
-    try:
-        moment = datetime.fromisoformat(at)
-    except (TypeError, ValueError):
-        return float("inf")
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=timezone.utc)
-    return (now - moment).total_seconds() / 60
+    moment = _parse(at)
+    return float("inf") if moment is None else (now - moment).total_seconds() / 60
+
+
+def _gated_is_trusted(
+    state: Mapping, tree: str, settings: LanderSettings, now: datetime
+) -> bool:
+    """Whether the base ``tree`` was gated by the last batch, by the same validator,
+    recently enough to skip checking it again."""
+    gated = state.get("gated") or {}
+    at = _parse(gated.get("at"))
+    return (
+        gated.get("tree") == tree
+        and gated.get("validator") == settings.validate
+        and at is not None
+        and now - at < timedelta(hours=BASE_TRUST_HOURS)
+    )
+
+
+def _ancestors(
+    tip_id: str, members: Sequence[Queued], by_id: Mapping[str, Queued]
+) -> list[str]:
+    """The ids of the members ``tip_id`` is stacked on, nearest first."""
+    by_branch = {m.branch: m for m in members}
+    found: list[str] = []
+    change = by_id[tip_id]
+    while change.base in by_branch and by_branch[change.base].id not in found:
+        change = by_branch[change.base]
+        found.append(change.id)
+    return found
+
+
+def _collect(repo, forge, *, default, tell, depends, result) -> list[Queued]:
+    """The queue, read: drafts, forks and unmeetable ``Depends-On`` sent back, waiting
+    ones held, the rest returned ready (each with its hand-off marker)."""
+    queued = [Queued(pr) for pr in forge.queued(LABEL)]
+    ready: list[Queued] = []
+    for change in queued:
+        change.handoff = parse_handoff(forge.comments(change.number))
+        why = ""
+        if change.pr.get("isDraft"):
+            why = "it is a draft: mark it ready and hand it off again."
+        elif change.pr.get("isCrossRepository"):
+            why = "it comes from a fork, which the lander does not land."
+        else:
+            report = (depends or _default_depends)(
+                repo, change.number, change.pr.get("body") or ""
+            )
+            if not report.ready:
+                blocked = [f"{d.ref}: {d.reason}" for d in report.blocked]
+                if report.errors or blocked:
+                    why = (
+                        "its Depends-On lines cannot be met: "
+                        + "; ".join([*report.errors, *blocked])
+                        + "."
+                    )
+                else:
+                    waits = "; ".join(f"{d.ref}: {d.reason}" for d in report.waiting)
+                    result["held"].append({"id": change.id, "why": f"waits for {waits}"})
+                    continue
+        if why:
+            result["sent_back"].append(
+                send_back(forge, change, why, tell=tell, repo=repo)
+            )
+            continue
+        ready.append(change)
+    branches = {q.branch for q in queued}
+    for change in ready:
+        if change.base != default and change.base not in branches:
+            why = (
+                f"it is based on `{change.base}`, which is neither `{default}` nor a "
+                "queued change: retarget it and hand it off again."
+            )
+            result["sent_back"].append(
+                send_back(forge, change, why, tell=tell, repo=repo)
+            )
+    return [c for c in ready if c.base == default or c.base in branches]
 
 
 def _tick_locked(
@@ -896,124 +1163,47 @@ def _tick_locked(
     folder,
     result,
     finish,
+    publish,
     dry_run=False,
 ):
-    label = settings.label
     checkout = os.path.expanduser(settings.checkout)
-    if not checkout or not settings.validate:
-        return finish(
-            "error", note=f'[lander."{repo}"] needs a checkout and a validate command'
-        )
-
-    queued = [Queued(pr) for pr in forge.queued(label)]
     default = forge.default_branch()
-    ready: list[Queued] = []
-    for change in queued:
-        change.handoff = parse_handoff(forge.comments(change.number))
-        if change.pr.get("isDraft"):
-            result["sent_back"].append(
-                send_back(
-                    forge,
-                    change,
-                    "it is a draft: mark it ready and hand it off again.",
-                    label=label,
-                    tell=tell,
-                    repo=repo,
-                )
-            )
-            continue
-        if change.pr.get("isCrossRepository"):
-            result["sent_back"].append(
-                send_back(
-                    forge,
-                    change,
-                    "it comes from a fork, which the lander does not land.",
-                    label=label,
-                    tell=tell,
-                    repo=repo,
-                )
-            )
-            continue
-        report = (depends or _default_depends)(
-            repo, change.number, change.pr.get("body") or ""
-        )
-        if not report.ready:
-            blocked = [f"{d.ref}: {d.reason}" for d in report.blocked]
-            if report.errors or blocked:
-                why = "; ".join([*report.errors, *blocked])
-                result["sent_back"].append(
-                    send_back(
-                        forge,
-                        change,
-                        f"its Depends-On lines cannot be met: {why}.",
-                        label=label,
-                        tell=tell,
-                        repo=repo,
-                    )
-                )
-                continue
-            waits = "; ".join(f"{d.ref}: {d.reason}" for d in report.waiting)
-            result["held"].append({"id": change.id, "why": f"waits for {waits}"})
-            continue
-        ready.append(change)
+    ready = _collect(
+        repo, forge, default=default, tell=tell, depends=depends, result=result
+    )
     result["ready"] = len(ready)
-    if not ready:
-        return finish("idle")
-
     batch = pick_batch(ready, settings.batch, default=default)
-    unseated = [
-        c
-        for c in ready
-        if c not in batch
-        and c.base != default
-        and c.base not in {q.branch for q in queued}
-    ]
-    for change in unseated:
-        result["sent_back"].append(
-            send_back(
-                forge,
-                change,
-                f"it is based on `{change.base}`, which is neither `{default}` nor "
-                "a queued change: retarget it and hand it off again.",
-                label=label,
-                tell=tell,
-                repo=repo,
-            )
-        )
     if not batch:
         return finish("idle")
+    result["batch"] = [{"id": c.id, "title": c.title} for c in batch]
     oldest = max(_age_minutes(c.handed_at, now) for c in batch)
     if len(batch) < settings.min_batch and oldest < settings.wait_minutes:
-        result["batch"] = [{"id": c.id, "title": c.title} for c in batch]
         return finish(
             "waiting",
-            f"more ready changes (oldest waited {oldest:.0f} of {settings.wait_minutes:.0f} min)",
+            f"more ready changes (oldest waited {oldest:.0f} of "
+            f"{settings.wait_minutes:.0f} min)",
         )
     if settings.max_load and load() > settings.max_load:
         return finish(
-            "waiting",
-            f"the machine's load ({load():.0f}) to fall under {settings.max_load:.0f}",
+            "waiting", f"the machine's load to fall under {settings.max_load:.0f}"
         )
 
     git(checkout, "fetch", "--quiet", "origin")
     base_sha = git(checkout, "rev-parse", f"origin/{default}")
-    result["batch"] = [{"id": c.id, "title": c.title} for c in batch]
-    state = _read_state(folder)
     base_tree = tree_of(checkout, base_sha)
-    check_base = state.get("last_gated_tree") != base_tree
+    check_base = not _gated_is_trusted(_read_state(folder), base_tree, settings, now)
 
-    from mergeset import Change, persistent_worktree
+    from mergeset import Change, EvaluationLog, MemoryLines, persistent_worktree
 
-    changes = [
-        Change(
-            id=c.id,
-            head=c.head,
-            base=f"origin/{c.base}",
-            source="pr",
-            meta={"number": c.number, "title": c.title, "head_ref": c.branch},
+    def change_of(c: Queued):
+        meta = {"number": c.number, "title": c.title, "head_ref": c.branch}
+        meta["base_ref"] = c.base  # what makes mergeset see a stack (detect_stacks)
+        if c.base != default:
+            meta["stacked_on"] = c.base  # parents first in mergeset's merge order
+        return Change(
+            id=c.id, head=c.head, base=f"origin/{c.base}", source="pr", meta=meta
         )
-        for c in batch
-    ]
+
     worktree = os.path.expanduser(settings.worktree) or str(folder / "worktree")
     if not os.path.exists(worktree):
         persistent_worktree(checkout, base_sha, worktree)
@@ -1027,9 +1217,15 @@ def _tick_locked(
         "use_ci_status": False,
         "reuse_worktree": worktree,
     }
+    longest = settings.timeout_minutes * (settings.max_evaluations + 1)
+    publish(
+        "validating",
+        f"the gate on {len(batch)} changes",
+        interval_s=int((longest + settings.interval_minutes) * 60),
+    )
     analysis = analyze(
         checkout,
-        changes,
+        [change_of(c) for c in batch],
         check_base=check_base,
         max_evaluations=settings.max_evaluations,
         **common,
@@ -1042,55 +1238,71 @@ def _tick_locked(
         "checked_base": check_base,
         "evaluations": analysis.evaluations_this_run,
         "narrowed": getattr(analysis, "narrowed_evaluations", 0),
+        "dry_run": dry_run,
     }
+    by_id = {c.id: c for c in ready}
+
     if analysis.pre_existing:
         # A red default branch blames no change, but it must not hold back the change
-        # that fixes it: one run of the whole batch, and if that passes, it lands. Its own
-        # log: in the shared one the failed base marks every set bad unseen.
-        from mergeset import EvaluationLog, MemoryLines
-
-        fixed = analyze(
-            checkout,
-            changes,
-            check_base=False,
-            max_evaluations=1,
-            log=EvaluationLog(MemoryLines()),
-            **common,
-        )
-        run["evaluations"] += fixed.evaluations_this_run
-        whole = {c.id for c in batch}
-        mends = [
-            p
-            for p in fixed.merge_plan()
-            if p.get("verified") and set(p["changes"]) == whole
+        # that fixes it. Try the batch whole, then each ready change alone (newest
+        # first, at most `batch` of them); each run has its own log, since in the shared
+        # one the failed base marks every set bad unseen.
+        alone = [
+            [c] for c in sorted(ready, key=_sort_key, reverse=True) if c.base == default
         ]
-        if not mends:
-            state["base_red_for"] = base_sha
-            _write_state(folder, state)
+        mend = None
+        for group in [batch] + [g for g in alone if g != batch][: settings.batch]:
+            fixed = analyze(
+                checkout,
+                [change_of(c) for c in group],
+                check_base=False,
+                max_evaluations=1,
+                log=EvaluationLog(MemoryLines()),
+                **common,
+            )
+            run["evaluations"] += fixed.evaluations_this_run
+            whole = {c.id for c in group}
+            verified = [
+                p
+                for p in fixed.merge_plan()
+                if p.get("verified") and set(p["changes"]) == whole
+            ]
+            if verified:
+                mend = (fixed, verified[0], group)
+                break
+        if mend is None:
+            _update_state(folder, base_red_for=base_sha, gated={})
             run.update(outcome="base-red")
             _append_run(folder, run)
-            note = (
-                f"the default branch {base_sha[:8]} fails its own check, and this batch "
-                f"does not fix it: {analysis.pre_existing}"
+            return finish(
+                "base-red",
+                "a fix on the default branch",
+                note=f"the default branch {base_sha[:8]} fails its own check, and no "
+                f"ready change fixes it: {analysis.pre_existing}",
             )
-            return finish("base-red", "a fix on the default branch", note=note)
-        run["fixed_base"] = True
-        analysis = fixed
+        analysis, plan, batch = mend
+        run.update(fixed_base=True, members=[c.id for c in batch])
+        check_base = True  # the base was checked: it is red
+    else:
+        plans = [p for p in analysis.merge_plan() if p.get("verified")]
+        if not plans:
+            if not check_base:
+                _update_state(folder, gated={})  # the next tick checks the base first
+            result["held"] += [
+                {"id": c.id, "why": "undecided this tick; stays queued"} for c in batch
+            ]
+            run.update(outcome="undecided", aborted=analysis.aborted or "")
+            _append_run(folder, run)
+            return finish(
+                "waiting",
+                "a decision mergeset could not reach within its budget",
+                note=analysis.aborted or "no verified set",
+            )
+        plan = plans[0]
 
-    plans = [p for p in analysis.merge_plan() if p.get("verified")]
-    if not plans:
-        run.update(outcome="undecided", aborted=analysis.aborted or "")
-        _append_run(folder, run)
-        return finish(
-            "waiting",
-            "a decision mergeset could not reach within its budget",
-            note=analysis.aborted or "no verified set",
-        )
-    plan = plans[0]
     if dry_run:
         run.update(
             outcome="dry-run",
-            dry_run=True,
             would_land=list(plan["changes"]),
             would_drop=list(plan["dropped"]),
             exhausted=analysis.exhausted,
@@ -1098,119 +1310,199 @@ def _tick_locked(
         _append_run(folder, run)
         result["would_land"] = list(plan["changes"])
         result["would_send_back"] = [
-            {"id": i, "why": why_dropped(i, analysis, landed=plan["changes"])}
+            {
+                "id": i,
+                "why": why_dropped(
+                    i, analysis, landed=plan["changes"], base_checked=check_base
+                ),
+            }
             for i in plan["dropped"]
         ]
         return finish("dry-run")
-    by_id = {c.id: c for c in batch}
-    members = [by_id[i] for i in plan["changes"]]
 
-    from mergeset.gitops import merge_sequence
-
-    if members:
-        merged = merge_sequence(
-            checkout, base_sha, [(i, by_id[i].head) for i in plan["merge"]]
-        )
-        gated_tree = tree_of(checkout, merged.commit)
-        if git(checkout, "rev-parse", f"origin/{default}") != base_sha:
-            run.update(outcome="base-moved")
-            _append_run(folder, run)
-            return finish(
-                "waiting", "the next tick: the default branch moved during validation"
-            )
-        git(checkout, "fetch", "--quiet", "origin")
-        if git(checkout, "rev-parse", f"origin/{default}") != base_sha:
-            run.update(outcome="base-moved")
-            _append_run(folder, run)
-            return finish(
-                "waiting", "the next tick: the default branch moved during validation"
-            )
-        for m in members:
-            current = forge.pr(m.number)
-            if current.get("headRefOid") != m.head or current.get("state") != "OPEN":
-                run.update(outcome="head-moved", moved=m.id)
-                _append_run(folder, run)
-                return finish(
-                    "waiting", f"the next tick: {m.id} changed during validation"
-                )
-        outcome = land_in_order(
-            checkout,
-            forge,
+    landed_ids: list[str] = []
+    halted = ""
+    if plan["changes"]:
+        landed_ids, halted = _land(
+            repo,
+            plan,
+            checkout=checkout,
+            forge=forge,
             default=default,
             base_sha=base_sha,
-            members=members,
-            gated_tree=gated_tree,
-            landing=settings.landing,
+            by_id=by_id,
+            settings=settings,
+            tell=tell,
+            run=run,
+            result=result,
+            folder=folder,
+            now=now,
         )
-        landed_ids = [i for i, _ in outcome["landed"]]
-        for change_id, sha in outcome["landed"]:
-            change = by_id[change_id]
-            for child in forge.children(change.branch):
-                forge.retarget(child, default)
-            forge.remove_label(change.number, label)
-            forge.delete_branch(change.branch)
-            others = [i for i in landed_ids if i != change_id]
-            text = f"**Landed** as {sha[:8]} on `{default}`"
-            if others:
-                text += f", validated once together with {', '.join(others)}"
-            text += f" (base {base_sha[:8]}, {analysis.evaluations_this_run} validation runs)."
-            result["landed"].append(_reply(forge, change, text, tell=tell, repo=repo))
-        if outcome["landed"] and not outcome["halted"]:
-            state = _read_state(folder)
-            state["last_gated_tree"] = gated_tree
-            _write_state(folder, state)
-        if outcome["halted"]:
-            run.update(outcome="halted", landed=landed_ids, halted=outcome["halted"])
-            _append_run(folder, run)
-            return finish(
-                "halted", "a person: " + outcome["halted"], note=outcome["halted"]
-            )
-    else:
-        landed_ids = []
-
+    unproven_alone = False
     for change_id in plan["dropped"]:
-        change = by_id[change_id]
-        why = why_dropped(change_id, analysis, landed=landed_ids)
-        if why:
+        why = why_dropped(change_id, analysis, landed=landed_ids, base_checked=check_base)
+        if why and not halted:
             result["sent_back"].append(
-                send_back(forge, change, why, label=label, tell=tell, repo=repo)
+                send_back(forge, by_id[change_id], why, tell=tell, repo=repo)
             )
-        else:
-            result["held"].append(
-                {"id": change_id, "why": "undecided this tick; stays queued"}
-            )
+            continue
+        if not check_base and frozenset({change_id}) in set(analysis.conflicts):
+            unproven_alone = True
+        result["held"].append(
+            {"id": change_id, "why": "undecided this tick; stays queued"}
+        )
+    if unproven_alone:
+        _update_state(folder, gated={})  # check the base before blaming anything alone
     run.update(
-        outcome="landed" if landed_ids else "none-landed",
+        outcome="halted" if halted else "landed" if landed_ids else "none-landed",
         landed=landed_ids,
         sent_back=[s["id"] for s in result["sent_back"]],
         exhausted=analysis.exhausted,
+        halted=halted,
     )
     _append_run(folder, run)
+    if halted:
+        return finish("halted", "the next tick: " + halted, note=halted)
     return finish("landed" if landed_ids else "idle")
+
+
+def _land(
+    repo,
+    plan,
+    *,
+    checkout,
+    forge,
+    default,
+    base_sha,
+    by_id,
+    settings,
+    tell,
+    run,
+    result,
+    folder,
+    now,
+):
+    """Land ``plan``'s tips, reply for every change that landed (a stack's lower
+    changes inside their tip's commit), send back what the forge refused.
+    ``(landed ids, halted)``."""
+    from mergeset.gitops import merge_sequence
+
+    members = [by_id[i] for i in plan["changes"]]
+    tips = [by_id[i] for i in plan["merge"]]
+    merged = merge_sequence(checkout, base_sha, [(t.id, t.head) for t in tips])
+    gated_tree = tree_of(checkout, merged.commit)
+
+    def still_ok(member: Queued) -> str:
+        """What this squash would land is still what was validated, and still queued."""
+        if not enrolled(repo, forge=forge):
+            return "the lander was switched off"
+        carried = [member.id, *_ancestors(member.id, members, by_id)]
+        for m in (by_id[i] for i in carried):
+            pr = forge.pr(m.number)
+            if pr.get("state") != "OPEN" or pr.get("isDraft"):
+                return f"{m.id} is no longer open and ready"
+            if pr.get("headRefOid") != m.head:
+                return f"{m.id} changed after validation"
+            if pr.get("baseRefName") != m.base:
+                return f"{m.id} was retargeted after validation"
+            if LABEL not in {lb.get("name") for lb in pr.get("labels") or []}:
+                return f"{m.id} was taken out of the queue"
+        return ""
+
+    outcome = land_in_order(
+        checkout,
+        forge,
+        default=default,
+        base_sha=base_sha,
+        tips=tips,
+        gated_tree=gated_tree,
+        landing=settings.landing,
+        still_ok=still_ok,
+    )
+    tip_ids = [i for i, _ in outcome["landed"]]
+    # A stack's lower changes ride in the first landed tip above them (a parent that
+    # is itself a tip, because its child lags it, lands on its own).
+    planned_tips = {t.id for t in tips}
+    riders: dict[str, list[str]] = {}
+    seen: set[str] = set(tip_ids)
+    for t in tip_ids:
+        riders[t] = [
+            a
+            for a in _ancestors(t, members, by_id)
+            if a not in planned_tips and a not in seen
+        ]
+        seen.update(riders[t])
+    landed_ids = tip_ids + [r for t in tip_ids for r in riders[t]]
+    for tip_id, sha in outcome["landed"]:
+        others = [i for i in landed_ids if i != tip_id and i not in riders[tip_id]]
+        text = f"**Landed** as {sha[:8] or 'a squash commit'} on `{default}`"
+        if riders[tip_id]:
+            text += f" with the changes it is stacked on ({', '.join(riders[tip_id])})"
+        if others:
+            text += f", validated once together with {', '.join(others)}"
+        text += f" (base {base_sha[:8]}, {run['evaluations']} validation runs)."
+        result["landed"].append(
+            _cleanup(forge, by_id[tip_id], text, default=default, tell=tell, repo=repo)
+        )
+        for rider in riders[tip_id]:
+            text = (
+                f"**Landed** inside {tip_id}'s squash commit {sha[:8]} on `{default}`, "
+                "which is stacked on it; closed."
+            )
+            result["landed"].append(
+                _cleanup(
+                    forge,
+                    by_id[rider],
+                    text,
+                    default=default,
+                    tell=tell,
+                    repo=repo,
+                    close=True,
+                )
+            )
+    odd = outcome.get("unreproducible")
+    if odd:
+        # Squash landing differs from the merges mergeset validated (a stack whose
+        # parent moved on, typically). Without sending it back, every tick would pick
+        # the same batch and stop at the same place.
+        why = (
+            "landed as one squash commit after the changes before it, it does not give "
+            "the tree that was validated (with a stack: rebase it onto its parent's "
+            "current head). Bring it up to date and hand it off again."
+        )
+        result["sent_back"].append(
+            send_back(forge, by_id[odd], why, tell=tell, repo=repo)
+        )
+    for change_id, message in outcome["refused"].items():
+        result["sent_back"].append(
+            send_back(
+                forge,
+                by_id[change_id],
+                f"the forge refused to merge it: {message}",
+                tell=tell,
+                repo=repo,
+            )
+        )
+    if tip_ids and not outcome["halted"]:
+        gated = {"tree": gated_tree, "validator": settings.validate, "at": _iso(now)}
+        _update_state(folder, gated=gated)
+    return landed_ids, outcome["halted"]
 
 
 # --------------------------------------------------------------------------- the switch
 
 
-def switch(
-    repo: str,
-    on: bool,
-    *,
-    settings: LanderSettings | None = None,
-    forge=None,
-    tell: Callable | None = None,
-) -> dict:
+def switch(repo: str, on: bool, *, forge=None, tell: Callable | None = None) -> dict:
     """Turn ``repo``'s lander on or off: one variable on the repository.
 
     Turning it off sends every queued change back ("land it yourself"), so nothing
     waits for a lander that will not come.
     """
     forge = forge or GhForge(repo)
-    label = (settings or LanderSettings()).label
     forge.set_variable(SWITCH_VARIABLE, ON if on else OFF)
     out = {"repo": repo, "on": on, "sent_back": []}
     if not on:
-        for pr in forge.queued(label):
+        for pr in forge.queued(LABEL):
             change = Queued(pr, parse_handoff(forge.comments(int(pr["number"]))))
             out["sent_back"].append(
                 send_back(
@@ -1218,7 +1510,6 @@ def switch(
                     change,
                     "the lander was turned off for this repository: land it yourself "
                     "(the landing-a-branch skill).",
-                    label=label,
                     tell=tell or _tell_session,
                     repo=repo,
                 )

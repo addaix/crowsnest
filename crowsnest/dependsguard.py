@@ -259,11 +259,13 @@ def _checked(prs, checker: Checker, deadline: float) -> tuple[list, list]:
 
 
 def _lander_on(repo_spec: str) -> bool:
-    """Whether ``repo_spec`` lands through its standing lander; ``False`` when unreadable."""
+    """Whether ``repo_spec`` lands through a standing lander that is ticking; ``False``
+    when unreadable, and when the lander has stopped ticking (then sessions land
+    themselves rather than wait for nothing)."""
     try:
-        from crowsnest.lander import enrolled
+        from crowsnest.lander import accepting
 
-        return enrolled(repo_spec)
+        return accepting(repo_spec)[0]
     except Exception as exc:  # noqa: BLE001 -- unreadable: the merge is not held up for it
         _log(f"depends guard: lander switch of {repo_spec} unread ({exc!r}); let it go")
         return False

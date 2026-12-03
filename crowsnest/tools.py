@@ -3193,7 +3193,6 @@ def land(number: int | None = None, *, repo: str = "", cwd: str = "") -> dict:
     """
     from crowsnest import conflictwarn as _cw
     from crowsnest import lander as _lander
-    from crowsnest.config import lander_settings
 
     where = cwd or os.getcwd()
     repo = repo or _cw._repo_spec_at(where)
@@ -3206,13 +3205,7 @@ def land(number: int | None = None, *, repo: str = "", cwd: str = "") -> dict:
             raise ValueError(
                 f"no open PR for the branch checked out in {where}: pass its number"
             )
-    try:
-        settings = lander_settings(repo)
-    except KeyError:
-        settings = (
-            None  # the label is the default one; the lander's machine knows the rest
-        )
-    return _lander.hand_off(int(number), repo, settings=settings)
+    return _lander.hand_off(int(number), repo)
 
 
 def lander_tick(
@@ -3235,13 +3228,8 @@ def lander_tick(
 def lander_switch(repo: str, on: bool) -> dict:
     """Turn ``repo``'s lander on or off (off sends every queued change back)."""
     from crowsnest import lander as _lander
-    from crowsnest.config import lander_settings
 
-    try:
-        settings = lander_settings(repo)
-    except KeyError:
-        settings = None
-    return _lander.switch(repo, on, settings=settings)
+    return _lander.switch(repo, on)
 
 
 def queue(name: str = "") -> list[dict]:

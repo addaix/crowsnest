@@ -85,17 +85,73 @@ def test_requests_in_one_window_run_one_command_for_all_of_them(tmp_path):
     assert doc["counts"] == {"pending": 0, "runs_today": 2}
 
 
-def test_a_failed_run_is_not_repeated_until_a_new_request_or_now(tmp_path):
+def test_a_failed_run_is_retried_a_few_windows_then_held_with_one_notice(tmp_path):
     cadence.switch("deploy", True, state_dir=tmp_path / "c")
     req(tmp_path, ["a"], T0)
-    run = Runner(codes=[1])
-    assert tick(tmp_path, run, T0)["state"] == "failed"
-    assert tick(tmp_path, run, T0 + timedelta(hours=2))["state"] == "failed"
-    assert len(run.ran) == 1
-    req(tmp_path, ["a"], T0 + timedelta(hours=3))
-    out = tick(tmp_path, run, T0 + timedelta(hours=3))
-    assert out["state"] == "ran" and len(run.ran) == 2
+    run = Runner(codes=[1] * (cadence.RETRIES + 1))
+    notices = []
+
+    def notify(title, body):
+        notices.append(title)
+        return True
+
+    for k in range(cadence.RETRIES + 1):
+        out = tick(tmp_path, run, T0 + timedelta(minutes=31 * k), notify=notify)
+        assert out["state"] == "failed"
+    assert len(run.ran) == cadence.RETRIES + 1 and len(notices) == 1
+    held = tick(tmp_path, run, T0 + timedelta(hours=5), notify=notify)
+    assert held["state"] == "failed" and len(run.ran) == cadence.RETRIES + 1
+    req(tmp_path, ["a"], T0 + timedelta(hours=6))
+    out = tick(tmp_path, run, T0 + timedelta(hours=6), notify=notify)
+    assert out["state"] == "ran" and len(notices) == 1
     assert cadence.pending("deploy", state_dir=tmp_path / "c") == []
+
+
+def test_everything_is_refused_without_a_command_all_and_never_blocks_the_rest(tmp_path):
+    only = CadenceSettings(command="deploy --app {item}")
+    cadence.switch("deploy", True, state_dir=tmp_path / "c")
+    out = cadence.request(
+        "deploy", ["*"], by="x", settings=only, now=T0, state_dir=tmp_path / "c"
+    )
+    assert not out["accepted"] and "command_all" in out["why"]
+    # one accepted before the table lost its command_all
+    req(tmp_path, ["*"], T0)
+    req(tmp_path, ["b"], T0)
+    run = Runner()
+    out = cadence.tick(
+        "deploy",
+        settings=only,
+        runner=run,
+        now=T0,
+        state_dir=tmp_path / "c",
+        queues_dir=tmp_path / "q",
+    )
+    assert out["state"] == "ran" and run.ran == ["deploy --app b"] and out["dropped"]
+    assert cadence.pending("deploy", state_dir=tmp_path / "c") == []
+
+
+def test_a_timed_out_run_ends_its_whole_process_group(tmp_path):
+    import os
+    import time
+
+    marker = tmp_path / "child.pid"
+    log = tmp_path / "run.log"
+    code = cadence._shell(
+        f"sh -c 'echo $$ > {marker}; sleep 60' & wait",
+        env={},
+        timeout=1,
+        log=log,
+    )
+    assert code == 124
+    pid = int(marker.read_text())
+    for _ in range(50):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.1)
+    else:
+        raise AssertionError("the child outlived its timed-out run")
 
 
 def test_now_runs_whatever_the_window_and_off_reports_what_was_pending(tmp_path):
