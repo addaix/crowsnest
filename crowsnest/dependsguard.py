@@ -258,6 +258,37 @@ def _checked(prs, checker: Checker, deadline: float) -> tuple[list, list]:
         pool.shutdown(wait=False, cancel_futures=True)
 
 
+def _lander_on(repo_spec: str) -> bool:
+    """Whether ``repo_spec`` lands through a standing lander that is ticking; ``False``
+    when unreadable, and when the lander has stopped ticking (then sessions land
+    themselves rather than wait for nothing)."""
+    try:
+        from crowsnest.lander import accepting
+
+        return accepting(repo_spec)[0]
+    except Exception as exc:  # noqa: BLE001 -- unreadable: the merge is not held up for it
+        _log(f"depends guard: lander switch of {repo_spec} unread ({exc!r}); let it go")
+        return False
+
+
+def lander_reason(prs: Iterable[tuple[str, int]]) -> str:
+    """The text a merge refused for the lander shows the session.
+
+    >>> print(lander_reason([('o/app', 12)]))
+    Refused by crowsnest: o/app lands through its standing lander, so sessions do not merge there. Hand it off instead: `crowsnest land 12 --repo o/app`. The lander validates it with the other ready changes and replies on the PR and in this session: Landed, or Sent back with the reason. If the lander itself is stuck, `crowsnest lander off o/app` turns it off for every session.
+    """
+    prs = list(prs)
+    repo = prs[0][0]
+    numbers = " ".join(str(n) for _, n in prs)
+    return (
+        f"Refused by crowsnest: {repo} lands through its standing lander, so sessions do "
+        f"not merge there. Hand it off instead: `crowsnest land {numbers} --repo {repo}`. "
+        "The lander validates it with the other ready changes and replies on the PR and in "
+        "this session: Landed, or Sent back with the reason. If the lander itself is stuck, "
+        f"`crowsnest lander off {repo}` turns it off for every session."
+    )
+
+
 def handle(
     kind: str,
     payload: Mapping,
@@ -266,8 +297,13 @@ def handle(
     checker: Checker = _mergeset_checker,
     find_pr: Callable[[str, str], int | None] = open_pr_of,
     deadline: float = DEADLINE,
+    lander_on: Callable[[str], bool] | None = None,
 ) -> dict:
     """Answer one ``PreToolUse`` hook: ``{"deny": reason}``, ``{"ok": [...]}``, or ``{"skipped": why}``.
+
+    A merge in a repository that lands through its standing lander (#304; ``lander_on``,
+    default the repository's ``CROWSNEST_LANDER`` variable, read once per merge) is
+    refused first, whatever ``[depends_on]`` says: the session hands it off instead.
 
     Never raises: a failure is a line in ``hook.log`` and ``{"skipped": ...}``, and the
     merge goes ahead.
@@ -277,10 +313,6 @@ def handle(
 
         if kind not in KINDS:
             return {"skipped": f"not a kind this answers: {kind!r}"}
-        if not depends_on_settings(path=config).enabled:
-            return {"skipped": "off: [depends_on] enabled is false"}
-        if checker is _mergeset_checker:
-            import mergeset.depends  # noqa: F401 -- too old a mergeset: the mode is silent
         tool, tool_input = str(payload.get("tool_name") or ""), payload.get("tool_input")
         tool_input = tool_input if isinstance(tool_input, Mapping) else {}
         if MCP_MERGE.match(tool):
@@ -306,6 +338,13 @@ def handle(
                     )
             if not prs:
                 return {"skipped": "could not tell which PR is merged"}
+        landed_by_lander = [p for p in prs if (lander_on or _lander_on)(p[0])]
+        if landed_by_lander:
+            return {"deny": lander_reason(landed_by_lander)}
+        if not depends_on_settings(path=config).enabled:
+            return {"skipped": "off: [depends_on] enabled is false"}
+        if checker is _mergeset_checker:
+            import mergeset.depends  # noqa: F401 -- too old a mergeset: the mode is silent
         try:
             reports, unread = _checked(prs, checker, deadline)
         except TimeoutError as exc:

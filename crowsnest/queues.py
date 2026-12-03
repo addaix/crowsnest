@@ -1,0 +1,156 @@
+"""Queue status: one small JSON file per lander, and the reader behind ``crowsnest queue`` (#201).
+
+A lander (a merge train, a deploy cadence) runs as a loop or a timer on one machine.
+Whether it is running, what its current batch waits on, and what it holds is otherwise
+visible only by reading its own logs there. So each lander writes one document per tick
+under the data directory, ``queues/<name>.json``, and anything that can run ``crowsnest``
+(a phone surface, a voice connector, another session) reads them all with
+:func:`read_all`, which marks a queue whose last tick is older than
+:data:`STOPPED_AFTER` intervals as stopped.
+
+The document (every field optional except ``name``)::
+
+    {"name": "lander-o-app", "kind": "lander", "running": true,
+     "last_tick": "2026-12-03T18:00:00+00:00", "interval_s": 900,
+     "state": "validating", "waiting_on": "the gate on 3 changes",
+     "batch": [{"id": "#12", "title": "..."}],
+     "counts": {"ready": 3, "landed_today": 7, "held": 1},
+     "held": [{"id": "#9", "why": "waits for o/lib#4 to be released"}],
+     "note": "..."}
+
+``queues_dir=`` is the seam: a test's ``tmp_path``, or a shared folder later.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Mapping
+from datetime import datetime, timezone
+from pathlib import Path
+
+#: A queue whose last tick is older than this many intervals reads as stopped.
+STOPPED_AFTER = 3
+
+#: Characters a queue name may hold; anything else becomes ``-`` in its file name.
+_SAFE = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-_.")
+
+
+def status_dir(path: str | Path | None = None) -> Path:
+    """Where the status files live: ``path``, else ``<data dir>/queues``."""
+    from crowsnest.paths import data_dir
+
+    return Path(path) if path else data_dir() / "queues"
+
+
+def file_name(name: str) -> str:
+    """The file a queue's status is kept in.
+
+    >>> file_name('lander:Me/App')
+    'lander-me-app.json'
+    """
+    stem = "".join(c if c in _SAFE else "-" for c in name.lower()).strip("-.")
+    if not stem:
+        raise ValueError(f"not a queue name: {name!r}")
+    return f"{stem}.json"
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def write_status(
+    name: str,
+    status: Mapping,
+    *,
+    queues_dir: str | Path | None = None,
+    now: datetime | None = None,
+) -> Path:
+    """Write ``status`` as queue ``name``'s document, atomically; the file written.
+
+    ``last_tick`` defaults to now, and ``name`` is always the one given.
+    """
+    folder = status_dir(queues_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    doc = {"last_tick": (now or _now()).isoformat(timespec="seconds"), **status}
+    doc["name"] = name
+    path = folder / file_name(name)
+    tmp = path.with_suffix(f".json.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(doc, indent=1, sort_keys=True), encoding="utf-8")
+    os.replace(tmp, path)
+    return path
+
+
+def _parse_time(text) -> datetime | None:
+    try:
+        moment = datetime.fromisoformat(str(text))
+    except (TypeError, ValueError):
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def stopped(doc: Mapping, *, now: datetime | None = None) -> bool:
+    """True when the queue says it is not running, or its last tick is too old.
+
+    >>> stopped({'running': True, 'last_tick': '2026-12-03T10:00:00+00:00', 'interval_s': 600},
+    ...         now=datetime(2026, 12, 3, 10, 29, tzinfo=timezone.utc))
+    False
+    >>> stopped({'running': True, 'last_tick': '2026-12-03T10:00:00+00:00', 'interval_s': 600},
+    ...         now=datetime(2026, 12, 3, 10, 31, tzinfo=timezone.utc))
+    True
+    """
+    if not doc.get("running", True):
+        return True
+    last = _parse_time(doc.get("last_tick"))
+    interval = doc.get("interval_s")
+    if last is None or not isinstance(interval, (int, float)) or interval <= 0:
+        return last is None
+    age = ((now or _now()) - last).total_seconds()
+    return age > STOPPED_AFTER * interval
+
+
+def read_all(
+    name: str = "",
+    *,
+    queues_dir: str | Path | None = None,
+    now: datetime | None = None,
+) -> list[dict]:
+    """Every queue's document (or only ``name``'s), each with ``stopped`` set, by name.
+
+    A file that is not a JSON object is skipped: one broken writer must not hide the
+    others.
+    """
+    folder = status_dir(queues_dir)
+    wanted = file_name(name) if name else ""
+    docs = []
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else ():
+        if wanted and path.name != wanted:
+            continue
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(doc, dict):
+            doc["stopped"] = stopped(doc, now=now)
+            docs.append(doc)
+    return docs
+
+
+def line(doc: Mapping) -> str:
+    """One line for a person: name, state, what it waits on, counts.
+
+    >>> line({'name': 'lander-o-app', 'state': 'validating', 'stopped': False,
+    ...       'waiting_on': 'the gate', 'counts': {'ready': 2, 'held': 1},
+    ...       'last_tick': '2026-12-03T10:00:00+00:00'})
+    'lander-o-app: validating (waiting on the gate); ready 2, held 1; last tick 2026-12-03T10:00:00+00:00'
+    """
+    state = "STOPPED" if doc.get("stopped") else str(doc.get("state") or "running")
+    out = f"{doc.get('name')}: {state}"
+    if doc.get("waiting_on") and not doc.get("stopped"):
+        out += f" (waiting on {doc['waiting_on']})"
+    counts = doc.get("counts") or {}
+    if counts:
+        out += "; " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in counts.items())
+    if doc.get("last_tick"):
+        out += f"; last tick {doc['last_tick']}"
+    return out

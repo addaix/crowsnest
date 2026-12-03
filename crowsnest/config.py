@@ -1084,8 +1084,11 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
 def _typed_table(path, key: str, cls):
     """The ``[key]`` table read into ``cls``, every value checked against its default's type
     (a float must also be positive); an unknown key is an error."""
-    file = config_path(path)
-    table = _loaded(path).get(key)
+    return _typed_values(config_path(path), key, _loaded(path).get(key), cls)
+
+
+def _typed_values(file, key: str, table, cls):
+    """``table`` (the ``[key]`` table of ``file``, or ``None``) read into ``cls``."""
     if table is None:
         return cls()
     if not isinstance(table, dict):
@@ -1178,6 +1181,117 @@ def depends_on_settings(*, path: str | Path | None = None) -> DependsOnSettings:
         enabled = false
     """
     return _typed_table(path, DEPENDS_ON_KEY, DependsOnSettings)
+
+
+#: The config file's table for the standing lander (:mod:`crowsnest.lander`, #304).
+LANDER_KEY = "lander"
+
+
+@dataclass(frozen=True)
+class LanderSettings:
+    """One repository's ``[lander."owner/name"]`` table: how this machine's lander lands it.
+
+    The table says *how*; whether the repository lands through the lander at all is
+    the repository's own switch, read from the forge (:func:`crowsnest.lander.enrolled`),
+    so every machine a session runs on sees the same answer.
+
+    ``checkout`` is a local clone (worktrees are made off it, nothing is checked out in
+    it); ``validate`` the command that gates a merged tree, run in a worktree;
+    ``narrow`` a command template rerunning only what failed (``{tests}``, ``{files}``),
+    which lets a failed batch be narrowed to its failing tests (i2mint/mergeset#72).
+    ``batch`` is how many changes one run validates together: about 1/sqrt(p) for a
+    failure rate p, so 4 at p = 6-10%. A batch smaller than ``min_batch`` waits, up to
+    ``wait_minutes`` for its oldest change, for others to join. ``interval_minutes`` is
+    how often the tick is scheduled (the queue status reads as stopped after three);
+    ``max_evaluations`` bounds the validation runs one tick may spend; ``max_load`` (0:
+    off) holds a batch while the machine's one-minute load average is above it, since a
+    gate on a loaded machine fails on timing tests. ``worktree`` is the folder validation
+    reuses (default under the data directory), so dependencies install once. The label
+    that hands a change off is not here: it is the protocol between machines
+    (:data:`crowsnest.lander.LABEL`).
+
+    >>> s = LanderSettings(); s.batch, s.landing
+    (4, 'squash')
+    """
+
+    checkout: str = ""
+    validate: str = ""
+    narrow: str = ""
+    timeout_minutes: float = 120.0
+    batch: int = 4
+    min_batch: int = 2
+    wait_minutes: float = 30.0
+    interval_minutes: float = 15.0
+    max_evaluations: int = 6
+    max_load: float = 0.0
+    worktree: str = ""
+    landing: str = "squash"
+
+
+def lander_repos(*, path: str | Path | None = None) -> list[str]:
+    """The repositories this machine's config says how to land (``[lander."owner/name"]``)."""
+    table = _loaded(path).get(LANDER_KEY) or {}
+    if not isinstance(table, dict):
+        raise ValueError(f"{config_path(path)}: [{LANDER_KEY}] must be a table")  # noqa: TRY004
+    return sorted(k for k, v in table.items() if isinstance(v, dict))
+
+
+def lander_settings(repo: str, *, path: str | Path | None = None) -> LanderSettings:
+    """``[lander."<repo>"]``, read into :class:`LanderSettings`; ``KeyError`` when absent.
+
+    .. code-block:: toml
+
+        [lander."me/busy-app"]
+        checkout = "~/src/busy-app"
+        validate = "npm ci && npm run gate"
+        narrow = "npx vitest run {files}"
+    """
+    table = (_loaded(path).get(LANDER_KEY) or {}).get(repo)
+    if table is None:
+        known = {k.lower(): k for k in lander_repos(path=path)}
+        table = (_loaded(path).get(LANDER_KEY) or {}).get(known.get(repo.lower(), ""))
+    if table is None:
+        raise KeyError(
+            f'{config_path(path)} has no [{LANDER_KEY}."{repo}"] table: '
+            "it says where the checkout is and how to validate"
+        )
+    return _typed_values(
+        config_path(path), f'{LANDER_KEY}."{repo}"', table, LanderSettings
+    )
+
+
+#: The config file's table for coalescing cadences (:mod:`crowsnest.cadence`).
+CADENCE_KEY = "cadence"
+
+
+@dataclass(frozen=True)
+class CadenceSettings:
+    """One ``[cadence.<name>]`` table: requests gathered, then one command for them all.
+
+    ``command`` runs for a single requested item (``{item}`` is replaced, shell-quoted);
+    ``command_all`` runs when several items are due at once, and covers them all (a full
+    deploy). ``window_minutes`` is the least time between two runs: a request made
+    sooner waits for the next tick after it. ``env`` is extra environment, ``NAME=value``
+    strings (a deploy lock wait, say). The table says *how*; whether the cadence is on is
+    its switch (:func:`crowsnest.cadence.switch`), one command each way.
+
+    >>> CadenceSettings().window_minutes
+    30.0
+    """
+
+    command: str = ""
+    command_all: str = ""
+    window_minutes: float = 30.0
+    timeout_minutes: float = 60.0
+    env: tuple = ()
+
+
+def cadence_settings(name: str, *, path: str | Path | None = None) -> CadenceSettings:
+    """``[cadence.<name>]``, or the defaults (no command) when the config has no such table."""
+    table = (_loaded(path).get(CADENCE_KEY) or {}).get(name)
+    return _typed_values(
+        config_path(path), f"{CADENCE_KEY}.{name}", table, CadenceSettings
+    )
 
 
 #: The config file's table for carrying ledgers to their page (:mod:`crowsnest.ledger_mirror`).

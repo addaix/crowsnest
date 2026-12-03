@@ -2331,6 +2331,124 @@ def canary(
     return line
 
 
+def land(*numbers: int, repo: str = "", json: bool = False) -> str:
+    """Hand your ready PR to the repository's standing lander, instead of merging it (#304).
+
+    NUMBERS default to the open PR of the branch checked out here (name several for a
+    stack), `--repo` to this checkout's origin. The lander validates them with the other
+    ready changes and replies on the PR, and to this session: Landed, or Sent back with
+    the reason. When the repository does not land through the lander, it says so: land
+    it yourself then.
+    """
+    outs = [tools.land(int(n), repo=repo) for n in numbers] or [
+        tools.land(None, repo=repo)
+    ]
+    if json:
+        return _json.dumps(outs, indent=2)
+    return "\n".join(
+        f"{o['repo']}#{o['number']}: {'queued' if o['queued'] else 'NOT queued'}: {o['why']}"
+        for o in outs
+    )
+
+
+def _lander_line(r: dict) -> str:
+    line = f"{r['repo']}: {r['state']}"
+    if r.get("waiting_on"):
+        line += f" (waiting on {r['waiting_on']})"
+    for key in ("landed", "sent_back"):
+        if r.get(key):
+            line += f"; {key.replace('_', ' ')} " + ", ".join(x["id"] for x in r[key])
+    if r.get("held"):
+        line += "; held " + ", ".join(h["id"] for h in r["held"])
+    if r.get("dry_run"):
+        line += "; would land " + (", ".join(r.get("would_land", [])) or "nothing")
+        line += "".join(
+            f"; would send back {x['id']}: {x['why'] or 'undecided'}"
+            for x in r.get("would_send_back", [])
+        )
+    if r.get("note"):
+        line += f"; {r['note']}"
+    return line
+
+
+def lander_tick(
+    repo: str = "", *prs: int, dry_run: bool = False, json: bool = False
+) -> str:
+    """What the lander's timer runs: one pass over REPO, or over every `[lander."o/r"]`.
+
+    `--dry-run` validates the batch and says what would land and what would be sent
+    back, writing nothing to the forge; with PRS it takes those PRs as the queue,
+    labelled or not, so a repository can be measured before it is enrolled.
+    """
+    out = tools.lander_tick(repo, dry_run=dry_run, only=[int(n) for n in prs])
+    if json:
+        return _json.dumps(out, indent=2)
+    return (
+        "\n".join(_lander_line(r) for r in out)
+        or "no [lander] repositories in the config"
+    )
+
+
+def lander_on(repo: str) -> str:
+    """Make REPO land through the standing lander (a variable on the repository)."""
+    tools.lander_switch(repo, True)
+    return f"{repo}: the lander is on; sessions hand off with `crowsnest land`"
+
+
+def lander_off(repo: str) -> str:
+    """Stop REPO's lander: sessions land their own changes again; queued ones are sent back."""
+    out = tools.lander_switch(repo, False)
+    sent = ", ".join(s["id"] for s in out["sent_back"]) or "none"
+    return f"{repo}: the lander is off; sent back: {sent}"
+
+
+def queue(name: str = "", *, json: bool = False) -> str:
+    """Every lander's and cadence's status: one line each; STOPPED when its tick is late (#201)."""
+    from crowsnest.queues import line
+
+    docs = tools.queue(name)
+    if json:
+        return _json.dumps(docs, indent=2)
+    return "\n".join(line(d) for d in docs) or "no queues"
+
+
+def cadence_request(name: str, *items: str, json: bool = False) -> str:
+    """Ask cadence NAME to run for ITEMS (apps; * for everything) at its next window.
+
+    Use it instead of deploying yourself when the deploy cadence is on: a refusal says
+    the cadence is off, and then you deploy as before.
+    """
+    out = tools.cadence_request(name, items)
+    if json:
+        return _json.dumps(out, indent=2)
+    return f"{name}: {'accepted' if out['accepted'] else 'REFUSED'}: {out['why']}"
+
+
+def cadence_tick(name: str, *, now: bool = False, json: bool = False) -> str:
+    """What the cadence's timer runs: the command once, for everything requested, when due."""
+    out = tools.cadence_tick(name, now_please=now)
+    if json:
+        return _json.dumps(out, indent=2)
+    line = f"{name}: {out['state']}"
+    if out.get("waiting_on"):
+        line += f" (waiting on {out['waiting_on']})"
+    if out.get("commands"):
+        line += f"; ran {len(out['commands'])} command(s) for {out['requests']} requests, log {out['log']}"
+    return line
+
+
+def cadence_on(name: str) -> str:
+    """Switch cadence NAME on: sessions request instead of running the command."""
+    tools.cadence_switch(name, True)
+    return f"{name}: the cadence is on"
+
+
+def cadence_off(name: str) -> str:
+    """Switch cadence NAME off: sessions run the command themselves again."""
+    out = tools.cadence_switch(name, False)
+    return f"{name}: the cadence is off ({out['pending']} requests were pending; run `crowsnest cadence tick {name} --now` first to cover them)"
+
+
 _commands = [
     roster,
     show,
@@ -2367,6 +2485,8 @@ _commands = [
     reap,
     close,
     archivable,
+    land,
+    queue,
     open,
     init,
     install_skills,
@@ -2385,6 +2505,13 @@ _groups = {
         "withdraw": intent_withdraw,
     },
     "guard": {"tick": guard_tick, "units": guard_units},
+    "lander": {"tick": lander_tick, "on": lander_on, "off": lander_off},
+    "cadence": {
+        "request": cadence_request,
+        "tick": cadence_tick,
+        "on": cadence_on,
+        "off": cadence_off,
+    },
 }
 
 
