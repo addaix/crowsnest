@@ -138,7 +138,10 @@ def test_the_reply_contract_fields_round_trip_and_files_touched_parses(tmp_path)
 
     update_ledger(
         "w",
-        files_touched=["crowsnest/ledger.py", "crowsnest/roster.py  [also: other, third]"],
+        files_touched=[
+            "crowsnest/ledger.py",
+            "crowsnest/roster.py  [also: other, third]",
+        ],
         not_run=["e2e suite: needs a display"],
         stale=["the field count in the ledger docstring"],
         ledger_dir=tmp_path,
