@@ -1243,7 +1243,11 @@ class LanderSettings:
     ``max_evaluations`` bounds the validation runs one tick may spend; ``max_load`` (0:
     off) holds a batch while the machine's one-minute load average is above it, since a
     gate on a loaded machine fails on timing tests. ``worktree`` is the folder validation
-    reuses (default under the data directory), so dependencies install once. The label
+    reuses (default under the data directory), so dependencies install once.
+    ``retries`` reruns a failing validation that many times before believing it: a
+    gate with timing tests fails on a loaded machine, and a change sent back for a
+    flake is the lander's expensive error (measured on the pilot: a README-only
+    change failed a UI timing test at a load average of 25). The label
     that hands a change off is not here: it is the protocol between machines
     (:data:`crowsnest.lander.LABEL`).
 
@@ -1261,6 +1265,7 @@ class LanderSettings:
     interval_minutes: float = 15.0
     max_evaluations: int = 6
     max_load: float = 0.0
+    retries: int = 1
     worktree: str = ""
     landing: str = "squash"
 

@@ -770,3 +770,14 @@ def test_why_dropped_does_not_blame_a_pair_whose_other_member_did_not_land():
     assert lander.why_dropped("#1", analysis, landed=["#4"]) == ""
     assert "conflicts with #2" in lander.why_dropped("#1", analysis, landed=["#2"])
     assert "together with #3" in lander.why_dropped("#1", analysis, landed=["#3"])
+
+
+def test_a_failing_gate_is_run_again_before_it_is_believed(tmp_path):
+    # Measured on the pilot: a README-only change failed a UI timing test under load.
+    count = tmp_path / "runs"
+    s = LanderSettings(checkout=".", validate=f"echo x >> {count}; exit 1", retries=1)
+    outcome = lander._default_validate(s)(str(tmp_path))
+    assert not outcome.ok and len(count.read_text().splitlines()) == 2
+    once = LanderSettings(checkout=".", validate=f"echo y >> {count}; exit 1", retries=0)
+    lander._default_validate(once)(str(tmp_path))
+    assert count.read_text().splitlines().count("y") == 1
