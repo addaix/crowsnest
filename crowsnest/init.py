@@ -21,7 +21,7 @@ Three things get set up, and each is idempotent because a person will run this a
    to the existing hook arrays and removing nothing.
 
 >>> [h['event'] for h in HOOKS]
-['Notification', 'Stop', 'SessionStart']
+['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'SessionStart']
 """
 
 from __future__ import annotations
@@ -58,6 +58,12 @@ __all__ = [
 #: and compaction, which is what makes the roster part of the content that survives. That
 #: output is the whole point, so this one stays synchronous.
 #:
+#: The two ``PostToolUse`` hooks are the early conflict warning (#305). They are
+#: synchronous because their output is the point (``additionalContext``, read by the
+#: model in the same turn), and filtered by Claude Code's ``if`` so Python starts only
+#: for ``gh pr create`` and ``git push``. Neither does anything unless the repository is
+#: listed in ``[conflict_warn] repos``.
+#:
 #: ``scope`` says which settings file each belongs in. The two push hooks are ``user``
 #: hooks: every session on the machine is a session worth watching, so they go in the
 #: config directory's ``settings.json``. The roster hook is a ``project`` hook: it goes in
@@ -82,6 +88,26 @@ HOOKS = (
         "why": "a session finished a turn; record its last words",
     },
     {
+        "event": "PostToolUse",
+        "matcher": "Bash",
+        "if": "Bash(*gh pr create*)",
+        "command": "crowsnest hook pr-opened",
+        "async": False,
+        "timeout": 120,
+        "scope": "user",
+        "why": "a PR opened: warn of the open PRs it collides with ([conflict_warn], #305)",
+    },
+    {
+        "event": "PostToolUse",
+        "matcher": "Bash",
+        "if": "Bash(*git*push*)",
+        "command": "crowsnest hook pushed",
+        "async": False,
+        "timeout": 120,
+        "scope": "user",
+        "why": "a PR's branch was pushed: warn again of its collisions ([conflict_warn], #305)",
+    },
+    {
         "event": "SessionStart",
         "matcher": "startup|clear|compact",
         "command": "crowsnest --brief",
@@ -98,7 +124,7 @@ def hooks_for(scope: str, hooks=HOOKS) -> tuple:
     """The hook specs that belong in one settings file: ``user`` or ``project``.
 
     >>> [h['event'] for h in hooks_for('user')]
-    ['Notification', 'Stop']
+    ['Notification', 'Stop', 'PostToolUse', 'PostToolUse']
     >>> [h['event'] for h in hooks_for('project')]
     ['SessionStart']
     """
@@ -179,8 +205,12 @@ def merged_hooks(settings: dict, hooks=HOOKS) -> tuple[dict, list[dict]]:
         ):
             continue
         entry = {"type": "command", "command": spec["command"]}
+        if spec.get("if"):
+            entry["if"] = spec["if"]
         if spec.get("async"):
             entry["async"] = True
+        if spec.get("timeout"):
+            entry["timeout"] = spec["timeout"]
         same_matcher = next(
             (
                 group

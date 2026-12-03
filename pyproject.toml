@@ -39,6 +39,8 @@ Issues = "https://github.com/thorwhalen/crowsnest/issues"
 
 [project.optional-dependencies]
 fast = ["orjson>=3.9.15"]
+# The early conflict warning (#305) runs mergeset's collision oracle.
+integrate = ["mergeset>=0.0.45"]
 dev = ["pytest>=7.0", "ruff>=0.1.0", "orjson>=3.9.15"]
 
 [tool.hatch.build.targets.wheel]

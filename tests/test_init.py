@@ -180,7 +180,7 @@ def test_a_command_under_a_different_matcher_is_not_duplicated():
 
 def test_the_snippet_is_what_a_person_would_paste():
     snippet = settings_snippet()
-    assert set(snippet["hooks"]) == {"Notification", "Stop", "SessionStart"}
+    assert set(snippet["hooks"]) == {"Notification", "Stop", "SessionStart", "PostToolUse"}
     assert json.loads(json.dumps(snippet)) == snippet  # JSON-able, no surprises
 
 
@@ -240,3 +240,14 @@ def test_the_cli_warns_about_an_ancestor_lookout(tmp_path, monkeypatch, capsys):
     main(["init", "--directory", str(where), "--home", str(tmp_path / "claude")])
     out = capsys.readouterr().out
     assert "2 repositories" in out and "--force" in out
+
+
+def test_the_conflict_warning_hooks_are_filtered_and_synchronous():
+    # #305: Python starts only for `gh pr create` / `git push`, and the output is read.
+    entries = settings_snippet()["hooks"]["PostToolUse"][0]["hooks"]
+    assert [(e["command"], e["if"]) for e in entries] == [
+        ("crowsnest hook pr-opened", "Bash(*gh pr create*)"),
+        ("crowsnest hook pushed", "Bash(*git*push*)"),
+    ]
+    assert not any(e.get("async") for e in entries)
+    assert all(e["timeout"] >= 60 for e in entries)
