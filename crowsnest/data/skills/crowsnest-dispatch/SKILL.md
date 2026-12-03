@@ -134,15 +134,39 @@ Six parts, in this order, and nothing else:
    > of date). Your reply points at them; it does not repeat them.
 
    When you read a reply, the `files touched` field is what the overlap check reads
-   (`crowsnest.ledger.files_touched`); two briefs that name overlapping paths belong in
-   separate worktrees or in sequence.
+   (`crowsnest.ledger.files_touched`, step 6); two briefs that name overlapping paths
+   belong in separate worktrees or in sequence.
 6. **Who to report to** — your session name, and that a request from you is a request for
    a status line, not permission for anything.
 
 If you find yourself writing a seventh paragraph explaining the work, stop: that paragraph
 belongs in an issue the session can read.
 
-## 6. Start it, or message it
+## 6. Check the overlap, then start it or message it
+
+Before you send the brief, ask what it runs into (#306):
+
+```bash
+crowsnest overlap --cwd <dir> --touches 'pkg/a.py,pkg/b/*.py' --prompt "<the brief>"
+```
+
+It compares the files the brief names (and `--touches`, globs allowed) and the PRs it
+links to with the repository's open changes, the live sessions' branches and working
+trees, and their ledgers' `files touched`. It answers one of:
+
+- `stack on <branch>`: one open change shares files with the work, or the brief links to
+  it. Tell the worker to branch from it (a stacked change), not from the default branch.
+- `wait for <session>`: a live session touches those files and has no change open yet.
+  Dispatch after it lands, or hand the work to that session.
+- `batch with <a>, <b>`: several do. Put the work in one session, or land them as one set
+  (the `mergeset` skill).
+- `no overlap`: go ahead.
+
+`crowsnest spawn` runs the same check and prints it under the row, so a spawn you did
+not check first still shows it; read that line. It is advice: nothing is refused, and
+`[dispatch_overlap] enabled = false` in the config file silences it on `spawn`. Write the
+advice you follow into the brief (part 4, what not to touch).
+
 
 ```bash
 crowsnest spawn <name> --cwd <dir> [--add-dirs <dir>,<dir>] --model sonnet --effort medium --prompt "<the brief>"

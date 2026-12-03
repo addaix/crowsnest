@@ -3184,6 +3184,35 @@ def canary(
 # --------------------------------------------------------------------------- integration modes
 
 
+def dispatch_overlap(
+    cwd: str = "",
+    *,
+    files: Sequence[str] = (),
+    prompt: str = "",
+    name: str = "",
+    force: bool = False,
+    config: str | Path | None = None,
+    **seams,
+) -> dict:
+    """What work about to be handed out in ``cwd`` overlaps in flight (#306), with advice.
+
+    ``files`` the paths it will touch (globs allowed), ``prompt`` its brief (the files and
+    PR URLs it names count too), ``name`` the session it goes to. Off when the config
+    file's ``[dispatch_overlap] enabled`` is false, unless ``force`` (the explicit
+    ``crowsnest overlap``). ``seams`` reach :func:`crowsnest.overlap.check`.
+    """
+    from crowsnest import overlap as _overlap
+    from crowsnest.config import dispatch_overlap_settings
+
+    settings = dispatch_overlap_settings(path=config)
+    if not (settings.enabled or force):
+        return {"advice": "", "items": [], "skipped": "off ([dispatch_overlap] enabled)"}
+    seams.setdefault("fetch", settings.fetch)
+    return _overlap.check(
+        cwd or os.getcwd(), files=files, prompt=prompt, name=name, **seams
+    )
+
+
 def land(number: int | None = None, *, repo: str = "", cwd: str = "") -> dict:
     """Hand a ready PR to its repository's standing lander (#304).
 

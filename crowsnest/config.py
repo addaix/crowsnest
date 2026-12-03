@@ -1153,6 +1153,40 @@ def conflict_warn_settings(*, path: str | Path | None = None) -> ConflictWarnSet
     return _typed_table(path, CONFLICT_WARN_KEY, ConflictWarnSettings)
 
 
+#: The config file's table for the overlap check at dispatch (:mod:`crowsnest.overlap`).
+DISPATCH_OVERLAP_KEY = "dispatch_overlap"
+
+
+@dataclass(frozen=True)
+class DispatchOverlapSettings:
+    """The ``[dispatch_overlap]`` table: advice on work in flight when work is handed out (#306).
+
+    ``enabled``, the default, checks every ``crowsnest spawn`` whose brief names files
+    (or ``--touches`` declares them); a brief that names none costs nothing. The check is
+    advice on the dispatch line, never a refusal. ``fetch`` brings the open changes' heads
+    into the clone first (without it, a head not already there is not compared).
+
+    >>> DispatchOverlapSettings().enabled, DispatchOverlapSettings().fetch
+    (True, True)
+    """
+
+    enabled: bool = True
+    fetch: bool = True
+
+
+def dispatch_overlap_settings(
+    *, path: str | Path | None = None
+) -> DispatchOverlapSettings:
+    """The config file's ``[dispatch_overlap]`` table, or the defaults (on).
+
+    .. code-block:: toml
+
+        [dispatch_overlap]
+        enabled = false
+    """
+    return _typed_table(path, DISPATCH_OVERLAP_KEY, DispatchOverlapSettings)
+
+
 #: The config file's table for landing in order across repositories (:mod:`crowsnest.dependsguard`).
 DEPENDS_ON_KEY = "depends_on"
 
