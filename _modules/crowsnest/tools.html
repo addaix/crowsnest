@@ -95,6 +95,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.locks.html">crowsnest.locks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.mdlite.html">crowsnest.mdlite</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.overlap.html">crowsnest.overlap</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.owed.html">crowsnest.owed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ownwork.html">crowsnest.ownwork</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.paths.html">crowsnest.paths</a></li>
@@ -3446,80 +3447,120 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="3184"><span class="c1"># --------------------------------------------------------------------------- integration modes</span>
 </span><span data-line="3185">
 </span><span data-line="3186">
-</span><span data-line="3187"><span class="k">def</span><span class="w"> </span><span class="nf">land</span><span class="p">(</span><span class="n">number</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="3188"><span class="w">    </span><span class="sd">"""Hand a ready PR to its repository's standing lander (#304).</span>
-</span><span data-line="3189">
-</span><span data-line="3190"><span class="sd">    ``repo`` defaults to the ``origin`` of ``cwd`` (default: the working directory),</span>
-</span><span data-line="3191"><span class="sd">    ``number`` to the open PR of the branch checked out there. When the repository does</span>
-</span><span data-line="3192"><span class="sd">    not land through the lander, ``queued`` is false and ``why`` says to land it yourself.</span>
-</span><span data-line="3193"><span class="sd">    """</span>
-</span><span data-line="3194">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">conflictwarn</span> <span class="k">as</span> <span class="n">_cw</span>
-</span><span data-line="3195">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">lander</span> <span class="k">as</span> <span class="n">_lander</span>
-</span><span data-line="3196">
-</span><span data-line="3197">    <span class="n">where</span> <span class="o">=</span> <span class="n">cwd</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">getcwd</span><span class="p">()</span>
-</span><span data-line="3198">    <span class="n">repo</span> <span class="o">=</span> <span class="n">repo</span> <span class="ow">or</span> <span class="n">_cw</span><span class="o">.</span><span class="n">_repo_spec_at</span><span class="p">(</span><span class="n">where</span><span class="p">)</span>
-</span><span data-line="3199">    <span class="k">if</span> <span class="ow">not</span> <span class="n">repo</span><span class="p">:</span>
-</span><span data-line="3200">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"not in a GitHub checkout: pass --repo owner/name"</span><span class="p">)</span>
-</span><span data-line="3201">    <span class="k">if</span> <span class="n">number</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="3202">        <span class="n">branch</span> <span class="o">=</span> <span class="n">_cw</span><span class="o">.</span><span class="n">_branch_at</span><span class="p">(</span><span class="n">where</span><span class="p">)</span>
-</span><span data-line="3203">        <span class="n">number</span> <span class="o">=</span> <span class="n">_cw</span><span class="o">.</span><span class="n">open_pr_of</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">branch</span><span class="p">)</span> <span class="k">if</span> <span class="n">branch</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="3204">        <span class="k">if</span> <span class="n">number</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="3205">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="3206">                <span class="sa">f</span><span class="s2">"no open PR for the branch checked out in </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">: pass its number"</span>
-</span><span data-line="3207">            <span class="p">)</span>
-</span><span data-line="3208">    <span class="k">return</span> <span class="n">_lander</span><span class="o">.</span><span class="n">hand_off</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">number</span><span class="p">),</span> <span class="n">repo</span><span class="p">)</span>
+</span><span data-line="3187"><span class="k">def</span><span class="w"> </span><span class="nf">dispatch_overlap</span><span class="p">(</span>
+</span><span data-line="3188">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3189">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="3190">    <span class="n">files</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="3191">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3192">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3193">    <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="3194">    <span class="n">fetch</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3195">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3196">    <span class="o">**</span><span class="n">seams</span><span class="p">,</span>
+</span><span data-line="3197"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3198"><span class="w">    </span><span class="sd">"""What work about to be handed out in ``cwd`` overlaps in flight (#306), with advice.</span>
+</span><span data-line="3199">
+</span><span data-line="3200"><span class="sd">    ``files`` the paths it will touch (globs allowed), ``prompt`` its brief (the files and</span>
+</span><span data-line="3201"><span class="sd">    PR URLs it names count too), ``name`` the session it goes to. Off when the config</span>
+</span><span data-line="3202"><span class="sd">    file's ``[dispatch_overlap] enabled`` is false, unless ``force`` (the explicit</span>
+</span><span data-line="3203"><span class="sd">    ``crowsnest overlap``). ``fetch`` defaults to the table's. A config file that cannot</span>
+</span><span data-line="3204"><span class="sd">    be read is a ``skipped`` reason, never an error: this is advice. ``seams`` reach</span>
+</span><span data-line="3205"><span class="sd">    :func:`crowsnest.overlap.check`.</span>
+</span><span data-line="3206"><span class="sd">    """</span>
+</span><span data-line="3207">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">overlap</span> <span class="k">as</span> <span class="n">_overlap</span>
+</span><span data-line="3208">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">dispatch_overlap_settings</span>
 </span><span data-line="3209">
-</span><span data-line="3210">
-</span><span data-line="3211"><span class="k">def</span><span class="w"> </span><span class="nf">lander_tick</span><span class="p">(</span>
-</span><span data-line="3212">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">only</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
-</span><span data-line="3213"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="3214"><span class="w">    </span><span class="sd">"""One tick of the standing lander for ``repo``, or for every repository this</span>
-</span><span data-line="3215"><span class="sd">    machine's config says how to land. ``dry_run`` (with ``only``: these PRs, labelled</span>
-</span><span data-line="3216"><span class="sd">    or not) validates and reports what would land, and writes nothing to the forge."""</span>
-</span><span data-line="3217">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">lander</span> <span class="k">as</span> <span class="n">_lander</span>
-</span><span data-line="3218">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">lander_repos</span>
-</span><span data-line="3219">
-</span><span data-line="3220">    <span class="k">if</span> <span class="n">only</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">repo</span><span class="p">:</span>
-</span><span data-line="3221">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"name the repository whose PRs these are"</span><span class="p">)</span>
-</span><span data-line="3222">    <span class="k">return</span> <span class="p">[</span>
-</span><span data-line="3223">        <span class="n">_lander</span><span class="o">.</span><span class="n">tick</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span> <span class="n">only</span><span class="o">=</span><span class="n">only</span><span class="p">)</span>
-</span><span data-line="3224">        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="p">([</span><span class="n">repo</span><span class="p">]</span> <span class="k">if</span> <span class="n">repo</span> <span class="k">else</span> <span class="n">lander_repos</span><span class="p">())</span>
-</span><span data-line="3225">    <span class="p">]</span>
+</span><span data-line="3210">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="3211">        <span class="n">settings</span> <span class="o">=</span> <span class="n">dispatch_overlap_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="3212">    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="3213">        <span class="k">return</span> <span class="p">{</span><span class="s2">"advice"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"items"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"config not read: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
+</span><span data-line="3214">    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">settings</span><span class="o">.</span><span class="n">enabled</span> <span class="ow">or</span> <span class="n">force</span><span class="p">):</span>
+</span><span data-line="3215">        <span class="k">return</span> <span class="p">{</span><span class="s2">"advice"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"items"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"off ([dispatch_overlap] enabled)"</span><span class="p">}</span>
+</span><span data-line="3216">    <span class="n">seams</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"budget"</span><span class="p">,</span> <span class="n">settings</span><span class="o">.</span><span class="n">budget</span><span class="p">)</span>
+</span><span data-line="3217">    <span class="k">return</span> <span class="n">_overlap</span><span class="o">.</span><span class="n">check</span><span class="p">(</span>
+</span><span data-line="3218">        <span class="n">cwd</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">getcwd</span><span class="p">(),</span>
+</span><span data-line="3219">        <span class="n">files</span><span class="o">=</span><span class="n">files</span><span class="p">,</span>
+</span><span data-line="3220">        <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
+</span><span data-line="3221">        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+</span><span data-line="3222">        <span class="n">fetch</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">fetch</span> <span class="k">if</span> <span class="n">fetch</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">fetch</span><span class="p">,</span>
+</span><span data-line="3223">        <span class="o">**</span><span class="n">seams</span><span class="p">,</span>
+</span><span data-line="3224">    <span class="p">)</span>
+</span><span data-line="3225">
 </span><span data-line="3226">
-</span><span data-line="3227">
-</span><span data-line="3228"><span class="k">def</span><span class="w"> </span><span class="nf">lander_switch</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">on</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="3229"><span class="w">    </span><span class="sd">"""Turn ``repo``'s lander on or off (off sends every queued change back)."""</span>
-</span><span data-line="3230">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">lander</span> <span class="k">as</span> <span class="n">_lander</span>
-</span><span data-line="3231">
-</span><span data-line="3232">    <span class="k">return</span> <span class="n">_lander</span><span class="o">.</span><span class="n">switch</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">on</span><span class="p">)</span>
-</span><span data-line="3233">
-</span><span data-line="3234">
-</span><span data-line="3235"><span class="k">def</span><span class="w"> </span><span class="nf">queue</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="3236"><span class="w">    </span><span class="sd">"""Every lander's and cadence's status document (#201), each with ``stopped``."""</span>
-</span><span data-line="3237">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.queues</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_all</span>
-</span><span data-line="3238">
-</span><span data-line="3239">    <span class="k">return</span> <span class="n">read_all</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="3240">
-</span><span data-line="3241">
-</span><span data-line="3242"><span class="k">def</span><span class="w"> </span><span class="nf">cadence_request</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">items</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="3243"><span class="w">    </span><span class="sd">"""Ask cadence ``name`` (a deploy, say) to run for ``items`` at its next window."""</span>
-</span><span data-line="3244">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">cadence</span> <span class="k">as</span> <span class="n">_cadence</span>
-</span><span data-line="3245">
-</span><span data-line="3246">    <span class="k">return</span> <span class="n">_cadence</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">items</span><span class="p">)</span>
-</span><span data-line="3247">
-</span><span data-line="3248">
-</span><span data-line="3249"><span class="k">def</span><span class="w"> </span><span class="nf">cadence_tick</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now_please</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="3250"><span class="w">    </span><span class="sd">"""Run cadence ``name`` if it is due (``now_please``: now, whatever the window)."""</span>
-</span><span data-line="3251">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">cadence</span> <span class="k">as</span> <span class="n">_cadence</span>
-</span><span data-line="3252">
-</span><span data-line="3253">    <span class="k">return</span> <span class="n">_cadence</span><span class="o">.</span><span class="n">tick</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">now_please</span><span class="o">=</span><span class="n">now_please</span><span class="p">)</span>
-</span><span data-line="3254">
-</span><span data-line="3255">
-</span><span data-line="3256"><span class="k">def</span><span class="w"> </span><span class="nf">cadence_switch</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">on</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="3257"><span class="w">    </span><span class="sd">"""Switch cadence ``name`` on or off."""</span>
-</span><span data-line="3258">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">cadence</span> <span class="k">as</span> <span class="n">_cadence</span>
+</span><span data-line="3227"><span class="k">def</span><span class="w"> </span><span class="nf">land</span><span class="p">(</span><span class="n">number</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3228"><span class="w">    </span><span class="sd">"""Hand a ready PR to its repository's standing lander (#304).</span>
+</span><span data-line="3229">
+</span><span data-line="3230"><span class="sd">    ``repo`` defaults to the ``origin`` of ``cwd`` (default: the working directory),</span>
+</span><span data-line="3231"><span class="sd">    ``number`` to the open PR of the branch checked out there. When the repository does</span>
+</span><span data-line="3232"><span class="sd">    not land through the lander, ``queued`` is false and ``why`` says to land it yourself.</span>
+</span><span data-line="3233"><span class="sd">    """</span>
+</span><span data-line="3234">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">conflictwarn</span> <span class="k">as</span> <span class="n">_cw</span>
+</span><span data-line="3235">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">lander</span> <span class="k">as</span> <span class="n">_lander</span>
+</span><span data-line="3236">
+</span><span data-line="3237">    <span class="n">where</span> <span class="o">=</span> <span class="n">cwd</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">getcwd</span><span class="p">()</span>
+</span><span data-line="3238">    <span class="n">repo</span> <span class="o">=</span> <span class="n">repo</span> <span class="ow">or</span> <span class="n">_cw</span><span class="o">.</span><span class="n">_repo_spec_at</span><span class="p">(</span><span class="n">where</span><span class="p">)</span>
+</span><span data-line="3239">    <span class="k">if</span> <span class="ow">not</span> <span class="n">repo</span><span class="p">:</span>
+</span><span data-line="3240">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"not in a GitHub checkout: pass --repo owner/name"</span><span class="p">)</span>
+</span><span data-line="3241">    <span class="k">if</span> <span class="n">number</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="3242">        <span class="n">branch</span> <span class="o">=</span> <span class="n">_cw</span><span class="o">.</span><span class="n">_branch_at</span><span class="p">(</span><span class="n">where</span><span class="p">)</span>
+</span><span data-line="3243">        <span class="n">number</span> <span class="o">=</span> <span class="n">_cw</span><span class="o">.</span><span class="n">open_pr_of</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">branch</span><span class="p">)</span> <span class="k">if</span> <span class="n">branch</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="3244">        <span class="k">if</span> <span class="n">number</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="3245">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="3246">                <span class="sa">f</span><span class="s2">"no open PR for the branch checked out in </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">: pass its number"</span>
+</span><span data-line="3247">            <span class="p">)</span>
+</span><span data-line="3248">    <span class="k">return</span> <span class="n">_lander</span><span class="o">.</span><span class="n">hand_off</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">number</span><span class="p">),</span> <span class="n">repo</span><span class="p">)</span>
+</span><span data-line="3249">
+</span><span data-line="3250">
+</span><span data-line="3251"><span class="k">def</span><span class="w"> </span><span class="nf">lander_tick</span><span class="p">(</span>
+</span><span data-line="3252">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">only</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="3253"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="3254"><span class="w">    </span><span class="sd">"""One tick of the standing lander for ``repo``, or for every repository this</span>
+</span><span data-line="3255"><span class="sd">    machine's config says how to land. ``dry_run`` (with ``only``: these PRs, labelled</span>
+</span><span data-line="3256"><span class="sd">    or not) validates and reports what would land, and writes nothing to the forge."""</span>
+</span><span data-line="3257">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">lander</span> <span class="k">as</span> <span class="n">_lander</span>
+</span><span data-line="3258">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">lander_repos</span>
 </span><span data-line="3259">
-</span><span data-line="3260">    <span class="k">return</span> <span class="n">_cadence</span><span class="o">.</span><span class="n">switch</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">on</span><span class="p">)</span>
+</span><span data-line="3260">    <span class="k">if</span> <span class="n">only</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">repo</span><span class="p">:</span>
+</span><span data-line="3261">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"name the repository whose PRs these are"</span><span class="p">)</span>
+</span><span data-line="3262">    <span class="k">return</span> <span class="p">[</span>
+</span><span data-line="3263">        <span class="n">_lander</span><span class="o">.</span><span class="n">tick</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span> <span class="n">only</span><span class="o">=</span><span class="n">only</span><span class="p">)</span>
+</span><span data-line="3264">        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="p">([</span><span class="n">repo</span><span class="p">]</span> <span class="k">if</span> <span class="n">repo</span> <span class="k">else</span> <span class="n">lander_repos</span><span class="p">())</span>
+</span><span data-line="3265">    <span class="p">]</span>
+</span><span data-line="3266">
+</span><span data-line="3267">
+</span><span data-line="3268"><span class="k">def</span><span class="w"> </span><span class="nf">lander_switch</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">on</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3269"><span class="w">    </span><span class="sd">"""Turn ``repo``'s lander on or off (off sends every queued change back)."""</span>
+</span><span data-line="3270">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">lander</span> <span class="k">as</span> <span class="n">_lander</span>
+</span><span data-line="3271">
+</span><span data-line="3272">    <span class="k">return</span> <span class="n">_lander</span><span class="o">.</span><span class="n">switch</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">on</span><span class="p">)</span>
+</span><span data-line="3273">
+</span><span data-line="3274">
+</span><span data-line="3275"><span class="k">def</span><span class="w"> </span><span class="nf">queue</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="3276"><span class="w">    </span><span class="sd">"""Every lander's and cadence's status document (#201), each with ``stopped``."""</span>
+</span><span data-line="3277">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.queues</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_all</span>
+</span><span data-line="3278">
+</span><span data-line="3279">    <span class="k">return</span> <span class="n">read_all</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="3280">
+</span><span data-line="3281">
+</span><span data-line="3282"><span class="k">def</span><span class="w"> </span><span class="nf">cadence_request</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">items</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3283"><span class="w">    </span><span class="sd">"""Ask cadence ``name`` (a deploy, say) to run for ``items`` at its next window."""</span>
+</span><span data-line="3284">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">cadence</span> <span class="k">as</span> <span class="n">_cadence</span>
+</span><span data-line="3285">
+</span><span data-line="3286">    <span class="k">return</span> <span class="n">_cadence</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">items</span><span class="p">)</span>
+</span><span data-line="3287">
+</span><span data-line="3288">
+</span><span data-line="3289"><span class="k">def</span><span class="w"> </span><span class="nf">cadence_tick</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now_please</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3290"><span class="w">    </span><span class="sd">"""Run cadence ``name`` if it is due (``now_please``: now, whatever the window)."""</span>
+</span><span data-line="3291">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">cadence</span> <span class="k">as</span> <span class="n">_cadence</span>
+</span><span data-line="3292">
+</span><span data-line="3293">    <span class="k">return</span> <span class="n">_cadence</span><span class="o">.</span><span class="n">tick</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">now_please</span><span class="o">=</span><span class="n">now_please</span><span class="p">)</span>
+</span><span data-line="3294">
+</span><span data-line="3295">
+</span><span data-line="3296"><span class="k">def</span><span class="w"> </span><span class="nf">cadence_switch</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">on</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3297"><span class="w">    </span><span class="sd">"""Switch cadence ``name`` on or off."""</span>
+</span><span data-line="3298">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">cadence</span> <span class="k">as</span> <span class="n">_cadence</span>
+</span><span data-line="3299">
+</span><span data-line="3300">    <span class="k">return</span> <span class="n">_cadence</span><span class="o">.</span><span class="n">switch</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">on</span><span class="p">)</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -3547,7 +3588,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=4e0d4e64"></script>
+      <script src="../../_static/documentation_options.js?v=ea75ca7d"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.overlap - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.owed" href="crowsnest.owed.html" /><link rel="prev" title="crowsnest.open" href="crowsnest.open.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.overlap"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.overlap.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.overlap.BATCH"><code class="docutils literal notranslate"><span class="pre">BATCH</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.BUDGET"><code class="docutils literal notranslate"><span class="pre">BUDGET</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.Context"><code class="docutils literal notranslate"><span class="pre">Context</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.overlap.Context.checkouts"><code class="docutils literal notranslate"><span class="pre">Context.checkouts</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.Context.here"><code class="docutils literal notranslate"><span class="pre">Context.here()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.Context.sessions"><code class="docutils literal notranslate"><span class="pre">Context.sessions</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#crowsnest.overlap.DFLT_SOURCES"><code class="docutils literal notranslate"><span class="pre">DFLT_SOURCES</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.DFLT_TOUCHES"><code class="docutils literal notranslate"><span class="pre">DFLT_TOUCHES</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.ROUTING"><code class="docutils literal notranslate"><span class="pre">ROUTING</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.SHARES"><code class="docutils literal notranslate"><span class="pre">SHARES</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.STACK"><code class="docutils literal notranslate"><span class="pre">STACK</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.WAIT"><code class="docutils literal notranslate"><span class="pre">WAIT</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.advise"><code class="docutils literal notranslate"><span class="pre">advise()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.expand"><code class="docutils literal notranslate"><span class="pre">expand()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.files_named"><code class="docutils literal notranslate"><span class="pre">files_named()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.from_brief"><code class="docutils literal notranslate"><span class="pre">from_brief()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.from_checkouts"><code class="docutils literal notranslate"><span class="pre">from_checkouts()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.from_ledgers"><code class="docutils literal notranslate"><span class="pre">from_ledgers()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.from_open_changes"><code class="docutils literal notranslate"><span class="pre">from_open_changes()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.glob_match"><code class="docutils literal notranslate"><span class="pre">glob_match()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.join"><code class="docutils literal notranslate"><span class="pre">join()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.ledger_path"><code class="docutils literal notranslate"><span class="pre">ledger_path()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.line"><code class="docutils literal notranslate"><span class="pre">line()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.repo_root"><code class="docutils literal notranslate"><span class="pre">repo_root()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.session_changed_files"><code class="docutils literal notranslate"><span class="pre">session_changed_files()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.shared"><code class="docutils literal notranslate"><span class="pre">shared()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.tracked_files"><code class="docutils literal notranslate"><span class="pre">tracked_files()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.overlap.tracked_tail"><code class="docutils literal notranslate"><span class="pre">tracked_tail()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.overlap</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.overlap">
+<span id="crowsnest-overlap"></span><h1>crowsnest.overlap<a class="headerlink" href="#module-crowsnest.overlap" title="Link to this heading">#</a></h1>
+<p>Overlap check at dispatch: before work is handed out, say what in flight it will run into (#306).</p>
+<p>The early conflict warning (<a class="reference internal" href="crowsnest.conflictwarn.html#module-crowsnest.conflictwarn" title="crowsnest.conflictwarn"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.conflictwarn</span></code></a>, #305) answers when a change
+opens as a PR. By then the work is written. This mode asks the same question one step
+earlier, when a session is given the work, and puts one piece of advice on the dispatch
+line.</p>
+<dl class="simple">
+<dt>What the work will touch (<code class="docutils literal notranslate"><span class="pre">touches=</span></code>, ordered readers <code class="docutils literal notranslate"><span class="pre">(prompt,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">paths</span></code>)</dt><dd><p>The <code class="docutils literal notranslate"><span class="pre">--touches</span></code> list (globs allowed) always; then <a class="reference internal" href="#crowsnest.overlap.from_brief" title="crowsnest.overlap.from_brief"><code class="xref py py-func docutils literal notranslate"><span class="pre">from_brief()</span></code></a>: the tracked
+paths the brief names (repo-relative, <code class="docutils literal notranslate"><span class="pre">$PP/...</span></code> or absolute into a checkout of the
+repository, a GitHub <code class="docutils literal notranslate"><span class="pre">blob</span></code> URL, or a file name only one tracked file has), except
+routing documents (<a class="reference internal" href="#crowsnest.overlap.ROUTING" title="crowsnest.overlap.ROUTING"><code class="xref py py-data docutils literal notranslate"><span class="pre">ROUTING</span></code></a>), which a brief names to be <em>read</em>. An open change
+the brief links to by URL is a dependency, whatever its files.</p>
+</dd>
+<dt>What is in flight (<code class="docutils literal notranslate"><span class="pre">sources=</span></code>, ordered readers <code class="docutils literal notranslate"><span class="pre">(ctx)</span> <span class="pre">-&gt;</span> <span class="pre">items</span></code>)</dt><dd><p><a class="reference internal" href="#crowsnest.overlap.from_open_changes" title="crowsnest.overlap.from_open_changes"><code class="xref py py-func docutils literal notranslate"><span class="pre">from_open_changes()</span></code></a>: the repository’s open changes, through mergeset’s
+<code class="xref py py-func docutils literal notranslate"><span class="pre">open_changes()</span></code> and <code class="xref py py-func docutils literal notranslate"><span class="pre">declared_overlaps()</span></code>
+(the oracle for work not yet written); a live session whose checkout is on a change’s
+branch is listed as its owner. <a class="reference internal" href="#crowsnest.overlap.from_checkouts" title="crowsnest.overlap.from_checkouts"><code class="xref py py-func docutils literal notranslate"><span class="pre">from_checkouts()</span></code></a>: what each live checkout of the
+repository changes (its branch against the default branch, and its working tree),
+once per checkout however many sessions share it. <a class="reference internal" href="#crowsnest.overlap.from_ledgers" title="crowsnest.overlap.from_ledgers"><code class="xref py py-func docutils literal notranslate"><span class="pre">from_ledgers()</span></code></a>: each live
+session’s <code class="docutils literal notranslate"><span class="pre">files</span> <span class="pre">touched</span></code> field (<a class="reference internal" href="crowsnest.ledger.html#crowsnest.ledger.files_touched" title="crowsnest.ledger.files_touched"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.ledger.files_touched()</span></code></a>). The
+session that asks is never compared, nor the one being started.</p>
+</dd>
+<dt>The advice (<a class="reference internal" href="#crowsnest.overlap.advise" title="crowsnest.overlap.advise"><code class="xref py py-func docutils literal notranslate"><span class="pre">advise()</span></code></a>)</dt><dd><p>Nothing overlaps: nothing. One open change: <code class="docutils literal notranslate"><span class="pre">stack</span> <span class="pre">on</span> <span class="pre">&lt;branch&gt;</span></code> (a fork’s change:
+<code class="docutils literal notranslate"><span class="pre">wait</span> <span class="pre">for</span> <span class="pre">#N</span></code>). One session or checkout: <code class="docutils literal notranslate"><span class="pre">wait</span> <span class="pre">for</span> <span class="pre">&lt;it&gt;</span></code>. More than one:
+<code class="docutils literal notranslate"><span class="pre">batch</span> <span class="pre">with</span> <span class="pre">&lt;a&gt;,</span> <span class="pre">&lt;b&gt;</span></code>, a set to land together (mergeset decides how).</p>
+</dd>
+<dt>The switch</dt><dd><p><code class="docutils literal notranslate"><span class="pre">[dispatch_overlap]</span></code> in the config file (<code class="xref py py-class docutils literal notranslate"><span class="pre">crowsnest.config.DispatchOverlapSettings</span></code>):
+on by default, no fetch on <code class="docutils literal notranslate"><span class="pre">spawn</span></code>. It is advice: <a class="reference internal" href="#crowsnest.overlap.check" title="crowsnest.overlap.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">check()</span></code></a> never raises, never
+stops a spawn, and gives up at <code class="docutils literal notranslate"><span class="pre">budget</span></code> seconds. A brief that names no file costs
+nothing.</p>
+</dd>
+</dl>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.STACK" title="crowsnest.overlap.STACK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STACK</span></code></a></p></td>
+<td><p>nothing overlaps.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.overlap.WAIT" title="crowsnest.overlap.WAIT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WAIT</span></code></a></p></td>
+<td><p>nothing overlaps.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.BATCH" title="crowsnest.overlap.BATCH"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BATCH</span></code></a></p></td>
+<td><p>nothing overlaps.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.overlap.SHARES" title="crowsnest.overlap.SHARES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHARES</span></code></a></p></td>
+<td><p>Why an item is on the list.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.BUDGET" title="crowsnest.overlap.BUDGET"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BUDGET</span></code></a></p></td>
+<td><p>Seconds the whole check may take before the dispatch line says it ran out of time.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.overlap.ROUTING" title="crowsnest.overlap.ROUTING"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ROUTING</span></code></a></p></td>
+<td><p>never taken from the brief's prose (<code class="docutils literal notranslate"><span class="pre">--touches</span></code> still declares them).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.DFLT_TOUCHES" title="crowsnest.overlap.DFLT_TOUCHES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_TOUCHES</span></code></a></p></td>
+<td><p>what the work touches, besides <code class="docutils literal notranslate"><span class="pre">--touches</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.overlap.DFLT_SOURCES" title="crowsnest.overlap.DFLT_SOURCES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_SOURCES</span></code></a></p></td>
+<td><p>what is in flight, read in this order.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.advise" title="crowsnest.overlap.advise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">advise</span></code></a>(items)</p></td>
+<td><p>The dispatch line's advice for the overlapping <code class="docutils literal notranslate"><span class="pre">items</span></code> (see the module).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.overlap.check" title="crowsnest.overlap.check"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check</span></code></a>(cwd, *[, files, prompt, name, fetch, ...])</p></td>
+<td><p>What the work to be dispatched in <code class="docutils literal notranslate"><span class="pre">cwd</span></code> overlaps; JSON-able, never raises.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.expand" title="crowsnest.overlap.expand"><code class="xref py py-obj docutils literal notranslate"><span class="pre">expand</span></code></a>(patterns, tracked)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">patterns</span></code> with each glob replaced by the tracked files it matches; a plain path is kept as it is (a file the work will create is not tracked yet).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.overlap.files_named" title="crowsnest.overlap.files_named"><code class="xref py py-obj docutils literal notranslate"><span class="pre">files_named</span></code></a>(text, tracked, *[, markers, skip])</p></td>
+<td><p>The tracked files <code class="docutils literal notranslate"><span class="pre">text</span></code> names, in the order it names them.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.from_brief" title="crowsnest.overlap.from_brief"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_brief</span></code></a>(prompt, ctx)</p></td>
+<td><p>The tracked files the brief names (<a class="reference internal" href="#crowsnest.overlap.files_named" title="crowsnest.overlap.files_named"><code class="xref py py-func docutils literal notranslate"><span class="pre">files_named()</span></code></a>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.overlap.from_checkouts" title="crowsnest.overlap.from_checkouts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_checkouts</span></code></a>(ctx, *[, session_files])</p></td>
+<td><p>Each live checkout of the repository that changes the work's files, once however many sessions share it: its branch against the default branch, and its working tree.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.from_ledgers" title="crowsnest.overlap.from_ledgers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_ledgers</span></code></a>(ctx, *[, ledger_of])</p></td>
+<td><p>Each live session whose ledger says it touches the work's files.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.overlap.from_open_changes" title="crowsnest.overlap.from_open_changes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_open_changes</span></code></a>(ctx, *[, changes_of, ...])</p></td>
+<td><p>The open changes that share files with the work, or that the brief links to; each with the live sessions whose checkout is on its branch.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.glob_match" title="crowsnest.overlap.glob_match"><code class="xref py py-obj docutils literal notranslate"><span class="pre">glob_match</span></code></a>(path, pattern)</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">path</span></code> matches <code class="docutils literal notranslate"><span class="pre">pattern</span></code>, one segment at a time: <code class="docutils literal notranslate"><span class="pre">*</span></code> and <code class="docutils literal notranslate"><span class="pre">?</span></code> stay inside a segment, <code class="docutils literal notranslate"><span class="pre">**</span></code> crosses them.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.overlap.join" title="crowsnest.overlap.join"><code class="xref py py-obj docutils literal notranslate"><span class="pre">join</span></code></a>(items)</p></td>
+<td><p>One item per thing in flight: a session item whose sessions all own one change on the list goes into that change; two items with one label become one.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.ledger_path" title="crowsnest.overlap.ledger_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger_path</span></code></a>(row, repo_spec)</p></td>
+<td><p>One <code class="docutils literal notranslate"><span class="pre">files</span> <span class="pre">touched</span></code> row as <code class="docutils literal notranslate"><span class="pre">(names</span> <span class="pre">a</span> <span class="pre">repository,</span> <span class="pre">path</span> <span class="pre">in</span> <span class="pre">this</span> <span class="pre">one</span> <span class="pre">or</span> <span class="pre">'')</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.overlap.line" title="crowsnest.overlap.line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">line</span></code></a>(result)</p></td>
+<td><p>The dispatch line's text for <code class="docutils literal notranslate"><span class="pre">result</span></code>: <code class="docutils literal notranslate"><span class="pre">''</span></code> when there is nothing to say.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.repo_root" title="crowsnest.overlap.repo_root"><code class="xref py py-obj docutils literal notranslate"><span class="pre">repo_root</span></code></a>(directory)</p></td>
+<td><p>The top of the git checkout <code class="docutils literal notranslate"><span class="pre">directory</span></code> is in, or <code class="docutils literal notranslate"><span class="pre">''</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.overlap.session_changed_files" title="crowsnest.overlap.session_changed_files"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_changed_files</span></code></a>(cwd)</p></td>
+<td><p>What a checkout changes: its branch against the default branch, and every uncommitted path (new files in new folders one by one), relative to its top.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.shared" title="crowsnest.overlap.shared"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shared</span></code></a>(wanted, theirs)</p></td>
+<td><p>The paths of <code class="docutils literal notranslate"><span class="pre">wanted</span></code> that <code class="docutils literal notranslate"><span class="pre">theirs</span></code> touches; <code class="docutils literal notranslate"><span class="pre">theirs</span></code> may hold globs.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.overlap.tracked_files" title="crowsnest.overlap.tracked_files"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tracked_files</span></code></a>(root)</p></td>
+<td><p>The files git tracks in the checkout at <code class="docutils literal notranslate"><span class="pre">root</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.tracked_tail" title="crowsnest.overlap.tracked_tail"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tracked_tail</span></code></a>(token, tracked, markers)</p></td>
+<td><p>The tracked path <code class="docutils literal notranslate"><span class="pre">token</span></code> ends with, when what comes before it names the repository (one of <code class="docutils literal notranslate"><span class="pre">markers</span></code>, its name or its checkout's folder); else <code class="docutils literal notranslate"><span class="pre">''</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Classes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.overlap.Context" title="crowsnest.overlap.Context"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Context</span></code></a>(root, repo_spec, tracked[, wanted, ...])</p></td>
+<td><p>What one check knows: the repository, the work's files, and the live sessions.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.overlap.BATCH">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">BATCH</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'batch</span> <span class="pre">with'</span></span><a class="headerlink" href="#crowsnest.overlap.BATCH" title="Link to this definition">#</a></dt>
+<dd><p>nothing overlaps.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The advice’s three forms; the empty string is the fourth</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.overlap.BUDGET">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">BUDGET</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">20.0</span></span><a class="headerlink" href="#crowsnest.overlap.BUDGET" title="Link to this definition">#</a></dt>
+<dd><p>Seconds the whole check may take before the dispatch line says it ran out of time.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="crowsnest.overlap.Context">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">Context</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tracked</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wanted</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">named</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">checkouts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#Context"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.Context" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>What one check knows: the repository, the work’s files, and the live sessions.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="crowsnest.overlap.Context.checkouts">
+<span class="sig-name descname"><span class="pre">checkouts</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a></span><a class="headerlink" href="#crowsnest.overlap.Context.checkouts" title="Link to this definition">#</a></dt>
+<dd><p>cwd -&gt; (repo spec, branch), read once per directory.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.overlap.Context.here">
+<span class="sig-name descname"><span class="pre">here</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#Context.here"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.Context.here" title="Link to this definition">#</a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">session</span></code> works in a checkout of this repository.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="crowsnest.overlap.Context.sessions">
+<span class="sig-name descname"><span class="pre">sessions</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">()</span></span><a class="headerlink" href="#crowsnest.overlap.Context.sessions" title="Link to this definition">#</a></dt>
+<dd><p>neither the one asking nor the one being started.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The live sessions compared</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.overlap.DFLT_SOURCES">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">DFLT_SOURCES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(&lt;function</span> <span class="pre">from_open_changes&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">from_checkouts&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">from_ledgers&gt;)</span></span><a class="headerlink" href="#crowsnest.overlap.DFLT_SOURCES" title="Link to this definition">#</a></dt>
+<dd><p>what is in flight, read in this order.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The default <code class="docutils literal notranslate"><span class="pre">sources=</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.overlap.DFLT_TOUCHES">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">DFLT_TOUCHES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(&lt;function</span> <span class="pre">from_brief&gt;,)</span></span><a class="headerlink" href="#crowsnest.overlap.DFLT_TOUCHES" title="Link to this definition">#</a></dt>
+<dd><p>what the work touches, besides <code class="docutils literal notranslate"><span class="pre">--touches</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The default <code class="docutils literal notranslate"><span class="pre">touches=</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.overlap.ROUTING">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">ROUTING</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('CLAUDE.md',</span> <span class="pre">'AGENTS.md',</span> <span class="pre">'SKILL.md',</span> <span class="pre">'README*',</span> <span class="pre">'CHANGELOG*')</span></span><a class="headerlink" href="#crowsnest.overlap.ROUTING" title="Link to this definition">#</a></dt>
+<dd><p>never taken from the brief’s prose
+(<code class="docutils literal notranslate"><span class="pre">--touches</span></code> still declares them).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>File names a brief names to be read, not edited</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.overlap.SHARES">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">SHARES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'shares</span> <span class="pre">files'</span></span><a class="headerlink" href="#crowsnest.overlap.SHARES" title="Link to this definition">#</a></dt>
+<dd><p>Why an item is on the list.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.overlap.STACK">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">STACK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'stack</span> <span class="pre">on'</span></span><a class="headerlink" href="#crowsnest.overlap.STACK" title="Link to this definition">#</a></dt>
+<dd><p>nothing overlaps.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The advice’s three forms; the empty string is the fourth</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.overlap.WAIT">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">WAIT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'wait</span> <span class="pre">for'</span></span><a class="headerlink" href="#crowsnest.overlap.WAIT" title="Link to this definition">#</a></dt>
+<dd><p>nothing overlaps.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The advice’s three forms; the empty string is the fourth</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.advise">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">advise</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#advise"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.advise" title="Link to this definition">#</a></dt>
+<dd><p>The dispatch line’s advice for the overlapping <code class="docutils literal notranslate"><span class="pre">items</span></code> (see the module).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">advise</span><span class="p">([])</span>
+</span><span data-line="2"><span class="go">''</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">advise</span><span class="p">([{</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'change'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'feat-x'</span><span class="p">}])</span>
+</span><span data-line="4"><span class="go">'stack on feat-x'</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">advise</span><span class="p">([{</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'change'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'#4'</span><span class="p">,</span> <span class="s1">'fork'</span><span class="p">:</span> <span class="kc">True</span><span class="p">}])</span>
+</span><span data-line="6"><span class="go">'wait for #4'</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">advise</span><span class="p">([{</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'session'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'parser'</span><span class="p">}])</span>
+</span><span data-line="8"><span class="go">'wait for parser'</span>
+</span><span data-line="9"><span class="gp">&gt;&gt;&gt; </span><span class="n">advise</span><span class="p">([{</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'change'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'feat-x'</span><span class="p">},</span> <span class="p">{</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'session'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'parser'</span><span class="p">}])</span>
+</span><span data-line="10"><span class="go">'batch with feat-x, parser'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.check">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prompt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">touches</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(&lt;function</span> <span class="pre">from_brief&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(&lt;function</span> <span class="pre">from_open_changes&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">from_checkouts&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">from_ledgers&gt;)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caller</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_repo_spec_at&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">branch_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_branch_at&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">repo_root&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tracked_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">tracked_files&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.check" title="Link to this definition">#</a></dt>
+<dd><p>What the work to be dispatched in <code class="docutils literal notranslate"><span class="pre">cwd</span></code> overlaps; JSON-able, never raises.</p>
+<p><code class="docutils literal notranslate"><span class="pre">files</span></code> are declared paths (<code class="docutils literal notranslate"><span class="pre">--touches</span></code>, globs allowed), <code class="docutils literal notranslate"><span class="pre">prompt</span></code> the brief,
+<code class="docutils literal notranslate"><span class="pre">name</span></code> the session to be started; <code class="docutils literal notranslate"><span class="pre">caller</span></code> (default: the session running this,
+<a class="reference internal" href="crowsnest.lineage.html#crowsnest.lineage.current_session" title="crowsnest.lineage.current_session"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.lineage.current_session()</span></code></a>) is not compared either. <code class="docutils literal notranslate"><span class="pre">touches</span></code> and
+<code class="docutils literal notranslate"><span class="pre">sources</span></code> are the ordered readers the module describes. Past <code class="docutils literal notranslate"><span class="pre">budget</span></code> seconds the
+check is abandoned (its thread runs on as a daemon) and <code class="docutils literal notranslate"><span class="pre">skipped</span></code> says so.</p>
+<p>The result: <code class="docutils literal notranslate"><span class="pre">advice</span></code> (<a class="reference internal" href="#crowsnest.overlap.advise" title="crowsnest.overlap.advise"><code class="xref py py-func docutils literal notranslate"><span class="pre">advise()</span></code></a>), <code class="docutils literal notranslate"><span class="pre">items</span></code> (each with <code class="docutils literal notranslate"><span class="pre">kind</span></code>, <code class="docutils literal notranslate"><span class="pre">label</span></code>,
+<code class="docutils literal notranslate"><span class="pre">why</span></code>, <code class="docutils literal notranslate"><span class="pre">shared</span></code>, <code class="docutils literal notranslate"><span class="pre">sessions</span></code>; a change’s <code class="docutils literal notranslate"><span class="pre">number</span></code>/<code class="docutils literal notranslate"><span class="pre">url</span></code>/<code class="docutils literal notranslate"><span class="pre">fork</span></code>),
+<code class="docutils literal notranslate"><span class="pre">files</span></code> (what was compared), <code class="docutils literal notranslate"><span class="pre">skipped</span></code> (why nothing was) and <code class="docutils literal notranslate"><span class="pre">notes</span></code> (what could
+not be read).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.expand">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">expand</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">patterns</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tracked</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#expand"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.expand" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">patterns</span></code> with each glob replaced by the tracked files it matches; a plain path
+is kept as it is (a file the work will create is not tracked yet).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">expand</span><span class="p">([</span><span class="s1">'pkg/*.py'</span><span class="p">,</span> <span class="s1">'./new.py'</span><span class="p">],</span> <span class="p">[</span><span class="s1">'pkg/a.py'</span><span class="p">,</span> <span class="s1">'pkg/b.py'</span><span class="p">,</span> <span class="s1">'pkg/x/c.py'</span><span class="p">,</span> <span class="s1">'c.py'</span><span class="p">])</span>
+</span><span data-line="2"><span class="go">['pkg/a.py', 'pkg/b.py', 'new.py']</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.files_named">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">files_named</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tracked</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">markers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('CLAUDE.md',</span> <span class="pre">'AGENTS.md',</span> <span class="pre">'SKILL.md',</span> <span class="pre">'README*',</span> <span class="pre">'CHANGELOG*')</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#files_named"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.files_named" title="Link to this definition">#</a></dt>
+<dd><p>The tracked files <code class="docutils literal notranslate"><span class="pre">text</span></code> names, in the order it names them.</p>
+<p>A token counts when it is a tracked path (repo-relative, <code class="docutils literal notranslate"><span class="pre">./</span></code>-led, with a <code class="docutils literal notranslate"><span class="pre">:line</span></code>
+after it, or under a prefix that names the repository: <a class="reference internal" href="#crowsnest.overlap.tracked_tail" title="crowsnest.overlap.tracked_tail"><code class="xref py py-func docutils literal notranslate"><span class="pre">tracked_tail()</span></code></a>), or a
+bare file name that exactly one tracked file has. A name two files share says nothing
+about which. A file whose name matches <code class="docutils literal notranslate"><span class="pre">skip</span></code> is left out.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">tracked</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'pkg/lander.py'</span><span class="p">,</span> <span class="s1">'pkg/cadence.py'</span><span class="p">,</span> <span class="s1">'a/util.py'</span><span class="p">,</span> <span class="s1">'b/util.py'</span><span class="p">,</span>
+</span><span data-line="2"><span class="gp">... </span>           <span class="s1">'docs/guide.md'</span><span class="p">,</span> <span class="s1">'README.md'</span><span class="p">,</span> <span class="s1">'.claude/CLAUDE.md'</span><span class="p">]</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">files_named</span><span class="p">(</span><span class="s1">'Edit `pkg/lander.py:120`, not cadence.py or util.py; see ./docs/guide.md.'</span><span class="p">,</span> <span class="n">tracked</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">['pkg/lander.py', 'pkg/cadence.py', 'docs/guide.md']</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">files_named</span><span class="p">(</span><span class="s1">'Read .claude/CLAUDE.md and README.md, then $PP/t/r/pkg/lander.py'</span><span class="p">,</span> <span class="n">tracked</span><span class="p">,</span> <span class="n">markers</span><span class="o">=</span><span class="p">[</span><span class="s1">'r'</span><span class="p">])</span>
+</span><span data-line="6"><span class="go">['pkg/lander.py']</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.from_brief">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">from_brief</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prompt</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#from_brief"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.from_brief" title="Link to this definition">#</a></dt>
+<dd><p>The tracked files the brief names (<a class="reference internal" href="#crowsnest.overlap.files_named" title="crowsnest.overlap.files_named"><code class="xref py py-func docutils literal notranslate"><span class="pre">files_named()</span></code></a>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.from_checkouts">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">from_checkouts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">session_files</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">session_changed_files&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#from_checkouts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.from_checkouts" title="Link to this definition">#</a></dt>
+<dd><p>Each live checkout of the repository that changes the work’s files, once however
+many sessions share it: its branch against the default branch, and its working tree.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.from_ledgers">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">from_ledgers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ledger_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_ledger_field&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#from_ledgers"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.from_ledgers" title="Link to this definition">#</a></dt>
+<dd><p>Each live session whose ledger says it touches the work’s files. A plain row counts
+for a session in a checkout of this repository; <code class="docutils literal notranslate"><span class="pre">repo:path</span></code> from any checkout.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.from_open_changes">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">from_open_changes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">changes_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_open_changes&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overlaps_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_overlaps_of&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#from_open_changes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.from_open_changes" title="Link to this definition">#</a></dt>
+<dd><p>The open changes that share files with the work, or that the brief links to; each
+with the live sessions whose checkout is on its branch.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.glob_match">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">glob_match</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pattern</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#glob_match"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.glob_match" title="Link to this definition">#</a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">path</span></code> matches <code class="docutils literal notranslate"><span class="pre">pattern</span></code>, one segment at a time: <code class="docutils literal notranslate"><span class="pre">*</span></code> and <code class="docutils literal notranslate"><span class="pre">?</span></code> stay
+inside a segment, <code class="docutils literal notranslate"><span class="pre">**</span></code> crosses them.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">glob_match</span><span class="p">(</span><span class="s1">'pkg/a.py'</span><span class="p">,</span> <span class="s1">'pkg/*.py'</span><span class="p">),</span> <span class="n">glob_match</span><span class="p">(</span><span class="s1">'pkg/deep/a.py'</span><span class="p">,</span> <span class="s1">'pkg/*.py'</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">(True, False)</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">glob_match</span><span class="p">(</span><span class="s1">'pkg/deep/a.py'</span><span class="p">,</span> <span class="s1">'pkg/**/*.py'</span><span class="p">),</span> <span class="n">glob_match</span><span class="p">(</span><span class="s1">'pkg/a.py'</span><span class="p">,</span> <span class="s1">'pkg/**/*.py'</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">(True, True)</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">glob_match</span><span class="p">(</span><span class="s1">'a.py'</span><span class="p">,</span> <span class="s1">'a.py'</span><span class="p">),</span> <span class="n">glob_match</span><span class="p">(</span><span class="s1">'docs/x'</span><span class="p">,</span> <span class="s1">'**'</span><span class="p">)</span>
+</span><span data-line="6"><span class="go">(True, True)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.join">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">join</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#join"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.join" title="Link to this definition">#</a></dt>
+<dd><p>One item per thing in flight: a session item whose sessions all own one change on
+the list goes into that change; two items with one label become one.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">join</span><span class="p">([{</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'change'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'x'</span><span class="p">,</span> <span class="s1">'sessions'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'a'</span><span class="p">],</span> <span class="s1">'shared'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'p'</span><span class="p">]},</span>
+</span><span data-line="2"><span class="gp">... </span>      <span class="p">{</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'session'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'a'</span><span class="p">,</span> <span class="s1">'sessions'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'a'</span><span class="p">],</span> <span class="s1">'shared'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'q'</span><span class="p">]},</span>
+</span><span data-line="3"><span class="gp">... </span>      <span class="p">{</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'session'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'b'</span><span class="p">,</span> <span class="s1">'sessions'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'b'</span><span class="p">],</span> <span class="s1">'shared'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'p'</span><span class="p">]},</span>
+</span><span data-line="4"><span class="gp">... </span>      <span class="p">{</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'session'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'b'</span><span class="p">,</span> <span class="s1">'sessions'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'b'</span><span class="p">],</span> <span class="s1">'shared'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'q'</span><span class="p">]}])</span>
+</span><span data-line="5"><span class="go">[{'kind': 'change', 'label': 'x', 'sessions': ['a'], 'shared': ['p', 'q']}, {'kind': 'session', 'label': 'b', 'sessions': ['b'], 'shared': ['p', 'q']}]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.ledger_path">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">ledger_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#ledger_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.ledger_path" title="Link to this definition">#</a></dt>
+<dd><p>One <code class="docutils literal notranslate"><span class="pre">files</span> <span class="pre">touched</span></code> row as <code class="docutils literal notranslate"><span class="pre">(names</span> <span class="pre">a</span> <span class="pre">repository,</span> <span class="pre">path</span> <span class="pre">in</span> <span class="pre">this</span> <span class="pre">one</span> <span class="pre">or</span> <span class="pre">'')</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">repo:path</span></code> and <code class="docutils literal notranslate"><span class="pre">owner/name:path</span></code> name a repository; a <code class="docutils literal notranslate"><span class="pre">:line</span></code> after the path
+and a <code class="docutils literal notranslate"><span class="pre">./</span></code> before it are not part of it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">ledger_path</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="s1">'acme/widget'</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span>
+</span><span data-line="2"><span class="gp">... </span> <span class="p">[</span><span class="s1">'a.py'</span><span class="p">,</span> <span class="s1">'pkg/a.py:120'</span><span class="p">,</span> <span class="s1">'./a.py'</span><span class="p">,</span> <span class="s1">'widget:b.py'</span><span class="p">,</span> <span class="s1">'acme/widget:c.py'</span><span class="p">,</span> <span class="s1">'other:d.py'</span><span class="p">]]</span>
+</span><span data-line="3"><span class="go">[(False, 'a.py'), (False, 'pkg/a.py'), (False, 'a.py'), (True, 'b.py'), (True, 'c.py'), (True, '')]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.line">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.line" title="Link to this definition">#</a></dt>
+<dd><p>The dispatch line’s text for <code class="docutils literal notranslate"><span class="pre">result</span></code>: <code class="docutils literal notranslate"><span class="pre">''</span></code> when there is nothing to say.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">line</span><span class="p">({</span><span class="s1">'advice'</span><span class="p">:</span> <span class="s1">'stack on feat-x'</span><span class="p">,</span> <span class="s1">'items'</span><span class="p">:</span> <span class="p">[{</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'change'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'feat-x'</span><span class="p">,</span>
+</span><span data-line="2"><span class="gp">... </span>    <span class="s1">'why'</span><span class="p">:</span> <span class="s1">'shares files'</span><span class="p">,</span> <span class="s1">'shared'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'a.py'</span><span class="p">],</span> <span class="s1">'number'</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="s1">'sessions'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'w1'</span><span class="p">]}]})</span>
+</span><span data-line="3"><span class="go">'overlap: stack on feat-x  (#3 feat-x, worked by w1: a.py)'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.repo_root">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">repo_root</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">directory</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#repo_root"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.repo_root" title="Link to this definition">#</a></dt>
+<dd><p>The top of the git checkout <code class="docutils literal notranslate"><span class="pre">directory</span></code> is in, or <code class="docutils literal notranslate"><span class="pre">''</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.session_changed_files">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">session_changed_files</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#session_changed_files"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.session_changed_files" title="Link to this definition">#</a></dt>
+<dd><p>What a checkout changes: its branch against the default branch, and every
+uncommitted path (new files in new folders one by one), relative to its top.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.shared">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">shared</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">wanted</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">theirs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#shared"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.shared" title="Link to this definition">#</a></dt>
+<dd><p>The paths of <code class="docutils literal notranslate"><span class="pre">wanted</span></code> that <code class="docutils literal notranslate"><span class="pre">theirs</span></code> touches; <code class="docutils literal notranslate"><span class="pre">theirs</span></code> may hold globs.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">shared</span><span class="p">([</span><span class="s1">'a/x.py'</span><span class="p">,</span> <span class="s1">'a/b/y.py'</span><span class="p">,</span> <span class="s1">'c.py'</span><span class="p">],</span> <span class="p">[</span><span class="s1">'a/*.py'</span><span class="p">,</span> <span class="s1">'c.py'</span><span class="p">])</span>
+</span><span data-line="2"><span class="go">['a/x.py', 'c.py']</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.tracked_files">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">tracked_files</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#tracked_files"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.tracked_files" title="Link to this definition">#</a></dt>
+<dd><p>The files git tracks in the checkout at <code class="docutils literal notranslate"><span class="pre">root</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.overlap.tracked_tail">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.overlap.</span></span><span class="sig-name descname"><span class="pre">tracked_tail</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">token</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tracked</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">markers</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/overlap.html#tracked_tail"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.overlap.tracked_tail" title="Link to this definition">#</a></dt>
+<dd><p>The tracked path <code class="docutils literal notranslate"><span class="pre">token</span></code> ends with, when what comes before it names the
+repository (one of <code class="docutils literal notranslate"><span class="pre">markers</span></code>, its name or its checkout’s folder); else <code class="docutils literal notranslate"><span class="pre">''</span></code>.</p>
+<p>This reads <code class="docutils literal notranslate"><span class="pre">$PP/t/repo/pkg/a.py</span></code>, an absolute path into any checkout of the
+repository (a worktree’s or the main one), and <code class="docutils literal notranslate"><span class="pre">github.com/o/repo/blob/main/pkg/a.py</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">tracked_tail</span><span class="p">(</span><span class="s1">'$PP/t/widget/pkg/a.py'</span><span class="p">,</span> <span class="p">[</span><span class="s1">'pkg/a.py'</span><span class="p">],</span> <span class="p">[</span><span class="s1">'widget'</span><span class="p">])</span>
+</span><span data-line="2"><span class="go">'pkg/a.py'</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">tracked_tail</span><span class="p">(</span><span class="s1">'/elsewhere/pkg/a.py'</span><span class="p">,</span> <span class="p">[</span><span class="s1">'pkg/a.py'</span><span class="p">],</span> <span class="p">[</span><span class="s1">'widget'</span><span class="p">])</span>
+</span><span data-line="4"><span class="go">''</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.open.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.open</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.owed.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.owed</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=ea75ca7d"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

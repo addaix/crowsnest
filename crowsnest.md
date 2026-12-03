@@ -1,4 +1,4 @@
-> built 2026-12-03 20:52 UTC from 68af5c4 (main) · crowsnest 0.0.166. Details: build_info.json
+> built 2026-12-03 21:31 UTC from b058751 (main) · crowsnest 0.0.167. Details: build_info.json
 
 # index.html.md
 
@@ -3153,7 +3153,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '767', 'RUNNER_NAME': 'GitHub Actions 1000077844', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2156', 'GITHUB_SHA': '68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7', 'GITHUB_WORKFLOW_REF': 'thorwhalen/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_bf67ff3b-7aba-42f1-b27d-db25c1f7c9ef', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'fe1db03febbc489ea6611692f8d413ac', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47200091898', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'ea4ff7ec-778c-8a91-a2cc-1769fe57885d.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'GITHUB_WORKFLOW_SHA': '68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13110', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-03T20:52:04Z", "package": {"name": "crowsnest", "version": "0.0.166", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7", "short_commit": "68af5c4", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/crowsnest", "commit_url": "https://github.com/thorwhalen/crowsnest/commit/68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/crowsnest", "sha": "68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47200091898", "run_url": "https://github.com/thorwhalen/crowsnest/actions/runs/47200091898", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.166", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/crowsnest && cd crowsnest\\\\ngit checkout 68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_cccaf3a7-03c0-4319-a854-df13ebe95b41', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '774', 'RUNNER_NAME': 'GitHub Actions 1000077877', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_cccaf3a7-03c0-4319-a854-df13ebe95b41', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2133', 'GITHUB_SHA': 'b0587513b679274103dd96f35793f1882abf258f', 'GITHUB_WORKFLOW_REF': 'thorwhalen/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_ceca8de3-9d15-4525-b96d-8aed0c917a16', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_cccaf3a7-03c0-4319-a854-df13ebe95b41', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_cccaf3a7-03c0-4319-a854-df13ebe95b41', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '1a978fd45f1547f0acd96ab2fac1b199', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47207151582', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_cccaf3a7-03c0-4319-a854-df13ebe95b41', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '6500ceea-12f8-8307-9210-d13a492e8ed2.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_cccaf3a7-03c0-4319-a854-df13ebe95b41', 'GITHUB_WORKFLOW_SHA': 'b0587513b679274103dd96f35793f1882abf258f', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:18940', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'aws', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_cccaf3a7-03c0-4319-a854-df13ebe95b41', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-03T21:31:46Z", "package": {"name": "crowsnest", "version": "0.0.167", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "b0587513b679274103dd96f35793f1882abf258f", "short_commit": "b058751", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/crowsnest", "commit_url": "https://github.com/thorwhalen/crowsnest/commit/b0587513b679274103dd96f35793f1882abf258f", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/crowsnest", "sha": "b0587513b679274103dd96f35793f1882abf258f", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47207151582", "run_url": "https://github.com/thorwhalen/crowsnest/actions/runs/47207151582", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.167", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/crowsnest && cd crowsnest\\\\ngit checkout b0587513b679274103dd96f35793f1882abf258f\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -4890,6 +4890,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`locks`](_autosummary/crowsnest.locks.html.md#module-crowsnest.locks)                   | One process at a time: a non-blocking file lock for a tick (the lander, a cadence).                                                                                             |
 | [`mdlite`](_autosummary/crowsnest.mdlite.html.md#module-crowsnest.mdlite)                 | A small, safe markdown to HTML renderer for a session's reply (#234).                                                                                                           |
 | [`open`](_autosummary/crowsnest.open.html.md#module-crowsnest.open)                     | Bring a live session's terminal to the front, or say where it runs.                                                                                                             |
+| [`overlap`](_autosummary/crowsnest.overlap.html.md#module-crowsnest.overlap)               | Overlap check at dispatch: before work is handed out, say what in flight it will run into (#306).                                                                               |
 | [`owed`](_autosummary/crowsnest.owed.html.md#module-crowsnest.owed)                     | What the person owes their sessions: the open `manual-task` issues openloops lists.                                                                                             |
 | [`ownwork`](_autosummary/crowsnest.ownwork.html.md#module-crowsnest.ownwork)               | What work a session made itself, and whether that work has landed (#198).                                                                                                       |
 | [`paths`](_autosummary/crowsnest.paths.html.md#module-crowsnest.paths)                   | Where crowsnest keeps what is not code: the data directory, and nothing else.                                                                                                   |
@@ -6280,7 +6281,7 @@ The event name a spawn record carries in `events.jsonl`. Chosen so that
 [`crowsnest.watch.hook_event()`](_autosummary/crowsnest.watch.html.md#crowsnest.watch.hook_event) and every existing reader skip it unchanged: an
 event kind nobody knows is already specified to be logged and ignored.
 
-### crowsnest.lineage.SPAWN_VALUE_FLAGS *= frozenset({'--add-dirs', '--binary', '--cwd', '--effort', '--home', '--model', '--permission-mode', '--profile', '--prompt', '--resume', '--wait', '-p'})*
+### crowsnest.lineage.SPAWN_VALUE_FLAGS *= frozenset({'--add-dirs', '--binary', '--cwd', '--effort', '--home', '--model', '--permission-mode', '--profile', '--prompt', '--resume', '--touches', '--wait', '-p'})*
 
 The `crowsnest spawn` flags that take a separate value, so the backfill knows which
 token after a flag is that flag’s and which is the session name.
@@ -7274,6 +7275,376 @@ by *name*, so it would raise whichever local tab happened to share that name.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
+# _autosummary/crowsnest.overlap.html.md
+
+# crowsnest.overlap
+
+Overlap check at dispatch: before work is handed out, say what in flight it will run into (#306).
+
+The early conflict warning ([`crowsnest.conflictwarn`](_autosummary/crowsnest.conflictwarn.html.md#module-crowsnest.conflictwarn), #305) answers when a change
+opens as a PR. By then the work is written. This mode asks the same question one step
+earlier, when a session is given the work, and puts one piece of advice on the dispatch
+line.
+
+What the work will touch (`touches=`, ordered readers `(prompt, ctx) -> paths`)
+: The `--touches` list (globs allowed) always; then [`from_brief()`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.from_brief): the tracked
+  paths the brief names (repo-relative, `$PP/...` or absolute into a checkout of the
+  repository, a GitHub `blob` URL, or a file name only one tracked file has), except
+  routing documents ([`ROUTING`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.ROUTING)), which a brief names to be *read*. An open change
+  the brief links to by URL is a dependency, whatever its files.
+
+What is in flight (`sources=`, ordered readers `(ctx) -> items`)
+: [`from_open_changes()`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.from_open_changes): the repository’s open changes, through mergeset’s
+  `open_changes()` and `declared_overlaps()`
+  (the oracle for work not yet written); a live session whose checkout is on a change’s
+  branch is listed as its owner. [`from_checkouts()`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.from_checkouts): what each live checkout of the
+  repository changes (its branch against the default branch, and its working tree),
+  once per checkout however many sessions share it. [`from_ledgers()`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.from_ledgers): each live
+  session’s `files touched` field ([`crowsnest.ledger.files_touched()`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.files_touched)). The
+  session that asks is never compared, nor the one being started.
+
+The advice ([`advise()`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.advise))
+: Nothing overlaps: nothing. One open change: `stack on <branch>` (a fork’s change:
+  `wait for #N`). One session or checkout: `wait for <it>`. More than one:
+  `batch with <a>, <b>`, a set to land together (mergeset decides how).
+
+The switch
+: `[dispatch_overlap]` in the config file (`crowsnest.config.DispatchOverlapSettings`):
+  on by default, no fetch on `spawn`. It is advice: [`check()`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.check) never raises, never
+  stops a spawn, and gives up at `budget` seconds. A brief that names no file costs
+  nothing.
+
+### Module Attributes
+
+| [`STACK`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.STACK)        | nothing overlaps.                                                                  |
+|---------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [`WAIT`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.WAIT)         | nothing overlaps.                                                                  |
+| [`BATCH`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.BATCH)        | nothing overlaps.                                                                  |
+| [`SHARES`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.SHARES)       | Why an item is on the list.                                                        |
+| [`BUDGET`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.BUDGET)       | Seconds the whole check may take before the dispatch line says it ran out of time. |
+| [`ROUTING`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.ROUTING)      | never taken from the brief's prose (`--touches` still declares them).              |
+| [`DFLT_TOUCHES`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.DFLT_TOUCHES) | what the work touches, besides `--touches`.                                        |
+| [`DFLT_SOURCES`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.DFLT_SOURCES) | what is in flight, read in this order.                                             |
+
+### Functions
+
+| [`advise`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.advise)(items)                                     | The dispatch line's advice for the overlapping `items` (see the module).                                                                                              |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`check`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.check)(cwd, \*[, files, prompt, name, fetch, ...]) | What the work to be dispatched in `cwd` overlaps; JSON-able, never raises.                                                                                            |
+| [`expand`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.expand)(patterns, tracked)                         | `patterns` with each glob replaced by the tracked files it matches; a plain path is kept as it is (a file the work will create is not tracked yet).                   |
+| [`files_named`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.files_named)(text, tracked, \*[, markers, skip])   | The tracked files `text` names, in the order it names them.                                                                                                           |
+| [`from_brief`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.from_brief)(prompt, ctx)                           | The tracked files the brief names ([`files_named()`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.files_named)).                                                                   |
+| [`from_checkouts`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.from_checkouts)(ctx, \*[, session_files])          | Each live checkout of the repository that changes the work's files, once however many sessions share it: its branch against the default branch, and its working tree. |
+| [`from_ledgers`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.from_ledgers)(ctx, \*[, ledger_of])                | Each live session whose ledger says it touches the work's files.                                                                                                      |
+| [`from_open_changes`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.from_open_changes)(ctx, \*[, changes_of, ...])     | The open changes that share files with the work, or that the brief links to; each with the live sessions whose checkout is on its branch.                             |
+| [`glob_match`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.glob_match)(path, pattern)                         | Whether `path` matches `pattern`, one segment at a time: `*` and `?` stay inside a segment, `**` crosses them.                                                        |
+| [`join`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.join)(items)                                       | One item per thing in flight: a session item whose sessions all own one change on the list goes into that change; two items with one label become one.                |
+| [`ledger_path`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.ledger_path)(row, repo_spec)                       | One `files touched` row as `(names a repository, path in this one or '')`.                                                                                            |
+| [`line`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.line)(result)                                      | The dispatch line's text for `result`: `''` when there is nothing to say.                                                                                             |
+| [`repo_root`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.repo_root)(directory)                              | The top of the git checkout `directory` is in, or `''`.                                                                                                               |
+| [`session_changed_files`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.session_changed_files)(cwd)                        | What a checkout changes: its branch against the default branch, and every uncommitted path (new files in new folders one by one), relative to its top.                |
+| [`shared`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.shared)(wanted, theirs)                            | The paths of `wanted` that `theirs` touches; `theirs` may hold globs.                                                                                                 |
+| [`tracked_files`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.tracked_files)(root)                               | The files git tracks in the checkout at `root`.                                                                                                                       |
+| [`tracked_tail`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.tracked_tail)(token, tracked, markers)             | The tracked path `token` ends with, when what comes before it names the repository (one of `markers`, its name or its checkout's folder); else `''`.                  |
+
+### Classes
+
+| [`Context`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.Context)(root, repo_spec, tracked[, wanted, ...])   | What one check knows: the repository, the work's files, and the live sessions.   |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+
+### crowsnest.overlap.BATCH *= 'batch with'*
+
+nothing overlaps.
+
+* **Type:**
+  The advice’s three forms; the empty string is the fourth
+
+### crowsnest.overlap.BUDGET *= 20.0*
+
+Seconds the whole check may take before the dispatch line says it ran out of time.
+
+### *class* crowsnest.overlap.Context(root, repo_spec, tracked, wanted=(), named=(), fetch=False, sessions=(), checkouts=dict(), notes=list())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What one check knows: the repository, the work’s files, and the live sessions.
+
+#### checkouts *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)*
+
+cwd -> (repo spec, branch), read once per directory.
+
+#### here(session)
+
+Whether `session` works in a checkout of this repository.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### sessions *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)* *= ()*
+
+neither the one asking nor the one being started.
+
+* **Type:**
+  The live sessions compared
+
+### crowsnest.overlap.DFLT_SOURCES *= (<function from_open_changes>, <function from_checkouts>, <function from_ledgers>)*
+
+what is in flight, read in this order.
+
+* **Type:**
+  The default `sources=`
+
+### crowsnest.overlap.DFLT_TOUCHES *= (<function from_brief>,)*
+
+what the work touches, besides `--touches`.
+
+* **Type:**
+  The default `touches=`
+
+### crowsnest.overlap.ROUTING *= ('CLAUDE.md', 'AGENTS.md', 'SKILL.md', 'README\*', 'CHANGELOG\*')*
+
+never taken from the brief’s prose
+(`--touches` still declares them).
+
+* **Type:**
+  File names a brief names to be read, not edited
+
+### crowsnest.overlap.SHARES *= 'shares files'*
+
+Why an item is on the list.
+
+### crowsnest.overlap.STACK *= 'stack on'*
+
+nothing overlaps.
+
+* **Type:**
+  The advice’s three forms; the empty string is the fourth
+
+### crowsnest.overlap.WAIT *= 'wait for'*
+
+nothing overlaps.
+
+* **Type:**
+  The advice’s three forms; the empty string is the fourth
+
+### crowsnest.overlap.advise(items)
+
+The dispatch line’s advice for the overlapping `items` (see the module).
+
+```pycon
+>>> advise([])
+''
+>>> advise([{'kind': 'change', 'label': 'feat-x'}])
+'stack on feat-x'
+>>> advise([{'kind': 'change', 'label': '#4', 'fork': True}])
+'wait for #4'
+>>> advise([{'kind': 'session', 'label': 'parser'}])
+'wait for parser'
+>>> advise([{'kind': 'change', 'label': 'feat-x'}, {'kind': 'session', 'label': 'parser'}])
+'batch with feat-x, parser'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.overlap.check(cwd, \*, files=(), prompt='', name='', fetch=False, budget=20.0, touches=(<function from_brief>, ), sources=(<function from_open_changes>, <function from_checkouts>, <function from_ledgers>), sessions=None, caller=None, repo_of=<function \_repo_spec_at>, branch_of=<function \_branch_at>, root_of=<function repo_root>, tracked_of=<function tracked_files>)
+
+What the work to be dispatched in `cwd` overlaps; JSON-able, never raises.
+
+`files` are declared paths (`--touches`, globs allowed), `prompt` the brief,
+`name` the session to be started; `caller` (default: the session running this,
+[`crowsnest.lineage.current_session()`](_autosummary/crowsnest.lineage.html.md#crowsnest.lineage.current_session)) is not compared either. `touches` and
+`sources` are the ordered readers the module describes. Past `budget` seconds the
+check is abandoned (its thread runs on as a daemon) and `skipped` says so.
+
+The result: `advice` ([`advise()`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.advise)), `items` (each with `kind`, `label`,
+`why`, `shared`, `sessions`; a change’s `number`/`url`/`fork`),
+`files` (what was compared), `skipped` (why nothing was) and `notes` (what could
+not be read).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.overlap.expand(patterns, tracked)
+
+`patterns` with each glob replaced by the tracked files it matches; a plain path
+is kept as it is (a file the work will create is not tracked yet).
+
+```pycon
+>>> expand(['pkg/*.py', './new.py'], ['pkg/a.py', 'pkg/b.py', 'pkg/x/c.py', 'c.py'])
+['pkg/a.py', 'pkg/b.py', 'new.py']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.overlap.files_named(text, tracked, , markers=(), skip=('CLAUDE.md', 'AGENTS.md', 'SKILL.md', 'README\*', 'CHANGELOG\*'))
+
+The tracked files `text` names, in the order it names them.
+
+A token counts when it is a tracked path (repo-relative, `./`-led, with a `:line`
+after it, or under a prefix that names the repository: [`tracked_tail()`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.tracked_tail)), or a
+bare file name that exactly one tracked file has. A name two files share says nothing
+about which. A file whose name matches `skip` is left out.
+
+```pycon
+>>> tracked = ['pkg/lander.py', 'pkg/cadence.py', 'a/util.py', 'b/util.py',
+...            'docs/guide.md', 'README.md', '.claude/CLAUDE.md']
+>>> files_named('Edit `pkg/lander.py:120`, not cadence.py or util.py; see ./docs/guide.md.', tracked)
+['pkg/lander.py', 'pkg/cadence.py', 'docs/guide.md']
+>>> files_named('Read .claude/CLAUDE.md and README.md, then $PP/t/r/pkg/lander.py', tracked, markers=['r'])
+['pkg/lander.py']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.overlap.from_brief(prompt, ctx)
+
+The tracked files the brief names ([`files_named()`](_autosummary/crowsnest.overlap.html.md#crowsnest.overlap.files_named)).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.overlap.from_checkouts(ctx, \*, session_files=<function session_changed_files>)
+
+Each live checkout of the repository that changes the work’s files, once however
+many sessions share it: its branch against the default branch, and its working tree.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.overlap.from_ledgers(ctx, \*, ledger_of=<function \_ledger_field>)
+
+Each live session whose ledger says it touches the work’s files. A plain row counts
+for a session in a checkout of this repository; `repo:path` from any checkout.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.overlap.from_open_changes(ctx, \*, changes_of=<function \_open_changes>, overlaps_of=<function \_overlaps_of>)
+
+The open changes that share files with the work, or that the brief links to; each
+with the live sessions whose checkout is on its branch.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.overlap.glob_match(path, pattern)
+
+Whether `path` matches `pattern`, one segment at a time: `*` and `?` stay
+inside a segment, `**` crosses them.
+
+```pycon
+>>> glob_match('pkg/a.py', 'pkg/*.py'), glob_match('pkg/deep/a.py', 'pkg/*.py')
+(True, False)
+>>> glob_match('pkg/deep/a.py', 'pkg/**/*.py'), glob_match('pkg/a.py', 'pkg/**/*.py')
+(True, True)
+>>> glob_match('a.py', 'a.py'), glob_match('docs/x', '**')
+(True, True)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.overlap.join(items)
+
+One item per thing in flight: a session item whose sessions all own one change on
+the list goes into that change; two items with one label become one.
+
+```pycon
+>>> join([{'kind': 'change', 'label': 'x', 'sessions': ['a'], 'shared': ['p']},
+...       {'kind': 'session', 'label': 'a', 'sessions': ['a'], 'shared': ['q']},
+...       {'kind': 'session', 'label': 'b', 'sessions': ['b'], 'shared': ['p']},
+...       {'kind': 'session', 'label': 'b', 'sessions': ['b'], 'shared': ['q']}])
+[{'kind': 'change', 'label': 'x', 'sessions': ['a'], 'shared': ['p', 'q']}, {'kind': 'session', 'label': 'b', 'sessions': ['b'], 'shared': ['p', 'q']}]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.overlap.ledger_path(row, repo_spec)
+
+One `files touched` row as `(names a repository, path in this one or '')`.
+
+`repo:path` and `owner/name:path` name a repository; a `:line` after the path
+and a `./` before it are not part of it.
+
+```pycon
+>>> [ledger_path(r, 'acme/widget') for r in
+...  ['a.py', 'pkg/a.py:120', './a.py', 'widget:b.py', 'acme/widget:c.py', 'other:d.py']]
+[(False, 'a.py'), (False, 'pkg/a.py'), (False, 'a.py'), (True, 'b.py'), (True, 'c.py'), (True, '')]
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.overlap.line(result)
+
+The dispatch line’s text for `result`: `''` when there is nothing to say.
+
+```pycon
+>>> line({'advice': 'stack on feat-x', 'items': [{'kind': 'change', 'label': 'feat-x',
+...     'why': 'shares files', 'shared': ['a.py'], 'number': 3, 'sessions': ['w1']}]})
+'overlap: stack on feat-x  (#3 feat-x, worked by w1: a.py)'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.overlap.repo_root(directory)
+
+The top of the git checkout `directory` is in, or `''`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.overlap.session_changed_files(cwd)
+
+What a checkout changes: its branch against the default branch, and every
+uncommitted path (new files in new folders one by one), relative to its top.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.overlap.shared(wanted, theirs)
+
+The paths of `wanted` that `theirs` touches; `theirs` may hold globs.
+
+```pycon
+>>> shared(['a/x.py', 'a/b/y.py', 'c.py'], ['a/*.py', 'c.py'])
+['a/x.py', 'c.py']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.overlap.tracked_files(root)
+
+The files git tracks in the checkout at `root`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.overlap.tracked_tail(token, tracked, markers)
+
+The tracked path `token` ends with, when what comes before it names the
+repository (one of `markers`, its name or its checkout’s folder); else `''`.
+
+This reads `$PP/t/repo/pkg/a.py`, an absolute path into any checkout of the
+repository (a worktree’s or the main one), and `github.com/o/repo/blob/main/pkg/a.py`.
+
+```pycon
+>>> tracked_tail('$PP/t/widget/pkg/a.py', ['pkg/a.py'], ['widget'])
+'pkg/a.py'
+>>> tracked_tail('/elsewhere/pkg/a.py', ['pkg/a.py'], ['widget'])
+''
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/crowsnest.owed.html.md
@@ -11775,7 +12146,7 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-03 20:52 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7"><code>68af5c4</code></a> on branch <code>main</code>, for **crowsnest 0.0.166** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 21:31 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/b0587513b679274103dd96f35793f1882abf258f"><code>b058751</code></a> on branch <code>main</code>, for **crowsnest 0.0.167** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11784,7 +12155,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7"><code>68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/b0587513b679274103dd96f35793f1882abf258f"><code>b0587513b679274103dd96f35793f1882abf258f</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -11795,9 +12166,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47200091898">47200091898</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47207151582">47207151582</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7</code> (in the history of the built commit) |
+| Event commit | <code>b0587513b679274103dd96f35793f1882abf258f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -11822,13 +12193,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.166/">0.0.166</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.167/">0.0.167</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7
+git checkout b0587513b679274103dd96f35793f1882abf258f
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

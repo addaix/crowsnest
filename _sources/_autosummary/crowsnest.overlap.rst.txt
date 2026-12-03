@@ -1,0 +1,47 @@
+crowsnest.overlap
+=================
+
+.. automodule:: crowsnest.overlap
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      STACK
+      WAIT
+      BATCH
+      SHARES
+      BUDGET
+      ROUTING
+      DFLT_TOUCHES
+      DFLT_SOURCES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      advise
+      check
+      expand
+      files_named
+      from_brief
+      from_checkouts
+      from_ledgers
+      from_open_changes
+      glob_match
+      join
+      ledger_path
+      line
+      repo_root
+      session_changed_files
+      shared
+      tracked_files
+      tracked_tail
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Context
+   
