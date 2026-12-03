@@ -1439,93 +1439,181 @@ def test_another_sessions_leftovers_in_a_shared_checkout_do_not_keep_it(repo, tm
 
 
 # --------------------------------------------------------------------------------------
-# The done signal (#303): a session's claim, verified by the closing check
+# The done signal (#303): a session's own claim, verified by the closing check
 
 
-def _claims_with_own_dirt(repo, tmp_path, pid, *, name):
-    """A session that says done but left an untracked file it wrote itself."""
+def _claim(s, tmp_path, *, at="2026-01-01T00:05:00Z", state="done — PR merged"):
+    """``s``'s claim, made after its last prompt, with its ledger saying ``state``."""
+    from crowsnest.ledger import ledger_path, update_ledger
+
+    folder = tmp_path / "ledgers"
+    update_ledger(s.name, ledger_dir=folder, state=state)
+    return {
+        s.session_id: {
+            "session_id": s.session_id,
+            "name": s.name,
+            "ledger": str(ledger_path(s.name, ledger_dir=folder)),
+            "state": state,
+            "at": at,
+        }
+    }
+
+
+def _own_dirt(repo, s, pid):
     (repo / f"wip{pid}.py").write_text("x")
-    s = _worker(repo, tmp_path, pid, name=name)
     with open(s.transcript, "a") as f:
         f.write(json.dumps(_wrote(repo / f"wip{pid}.py")) + "\n")
-    return s
 
 
-def test_a_done_claim_is_archivable_only_when_the_closing_check_agrees(repo, tmp_path):
+LATER = "2026-01-01T02:00:00Z"  # two hours after the fixtures' only turn
+
+
+def test_a_claim_is_archivable_only_when_the_closing_check_agrees(repo, tmp_path):
     clean = _worker(repo, tmp_path, 1, name="clean")
-    dirty = _claims_with_own_dirt(repo, tmp_path, 2, name="dirty")
+    dirty = _worker(repo, tmp_path, 2, name="dirty")
+    _own_dirt(repo, dirty, 2)
     quiet = _worker(repo, tmp_path, 3, name="quiet")
-    ctx = _ctx(verdicts=_done(clean, dirty), touched_cache=tmp_path / "c")
-    ctx.now = guard._epoch("2026-01-01T00:10:00Z")  # minutes after: not idle long
-    got = guard.archivable(sessions=[clean, dirty, quiet], ctx=ctx)
+    claims = {**_claim(clean, tmp_path), **_claim(dirty, tmp_path)}
+    ctx = _ctx(claims=claims, touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)  # idle 2h: far from the reaper's 24h
+    got = guard.archivable([clean, dirty, quiet], ctx=ctx)
     assert got[clean.session_id] == {"archivable": True, "why": ""}
     assert got[dirty.session_id]["archivable"] is False
     assert "unlanded" in got[dirty.session_id]["why"]
-    assert quiet.session_id not in got  # it claims nothing, so nothing is judged
+    assert quiet.session_id not in got  # it said nothing, so nothing is judged
 
 
-def test_a_stale_done_claim_is_not_archivable(repo, tmp_path):
-    s = _worker(repo, tmp_path, 1, name="old")
-    ctx = _ctx(
-        verdicts=_done(s, said_at="2025-01-01T00:00:00Z"), touched_cache=tmp_path / "c"
-    )
+def test_a_claim_is_withdrawn_by_a_later_prompt_a_new_state_or_another_writer(
+    repo, tmp_path
+):
+    s = _worker(repo, tmp_path, 1, name="w")
+    ctx = _ctx(touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)
+    # Claimed before its last prompt: it was given work since.
+    ctx.claims = _claim(s, tmp_path, at="2025-12-31T00:00:00Z")
+    assert "prompted after" in guard.archive_state(s, ctx)["why"]
+    # Its ledger's state was rewritten after the claim.
+    ctx.claims = _claim(s, tmp_path)
+    from crowsnest.ledger import update_ledger
+
+    update_ledger("w", ledger_dir=tmp_path / "ledgers", state="working — new issue")
+    assert "state has changed" in guard.archive_state(s, ctx)["why"]
+    # A new session that took the name inherits nothing: claims are by session id.
+    update_ledger("w", ledger_dir=tmp_path / "ledgers", state="done — PR merged")
+    heir = _worker(repo, tmp_path, 2, name="w")
+    assert guard.archive_state(heir, ctx) is None
+
+
+def test_a_claim_waits_out_a_short_quiet_period(repo, tmp_path):
+    s = _worker(repo, tmp_path, 1, name="w")
+    ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch("2026-01-01T00:06:00Z")
     got = guard.archive_state(s, ctx)
-    assert got["archivable"] is False and "older than its last prompt" in got["why"]
+    assert not got["archivable"] and "archivable after 15m" in got["why"]
 
 
 def test_finished_lists_archivable_sessions_first_however_recent(repo, tmp_path):
-    idle = _worker(repo, tmp_path, 1, name="idle")
-    recent = _worker(repo, tmp_path, 2, name="recent")
-    dirty = _claims_with_own_dirt(repo, tmp_path, 3, name="dirty")
-    quiet = _worker(repo, tmp_path, 4, name="quiet")
-    ctx = _ctx(verdicts=_done(idle, recent, dirty), touched_cache=tmp_path / "c")
-    # `recent` spoke an hour before now; the others' only turn is a day older.
-    with open(recent.transcript, "a") as f:
-        f.write(json.dumps({"timestamp": "2026-01-02T23:00:00Z", "cwd": str(repo)}))
-        f.write("\n")
-    from fixtures import assistant
-
-    with open(recent.transcript, "a") as f:
-        f.write(json.dumps(assistant("Done.", at="2026-01-02T23:00:00Z")) + "\n")
-    ctx.now = guard._epoch("2026-01-03T00:00:00Z")
+    claimed = _worker(repo, tmp_path, 1, name="claimed")
+    dirty = _worker(repo, tmp_path, 2, name="dirty")
+    _own_dirt(repo, dirty, 2)
+    quiet = _worker(repo, tmp_path, 3, name="quiet")
+    ctx = _ctx(
+        verdicts=_done(claimed, dirty),
+        claims={**_claim(claimed, tmp_path), **_claim(dirty, tmp_path)},
+        touched_cache=tmp_path / "c",
+        settings=GuardSettings(idle_hours=1),
+    )
+    ctx.now = guard._epoch(LATER)
     got = guard.finished(
-        sessions=[quiet, recent, dirty, idle],
-        settings=GuardSettings(idle_hours=12),
+        sessions=[quiet, claimed, dirty],
+        settings=GuardSettings(idle_hours=1),
         ctx=ctx,
         words=lambda s: "",
     )
-    assert got["finished"] == [idle.session_id]
-    assert got["archivable"] == [idle.session_id, recent.session_id]
+    assert got["archivable"] == [claimed.session_id]
+    assert got["archive_command"] == (
+        f"crowsnest close --archivable -- {claimed.session_id}"
+    )
+    assert got["finished"] == [claimed.session_id]
+    assert got["command"] == f"crowsnest close -- {claimed.session_id}"
     assert got["review"] == [quiet.session_id]
-    assert got["command"] == f"crowsnest close -- {idle.session_id} {recent.session_id}"
     rows = {r["session"]["name"]: r for r in got["plan"]}
-    assert not rows["dirty"]["close"] and "unlanded" in rows["dirty"]["keep_because"][0]
+    assert [n for n, r in rows.items() if r["archivable"]] == ["claimed"]
+    assert "unlanded" in rows["dirty"]["keep_because"][0]
+    # Not idle long enough to be finished, but archivable all the same.
+    ctx.memo.clear()
+    young = guard.finished(sessions=[claimed], ctx=ctx, idle_hours=24, words=lambda s: "")
+    assert young["archivable"] == [claimed.session_id] and young["finished"] == []
+
+
+def test_closing_as_archivable_verifies_the_claim_again(repo, tmp_path):
+    s = _worker(repo, tmp_path, 1, name="w")
+    closed = []
+    kw = _closing(tmp_path, closed)
+    ctx = _ctx(claims=_claim(s, tmp_path, at="2025-12-31T00:00:00Z"))
+    ctx.now = guard._epoch(LATER)
+    got = guard.close([s.session_id], sessions=[s], ctx=ctx, archivable=True, **kw)
+    assert closed == [] and "prompted after" in got["plan"][0]["keep_because"][0]
+    ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)
+    guard.close([s.session_id], sessions=[s], ctx=ctx, archivable=True, **kw)
+    assert closed == ["w"]
 
 
 def test_the_roster_marks_archivable_only_where_the_check_agrees(
     repo, tmp_path, monkeypatch
 ):
     from crowsnest import tools
+    from crowsnest.__main__ import _archive_mark
 
     clean = _worker(repo, tmp_path, 1, name="clean")
-    dirty = _claims_with_own_dirt(repo, tmp_path, 2, name="dirty")
+    dirty = _worker(repo, tmp_path, 2, name="dirty")
+    _own_dirt(repo, dirty, 2)
     quiet = _worker(repo, tmp_path, 3, name="quiet")
-    ctx = _ctx(verdicts=_done(clean, dirty), touched_cache=tmp_path / "c")
+    ctx = _ctx(
+        claims={**_claim(clean, tmp_path), **_claim(dirty, tmp_path)},
+        touched_cache=tmp_path / "c",
+    )
+    ctx.now = guard._epoch(LATER)
     monkeypatch.setattr(tools, "sessions", lambda **k: [clean, dirty, quiet])
-    monkeypatch.setattr(guard, "_context", lambda **k: ctx)
+    monkeypatch.setattr(guard, "archive_context", lambda **k: ctx)
     monkeypatch.setattr(tools, "_session_model", lambda pid, **k: ("", ""))
-    rows = {
-        r["label"]: r
-        for r in tools.roster(activity=False, archive=True, home=tmp_path)["sessions"]
-    }
+    got = tools.roster(activity=False, archive=True, home=tmp_path)
+    rows = {r["label"]: r for r in got["sessions"]}
     assert rows["clean"]["archive"] == {"archivable": True, "why": ""}
     assert rows["dirty"]["archive"]["archivable"] is False
-    assert "archive" not in rows["quiet"]
+    assert "archive" not in rows["quiet"] and "archive_error" not in got
+    assert _archive_mark(rows["clean"]) == "[archivable] "
+    assert _archive_mark(rows["dirty"]).startswith("[said archivable; kept: unlanded")
+    assert _archive_mark(rows["quiet"]) == ""
     plain = tools.roster(activity=False, home=tmp_path)["sessions"]
     assert all("archive" not in r for r in plain)  # off unless asked: it runs git
 
-    from crowsnest.__main__ import _archive_mark
+    def broken(**k):
+        raise ValueError("bad [guard] table")
 
-    assert _archive_mark(rows["clean"]) == "[archivable] "
-    assert _archive_mark(rows["dirty"]).startswith("[says done; kept: unlanded")
-    assert _archive_mark(rows["quiet"]) == ""
+    monkeypatch.setattr(guard, "archive_context", broken)
+    got = tools.roster(activity=False, archive=True, home=tmp_path)
+    assert "bad [guard] table" in got["archive_error"]  # the roster itself still answers
+    assert all("archive" not in r for r in got["sessions"])
+
+
+def test_saying_archivable_writes_the_state_and_a_claim_by_session_id(tmp_path):
+    from crowsnest import tools
+    from crowsnest.ledger import read_ledger
+
+    store = {}
+    me = {"session_id": "sid-9", "name": "w9"}
+    doc = tools.archivable("PR #3 merged", ledger_dir=tmp_path, store=store, session=me)
+    assert read_ledger("w9", ledger_dir=tmp_path)["fields"]["state"] == (
+        "done — PR #3 merged"
+    )
+    assert store["sid-9"] == doc and doc["state"] == "done — PR #3 merged"
+    for bad, kw in (
+        ("not merged yet", {"session": me}),
+        ("", {"session": {"session_id": "", "name": ""}}),
+        ("", {"session": {"session_id": "sid-1", "name": ""}}),
+    ):
+        with pytest.raises(ValueError):
+            tools.archivable(bad, ledger_dir=tmp_path, store={}, **kw)
+    assert read_ledger("w9", ledger_dir=tmp_path)["fields"]["state"].startswith("done")
