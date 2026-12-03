@@ -1,0 +1,30 @@
+crowsnest.ownwork
+=================
+
+.. automodule:: crowsnest.ownwork
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      READ_ONLY_TOOLS
+      WRITE_VERB
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      data_roots
+      gh_prs
+      is_held
+      own_unlanded
+      own_work
+      standing
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      OwnWork
+   

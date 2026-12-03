@@ -93,7 +93,7 @@ reaper’s checks – how long it has been idle, and whether its ledger says it 
 (most ledgers say nothing) – and for nothing else: a protected session, one at work,
 the parent of a live session, or one with unlanded work is still kept.
 
-### *class* crowsnest.guard.ReapContext(settings, now=time(), verdicts=dict(), parents=frozenset({}), callers=frozenset({}), argv_of=<function ReapContext.<lambda>>, touched_cache=None, is_landed=None)
+### *class* crowsnest.guard.ReapContext(settings, now=time(), verdicts=dict(), parents=frozenset({}), callers=frozenset({}), argv_of=<function ReapContext.<lambda>>, touched_cache=None, is_landed=None, prs=None, memo=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -101,7 +101,10 @@ What every check reads, gathered once per run.
 
 `verdicts` maps a session id to its triage verdict (`group`, `said_at`);
 `parents` holds the names of sessions that spawned a live one; `callers` the
-session ids of whoever runs this; `is_landed` is [`unlanded()`](#crowsnest.guard.unlanded)’s.
+session ids of whoever runs this; `is_landed` is [`unlanded()`](#crowsnest.guard.unlanded)’s (ancestry);
+`prs(slug, branch)` lists a branch’s pull requests, by default
+[`crowsnest.ownwork.gh_prs()`](crowsnest.ownwork.html.md#crowsnest.ownwork.gh_prs) (squash merges and stated holds, #198); `memo`
+keeps git and pull-request answers for the run, so a shared checkout is asked once.
 
 ### crowsnest.guard.SELECT_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_nothing_unlanded>)*
 

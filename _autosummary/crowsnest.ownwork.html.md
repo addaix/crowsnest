@@ -1,0 +1,167 @@
+# crowsnest.ownwork
+
+What work a session made itself, and whether that work has landed (#198).
+
+The reaper used to blame a session for every dirty file and unmerged branch in any
+repository it had touched: one leftover in a shared checkout kept 7.5 sessions on
+average, so idle, finished sessions could not close. This module attributes work to the
+session that made it, from the session’s own tool calls (its subagents’ included):
+
+* the files its edit tools wrote (`file_path` / `notebook_path` of any tool but a
+  read-only one), and the text of its shell commands, never a tool’s *result* – a
+  `git branch -a` listing other sessions’ branches attributes nothing;
+* the folders it ran in (each record’s `cwd`).
+
+Then, per checkout it touched ([`own_unlanded()`](#crowsnest.ownwork.own_unlanded)):
+
+* an **uncommitted change** counts when its path is one the session’s edits wrote, one a
+  *writing* shell command names (resolved against the folder it ran in: `sed -i`, a
+  redirect, `git add`, `mv`…), or one that changed while a writing command that ran in or
+  named a folder holding it was running (a script, a formatter, `git stash pop`);
+* a **branch** counts when its name is a word of the session’s commands (or the branch of
+  a worktree it entered with `EnterWorktree`);
+* a **worktree’s HEAD** counts for a linked worktree the session ran in or named; for a
+  main checkout (shared, left on its last user’s branch) only when the session named the
+  branch or made commits or edits there; on a default branch, the same, so commits on
+  `main` it never pushed keep it;
+* a **gone worktree** counts only when the session worked there and its HEAD is not
+  landed (pruning would lose the commits); any other is what `git worktree prune` drops;
+* an **operation in progress** (merge, rebase…) counts in any worktree it touched;
+* a **stash** counts when the session ran `git stash` and the stash moved after it began.
+
+A branch or HEAD is *landed* when merged into a remote’s default branch, or when its tip is
+the head of a merged pull request (a squash merge is never an ancestor of main; GitHub
+keeps `refs/pull/N/head`, so deleting such a ref loses nothing). It is *held* when an
+open pull request whose head is that very tip, from this repository (not a fork’s
+same-named branch), is a draft or states its hold (a body line `Held: <why>`, or a
+title opening `HELD`; thorwhalen/my_skills#224): the work has a pointer, which is the
+outcome the landing rules accept. A checkout under an app’s data directory
+(`~/.local/share`) holds the app’s runtime state, not a session’s work.
+
+Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a
+pull-request lookup that fails reads as “no pull request”, so nothing is credited.
+
+### Module Attributes
+
+| [`READ_ONLY_TOOLS`](#crowsnest.ownwork.READ_ONLY_TOOLS)   | Tools whose `file_path` is read, never written.   |
+|--------------------------------------------------------------------|---------------------------------------------------|
+| [`WRITE_VERB`](#crowsnest.ownwork.WRITE_VERB)        | A shell command line that may write files.        |
+
+### Functions
+
+| [`data_roots`](#crowsnest.ownwork.data_roots)()                                       | Where apps keep their data: `$XDG_DATA_HOME`, else `~/.local/share`.                                                                                            |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`gh_prs`](#crowsnest.ownwork.gh_prs)(slug, branch)                               | The pull requests whose head branch is `branch`, any state, from the `gh` CLI: `[{state, headRefOid, headRepositoryOwner, baseRefName, isDraft, title, body}]`. |
+| [`is_held`](#crowsnest.ownwork.is_held)(pr)                                        | Is this open pull request parked on purpose: a draft, or a stated hold?                                                                                         |
+| [`own_unlanded`](#crowsnest.ownwork.own_unlanded)(work, checkouts, \*, since, git, ...) | Why this session's *own* work in these checkouts is not landed; `[]` when all of it is, or is held.                                                             |
+| [`own_work`](#crowsnest.ownwork.own_work)(transcripts)                              | The session's own acts, read from its tool *calls* in these transcripts (the main one and its subagents').                                                      |
+| [`standing`](#crowsnest.ownwork.standing)(repo, rev, branch, \*, is_landed, ...)    | `"landed"`, `"held"`, or `None` (unlanded) for `rev`, the tip of `branch` (`""` for a detached HEAD, which only ancestry can land).                             |
+
+### Classes
+
+| [`OwnWork`](#crowsnest.ownwork.OwnWork)([written, commands, cwds, names])   | A session's own acts: files its edits wrote, its shell commands, where it ran, and the branch names it named without a command (`EnterWorktree`).   |
+|----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
+
+### *class* crowsnest.ownwork.OwnWork(written=frozenset({}), commands=(), cwds=frozenset({}), names=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A session’s own acts: files its edits wrote, its shell commands, where it ran, and
+the branch names it named without a command (`EnterWorktree`).
+
+#### committed_in(worktree)
+
+Did a commit-making command run in or name this worktree?
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### ran_in(worktree)
+
+Did the session run in, edit in, or name this worktree?
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### wrote(path, , root)
+
+Did the session write `path` (absolute, real), in a checkout at `root`?
+
+Yes when its edits wrote it (or a file inside it, for an untracked folder), when a
+writing command names it, or when a writing command ran in or named a folder
+holding it and the path changed while that command ran (a script, a formatter, a
+`git stash pop`). A path that no longer exists counts under such a folder.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.ownwork.READ_ONLY_TOOLS *= frozenset({'Glob', 'Grep', 'LS', 'NotebookRead', 'Read'})*
+
+Tools whose `file_path` is read, never written. Any other tool’s counts as a write,
+which errs toward keeping a session.
+
+### crowsnest.ownwork.WRITE_VERB *= re.compile('\\\\bsed\\\\b[^\\\\n]\*\\\\s-i|\\\\bperl\\\\s+-[a-z]\*i|(?<![<>&\\\\d])>{1,2}\\\\s\*[^\\\\s&>]|\\\\btee\\\\b\\\\bgit\\\\b[^\\\\n;&|]\*?\\\\b(?:add|mv|rm|apply|am|commit|checkout|restore|reset|stash|merge|rebase|cherry-pick|pull|rever)*
+
+A shell command line that may write files. A read (`cat`, `rg`, `sed -n`)
+attributes nothing. Broad on purpose: a write is attributed only to paths the line
+names, or that changed while it ran, under a folder the line names or ran in.
+
+### crowsnest.ownwork.data_roots()
+
+Where apps keep their data: `$XDG_DATA_HOME`, else `~/.local/share`. Uncommitted
+state in a checkout under one is an app’s store (equerry’s verdicts, say), not a
+session’s work. An `$XDG_DATA_HOME` that holds the home folder is ignored.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### crowsnest.ownwork.gh_prs(slug, branch)
+
+The pull requests whose head branch is `branch`, any state, from the `gh` CLI:
+`[{state, headRefOid, headRepositoryOwner, baseRefName, isDraft, title, body}]`. `[]` when
+`gh` cannot answer, which credits nothing.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.ownwork.is_held(pr)
+
+Is this open pull request parked on purpose: a draft, or a stated hold?
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.ownwork.own_unlanded(work, checkouts, \*, since, git, is_landed, prs=<function gh_prs>, memo=None, not_work=None)
+
+Why this session’s *own* work in these checkouts is not landed; `[]` when all of
+it is, or is held. `checkouts` is `{git common dir: worktree roots it touched}`.
+
+`git(args, cwd=)` raises when git cannot answer, and so does this (the caller keeps
+the session). `memo` carries git and pull-request answers across sessions of one run,
+so a shared checkout is asked once. `not_work` are the folders whose checkouts’
+uncommitted state is an app’s data (default [`data_roots()`](#crowsnest.ownwork.data_roots)).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.ownwork.own_work(transcripts)
+
+The session’s own acts, read from its tool *calls* in these transcripts (the main
+one and its subagents’). Raises `OSError` when the first cannot be read.
+
+* **Return type:**
+  [`OwnWork`](#crowsnest.ownwork.OwnWork)
+
+### crowsnest.ownwork.standing(repo, rev, branch, , is_landed, prs, git, memo=None, defaults=('main', 'master'))
+
+`"landed"`, `"held"`, or `None` (unlanded) for `rev`, the tip of `branch`
+(`""` for a detached HEAD, which only ancestry can land).
+
+Landed: an ancestor of a default branch, or the head of a merged pull request. Held:
+the head of an open pull request that is a draft or states its hold – the pull
+request must carry this very tip, or local commits past it would hide behind it. A
+merged pull request counts only into a default branch: one merged into a stacked
+branch never reached main (the rule priv#443 uses too).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

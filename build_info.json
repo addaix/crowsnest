@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-03T10:25:58Z",
+  "built_at": "2026-12-03T14:53:31Z",
   "package": {
     "name": "crowsnest",
-    "version": "0.0.159",
+    "version": "0.0.160",
     "display_name": "crowsnest",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "fc21aa14cd7bd1db855e7faedd11b3577d05ae28",
-    "short_commit": "fc21aa1",
+    "commit": "4a0bf7c41358428f7dda5452e73ef175dc2cab1d",
+    "short_commit": "4a0bf7c",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/crowsnest",
-    "commit_url": "https://github.com/thorwhalen/crowsnest/commit/fc21aa14cd7bd1db855e7faedd11b3577d05ae28",
+    "commit_url": "https://github.com/thorwhalen/crowsnest/commit/4a0bf7c41358428f7dda5452e73ef175dc2cab1d",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/crowsnest",
-    "sha": "fc21aa14cd7bd1db855e7faedd11b3577d05ae28",
+    "sha": "4a0bf7c41358428f7dda5452e73ef175dc2cab1d",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47085607364",
-    "run_url": "https://github.com/thorwhalen/crowsnest/actions/runs/47085607364",
+    "run_id": "47131421798",
+    "run_url": "https://github.com/thorwhalen/crowsnest/actions/runs/47131421798",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -55,21 +55,19 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 47,
-    "objects_documented": 553
+    "modules_documented": 48,
+    "objects_documented": 565
   },
   "pypi": {
     "checked": true,
     "latest": "0.0.160",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/crowsnest && cd crowsnest\ngit checkout fc21aa14cd7bd1db855e7faedd11b3577d05ae28\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/crowsnest && cd crowsnest\ngit checkout 4a0bf7c41358428f7dda5452e73ef175dc2cab1d\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.159) is behind the latest release on PyPI (0.0.160): `pip install crowsnest` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

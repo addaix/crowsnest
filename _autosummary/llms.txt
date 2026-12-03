@@ -33,6 +33,7 @@
 - [crowsnest.mdlite](crowsnest.mdlite.html.md): A small, safe markdown to HTML renderer for a session’s reply (#234).
 - [crowsnest.open](crowsnest.open.html.md): Bring a live session’s terminal to the front, or say where it runs.
 - [crowsnest.owed](crowsnest.owed.html.md): What the person owes their sessions: the open &#96;manual-task&#96; issues openloops lists.
+- [crowsnest.ownwork](crowsnest.ownwork.html.md): What work a session made itself, and whether that work has landed (#198).
 - [crowsnest.paths](crowsnest.paths.html.md): Where crowsnest keeps what is not code: the data directory, and nothing else.
 - [crowsnest.publish](crowsnest.publish.html.md): Deliver the report page to a place its owner can open from anywhere – by their route, not ours.
 - [crowsnest.question_pages](crowsnest.question_pages.html.md): Read-only pages of the sessions that hold an answer you have not read (#235).
