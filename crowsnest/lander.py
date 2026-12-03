@@ -670,9 +670,27 @@ def _failure_of(analysis, conflict) -> str:
             tests = list(outcome.failing_tests or outcome.failing_files or ())[:5]
             if tests:
                 return ": " + ", ".join(f"`{t}`" for t in tests)
-            tail = (outcome.stdout_tail or "").strip().splitlines()[-1:]
-            return f": `{tail[0][:200]}`" if tail else ""
+            line = failure_line(outcome.stdout_tail or "")
+            return f": `{line}`" if line else ""
     return ""
+
+
+def failure_line(tail: str) -> str:
+    r"""The line of a validation's output that says what failed: the first that starts
+    with ``FAIL`` (or a test runner's cross), else the last that is not a package
+    manager's warning; ``''`` when there is none.
+
+    >>> failure_line('PASS  a\nFAIL  test / Test (vitest)\nGATE FAIL\nnpm warn x')
+    'FAIL  test / Test (vitest)'
+    >>> failure_line('ok\nError: boom\nnpm warn deprecated y')
+    'Error: boom'
+    """
+    lines = [x.strip() for x in tail.splitlines() if x.strip()]
+    for line in lines:
+        if line.split()[0] in {"FAIL", "FAILED", "×", "✗"}:
+            return line[:200]
+    rest = [x for x in lines if not x.lower().startswith(("npm warn", "npm notice"))]
+    return rest[-1][:200] if rest else ""
 
 
 # --------------------------------------------------------------------------- landing
@@ -826,12 +844,19 @@ def _load() -> float:
 
 
 def _default_validate(settings: LanderSettings):
+    """The settings' command, its narrowing, and ``retries`` reruns of a failure."""
     from mergeset import command_validation
+    from mergeset.validation import flake_tolerant
 
-    return command_validation(
+    validate = command_validation(
         settings.validate,
         timeout=settings.timeout_minutes * 60,
         narrow=settings.narrow or None,
+    )
+    return (
+        flake_tolerant(validate, retries=settings.retries)
+        if settings.retries
+        else validate
     )
 
 
@@ -930,6 +955,8 @@ def _check_settings(repo: str, settings: LanderSettings) -> str:
         return f'[lander."{repo}"] needs a checkout and a validate command'
     if settings.landing not in LANDINGS:
         return f'[lander."{repo}"] landing must be one of {LANDINGS}'
+    if settings.retries < 0:
+        return f'[lander."{repo}"] retries must be 0 or more'
     if settings.batch < 1 or settings.max_evaluations < 1:
         return f'[lander."{repo}"] batch and max_evaluations must be at least 1'
     return ""
