@@ -18,6 +18,7 @@ import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 
+from crowsnest import conflictwarn as _conflictwarn
 from crowsnest import hook as _hook
 from crowsnest import init as _init
 from crowsnest import ledger as _ledger
@@ -1489,13 +1490,27 @@ def hook(event: str, *, home: str | None = None):
     `crowsnest hook stop`, and a `Notification` hook running `crowsnest hook
     notification` (`crowsnest init` writes them for you). Prints nothing and always
     exits 0: a crowsnest that is broken must not break the session it is watching.
+
+    `pr-opened` and `pushed` are the early conflict warning (#305), `PostToolUse` hooks
+    on `gh pr create` and `git push`: in a repository listed in `[conflict_warn] repos`
+    they print the collisions for the session to read, and tell the sessions working on
+    the other PRs. Off by default.
     """
     try:
         try:
             payload = _json.loads(sys.stdin.read() or "{}")
         except ValueError:
             payload = {}  # `handle` logs the why; the hook still exits 0
-        _hook.handle(event, payload if isinstance(payload, dict) else {}, home=home)
+        payload = payload if isinstance(payload, dict) else {}
+        if event in _conflictwarn.KINDS:
+            # A PostToolUse hook whose output the model reads: the conflict warning (#305).
+            out = _conflictwarn.hook_output(
+                _conflictwarn.handle(event, payload, home=home)
+            )
+            if out:
+                print(_json.dumps(out))
+            return
+        _hook.handle(event, payload, home=home)
     except Exception:  # noqa: BLE001, S110 -- `handle` logged it; exiting 0 is the job
         pass
 

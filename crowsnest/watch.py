@@ -92,6 +92,9 @@ HOOK_KINDS = {
     # and so can say that the publisher is late.
     "page_stale": "stale",
     "page_fresh": "fresh",
+    # A PR opened or pushed collides with another open PR (``crowsnest.conflictwarn``,
+    # #305). Not loud: the sessions concerned were told directly.
+    "collision": "collision",
 }
 
 #: Notification types that are not a request. Claude Code sends ``idle_prompt`` when a

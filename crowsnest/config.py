@@ -1116,6 +1116,40 @@ def _typed_table(path, key: str, cls):
     return cls(**values)
 
 
+#: The config file's table for the early conflict warning (:mod:`crowsnest.conflictwarn`).
+CONFLICT_WARN_KEY = "conflict_warn"
+
+
+@dataclass(frozen=True)
+class ConflictWarnSettings:
+    """The ``[conflict_warn]`` table: which repositories warn when a change opens (#305).
+
+    ``repos`` lists ``owner/name`` patterns (``fnmatch``: ``owner/*``, or ``*`` for every
+    repository). Empty, the default, is off: nothing is checked and nobody is told.
+    ``on_push`` also checks when a branch with an open PR is pushed again. ``tell_owners``
+    tells the live session working on the other change, as well as the one that opened
+    this one.
+
+    >>> ConflictWarnSettings().repos, ConflictWarnSettings().on_push
+    ((), True)
+    """
+
+    repos: tuple = ()
+    on_push: bool = True
+    tell_owners: bool = True
+
+
+def conflict_warn_settings(*, path: str | Path | None = None) -> ConflictWarnSettings:
+    """The config file's ``[conflict_warn]`` table, or the defaults (off).
+
+    .. code-block:: toml
+
+        [conflict_warn]
+        repos = ["me/busy-app", "me/other-app"]
+    """
+    return _typed_table(path, CONFLICT_WARN_KEY, ConflictWarnSettings)
+
+
 #: The config file's table for carrying ledgers to their page (:mod:`crowsnest.ledger_mirror`).
 LEDGERS_KEY = "ledgers"
 
