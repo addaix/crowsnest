@@ -21,7 +21,9 @@ Three mechanisms here, each answering one way that happened:
   A person closes by name with :func:`close` (#193), where naming a session stands in for
   the idle-age and ledger checks and nothing else; :func:`finished` proposes the names,
   splitting what passes into finished (the ledger says done) and for review (it says
-  nothing), and closes nothing.
+  nothing), and closes nothing. A session that says it is done can be archived
+  (:func:`archive_state`, #303) when the closing checks agree: its claim stands in for
+  the idle age, as naming does, and :func:`finished` lists those first.
 * **OOM tiers** (:func:`oom_pass`): every registered session's process tree gets an
   ``oom_score_adj`` by what it is doing, so that when memory runs out anyway the kernel
   takes an idle worker first and the lookout last.
@@ -56,11 +58,14 @@ from crowsnest.paths import data_dir
 from crowsnest.registry import LiveSession, claude_home, live_sessions, pid_alive
 
 __all__ = [
+    "ARCHIVE_CHECKS",
     "DFLT_CHECKS",
     "NAMED_CHECKS",
     "SELECT_CHECKS",
     "ReapContext",
     "SpawnRefused",
+    "archivable",
+    "archive_state",
     "claude_alive",
     "close",
     "finished",
@@ -1166,6 +1171,72 @@ SELECT_CHECKS: tuple[Callable[[LiveSession, ReapContext], str | None], ...] = tu
     c for c in DFLT_CHECKS if c is not check_ledger_done
 )
 
+#: The checks that verify a session's own "done" (#303). The session's claim -- its
+#: ledger's ``state`` saying done, newer than its last prompt -- stands in for the idle
+#: age, as a person naming it does; everything else still keeps it, above all the
+#: unlanded-work check. The claim is the session's word; these are the verifier.
+ARCHIVE_CHECKS: tuple[Callable[[LiveSession, ReapContext], str | None], ...] = (
+    NAMED_CHECKS
+)
+
+
+def archive_state(
+    session: LiveSession,
+    ctx: ReapContext,
+    *,
+    checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] = ARCHIVE_CHECKS,
+) -> dict | None:
+    """Whether a session that says it is done can be archived; ``None`` when it says not.
+
+    The signal is the ledger's ``state`` field opening with ``done`` (or
+    ``safe_to_close``), which triage reads as ``safe_to_close``: a session sets it with
+    ``crowsnest ledger <name> --state 'done — <evidence>'``. Saying it is not enough.
+    The claim must be newer than the session's last prompt, and :data:`ARCHIVE_CHECKS`
+    must find nothing to keep, so a session with unlanded work of its own is never
+    archivable, whatever its ledger says. Returns ``{"archivable": bool, "why": str}``;
+    ``why`` is what keeps it, empty when nothing does.
+    """
+    if _ledger_group(session.session_id, ctx) != "safe_to_close":
+        return None
+    try:
+        stale = _not_done(session, ctx)
+    except Exception as exc:  # noqa: BLE001 -- doubt keeps it
+        stale = f"ledger_done could not tell: {exc}"
+    if stale:
+        return {"archivable": False, "why": stale}
+    reasons = _reasons(session, ctx, checks)
+    return {"archivable": not reasons, "why": "; ".join(reasons)}
+
+
+def archivable(
+    *,
+    home: str | Path | None = None,
+    config: str | Path | None = None,
+    settings: GuardSettings | None = None,
+    sessions: Sequence[LiveSession] | None = None,
+    ctx: ReapContext | None = None,
+    checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] = ARCHIVE_CHECKS,
+) -> dict[str, dict]:
+    """:func:`archive_state` of every session that says it is done, by session id.
+
+    Sessions that say nothing, or something else, are left out: only a claim is
+    verified, so the git work runs for those few sessions alone.
+    """
+    settings = guard_settings(path=config) if settings is None else settings
+    if sessions is None:
+        sessions = _local_sessions(
+            home=home, config=config, is_alive=claude_alive, only_home=True
+        )
+    if ctx is None:
+        ctx = _context(settings=settings, home=home, config=config, sessions=sessions)
+    out = {}
+    for s in sessions:
+        state = archive_state(s, ctx, checks=checks)
+        if state is not None:
+            out[s.session_id] = state
+    return out
+
+
 #: How much of a session's last reply :func:`finished` shows for review: its opening
 #: (what it did) and its end (where an ask to the person sits).
 LAST_WORDS_HEAD = 160
@@ -1283,6 +1354,9 @@ def finished(
     sessions: Sequence[LiveSession] | None = None,
     ctx: ReapContext | None = None,
     checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] = SELECT_CHECKS,
+    claimed_checks: Sequence[
+        Callable[[LiveSession, ReapContext], str | None]
+    ] = ARCHIVE_CHECKS,
     words: Callable[[LiveSession], str] = last_words,
 ) -> dict:
     """Propose what to close: the sessions that pass every check but the ledger's, sorted.
@@ -1297,9 +1371,15 @@ def finished(
       guesses, so a quiet ledger is never taken for a finished one;
     * **kept** when its ledger says anything else (it needs the person, or is working).
 
-    ``finished`` and ``review`` are session ids, and ``command`` -- the ``crowsnest
-    close`` line for the finished ones, what a lookout proposes and the person answers
-    yes to -- names them by id: an answer can come hours later, and by then a name may
+    **Archivable** (#303) are the sessions whose ledger says done, newer than their last
+    prompt, and that ``claimed_checks`` (:data:`ARCHIVE_CHECKS`) let through: the
+    claim stands in for the idle age, so a session that finished an hour ago is listed
+    too. It is every finished session and those not yet idle long enough, finished
+    first, then by how long each has been idle.
+
+    ``archivable``, ``finished`` and ``review`` are session ids, and ``command`` -- the
+    ``crowsnest close`` line for the archivable ones, what a lookout proposes and the
+    person answers yes to -- names them by id: an answer can come hours later, and by then a name may
     belong to a new session that :func:`close` would close without the idle and ledger
     checks. A row's ``name`` is in ``plan``.
     """
@@ -1323,11 +1403,17 @@ def finished(
         ctx = replace(ctx, settings=replace(ctx.settings, idle_hours=settings.idle_hours))
     by_pid = {s.pid: s for s in sessions}
     rows = plan(sessions=sessions, settings=settings, ctx=ctx, checks=checks)
-    done, review = [], []
+    done, review, recent = [], [], []
     for row in rows:
         s = by_pid[row["session"]["pid"]]
         group = row["ledger"] = _ledger_group(s.session_id, ctx)
         if not row["close"]:
+            if group == "safe_to_close":
+                state = archive_state(s, ctx, checks=claimed_checks)
+                if state and state["archivable"]:
+                    row["close"] = row["archivable"] = True
+                    row["keep_because"] = []
+                    recent.append(row)
             continue
         row["close"] = False
         if group not in ("safe_to_close", "unclassified"):
@@ -1338,16 +1424,18 @@ def finished(
         except Exception as exc:  # noqa: BLE001 -- doubt sends it to review, never to close
             stale = f"ledger_done could not tell: {exc}"
         if group == "safe_to_close" and stale is None:
-            row["close"] = True
+            row["close"] = row["archivable"] = True
             done.append(row)
             continue
         row["keep_because"] = [stale or "its ledger says nothing (unclassified)"]
         row["last_words"] = words(s)
         review.append(row)
-    ids = [r["session"]["session_id"] for r in done]
+    recent.sort(key=lambda r: -r["session"]["idle_hours"])
+    ids = [r["session"]["session_id"] for r in (*done, *recent)]
     return {
         "idle_hours": ctx.settings.idle_hours,
-        "finished": ids,
+        "archivable": ids,
+        "finished": [r["session"]["session_id"] for r in done],
         "review": [r["session"]["session_id"] for r in review],
         "command": "crowsnest close -- " + " ".join(map(shlex.quote, ids)) if ids else "",
         "plan": rows,

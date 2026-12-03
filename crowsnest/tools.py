@@ -264,6 +264,7 @@ def roster(
     ledger_dir: str | Path | None = None,
     resolvers=None,
     text_limit: int = ROSTER_TEXT_LIMIT,
+    archive: bool = False,
     _pages: dict | None = None,
 ) -> dict:
     """Every live session, most urgent first, each with a clipped view of its activity.
@@ -294,6 +295,13 @@ def roster(
     quotes was said, taken from its source (:mod:`crowsnest.said`). That thing is the last
     words, the question the session waits on, or the call in flight. Both are empty when
     no source gives a time. Every surface renders the time from these two fields.
+
+    ``archive=True`` (#303) gives each session that says it is done (its ledger's
+    ``state``) an ``archive`` field, ``{"archivable": bool, "why": str}``: archivable
+    only when the closing checks agree (:func:`crowsnest.guard.archive_state`), so one
+    with unlanded work of its own is not, whatever it claims. Off by default: it reads
+    triage and runs git for those sessions, and a session on another machine is never
+    judged (its checkouts are not here).
     """
     links = activity if links is None else links
     if links:  # the only use of a ledger; `--brief` reads no config table it does not use
@@ -327,9 +335,27 @@ def roster(
         row["model"], row["model_source"] = _model_row(
             s, home=home, all_homes=all_homes, config=config
         )
+    if archive:
+        states = _archive_states(found, home=home, all_homes=all_homes, config=config)
+        for s, row in zip(found, rows):
+            if s.session_id in states:
+                row["archive"] = states[s.session_id]
     from crowsnest.said import with_said
 
     return {"sessions": [with_said(r) for r in rows], "counts": _counts(rows)}
+
+
+def _archive_states(found, *, home, all_homes: bool, config) -> dict[str, dict]:
+    """:func:`crowsnest.guard.archivable` over this machine's sessions among ``found``."""
+    from crowsnest import guard
+    from crowsnest.registry import is_local
+
+    here = [s for s in found if is_local(s.pid_domain)]
+    if not here:
+        return {}
+    return guard.archivable(
+        sessions=here, home=None if all_homes else home, config=config
+    )
 
 
 def _session_model(pid: int, *, home: str | Path | None = None) -> tuple[str, str]:

@@ -1436,3 +1436,96 @@ def test_another_sessions_leftovers_in_a_shared_checkout_do_not_keep_it(repo, tm
         sessions=[s], ctx=_ctx(verdicts=_done(s), touched_cache=tmp_path / "d")
     )
     assert not rows[0]["close"] and "theirs.py" in rows[0]["keep_because"][0]
+
+
+# --------------------------------------------------------------------------------------
+# The done signal (#303): a session's claim, verified by the closing check
+
+
+def _claims_with_own_dirt(repo, tmp_path, pid, *, name):
+    """A session that says done but left an untracked file it wrote itself."""
+    (repo / f"wip{pid}.py").write_text("x")
+    s = _worker(repo, tmp_path, pid, name=name)
+    with open(s.transcript, "a") as f:
+        f.write(json.dumps(_wrote(repo / f"wip{pid}.py")) + "\n")
+    return s
+
+
+def test_a_done_claim_is_archivable_only_when_the_closing_check_agrees(repo, tmp_path):
+    clean = _worker(repo, tmp_path, 1, name="clean")
+    dirty = _claims_with_own_dirt(repo, tmp_path, 2, name="dirty")
+    quiet = _worker(repo, tmp_path, 3, name="quiet")
+    ctx = _ctx(verdicts=_done(clean, dirty), touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch("2026-01-01T00:10:00Z")  # minutes after: not idle long
+    got = guard.archivable(sessions=[clean, dirty, quiet], ctx=ctx)
+    assert got[clean.session_id] == {"archivable": True, "why": ""}
+    assert got[dirty.session_id]["archivable"] is False
+    assert "unlanded" in got[dirty.session_id]["why"]
+    assert quiet.session_id not in got  # it claims nothing, so nothing is judged
+
+
+def test_a_stale_done_claim_is_not_archivable(repo, tmp_path):
+    s = _worker(repo, tmp_path, 1, name="old")
+    ctx = _ctx(
+        verdicts=_done(s, said_at="2025-01-01T00:00:00Z"), touched_cache=tmp_path / "c"
+    )
+    got = guard.archive_state(s, ctx)
+    assert got["archivable"] is False and "older than its last prompt" in got["why"]
+
+
+def test_finished_lists_archivable_sessions_first_however_recent(repo, tmp_path):
+    idle = _worker(repo, tmp_path, 1, name="idle")
+    recent = _worker(repo, tmp_path, 2, name="recent")
+    dirty = _claims_with_own_dirt(repo, tmp_path, 3, name="dirty")
+    quiet = _worker(repo, tmp_path, 4, name="quiet")
+    ctx = _ctx(verdicts=_done(idle, recent, dirty), touched_cache=tmp_path / "c")
+    # `recent` spoke an hour before now; the others' only turn is a day older.
+    with open(recent.transcript, "a") as f:
+        f.write(json.dumps({"timestamp": "2026-01-02T23:00:00Z", "cwd": str(repo)}))
+        f.write("\n")
+    from fixtures import assistant
+
+    with open(recent.transcript, "a") as f:
+        f.write(json.dumps(assistant("Done.", at="2026-01-02T23:00:00Z")) + "\n")
+    ctx.now = guard._epoch("2026-01-03T00:00:00Z")
+    got = guard.finished(
+        sessions=[quiet, recent, dirty, idle],
+        settings=GuardSettings(idle_hours=12),
+        ctx=ctx,
+        words=lambda s: "",
+    )
+    assert got["finished"] == [idle.session_id]
+    assert got["archivable"] == [idle.session_id, recent.session_id]
+    assert got["review"] == [quiet.session_id]
+    assert got["command"] == f"crowsnest close -- {idle.session_id} {recent.session_id}"
+    rows = {r["session"]["name"]: r for r in got["plan"]}
+    assert not rows["dirty"]["close"] and "unlanded" in rows["dirty"]["keep_because"][0]
+
+
+def test_the_roster_marks_archivable_only_where_the_check_agrees(
+    repo, tmp_path, monkeypatch
+):
+    from crowsnest import tools
+
+    clean = _worker(repo, tmp_path, 1, name="clean")
+    dirty = _claims_with_own_dirt(repo, tmp_path, 2, name="dirty")
+    quiet = _worker(repo, tmp_path, 3, name="quiet")
+    ctx = _ctx(verdicts=_done(clean, dirty), touched_cache=tmp_path / "c")
+    monkeypatch.setattr(tools, "sessions", lambda **k: [clean, dirty, quiet])
+    monkeypatch.setattr(guard, "_context", lambda **k: ctx)
+    monkeypatch.setattr(tools, "_session_model", lambda pid, **k: ("", ""))
+    rows = {
+        r["label"]: r
+        for r in tools.roster(activity=False, archive=True, home=tmp_path)["sessions"]
+    }
+    assert rows["clean"]["archive"] == {"archivable": True, "why": ""}
+    assert rows["dirty"]["archive"]["archivable"] is False
+    assert "archive" not in rows["quiet"]
+    plain = tools.roster(activity=False, home=tmp_path)["sessions"]
+    assert all("archive" not in r for r in plain)  # off unless asked: it runs git
+
+    from crowsnest.__main__ import _archive_mark
+
+    assert _archive_mark(rows["clean"]) == "[archivable] "
+    assert _archive_mark(rows["dirty"]).startswith("[says done; kept: unlanded")
+    assert _archive_mark(rows["quiet"]) == ""

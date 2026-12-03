@@ -149,8 +149,14 @@ def roster(
     said, from the transcript. A waiting row has no second time: it began waiting on its
     question when its status changed, so the status age already is that time. `--json`
     prints the rows, each with its time as `said_at` and `said_at_basis`.
+
+    A session whose ledger says it is done is marked `[archivable]` when the closing
+    check agrees, and `[says done; kept: ...]` when it finds work of the session's own
+    still unlanded (#303). `--brief` judges none.
     """
-    result = tools.roster(home=home, all_homes=all_homes, activity=not brief)
+    result = tools.roster(
+        home=home, all_homes=all_homes, activity=not brief, archive=not brief
+    )
     if json:
         return _json.dumps(result, indent=2)
     lines = []
@@ -168,8 +174,10 @@ def roster(
             # A registry time is the status change the age column already shows.
             registry = row.get("said_at_basis") == _said.REGISTRY
             when = "" if registry else f"{_when(row.get('said_at', ''))} "
-            quoted = _row_detail(row, max(20, width - len(head) - len(when)))
-            detail = when + quoted if quoted else ""
+            mark = _archive_mark(row)
+            room = max(20, width - len(head) - len(when) - len(mark))
+            quoted = _row_detail(row, room)
+            detail = mark + (when + quoted if quoted else "")
         lines.append((head + detail).rstrip())
     counts = result["counts"]
     summary = ", ".join(f"{n} {k}" for k, n in counts.items() if n)
@@ -178,6 +186,21 @@ def roster(
     if alarm:
         lines.append(alarm)
     return "\n".join(lines)
+
+
+#: How much of what keeps a self-declared done session the roster shows.
+ARCHIVE_WHY_SHOWN = 60
+
+
+def _archive_mark(row: dict) -> str:
+    """``[archivable] `` or ``[says done; kept: <why>] `` for a session that says it is
+    done (#303), ``""`` for every other row."""
+    state = row.get("archive")
+    if not state:
+        return ""
+    if state.get("archivable"):
+        return "[archivable] "
+    return f"[says done; kept: {_one_line(state.get('why') or '?', ARCHIVE_WHY_SHOWN)}] "
 
 
 def _ledger_alarm(*, config: str | None = None, ledger_dir: str | None = None) -> str:
@@ -1950,10 +1973,12 @@ def close(
     and logged with the `claude --resume` line that brings it back (in its own account).
     `--dry-run` only says what would happen.
 
-    `--finished` sorts every session that passes the reaper's other checks, idle for
-    `--idle-hours` (default `[guard] idle_hours`): *finished* when its ledger says done,
-    *review* when it says nothing (shown with its last words, for you to decide), and
-    prints the `crowsnest close` line for the finished ones, by id. A lookout proposes
+    `--finished` lists first the *archivable* sessions (#303): their ledger says done,
+    newer than their last prompt, and the closing check agrees, however recently they
+    stopped. Then *review*: sessions idle for `--idle-hours` (default `[guard]
+    idle_hours`) that pass every other check and whose ledger says nothing (shown with
+    their last words, for you to decide). It prints the `crowsnest close` line for the
+    archivable ones, by id. A lookout proposes
     that line; the person runs it. Review sessions are never in it: add one by its id
     once you have read it.
     """
@@ -1994,15 +2019,17 @@ def _finished_page(result: dict) -> str:
         s = rows[sid]["session"]
         return f"  {s['name']:<24} {sid}  {s['idle_hours']:>6.1f}h  {s['cwd']}"
 
+    archivable = result.get("archivable", result["finished"])
     head = (
-        f"{len(result['finished'])} finished, {len(result['review'])} to review, of "
-        f"{len(result['plan'])} live sessions (idle {result['idle_hours']:g}h or more, "
-        "nothing unlanded); nothing was closed."
+        f"{len(archivable)} archivable ({len(result['finished'])} idle "
+        f"{result['idle_hours']:g}h or more), {len(result['review'])} to review, of "
+        f"{len(result['plan'])} live sessions; nothing unlanded in any; "
+        "nothing was closed."
     )
     out = [head]
-    if result["finished"]:
-        out += ["", "Finished (the ledger says done):"]
-        out += [line(n) for n in result["finished"]]
+    if archivable:
+        out += ["", "Archivable (the session says done, and the closing check agrees):"]
+        out += [line(n) for n in archivable]
     if result["review"]:
         out += [
             "",
@@ -2013,7 +2040,7 @@ def _finished_page(result: dict) -> str:
             words = rows[sid].get("last_words") or "(no reply in view)"
             out.append(f"      {words}")
     if result["command"]:
-        out += ["", f"To close the finished ones: {result['command']}"]
+        out += ["", f"To close the archivable ones: {result['command']}"]
     return "\n".join(out)
 
 
