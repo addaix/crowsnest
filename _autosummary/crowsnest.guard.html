@@ -286,8 +286,8 @@ cap applies only when <code class="docutils literal notranslate"><span class="pr
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.reap" title="crowsnest.guard.reap"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reap</span></code></a>(*[, apply, home, config, settings, ...])</p></td>
 <td><p>The plan, and -- only with <code class="docutils literal notranslate"><span class="pre">apply=True</span></code> -- the closes, at most <code class="docutils literal notranslate"><span class="pre">max_closes</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.resume_line" title="crowsnest.guard.resume_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume_line</span></code></a>(session)</p></td>
-<td><p>The shell line that brings a closed session back, in its own account.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.resume_line" title="crowsnest.guard.resume_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume_line</span></code></a>(session, *[, settings])</p></td>
+<td><p>The shell line that brings a closed session back, in its own account and on its own model.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.scoped_home" title="crowsnest.guard.scoped_home"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scoped_home</span></code></a>(home, *[, config])</p></td>
 <td><p>The one home <code class="docutils literal notranslate"><span class="pre">home</span></code> names, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for &quot;this machine's homes&quot;.</p></td>
@@ -553,12 +553,15 @@ close appends <code class="docutils literal notranslate"><span class="pre">{name
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.guard.resume_line">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.guard.</span></span><span class="sig-name descname"><span class="pre">resume_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/guard.html#resume_line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.guard.resume_line" title="Link to this definition">#</a></dt>
-<dd><p>The shell line that brings a closed session back, in its own account.</p>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.guard.</span></span><span class="sig-name descname"><span class="pre">resume_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/guard.html#resume_line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.guard.resume_line" title="Link to this definition">#</a></dt>
+<dd><p>The shell line that brings a closed session back, in its own account and on its own model.</p>
 <p><code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">--resume</span></code> looks only in the account home it runs under, and a terminal may
 export any <code class="docutils literal notranslate"><span class="pre">CLAUDE_CONFIG_DIR</span></code>, so the home is always stated (the session’s
 transcript lives under it): left out, the line answers “no conversation found” in a
-terminal opened with another account.</p>
+terminal opened with another account. The model and effort it last ran on (read from
+its transcript, <code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.spawn.original_record()</span></code>; <code class="docutils literal notranslate"><span class="pre">settings</span></code> gives them
+directly) are stated too, as <code class="docutils literal notranslate"><span class="pre">--model</span></code> and <code class="docutils literal notranslate"><span class="pre">--effort</span></code>: left out, a pasted line
+would start on the account’s default.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">LiveSession</span><span class="p">(</span><span class="n">pid</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">session_id</span><span class="o">=</span><span class="s1">'abc'</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s1">'w'</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="s1">'/r/my repo'</span><span class="p">,</span>
 </span><span data-line="2"><span class="gp">... </span>    <span class="n">kind</span><span class="o">=</span><span class="s1">'interactive'</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="s1">'idle'</span><span class="p">,</span> <span class="n">waiting_for</span><span class="o">=</span><span class="s1">''</span><span class="p">,</span> <span class="n">status_since</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
 </span><span data-line="3"><span class="gp">... </span>    <span class="n">started_at</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">remote_control</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="s1">'2'</span><span class="p">,</span>
@@ -715,7 +718,7 @@ session.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=af3f1973"></script>
+      <script src="../_static/documentation_options.js?v=0b479d6a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

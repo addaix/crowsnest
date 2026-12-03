@@ -63,7 +63,7 @@ cap applies only when `max_sessions` is configured.
 | [`oom_pass`](#crowsnest.guard.oom_pass)(\*[, home, config, settings, ...])        | Write each registered session's tier into its process and every descendant.                                            |
 | [`plan`](#crowsnest.guard.plan)(\*[, home, config, settings, sessions, ...])  | Every live session, each `{"session": row, "close": bool, "keep_because": [...]}`.                                     |
 | [`reap`](#crowsnest.guard.reap)(\*[, apply, home, config, settings, ...])     | The plan, and -- only with `apply=True` -- the closes, at most `max_closes`.                                           |
-| [`resume_line`](#crowsnest.guard.resume_line)(session)                               | The shell line that brings a closed session back, in its own account.                                                  |
+| [`resume_line`](#crowsnest.guard.resume_line)(session, \*[, settings])               | The shell line that brings a closed session back, in its own account and on its own model.                             |
 | [`scoped_home`](#crowsnest.guard.scoped_home)(home, \*[, config])                    | The one home `home` names, or `None` for "this machine's homes".                                                       |
 | [`session_cap`](#crowsnest.guard.session_cap)(settings, mem)                         | How many sessions this machine may run: `max_sessions`, else derived from memory.                                      |
 | [`tick`](#crowsnest.guard.tick)(\*[, home, config, settings])                 | What the timer runs: the OOM pass, then the reaper in `[guard] reap`'s mode.                                           |
@@ -257,14 +257,17 @@ close appends `{name, session_id, cwd, resume, result}` to
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.resume_line(session)
+### crowsnest.guard.resume_line(session, , settings=None)
 
-The shell line that brings a closed session back, in its own account.
+The shell line that brings a closed session back, in its own account and on its own model.
 
 `claude --resume` looks only in the account home it runs under, and a terminal may
 export any `CLAUDE_CONFIG_DIR`, so the home is always stated (the session’s
 transcript lives under it): left out, the line answers “no conversation found” in a
-terminal opened with another account.
+terminal opened with another account. The model and effort it last ran on (read from
+its transcript, `crowsnest.spawn.original_record()`; `settings` gives them
+directly) are stated too, as `--model` and `--effort`: left out, a pasted line
+would start on the account’s default.
 
 ```pycon
 >>> s = LiveSession(pid=1, session_id='abc', name='w', cwd='/r/my repo',
