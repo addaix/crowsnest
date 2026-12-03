@@ -159,8 +159,9 @@ one and its subagents’). Raises `OSError` when the first cannot be read.
 
 Landed: an ancestor of a default branch, or the head of a merged pull request. Held:
 the head of an open pull request that is a draft or states its hold – the pull
-request must carry this very tip, or local commits past it would hide behind it. A
-merged pull request counts only into a default branch: one merged into a stacked
+request must carry this very tip, or local commits past it would hide behind it, and
+a hold must come from this repository, not a fork. A merged pull request counts only
+into a default branch: one merged into a stacked
 branch never reached main (the rule priv#443 uses too).
 
 * **Return type:**

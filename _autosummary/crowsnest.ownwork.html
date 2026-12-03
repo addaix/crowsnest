@@ -404,8 +404,9 @@ one and its subagents’). Raises <code class="docutils literal notranslate"><sp
 (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for a detached HEAD, which only ancestry can land).</p>
 <p>Landed: an ancestor of a default branch, or the head of a merged pull request. Held:
 the head of an open pull request that is a draft or states its hold – the pull
-request must carry this very tip, or local commits past it would hide behind it. A
-merged pull request counts only into a default branch: one merged into a stacked
+request must carry this very tip, or local commits past it would hide behind it, and
+a hold must come from this repository, not a fork. A merged pull request counts only
+into a default branch: one merged into a stacked
 branch never reached main (the rule priv#443 uses too).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -456,7 +457,7 @@ branch never reached main (the rule priv#443 uses too).</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=21fc5ab0"></script>
+      <script src="../_static/documentation_options.js?v=8584dea9"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

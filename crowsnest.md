@@ -1,4 +1,4 @@
-> built 2026-12-03 14:53 UTC from 4a0bf7c (main) · crowsnest 0.0.160. Details: build_info.json
+> built 2026-12-03 15:19 UTC from 8378f02 (main) · crowsnest 0.0.161. Details: build_info.json
 
 # index.html.md
 
@@ -6329,8 +6329,9 @@ one and its subagents’). Raises `OSError` when the first cannot be read.
 
 Landed: an ancestor of a default branch, or the head of a merged pull request. Held:
 the head of an open pull request that is a draft or states its hold – the pull
-request must carry this very tip, or local commits past it would hide behind it. A
-merged pull request counts only into a default branch: one merged into a stacked
+request must carry this very tip, or local commits past it would hide behind it, and
+a hold must come from this repository, not a fork. A merged pull request counts only
+into a default branch: one merged into a stacked
 branch never reached main (the rule priv#443 uses too).
 
 * **Return type:**
@@ -10471,16 +10472,18 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-03 14:53 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/4a0bf7c41358428f7dda5452e73ef175dc2cab1d"><code>4a0bf7c</code></a> on branch <code>main</code>, for **crowsnest 0.0.160** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 15:19 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/8378f0207c25bb52b68a0ccdd7af6cb18a2e894d"><code>8378f02</code></a> on branch <code>main</code>, for **crowsnest 0.0.161** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.161) is behind the latest release on PyPI (0.0.162): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/4a0bf7c41358428f7dda5452e73ef175dc2cab1d"><code>4a0bf7c41358428f7dda5452e73ef175dc2cab1d</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/8378f0207c25bb52b68a0ccdd7af6cb18a2e894d"><code>8378f0207c25bb52b68a0ccdd7af6cb18a2e894d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -10491,9 +10494,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47131421798">47131421798</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47136583156">47136583156</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>4a0bf7c41358428f7dda5452e73ef175dc2cab1d</code> (in the history of the built commit) |
+| Event commit | <code>8378f0207c25bb52b68a0ccdd7af6cb18a2e894d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10518,13 +10521,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.160/">0.0.160</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.162/">0.0.162</a>, newer than the documented version (0.0.161).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 4a0bf7c41358428f7dda5452e73ef175dc2cab1d
+git checkout 8378f0207c25bb52b68a0ccdd7af6cb18a2e894d
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
