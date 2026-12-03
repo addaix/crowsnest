@@ -219,3 +219,41 @@ def test_a_fresh_revive_with_no_history_uses_the_default(tmp_path, monkeypatch, 
         "nobody", cwd=CWD, home=home, config=tmp_path / "none.toml", spawner=started
     )
     assert got["action"] == "fresh" and got["model_source"] == "default"
+
+
+def test_a_1m_context_session_keeps_its_variant(tmp_path):
+    # The request's model id is the plain one; only its context-1m beta says "1M".
+    row = _request("claude-opus-5-5", "high")
+    row["params"]["betas"] = ["oauth-2025-04-20", "context-1m-2025-08-07"]
+    _transcript(tmp_path, "s1", row)
+    r = original_record("s1", cwd=CWD, home=tmp_path)
+    assert (r["model"], r["effort"]) == ("claude-opus-5-5[1m]", "high")
+    plain = _request("claude-opus-5-5", "high")
+    plain["params"]["betas"] = ["oauth-2025-04-20"]
+    _transcript(tmp_path, "s2", plain)
+    assert original_record("s2", cwd=CWD, home=tmp_path)["model"] == "claude-opus-5-5"
+
+
+def _closed(tmp_path, sid):
+    from crowsnest.registry import LiveSession
+
+    return LiveSession(
+        pid=1, session_id=sid, name="w", cwd=CWD, kind="interactive", status="idle",
+        waiting_for="", status_since=0.0, started_at=0.0, remote_control=True, version="2",
+        transcript=str(tmp_path / "projects" / project_slug(CWD) / f"{sid}.jsonl"),
+    )
+
+
+def test_the_resume_line_carries_the_sessions_own_model_and_effort(tmp_path):
+    row = _request("claude-opus-5-5", "xhigh")
+    row["params"]["betas"] = ["context-1m-2025-08-07"]
+    _transcript(tmp_path, "s1", row)
+    line = guard.resume_line(_closed(tmp_path, "s1"))
+    assert " --model 'claude-opus-5-5[1m]' --effort xhigh --resume s1" in line
+    assert f"CLAUDE_CONFIG_DIR={tmp_path.as_posix()} claude --remote-control -n w" in line
+
+
+def test_the_resume_line_states_no_model_when_the_transcript_has_none(tmp_path):
+    line = guard.resume_line(_closed(tmp_path, "nothing-recorded"))
+    assert "--model" not in line and "--effort" not in line
+    assert guard.resume_line(_closed(tmp_path, "x"), settings=("haiku", "low")).count("--model haiku --effort low") == 1

@@ -481,6 +481,18 @@ def _when(stamp) -> datetime | None:
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
+def _is_1m(params: dict) -> bool:
+    """A request made on the 1M-context variant: its model id is the plain one, the beta says so.
+
+    >>> _is_1m({'betas': ['oauth-x', 'context-1m-2025-08-07']}), _is_1m({'betas': []}), _is_1m({})
+    (True, False, False)
+    """
+    betas = params.get("betas")
+    return isinstance(betas, list) and any(
+        isinstance(b, str) and b.startswith("context-1m") for b in betas
+    )
+
+
 def original_record(
     session_id: str,
     *,
@@ -492,7 +504,8 @@ def original_record(
     """What session ``session_id`` last ran on: ``{model, effort, source}``, ``''`` for each unknown.
 
     ``source`` is ``'api-request'`` or ``'assistant'`` (see below), ``''`` when nothing is
-    recorded. Read from the newest ``api-request`` record in the tail of its transcript
+    recorded. A session on the 1M-context variant gets ``[1m]`` after its model (the request's
+    model id is the plain one; its ``context-1m`` beta tells). Read from the newest ``api-request`` record in the tail of its transcript
     (``params.model``, ``params.output_config.effort``), so a ``/model`` or ``/effort``
     during the session counts and the reviver's own defaults never do. Of those, the
     newest of the main thread (``querySource`` ``repl_main_thread``) wins, since a side
@@ -564,6 +577,8 @@ def original_record(
     for _, params, _main in reversed(main or requests):
         model = params.get("model")
         effort = (params.get("output_config") or {}).get("effort")
+        if isinstance(model, str) and model and _is_1m(params) and "[1m]" not in model:
+            model += "[1m]"  # the request's model id drops the variant; its beta keeps it
         return {
             "model": model if isinstance(model, str) else "",
             "effort": effort if isinstance(effort, str) else "",

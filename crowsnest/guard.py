@@ -974,13 +974,16 @@ def notify(
         return False
 
 
-def resume_line(session: LiveSession) -> str:
-    """The shell line that brings a closed session back, in its own account.
+def resume_line(session: LiveSession, *, settings: tuple[str, str] | None = None) -> str:
+    """The shell line that brings a closed session back, in its own account and on its own model.
 
     ``claude --resume`` looks only in the account home it runs under, and a terminal may
     export any ``CLAUDE_CONFIG_DIR``, so the home is always stated (the session's
     transcript lives under it): left out, the line answers "no conversation found" in a
-    terminal opened with another account.
+    terminal opened with another account. The model and effort it last ran on (read from
+    its transcript, :func:`crowsnest.spawn.original_record`; ``settings`` gives them
+    directly) are stated too, as ``--model`` and ``--effort``: left out, a pasted line
+    would start on the account's default.
 
     >>> s = LiveSession(pid=1, session_id='abc', name='w', cwd='/r/my repo',
     ...     kind='interactive', status='idle', waiting_for='', status_since=0.0,
@@ -997,9 +1000,24 @@ def resume_line(session: LiveSession) -> str:
         if session.transcript and len(parents) > 2
         else ""
     )
+    if settings is None:
+        from crowsnest.spawn import original_record
+
+        was = original_record(
+            session.session_id,
+            cwd=session.cwd,
+            home=parents[2] if session.transcript and len(parents) > 2 else None,
+        )
+        settings = (was["model"], was["effort"])
+    model, effort = settings
+    flags = "".join(
+        f" {flag} {shlex.quote(value)}"
+        for flag, value in (("--model", model), ("--effort", effort))
+        if value
+    )
     return (
         f"cd {shlex.quote(session.cwd)} && {env}claude --remote-control "
-        f"-n {shlex.quote(session.label)} --resume {session.session_id}"
+        f"-n {shlex.quote(session.label)}{flags} --resume {session.session_id}"
     )
 
 
