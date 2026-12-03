@@ -410,13 +410,27 @@ def test_unlanded_work_in_a_repo_reached_only_by_an_edit_keeps_the_session(
     assert "unlanded" in rows[0]["keep_because"][0]
 
 
+def _wrote(path, tool="Write"):
+    return {
+        "message": {
+            "content": [
+                {"type": "tool_use", "name": tool, "input": {"file_path": str(path)}}
+            ]
+        }
+    }
+
+
 def test_a_dirty_add_dir_keeps_the_session_even_when_its_cwd_is_clean(
     repo, tmp_path, git_env
 ):
+    """The dirt in the ``--add-dir`` is this session's own write (#198: only its own counts)."""
     extra = tmp_path / "extra"
     _git("init", "-q", "-b", "main", str(extra), cwd=tmp_path)
     (extra / "x").write_text("x")
-    t = _transcript(tmp_path, [{"timestamp": "2026-01-01T00:00:00Z", "cwd": str(repo)}])
+    t = _transcript(
+        tmp_path,
+        [{"timestamp": "2026-01-01T00:00:00Z", "cwd": str(repo)}, _wrote(extra / "x")],
+    )
     s = _session(cwd=str(repo), transcript=str(t))
     ctx = _ctx(
         verdicts=_done(s),
@@ -1080,8 +1094,10 @@ def test_naming_a_protected_session_a_parent_or_the_caller_never_closes_it(
 
 
 def test_naming_a_session_with_unlanded_work_never_closes_it(repo, tmp_path):
-    (repo / "wip.py").write_text("x")  # untracked
+    (repo / "wip.py").write_text("x")  # untracked, and this session's own write
     s = _worker(repo, tmp_path)
+    with open(s.transcript, "a") as f:
+        f.write(json.dumps(_wrote(repo / "wip.py")) + "\n")
     closed = []
     got = guard.close(
         ["w101"],
@@ -1397,3 +1413,26 @@ def test_rewatch_never_wakes_on_doubt(tmp_path):
     assert _rewatch(tmp_path, idle, [], sent)["action"] == "unknown"
     assert tools.rewatch("nobody", home=idle, table=table)["action"] == "absent"
     assert sent == []
+
+
+def test_another_sessions_leftovers_in_a_shared_checkout_do_not_keep_it(repo, tmp_path):
+    """#198: one dirty file and one unmerged branch in a shared checkout kept every session
+    that had ever touched it. Only the session's own work keeps it now."""
+    (repo / "theirs.py").write_text("x")
+    _git("branch", "b8-theirs", cwd=repo)
+    _git("checkout", "-q", "b8-theirs", cwd=repo)
+    (repo / "b8.txt").write_text("b8")
+    _git("add", "b8.txt", cwd=repo)
+    _git("commit", "-qm", "b8", cwd=repo)
+    _git("checkout", "-q", "main", cwd=repo)
+    t = _transcript(tmp_path, [{"timestamp": "2026-01-01T00:00:00Z", "cwd": str(repo)}])
+    s = _session(cwd=str(repo), transcript=str(t))
+    ctx = _ctx(verdicts=_done(s), touched_cache=tmp_path / "c", prs=lambda slug, b: [])
+    rows = guard.plan(sessions=[s], ctx=ctx)
+    assert rows[0]["close"], rows[0]["keep_because"]
+    with open(t, "a") as f:
+        f.write(json.dumps(_wrote(repo / "theirs.py", tool="Edit")) + "\n")
+    rows = guard.plan(
+        sessions=[s], ctx=_ctx(verdicts=_done(s), touched_cache=tmp_path / "d")
+    )
+    assert not rows[0]["close"] and "theirs.py" in rows[0]["keep_because"][0]

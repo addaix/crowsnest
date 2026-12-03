@@ -607,7 +607,10 @@ class ReapContext:
 
     ``verdicts`` maps a session id to its triage verdict (``group``, ``said_at``);
     ``parents`` holds the names of sessions that spawned a live one; ``callers`` the
-    session ids of whoever runs this; ``is_landed`` is :func:`unlanded`'s.
+    session ids of whoever runs this; ``is_landed`` is :func:`unlanded`'s (ancestry);
+    ``prs(slug, branch)`` lists a branch's pull requests, by default
+    :func:`crowsnest.ownwork.gh_prs` (squash merges and stated holds, #198); ``memo``
+    keeps git and pull-request answers for the run, so a shared checkout is asked once.
     """
 
     settings: GuardSettings
@@ -618,6 +621,8 @@ class ReapContext:
     argv_of: Callable[[int], list[str] | None] = lambda pid: None
     touched_cache: Path | None = None
     is_landed: Callable[[Path, str], bool] | None = None
+    prs: Callable[[str, str], list[dict]] | None = None
+    memo: dict = field(default_factory=dict)
 
 
 def _add_dirs(argv: Sequence[str] | None) -> list[str]:
@@ -724,13 +729,39 @@ def _not_done(session: LiveSession, ctx: ReapContext) -> str | None:
 
 
 def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None:
+    """Keep the session while work *it made* is unlanded (#198): its own uncommitted
+    changes, branches it named, the HEAD of a worktree it ran in, an operation in
+    progress, a stash it pushed. Another session's leftovers in a shared checkout, a
+    squash-merged branch, a held pull request, a gone worktree and an app's data checkout
+    keep nothing. See :mod:`crowsnest.ownwork`."""
+    from crowsnest import ownwork
+
     transcript = Path(session.transcript)
     dirs = {session.cwd, *_add_dirs(ctx.argv_of(session.pid))}
     dirs.update(_touched_dirs(transcript, cache_dir=ctx.touched_cache))
-    if not _checkouts(dirs):
+    checkouts = _checkouts(dirs)
+    if not checkouts:
         return "it touched no git checkout, so whether its work landed cannot be told"
+    work = ownwork.own_work(_transcripts(transcript))
     since = min(filter(None, (_first_stamp(transcript), session.started_at)), default=0.0)
-    found = unlanded(dirs, since=since, is_landed=ctx.is_landed)
+    is_landed = ctx.is_landed
+    if is_landed is None:
+
+        def is_landed(repo: Path, rev: str) -> bool:
+            key = ("targets", str(repo))
+            if key not in ctx.memo:
+                ctx.memo[key] = _default_branches(repo)
+            return on_default_branch(repo, rev, targets=ctx.memo[key])
+
+    found = ownwork.own_unlanded(
+        work,
+        checkouts,
+        since=since,
+        git=_git,
+        is_landed=is_landed,
+        prs=ownwork.gh_prs if ctx.prs is None else ctx.prs,
+        memo=ctx.memo,
+    )
     if found:
         more = f" (+{len(found) - 2} more)" if len(found) > 2 else ""
         return "unlanded work: " + "; ".join(found[:2]) + more
