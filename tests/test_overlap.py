@@ -370,7 +370,8 @@ def test_a_checkout_changes_its_branch_and_its_uncommitted_paths(tmp_path):
 
 def test_against_mergesets_own_changes_and_oracle(tmp_path):
     """The default ``overlaps_of`` and mergeset's real ``Change``/``Collision`` shape."""
-    from mergeset.collide import open_changes
+    collide = pytest.importorskip("mergeset.collide")  # the `integrate` extra
+    open_changes = collide.open_changes
 
     origin = _origin(tmp_path)
     _git(origin, "checkout", "-q", "-b", "feat")
