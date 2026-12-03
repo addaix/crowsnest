@@ -1163,21 +1163,24 @@ class DispatchOverlapSettings:
 
     ``enabled``, the default, checks every ``crowsnest spawn`` whose brief names files
     (or ``--touches`` declares them); a brief that names none costs nothing. The check is
-    advice on the dispatch line, never a refusal. ``fetch`` brings the open changes' heads
-    into the clone first (without it, a head not already there is not compared).
+    advice on the dispatch line, never a refusal. ``fetch`` makes ``spawn`` bring the open
+    changes' heads into the clone first; off by default, since that writes refs in a
+    checkout another session may be using, so a head not already there is not compared
+    (``crowsnest overlap`` always fetches). ``budget`` is the seconds the check may take.
 
     >>> DispatchOverlapSettings().enabled, DispatchOverlapSettings().fetch
-    (True, True)
+    (True, False)
     """
 
     enabled: bool = True
-    fetch: bool = True
+    fetch: bool = False
+    budget: float = 20.0
 
 
 def dispatch_overlap_settings(
     *, path: str | Path | None = None
 ) -> DispatchOverlapSettings:
-    """The config file's ``[dispatch_overlap]`` table, or the defaults (on).
+    """The config file's ``[dispatch_overlap]`` table, or the defaults (on, no fetch).
 
     .. code-block:: toml
 

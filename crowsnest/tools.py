@@ -3191,6 +3191,7 @@ def dispatch_overlap(
     prompt: str = "",
     name: str = "",
     force: bool = False,
+    fetch: bool | None = None,
     config: str | Path | None = None,
     **seams,
 ) -> dict:
@@ -3199,17 +3200,27 @@ def dispatch_overlap(
     ``files`` the paths it will touch (globs allowed), ``prompt`` its brief (the files and
     PR URLs it names count too), ``name`` the session it goes to. Off when the config
     file's ``[dispatch_overlap] enabled`` is false, unless ``force`` (the explicit
-    ``crowsnest overlap``). ``seams`` reach :func:`crowsnest.overlap.check`.
+    ``crowsnest overlap``). ``fetch`` defaults to the table's. A config file that cannot
+    be read is a ``skipped`` reason, never an error: this is advice. ``seams`` reach
+    :func:`crowsnest.overlap.check`.
     """
     from crowsnest import overlap as _overlap
     from crowsnest.config import dispatch_overlap_settings
 
-    settings = dispatch_overlap_settings(path=config)
+    try:
+        settings = dispatch_overlap_settings(path=config)
+    except ValueError as exc:
+        return {"advice": "", "items": [], "skipped": f"config not read: {exc}"}
     if not (settings.enabled or force):
         return {"advice": "", "items": [], "skipped": "off ([dispatch_overlap] enabled)"}
-    seams.setdefault("fetch", settings.fetch)
+    seams.setdefault("budget", settings.budget)
     return _overlap.check(
-        cwd or os.getcwd(), files=files, prompt=prompt, name=name, **seams
+        cwd or os.getcwd(),
+        files=files,
+        prompt=prompt,
+        name=name,
+        fetch=settings.fetch if fetch is None else fetch,
+        **seams,
     )
 
 

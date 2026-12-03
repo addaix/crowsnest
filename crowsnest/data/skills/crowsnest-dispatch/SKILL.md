@@ -162,8 +162,11 @@ trees, and their ledgers' `files touched`. It answers one of:
   (the `mergeset` skill).
 - `no overlap`: go ahead.
 
-`crowsnest spawn` runs the same check and prints it under the row, so a spawn you did
-not check first still shows it; read that line. It is advice: nothing is refused, and
+`crowsnest spawn` runs the same check once the session has started (without fetching
+the open changes' heads) and prints it under the row, so a spawn you did not check first
+still shows it; read that line. The session asking is never compared, nor the one being
+started; a file the brief names only to be read (`CLAUDE.md`, `SKILL.md`, a README) is
+not counted unless `--touches` declares it. It is advice: nothing is refused, and
 `[dispatch_overlap] enabled = false` in the config file silences it on `spawn`. Write the
 advice you follow into the brief (part 4, what not to touch).
 

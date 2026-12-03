@@ -1922,7 +1922,7 @@ def spawn(
     already runs its cap of sessions, or one more would leave too little memory -- the
     config file's `[guard]`. A name in `[guard] protect` (the lookout) is never refused.
 
-    Before it starts, the work is compared with the work in flight (#306): the files the
+    Once it has started, the work is compared with the work in flight (#306): the files the
     brief names, and `--touches a.py,pkg/*.py` (the files it will touch, globs allowed),
     against the repository's open changes and the live sessions' branches and `files
     touched` fields. A second line then says `overlap: stack on <branch>`, `wait for
@@ -1932,13 +1932,6 @@ def spawn(
     """
     if not cwd:
         raise ValueError("spawn requires --cwd <dir>")
-    advice = (
-        ""
-        if resume
-        else _overlap_line(
-            tools.dispatch_overlap(cwd, files=_csv(touches), prompt=prompt, name=name)
-        )
-    )
     result = _spawn(
         name,
         cwd=cwd,
@@ -1954,6 +1947,15 @@ def spawn(
         trust=trust,
         permission_mode=permission_mode,
         resume=resume,
+    )
+    # After the spawn, not before: a spawn the guard refuses costs nothing, and the
+    # advice is for the dispatcher, who reads it under the row (#306).
+    advice = (
+        ""
+        if resume
+        else _overlap_line(
+            tools.dispatch_overlap(cwd, files=_csv(touches), prompt=prompt, name=name)
+        )
     )
     where = f" in {result['home']}" if result.get("home") else ""
     # The model is echoed because choosing it is the one decision a dispatcher makes by
@@ -2012,7 +2014,7 @@ def overlap(
     when `[dispatch_overlap] enabled = false`, which only silences `crowsnest spawn`.
     """
     result = tools.dispatch_overlap(
-        cwd, files=_csv(touches), prompt=prompt, name=name, force=True
+        cwd, files=_csv(touches), prompt=prompt, name=name, force=True, fetch=True
     )
     if json:
         return _json.dumps(result, indent=2)
