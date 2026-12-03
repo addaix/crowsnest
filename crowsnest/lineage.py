@@ -171,6 +171,7 @@ SPAWN_VALUE_FLAGS = frozenset(
         "--wait",
         "--permission-mode",
         "--resume",
+        "--touches",
     }
 )
 

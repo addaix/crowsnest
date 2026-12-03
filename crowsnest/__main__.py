@@ -1864,6 +1864,7 @@ def spawn(
     trust: bool = False,
     permission_mode: str | None = None,
     resume: str = "",
+    touches: str = "",
 ) -> str:
     """Start a named session in `--cwd`; waits for it to register, then prints its row.
 
@@ -1920,6 +1921,14 @@ def spawn(
     The machine's limits come first (#171): a spawn is refused (exit 75) when the machine
     already runs its cap of sessions, or one more would leave too little memory -- the
     config file's `[guard]`. A name in `[guard] protect` (the lookout) is never refused.
+
+    Once it has started, the work is compared with the work in flight (#306): the files the
+    brief names, and `--touches a.py,pkg/*.py` (the files it will touch, globs allowed),
+    against the repository's open changes and the live sessions' branches and `files
+    touched` fields. A second line then says `overlap: stack on <branch>`, `wait for
+    <session>` or `batch with <set>`. Advice, never a refusal; `crowsnest overlap` asks
+    the same question without spawning, and `[dispatch_overlap] enabled = false` in the
+    config file turns it off.
     """
     if not cwd:
         raise ValueError("spawn requires --cwd <dir>")
@@ -1939,6 +1948,15 @@ def spawn(
         permission_mode=permission_mode,
         resume=resume,
     )
+    # After the spawn, not before: a spawn the guard refuses costs nothing, and the
+    # advice is for the dispatcher, who reads it under the row (#306).
+    advice = (
+        ""
+        if resume
+        else _overlap_line(
+            tools.dispatch_overlap(cwd, files=_csv(touches), prompt=prompt, name=name)
+        )
+    )
     where = f" in {result['home']}" if result.get("home") else ""
     # The model is echoed because choosing it is the one decision a dispatcher makes by
     # copying the previous command line, and an unstated `--model` inherits the user's
@@ -1953,11 +1971,59 @@ def spawn(
         )
     )
     if not result["pid"]:
-        return f"{result['name']}: not confirmed ({result['how']}, {how}){where}"
-    return (
-        f"{result['name']:<20}pid {result['pid']:<8}"
-        f"session {result['session_id'][:8]}  {how}  ({result['how']}){where}"
+        row = f"{result['name']}: not confirmed ({result['how']}, {how}){where}"
+    else:
+        row = (
+            f"{result['name']:<20}pid {result['pid']:<8}"
+            f"session {result['session_id'][:8]}  {how}  ({result['how']}){where}"
+        )
+    return "\n".join(filter(None, (row, advice)))
+
+
+def _csv(value: str) -> list[str]:
+    """``a, b,c`` as ``['a', 'b', 'c']``.
+
+    >>> _csv(' a.py, pkg/*.py ,')
+    ['a.py', 'pkg/*.py']
+    """
+    return [v.strip() for v in (value or "").split(",") if v.strip()]
+
+
+def _overlap_line(result: dict) -> str:
+    from crowsnest.overlap import line as _line
+
+    return _line(result)
+
+
+def overlap(
+    *,
+    cwd: str = "",
+    touches: str = "",
+    prompt: str = "",
+    name: str = "",
+    json: bool = False,
+) -> str:
+    """What work about to be dispatched overlaps in flight, and what to do about it (#306).
+
+    `--touches a.py,pkg/*.py` the files the work will touch (globs allowed); `--prompt`
+    the brief, whose named files and PR URLs count too; `--cwd` the checkout it will run
+    in (default: here); `--name` the session it goes to, left out of the comparison.
+    Prints `overlap: stack on <branch>` (one open change shares files with it, or the
+    brief links to it), `wait for <session>` (a live session with no change open yet
+    touches them), `batch with <set>` (several do), or `no overlap` and why. Runs even
+    when `[dispatch_overlap] enabled = false`, which only silences `crowsnest spawn`.
+    """
+    result = tools.dispatch_overlap(
+        cwd, files=_csv(touches), prompt=prompt, name=name, force=True, fetch=True
     )
+    if json:
+        return _json.dumps(result, indent=2)
+    text = _overlap_line(result)
+    if text:
+        return text
+    why = result.get("skipped") or f"{len(result.get('files', []))} file(s) compared"
+    notes = "; ".join(result.get("notes", ()))
+    return f"no overlap ({why}{'; ' + notes if notes else ''})"
 
 
 def reap(*, apply: bool = False, home: str | None = None, json: bool = False) -> str:
@@ -2479,6 +2545,7 @@ _commands = [
     ledger,
     hook,
     spawn,
+    overlap,
     revive,
     rewatch,
     revive_killed,
