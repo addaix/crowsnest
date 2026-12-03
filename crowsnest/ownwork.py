@@ -1,0 +1,602 @@
+"""What work a session made itself, and whether that work has landed (#198).
+
+The reaper used to blame a session for every dirty file and unmerged branch in any
+repository it had touched: one leftover in a shared checkout kept 7.5 sessions on
+average, so idle, finished sessions could not close. This module attributes work to the
+session that made it, from the session's own tool calls (its subagents' included):
+
+* the files its edit tools wrote (``file_path`` / ``notebook_path`` of any tool but a
+  read-only one), and the text of its shell commands, never a tool's *result* -- a
+  ``git branch -a`` listing other sessions' branches attributes nothing;
+* the folders it ran in (each record's ``cwd``).
+
+Then, per checkout it touched (:func:`own_unlanded`):
+
+* an **uncommitted change** counts when its path is one the session's edits wrote, one a
+  *writing* shell command names (resolved against the folder it ran in: ``sed -i``, a
+  redirect, ``git add``, ``mv``...), or one that changed while a writing command that ran in or
+  named a folder holding it was running (a script, a formatter, ``git stash pop``);
+* a **branch** counts when its name is a word of the session's commands (or the branch of
+  a worktree it entered with ``EnterWorktree``);
+* a **worktree's HEAD** counts for a linked worktree the session ran in or named; for a
+  main checkout (shared, left on its last user's branch) only when the session named the
+  branch or made commits or edits there; on a default branch, the same, so commits on
+  ``main`` it never pushed keep it;
+* a **gone worktree** counts only when the session worked there and its HEAD is not
+  landed (pruning would lose the commits); any other is what ``git worktree prune`` drops;
+* an **operation in progress** (merge, rebase...) counts in any worktree it touched;
+* a **stash** counts when the session ran ``git stash`` and the stash moved after it began.
+
+A branch or HEAD is *landed* when merged into a remote's default branch, or when its tip is
+the head of a merged pull request (a squash merge is never an ancestor of main; GitHub
+keeps ``refs/pull/N/head``, so deleting such a ref loses nothing). It is *held* when an
+open pull request whose head is that very tip, from this repository (not a fork's
+same-named branch), is a draft or states its hold (a body line ``Held: <why>``, or a
+title opening ``HELD``; thorwhalen/my_skills#224): the work has a pointer, which is the
+outcome the landing rules accept. A checkout under an app's data directory
+(``~/.local/share``) holds the app's runtime state, not a session's work.
+
+Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a
+pull-request lookup that fails reads as "no pull request", so nothing is credited.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+__all__ = [
+    "READ_ONLY_TOOLS",
+    "WRITE_VERB",
+    "OwnWork",
+    "data_roots",
+    "gh_prs",
+    "is_held",
+    "own_unlanded",
+    "own_work",
+    "standing",
+]
+
+#: Tools whose ``file_path`` is read, never written. Any other tool's counts as a write,
+#: which errs toward keeping a session.
+READ_ONLY_TOOLS = frozenset({"Read", "Grep", "Glob", "NotebookRead", "LS"})
+
+_GIT = r"\bgit\b[^\n;&|]*?\b"
+
+#: A shell command line that may write files. A read (``cat``, ``rg``, ``sed -n``)
+#: attributes nothing. Broad on purpose: a write is attributed only to paths the line
+#: names, or that changed while it ran, under a folder the line names or ran in.
+WRITE_VERB = re.compile(
+    r"\bsed\b[^\n]*\s-i|\bperl\s+-[a-z]*i|(?<![<>&\d])>{1,2}\s*[^\s&>]|\btee\b"
+    + _GIT
+    + r"(?:add|mv|rm|apply|am|commit|checkout|restore|reset|stash|merge|rebase"
+    r"|cherry-pick|pull|revert|switch)\b"
+    r"|\b(?:mv|cp|rm|touch|patch|mkdir|unzip|tar|ln|install|rsync|xargs)\s"
+    r"|\bfind\b[^\n]*-(?:exec|delete)"
+    r"|\b(?:ruff\s+(?:format|check[^\n]*--fix)|black|isort|prettier|eslint[^\n]*--fix)\b"
+    r"|\b(?:npm|pnpm|yarn|npx|uv|pip|cargo|make|wads|priv)\b"
+    r"|\b(?:python\d*(?:\.\d+)?|node|ruby|bash|sh|zsh)\s"
+)
+
+#: A command that makes commits (in the folder it runs in or names).
+_COMMITS = re.compile(
+    _GIT + r"(?:commit|merge|cherry-pick|am|pull|rebase|revert|reset)\b"
+    r"|\bnpm\s+version\b|\bcz\s+(?:commit|bump)\b"
+)
+
+#: A ``git stash`` that sets work aside (not one that lists, shows or takes it back).
+_STASH_PUSH = re.compile(
+    _GIT + r"stash\b(?!\s+(?:list|show|apply|pop|drop|branch|clear)\b)"
+)
+
+#: A hold stated in a pull request (thorwhalen/my_skills#224): a body line ``Held: <why>``,
+#: or a title opening ``HELD``, ``Held:`` or ``[Held]``.
+_HELD_LINE = re.compile(
+    r"^\s*[*_]{0,2}held\s*:[*_]{0,2}\s*(?!(?:no|none|n/a)\b)\w",
+    re.IGNORECASE | re.MULTILINE,
+)
+_HELD_TITLE = re.compile(r"^\s*(?:HELD\b(?!-)|[Hh]eld\s*:|\[[Hh]eld\])")
+
+#: The default branches when a repository's remote names none.
+DEFAULT_BRANCHES = ("main", "master")
+
+_IN_PROGRESS = (
+    "MERGE_HEAD",
+    "rebase-merge",
+    "rebase-apply",
+    "CHERRY_PICK_HEAD",
+    "REVERT_HEAD",
+    "BISECT_LOG",
+)
+
+#: Seconds of slack around a command's window when a change it names no path for is
+#: attributed to it (clocks, a write that lands as the next call starts).
+WRITE_SLACK = 60.0
+
+#: How long the session's last command may go on writing, when no later call bounds it.
+LAST_WINDOW = 3600.0
+
+#: A word of a shell command that may be a path.
+_TOKEN = re.compile(r"""[^\s'"`;|&()<>=]+""")
+
+
+def data_roots() -> tuple[str, ...]:
+    """Where apps keep their data: ``$XDG_DATA_HOME``, else ``~/.local/share``. Uncommitted
+    state in a checkout under one is an app's store (equerry's verdicts, say), not a
+    session's work. An ``$XDG_DATA_HOME`` that holds the home folder is ignored."""
+    home = os.path.realpath(Path.home())
+    root = os.path.realpath(
+        os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
+    )
+    if _under(home, root):
+        root = os.path.realpath(Path.home() / ".local" / "share")
+    return (root,)
+
+
+# --------------------------------------------------------------------------------------
+# What the session did
+
+
+def _under(path: str, root: str) -> bool:
+    root = root.rstrip(os.sep) or os.sep
+    return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
+
+
+def _word(token: str) -> re.Pattern:
+    return re.compile(r"(?<![\w.-])" + re.escape(token) + r"(?![\w.-])")
+
+
+def _resolve(token: str, cwd: str) -> str | None:
+    """A command word as a real absolute path, or ``None`` when it cannot be one."""
+    token = token.strip().rstrip(",")
+    if not token or token.startswith("-") or "://" in token or "$(" in token:
+        return None
+    home = str(Path.home())
+    token = re.sub(r"^(?:~|\$HOME|\$\{HOME\})(?=/|$)", lambda _: home, token)
+    pp = os.environ.get("PP")
+    if pp:
+        token = re.sub(r"^(?:\$PP|\$\{PP\})(?=/|$)", lambda _: pp, token)
+    if "$" in token:
+        return None
+    if not os.path.isabs(token):
+        if not cwd:
+            return None
+        token = os.path.join(cwd, token)
+    return os.path.realpath(token)
+
+
+@dataclass(frozen=True)
+class Command:
+    """One shell command of the session: where it ran, when (epoch seconds, 0 unknown)."""
+
+    text: str
+    cwd: str = ""
+    at: float = 0.0
+    until: float = float("inf")
+
+    def ran_when(self, changed: float | None) -> bool:
+        """Could a change at ``changed`` (``None``: the path is gone) be this command's?
+        Its window runs from when it was called to the session's next command, with
+        :data:`WRITE_SLACK` either side; unknown times count."""
+        if changed is None or not self.at:
+            return True
+        return self.at - WRITE_SLACK <= changed <= self.until + WRITE_SLACK
+
+    @property
+    def lines(self) -> list[str]:
+        return self.text.replace("\\\n", " ").splitlines()
+
+    def paths(self, line: str | None = None) -> set[str]:
+        """The real paths a line (or the whole command) names."""
+        words = _TOKEN.findall(self.text if line is None else line)
+        return {p for w in words if (p := _resolve(w, self.cwd))}
+
+    def reaches(self, root: str) -> bool:
+        """Did it run in ``root``, or name a path in it?"""
+        return _under(self.cwd, root) or any(_under(p, root) for p in self.paths())
+
+
+@dataclass(frozen=True)
+class OwnWork:
+    """A session's own acts: files its edits wrote, its shell commands, where it ran, and
+    the branch names it named without a command (``EnterWorktree``)."""
+
+    written: frozenset[str] = frozenset()
+    commands: tuple[Command, ...] = ()
+    cwds: frozenset[str] = frozenset()
+    names: tuple[str, ...] = ()
+
+    @property
+    def text(self) -> str:
+        return "\n".join((*(c.text for c in self.commands), *self.names))
+
+    def names_branch(self, branch: str) -> bool:
+        return bool(branch) and bool(_word(branch).search(self.text))
+
+    def wrote(self, path: str, *, root: str) -> bool:
+        """Did the session write ``path`` (absolute, real), in a checkout at ``root``?
+
+        Yes when its edits wrote it (or a file inside it, for an untracked folder), when a
+        writing command names it, or when a writing command ran in or named a folder
+        holding it and the path changed while that command ran (a script, a formatter, a
+        ``git stash pop``). A path that no longer exists counts under such a folder.
+        """
+        if any(w == path or _under(w, path) for w in self.written):
+            return True
+        try:
+            changed = os.lstat(path).st_mtime
+        except OSError:
+            changed = None
+        for cmd in self.commands:
+            for line in cmd.lines:
+                if not WRITE_VERB.search(line):
+                    continue
+                named = cmd.paths(line)
+                if path in named or any(_under(p, path) for p in named):
+                    return True
+                scope = {p for p in named if _under(p, root)}
+                if _under(cmd.cwd, root):
+                    scope.add(cmd.cwd)
+                if any(_under(path, d) for d in scope) and cmd.ran_when(changed):
+                    return True
+        return False
+
+    def ran_in(self, worktree: str) -> bool:
+        """Did the session run in, edit in, or name this worktree?"""
+        wt = os.path.realpath(worktree)
+        return (
+            any(_under(c, wt) for c in self.cwds)
+            or any(_under(w, wt) for w in self.written)
+            or any(cmd.reaches(wt) for cmd in self.commands)
+        )
+
+    def committed_in(self, worktree: str) -> bool:
+        """Did a commit-making command run in or name this worktree?"""
+        wt = os.path.realpath(worktree)
+        return any(_COMMITS.search(cmd.text) and cmd.reaches(wt) for cmd in self.commands)
+
+    def stashed(self) -> bool:
+        return any(_STASH_PUSH.search(cmd.text) for cmd in self.commands)
+
+
+def _stamp(value) -> float:
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
+    """The session's own acts, read from its tool *calls* in these transcripts (the main
+    one and its subagents'). Raises ``OSError`` when the first cannot be read."""
+    written: set[str] = set()
+    commands: list[Command] = []
+    cwds: set[str] = set()
+    names: list[str] = []
+    for i, file in enumerate(transcripts):
+        first = len(commands)
+        try:
+            f = Path(file).open(encoding="utf-8", errors="replace")  # noqa: SIM115 -- closed by the with below
+        except OSError:
+            if i == 0:
+                raise
+            continue
+        with f:
+            for line in f:
+                if '"tool_use"' not in line and '"cwd"' not in line:
+                    continue
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(record, dict):
+                    continue
+                cwd = record.get("cwd") if isinstance(record.get("cwd"), str) else ""
+                if cwd:
+                    cwd = os.path.realpath(cwd)
+                    cwds.add(cwd)
+                message = record.get("message")
+                content = message.get("content") if isinstance(message, dict) else None
+                for c in content if isinstance(content, list) else ():
+                    if not isinstance(c, dict) or c.get("type") != "tool_use":
+                        continue
+                    tool, given = str(c.get("name") or ""), c.get("input")
+                    if not isinstance(given, dict):
+                        continue
+                    if tool not in READ_ONLY_TOOLS:
+                        for key in ("file_path", "notebook_path"):
+                            if isinstance(given.get(key), str) and given[key]:
+                                where = _resolve(given[key], cwd)
+                                if where:
+                                    written.add(where)
+                    if isinstance(given.get("command"), str):
+                        # A record without a time (a copy some record types carry) ran
+                        # when the one before it did: transcripts are in order.
+                        at = _stamp(record.get("timestamp")) or (
+                            commands[-1].at if len(commands) > first else 0.0
+                        )
+                        commands.append(Command(given["command"], cwd, at))
+                    if tool == "EnterWorktree" and isinstance(given.get("name"), str):
+                        names += [given["name"], f"worktree-{given['name']}"]
+        mine = commands[first:]
+        for k, cmd in enumerate(mine):
+            later = next((c.at for c in mine[k + 1 :] if c.at >= cmd.at), 0.0)
+            end = later or (cmd.at + LAST_WINDOW if cmd.at else float("inf"))
+            commands[first + k] = Command(cmd.text, cmd.cwd, cmd.at, end)
+    return OwnWork(frozenset(written), tuple(commands), frozenset(cwds), tuple(names))
+
+
+# --------------------------------------------------------------------------------------
+# Whether a ref has landed
+
+
+def _slug(repo: Path, git: Callable) -> str:
+    try:
+        url = git(["remote", "get-url", "origin"], cwd=repo).strip()
+    except (RuntimeError, OSError, subprocess.SubprocessError):
+        return ""
+    m = re.search(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
+    return f"{m.group(1)}/{m.group(2)}" if m else ""
+
+
+def gh_prs(slug: str, branch: str) -> list[dict]:
+    """The pull requests whose head branch is ``branch``, any state, from the ``gh`` CLI:
+    ``[{state, headRefOid, headRepositoryOwner, baseRefName, isDraft, title, body}]``. ``[]`` when
+    ``gh`` cannot answer, which credits nothing."""
+    if not slug or not shutil.which("gh"):
+        return []
+    fields = "state,headRefOid,headRepositoryOwner,baseRefName,isDraft,title,body"
+    argv = [
+        "gh", "pr", "list", "-R", slug, "--head", branch, "--state", "all",
+        "--limit", "50", "--json", fields,
+    ]  # fmt: skip
+    try:
+        done = subprocess.run(
+            argv, capture_output=True, text=True, timeout=30, check=False
+        )
+        found = json.loads(done.stdout or "[]") if done.returncode == 0 else []
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
+    return [p for p in found if isinstance(p, dict)] if isinstance(found, list) else []
+
+
+def is_held(pr: Mapping) -> bool:
+    """Is this open pull request parked on purpose: a draft, or a stated hold?"""
+    if str(pr.get("state", "")).upper() != "OPEN":
+        return False
+    return bool(
+        pr.get("isDraft")
+        or _HELD_LINE.search(str(pr.get("body") or ""))
+        or _HELD_TITLE.search(str(pr.get("title") or ""))
+    )
+
+
+def _from(pr: Mapping, owner: str) -> bool:
+    """Is the pull request's head in ``owner``'s repository (not a fork's same name)?
+    Unknown owners pass: a lookup that names none is the caller's own."""
+    head = pr.get("headRepositoryOwner")
+    login = head.get("login") if isinstance(head, Mapping) else head
+    return not login or not owner or str(login).lower() == owner.lower()
+
+
+def standing(
+    repo: Path,
+    rev: str,
+    branch: str,
+    *,
+    is_landed: Callable[[Path, str], bool],
+    prs: Callable[[str, str], list[dict]],
+    git: Callable,
+    memo: MutableMapping | None = None,
+    defaults: Iterable[str] = DEFAULT_BRANCHES,
+) -> str | None:
+    """``"landed"``, ``"held"``, or ``None`` (unlanded) for ``rev``, the tip of ``branch``
+    (``""`` for a detached HEAD, which only ancestry can land).
+
+    Landed: an ancestor of a default branch, or the head of a merged pull request. Held:
+    the head of an open pull request that is a draft or states its hold -- the pull
+    request must carry this very tip, or local commits past it would hide behind it. A
+    merged pull request counts only into a default branch: one merged into a stacked
+    branch never reached main (the rule priv#443 uses too).
+    """
+    if is_landed(repo, rev):
+        return "landed"
+    if not branch:
+        return None
+    memo = {} if memo is None else memo
+    slug_key = ("slug", str(repo))
+    if slug_key not in memo:
+        memo[slug_key] = _slug(repo, git)
+    slug = memo[slug_key]
+    key = ("prs", str(repo), branch)
+    if key not in memo:
+        memo[key] = prs(slug, branch)
+    tip = git(["rev-parse", rev], cwd=repo).strip()
+    owner = slug.partition("/")[0]
+    ours = [p for p in memo[key] if p.get("headRefOid") == tip and _from(p, owner)]
+    if any(
+        str(p.get("state", "")).upper() == "MERGED"
+        and (not p.get("baseRefName") or p["baseRefName"] in set(defaults))
+        for p in ours
+    ):
+        return "landed"
+    if any(is_held(p) for p in ours):
+        return "held"
+    return None
+
+
+# --------------------------------------------------------------------------------------
+# The session's own unlanded work
+
+
+def _porcelain_paths(status: str, root: str) -> Iterable[str]:
+    """Paths of ``git status --porcelain -z`` (a rename's old path skipped)."""
+    entries = status.split("\0")
+    i = 0
+    while i < len(entries):
+        entry = entries[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        if entry[0] in "RC":
+            i += 1  # the next entry is the path it came from
+        yield os.path.realpath(os.path.join(root, entry[3:]))
+
+
+@dataclass
+class _Run:
+    """What :func:`own_unlanded` reads, with the git answers memoised per run."""
+
+    git: Callable
+    is_landed: Callable[[Path, str], bool]
+    prs: Callable[[str, str], list[dict]]
+    memo: MutableMapping = field(default_factory=dict)
+
+    def ask(self, args: Sequence[str], *, cwd) -> str:
+        key = ("git", str(cwd), tuple(args))
+        if key not in self.memo:
+            self.memo[key] = self.git(list(args), cwd=cwd)
+        return self.memo[key]
+
+    def standing(self, repo: Path, rev: str, branch: str) -> str | None:
+        return standing(
+            repo, rev, branch, is_landed=self.is_landed, prs=self.prs,
+            git=self.git, memo=self.memo, defaults=self.defaults(repo),
+        )  # fmt: skip
+
+    def defaults(self, repo: Path) -> frozenset[str]:
+        """The remote's default branch names, else :data:`DEFAULT_BRANCHES`."""
+        key = ("defaults", str(repo))
+        if key not in self.memo:
+            lines = self.ask(
+                ["for-each-ref", "--format=%(refname)%09%(symref)", "refs/remotes"],
+                cwd=repo,
+            )
+            heads = {
+                target.rsplit("/", 1)[-1]
+                for line in lines.splitlines()
+                for ref, _, target in [line.partition("\t")]
+                if ref.endswith("/HEAD") and target
+            }
+            self.memo[key] = frozenset(heads & set(DEFAULT_BRANCHES) or DEFAULT_BRANCHES)
+        return self.memo[key]
+
+
+def _worktree_entries(text: str) -> list[tuple[str, str, str, bool]]:
+    """``(path, HEAD, branch, prunable)`` from ``git worktree list --porcelain``."""
+    out = []
+    for block in text.split("\n\n"):
+        lines = block.splitlines()
+        if not lines or not lines[0].startswith("worktree "):
+            continue
+
+        def field_of(prefix: str, lines: list[str] = lines) -> str:
+            return next(
+                (ln.removeprefix(prefix) for ln in lines if ln.startswith(prefix)), ""
+            )
+
+        prunable = any(ln == "prunable" or ln.startswith("prunable ") for ln in lines)
+        out.append(
+            (
+                lines[0].removeprefix("worktree "),
+                field_of("HEAD "),
+                field_of("branch refs/heads/"),
+                prunable,
+            )
+        )
+    return out
+
+
+def own_unlanded(
+    work: OwnWork,
+    checkouts: Mapping[str, Iterable[str]],
+    *,
+    since: float,
+    git: Callable,
+    is_landed: Callable[[Path, str], bool],
+    prs: Callable[[str, str], list[dict]] = gh_prs,
+    memo: MutableMapping | None = None,
+    not_work: Sequence[str] | None = None,
+) -> list[str]:
+    """Why this session's *own* work in these checkouts is not landed; ``[]`` when all of
+    it is, or is held. ``checkouts`` is ``{git common dir: worktree roots it touched}``.
+
+    ``git(args, cwd=)`` raises when git cannot answer, and so does this (the caller keeps
+    the session). ``memo`` carries git and pull-request answers across sessions of one run,
+    so a shared checkout is asked once. ``not_work`` are the folders whose checkouts'
+    uncommitted state is an app's data (default :func:`data_roots`).
+    """
+    run = _Run(git=git, is_landed=is_landed, prs=prs, memo={} if memo is None else memo)
+    roots = data_roots() if not_work is None else tuple(not_work)
+    reasons: list[str] = []
+    for common, touched in sorted(checkouts.items()):
+        repo = Path(common)
+        name = repo.parent.name if repo.name == ".git" else repo.name
+        entries = _worktree_entries(
+            run.ask(["worktree", "list", "--porcelain"], cwd=repo)
+        )
+        defaults = run.defaults(repo)
+        main_wt = os.path.realpath(entries[0][0]) if entries else ""
+        branch_of = {os.path.realpath(p): b for p, _, b, _ in entries}
+        for wt in sorted({os.path.realpath(t) for t in touched}):
+            if not Path(wt).is_dir():
+                continue
+            git_dir = Path(run.ask(["rev-parse", "--absolute-git-dir"], cwd=wt).strip())
+            busy = [m for m in _IN_PROGRESS if (git_dir / m).exists()]
+            if busy:
+                reasons.append(f"{busy[0]} in progress in {wt}")
+            if any(_under(wt, r) for r in roots):
+                continue  # an app's data: its state and commits are the app's
+            status = run.ask(["status", "--porcelain", "-z"], cwd=wt)
+            mine = [p for p in _porcelain_paths(status, wt) if work.wrote(p, root=wt)]
+            if mine:
+                reasons.append(f"its own uncommitted change in {wt}: {mine[0]}")
+            branch = branch_of.get(wt, "")
+            made = work.ran_in(wt) and (
+                work.committed_in(wt) or any(_under(w, wt) for w in work.written)
+            )
+            if branch in defaults:
+                # Commits on main not pushed: the session's when it made commits or
+                # edits here (a shared checkout's other users' commits are not).
+                ours = made
+            elif wt == main_wt:
+                # A shared main checkout is left on its last user's branch: the HEAD is
+                # this session's when it named the branch or made commits here.
+                ours = work.names_branch(branch) or made
+            else:
+                ours = work.ran_in(wt)
+            if ours:
+                head = run.ask(["rev-parse", "HEAD"], cwd=wt).strip()
+                if run.standing(repo, head, "" if branch in defaults else branch) is None:
+                    reasons.append(f"{wt}'s HEAD ({branch or 'detached'}) is not landed")
+        for path, head, branch, prunable in entries:
+            # A worktree whose folder is gone is what `git worktree prune` drops -- unless
+            # this session worked there and its HEAD is the only pointer to its commits.
+            if (
+                prunable
+                and head
+                and work.ran_in(path)
+                and run.standing(repo, head, branch) is None
+            ):
+                reasons.append(f"{path} is gone, and its HEAD is not landed")
+        refs = run.ask(
+            ["for-each-ref", "--format=%(refname:short)", "refs/heads"], cwd=repo
+        )
+        for branch in refs.split():
+            if branch in defaults or not work.names_branch(branch):
+                continue
+            if run.standing(repo, f"refs/heads/{branch}", branch) is None:
+                reasons.append(f"its branch {branch} of {name} is not landed")
+        if work.stashed():
+            stash_log = repo / "logs" / "refs" / "stash"
+            if stash_log.exists() and stash_log.stat().st_mtime >= since:
+                reasons.append(f"a stash it pushed in {name}")
+    return list(dict.fromkeys(reasons))
