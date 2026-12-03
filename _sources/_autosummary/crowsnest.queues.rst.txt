@@ -1,0 +1,23 @@
+crowsnest.queues
+================
+
+.. automodule:: crowsnest.queues
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      STOPPED_AFTER
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      file_name
+      line
+      read_all
+      status_dir
+      stopped
+      write_status
+   

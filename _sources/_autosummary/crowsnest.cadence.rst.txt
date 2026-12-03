@@ -1,0 +1,25 @@
+crowsnest.cadence
+=================
+
+.. automodule:: crowsnest.cadence
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ALL
+      RETRIES
+      GRACE_S
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      command_for
+      is_on
+      pending
+      request
+      switch
+      tick
+   

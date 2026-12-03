@@ -14,6 +14,7 @@
 - [crowsnest.assistant](_autosummary/crowsnest.assistant.html.md): Embedded assistants: sessions that are the model behind an application, not work.
 - [crowsnest.attention](_autosummary/crowsnest.attention.html.md): What the person did about each item the report shows: seen, put off, done, a note.
 - [crowsnest.blocked](_autosummary/crowsnest.blocked.html.md): What is free to proceed (crowsnest#85): openloops’ &#96;blocked_by&#96; edges, cached.
+- [crowsnest.cadence](_autosummary/crowsnest.cadence.html.md): A cadence: requests gathered, then one command run for all of them at most once a window.
 - [crowsnest.canary](_autosummary/crowsnest.canary.html.md): The canary: one synthetic message, end to end, through the gate a connector uses.
 - [crowsnest.claims](_autosummary/crowsnest.claims.html.md): A session’s own “I can be archived” signal, kept by session id (#303).
 - [crowsnest.config](_autosummary/crowsnest.config.html.md): The homes a roster covers, and the &#96;claude&#96; a spawn starts – what a config file says.
@@ -30,11 +31,13 @@
 - [crowsnest.init](_autosummary/crowsnest.init.html.md): Everything a crowsnest session needs before it can be one, set up in one command.
 - [crowsnest.intents](_autosummary/crowsnest.intents.html.md): Queue a console intent from the command line, and read back what became of it (#192).
 - [crowsnest.jsonl](_autosummary/crowsnest.jsonl.html.md): Decode one line of a JSONL file: orjson where it provably agrees with &#96;json.loads&#96;.
+- [crowsnest.lander](_autosummary/crowsnest.lander.html.md): The standing lander: one per repository, it batches the changes handed to it, validates
 - [crowsnest.ledger](_autosummary/crowsnest.ledger.html.md): The ledger: the durable page a session leaves for the watcher, one file per session.
 - [crowsnest.ledger_mirror](_autosummary/crowsnest.ledger_mirror.html.md): Carry this machine’s ledgers to the page that shows them, with no session remembering to.
 - [crowsnest.lineage](_autosummary/crowsnest.lineage.html.md): Who started whom: the spawn graph, as data.
 - [crowsnest.links](_autosummary/crowsnest.links.html.md): References in a session’s own words, turned into links you can click.
 - [crowsnest.live](_autosummary/crowsnest.live.html.md): What a published page may know about the sessions &#42;now&#42;: one small document, and a recap.
+- [crowsnest.locks](_autosummary/crowsnest.locks.html.md): One process at a time: a non-blocking file lock for a tick (the lander, a cadence).
 - [crowsnest.mdlite](_autosummary/crowsnest.mdlite.html.md): A small, safe markdown to HTML renderer for a session’s reply (#234).
 - [crowsnest.open](_autosummary/crowsnest.open.html.md): Bring a live session’s terminal to the front, or say where it runs.
 - [crowsnest.owed](_autosummary/crowsnest.owed.html.md): What the person owes their sessions: the open &#96;manual-task&#96; issues openloops lists.
@@ -43,6 +46,7 @@
 - [crowsnest.publish](_autosummary/crowsnest.publish.html.md): Deliver the report page to a place its owner can open from anywhere – by their route, not ours.
 - [crowsnest.question_pages](_autosummary/crowsnest.question_pages.html.md): Read-only pages of the sessions that hold an answer you have not read (#235).
 - [crowsnest.questions](_autosummary/crowsnest.questions.html.md): Your questions: what the person asked their sessions, and what each answered (#129).
+- [crowsnest.queues](_autosummary/crowsnest.queues.html.md): Queue status: one small JSON file per lander, and the reader behind &#96;crowsnest queue&#96; (#201).
 - [crowsnest.refstate](_autosummary/crowsnest.refstate.html.md): What a referenced issue or pull request is now: open or closed, and its title.
 - [crowsnest.registry](_autosummary/crowsnest.registry.html.md): Who is alive right now, read from the registry Claude Code keeps while a session runs.
 - [crowsnest.relations](_autosummary/crowsnest.relations.html.md): What relates to what: the sessions and the things they touch, as one typed graph.
@@ -59,7 +63,7 @@
 - [crowsnest.triage](_autosummary/crowsnest.triage.html.md): Which sessions need you, which are safe to close, and which are still going.
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [For AI agents](ai-agents.html.md): &#96;crowsnest&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-03 19:49 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-03 20:52 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
 
 ## Optional
 

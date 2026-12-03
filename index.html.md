@@ -309,6 +309,31 @@ Depends-On: owner/lib#12
 
 With `crowsnest init --hooks`, `PreToolUse` hooks run before every `gh pr merge`, every `gh api` merge and every merge through the GitHub connector, and refuse the merge while a declared change has not landed on its default branch, or has landed and is not yet in a release of a repository that tags its releases (a consumer that installs from a registry sees nothing before that). A `Depends-On` line that cannot be read refuses too. The refusal says what the change waits on and how to wait: `mergeset depends owner/app#5 --wait 1800`. A PR that declares nothing costs one GraphQL call and passes. A merge the hooks cannot see (one inside a script or a landing tool that calls `gh` itself) has to ask `mergeset depends` on its own. The reading and the state are mergeset’s (the `integrate` extra); `[depends_on] enabled = false` in the config file turns it off on a machine.
 
+## A lander per busy repository, and a cadence for deploys
+
+Where many sessions land in parallel lanes of one repository, each lane merging the base back in and gating on its own wastes most of the work. A **standing lander** does it once for many. A session whose change is ready runs `crowsnest land` (its PR, or `crowsnest land 12 13` for a stack) and stops: it does not merge. A timer runs `crowsnest lander tick`, which takes up to `batch` handed-off changes, oldest first and stacks whole, sets aside drafts and changes whose `Depends-On` changes are not in yet, and validates them merged together, once, with [mergeset](https://github.com/i2mint/mergeset): the base is checked first (skipped when its tree is the one the previous batch gated), and only a failure is searched, narrowed to the failing tests when `narrow` is set. The best set mergeset verified then lands in its order, one squash commit per change (a stack as one squash of its tip, its lower changes closed with a pointer); before the first merge every intermediate tree is computed, before each one the default branch, the switch and the PRs are read again, and after each one the default branch must have moved by exactly that commit to exactly that tree, or the lander stops. Each change gets one reply, on the PR and in the session that handed it off: **Landed**, or **Sent back, because** it does not merge, fails alone on a checked base, fails with a change that landed, or the forge refused it. A change the budget left undecided stays queued. A red default branch blames nobody, and a ready change that turns it green lands.
+
+```toml
+[lander."me/busy-app"]
+checkout = "~/src/busy-app"            # a clone; worktrees are made off it
+validate = "npm ci && npm run gate"    # the full gate, run once per batch
+narrow = "npx vitest run {files}"      # optional: rerun only what failed
+batch = 4                              # about 1/sqrt(p): 4 at a 6-10% failure rate
+```
+
+Whether a repository lands through the lander is a variable on the repository itself, so every machine reads the same answer: `crowsnest lander on me/busy-app`, and `crowsnest lander off me/busy-app` (which sends every queued change back to land on its own). Every tick also stamps the repository, and a lander silent for three hours counts as absent: sessions are told to land themselves rather than wait for nothing. It pays where changes wait for each other; a repository whose changes land minutes after they open, alone, has nothing to batch.
+
+A **cadence** is the same idea for a command that many sessions owe: a deploy. With `crowsnest cadence on deploy`, a session requests (`crowsnest cadence request deploy <app>`) instead of deploying, and `crowsnest cadence tick deploy` runs the configured command once per window for everything requested: `command` for one item, `command_all` for several. It runs the same command a session would, so the deploy’s own lock, lockfile and rollback are unchanged. A failed run is retried once a window a few times, then held, with one push notice, until a newer request or `tick --now`; a run past its timeout is ended with its whole process group.
+
+```toml
+[cadence.deploy]
+command = "cd ~/src/platform && git pull --ff-only && python deploy.py cmd-deploy --force --app {item}"
+command_all = "cd ~/src/platform && git pull --ff-only && python deploy.py cmd-deploy --force"
+window_minutes = 30
+```
+
+Every lander and cadence writes one status document per tick, and `crowsnest queue` prints one line each: its state, what it waits on, its counts, and STOPPED when its last tick is more than three intervals old.
+
 ## Keeping a machine inside its memory
 
 Each Claude Code session takes roughly 250 to 330 MB. On a small server, two dozen of them fill RAM and swap, and the kernel’s OOM killer starts taking sessions, the lookout among them (#171). `crowsnest guard` does three things about that, all set in the config file’s `[guard]` table:

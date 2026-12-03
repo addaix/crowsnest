@@ -1,0 +1,60 @@
+crowsnest.lander
+================
+
+.. automodule:: crowsnest.lander
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SWITCH_VARIABLE
+      HEARTBEAT_VARIABLE
+      STALE_AFTER_HOURS
+      BASE_TRUST_HOURS
+      LABEL
+      SENDER
+      HANDOFF_MARK
+      CALL_TIMEOUT
+      LANDINGS
+      KEEP_BRANCHES
+      PR_FIELDS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      accepting
+      enrolled
+      expected_trees
+      git
+      hand_off
+      handoff_comment
+      land_in_order
+      merge_tree
+      parse_handoff
+      pick_batch
+      queue_name
+      send_back
+      slug
+      stacks_of
+      switch
+      tick
+      tree_of
+      why_dropped
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      DryForge
+      GhForge
+      Queued
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      LanderError
+      Unreproducible
+   

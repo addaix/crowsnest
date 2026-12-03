@@ -1,4 +1,4 @@
-> built 2026-12-03 19:49 UTC from aa05b34 (main) · crowsnest 0.0.165. Details: build_info.json
+> built 2026-12-03 20:52 UTC from 68af5c4 (main) · crowsnest 0.0.166. Details: build_info.json
 
 # index.html.md
 
@@ -312,6 +312,31 @@ Depends-On: owner/lib#12
 ```
 
 With `crowsnest init --hooks`, `PreToolUse` hooks run before every `gh pr merge`, every `gh api` merge and every merge through the GitHub connector, and refuse the merge while a declared change has not landed on its default branch, or has landed and is not yet in a release of a repository that tags its releases (a consumer that installs from a registry sees nothing before that). A `Depends-On` line that cannot be read refuses too. The refusal says what the change waits on and how to wait: `mergeset depends owner/app#5 --wait 1800`. A PR that declares nothing costs one GraphQL call and passes. A merge the hooks cannot see (one inside a script or a landing tool that calls `gh` itself) has to ask `mergeset depends` on its own. The reading and the state are mergeset’s (the `integrate` extra); `[depends_on] enabled = false` in the config file turns it off on a machine.
+
+## A lander per busy repository, and a cadence for deploys
+
+Where many sessions land in parallel lanes of one repository, each lane merging the base back in and gating on its own wastes most of the work. A **standing lander** does it once for many. A session whose change is ready runs `crowsnest land` (its PR, or `crowsnest land 12 13` for a stack) and stops: it does not merge. A timer runs `crowsnest lander tick`, which takes up to `batch` handed-off changes, oldest first and stacks whole, sets aside drafts and changes whose `Depends-On` changes are not in yet, and validates them merged together, once, with [mergeset](https://github.com/i2mint/mergeset): the base is checked first (skipped when its tree is the one the previous batch gated), and only a failure is searched, narrowed to the failing tests when `narrow` is set. The best set mergeset verified then lands in its order, one squash commit per change (a stack as one squash of its tip, its lower changes closed with a pointer); before the first merge every intermediate tree is computed, before each one the default branch, the switch and the PRs are read again, and after each one the default branch must have moved by exactly that commit to exactly that tree, or the lander stops. Each change gets one reply, on the PR and in the session that handed it off: **Landed**, or **Sent back, because** it does not merge, fails alone on a checked base, fails with a change that landed, or the forge refused it. A change the budget left undecided stays queued. A red default branch blames nobody, and a ready change that turns it green lands.
+
+```toml
+[lander."me/busy-app"]
+checkout = "~/src/busy-app"            # a clone; worktrees are made off it
+validate = "npm ci && npm run gate"    # the full gate, run once per batch
+narrow = "npx vitest run {files}"      # optional: rerun only what failed
+batch = 4                              # about 1/sqrt(p): 4 at a 6-10% failure rate
+```
+
+Whether a repository lands through the lander is a variable on the repository itself, so every machine reads the same answer: `crowsnest lander on me/busy-app`, and `crowsnest lander off me/busy-app` (which sends every queued change back to land on its own). Every tick also stamps the repository, and a lander silent for three hours counts as absent: sessions are told to land themselves rather than wait for nothing. It pays where changes wait for each other; a repository whose changes land minutes after they open, alone, has nothing to batch.
+
+A **cadence** is the same idea for a command that many sessions owe: a deploy. With `crowsnest cadence on deploy`, a session requests (`crowsnest cadence request deploy <app>`) instead of deploying, and `crowsnest cadence tick deploy` runs the configured command once per window for everything requested: `command` for one item, `command_all` for several. It runs the same command a session would, so the deploy’s own lock, lockfile and rollback are unchanged. A failed run is retried once a window a few times, then held, with one push notice, until a newer request or `tick --now`; a run past its timeout is ended with its whole process group.
+
+```toml
+[cadence.deploy]
+command = "cd ~/src/platform && git pull --ff-only && python deploy.py cmd-deploy --force --app {item}"
+command_all = "cd ~/src/platform && git pull --ff-only && python deploy.py cmd-deploy --force"
+window_minutes = 30
+```
+
+Every lander and cadence writes one status document per tick, and `crowsnest queue` prints one line each: its state, what it waits on, its counts, and STOPPED when its last tick is more than three intervals old.
 
 ## Keeping a machine inside its memory
 
@@ -1808,6 +1833,143 @@ an openloops that cannot be imported – leaves the cache as it was, flagged
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 
+# _autosummary/crowsnest.cadence.html.md
+
+# crowsnest.cadence
+
+A cadence: requests gathered, then one command run for all of them at most once a window.
+
+The deploying platform repository deployed 373 times in 31 days, 46% of them less than
+10 minutes after the previous one, because every session that merged ran its own deploy.
+Coalesced into 30-minute windows the same month needs 174 (#304). A cadence is that
+coalescing, and nothing else: it does not know what a deploy is.
+
+Request
+: A session that owes the command runs `crowsnest cadence request <name> <item>...`
+  ([`request()`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.request)) instead of running it. The item is what it owes (an app name, or
+  [`ALL`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.ALL) for everything). Off, the request is refused and the session runs its
+  own command, as before the cadence existed.
+
+Tick
+: A timer runs `crowsnest cadence tick <name>` ([`tick()`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.tick)). When requests are
+  pending and the last run is at least `window_minutes` old, it runs the configured
+  command once for the union: `command` with `{item}` for a single item,
+  `command_all` (a full deploy) for several or for [`ALL`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.ALL). The command is the
+  same one a session would have run, so whatever it guarantees (a deploy’s lock, its
+  lockfile and rollback) is unchanged; the cadence only decides when.
+
+Failure
+: A run that fails keeps its requests pending and is retried once a window, up to
+  [`RETRIES`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.RETRIES) times (a deploy lock held elsewhere, a network blip), then held,
+  with one notice through `notify=`, until a newer request arrives (which may carry
+  the fix) or a person runs `tick --now`: a broken command is not repeated forever,
+  and the requests it holds are never dropped without a word. A run that outlives its
+  timeout is ended as a whole process group (SIGTERM, then SIGKILL), so a timed-out
+  command never runs on beside the next one.
+
+The switch
+: One file per cadence under the data directory, `crowsnest cadence on|off <name>`.
+  The `[cadence.<name>]` table in the config file says how; the switch says whether.
+
+Status is a queue document ([`crowsnest.queues`](_autosummary/crowsnest.queues.html.md#module-crowsnest.queues), `cadence-<name>`); each run’s
+output is kept under `data_dir()/cadence/<name>/runs/`. Seams: `runner=`
+(`(argv_text, *, env, timeout, log) -> returncode`, default a shell),
+`notify=` (`(title, body) -> bool`, default the `[guard] notify` push),
+`state_dir=`, `queues_dir=`.
+
+### Module Attributes
+
+| [`ALL`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.ALL)     | always runs `command_all`.                                                   |
+|----------------------------------------------------------|------------------------------------------------------------------------------|
+| [`RETRIES`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.RETRIES) | Retries of a failed run, one a window, before the cadence holds and says so. |
+| [`GRACE_S`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.GRACE_S) | Seconds a timed-out run's process group has between SIGTERM and SIGKILL.     |
+
+### Functions
+
+| [`command_for`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.command_for)(items, settings)                   | The command lines one run executes for `items`.                      |
+|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|
+| [`is_on`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.is_on)(name, \*[, state_dir])                   | Whether cadence `name` is switched on (no switch file: off).         |
+| [`pending`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.pending)(name, \*[, state_dir])                 | The requests not yet covered by a successful run, oldest first.      |
+| [`request`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.request)(name, items, \*[, by, state_dir, ...]) | Ask cadence `name` to run for `items`; `{"accepted", "why", "due"}`. |
+| [`switch`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.switch)(name, on, \*[, state_dir])              | Switch cadence `name` on or off.                                     |
+| [`tick`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.tick)(name, \*[, now_please, settings, ...])    | Run cadence `name` once if it is due; what it did, JSON-able.        |
+
+### crowsnest.cadence.ALL *= '\*'*
+
+always runs `command_all`.
+
+* **Type:**
+  The item that means “everything”
+
+### crowsnest.cadence.GRACE_S *= 30*
+
+Seconds a timed-out run’s process group has between SIGTERM and SIGKILL.
+
+### crowsnest.cadence.RETRIES *= 3*
+
+Retries of a failed run, one a window, before the cadence holds and says so.
+
+### crowsnest.cadence.command_for(items, settings)
+
+The command lines one run executes for `items`.
+
+One item and a `command`: that command for it. Several, or [`ALL`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.ALL):
+`command_all` once, else `command` once per item.
+
+```pycon
+>>> s = CadenceSettings(command='deploy --app {item}', command_all='deploy')
+>>> command_for(['a'], s), command_for(['b', 'a', 'a'], s), command_for(['*'], s)
+(['deploy --app a'], ['deploy'], ['deploy'])
+>>> command_for(['b', 'a'], CadenceSettings(command='deploy --app {item}'))
+['deploy --app a', 'deploy --app b']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.cadence.is_on(name, , state_dir=None)
+
+Whether cadence `name` is switched on (no switch file: off).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.cadence.pending(name, , state_dir=None)
+
+The requests not yet covered by a successful run, oldest first.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.cadence.request(name, items, , by='', state_dir=None, settings=None, now=None)
+
+Ask cadence `name` to run for `items`; `{"accepted", "why", "due"}`.
+
+Refused when the cadence is off, or this machine’s config has no command for it:
+then the requester runs its own command.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.cadence.switch(name, on, , state_dir=None)
+
+Switch cadence `name` on or off. Off leaves pending requests where they are,
+and says how many: their owners deploy themselves from now on.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.cadence.tick(name, \*, now_please=False, settings=None, runner=<function \_shell>, notify=<function \_dflt_notify>, now=None, state_dir=None, queues_dir=None)
+
+Run cadence `name` once if it is due; what it did, JSON-able.
+
+`state` is `off`, `busy`, `idle`, `waiting`, `failed` or `ran`.
+`now_please` ignores the window and a held failure (a person asked).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
 # _autosummary/crowsnest.canary.html.md
 
 # crowsnest.canary
@@ -2886,6 +3048,7 @@ the mode is silent.
 | [`handle`](_autosummary/crowsnest.dependsguard.html.md#crowsnest.dependsguard.handle)(kind, payload, \*[, config, checker, ...])   | Answer one `PreToolUse` hook: `{"deny": reason}`, `{"ok": [...]}`, or `{"skipped": why}`.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
 | [`hook_output`](_autosummary/crowsnest.dependsguard.html.md#crowsnest.dependsguard.hook_output)(result)                                 | The JSON a `PreToolUse` hook prints for `result`, or `None` to print nothing.               |
+| [`lander_reason`](_autosummary/crowsnest.dependsguard.html.md#crowsnest.dependsguard.lander_reason)(prs)                                  | The text a merge refused for the lander shows the session.                                  |
 | [`merge_targets`](_autosummary/crowsnest.dependsguard.html.md#crowsnest.dependsguard.merge_targets)(command)                              | Every merge in `command`: `{"pr": number | url | branch | "" | "?", "repo": spec | ""}`.    |
 | [`reason_for`](_autosummary/crowsnest.dependsguard.html.md#crowsnest.dependsguard.reason_for)(reports)                                 | The text a refused merge shows the session: mergeset's lines, then what to do.              |
 | [`resolve_target`](_autosummary/crowsnest.dependsguard.html.md#crowsnest.dependsguard.resolve_target)(target, directories, \*[, ...])      | `(owner/name, number)` of the PR a merge names, or `None`.                                  |
@@ -2924,9 +3087,13 @@ A target that only the shell knows (a variable, a substitution, piped arguments)
 True once a check was abandoned at its deadline with `gh` calls still running in
 worker threads; the CLI then exits without waiting for them.
 
-### crowsnest.dependsguard.handle(kind, payload, \*, config=None, checker=<function \_mergeset_checker>, find_pr=<function open_pr_of>, deadline=45.0)
+### crowsnest.dependsguard.handle(kind, payload, \*, config=None, checker=<function \_mergeset_checker>, find_pr=<function open_pr_of>, deadline=45.0, lander_on=None)
 
 Answer one `PreToolUse` hook: `{"deny": reason}`, `{"ok": [...]}`, or `{"skipped": why}`.
+
+A merge in a repository that lands through its standing lander (#304; `lander_on`,
+default the repository’s `CROWSNEST_LANDER` variable, read once per merge) is
+refused first, whatever `[depends_on]` says: the session hands it off instead.
 
 Never raises: a failure is a line in `hook.log` and `{"skipped": ...}`, and the
 merge goes ahead.
@@ -2940,6 +3107,18 @@ The JSON a `PreToolUse` hook prints for `result`, or `None` to print nothing.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.dependsguard.lander_reason(prs)
+
+The text a merge refused for the lander shows the session.
+
+```pycon
+>>> print(lander_reason([('o/app', 12)]))
+Refused by crowsnest: o/app lands through its standing lander, so sessions do not merge there. Hand it off instead: `crowsnest land 12 --repo o/app`. The lander validates it with the other ready changes and replies on the PR and in this session: Landed, or Sent back with the reason. If the lander itself is stuck, `crowsnest lander off o/app` turns it off for every session.
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.dependsguard.merge_targets(command)
 
@@ -2974,7 +3153,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_ca77498c-f927-4bdc-ba0b-087e046690d7', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '762', 'RUNNER_NAME': 'GitHub Actions 1000077819', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_ca77498c-f927-4bdc-ba0b-087e046690d7', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1960', 'GITHUB_SHA': 'aa05b348ce4a43ebf3e576afaf26f673e9793650', 'GITHUB_WORKFLOW_REF': 'thorwhalen/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_8c4ccf4c-3e58-47a4-86bf-2ee7c295ef8a', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_ca77498c-f927-4bdc-ba0b-087e046690d7', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_ca77498c-f927-4bdc-ba0b-087e046690d7', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'b3d29acb759c4fdeab996d833aba10d3', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47188805781', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_ca77498c-f927-4bdc-ba0b-087e046690d7', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '5a669be7-cec0-88b8-aca9-811208f9ce9a.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_ca77498c-f927-4bdc-ba0b-087e046690d7', 'GITHUB_WORKFLOW_SHA': 'aa05b348ce4a43ebf3e576afaf26f673e9793650', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:12246', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_ca77498c-f927-4bdc-ba0b-087e046690d7', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-03T19:49:31Z", "package": {"name": "crowsnest", "version": "0.0.165", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "aa05b348ce4a43ebf3e576afaf26f673e9793650", "short_commit": "aa05b34", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/crowsnest", "commit_url": "https://github.com/thorwhalen/crowsnest/commit/aa05b348ce4a43ebf3e576afaf26f673e9793650", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/crowsnest", "sha": "aa05b348ce4a43ebf3e576afaf26f673e9793650", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47188805781", "run_url": "https://github.com/thorwhalen/crowsnest/actions/runs/47188805781", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.166", "relation": "behind", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/crowsnest && cd crowsnest\\\\ngit checkout aa05b348ce4a43ebf3e576afaf26f673e9793650\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": false, "notes": ["The documented version (0.0.165) is behind the latest release on PyPI (0.0.166): \`pip install crowsnest\` gives newer code than these docs describe."]}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '767', 'RUNNER_NAME': 'GitHub Actions 1000077844', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2156', 'GITHUB_SHA': '68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7', 'GITHUB_WORKFLOW_REF': 'thorwhalen/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_bf67ff3b-7aba-42f1-b27d-db25c1f7c9ef', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'fe1db03febbc489ea6611692f8d413ac', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47200091898', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'ea4ff7ec-778c-8a91-a2cc-1769fe57885d.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'GITHUB_WORKFLOW_SHA': '68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13110', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_bcc9f1fc-f3a1-4c54-b27b-c98690431ec5', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-03T20:52:04Z", "package": {"name": "crowsnest", "version": "0.0.166", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7", "short_commit": "68af5c4", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/crowsnest", "commit_url": "https://github.com/thorwhalen/crowsnest/commit/68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/crowsnest", "sha": "68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47200091898", "run_url": "https://github.com/thorwhalen/crowsnest/actions/runs/47200091898", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.166", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/crowsnest && cd crowsnest\\\\ngit checkout 68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -4678,57 +4857,61 @@ silently wrote nothing would be worse than a stack trace.
 
 ### Modules
 
-| [`account`](_autosummary/crowsnest.account.html.md#module-crowsnest.account)               | Which account a new session runs under, and which `claude` binary starts it.                                                         |
-|-------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
-| [`actions`](_autosummary/crowsnest.actions.html.md#module-crowsnest.actions)               | One generated line per Needs-you item: what the person must do, in at most eight words.                                              |
-| [`activity`](_autosummary/crowsnest.activity.html.md#module-crowsnest.activity)             | What a session is doing right now, read from the tail of its transcript.                                                             |
-| [`assistant`](_autosummary/crowsnest.assistant.html.md#module-crowsnest.assistant)           | Embedded assistants: sessions that are the model behind an application, not work.                                                    |
-| [`attention`](_autosummary/crowsnest.attention.html.md#module-crowsnest.attention)           | What the person did about each item the report shows: seen, put off, done, a note.                                                   |
-| [`blocked`](_autosummary/crowsnest.blocked.html.md#module-crowsnest.blocked)               | What is free to proceed (crowsnest#85): openloops' `blocked_by` edges, cached.                                                       |
-| [`canary`](_autosummary/crowsnest.canary.html.md#module-crowsnest.canary)                 | The canary: one synthetic message, end to end, through the gate a connector uses.                                                    |
-| [`claims`](_autosummary/crowsnest.claims.html.md#module-crowsnest.claims)                 | A session's own "I can be archived" signal, kept by session id (#303).                                                               |
-| [`config`](_autosummary/crowsnest.config.html.md#module-crowsnest.config)                 | The homes a roster covers, and the `claude` a spawn starts -- what a config file says.                                               |
-| [`conflictwarn`](_autosummary/crowsnest.conflictwarn.html.md#module-crowsnest.conflictwarn)     | Early conflict warning: when a change opens as a PR, say what it will collide with (#305).                                           |
-| [`courier`](_autosummary/crowsnest.courier.html.md#module-crowsnest.courier)               | The console's courier with no LLM: carry an owner-served console store both ways.                                                    |
-| [`dependsguard`](_autosummary/crowsnest.dependsguard.html.md#module-crowsnest.dependsguard)     | Land in order across repositories: refuse a merge whose declared dependencies are not in (#309).                                     |
-| [`egress`](_autosummary/crowsnest.egress.html.md#module-crowsnest.egress)                 | The page's sanitiser, made safe against text that an earlier clip has already cut (#83).                                             |
-| [`envelope_cache`](_autosummary/crowsnest.envelope_cache.html.md#module-crowsnest.envelope_cache) | A cached openloops envelope: asked for at most once per `every`, read by the page.                                                   |
-| [`eventlog`](_autosummary/crowsnest.eventlog.html.md#module-crowsnest.eventlog)             | The event log: one append-only plain file that says what happened across the fleet.                                                  |
-| [`gists`](_autosummary/crowsnest.gists.html.md#module-crowsnest.gists)                   | Gists for *Your questions* (#129): each question in a few words, and the answer it got.                                              |
-| [`guard`](_autosummary/crowsnest.guard.html.md#module-crowsnest.guard)                   | Keep a machine's sessions inside its memory: a spawn gate, a reaper, and OOM tiers (#171).                                           |
-| [`halves`](_autosummary/crowsnest.halves.html.md#module-crowsnest.halves)                 | The half-page answer of a question card (#234): the reply itself, or a condensed one.                                                |
-| [`hook`](_autosummary/crowsnest.hook.html.md#module-crowsnest.hook)                     | The push half of the stream: what Claude Code's own hooks tell crowsnest.                                                            |
-| [`init`](_autosummary/crowsnest.init.html.md#module-crowsnest.init)                     | Everything a crowsnest session needs before it can be one, set up in one command.                                                    |
-| [`intents`](_autosummary/crowsnest.intents.html.md#module-crowsnest.intents)               | Queue a console intent from the command line, and read back what became of it (#192).                                                |
-| [`jsonl`](_autosummary/crowsnest.jsonl.html.md#module-crowsnest.jsonl)                   | Decode one line of a JSONL file: orjson where it provably agrees with `json.loads`.                                                  |
-| [`ledger`](_autosummary/crowsnest.ledger.html.md#module-crowsnest.ledger)                 | The ledger: the durable page a session leaves for the watcher, one file per session.                                                 |
-| [`ledger_mirror`](_autosummary/crowsnest.ledger_mirror.html.md#module-crowsnest.ledger_mirror)   | Carry this machine's ledgers to the page that shows them, with no session remembering to.                                            |
-| [`lineage`](_autosummary/crowsnest.lineage.html.md#module-crowsnest.lineage)               | Who started whom: the spawn graph, as data.                                                                                          |
-| [`links`](_autosummary/crowsnest.links.html.md#module-crowsnest.links)                   | References in a session's own words, turned into links you can click.                                                                |
-| [`live`](_autosummary/crowsnest.live.html.md#module-crowsnest.live)                     | What a published page may know about the sessions *now*: one small document, and a recap.                                            |
-| [`mdlite`](_autosummary/crowsnest.mdlite.html.md#module-crowsnest.mdlite)                 | A small, safe markdown to HTML renderer for a session's reply (#234).                                                                |
-| [`open`](_autosummary/crowsnest.open.html.md#module-crowsnest.open)                     | Bring a live session's terminal to the front, or say where it runs.                                                                  |
-| [`owed`](_autosummary/crowsnest.owed.html.md#module-crowsnest.owed)                     | What the person owes their sessions: the open `manual-task` issues openloops lists.                                                  |
-| [`ownwork`](_autosummary/crowsnest.ownwork.html.md#module-crowsnest.ownwork)               | What work a session made itself, and whether that work has landed (#198).                                                            |
-| [`paths`](_autosummary/crowsnest.paths.html.md#module-crowsnest.paths)                   | Where crowsnest keeps what is not code: the data directory, and nothing else.                                                        |
-| [`publish`](_autosummary/crowsnest.publish.html.md#module-crowsnest.publish)               | Deliver the report page to a place its owner can open from anywhere -- by their route, not ours.                                     |
-| [`question_pages`](_autosummary/crowsnest.question_pages.html.md#module-crowsnest.question_pages) | Read-only pages of the sessions that hold an answer you have not read (#235).                                                        |
-| [`questions`](_autosummary/crowsnest.questions.html.md#module-crowsnest.questions)           | Your questions: what the person asked their sessions, and what each answered (#129).                                                 |
-| [`refstate`](_autosummary/crowsnest.refstate.html.md#module-crowsnest.refstate)             | What a referenced issue or pull request is now: open or closed, and its title.                                                       |
-| [`registry`](_autosummary/crowsnest.registry.html.md#module-crowsnest.registry)             | Who is alive right now, read from the registry Claude Code keeps while a session runs.                                               |
-| [`relations`](_autosummary/crowsnest.relations.html.md#module-crowsnest.relations)           | What relates to what: the sessions and the things they touch, as one typed graph.                                                    |
-| [`relations_page`](_autosummary/crowsnest.relations_page.html.md#module-crowsnest.relations_page) | The relations graph as a page: one self-contained file, three lenses over one document.                                              |
-| [`report`](_autosummary/crowsnest.report.html.md#module-crowsnest.report)                 | The live roster as one self-contained HTML page: no stylesheet, script, font, or request to anywhere.                                |
-| [`rows`](_autosummary/crowsnest.rows.html.md#module-crowsnest.rows)                     | How an item's row is built and hashed: one value, taken whole by every surface that pins it.                                         |
-| [`said`](_autosummary/crowsnest.said.html.md#module-crowsnest.said)                     | When the thing an item quotes was said: its own time, taken from its own source.                                                     |
-| [`skills`](_autosummary/crowsnest.skills.html.md#module-crowsnest.skills)                 | The agent-facing surface: the skills, the subagent, and the command that installs them.                                              |
-| [`switchboard`](_autosummary/crowsnest.switchboard.html.md#module-crowsnest.switchboard)       | The switchboard: any session or plain process messages a live session, with no model turn.                                           |
-| [`synopsis`](_autosummary/crowsnest.synopsis.html.md#module-crowsnest.synopsis)             | A group's synopsis: a few lines on what needs the person, what is working, what finished.                                            |
-| [`themes`](_autosummary/crowsnest.themes.html.md#module-crowsnest.themes)                 | Which theme each session belongs to: the person's `[themes]` table first, then what the row itself says (the action-first pass, C1). |
-| [`tools`](_autosummary/crowsnest.tools.html.md#module-crowsnest.tools)                   | The operations, as plain functions: JSON-able arguments in, JSON-able dicts out.                                                     |
-| [`tree`](_autosummary/crowsnest.tree.html.md#module-crowsnest.tree)                     | The spawn forest as a picture: laid out in Python, drawn as inline SVG.                                                              |
-| [`triage`](_autosummary/crowsnest.triage.html.md#module-crowsnest.triage)                 | Which sessions need you, which are safe to close, and which are still going.                                                         |
-| [`watch`](_autosummary/crowsnest.watch.html.md#module-crowsnest.watch)                   | A stream of what changed, so a monitor is told instead of made to poll.                                                              |
+| [`account`](_autosummary/crowsnest.account.html.md#module-crowsnest.account)               | Which account a new session runs under, and which `claude` binary starts it.                                                                                                    |
+|-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`actions`](_autosummary/crowsnest.actions.html.md#module-crowsnest.actions)               | One generated line per Needs-you item: what the person must do, in at most eight words.                                                                                         |
+| [`activity`](_autosummary/crowsnest.activity.html.md#module-crowsnest.activity)             | What a session is doing right now, read from the tail of its transcript.                                                                                                        |
+| [`assistant`](_autosummary/crowsnest.assistant.html.md#module-crowsnest.assistant)           | Embedded assistants: sessions that are the model behind an application, not work.                                                                                               |
+| [`attention`](_autosummary/crowsnest.attention.html.md#module-crowsnest.attention)           | What the person did about each item the report shows: seen, put off, done, a note.                                                                                              |
+| [`blocked`](_autosummary/crowsnest.blocked.html.md#module-crowsnest.blocked)               | What is free to proceed (crowsnest#85): openloops' `blocked_by` edges, cached.                                                                                                  |
+| [`cadence`](_autosummary/crowsnest.cadence.html.md#module-crowsnest.cadence)               | A cadence: requests gathered, then one command run for all of them at most once a window.                                                                                       |
+| [`canary`](_autosummary/crowsnest.canary.html.md#module-crowsnest.canary)                 | The canary: one synthetic message, end to end, through the gate a connector uses.                                                                                               |
+| [`claims`](_autosummary/crowsnest.claims.html.md#module-crowsnest.claims)                 | A session's own "I can be archived" signal, kept by session id (#303).                                                                                                          |
+| [`config`](_autosummary/crowsnest.config.html.md#module-crowsnest.config)                 | The homes a roster covers, and the `claude` a spawn starts -- what a config file says.                                                                                          |
+| [`conflictwarn`](_autosummary/crowsnest.conflictwarn.html.md#module-crowsnest.conflictwarn)     | Early conflict warning: when a change opens as a PR, say what it will collide with (#305).                                                                                      |
+| [`courier`](_autosummary/crowsnest.courier.html.md#module-crowsnest.courier)               | The console's courier with no LLM: carry an owner-served console store both ways.                                                                                               |
+| [`dependsguard`](_autosummary/crowsnest.dependsguard.html.md#module-crowsnest.dependsguard)     | Land in order across repositories: refuse a merge whose declared dependencies are not in (#309).                                                                                |
+| [`egress`](_autosummary/crowsnest.egress.html.md#module-crowsnest.egress)                 | The page's sanitiser, made safe against text that an earlier clip has already cut (#83).                                                                                        |
+| [`envelope_cache`](_autosummary/crowsnest.envelope_cache.html.md#module-crowsnest.envelope_cache) | A cached openloops envelope: asked for at most once per `every`, read by the page.                                                                                              |
+| [`eventlog`](_autosummary/crowsnest.eventlog.html.md#module-crowsnest.eventlog)             | The event log: one append-only plain file that says what happened across the fleet.                                                                                             |
+| [`gists`](_autosummary/crowsnest.gists.html.md#module-crowsnest.gists)                   | Gists for *Your questions* (#129): each question in a few words, and the answer it got.                                                                                         |
+| [`guard`](_autosummary/crowsnest.guard.html.md#module-crowsnest.guard)                   | Keep a machine's sessions inside its memory: a spawn gate, a reaper, and OOM tiers (#171).                                                                                      |
+| [`halves`](_autosummary/crowsnest.halves.html.md#module-crowsnest.halves)                 | The half-page answer of a question card (#234): the reply itself, or a condensed one.                                                                                           |
+| [`hook`](_autosummary/crowsnest.hook.html.md#module-crowsnest.hook)                     | The push half of the stream: what Claude Code's own hooks tell crowsnest.                                                                                                       |
+| [`init`](_autosummary/crowsnest.init.html.md#module-crowsnest.init)                     | Everything a crowsnest session needs before it can be one, set up in one command.                                                                                               |
+| [`intents`](_autosummary/crowsnest.intents.html.md#module-crowsnest.intents)               | Queue a console intent from the command line, and read back what became of it (#192).                                                                                           |
+| [`jsonl`](_autosummary/crowsnest.jsonl.html.md#module-crowsnest.jsonl)                   | Decode one line of a JSONL file: orjson where it provably agrees with `json.loads`.                                                                                             |
+| [`lander`](_autosummary/crowsnest.lander.html.md#module-crowsnest.lander)                 | The standing lander: one per repository, it batches the changes handed to it, validates each batch once with mergeset, and squash-lands each change in mergeset's order (#304). |
+| [`ledger`](_autosummary/crowsnest.ledger.html.md#module-crowsnest.ledger)                 | The ledger: the durable page a session leaves for the watcher, one file per session.                                                                                            |
+| [`ledger_mirror`](_autosummary/crowsnest.ledger_mirror.html.md#module-crowsnest.ledger_mirror)   | Carry this machine's ledgers to the page that shows them, with no session remembering to.                                                                                       |
+| [`lineage`](_autosummary/crowsnest.lineage.html.md#module-crowsnest.lineage)               | Who started whom: the spawn graph, as data.                                                                                                                                     |
+| [`links`](_autosummary/crowsnest.links.html.md#module-crowsnest.links)                   | References in a session's own words, turned into links you can click.                                                                                                           |
+| [`live`](_autosummary/crowsnest.live.html.md#module-crowsnest.live)                     | What a published page may know about the sessions *now*: one small document, and a recap.                                                                                       |
+| [`locks`](_autosummary/crowsnest.locks.html.md#module-crowsnest.locks)                   | One process at a time: a non-blocking file lock for a tick (the lander, a cadence).                                                                                             |
+| [`mdlite`](_autosummary/crowsnest.mdlite.html.md#module-crowsnest.mdlite)                 | A small, safe markdown to HTML renderer for a session's reply (#234).                                                                                                           |
+| [`open`](_autosummary/crowsnest.open.html.md#module-crowsnest.open)                     | Bring a live session's terminal to the front, or say where it runs.                                                                                                             |
+| [`owed`](_autosummary/crowsnest.owed.html.md#module-crowsnest.owed)                     | What the person owes their sessions: the open `manual-task` issues openloops lists.                                                                                             |
+| [`ownwork`](_autosummary/crowsnest.ownwork.html.md#module-crowsnest.ownwork)               | What work a session made itself, and whether that work has landed (#198).                                                                                                       |
+| [`paths`](_autosummary/crowsnest.paths.html.md#module-crowsnest.paths)                   | Where crowsnest keeps what is not code: the data directory, and nothing else.                                                                                                   |
+| [`publish`](_autosummary/crowsnest.publish.html.md#module-crowsnest.publish)               | Deliver the report page to a place its owner can open from anywhere -- by their route, not ours.                                                                                |
+| [`question_pages`](_autosummary/crowsnest.question_pages.html.md#module-crowsnest.question_pages) | Read-only pages of the sessions that hold an answer you have not read (#235).                                                                                                   |
+| [`questions`](_autosummary/crowsnest.questions.html.md#module-crowsnest.questions)           | Your questions: what the person asked their sessions, and what each answered (#129).                                                                                            |
+| [`queues`](_autosummary/crowsnest.queues.html.md#module-crowsnest.queues)                 | Queue status: one small JSON file per lander, and the reader behind `crowsnest queue` (#201).                                                                                   |
+| [`refstate`](_autosummary/crowsnest.refstate.html.md#module-crowsnest.refstate)             | What a referenced issue or pull request is now: open or closed, and its title.                                                                                                  |
+| [`registry`](_autosummary/crowsnest.registry.html.md#module-crowsnest.registry)             | Who is alive right now, read from the registry Claude Code keeps while a session runs.                                                                                          |
+| [`relations`](_autosummary/crowsnest.relations.html.md#module-crowsnest.relations)           | What relates to what: the sessions and the things they touch, as one typed graph.                                                                                               |
+| [`relations_page`](_autosummary/crowsnest.relations_page.html.md#module-crowsnest.relations_page) | The relations graph as a page: one self-contained file, three lenses over one document.                                                                                         |
+| [`report`](_autosummary/crowsnest.report.html.md#module-crowsnest.report)                 | The live roster as one self-contained HTML page: no stylesheet, script, font, or request to anywhere.                                                                           |
+| [`rows`](_autosummary/crowsnest.rows.html.md#module-crowsnest.rows)                     | How an item's row is built and hashed: one value, taken whole by every surface that pins it.                                                                                    |
+| [`said`](_autosummary/crowsnest.said.html.md#module-crowsnest.said)                     | When the thing an item quotes was said: its own time, taken from its own source.                                                                                                |
+| [`skills`](_autosummary/crowsnest.skills.html.md#module-crowsnest.skills)                 | The agent-facing surface: the skills, the subagent, and the command that installs them.                                                                                         |
+| [`switchboard`](_autosummary/crowsnest.switchboard.html.md#module-crowsnest.switchboard)       | The switchboard: any session or plain process messages a live session, with no model turn.                                                                                      |
+| [`synopsis`](_autosummary/crowsnest.synopsis.html.md#module-crowsnest.synopsis)             | A group's synopsis: a few lines on what needs the person, what is working, what finished.                                                                                       |
+| [`themes`](_autosummary/crowsnest.themes.html.md#module-crowsnest.themes)                 | Which theme each session belongs to: the person's `[themes]` table first, then what the row itself says (the action-first pass, C1).                                            |
+| [`tools`](_autosummary/crowsnest.tools.html.md#module-crowsnest.tools)                   | The operations, as plain functions: JSON-able arguments in, JSON-able dicts out.                                                                                                |
+| [`tree`](_autosummary/crowsnest.tree.html.md#module-crowsnest.tree)                     | The spawn forest as a picture: laid out in Python, drawn as inline SVG.                                                                                                         |
+| [`triage`](_autosummary/crowsnest.triage.html.md#module-crowsnest.triage)                 | Which sessions need you, which are safe to close, and which are still going.                                                                                                    |
+| [`watch`](_autosummary/crowsnest.watch.html.md#module-crowsnest.watch)                   | A stream of what changed, so a monitor is told instead of made to poll.                                                                                                         |
 
 
 # _autosummary/crowsnest.init.html.md
@@ -5148,6 +5331,405 @@ A run of this many digits sends a line to `json.loads` (see the module docstring
 `json.loads(line)`, through orjson when that returns the same value.
 
 Raises `ValueError` for a line neither decoder reads.
+
+
+# _autosummary/crowsnest.lander.html.md
+
+# crowsnest.lander
+
+The standing lander: one per repository, it batches the changes handed to it, validates
+each batch once with mergeset, and squash-lands each change in mergeset’s order (#304).
+
+In a repository where many sessions work in parallel lanes, each lane landing its own
+change means each one merges the base back in, waits for a gate on its own, and lands
+on a base that moved under it (in the pilot repository, half of all changes merged the
+base back in and 40% merged before CI finished). A lander does that once for many:
+
+Hand-off
+: A session whose change is ready runs `crowsnest land` ([`hand_off()`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.hand_off)). Its PR
+  gets the [`LABEL`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.LABEL) and one comment recording who handed it off, and the session
+  stops there: it does not merge (the merge hook refuses it, [`crowsnest.dependsguard`](_autosummary/crowsnest.dependsguard.html.md#module-crowsnest.dependsguard)).
+
+Tick
+: On a cadence (a timer runs `crowsnest lander tick`), [`tick()`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.tick) collects the
+  open PRs carrying the label, sets aside drafts and changes whose `Depends-On`
+  changes are not in yet, and takes up to `batch` of the rest, oldest first, stacks
+  whole. One `mergeset.analyze()` validates them merged together onto the default
+  branch: the base is checked first (unless its tree is the one the last batch gated,
+  with the same validator, less than [`BASE_TRUST_HOURS`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.BASE_TRUST_HOURS) ago; i2mint/mergeset#68),
+  and only a failure is searched, narrowed to the failing tests where the validator
+  can (i2mint/mergeset#72).
+
+Landing
+: The best set mergeset verified lands one squash commit per stack tip (a lone change
+  is its own tip), in mergeset’s order; a stack’s lower changes ride in their tip’s
+  commit and are closed with a pointer to it. Before the first merge every
+  intermediate tree is computed with `git merge-tree` and the last must equal the
+  gated tree; before each merge the default branch, the switch and the PRs are read
+  again; after each merge the default branch must have moved by exactly that commit to
+  exactly that tree. Anything else stops the landing there ([`land_in_order()`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.land_in_order)).
+
+Replies
+: Each change gets one PR comment, `Landed` or `Sent back, because ...`, and the
+  session that handed it off, when it is alive on this machine and takes messages, is
+  told the same line. A change is sent back only when mergeset proved it bad (it does
+  not merge, it fails alone on a base checked this tick, or it fails with changes
+  that landed) or the forge refused to merge it; anything else stays queued.
+
+The switch, and the heartbeat
+: Whether a repository lands through the lander is a variable on the repository
+  itself ([`SWITCH_VARIABLE`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.SWITCH_VARIABLE)), so every machine a session runs on reads the same
+  answer: `crowsnest lander on|off owner/name`. Every tick also stamps
+  [`HEARTBEAT_VARIABLE`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.HEARTBEAT_VARIABLE); a lander whose stamp is older than
+  [`STALE_AFTER_HOURS`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.STALE_AFTER_HOURS) is treated as absent ([`accepting()`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.accepting)): `crowsnest land`
+  says so, and the merge hook lets sessions merge again. This machine’s
+  `[lander."owner/name"]` table says *how* (checkout, validation, batch size).
+
+Status
+: Every tick writes the repository’s queue status ([`crowsnest.queues`](_autosummary/crowsnest.queues.html.md#module-crowsnest.queues), #201;
+  `validating` before the long run) and appends one line per batch to
+  `runs.jsonl`: members, evaluations, what landed and what was sent back, which is
+  what measures whether batching pays.
+
+Seams, one keyword argument each: `forge=` (default [`GhForge`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.GhForge), the `gh`
+CLI), `analyze=` (default `mergeset.analyze()`), `validate=` (default built from
+the settings with `mergeset.command_validation()`), `depends=` (default
+`mergeset.depends.check_change()`), `tell=` (default `_tell_session()`),
+`load=` (default the one-minute load average), `state_dir=` and `queues_dir=`.
+`mergeset` is the `integrate` extra.
+
+### Module Attributes
+
+| [`SWITCH_VARIABLE`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.SWITCH_VARIABLE)    | `on` lands through the lander.                                                                                             |
+|---------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| [`HEARTBEAT_VARIABLE`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.HEARTBEAT_VARIABLE) | The repository variable every tick stamps with the time it started.                                                        |
+| [`STALE_AFTER_HOURS`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.STALE_AFTER_HOURS)  | A lander whose last tick is older than this is treated as absent.                                                          |
+| [`BASE_TRUST_HOURS`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.BASE_TRUST_HOURS)   | How long a base tree gated by the last batch is trusted without checking it again.                                         |
+| [`LABEL`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.LABEL)              | The label that hands a change to the lander.                                                                               |
+| [`SENDER`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.SENDER)             | The sender a told session sees, and the prefix of every comment the lander writes.                                         |
+| [`HANDOFF_MARK`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.HANDOFF_MARK)       | The hidden line a hand-off comment carries, read back by [`parse_handoff()`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.parse_handoff). |
+| [`CALL_TIMEOUT`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.CALL_TIMEOUT)       | Seconds one `gh` or `git` call may take.                                                                                   |
+| [`LANDINGS`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.LANDINGS)           | The landing strategies [`land_in_order()`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.land_in_order) knows.                             |
+| [`KEEP_BRANCHES`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.KEEP_BRANCHES)      | Branch names never deleted after a landing, whatever a PR's head is called.                                                |
+| [`PR_FIELDS`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.PR_FIELDS)          | The PR fields the lander reads.                                                                                            |
+
+### Functions
+
+| [`accepting`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.accepting)(repo, \*[, forge, now])                 | `(True, '')` when `repo` lands through a lander that is ticking, else `(False, why)`: switched off, or no tick for [`STALE_AFTER_HOURS`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.STALE_AFTER_HOURS).   |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`enrolled`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.enrolled)(repo, \*[, forge])                       | Whether `repo`'s switch is on ([`SWITCH_VARIABLE`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.SWITCH_VARIABLE)).                                                                                        |
+| [`expected_trees`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.expected_trees)(checkout, base, heads)             | The tree after each `(id, head)` lands in turn as one squash commit.                                                                                                                     |
+| [`git`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.git)(checkout, \*args)                             | `git -C checkout args`, stdout stripped; [`LanderError`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.LanderError) on failure.                                                                        |
+| [`hand_off`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.hand_off)(number, repo, \*[, forge, session, ...]) | Hand PR `number` of `repo` to the lander; `{"queued", "why", ...}`.                                                                                                                      |
+| [`handoff_comment`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.handoff_comment)(\*, session, host, at)            | The comment a hand-off leaves: one line for people, one marker for the lander.                                                                                                           |
+| [`land_in_order`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.land_in_order)(checkout, forge, \*, default, ...)  | Land `tips` one at a time onto `default`, each as one squash commit.                                                                                                                     |
+| [`merge_tree`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.merge_tree)(checkout, ours, theirs)                | The tree of merging `theirs` into `ours` (what a squash merge commits), or `None` when they conflict.                                                                                    |
+| [`parse_handoff`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.parse_handoff)(comments)                           | The last hand-off marker among `comments`: `{session, name, host, at}`, or `{}`.                                                                                                         |
+| [`pick_batch`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.pick_batch)(ready, size, \*, default)              | Up to `size` changes, whole stacks only, the stack holding the oldest hand-off first.                                                                                                    |
+| [`queue_name`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.queue_name)(repo)                                  | The repository's name in `crowsnest queue`.                                                                                                                                              |
+| [`send_back`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.send_back)(forge, change, why, \*, tell, repo)     | Take `change` out of the queue, and say why on the PR and to its session.                                                                                                                |
+| [`slug`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.slug)(repo)                                        | A file-system name for `owner/name`.                                                                                                                                                     |
+| [`stacks_of`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.stacks_of)(ready, \*, default)                     | `ready` grouped into stacks, parents first; a change based on a branch that is neither `default` nor a ready change's is left out (it waits for its parent).                             |
+| [`switch`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.switch)(repo, on, \*[, forge, tell])               | Turn `repo`'s lander on or off: one variable on the repository.                                                                                                                          |
+| [`tick`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.tick)(repo, \*[, settings, forge, analyze, ...])   | One pass of the lander over `repo`: collect, validate one batch, land, reply.                                                                                                            |
+| `tree_of`(checkout, ref)                                                                           |                                                                                                                                                                                          |
+| [`why_dropped`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.why_dropped)(change_id, analysis, \*[, ...])       | Why mergeset kept `change_id` out, in one sentence, or `''` when it was not proven bad against what landed: then the change stays queued.                                                |
+
+### Classes
+
+| [`DryForge`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.DryForge)(forge, \*[, only])   | A forge that reads through `forge` and records every write instead of doing it.   |
+|--------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`GhForge`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.GhForge)(repo[, run])          | The forge through the `gh` CLI, for one repository `owner/name`.                  |
+| [`Queued`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.Queued)(pr[, handoff])         | One open PR carrying the label, with what the tick learned about it.              |
+
+### Exceptions
+
+| [`LanderError`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.LanderError)                    | A forge or git call failed in a way the tick must not paper over.                                                          |
+|---------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| [`Unreproducible`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.Unreproducible)(change_id, why) | Landing the tips one squash at a time would not give the validated tree; `change_id` is the change at which it goes wrong. |
+
+### crowsnest.lander.BASE_TRUST_HOURS *= 12.0*
+
+How long a base tree gated by the last batch is trusted without checking it again.
+
+### crowsnest.lander.CALL_TIMEOUT *= 60*
+
+Seconds one `gh` or `git` call may take.
+
+### *class* crowsnest.lander.DryForge(forge, , only=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A forge that reads through `forge` and records every write instead of doing it.
+
+`only`: these PR numbers stand for the queue, labelled or not, so a repository can
+be measured before it is enrolled.
+
+### *class* crowsnest.lander.GhForge(repo, run=<function \_run>)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The forge through the `gh` CLI, for one repository `owner/name`.
+
+Every write goes through the REST API (`gh api`), never `gh pr edit`, which can
+exit 1 on the Projects (classic) deprecation and change nothing.
+
+#### run(, cwd=None, input=None)
+
+stdout of `argv`; [`LanderError`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.LanderError) with its stderr when it fails.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.lander.HANDOFF_MARK *= '<!-- crowsnest-lander handoff'*
+
+The hidden line a hand-off comment carries, read back by [`parse_handoff()`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.parse_handoff).
+
+### crowsnest.lander.HEARTBEAT_VARIABLE *= 'CROWSNEST_LANDER_TICK'*
+
+The repository variable every tick stamps with the time it started.
+
+### crowsnest.lander.KEEP_BRANCHES *= frozenset({'dev', 'develop', 'main', 'master', 'trunk'})*
+
+Branch names never deleted after a landing, whatever a PR’s head is called.
+
+### crowsnest.lander.LABEL *= 'lander'*
+
+The label that hands a change to the lander. A protocol between machines, so it is
+not configurable per machine.
+
+### crowsnest.lander.LANDINGS *= ('squash',)*
+
+The landing strategies [`land_in_order()`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.land_in_order) knows.
+
+### *exception* crowsnest.lander.LanderError
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+A forge or git call failed in a way the tick must not paper over.
+
+### crowsnest.lander.PR_FIELDS *= 'number,title,url,state,isDraft,headRefName,headRefOid,baseRefName,body,labels,isCrossRepository'*
+
+The PR fields the lander reads.
+
+### *class* crowsnest.lander.Queued(pr, handoff=dict())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One open PR carrying the label, with what the tick learned about it.
+
+### crowsnest.lander.SENDER *= 'crowsnest lander'*
+
+The sender a told session sees, and the prefix of every comment the lander writes.
+
+### crowsnest.lander.STALE_AFTER_HOURS *= 3.0*
+
+A lander whose last tick is older than this is treated as absent.
+
+### crowsnest.lander.SWITCH_VARIABLE *= 'CROWSNEST_LANDER'*
+
+`on` lands through the lander.
+
+* **Type:**
+  The repository variable that is the switch
+
+### *exception* crowsnest.lander.Unreproducible(change_id, why)
+
+Bases: [`LanderError`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.LanderError)
+
+Landing the tips one squash at a time would not give the validated tree;
+`change_id` is the change at which it goes wrong.
+
+### crowsnest.lander.accepting(repo, , forge=None, now=None)
+
+`(True, '')` when `repo` lands through a lander that is ticking, else
+`(False, why)`: switched off, or no tick for [`STALE_AFTER_HOURS`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.STALE_AFTER_HOURS).
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.lander.enrolled(repo, , forge=None)
+
+Whether `repo`’s switch is on ([`SWITCH_VARIABLE`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.SWITCH_VARIABLE)).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.lander.expected_trees(checkout, base, heads)
+
+The tree after each `(id, head)` lands in turn as one squash commit.
+
+Raises [`Unreproducible`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.Unreproducible) naming the change when one would conflict: then
+the order does not reproduce on the forge, and nothing may land.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.lander.git(checkout, \*args)
+
+`git -C checkout args`, stdout stripped; [`LanderError`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.LanderError) on failure.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.lander.hand_off(number, repo, , forge=None, session=None, host=None, now=None)
+
+Hand PR `number` of `repo` to the lander; `{"queued", "why", ...}`.
+
+Refused (`queued` false, `why` says what to do instead) when the repository has
+no lander ticking, the PR is not open, or it is a draft. Handing off twice is
+harmless: the label is already there and the marker is rewritten.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.lander.handoff_comment(, session, host, at)
+
+The comment a hand-off leaves: one line for people, one marker for the lander.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.lander.land_in_order(checkout, forge, , default, base_sha, tips, gated_tree, landing='squash', still_ok=None, fetch=None)
+
+Land `tips` one at a time onto `default`, each as one squash commit.
+
+Every intermediate tree is computed first; the last must equal `gated_tree`.
+Before each merge the default branch must still be the previous tip and
+`still_ok(tip)` must say nothing; after it, the default branch must have moved by
+exactly one commit to exactly the expected tree. Anything else stops there, and so
+does a merge the forge refuses (its message is in `refused`, keyed by id).
+
+Returns `{"landed": [(id, sha)], "halted": str, "refused": {id: message},
+"unreproducible": id}` (the last only when nothing was merged because the squash
+sequence would not give the validated tree); it never raises once a merge may have
+happened, so the caller always replies for what landed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.lander.merge_tree(checkout, ours, theirs)
+
+The tree of merging `theirs` into `ours` (what a squash merge commits), or
+`None` when they conflict. No checkout, no working tree.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.lander.parse_handoff(comments)
+
+The last hand-off marker among `comments`: `{session, name, host, at}`, or `{}`.
+
+```pycon
+>>> parse_handoff(['hi', '<!-- crowsnest-lander handoff session=abc name=lane-2 host=mac at=2026-12-03T10:00:00+00:00 -->'])
+{'session': 'abc', 'name': 'lane-2', 'host': 'mac', 'at': '2026-12-03T10:00:00+00:00'}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.lander.pick_batch(ready, size, , default)
+
+Up to `size` changes, whole stacks only, the stack holding the oldest hand-off
+first. A stack bigger than `size` rides alone when it comes first.
+
+```pycon
+>>> q = lambda n, base='main', at='': Queued({'number': n, 'baseRefName': base,
+...     'headRefName': f'b{n}'}, {'at': at})
+>>> [c.number for c in pick_batch([q(3, at='2026-01-02'), q(1, at='2026-01-03'),
+...     q(2, 'b1', '2026-01-01')], 2, default='main')]
+[1, 2]
+>>> [c.number for c in pick_batch([q(1, at='2026-01-01'), q(5, at='2026-01-02')], 1, default='main')]
+[1]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Queued`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.Queued)]
+
+### crowsnest.lander.queue_name(repo)
+
+The repository’s name in `crowsnest queue`.
+
+```pycon
+>>> queue_name('me/app')
+'lander-me-app'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.lander.send_back(forge, change, why, , tell, repo)
+
+Take `change` out of the queue, and say why on the PR and to its session.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.lander.slug(repo)
+
+A file-system name for `owner/name`.
+
+```pycon
+>>> slug('Me/Busy-App')
+'me--busy-app'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.lander.stacks_of(ready, , default)
+
+`ready` grouped into stacks, parents first; a change based on a branch that is
+neither `default` nor a ready change’s is left out (it waits for its parent).
+
+```pycon
+>>> q = lambda n, base='main': Queued({'number': n, 'baseRefName': base, 'headRefName': f'b{n}'})
+>>> [[c.number for c in s] for s in stacks_of([q(2, 'b1'), q(1), q(3), q(4, 'gone')], default='main')]
+[[1, 2], [3]]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Queued`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.Queued)]]
+
+### crowsnest.lander.switch(repo, on, , forge=None, tell=None)
+
+Turn `repo`’s lander on or off: one variable on the repository.
+
+Turning it off sends every queued change back (“land it yourself”), so nothing
+waits for a lander that will not come.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.lander.tick(repo, \*, settings=None, forge=None, analyze=None, validate=None, depends=None, tell=None, load=<function \_load>, now=None, state_dir=None, queues_dir=None, dry_run=False, only=())
+
+One pass of the lander over `repo`: collect, validate one batch, land, reply.
+
+Returns what it did, JSON-able: `state` (`off`, `busy`, `waiting`, `idle`,
+`base-red`, `landed`, `halted`, `error`, `dry-run`), and the ids landed,
+sent back and held. It also writes the queue status and, for a batch, one line of
+`runs.jsonl`. It never raises: a failure is `error` with a `note`, and the next
+tick starts again from the forge’s state.
+
+`dry_run` validates the batch and says what would land and what would be sent
+back, writing nothing to the forge, telling no session and leaving the queue status
+alone; it also runs on a repository that is not enrolled, over the PRs in `only`
+(labelled or not), which is how a repository is measured before it is enrolled. Its
+`runs.jsonl` line is marked `dry_run`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.lander.why_dropped(change_id, analysis, , landed=(), base_checked=True)
+
+Why mergeset kept `change_id` out, in one sentence, or `''` when it was not
+proven bad against what landed: then the change stays queued.
+
+A failure alone counts only when the base was checked this tick; a failure (or a
+textual conflict) with other changes only when every one of them landed.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/crowsnest.ledger.html.md
@@ -6546,6 +7128,35 @@ ellipsis stays, to say something was left out.
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
+# _autosummary/crowsnest.locks.html.md
+
+# crowsnest.locks
+
+One process at a time: a non-blocking file lock for a tick (the lander, a cadence).
+
+`held(path)` yields `True` when this process holds the lock at `path`, `False`
+when another does. Without `fcntl` (not POSIX) there is no lock to take and it yields
+`True`, as the courier’s lock does: a timer on such a machine runs one tick at a time
+anyway.
+
+### Functions
+
+| [`held`](_autosummary/crowsnest.locks.html.md#crowsnest.locks.held)(path)   | Yield whether this process holds the exclusive lock on `path` (made if absent).   |
+|---------------------------------------------------------------|-----------------------------------------------------------------------------------|
+
+### crowsnest.locks.held(path)
+
+Yield whether this process holds the exclusive lock on `path` (made if absent).
+
+```pycon
+>>> import tempfile, os
+>>> where = os.path.join(tempfile.mkdtemp(), 'tick.lock')
+>>> with held(where) as mine:
+...     mine
+True
+```
+
+
 # _autosummary/crowsnest.mdlite.html.md
 
 # crowsnest.mdlite
@@ -7559,6 +8170,122 @@ document per session that asked anything: `home`, `session`, `title`, `cwd`,
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+
+# _autosummary/crowsnest.queues.html.md
+
+# crowsnest.queues
+
+Queue status: one small JSON file per lander, and the reader behind `crowsnest queue` (#201).
+
+A lander (a merge train, a deploy cadence) runs as a loop or a timer on one machine.
+Whether it is running, what its current batch waits on, and what it holds is otherwise
+visible only by reading its own logs there. So each lander writes one document per tick
+under the data directory, `queues/<name>.json`, and anything that can run `crowsnest`
+(a phone surface, a voice connector, another session) reads them all with
+[`read_all()`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.read_all), which marks a queue whose last tick is older than
+[`STOPPED_AFTER`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.STOPPED_AFTER) intervals as stopped.
+
+The document (every field optional except `name`):
+
+```default
+{"name": "lander-o-app", "kind": "lander", "running": true,
+ "last_tick": "2026-12-03T18:00:00+00:00", "interval_s": 900,
+ "state": "validating", "waiting_on": "the gate on 3 changes",
+ "batch": [{"id": "#12", "title": "..."}],
+ "counts": {"ready": 3, "landed_today": 7, "held": 1},
+ "held": [{"id": "#9", "why": "waits for o/lib#4 to be released"}],
+ "note": "..."}
+```
+
+`queues_dir=` is the seam: a test’s `tmp_path`, or a shared folder later.
+
+### Module Attributes
+
+| [`STOPPED_AFTER`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.STOPPED_AFTER)   | A queue whose last tick is older than this many intervals reads as stopped.   |
+|------------------------------------------------------------------|-------------------------------------------------------------------------------|
+
+### Functions
+
+| [`file_name`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.file_name)(name)                                   | The file a queue's status is kept in.                                        |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| [`line`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.line)(doc)                                         | One line for a person: name, state, what it waits on, counts.                |
+| [`read_all`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.read_all)([name, queues_dir, now])                 | Every queue's document (or only `name`'s), each with `stopped` set, by name. |
+| [`status_dir`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.status_dir)([path])                                | Where the status files live: `path`, else `<data dir>/queues`.               |
+| [`stopped`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.stopped)(doc, \*[, now])                           | True when the queue says it is not running, or its last tick is too old.     |
+| [`write_status`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.write_status)(name, status, \*[, queues_dir, now]) | Write `status` as queue `name`'s document, atomically; the file written.     |
+
+### crowsnest.queues.STOPPED_AFTER *= 3*
+
+A queue whose last tick is older than this many intervals reads as stopped.
+
+### crowsnest.queues.file_name(name)
+
+The file a queue’s status is kept in.
+
+```pycon
+>>> file_name('lander:Me/App')
+'lander-me-app.json'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.queues.line(doc)
+
+One line for a person: name, state, what it waits on, counts.
+
+```pycon
+>>> line({'name': 'lander-o-app', 'state': 'validating', 'stopped': False,
+...       'waiting_on': 'the gate', 'counts': {'ready': 2, 'held': 1},
+...       'last_tick': '2026-12-03T10:00:00+00:00'})
+'lander-o-app: validating (waiting on the gate); ready 2, held 1; last tick 2026-12-03T10:00:00+00:00'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.queues.read_all(name='', , queues_dir=None, now=None)
+
+Every queue’s document (or only `name`’s), each with `stopped` set, by name.
+
+A file that is not a JSON object is skipped: one broken writer must not hide the
+others.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.queues.status_dir(path=None)
+
+Where the status files live: `path`, else `<data dir>/queues`.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### crowsnest.queues.stopped(doc, , now=None)
+
+True when the queue says it is not running, or its last tick is too old.
+
+```pycon
+>>> stopped({'running': True, 'last_tick': '2026-12-03T10:00:00+00:00', 'interval_s': 600},
+...         now=datetime(2026, 12, 3, 10, 29, tzinfo=timezone.utc))
+False
+>>> stopped({'running': True, 'last_tick': '2026-12-03T10:00:00+00:00', 'interval_s': 600},
+...         now=datetime(2026, 12, 3, 10, 31, tzinfo=timezone.utc))
+True
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.queues.write_status(name, status, , queues_dir=None, now=None)
+
+Write `status` as queue `name`’s document, atomically; the file written.
+
+`last_tick` defaults to now, and `name` is always the one given.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 
 # _autosummary/crowsnest.refstate.html.md
@@ -11048,18 +11775,16 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-03 19:49 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/aa05b348ce4a43ebf3e576afaf26f673e9793650"><code>aa05b34</code></a> on branch <code>main</code>, for **crowsnest 0.0.165** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 20:52 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7"><code>68af5c4</code></a> on branch <code>main</code>, for **crowsnest 0.0.166** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.165) is behind the latest release on PyPI (0.0.166): `pip install crowsnest` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/aa05b348ce4a43ebf3e576afaf26f673e9793650"><code>aa05b348ce4a43ebf3e576afaf26f673e9793650</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7"><code>68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -11070,9 +11795,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47188805781">47188805781</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47200091898">47200091898</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>aa05b348ce4a43ebf3e576afaf26f673e9793650</code> (in the history of the built commit) |
+| Event commit | <code>68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -11097,13 +11822,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.166/">0.0.166</a>, newer than the documented version (0.0.165).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.166/">0.0.166</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout aa05b348ce4a43ebf3e576afaf26f673e9793650
+git checkout 68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

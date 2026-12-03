@@ -72,6 +72,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.assistant.html">crowsnest.assistant</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.attention.html">crowsnest.attention</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.cadence.html">crowsnest.cadence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.canary.html">crowsnest.canary</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.claims.html">crowsnest.claims</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.config.html">crowsnest.config</a></li>
@@ -88,11 +89,13 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.init.html">crowsnest.init</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.intents.html">crowsnest.intents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.lander.html">crowsnest.lander</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.ledger.html">crowsnest.ledger</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.lineage.html">crowsnest.lineage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.links.html">crowsnest.links</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.locks.html">crowsnest.locks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.mdlite.html">crowsnest.mdlite</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.open.html">crowsnest.open</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.owed.html">crowsnest.owed</a></li>
@@ -101,6 +104,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.publish.html">crowsnest.publish</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.question_pages.html">crowsnest.question_pages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.queues.html">crowsnest.queues</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.refstate.html">crowsnest.refstate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.registry.html">crowsnest.registry</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.relations.html">crowsnest.relations</a></li>
@@ -148,6 +152,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li><a class="reference internal" href="#landing-in-order-across-repositories">Landing in order across repositories</a></li>
+<li><a class="reference internal" href="#a-lander-per-busy-repository-and-a-cadence-for-deploys">A lander per busy repository, and a cadence for deploys</a></li>
 <li><a class="reference internal" href="#keeping-a-machine-inside-its-memory">Keeping a machine inside its memory</a></li>
 <li><a class="reference internal" href="#the-ledger-what-a-session-leaves-behind">The ledger: what a session leaves behind</a><ul>
 <li><a class="reference internal" href="#reading-ledgers-from-elsewhere">Reading ledgers from elsewhere</a></li>
@@ -468,6 +473,26 @@ data-aria-dark="Switch to auto color mode">
 </div>
 <p>With <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">init</span> <span class="pre">--hooks</span></code>, <code class="docutils literal notranslate"><span class="pre">PreToolUse</span></code> hooks run before every <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">merge</span></code>, every <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">api</span></code> merge and every merge through the GitHub connector, and refuse the merge while a declared change has not landed on its default branch, or has landed and is not yet in a release of a repository that tags its releases (a consumer that installs from a registry sees nothing before that). A <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> line that cannot be read refuses too. The refusal says what the change waits on and how to wait: <code class="docutils literal notranslate"><span class="pre">mergeset</span> <span class="pre">depends</span> <span class="pre">owner/app#5</span> <span class="pre">--wait</span> <span class="pre">1800</span></code>. A PR that declares nothing costs one GraphQL call and passes. A merge the hooks cannot see (one inside a script or a landing tool that calls <code class="docutils literal notranslate"><span class="pre">gh</span></code> itself) has to ask <code class="docutils literal notranslate"><span class="pre">mergeset</span> <span class="pre">depends</span></code> on its own. The reading and the state are mergeset’s (the <code class="docutils literal notranslate"><span class="pre">integrate</span></code> extra); <code class="docutils literal notranslate"><span class="pre">[depends_on]</span> <span class="pre">enabled</span> <span class="pre">=</span> <span class="pre">false</span></code> in the config file turns it off on a machine.</p>
 </section>
+<section id="a-lander-per-busy-repository-and-a-cadence-for-deploys">
+<h2>A lander per busy repository, and a cadence for deploys<a class="headerlink" href="#a-lander-per-busy-repository-and-a-cadence-for-deploys" title="Link to this heading">#</a></h2>
+<p>Where many sessions land in parallel lanes of one repository, each lane merging the base back in and gating on its own wastes most of the work. A <strong>standing lander</strong> does it once for many. A session whose change is ready runs <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">land</span></code> (its PR, or <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">land</span> <span class="pre">12</span> <span class="pre">13</span></code> for a stack) and stops: it does not merge. A timer runs <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">lander</span> <span class="pre">tick</span></code>, which takes up to <code class="docutils literal notranslate"><span class="pre">batch</span></code> handed-off changes, oldest first and stacks whole, sets aside drafts and changes whose <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> changes are not in yet, and validates them merged together, once, with <a class="reference external" href="https://github.com/i2mint/mergeset">mergeset</a>: the base is checked first (skipped when its tree is the one the previous batch gated), and only a failure is searched, narrowed to the failing tests when <code class="docutils literal notranslate"><span class="pre">narrow</span></code> is set. The best set mergeset verified then lands in its order, one squash commit per change (a stack as one squash of its tip, its lower changes closed with a pointer); before the first merge every intermediate tree is computed, before each one the default branch, the switch and the PRs are read again, and after each one the default branch must have moved by exactly that commit to exactly that tree, or the lander stops. Each change gets one reply, on the PR and in the session that handed it off: <strong>Landed</strong>, or <strong>Sent back, because</strong> it does not merge, fails alone on a checked base, fails with a change that landed, or the forge refused it. A change the budget left undecided stays queued. A red default branch blames nobody, and a ready change that turns it green lands.</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[lander.</span><span class="s2">"me/busy-app"</span><span class="k">]</span>
+</span><span data-line="2"><span class="n">checkout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"~/src/busy-app"</span><span class="w">            </span><span class="c1"># a clone; worktrees are made off it</span>
+</span><span data-line="3"><span class="n">validate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"npm ci &amp;&amp; npm run gate"</span><span class="w">    </span><span class="c1"># the full gate, run once per batch</span>
+</span><span data-line="4"><span class="n">narrow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"npx vitest run {files}"</span><span class="w">      </span><span class="c1"># optional: rerun only what failed</span>
+</span><span data-line="5"><span class="n">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="w">                              </span><span class="c1"># about 1/sqrt(p): 4 at a 6-10% failure rate</span>
+</span></pre></div>
+</div>
+<p>Whether a repository lands through the lander is a variable on the repository itself, so every machine reads the same answer: <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">lander</span> <span class="pre">on</span> <span class="pre">me/busy-app</span></code>, and <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">lander</span> <span class="pre">off</span> <span class="pre">me/busy-app</span></code> (which sends every queued change back to land on its own). Every tick also stamps the repository, and a lander silent for three hours counts as absent: sessions are told to land themselves rather than wait for nothing. It pays where changes wait for each other; a repository whose changes land minutes after they open, alone, has nothing to batch.</p>
+<p>A <strong>cadence</strong> is the same idea for a command that many sessions owe: a deploy. With <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">cadence</span> <span class="pre">on</span> <span class="pre">deploy</span></code>, a session requests (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">cadence</span> <span class="pre">request</span> <span class="pre">deploy</span> <span class="pre">&lt;app&gt;</span></code>) instead of deploying, and <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">cadence</span> <span class="pre">tick</span> <span class="pre">deploy</span></code> runs the configured command once per window for everything requested: <code class="docutils literal notranslate"><span class="pre">command</span></code> for one item, <code class="docutils literal notranslate"><span class="pre">command_all</span></code> for several. It runs the same command a session would, so the deploy’s own lock, lockfile and rollback are unchanged. A failed run is retried once a window a few times, then held, with one push notice, until a newer request or <code class="docutils literal notranslate"><span class="pre">tick</span> <span class="pre">--now</span></code>; a run past its timeout is ended with its whole process group.</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[cadence.deploy]</span>
+</span><span data-line="2"><span class="n">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"cd ~/src/platform &amp;&amp; git pull --ff-only &amp;&amp; python deploy.py cmd-deploy --force --app {item}"</span>
+</span><span data-line="3"><span class="n">command_all</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"cd ~/src/platform &amp;&amp; git pull --ff-only &amp;&amp; python deploy.py cmd-deploy --force"</span>
+</span><span data-line="4"><span class="n">window_minutes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">30</span>
+</span></pre></div>
+</div>
+<p>Every lander and cadence writes one status document per tick, and <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">queue</span></code> prints one line each: its state, what it waits on, its counts, and STOPPED when its last tick is more than three intervals old.</p>
+</section>
 <section id="keeping-a-machine-inside-its-memory">
 <h2>Keeping a machine inside its memory<a class="headerlink" href="#keeping-a-machine-inside-its-memory" title="Link to this heading">#</a></h2>
 <p>Each Claude Code session takes roughly 250 to 330 MB. On a small server, two dozen of them fill RAM and swap, and the kernel’s OOM killer starts taking sessions, the lookout among them (#171). <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">guard</span></code> does three things about that, all set in the config file’s <code class="docutils literal notranslate"><span class="pre">[guard]</span></code> table:</p>
@@ -751,7 +776,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-03 19:49 UTC from <a href="https://github.com/thorwhalen/crowsnest/commit/aa05b348ce4a43ebf3e576afaf26f673e9793650">aa05b34</a> (main) · crowsnest 0.0.165 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-03 20:52 UTC from <a href="https://github.com/thorwhalen/crowsnest/commit/68af5c457fa540ad24c60ccdf33ca77f6ee3e1e7">68af5c4</a> (main) · crowsnest 0.0.166 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -786,7 +811,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=79f5c40e"></script>
+      <script src="_static/documentation_options.js?v=4e0d4e64"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

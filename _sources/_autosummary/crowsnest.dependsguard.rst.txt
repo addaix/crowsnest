@@ -21,6 +21,7 @@ crowsnest.dependsguard
    
       handle
       hook_output
+      lander_reason
       merge_targets
       reason_for
       resolve_target

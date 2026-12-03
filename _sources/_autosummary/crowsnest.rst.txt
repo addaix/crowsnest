@@ -43,6 +43,7 @@
    assistant
    attention
    blocked
+   cadence
    canary
    claims
    config
@@ -59,11 +60,13 @@
    init
    intents
    jsonl
+   lander
    ledger
    ledger_mirror
    lineage
    links
    live
+   locks
    mdlite
    open
    owed
@@ -72,6 +75,7 @@
    publish
    question_pages
    questions
+   queues
    refstate
    registry
    relations
