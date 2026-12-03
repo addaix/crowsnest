@@ -54,9 +54,15 @@ def _tool(tool, **given):
 
 
 def _work(tmp_path, *records, cwd=None):
+    """A session's own acts from ``records``; every record ran in ``cwd``, as Claude Code
+    writes it."""
     t = tmp_path / "t" / "sid.jsonl"
     t.parent.mkdir(parents=True, exist_ok=True)
-    lines = ([{"cwd": str(cwd)}] if cwd else []) + list(records)
+    from datetime import datetime, timezone
+
+    stamp = {"timestamp": datetime.now(timezone.utc).isoformat()}
+    lines = [{**stamp, "cwd": str(cwd)}] if cwd else []
+    lines += [{**stamp, **({"cwd": str(cwd)} if cwd else {}), **r} for r in records]
     t.write_text("".join(json.dumps(r) + "\n" for r in lines))
     return ownwork.own_work([t])
 
@@ -167,7 +173,7 @@ def test_a_branch_moved_past_its_merged_pr_is_not_landed(repo, tmp_path):
     ],
 )
 def test_a_held_pull_request_keeps_nothing(repo, tmp_path, pr):
-    _branch(repo, "held-work")
+    pr = {**pr, "headRefOid": _branch(repo, "held-work")}
     work = _work(
         tmp_path, _tool("Bash", command="gh pr create --head held-work"), cwd=repo
     )
@@ -175,11 +181,12 @@ def test_a_held_pull_request_keeps_nothing(repo, tmp_path, pr):
 
 
 def test_an_open_pull_request_with_no_stated_hold_keeps_it(repo, tmp_path):
-    _branch(repo, "open-work")
+    tip = _branch(repo, "open-work")
     work = _work(
         tmp_path, _tool("Bash", command="gh pr create --head open-work"), cwd=repo
     )
     pr = {"state": "OPEN", "isDraft": False, "body": "Fixes it.", "title": "Fix"}
+    pr["headRefOid"] = tip
     assert _found(work, repo, prs=lambda slug, b: [pr])
 
 
@@ -212,19 +219,31 @@ def test_another_sessions_worktree_keeps_nothing(repo, tmp_path):
     assert _found(work, repo, wt) == []
 
 
-def test_a_worktree_whose_directory_is_gone_keeps_nothing(repo, tmp_path):
+def _gone_worktree(repo, tmp_path):
+    import shutil
+
     wt = tmp_path / "gone"
     _git("worktree", "add", "-q", "--detach", str(wt), cwd=repo)
     (wt / "g.txt").write_text("g")
     _git("add", ".", cwd=wt)
     _git("commit", "-qm", "g", cwd=wt)
-    import shutil
-
     shutil.rmtree(wt)
+    return wt
+
+
+def test_a_gone_worktree_it_never_worked_in_keeps_nothing(repo, tmp_path):
+    wt = _gone_worktree(repo, tmp_path)
+    work = _work(tmp_path, _tool("Bash", command="git worktree list"), cwd=repo)
+    assert _found(work, repo, wt) == []
+
+
+def test_a_gone_worktree_holding_its_own_commits_keeps_it(repo, tmp_path):
+    """The commits are reachable only from the gone worktree's HEAD: pruning loses them."""
+    wt = _gone_worktree(repo, tmp_path)
     work = _work(
         tmp_path, _tool("Bash", command=f"cd {wt} && git commit -am g"), cwd=repo
     )
-    assert _found(work, repo, wt) == []
+    assert "is gone" in _found(work, repo, wt)[0]
 
 
 def test_an_operation_in_progress_keeps_it(repo, tmp_path):
@@ -242,6 +261,7 @@ def test_an_apps_data_checkout_keeps_nothing(tmp_path, git_env):
     data = tmp_path / "share" / "equerry"
     data.mkdir(parents=True)
     _git("init", "-q", "-b", "main", str(data), cwd=tmp_path)
+    _git("commit", "-q", "--allow-empty", "-m", "store", cwd=data)
     (data / "events.jsonl").write_text("{}\n")
     work = _work(tmp_path, _tool("Write", file_path=str(data / "events.jsonl")), cwd=data)
     assert _found(work, data, not_work=[os.path.realpath(tmp_path / "share")]) == []
@@ -262,7 +282,7 @@ def test_a_shared_checkout_is_asked_once_per_run(repo, tmp_path):
     for i in range(3):
         work = _work(tmp_path / str(i), cwd=repo)
         _found(work, repo, memo=memo, git=counting)
-    status = [c for c in calls if c[1] == ("status", "--porcelain")]
+    status = [c for c in calls if c[1] == ("status", "--porcelain", "-z")]
     assert len(status) == 1
 
 
@@ -289,3 +309,133 @@ def test_a_shared_main_checkout_left_on_another_sessions_branch_keeps_nothing(
         tmp_path / "m", _tool("Bash", command="git switch -c feat/theirs"), cwd=repo
     )
     assert _found(mine, repo)
+
+
+def test_unpushed_commits_it_made_on_main_keep_it(repo, tmp_path):
+    (repo / "a.txt").write_text("b\n")
+    _git("commit", "-qam", "b", cwd=repo)
+    mine = _work(tmp_path, _tool("Bash", command="git commit -am b"), cwd=repo)
+    assert "HEAD (main) is not landed" in _found(mine, repo)[0]
+    reader = _work(tmp_path / "r", _tool("Bash", command="git log"), cwd=repo)
+    assert _found(reader, repo) == []
+
+
+# ------------------------------------------- the adversarial review's ways to lose work
+
+
+def test_a_relative_write_from_a_subfolder_keeps_it(repo, tmp_path):
+    (repo / "sub" / "pkg").mkdir(parents=True)
+    (repo / "sub" / "pkg" / "mod.py").write_text("x")
+    work = _work(
+        tmp_path, _tool("Bash", command="sed -i '' s/x/y/ pkg/mod.py"), cwd=repo / "sub"
+    )
+    assert _found(work, repo)
+
+
+def test_an_absolute_write_through_a_symlinked_tmp_keeps_it(repo, tmp_path):
+    """macOS: ``/var`` is ``/private/var``; git and realpath give one, a command the other."""
+    (repo / "a.txt").write_text("changed\n")
+    spelled = str(repo / "a.txt").replace("/private/var/", "/var/")
+    work = _work(tmp_path, _tool("Bash", command=f"sed -i '' s/a/b/ {spelled}"), cwd=repo)
+    assert _found(work, repo)
+
+
+def test_an_untracked_folder_made_by_the_shell_keeps_it(repo, tmp_path):
+    (repo / "newpkg").mkdir()
+    (repo / "newpkg" / "a.py").write_text("x")
+    work = _work(
+        tmp_path,
+        _tool("Bash", command="mkdir -p newpkg/ && cat > newpkg/a.py <<'EOF'\nx\nEOF"),
+        cwd=repo,
+    )
+    assert _found(work, repo)
+
+
+def test_a_file_written_by_a_script_after_it_ran_keeps_it(repo, tmp_path):
+    (repo / "a.txt").write_text("by python\n")
+    script = "python - <<'EOF'\nopen('a.txt', 'w').write('by python')\nEOF"
+    work = _work(tmp_path, _tool("Bash", command=script), cwd=repo)
+    assert _found(work, repo)
+
+
+def test_a_branch_it_checked_out_without_naming_it_keeps_it_once_it_commits(
+    repo, tmp_path
+):
+    _git("checkout", "-qb", "pr-17-head", cwd=repo)
+    (repo / "a.txt").write_text("fix\n")
+    _git("commit", "-qam", "fix", cwd=repo)
+    work = _work(
+        tmp_path,
+        _tool("Bash", command="gh pr checkout 17 && git commit -am fix"),
+        cwd=repo,
+    )
+    assert any("pr-17-head" in r for r in _found(work, repo))
+
+
+def test_a_draft_pr_behind_its_local_tip_holds_nothing(repo, tmp_path):
+    first = _branch(repo, "held-work")
+    _git("checkout", "-q", "held-work", cwd=repo)
+    (repo / "more.txt").write_text("more")
+    _git("add", ".", cwd=repo)
+    _git("commit", "-qm", "more", cwd=repo)
+    _git("checkout", "-q", "main", cwd=repo)
+    work = _work(tmp_path, _tool("Bash", command="git push origin held-work"), cwd=repo)
+    draft = {"state": "OPEN", "isDraft": True, "headRefOid": first}
+    assert _found(work, repo, prs=lambda slug, b: [draft])
+
+
+def test_a_forks_pull_request_of_the_same_name_credits_nothing(repo, tmp_path):
+    tip = _branch(repo, "fix-readme")
+    _git("remote", "set-url", "origin", "git@github.com:me/proj.git", cwd=repo)
+    work = _work(tmp_path, _tool("Bash", command="git checkout fix-readme"), cwd=repo)
+    theirs = {
+        "state": "MERGED",
+        "headRefOid": tip,
+        "headRepositoryOwner": {"login": "someone-else"},
+    }
+    found = _found(
+        work,
+        repo,
+        prs=lambda slug, b: [theirs],
+        git=guard._git,
+    )
+    assert found
+
+
+@pytest.mark.parametrize(
+    ("title", "body", "held"),
+    [
+        ("HELD for DNS: secrets on their own host", "", True),
+        ("[Held] waiting on review", "", True),
+        ("Held-out validation split", "", False),
+        ("Held back the old parser", "", False),
+        ("Fix", "**Held:** no", False),
+        ("Fix", "Held: waiting on the owner's DNS change", True),
+    ],
+)
+def test_what_counts_as_a_stated_hold(title, body, held):
+    pr = {"state": "OPEN", "isDraft": False, "title": title, "body": body}
+    assert ownwork.is_held(pr) is held
+
+
+def test_a_stash_through_global_options_counts():
+    work = ownwork.OwnWork(commands=(ownwork.Command("git -c core.x=y stash"),))
+    assert work.stashed()
+    assert not ownwork.OwnWork(commands=(ownwork.Command("git stash list"),)).stashed()
+
+
+def test_a_data_home_that_holds_the_home_folder_is_ignored(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(Path.home()))
+    assert ownwork.data_roots() != (os.path.realpath(Path.home()),)
+
+
+def test_a_change_long_after_its_writing_command_is_not_its_own(repo, tmp_path):
+    """A heredoc to ``$D/x`` names no path we can read, so it covers its cwd -- but only
+    while it ran: another session's edit days later is that session's (attn-discover)."""
+    work = _work(
+        tmp_path, _tool("Bash", command="cat > $D/notes.md <<'EOF'\nx\nEOF"), cwd=repo
+    )
+    (repo / "a.txt").write_text("someone else, later\n")
+    later = os.path.getmtime(repo / "a.txt") + 3 * 86400
+    os.utime(repo / "a.txt", (later, later))
+    assert _found(work, repo) == []
