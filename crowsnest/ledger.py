@@ -72,6 +72,7 @@ __all__ = [
     "LEDGER_DIRNAME",
     "STAMP_SEP",
     "find_ledgers",
+    "files_touched",
     "ledger_conflicts",
     "ledger_dir",
     "ledger_path",
@@ -103,6 +104,9 @@ FIELDS = (
     "sessions",
     "renamed_from",
     "renamed_to",
+    "files_touched",
+    "not_run",
+    "stale",
 )
 
 #: The fields a new ledger is created with. The rename links are added only when a
@@ -407,6 +411,33 @@ def session_entries(value: str) -> list[dict]:
                 }
             )
     return out
+
+
+def files_touched(value: str) -> list[dict]:
+    """The ``files touched`` field as rows ``{"path", "shared_with"}``: the reply contract's
+    machine-readable form (the overlap check and mergeset's disjoint-files oracle read it).
+
+    One path per bullet; ``path  [also: name, name]`` says another session touches it too.
+    A path is repo-relative, or ``repo:path`` across repositories; a glob is allowed.
+
+    >>> files_touched('- a/b.py\\n- c.py  [also: other, third]')
+    [{'path': 'a/b.py', 'shared_with': []}, {'path': 'c.py', 'shared_with': ['other', 'third']}]
+    >>> files_touched('none')
+    []
+    """
+    rows = []
+    for line in value.splitlines():
+        item = line.strip().removeprefix("-").strip()
+        if not item or item.lower() == "none":
+            continue
+        match = _ALSO_RE.search(item)
+        path = item[: match.start()].strip() if match else item
+        names = [n.strip() for n in match.group(1).split(",")] if match else []
+        rows.append({"path": path, "shared_with": [n for n in names if n]})
+    return rows
+
+
+_ALSO_RE = re.compile(r"\s*\[also:\s*([^\]]*)\]\s*$")
 
 
 def _bullets(value: str) -> list[str]:
