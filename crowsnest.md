@@ -1,4 +1,4 @@
-> built 2026-12-03 15:19 UTC from 8378f02 (main) · crowsnest 0.0.161. Details: build_info.json
+> built 2026-12-03 17:26 UTC from 0f95f3d (main) · crowsnest 0.0.162. Details: build_info.json
 
 # index.html.md
 
@@ -4677,21 +4677,22 @@ somewhere else.
 
 ### Functions
 
-| [`find_ledgers`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.find_ledgers)(session_id, \*[, ledger_dir])        | The names of the ledgers a session has written to; `session_id` may be a prefix.   |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| [`ledger_conflicts`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.ledger_conflicts)(page, \*[, live_ids])            | What is wrong with who writes this ledger, one sentence each; `[]` when nothing.   |
-| [`ledger_dir`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.ledger_dir)([path])                                | Where ledgers live: `path` when given, else `<data dir>/ledger`.                   |
-| [`ledger_path`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.ledger_path)(name, \*[, ledger_dir])               | The file one session's ledger lives in, whether or not it exists yet.              |
-| [`list_ledgers`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.list_ledgers)(\*[, ledger_dir])                    | Every ledger, most recently written first: name, path, state, and how old it is.   |
-| [`read_ledger`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.read_ledger)(name, \*[, ledger_dir])               | One session's ledger as a JSON-able dict; a shaped empty one when there is none.   |
-| [`record_session`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.record_session)(name, session_id, \*[, home, ...]) | Append `session_id` to the ledger's `sessions` unless it is already there.         |
-| [`safe_name`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.safe_name)(name)                                   | A session name as a file stem: anything outside `[A-Za-z0-9._-]` becomes a dash.   |
-| [`session_entries`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.session_entries)(value)                            | The `sessions` field's entries as `{id, home, name, first_seen}` dicts.            |
-| [`split_stamp`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.split_stamp)(value)                                | A stamped value back into `(when, what)`; `('', value)` when it carries no time.   |
-| [`stamped`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.stamped)(text[, at])                               | A one-line field value carrying its time: `<when> · <what>`.                       |
-| [`update_ledger`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.update_ledger)(name, \*[, ledger_dir])             | Rewrite the named fields of one ledger and leave every other byte of it alone.     |
+| [`files_touched`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.files_touched)(value)                              | The `files touched` field as rows `{"path", "shared_with"}`: the reply contract's machine-readable form (the overlap check and mergeset's disjoint-files oracle read it).   |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`find_ledgers`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.find_ledgers)(session_id, \*[, ledger_dir])        | The names of the ledgers a session has written to; `session_id` may be a prefix.                                                                                            |
+| [`ledger_conflicts`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.ledger_conflicts)(page, \*[, live_ids])            | What is wrong with who writes this ledger, one sentence each; `[]` when nothing.                                                                                            |
+| [`ledger_dir`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.ledger_dir)([path])                                | Where ledgers live: `path` when given, else `<data dir>/ledger`.                                                                                                            |
+| [`ledger_path`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.ledger_path)(name, \*[, ledger_dir])               | The file one session's ledger lives in, whether or not it exists yet.                                                                                                       |
+| [`list_ledgers`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.list_ledgers)(\*[, ledger_dir])                    | Every ledger, most recently written first: name, path, state, and how old it is.                                                                                            |
+| [`read_ledger`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.read_ledger)(name, \*[, ledger_dir])               | One session's ledger as a JSON-able dict; a shaped empty one when there is none.                                                                                            |
+| [`record_session`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.record_session)(name, session_id, \*[, home, ...]) | Append `session_id` to the ledger's `sessions` unless it is already there.                                                                                                  |
+| [`safe_name`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.safe_name)(name)                                   | A session name as a file stem: anything outside `[A-Za-z0-9._-]` becomes a dash.                                                                                            |
+| [`session_entries`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.session_entries)(value)                            | The `sessions` field's entries as `{id, home, name, first_seen}` dicts.                                                                                                     |
+| [`split_stamp`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.split_stamp)(value)                                | A stamped value back into `(when, what)`; `('', value)` when it carries no time.                                                                                            |
+| [`stamped`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.stamped)(text[, at])                               | A one-line field value carrying its time: `<when> · <what>`.                                                                                                                |
+| [`update_ledger`](_autosummary/crowsnest.ledger.html.md#crowsnest.ledger.update_ledger)(name, \*[, ledger_dir])             | Rewrite the named fields of one ledger and leave every other byte of it alone.                                                                                              |
 
-### crowsnest.ledger.FIELDS *= ('state', 'last_asked', 'last_said', 'open_questions', 'decisions', 'sessions', 'renamed_from', 'renamed_to')*
+### crowsnest.ledger.FIELDS *= ('state', 'last_asked', 'last_said', 'open_questions', 'decisions', 'sessions', 'renamed_from', 'renamed_to', 'files_touched', 'not_run', 'stale')*
 
 The fixed fields, in the order they are written. Two are mechanical (`last_asked`,
 `last_said`: the hook writes them from the transcript) and three are judgements
@@ -4712,6 +4713,24 @@ The subdirectory of the data directory that holds the ledgers.
 ### crowsnest.ledger.STAMP_SEP *= ' · '*
 
 What separates a field’s timestamp from its text, in the fields that carry one.
+
+### crowsnest.ledger.files_touched(value)
+
+The `files touched` field as rows `{"path", "shared_with"}`: the reply contract’s
+machine-readable form (the overlap check and mergeset’s disjoint-files oracle read it).
+
+One path per bullet; `path  [also: name, name]` says another session touches it too.
+A path is repo-relative, or `repo:path` across repositories; a glob is allowed.
+
+```pycon
+>>> files_touched('- a/b.py\n- c.py  [also: other, third]')
+[{'path': 'a/b.py', 'shared_with': []}, {'path': 'c.py', 'shared_with': ['other', 'third']}]
+>>> files_touched('none')
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### crowsnest.ledger.find_ledgers(session_id, , ledger_dir=None)
 
@@ -10472,18 +10491,18 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-03 15:19 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/8378f0207c25bb52b68a0ccdd7af6cb18a2e894d"><code>8378f02</code></a> on branch <code>main</code>, for **crowsnest 0.0.161** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 17:26 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/0f95f3d1a5a98ed452cab22f4697881b2defff49"><code>0f95f3d</code></a> on branch <code>main</code>, for **crowsnest 0.0.162** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.161) is behind the latest release on PyPI (0.0.162): `pip install crowsnest` gives newer code than these docs describe.
+- The documented version (0.0.162) is behind the latest release on PyPI (0.0.163): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/8378f0207c25bb52b68a0ccdd7af6cb18a2e894d"><code>8378f0207c25bb52b68a0ccdd7af6cb18a2e894d</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/0f95f3d1a5a98ed452cab22f4697881b2defff49"><code>0f95f3d1a5a98ed452cab22f4697881b2defff49</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -10494,9 +10513,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47136583156">47136583156</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47161966273">47161966273</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>8378f0207c25bb52b68a0ccdd7af6cb18a2e894d</code> (in the history of the built commit) |
+| Event commit | <code>0f95f3d1a5a98ed452cab22f4697881b2defff49</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10521,13 +10540,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.162/">0.0.162</a>, newer than the documented version (0.0.161).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.163/">0.0.163</a>, newer than the documented version (0.0.162).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout 8378f0207c25bb52b68a0ccdd7af6cb18a2e894d
+git checkout 0f95f3d1a5a98ed452cab22f4697881b2defff49
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

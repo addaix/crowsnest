@@ -134,6 +134,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.ledger.FREE_HEADING"><code class="docutils literal notranslate"><span class="pre">FREE_HEADING</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger.LEDGER_DIRNAME"><code class="docutils literal notranslate"><span class="pre">LEDGER_DIRNAME</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger.STAMP_SEP"><code class="docutils literal notranslate"><span class="pre">STAMP_SEP</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ledger.files_touched"><code class="docutils literal notranslate"><span class="pre">files_touched()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger.find_ledgers"><code class="docutils literal notranslate"><span class="pre">find_ledgers()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger.ledger_conflicts"><code class="docutils literal notranslate"><span class="pre">ledger_conflicts()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger.ledger_dir"><code class="docutils literal notranslate"><span class="pre">ledger_dir()</span></code></a></li>
@@ -260,40 +261,43 @@ somewhere else.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.find_ledgers" title="crowsnest.ledger.find_ledgers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_ledgers</span></code></a>(session_id, *[, ledger_dir])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.files_touched" title="crowsnest.ledger.files_touched"><code class="xref py py-obj docutils literal notranslate"><span class="pre">files_touched</span></code></a>(value)</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">files</span> <span class="pre">touched</span></code> field as rows <code class="docutils literal notranslate"><span class="pre">{&quot;path&quot;,</span> <span class="pre">&quot;shared_with&quot;}</span></code>: the reply contract's machine-readable form (the overlap check and mergeset's disjoint-files oracle read it).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.find_ledgers" title="crowsnest.ledger.find_ledgers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_ledgers</span></code></a>(session_id, *[, ledger_dir])</p></td>
 <td><p>The names of the ledgers a session has written to; <code class="docutils literal notranslate"><span class="pre">session_id</span></code> may be a prefix.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.ledger_conflicts" title="crowsnest.ledger.ledger_conflicts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger_conflicts</span></code></a>(page, *[, live_ids])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.ledger_conflicts" title="crowsnest.ledger.ledger_conflicts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger_conflicts</span></code></a>(page, *[, live_ids])</p></td>
 <td><p>What is wrong with who writes this ledger, one sentence each; <code class="docutils literal notranslate"><span class="pre">[]</span></code> when nothing.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.ledger_dir" title="crowsnest.ledger.ledger_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger_dir</span></code></a>([path])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.ledger_dir" title="crowsnest.ledger.ledger_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger_dir</span></code></a>([path])</p></td>
 <td><p>Where ledgers live: <code class="docutils literal notranslate"><span class="pre">path</span></code> when given, else <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/ledger</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.ledger_path" title="crowsnest.ledger.ledger_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger_path</span></code></a>(name, *[, ledger_dir])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.ledger_path" title="crowsnest.ledger.ledger_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger_path</span></code></a>(name, *[, ledger_dir])</p></td>
 <td><p>The file one session's ledger lives in, whether or not it exists yet.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.list_ledgers" title="crowsnest.ledger.list_ledgers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_ledgers</span></code></a>(*[, ledger_dir])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.list_ledgers" title="crowsnest.ledger.list_ledgers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_ledgers</span></code></a>(*[, ledger_dir])</p></td>
 <td><p>Every ledger, most recently written first: name, path, state, and how old it is.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.read_ledger" title="crowsnest.ledger.read_ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_ledger</span></code></a>(name, *[, ledger_dir])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.read_ledger" title="crowsnest.ledger.read_ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_ledger</span></code></a>(name, *[, ledger_dir])</p></td>
 <td><p>One session's ledger as a JSON-able dict; a shaped empty one when there is none.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.record_session" title="crowsnest.ledger.record_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_session</span></code></a>(name, session_id, *[, home, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.record_session" title="crowsnest.ledger.record_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_session</span></code></a>(name, session_id, *[, home, ...])</p></td>
 <td><p>Append <code class="docutils literal notranslate"><span class="pre">session_id</span></code> to the ledger's <code class="docutils literal notranslate"><span class="pre">sessions</span></code> unless it is already there.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.safe_name" title="crowsnest.ledger.safe_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">safe_name</span></code></a>(name)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.safe_name" title="crowsnest.ledger.safe_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">safe_name</span></code></a>(name)</p></td>
 <td><p>A session name as a file stem: anything outside <code class="docutils literal notranslate"><span class="pre">[A-Za-z0-9._-]</span></code> becomes a dash.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.session_entries" title="crowsnest.ledger.session_entries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_entries</span></code></a>(value)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.session_entries" title="crowsnest.ledger.session_entries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_entries</span></code></a>(value)</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">sessions</span></code> field's entries as <code class="docutils literal notranslate"><span class="pre">{id,</span> <span class="pre">home,</span> <span class="pre">name,</span> <span class="pre">first_seen}</span></code> dicts.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.split_stamp" title="crowsnest.ledger.split_stamp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_stamp</span></code></a>(value)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.split_stamp" title="crowsnest.ledger.split_stamp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_stamp</span></code></a>(value)</p></td>
 <td><p>A stamped value back into <code class="docutils literal notranslate"><span class="pre">(when,</span> <span class="pre">what)</span></code>; <code class="docutils literal notranslate"><span class="pre">('',</span> <span class="pre">value)</span></code> when it carries no time.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.stamped" title="crowsnest.ledger.stamped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stamped</span></code></a>(text[, at])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.stamped" title="crowsnest.ledger.stamped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stamped</span></code></a>(text[, at])</p></td>
 <td><p>A one-line field value carrying its time: <code class="docutils literal notranslate"><span class="pre">&lt;when&gt;</span> <span class="pre">·</span> <span class="pre">&lt;what&gt;</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.update_ledger" title="crowsnest.ledger.update_ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_ledger</span></code></a>(name, *[, ledger_dir])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.update_ledger" title="crowsnest.ledger.update_ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_ledger</span></code></a>(name, *[, ledger_dir])</p></td>
 <td><p>Rewrite the named fields of one ledger and leave every other byte of it alone.</p></td>
 </tr>
 </tbody>
@@ -301,7 +305,7 @@ somewhere else.</p>
 </div>
 <dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.ledger.FIELDS">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.ledger.</span></span><span class="sig-name descname"><span class="pre">FIELDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('state',</span> <span class="pre">'last_asked',</span> <span class="pre">'last_said',</span> <span class="pre">'open_questions',</span> <span class="pre">'decisions',</span> <span class="pre">'sessions',</span> <span class="pre">'renamed_from',</span> <span class="pre">'renamed_to')</span></span><a class="headerlink" href="#crowsnest.ledger.FIELDS" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ledger.</span></span><span class="sig-name descname"><span class="pre">FIELDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('state',</span> <span class="pre">'last_asked',</span> <span class="pre">'last_said',</span> <span class="pre">'open_questions',</span> <span class="pre">'decisions',</span> <span class="pre">'sessions',</span> <span class="pre">'renamed_from',</span> <span class="pre">'renamed_to',</span> <span class="pre">'files_touched',</span> <span class="pre">'not_run',</span> <span class="pre">'stale')</span></span><a class="headerlink" href="#crowsnest.ledger.FIELDS" title="Link to this definition">#</a></dt>
 <dd><p>The fixed fields, in the order they are written. Two are mechanical (<code class="docutils literal notranslate"><span class="pre">last_asked</span></code>,
 <code class="docutils literal notranslate"><span class="pre">last_said</span></code>: the hook writes them from the transcript) and three are judgements
 (<code class="docutils literal notranslate"><span class="pre">state</span></code>, <code class="docutils literal notranslate"><span class="pre">open_questions</span></code>, <code class="docutils literal notranslate"><span class="pre">decisions</span></code>: the session itself writes those). The
@@ -327,6 +331,26 @@ rewritten. A new ledger is created with this one heading and nothing under it.</
 <dt class="sig sig-object py" id="crowsnest.ledger.STAMP_SEP">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.ledger.</span></span><span class="sig-name descname"><span class="pre">STAMP_SEP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'</span> <span class="pre">·</span> <span class="pre">'</span></span><a class="headerlink" href="#crowsnest.ledger.STAMP_SEP" title="Link to this definition">#</a></dt>
 <dd><p>What separates a field’s timestamp from its text, in the fields that carry one.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.ledger.files_touched">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ledger.</span></span><span class="sig-name descname"><span class="pre">files_touched</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ledger.html#files_touched"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ledger.files_touched" title="Link to this definition">#</a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">files</span> <span class="pre">touched</span></code> field as rows <code class="docutils literal notranslate"><span class="pre">{&quot;path&quot;,</span> <span class="pre">&quot;shared_with&quot;}</span></code>: the reply contract’s
+machine-readable form (the overlap check and mergeset’s disjoint-files oracle read it).</p>
+<p>One path per bullet; <code class="docutils literal notranslate"><span class="pre">path</span>&#160; <span class="pre">[also:</span> <span class="pre">name,</span> <span class="pre">name]</span></code> says another session touches it too.
+A path is repo-relative, or <code class="docutils literal notranslate"><span class="pre">repo:path</span></code> across repositories; a glob is allowed.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">files_touched</span><span class="p">(</span><span class="s1">'- a/b.py</span><span class="se">\n</span><span class="s1">- c.py  [also: other, third]'</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">[{'path': 'a/b.py', 'shared_with': []}, {'path': 'c.py', 'shared_with': ['other', 'third']}]</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">files_touched</span><span class="p">(</span><span class="s1">'none'</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">[]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -561,7 +585,7 @@ silently wrote nothing would be worse than a stack trace.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=8584dea9"></script>
+      <script src="../_static/documentation_options.js?v=b27c54c3"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

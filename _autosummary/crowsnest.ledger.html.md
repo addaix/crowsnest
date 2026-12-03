@@ -71,21 +71,22 @@ somewhere else.
 
 ### Functions
 
-| [`find_ledgers`](#crowsnest.ledger.find_ledgers)(session_id, \*[, ledger_dir])        | The names of the ledgers a session has written to; `session_id` may be a prefix.   |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| [`ledger_conflicts`](#crowsnest.ledger.ledger_conflicts)(page, \*[, live_ids])            | What is wrong with who writes this ledger, one sentence each; `[]` when nothing.   |
-| [`ledger_dir`](#crowsnest.ledger.ledger_dir)([path])                                | Where ledgers live: `path` when given, else `<data dir>/ledger`.                   |
-| [`ledger_path`](#crowsnest.ledger.ledger_path)(name, \*[, ledger_dir])               | The file one session's ledger lives in, whether or not it exists yet.              |
-| [`list_ledgers`](#crowsnest.ledger.list_ledgers)(\*[, ledger_dir])                    | Every ledger, most recently written first: name, path, state, and how old it is.   |
-| [`read_ledger`](#crowsnest.ledger.read_ledger)(name, \*[, ledger_dir])               | One session's ledger as a JSON-able dict; a shaped empty one when there is none.   |
-| [`record_session`](#crowsnest.ledger.record_session)(name, session_id, \*[, home, ...]) | Append `session_id` to the ledger's `sessions` unless it is already there.         |
-| [`safe_name`](#crowsnest.ledger.safe_name)(name)                                   | A session name as a file stem: anything outside `[A-Za-z0-9._-]` becomes a dash.   |
-| [`session_entries`](#crowsnest.ledger.session_entries)(value)                            | The `sessions` field's entries as `{id, home, name, first_seen}` dicts.            |
-| [`split_stamp`](#crowsnest.ledger.split_stamp)(value)                                | A stamped value back into `(when, what)`; `('', value)` when it carries no time.   |
-| [`stamped`](#crowsnest.ledger.stamped)(text[, at])                               | A one-line field value carrying its time: `<when> · <what>`.                       |
-| [`update_ledger`](#crowsnest.ledger.update_ledger)(name, \*[, ledger_dir])             | Rewrite the named fields of one ledger and leave every other byte of it alone.     |
+| [`files_touched`](#crowsnest.ledger.files_touched)(value)                              | The `files touched` field as rows `{"path", "shared_with"}`: the reply contract's machine-readable form (the overlap check and mergeset's disjoint-files oracle read it).   |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`find_ledgers`](#crowsnest.ledger.find_ledgers)(session_id, \*[, ledger_dir])        | The names of the ledgers a session has written to; `session_id` may be a prefix.                                                                                            |
+| [`ledger_conflicts`](#crowsnest.ledger.ledger_conflicts)(page, \*[, live_ids])            | What is wrong with who writes this ledger, one sentence each; `[]` when nothing.                                                                                            |
+| [`ledger_dir`](#crowsnest.ledger.ledger_dir)([path])                                | Where ledgers live: `path` when given, else `<data dir>/ledger`.                                                                                                            |
+| [`ledger_path`](#crowsnest.ledger.ledger_path)(name, \*[, ledger_dir])               | The file one session's ledger lives in, whether or not it exists yet.                                                                                                       |
+| [`list_ledgers`](#crowsnest.ledger.list_ledgers)(\*[, ledger_dir])                    | Every ledger, most recently written first: name, path, state, and how old it is.                                                                                            |
+| [`read_ledger`](#crowsnest.ledger.read_ledger)(name, \*[, ledger_dir])               | One session's ledger as a JSON-able dict; a shaped empty one when there is none.                                                                                            |
+| [`record_session`](#crowsnest.ledger.record_session)(name, session_id, \*[, home, ...]) | Append `session_id` to the ledger's `sessions` unless it is already there.                                                                                                  |
+| [`safe_name`](#crowsnest.ledger.safe_name)(name)                                   | A session name as a file stem: anything outside `[A-Za-z0-9._-]` becomes a dash.                                                                                            |
+| [`session_entries`](#crowsnest.ledger.session_entries)(value)                            | The `sessions` field's entries as `{id, home, name, first_seen}` dicts.                                                                                                     |
+| [`split_stamp`](#crowsnest.ledger.split_stamp)(value)                                | A stamped value back into `(when, what)`; `('', value)` when it carries no time.                                                                                            |
+| [`stamped`](#crowsnest.ledger.stamped)(text[, at])                               | A one-line field value carrying its time: `<when> · <what>`.                                                                                                                |
+| [`update_ledger`](#crowsnest.ledger.update_ledger)(name, \*[, ledger_dir])             | Rewrite the named fields of one ledger and leave every other byte of it alone.                                                                                              |
 
-### crowsnest.ledger.FIELDS *= ('state', 'last_asked', 'last_said', 'open_questions', 'decisions', 'sessions', 'renamed_from', 'renamed_to')*
+### crowsnest.ledger.FIELDS *= ('state', 'last_asked', 'last_said', 'open_questions', 'decisions', 'sessions', 'renamed_from', 'renamed_to', 'files_touched', 'not_run', 'stale')*
 
 The fixed fields, in the order they are written. Two are mechanical (`last_asked`,
 `last_said`: the hook writes them from the transcript) and three are judgements
@@ -106,6 +107,24 @@ The subdirectory of the data directory that holds the ledgers.
 ### crowsnest.ledger.STAMP_SEP *= ' · '*
 
 What separates a field’s timestamp from its text, in the fields that carry one.
+
+### crowsnest.ledger.files_touched(value)
+
+The `files touched` field as rows `{"path", "shared_with"}`: the reply contract’s
+machine-readable form (the overlap check and mergeset’s disjoint-files oracle read it).
+
+One path per bullet; `path  [also: name, name]` says another session touches it too.
+A path is repo-relative, or `repo:path` across repositories; a glob is allowed.
+
+```pycon
+>>> files_touched('- a/b.py\n- c.py  [also: other, third]')
+[{'path': 'a/b.py', 'shared_with': []}, {'path': 'c.py', 'shared_with': ['other', 'third']}]
+>>> files_touched('none')
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### crowsnest.ledger.find_ledgers(session_id, , ledger_dir=None)
 

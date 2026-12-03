@@ -17,6 +17,7 @@ crowsnest.ledger
 
    .. autosummary::
    
+      files_touched
       find_ledgers
       ledger_conflicts
       ledger_dir
