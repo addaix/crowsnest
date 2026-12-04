@@ -156,7 +156,8 @@ def roster(
     A session that said it can be archived (`crowsnest archivable`) is marked
     `[archivable]` when the closing check agrees, and `[said archivable; kept: ...]`
     when it keeps the session, for instance for unlanded work of its own (#303).
-    `--brief` judges none.
+    `--brief` judges none. A session holding a claim on GitHub (`crowsnest claim`) is
+    marked `[on owner/name#N]`, from this machine's record.
     """
     result = tools.roster(
         home=home, all_homes=all_homes, activity=not brief, archive=not brief
@@ -178,7 +179,7 @@ def roster(
             # A registry time is the status change the age column already shows.
             registry = row.get("said_at_basis") == _said.REGISTRY
             when = "" if registry else f"{_when(row.get('said_at', ''))} "
-            mark = _archive_mark(row)
+            mark = _archive_mark(row) + _claims_mark(row)
             room = max(20, width - len(head) - len(when) - len(mark))
             quoted = _row_detail(row, room)
             detail = mark + (when + quoted if quoted else "")
@@ -213,6 +214,25 @@ def _archive_mark(row: dict) -> str:
         return ""
     why = _one_line(state.get("why") or "?", ARCHIVE_WHY_SHOWN)
     return f"[said archivable; kept: {why}] "
+
+
+def _claims_mark(row: dict) -> str:
+    """``[on o/r#7] `` for the issues a session holds a live claim on (ADR 0002).
+
+    >>> _claims_mark({'claims': ['https://github.com/o/r/issues/7']})
+    '[on o/r#7] '
+    >>> _claims_mark({})
+    ''
+    """
+    from crowsnest.ghclaims import parse_target
+
+    refs = []
+    for url in row.get("claims") or ():
+        try:
+            refs.append(parse_target(url).ref)
+        except ValueError:
+            continue
+    return f"[on {', '.join(refs)}] " if refs else ""
 
 
 def _ledger_alarm(*, config: str | None = None, ledger_dir: str | None = None) -> str:
@@ -2117,7 +2137,125 @@ def archivable(*evidence: str, json: bool = False):
     doc = tools.archivable(" ".join(evidence))
     if json:
         return _json.dumps(doc, indent=2)
-    return f"{doc['name']}: state: {doc['state']} (claim recorded {doc['at']})"
+    released = "".join(
+        f"\n  released {d['target']}"
+        + (f" (failed: {d['error']})" if d.get("error") else "")
+        for d in doc.get("released") or ()
+    )
+    return f"{doc['name']}: state: {doc['state']} (claim recorded {doc['at']})" + released
+
+
+def _one(given: tuple, verb: str) -> str:
+    """The one optional TARGET a verb takes."""
+    if len(given) > 1:
+        raise ValueError(f"{verb} takes one issue or PR at a time")
+    return given[0] if given else ""
+
+
+def claim(
+    target: str,
+    *,
+    take_over: bool = False,
+    hours: float | None = None,
+    json: bool = False,
+):
+    """Claim issue or PR TARGET for this session: run it before you start on it (ADR 0002).
+
+    TARGET is its URL or owner/name#N. It sets an issue's status to In progress and
+    posts one comment saying who has it: on a private repository your session's name,
+    account and claude.ai link; on a public one only your session id. Where another
+    session holds a live claim, or the status says someone has it and no claim says
+    who, it refuses (exit 3) and names the holder: take another issue, or ask.
+    `--take-over` only on the holder's or the owner's word. Running it again renews your
+    claim (it lasts `[gh_claims] hours`, 24 by default). Repositories outside
+    `[gh_claims] repos` (or inside `never`, a team's) get a local record only.
+    """
+    doc = tools.claim(target, take_over=take_over, hours=hours)
+    if json:
+        return _json.dumps(doc, indent=2)
+    where = doc.get("comment_url") or doc.get("why") or "kept on this machine"
+    local = (
+        "" if doc.get("posted") else " (local only: only this machine's sessions see it)"
+    )
+    return (
+        f"claimed {doc.get('ref') or doc['target']} until {doc['until']}: {where}{local}"
+    )
+
+
+def release(*target: str, json: bool = False):
+    """Release this session's claim on TARGET, or, with no TARGET, every claim it holds.
+
+    Run it when you stop working on an issue without finishing it, and when you finish
+    (a merged PR that closes the issue releases it too). The comment then says released,
+    and a status your claim set that still reads In progress goes back to Todo.
+    """
+    done = tools.release(_one(target, "release"))
+    if json:
+        return _json.dumps(done, indent=2)
+    if not done:
+        return "no live claims to release"
+    return "\n".join(
+        f"released {d.get('ref') or d['target']}"
+        + (f" (failed: {d['error']})" if d.get("error") else "")
+        for d in done
+    )
+
+
+def claims(
+    *target: str,
+    mine: bool = False,
+    recover: str = "",
+    tick: bool = False,
+    json: bool = False,
+):
+    """Who is working on what: TARGET's claims on GitHub, or this machine's own record.
+
+    With TARGET (an issue's URL or owner/name#N), what GitHub says: who holds it, and
+    each claim, live or released. Without, the claims this machine's sessions made,
+    live first, read locally (`--mine`: this session's). `--recover ID` turns the
+    session id a public claim shows into that session's transcript and claude.ai
+    link, when one of this machine's homes has it. `--tick` is what a timer runs every
+    few minutes: it renews the claims of this machine's live sessions before they lapse,
+    and releases those of sessions that ended.
+    """
+    if tick:
+        done = tools.claims_tick()
+        if json:
+            return _json.dumps(done, indent=2)
+        return (
+            f"claims: {len(done['renewed'])} renewed, {len(done['released'])} released, "
+            f"{len(done['lost'])} lost, {len(done['errors'])} failed"
+            + "".join(f"\n  failed {e['target']}: {e['error']}" for e in done["errors"])
+        )
+    target = _one(target, "claims")
+    doc = tools.claims(target, mine=mine, recover_id=recover)
+    if json:
+        return _json.dumps(doc, indent=2)
+    if recover:
+        return f"{doc['session_id']}: {doc['link'] or '(no Remote Control link)'}  {doc['transcript']}"
+    if target:
+        head = f"{doc['ref']} ({doc['state']}, status {doc['status'] or 'none'})"
+        held = doc["holders"]
+        lines = [head + (": free" if not held else "")]
+        for h in held:
+            lines.append(
+                f"  held by {h['session'] or '?'}: {h['why']}"
+                + (f" until {h['until']}" if h.get("until") else "")
+            )
+        for c in doc["claims"]:
+            lines.append(
+                f"  {c['state']:8} {c['session']}  {c['at']}  {c['comment_url']}"
+            )
+        return "\n".join(lines)
+    rows = doc["claims"]
+    if not rows:
+        return "no claims recorded on this machine"
+    return "\n".join(
+        f"{'live ' if c['live'] else c.get('state', ''):8} {c['name'] or c['session_id'][:8]}"
+        f"{'@' + c['account'] if c.get('account') else ''}  {c['target']}"
+        f"  until {c.get('until', '')}{'' if c.get('posted') else '  (local only)'}"
+        for c in rows
+    )
 
 
 def close(
@@ -2592,6 +2730,9 @@ _commands = [
     reaped,
     close,
     archivable,
+    claim,
+    release,
+    claims,
     land,
     queue,
     open,
@@ -2625,6 +2766,9 @@ _groups = {
 #: The exit code of a spawn the guard refused: try again later (sysexits' EX_TEMPFAIL).
 EX_TEMPFAIL = 75
 
+#: The exit code of a claim another session holds (``crowsnest claim``, ADR 0002).
+EX_HELD = 3
+
 
 def _cli_warning(message, category, filename, lineno, line=None) -> str:
     """A warning as a person at the command line should read it: no file, no line.
@@ -2651,6 +2795,7 @@ def main(argv: list[str] | None = None) -> None:
         prog="crowsnest",
         description=__doc__.splitlines()[0],
     )
+    from crowsnest.ghclaims import ClaimHeld, ForgeError
     from crowsnest.guard import SpawnRefused
 
     try:
@@ -2658,6 +2803,12 @@ def main(argv: list[str] | None = None) -> None:
     except SpawnRefused as exc:
         print(f"crowsnest: {exc}", file=sys.stderr)
         sys.exit(EX_TEMPFAIL)
+    except ClaimHeld as exc:
+        print(f"crowsnest: {exc}", file=sys.stderr)
+        sys.exit(EX_HELD)
+    except ForgeError as exc:
+        print(f"crowsnest: GitHub: {exc}", file=sys.stderr)
+        sys.exit(1)
     except (ValueError, KeyError) as exc:
         message = exc.args[0] if exc.args else str(exc)
         print(f"crowsnest: {message}", file=sys.stderr)
