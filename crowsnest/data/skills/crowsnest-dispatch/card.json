@@ -1,0 +1,80 @@
+{
+  "card": 1,
+  "kind": "skill",
+  "name": "crowsnest-dispatch",
+  "tagline": "Hand a corpus of work to a Claude Code session instead of doing it yourself.",
+  "fires_when": [
+    "“Start a session in X to do Y”",
+    "A conversation that belongs in its project's own session",
+    "A long task spanning several repositories"
+  ],
+  "steps": [
+    {
+      "label": "Find",
+      "detail": "Is a session already on this corpus?",
+      "options": [
+        "idle: message it",
+        "busy: wait",
+        "none: spawn"
+      ]
+    },
+    {
+      "label": "Name and scope",
+      "detail": "The cwd decides which CLAUDE.md files load"
+    },
+    {
+      "label": "Model",
+      "detail": "The cheapest one that finishes the job"
+    },
+    {
+      "label": "Brief as pointers",
+      "detail": "Scope, where to look, done, don't touch, reply contract, report-to"
+    },
+    {
+      "label": "Overlap check, spawn",
+      "detail": "`crowsnest overlap`, then `crowsnest spawn`"
+    },
+    {
+      "label": "Subscribe, let go",
+      "detail": "One idle notice, then back to watching"
+    }
+  ],
+  "reads": [
+    "The crowsnest roster",
+    "The fleet SSOT"
+  ],
+  "returns": [
+    "A running, named session",
+    "A line in the ledger"
+  ],
+  "fits": {
+    "upstream": [
+      "the bosun (lookout session)",
+      "any session handing work off"
+    ],
+    "downstream": [
+      {
+        "name": "crowsnest-worker",
+        "note": "answers status"
+      },
+      {
+        "name": "prior-art",
+        "note": "a line in each brief"
+      },
+      "session-scoping",
+      {
+        "name": "mergeset",
+        "note": "when overlaps batch"
+      }
+    ]
+  },
+  "not": "Never does the corpus work itself; never closes sessions.",
+  "home": "crowsnest: crowsnest/data/skills/crowsnest-dispatch/",
+  "sources": [
+    "SKILL.md"
+  ],
+  "reviewed": {
+    "fingerprint": "fp1:945f1f12c7902d7b",
+    "date": "2026-12-04"
+  }
+}

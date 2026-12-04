@@ -19,6 +19,8 @@ description: >-
 
 # crowsnest-dispatch — handing a corpus of work to a session
 
+![crowsnest-dispatch on one card: what it does and how it fits, for people](card.svg)
+
 You do not do corpus work. When work needs doing, a session in that working directory
 does it, and you go back to watching. This is how you hand it over.
 
