@@ -64,6 +64,8 @@ One line for a person: name, state, what it waits on, counts.
 ...       'waiting_on': 'the gate', 'counts': {'ready': 2, 'held': 1},
 ...       'last_tick': '2026-12-03T10:00:00+00:00'})
 'lander-o-app: validating (waiting on the gate); ready 2, held 1; last tick 2026-12-03T10:00:00+00:00'
+>>> line({'name': 'cadence-deploy', 'state': 'off', 'running': False, 'stopped': True})
+'cadence-deploy: off'
 ```
 
 * **Return type:**
