@@ -2026,7 +2026,9 @@ def overlap(
     return f"no overlap ({why}{'; ' + notes if notes else ''})"
 
 
-def reap(*, apply: bool = False, home: str | None = None, json: bool = False) -> str:
+def reap(
+    *, apply: bool = False, home: str | None = None, why: str = "", json: bool = False
+) -> str:
     """List the sessions safe to close, and why every other one is kept; `--apply` closes.
 
     A session is closed only when all of these hold: it is not in `[guard] protect`, not
@@ -2038,12 +2040,15 @@ def reap(*, apply: bool = False, home: str | None = None, json: bool = False) ->
     stash newer than it. Without `--apply` nothing is closed.
     With it, at most `[guard] max_closes` sessions get SIGTERM (never SIGKILL), each
     re-checked first, and each is logged with the `claude --resume` line that brings it
-    back. A lookout never runs `--apply`: closing sessions is the person's or the timer's.
+    back (`crowsnest reaped` lists them). A lookout never runs `--apply` on its own
+    judgment: closing sessions is the person's, or a timer's the person set up (on the
+    Mac a whenthen job runs it nightly, and again when mem-guard sees memory run short).
+    `--why` names what started the run (`nightly`, `memory`) and is logged with each close.
 
     `--home` takes a path or the name of a `[[homes]]` entry (`iq`, `main`) and covers that
     home alone; without it the reaper covers this machine's every local home.
     """
-    result = tools.reap(apply=apply, home=home)
+    result = tools.reap(apply=apply, home=home, why=why)
     if json:
         return _json.dumps(result, indent=2)
     lines = []
@@ -2061,6 +2066,40 @@ def reap(*, apply: bool = False, home: str | None = None, json: bool = False) ->
         + ("" if apply else " (dry run; --apply closes them)")
     )
     return "\n".join([head, *lines])
+
+
+def reaped_line(result: dict, *, hours: float) -> str:
+    """One sentence for :func:`tools.reaped`'s result, as a morning brief carries it."""
+    done, failed = result["closed"], result["not_closed"]
+    by_reaper = [c for c in done if c.get("by") == "reap"]
+    whys = sorted({c.get("why") for c in by_reaper if c.get("why")})
+    n = len(done)
+    parts = [
+        f"{len(by_reaper)} by the reaper" + (f" ({', '.join(whys)})" if whys else "")
+    ]
+    if n - len(by_reaper):
+        parts.append(f"{n - len(by_reaper)} by name")
+    head = f"{n} session{'' if n == 1 else 's'} closed in the last {hours:g}h"
+    head += f": {', '.join(parts)}" if n else ""
+    if failed:
+        head += f"; {len(failed)} could not be closed"
+    return head + "."
+
+
+def reaped(*, hours: float = 24.0, json: bool = False) -> str:
+    """What the reaper (and `close`) closed in the last HOURS, each with its resume line.
+
+    The first line is one sentence a morning brief can carry as it is.
+    """
+    result = tools.reaped(hours=hours)
+    if json:
+        return _json.dumps(result, indent=2)
+    done, failed = result["closed"], result["not_closed"]
+    head = reaped_line(result, hours=hours)
+    lines = [head]
+    lines += [f"  {c['name']}: {c['resume']}" for c in done]
+    lines += [f"  {c['name']}: {c['result']}" for c in failed]
+    return "\n".join(lines)
 
 
 def archivable(*evidence: str, json: bool = False):
@@ -2550,6 +2589,7 @@ _commands = [
     rewatch,
     revive_killed,
     reap,
+    reaped,
     close,
     archivable,
     land,

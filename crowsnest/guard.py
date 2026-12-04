@@ -1075,13 +1075,15 @@ def _close_each(
     closer: Callable[[LiveSession], str] | None,
     log_path: str | Path | None,
     by: str,
+    why: str = "",
 ) -> list[dict]:
     """Close each session, log its resume line, and push the closes to ``[guard] notify``.
 
     The one loop that ends sessions, for :func:`reap` and :func:`close` alike: every close
     goes through ``closer`` (:func:`sigterm_closer`, which re-reads the record first) and
     appends ``{at, name, session_id, cwd, resume, result, by}`` to
-    ``data_dir()/guard/reaped.jsonl``.
+    ``data_dir()/guard/reaped.jsonl``, plus ``why`` (what started the run: ``nightly``,
+    ``memory``) when given.
     """
     closer = sigterm_closer if closer is None else closer
     log = Path(log_path) if log_path else data_dir() / "guard" / "reaped.jsonl"
@@ -1099,6 +1101,7 @@ def _close_each(
             "resume": resume_line(s),
             "result": result,
             "by": by,
+            **({"why": why} if why else {}),
         }
         closed.append(entry)
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -1114,6 +1117,39 @@ def _close_each(
     return closed
 
 
+def reaped(
+    *,
+    hours: float = 24.0,
+    now: float | None = None,
+    log_path: str | Path | None = None,
+) -> dict:
+    """What the reaper and named closes did in the last ``hours``: the entries of
+    ``reaped.jsonl``, split into ``closed`` and ``not_closed`` (a closer that refused or
+    failed), newest last. A line that does not parse is skipped; no log is no closes."""
+    now = time.time() if now is None else now
+    log = Path(log_path) if log_path else data_dir() / "guard" / "reaped.jsonl"
+    since = now - hours * 3600
+    closed: list[dict] = []
+    not_closed: list[dict] = []
+    try:
+        lines = log.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(entry, dict) or _epoch(str(entry.get("at") or "")) < since:
+            continue
+        (closed if entry.get("result") == "closed" else not_closed).append(entry)
+    return {
+        "since": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(since)),
+        "closed": closed,
+        "not_closed": not_closed,
+    }
+
+
 def reap(
     *,
     apply: bool = False,
@@ -1125,8 +1161,12 @@ def reap(
     checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] = DFLT_CHECKS,
     closer: Callable[[LiveSession], str] | None = None,
     log_path: str | Path | None = None,
+    why: str = "",
 ) -> dict:
     """The plan, and -- only with ``apply=True`` -- the closes, at most ``max_closes``.
+
+    ``why`` names what started the run (a timer's ``nightly``, mem-guard's ``memory``);
+    it is recorded with each close.
 
     ``closer`` is the seam that ends a session (:func:`sigterm_closer` by default). Every
     close appends ``{name, session_id, cwd, resume, result}`` to
@@ -1155,6 +1195,7 @@ def reap(
             closer=closer,
             log_path=log_path,
             by="reap",
+            why=why,
         )
     return {
         "applied": apply,

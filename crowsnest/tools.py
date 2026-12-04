@@ -2723,15 +2723,25 @@ def reap(
     apply: bool = False,
     home: str | Path | None = None,
     config: str | Path | None = None,
+    why: str = "",
 ) -> dict:
     """Which sessions the reaper would close, and why every other one is kept.
 
     ``apply=True`` closes them (at most ``[guard] max_closes``), each re-verified first,
-    with SIGTERM; the default only reports. See :mod:`crowsnest.guard` for the checks.
+    with SIGTERM; the default only reports. ``why`` names what started the run and is
+    logged with each close. See :mod:`crowsnest.guard` for the checks.
     """
     from crowsnest import guard
 
-    return guard.reap(apply=apply, home=home, config=config)
+    return guard.reap(apply=apply, home=home, config=config, why=why)
+
+
+def reaped(*, hours: float = 24.0) -> dict:
+    """What the reaper and named closes closed in the last ``hours``, with resume lines:
+    ``{since, closed, not_closed}``. See :func:`crowsnest.guard.reaped`."""
+    from crowsnest import guard
+
+    return guard.reaped(hours=hours)
 
 
 def close(

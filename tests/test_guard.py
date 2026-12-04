@@ -1697,3 +1697,39 @@ def test_a_withdrawn_claim_is_not_done_for_the_reaper_either(repo, tmp_path):
     rows = guard.plan(sessions=[s], ctx=ctx)
     assert not rows[0]["close"]
     assert "given input after" in rows[0]["keep_because"][0]
+
+
+def test_a_runs_why_is_logged_with_each_close_and_reaped_reads_it_back(tmp_path):
+    """The nightly and memory timers say why they ran; `reaped` is what the brief reads."""
+    log = tmp_path / "reaped.jsonl"
+    s = _session(name="done-one")
+    closed = guard._close_each(
+        [s],
+        settings=GuardSettings(),
+        closer=lambda s: "closed",
+        log_path=log,
+        by="reap",
+        why="memory",
+    )
+    assert closed[0]["why"] == "memory"
+    old = {**closed[0], "at": "2000-01-01T00:00:00Z"}
+    failed = {**closed[0], "name": "stuck", "result": "not closed: woke up"}
+    with log.open("a") as f:
+        f.write(json.dumps(old) + "\n" + json.dumps(failed) + "\nnot json\n")
+    got = guard.reaped(hours=24, log_path=log)
+    assert [c["name"] for c in got["closed"]] == ["done-one"]
+    assert [c["name"] for c in got["not_closed"]] == ["stuck"]
+    from crowsnest.__main__ import reaped_line
+
+    assert reaped_line(got, hours=24) == (
+        "1 session closed in the last 24h: 1 by the reaper (memory); 1 could not be closed."
+    )
+
+
+def test_a_close_without_why_writes_the_entry_it_always_wrote(tmp_path):
+    log = tmp_path / "reaped.jsonl"
+    guard._close_each(
+        [_session()], settings=GuardSettings(), closer=lambda s: "closed",
+        log_path=log, by="close",
+    )  # fmt: skip
+    assert "why" not in json.loads(log.read_text())
