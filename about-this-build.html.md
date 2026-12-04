@@ -2,18 +2,18 @@
 
 # About this build
 
-This documentation was built on **2026-12-04 10:25 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/b33aae02428028f0e659ca65937f95bfe2a1689f"><code>b33aae0</code></a> on branch <code>main</code>, for **crowsnest 0.0.172** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-04 13:58 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/0ff11d6f5add993a6ad4e541897e011027152427"><code>0ff11d6</code></a> on branch <code>main</code>, for **crowsnest 0.0.173** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.172) is behind the latest release on PyPI (0.0.173): `pip install crowsnest` gives newer code than these docs describe.
+- The documented version (0.0.173) is behind the latest release on PyPI (0.0.174): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/b33aae02428028f0e659ca65937f95bfe2a1689f"><code>b33aae02428028f0e659ca65937f95bfe2a1689f</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/0ff11d6f5add993a6ad4e541897e011027152427"><code>0ff11d6f5add993a6ad4e541897e011027152427</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -24,15 +24,15 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47315484779">47315484779</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47348623123">47348623123</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>b33aae02428028f0e659ca65937f95bfe2a1689f</code> (in the history of the built commit) |
+| Event commit | <code>0ff11d6f5add993a6ad4e541897e011027152427</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.25  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -51,14 +51,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.173/">0.0.173</a>, newer than the documented version (0.0.172).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.174/">0.0.174</a>, newer than the documented version (0.0.173).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout b33aae02428028f0e659ca65937f95bfe2a1689f
-pip install "epythet==0.2.25"
+git checkout 0ff11d6f5add993a6ad4e541897e011027152427
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

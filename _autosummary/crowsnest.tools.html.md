@@ -29,7 +29,7 @@ here prints, exits, or knows which surface called it.
 | [`log`](#crowsnest.tools.log)(\*[, since, sessions, events, limit, ...])     | The event log's records, oldest first: `{"path", "files", "records"}`.                                                                                                                                                                    |
 | [`note`](#crowsnest.tools.note)(session, text, \*[, home, all_homes, ...])    | Set the note on `session`'s item; empty text removes it.                                                                                                                                                                                  |
 | [`publish`](#crowsnest.tools.publish)(\*[, to, command, publisher, home, ...])   | Render the report as a whole page and deliver it where its owner reads it.                                                                                                                                                                |
-| [`reap`](#crowsnest.tools.reap)(\*[, apply, home, config])                    | Which sessions the reaper would close, and why every other one is kept.                                                                                                                                                                   |
+| [`reap`](#crowsnest.tools.reap)(\*[, apply, home, config, why])               | Which sessions the reaper would close, and why every other one is kept.                                                                                                                                                                   |
 | [`recap`](#crowsnest.tools.recap)(session, \*[, home, all_homes, config, ...]) | Five lines about one live session, read from disk: the answer to a `recap` intent.                                                                                                                                                        |
 | [`repo_url`](#crowsnest.tools.repo_url)(cwd)                                      | The browser URL of the repository at `cwd`'s `origin`, or `''`.                                                                                                                                                                           |
 | [`report`](#crowsnest.tools.report)(\*[, home, all_homes, config, ...])         | The roster as one self-contained HTML page: [`crowsnest.report.render_report()`](crowsnest.report.html.md#crowsnest.report.render_report) over what [`roster()`](#crowsnest.tools.roster) returns. |
@@ -245,12 +245,13 @@ so the last one sent can be looked at locally.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.reap(, apply=False, home=None, config=None)
+### crowsnest.tools.reap(, apply=False, home=None, config=None, why='')
 
 Which sessions the reaper would close, and why every other one is kept.
 
 `apply=True` closes them (at most `[guard] max_closes`), each re-verified first,
-with SIGTERM; the default only reports. See [`crowsnest.guard`](crowsnest.guard.html.md#module-crowsnest.guard) for the checks.
+with SIGTERM; the default only reports. `why` names what started the run and is
+logged with each close. See [`crowsnest.guard`](crowsnest.guard.html.md#module-crowsnest.guard) for the checks.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

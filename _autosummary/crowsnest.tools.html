@@ -266,7 +266,7 @@ here prints, exits, or knows which surface called it.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.publish" title="crowsnest.tools.publish"><code class="xref py py-obj docutils literal notranslate"><span class="pre">publish</span></code></a>(*[, to, command, publisher, home, ...])</p></td>
 <td><p>Render the report as a whole page and deliver it where its owner reads it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.reap" title="crowsnest.tools.reap"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reap</span></code></a>(*[, apply, home, config])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.reap" title="crowsnest.tools.reap"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reap</span></code></a>(*[, apply, home, config, why])</p></td>
 <td><p>Which sessions the reaper would close, and why every other one is kept.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.recap" title="crowsnest.tools.recap"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recap</span></code></a>(session, *[, home, all_homes, config, ...])</p></td>
@@ -559,10 +559,11 @@ so the last one sent can be looked at locally.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.tools.reap">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.tools.</span></span><span class="sig-name descname"><span class="pre">reap</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/tools.html#reap"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.tools.reap" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.tools.</span></span><span class="sig-name descname"><span class="pre">reap</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">why</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/tools.html#reap"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.tools.reap" title="Link to this definition">#</a></dt>
 <dd><p>Which sessions the reaper would close, and why every other one is kept.</p>
 <p><code class="docutils literal notranslate"><span class="pre">apply=True</span></code> closes them (at most <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">max_closes</span></code>), each re-verified first,
-with SIGTERM; the default only reports. See <a class="reference internal" href="crowsnest.guard.html#module-crowsnest.guard" title="crowsnest.guard"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.guard</span></code></a> for the checks.</p>
+with SIGTERM; the default only reports. <code class="docutils literal notranslate"><span class="pre">why</span></code> names what started the run and is
+logged with each close. See <a class="reference internal" href="crowsnest.guard.html#module-crowsnest.guard" title="crowsnest.guard"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.guard</span></code></a> for the checks.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -934,7 +935,7 @@ raises <code class="docutils literal notranslate"><span class="pre">ValueError</
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=d6b38487"></script>
+      <script src="../_static/documentation_options.js?v=72cb009e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

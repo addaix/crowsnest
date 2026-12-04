@@ -311,9 +311,12 @@ Every live session, each `{"session": row, "close": bool, "keep_because": [...]}
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.guard.reap(\*, apply=False, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_nothing_unlanded>), closer=None, log_path=None)
+### crowsnest.guard.reap(\*, apply=False, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_nothing_unlanded>), closer=None, log_path=None, why='')
 
 The plan, and – only with `apply=True` – the closes, at most `max_closes`.
+
+`why` names what started the run (a timer’s `nightly`, mem-guard’s `memory`);
+it is recorded with each close.
 
 `closer` is the seam that ends a session (`sigterm_closer()` by default). Every
 close appends `{name, session_id, cwd, resume, result}` to
