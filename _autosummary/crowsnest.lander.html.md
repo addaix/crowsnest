@@ -68,6 +68,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`HEARTBEAT_VARIABLE`](#crowsnest.lander.HEARTBEAT_VARIABLE) | The repository variable every tick stamps with the time it started.                                                        |
 | [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS)  | A lander whose last tick is older than this is treated as absent.                                                          |
 | [`BASE_TRUST_HOURS`](#crowsnest.lander.BASE_TRUST_HOURS)   | How long a base tree gated by the last batch is trusted without checking it again.                                         |
+| [`RED_RECHECK_HOURS`](#crowsnest.lander.RED_RECHECK_HOURS)  | How long a red default branch, with no new change handed off, is left before it is checked again.                          |
 | [`LABEL`](#crowsnest.lander.LABEL)              | The label that hands a change to the lander.                                                                               |
 | [`SENDER`](#crowsnest.lander.SENDER)             | The sender a told session sees, and the prefix of every comment the lander writes.                                         |
 | [`HANDOFF_MARK`](#crowsnest.lander.HANDOFF_MARK)       | The hidden line a hand-off comment carries, read back by [`parse_handoff()`](#crowsnest.lander.parse_handoff). |
@@ -181,6 +182,13 @@ The PR fields the lander reads.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One open PR carrying the label, with what the tick learned about it.
+
+### crowsnest.lander.RED_RECHECK_HOURS *= 2.0*
+
+How long a red default branch, with no new change handed off, is left before it is
+checked again. Measured on the pilot: a red base costs about eight gate runs a tick
+(the base, the batch, each change alone, each run twice), so repeating it every tick
+while nothing changed spends a night of machine time to learn nothing.
 
 ### crowsnest.lander.SENDER *= 'crowsnest lander'*
 

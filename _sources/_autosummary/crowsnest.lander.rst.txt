@@ -12,6 +12,7 @@ crowsnest.lander
       HEARTBEAT_VARIABLE
       STALE_AFTER_HOURS
       BASE_TRUST_HOURS
+      RED_RECHECK_HOURS
       LABEL
       SENDER
       HANDOFF_MARK
