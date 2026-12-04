@@ -297,7 +297,7 @@ prefix: an id that happens to begin another session’s id would otherwise be am
 * **Return type:**
   [`LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession)
 
-### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, \_pages=None)
+### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, \_pages=None)
 
 Every live session, most urgent first, each with a clipped view of its activity.
 
@@ -335,6 +335,10 @@ so one with unlanded work of its own is not, whatever it said. Off by default, s
 it runs git for those sessions; a session on another machine is never judged (its
 checkouts are not here), and a failure leaves the rows unmarked and says why in
 `archive_error`.
+
+A session holding a live claim on GitHub (`claim()`, ADR 0002) gets a `claims`
+field, the URLs it holds, from this machine’s record (`claims_store`); nothing is
+fetched, and a row with none has no such field.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -478,6 +482,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`egress`](crowsnest.egress.html.md#module-crowsnest.egress)                 | The page's sanitiser, made safe against text that an earlier clip has already cut (#83).                                                                                        |
 | [`envelope_cache`](crowsnest.envelope_cache.html.md#module-crowsnest.envelope_cache) | A cached openloops envelope: asked for at most once per `every`, read by the page.                                                                                              |
 | [`eventlog`](crowsnest.eventlog.html.md#module-crowsnest.eventlog)             | The event log: one append-only plain file that says what happened across the fleet.                                                                                             |
+| [`ghclaims`](crowsnest.ghclaims.html.md#module-crowsnest.ghclaims)             | A session says on GitHub which issue or PR it is working on (ADR 0002).                                                                                                         |
 | [`gists`](crowsnest.gists.html.md#module-crowsnest.gists)                   | Gists for *Your questions* (#129): each question in a few words, and the answer it got.                                                                                         |
 | [`guard`](crowsnest.guard.html.md#module-crowsnest.guard)                   | Keep a machine's sessions inside its memory: a spawn gate, a reaper, and OOM tiers (#171).                                                                                      |
 | [`halves`](crowsnest.halves.html.md#module-crowsnest.halves)                 | The half-page answer of a question card (#234): the reply itself, or a condensed one.                                                                                           |

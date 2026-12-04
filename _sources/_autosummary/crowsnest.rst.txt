@@ -53,6 +53,7 @@
    egress
    envelope_cache
    eventlog
+   ghclaims
    gists
    guard
    halves

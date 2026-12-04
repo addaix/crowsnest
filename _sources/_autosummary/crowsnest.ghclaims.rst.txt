@@ -1,0 +1,40 @@
+crowsnest.ghclaims
+==================
+
+.. automodule:: crowsnest.ghclaims
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      claim
+      claims_in
+      claims_on
+      dflt_store
+      gh_api
+      holders
+      local_claims
+      may_post
+      parse_body
+      parse_target
+      recover
+      release
+      release_all
+      render
+      tick
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Claim
+      Target
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      ClaimHeld
+      ForgeError
+   

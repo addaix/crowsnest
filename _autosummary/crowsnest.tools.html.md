@@ -425,7 +425,7 @@ the spawn gate, so a machine that cannot hold them all stops at the cap: the res
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, \_pages=None)
+### crowsnest.tools.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, \_pages=None)
 
 Every live session, most urgent first, each with a clipped view of its activity.
 
@@ -463,6 +463,10 @@ so one with unlanded work of its own is not, whatever it said. Off by default, s
 it runs git for those sessions; a session on another machine is never judged (its
 checkouts are not here), and a failure leaves the rows unmarked and says why in
 `archive_error`.
+
+A session holding a live claim on GitHub (`claim()`, ADR 0002) gets a `claims`
+field, the URLs it holds, from this machine’s record (`claims_store`); nothing is
+fetched, and a row with none has no such field.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

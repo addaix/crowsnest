@@ -176,11 +176,16 @@ Traceback (most recent call last):
 ValueError: reap must be one of off, report, apply, not 'kill'
 ```
 
-### *class* crowsnest.config.Home(name, path, remote=False, fresh_seconds=3600.0, liveness='')
+### *class* crowsnest.config.Home(name, path, remote=False, fresh_seconds=3600.0, liveness='', account='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One Claude Code config directory to read, and how to judge liveness in it.
+
+#### account *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+The account’s name as the person says it (`iqc`), where it differs from the
+home’s name; a claim on a private repository shows it ([`crowsnest.ghclaims`](crowsnest.ghclaims.html.md#module-crowsnest.ghclaims)).
 
 #### liveness *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
