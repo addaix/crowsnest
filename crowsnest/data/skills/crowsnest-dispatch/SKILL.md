@@ -73,7 +73,7 @@ these.
   in the brief is invocable even when the listing dropped its description.
 - **Consult the fleet SSOT while writing the brief**, so the brief carries pointers to the
   owning packages rather than your guess: `priv group ls`, `priv group show <group>`, the
-  group's overview, `ir discover skills "<what the task needs>"`, or whatever registry the
+  group's overview, `ir discover skills "<what the task needs>"`, `ir discover reports "<the need>"` for research already done, or whatever registry the
   fleet keeps for who does what.
 
 The case that produced this step: a production session spawned from `$PP` with its group
@@ -116,6 +116,14 @@ Six parts, in this order, and nothing else:
    they are not for the repo's `docs/`: `$PP/_agent_work/<corpus>/`, never a new
    `~/.local/share/<name>/` folder, which is for packages and apps only (the
    `app-data-lifecycle` skill owns the rule).
+   **When the work may be new** (a system, app, package, feature, module, skill or
+   agent, in a new repo or an existing one), add its prior art: the path of the
+   prior-art record if one exists, else the line *before designing, run the prior-art
+   step (the `prior-art` agent where the fleet has one: components and past research
+   in one sweep), write its record, and cite its `extract:` rows in the design*. A
+   worker told only "build X" searches for components and skips the research the
+   fleet already holds; a brief that says "Read REQUEST.md first" gives a hook
+   nothing to match, so this line is the only trigger the worker gets.
 3. **What "done" is** — the acceptance line, copied from the issue, not paraphrased. For a
    production task ("make this", "render that") done includes the fleet check as a step
    with an output: *before writing any script, list in your ledger the components and
