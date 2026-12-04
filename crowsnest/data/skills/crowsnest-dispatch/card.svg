@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pc" width="420" height="1390" viewBox="0 0 420 1390" role="img" aria-labelledby="pc-crowsnest-dispatch-t pc-crowsnest-dispatch-d"><!-- opsward card 2e84a6367edb2841 render 1 --><title id="pc-crowsnest-dispatch-t">crowsnest-dispatch (skill)</title><desc id="pc-crowsnest-dispatch-d">Hand a corpus of work to a Claude Code session instead of doing it yourself.</desc><style>.pc text{font-family:system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif}.pc .sans{font-family:system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif}.pc .mono{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace}.pc .ico{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.pc .card{fill:#fcfcfb;stroke:#e3e3e7}.pc .fg{fill:#17181b}.pc .mut{fill:#5c5d66}.pc .rule{stroke:#e3e3e7}.pc .rule2{stroke:#8b8c96}.pc .chip{fill:#ffffff;stroke:#e3e3e7}.pc .soft{fill:#f1f1f3}.pc .ink{fill:#17181b}.pc .onink{fill:#fcfcfb}.pc .arrow{fill:#8b8c96}.pc .ico.fgs{stroke:#17181b}.pc .ico.muts{stroke:#5c5d66}.pc .k-skill{fill:#0b6e5f}.pc .ks-skill{stroke:#0b6e5f}.pc .kt-skill{fill:#e2f1ed}.pc .kf-skill{fill:#0b6e5f}.pc .k-agent{fill:#6537c4}.pc .ks-agent{stroke:#6537c4}.pc .kt-agent{fill:#eee8fb}.pc .kf-agent{fill:#6537c4}.pc .k-hook{fill:#9a4a05}.pc .ks-hook{stroke:#9a4a05}.pc .kt-hook{fill:#fbecd9}.pc .kf-hook{fill:#9a4a05}.pc .k-group{fill:#334155}.pc .ks-group{stroke:#334155}.pc .kt-group{fill:#e8ecf1}.pc .kf-group{fill:#334155}.pc .onk{fill:#ffffff}@media (prefers-color-scheme:dark){.pc .card{fill:#121315;stroke:#2b2c31}.pc .fg{fill:#ececef}.pc .mut{fill:#a3a4ae}.pc .rule{stroke:#2b2c31}.pc .rule2{stroke:#6e6f7a}.pc .chip{fill:#191a1d;stroke:#2b2c31}.pc .soft{fill:#1c1d21}.pc .ink{fill:#ececef}.pc .onink{fill:#121315}.pc .arrow{fill:#6e6f7a}.pc .ico.fgs{stroke:#ececef}.pc .ico.muts{stroke:#a3a4ae}.pc .k-skill{fill:#5fd4bf}.pc .ks-skill{stroke:#5fd4bf}.pc .kt-skill{fill:#0f2c28}.pc .kf-skill{fill:#5fd4bf}.pc .k-agent{fill:#b8a3ff}.pc .ks-agent{stroke:#b8a3ff}.pc .kt-agent{fill:#231b3b}.pc .kf-agent{fill:#b8a3ff}.pc .k-hook{fill:#f0b25c}.pc .ks-hook{stroke:#f0b25c}.pc .kt-hook{fill:#30220e}.pc .kf-hook{fill:#f0b25c}.pc .k-group{fill:#c3ccd8}.pc .ks-group{stroke:#c3ccd8}.pc .kt-group{fill:#1e252e}.pc .kf-group{fill:#c3ccd8}.pc .onk{fill:#111214}}</style><rect class="card" x="0.5" y="0.5" width="419" height="1389" rx="14" stroke-width="1"/>
+<clipPath id="pc-crowsnest-dispatch-clip"><rect x="0.5" y="0.5" width="419" height="182" rx="14"/></clipPath>
+<g clip-path="url(#pc-crowsnest-dispatch-clip)"><rect class="kt-skill" x="0" y="0" width="420" height="168.0"/>
+</g>
+<g class="ico ks-skill" transform="translate(20.0 29.0) scale(0.6667)"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></g>
+<text x="42.0" y="42.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans k-skill">SKILL</text>
+<text x="20.0" y="82.0" font-size="26" font-weight="700" class="mono fg">crowsnest-dispatch</text>
+<text x="20.0" y="114.0" font-size="17" class="sans fg">Hand a corpus of work to a Claude Code</text>
+<text x="20.0" y="138.0" font-size="17" class="sans fg">session instead of doing it yourself.</text>
+<text x="20.0" y="190.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans mut">HOW IT FITS</text>
+<line class="rule" x1="123.3" x2="400" y1="185.5" y2="185.5" stroke-width="1"/>
+<rect class="chip" x="103.7" y="208.0" width="212.6" height="28" rx="14.0" stroke-width="1"/>
+<text x="113.7" y="227.2" font-size="15"><tspan class="sans fg">the bosun (lookout session)</tspan></text>
+<rect class="chip" x="98.7" y="242.0" width="222.6" height="28" rx="14.0" stroke-width="1"/>
+<text x="108.7" y="261.2" font-size="15"><tspan class="sans fg">any session handing work off</tspan></text>
+<path class="rule2" fill="none" stroke-width="1.5" d="M106.7 276.0 L116.7 314.0 M313.3 276.0 L303.3 314.0"/>
+<text x="210.0" y="298.0" font-size="13" text-anchor="middle" font-style="italic" class="sans mut">call it</text>
+<path class="arrow" d="M205.0 309.0 L215.0 309.0 L210.0 316.0 Z"/>
+<rect class="kf-skill" x="110.7" y="318.0" width="198.5" height="32" rx="16"/>
+<text x="210.0" y="339.0" font-size="15" font-weight="700" text-anchor="middle" class="mono onk">crowsnest-dispatch</text>
+<path class="rule2" fill="none" stroke-width="1.5" d="M116.7 352.0 L88.5 392.0 M303.3 352.0 L331.5 392.0"/>
+<text x="210.0" y="376.0" font-size="13" text-anchor="middle" font-style="italic" class="sans mut">hands off to</text>
+<path class="arrow" d="M205.0 389.0 L215.0 389.0 L210.0 396.0 Z"/>
+<rect class="chip" x="80.5" y="398.0" width="259.0" height="28" rx="14.0" stroke-width="1"/>
+<text x="90.5" y="417.2" font-size="15"><tspan class="mono fg">crowsnest-worker</tspan><tspan class="sans mut" font-size="13"> answers status</tspan></text>
+<rect class="chip" x="21.9" y="432.0" width="214.8" height="28" rx="14.0" stroke-width="1"/>
+<text x="31.9" y="451.2" font-size="15"><tspan class="mono fg">prior-art</tspan><tspan class="sans mut" font-size="13"> a line in each brief</tspan></text>
+<rect class="chip" x="242.7" y="432.0" width="155.4" height="28" rx="14.0" stroke-width="1"/>
+<text x="252.7" y="451.2" font-size="15"><tspan class="mono fg">session-scoping</tspan></text>
+<rect class="chip" x="99.5" y="466.0" width="221.0" height="28" rx="14.0" stroke-width="1"/>
+<text x="109.5" y="485.2" font-size="15"><tspan class="mono fg">mergeset</tspan><tspan class="sans mut" font-size="13"> when overlaps batch</tspan></text>
+<text x="20.0" y="528.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans mut">FIRES WHEN</text>
+<line class="rule" x1="124.2" x2="400" y1="523.5" y2="523.5" stroke-width="1"/>
+<rect class="kf-skill" x="20" y="542.0" width="6" height="6"/>
+<text x="38.0" y="552.0" font-size="16" class="sans fg">“Start a session in X to do Y”</text>
+<rect class="kf-skill" x="20" y="573.0" width="6" height="6"/>
+<text x="38.0" y="583.0" font-size="16" class="sans fg">A conversation that belongs in its project&#x27;s</text>
+<text x="38.0" y="604.0" font-size="16" class="sans fg">own session</text>
+<rect class="kf-skill" x="20" y="625.0" width="6" height="6"/>
+<text x="38.0" y="635.0" font-size="16" class="sans fg">A long task spanning several repositories</text>
+<text x="20.0" y="680.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans mut">WHAT IT DOES</text>
+<line class="rule" x1="140.1" x2="400" y1="675.5" y2="675.5" stroke-width="1"/>
+<line class="ks-skill" x1="32" x2="32" y1="704.5" y2="1038.5" stroke-width="2.5"/>
+<circle class="kf-skill" cx="32" cy="704.5" r="12"/>
+<text x="32.0" y="709.1" font-size="13" font-weight="700" text-anchor="middle" class="sans onk">1</text>
+<text x="60.0" y="710.0" font-size="16" font-weight="700" class="sans fg">Find</text>
+<text x="60.0" y="732.0" font-size="15" class="sans mut">Is a session already on this corpus?</text>
+<rect class="chip" x="60.0" y="740.0" width="119.3" height="26" rx="6" stroke-width="1"/>
+<text x="69.0" y="757.9" font-size="14"><tspan class="sans fg">idle: message it</tspan></text>
+<rect class="chip" x="184.3" y="740.0" width="83.7" height="26" rx="6" stroke-width="1"/>
+<text x="193.3" y="757.9" font-size="14"><tspan class="sans fg">busy: wait</tspan></text>
+<rect class="chip" x="273.0" y="740.0" width="100.0" height="26" rx="6" stroke-width="1"/>
+<text x="282.0" y="757.9" font-size="14"><tspan class="sans fg">none: spawn</tspan></text>
+<circle class="kf-skill" cx="32" cy="794.5" r="12"/>
+<text x="32.0" y="799.1" font-size="13" font-weight="700" text-anchor="middle" class="sans onk">2</text>
+<text x="60.0" y="800.0" font-size="16" font-weight="700" class="sans fg">Name and scope</text>
+<text x="60.0" y="822.0" font-size="15" class="sans mut">The cwd decides which CLAUDE.md files load</text>
+<circle class="kf-skill" cx="32" cy="850.5" r="12"/>
+<text x="32.0" y="855.1" font-size="13" font-weight="700" text-anchor="middle" class="sans onk">3</text>
+<text x="60.0" y="856.0" font-size="16" font-weight="700" class="sans fg">Model</text>
+<text x="60.0" y="878.0" font-size="15" class="sans mut">The cheapest one that finishes the job</text>
+<circle class="kf-skill" cx="32" cy="906.5" r="12"/>
+<text x="32.0" y="911.1" font-size="13" font-weight="700" text-anchor="middle" class="sans onk">4</text>
+<text x="60.0" y="912.0" font-size="16" font-weight="700" class="sans fg">Brief as pointers</text>
+<text x="60.0" y="934.0" font-size="15" class="sans mut">Scope, where to look, done, don&#x27;t touch, reply</text>
+<text x="60.0" y="954.0" font-size="15" class="sans mut">contract, report-to</text>
+<circle class="kf-skill" cx="32" cy="982.5" r="12"/>
+<text x="32.0" y="987.1" font-size="13" font-weight="700" text-anchor="middle" class="sans onk">5</text>
+<text x="60.0" y="988.0" font-size="16" font-weight="700" class="sans fg">Overlap check, spawn</text>
+<text x="60.0" y="1010.0" font-size="15" class="sans mut"><tspan class="mono" font-size="92%">crowsnest overlap</tspan>, then <tspan class="mono" font-size="92%">crowsnest spawn</tspan></text>
+<circle class="kf-skill" cx="32" cy="1038.5" r="12"/>
+<text x="32.0" y="1043.1" font-size="13" font-weight="700" text-anchor="middle" class="sans onk">6</text>
+<text x="60.0" y="1044.0" font-size="16" font-weight="700" class="sans fg">Subscribe, let go</text>
+<text x="60.0" y="1066.0" font-size="15" class="sans mut">One idle notice, then back to watching</text>
+<text x="20.0" y="1106.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans mut">IN AND OUT</text>
+<line class="rule" x1="118.6" x2="400" y1="1101.5" y2="1101.5" stroke-width="1"/>
+<g class="ico muts" transform="translate(20.0 1117.0) scale(0.6667)"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></g>
+<text x="42.0" y="1130.0" font-size="13" font-style="italic" class="sans mut">reads</text>
+<text x="20.0" y="1154.0" font-size="15" class="sans fg">The crowsnest roster</text>
+<text x="20.0" y="1178.0" font-size="15" class="sans fg">The fleet SSOT</text>
+<g class="ico muts" transform="translate(220.5 1117.0) scale(0.6667)"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></g>
+<text x="242.5" y="1130.0" font-size="13" font-style="italic" class="sans mut">returns</text>
+<text x="220.5" y="1154.0" font-size="15" class="sans fg">A running, named session</text>
+<text x="220.5" y="1178.0" font-size="15" class="sans fg">A line in the ledger</text>
+<line class="rule" x1="210.0" x2="210.0" y1="1116.0" y2="1192.0" stroke-width="1"/>
+<text x="20.0" y="1216.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans mut">DOES NOT</text>
+<line class="rule" x1="107.4" x2="400" y1="1211.5" y2="1211.5" stroke-width="1"/>
+<g class="ico muts" transform="translate(20.0 1226.0) scale(0.7083)"><circle cx="12" cy="12" r="10"/><path d="M4.929 4.929 19.07 19.071"/></g>
+<text x="48.0" y="1240.0" font-size="15" class="sans fg">Never does the corpus work itself; never</text>
+<text x="48.0" y="1262.0" font-size="15" class="sans fg">closes sessions.</text>
+<line class="rule" x1="20" x2="400" y1="1300.0" y2="1300.0" stroke-width="1"/>
+<text x="20.0" y="1324.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans mut">LIVES IN</text>
+<text x="400.0" y="1324.0" font-size="13" text-anchor="end" class="sans mut">checked 2026-12-04</text>
+<text x="20.0" y="1344.0" font-size="13" class="mono mut">crowsnest: crowsnest/data/skills/</text>
+<text x="20.0" y="1362.0" font-size="13" class="mono mut">crowsnest-dispatch/</text></svg>
