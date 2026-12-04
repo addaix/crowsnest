@@ -64,7 +64,7 @@ import subprocess
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote
@@ -83,6 +83,12 @@ STALE_AFTER_HOURS = 3.0
 
 #: How long a base tree gated by the last batch is trusted without checking it again.
 BASE_TRUST_HOURS = 12.0
+
+#: How long a red default branch, with no new change handed off, is left before it is
+#: checked again. Measured on the pilot: a red base costs about eight gate runs a tick
+#: (the base, the batch, each change alone, each run twice), so repeating it every tick
+#: while nothing changed spends a night of machine time to learn nothing.
+RED_RECHECK_HOURS = 2.0
 
 #: The label that hands a change to the lander. A protocol between machines, so it is
 #: not configurable per machine.
@@ -1210,7 +1216,23 @@ def _tick_locked(
     git(checkout, "fetch", "--quiet", "origin")
     base_sha = git(checkout, "rev-parse", f"origin/{default}")
     base_tree = tree_of(checkout, base_sha)
-    check_base = not _gated_is_trusted(_read_state(folder), base_tree, settings, now)
+    state = _read_state(folder)
+    check_base = not _gated_is_trusted(state, base_tree, settings, now)
+    red = state.get("red") or {}
+    red_at = _parse(red.get("at"))
+    if (
+        red.get("base") == base_sha
+        and {c.id for c in ready} <= set(red.get("tried") or ())
+        and red_at is not None
+        and now - red_at < timedelta(hours=RED_RECHECK_HOURS)
+    ):
+        again = _iso(red_at + timedelta(hours=RED_RECHECK_HOURS))
+        return finish(
+            "base-red",
+            f"the default branch to move, a new hand-off, or {again}",
+            note=f"the default branch {base_sha[:8]} failed its own check at "
+            f"{red['at']}, and no ready change fixed it: {red.get('why', '')}",
+        )
 
     from mergeset import Change, EvaluationLog, MemoryLines, persistent_worktree
 
@@ -1269,6 +1291,9 @@ def _tick_locked(
         alone = [
             [c] for c in sorted(ready, key=_sort_key, reverse=True) if c.base == default
         ]
+        # A failing candidate proves nothing here, so a flake costs only a missed fix:
+        # no reruns, which would double the cost of every candidate that fails.
+        once = validate or _default_validate(replace(settings, retries=0))
         mend = None
         for group in [batch] + [g for g in alone if g != batch][: settings.batch]:
             fixed = analyze(
@@ -1277,7 +1302,7 @@ def _tick_locked(
                 check_base=False,
                 max_evaluations=1,
                 log=EvaluationLog(MemoryLines()),
-                **common,
+                **{**common, "validate": once},
             )
             run["evaluations"] += fixed.evaluations_this_run
             whole = {c.id for c in group}
@@ -1290,7 +1315,13 @@ def _tick_locked(
                 mend = (fixed, verified[0], group)
                 break
         if mend is None:
-            _update_state(folder, base_red_for=base_sha, gated={})
+            red = {
+                "base": base_sha,
+                "tried": sorted(c.id for c in ready),
+                "at": _iso(now),
+                "why": str(analysis.pre_existing)[:300],
+            }
+            _update_state(folder, base_red_for=base_sha, gated={}, red=red)
             run.update(outcome="base-red")
             _append_run(folder, run)
             return finish(

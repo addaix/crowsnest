@@ -781,3 +781,48 @@ def test_a_failing_gate_is_run_again_before_it_is_believed(tmp_path):
     once = LanderSettings(checkout=".", validate=f"echo y >> {count}; exit 1", retries=0)
     lander._default_validate(once)(str(tmp_path))
     assert count.read_text().splitlines().count("y") == 1
+
+
+def test_a_red_base_is_not_checked_again_until_something_changes(world, tmp_path):
+    # Measured on the pilot: a red base cost about eight gate runs a tick, every tick.
+    from datetime import datetime, timedelta, timezone
+
+    from mergeset import analyze as real
+
+    calls = []
+
+    def analyze(*a, **kw):
+        calls.append(kw.get("check_base"))
+        return real(*a, **kw)
+
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    red = files_ok(forbidden=("b.txt",))  # main itself fails
+    t0 = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
+    out, _ = run_tick(world, forge, tmp_path, validate=red, analyze=analyze, now=t0)
+    assert out["state"] == "base-red" and calls
+    n = len(calls)
+    out, _ = run_tick(
+        world,
+        forge,
+        tmp_path,
+        validate=red,
+        analyze=analyze,
+        now=t0 + timedelta(minutes=15),
+    )
+    assert out["state"] == "base-red" and len(calls) == n and "move" in out["waiting_on"]
+    forge.add_pr(2, "f2", world.branch("f2", {"c.txt": "two\n"}))  # a new hand-off
+    out, _ = run_tick(
+        world,
+        forge,
+        tmp_path,
+        validate=red,
+        analyze=analyze,
+        now=t0 + timedelta(minutes=30),
+    )
+    assert len(calls) > n
+    m = len(calls)
+    out, _ = run_tick(
+        world, forge, tmp_path, validate=red, analyze=analyze, now=t0 + timedelta(hours=3)
+    )
+    assert len(calls) > m  # the recheck interval passed
