@@ -143,8 +143,13 @@ def line(doc: Mapping) -> str:
     ...       'waiting_on': 'the gate', 'counts': {'ready': 2, 'held': 1},
     ...       'last_tick': '2026-12-03T10:00:00+00:00'})
     'lander-o-app: validating (waiting on the gate); ready 2, held 1; last tick 2026-12-03T10:00:00+00:00'
+    >>> line({'name': 'cadence-deploy', 'state': 'off', 'running': False, 'stopped': True})
+    'cadence-deploy: off'
     """
-    state = "STOPPED" if doc.get("stopped") else str(doc.get("state") or "running")
+    if doc.get("state") == "off":
+        state = "off"  # switched off on purpose: not a queue that stopped by itself
+    else:
+        state = "STOPPED" if doc.get("stopped") else str(doc.get("state") or "running")
     out = f"{doc.get('name')}: {state}"
     if doc.get("waiting_on") and not doc.get("stopped"):
         out += f" (waiting on {doc['waiting_on']})"
