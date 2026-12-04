@@ -114,6 +114,10 @@ Six parts, in this order, and nothing else:
 1. **Scope** — the cwd and why, the add-dirs and what each is for, the document to Read
    first, the skills to load first (step 3).
 2. **Where to look first** — issue URL, discussion URL, a file path, a ledger path.
+   Before spawning for an issue or PR, read who holds it: `crowsnest claims <URL>`, and
+   pick another if it is held. The brief then carries the line *claim it first:
+   `crowsnest claim <URL>`; exit 3 means another session has it, so stop and report*
+   (the worker claims, never the dispatcher: the claim names the session doing the work).
    Add where the worker keeps its working documents (research, reports, analyses) when
    they are not for the repo's `docs/`: `$PP/_agent_work/<corpus>/`, never a new
    `~/.local/share/<name>/` folder, which is for packages and apps only (the

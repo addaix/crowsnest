@@ -265,6 +265,7 @@ def roster(
     resolvers=None,
     text_limit: int = ROSTER_TEXT_LIMIT,
     archive: bool = False,
+    claims_store=None,
     _pages: dict | None = None,
 ) -> dict:
     """Every live session, most urgent first, each with a clipped view of its activity.
@@ -303,6 +304,10 @@ def roster(
     it runs git for those sessions; a session on another machine is never judged (its
     checkouts are not here), and a failure leaves the rows unmarked and says why in
     ``archive_error``.
+
+    A session holding a live claim on GitHub (:func:`claim`, ADR 0002) gets a ``claims``
+    field, the URLs it holds, from this machine's record (``claims_store``); nothing is
+    fetched, and a row with none has no such field.
     """
     links = activity if links is None else links
     if links:  # the only use of a ledger; `--brief` reads no config table it does not use
@@ -344,9 +349,27 @@ def roster(
         for s, row in zip(found, rows):
             if s.session_id in states:
                 row["archive"] = states[s.session_id]
+    held = _held_claims(claims_store)
+    for s, row in zip(found, rows):
+        if held.get(s.session_id):
+            row["claims"] = held[s.session_id]
     from crowsnest.said import with_said
 
     return {"sessions": [with_said(r) for r in rows], "counts": _counts(rows), **out}
+
+
+def _held_claims(store=None) -> dict[str, list[str]]:
+    """Each session's live claims by this machine's record; ``{}`` when unreadable."""
+    from crowsnest import ghclaims
+
+    held: dict[str, list[str]] = {}
+    try:
+        for c in ghclaims.local_claims(store):
+            if c["live"]:
+                held.setdefault(c["session_id"], []).append(c["target"])
+    except Exception:  # noqa: BLE001 -- a decoration; it must never cost the roster
+        return {}
+    return held
 
 
 def _archive_states(found, *, config) -> dict[str, dict]:
@@ -2772,6 +2795,8 @@ def archivable(
     ledger_dir: str | Path | None = None,
     store=None,
     session: Mapping | None = None,
+    gh_claims_store=None,
+    gh=None,
 ) -> dict:
     """Say that the session running this can be archived (#303).
 
@@ -2785,6 +2810,9 @@ def archivable(
     (``ledger_dir`` is for tests). Raises ``ValueError`` outside a session, and when the
     evidence takes the claim back ("not merged yet"), which triage would read as
     unfinished.
+
+    It also releases every claim on GitHub the session still holds (:func:`release`,
+    ADR 0002), listed under ``released`` when there were any.
     """
     from crowsnest import claims
     from crowsnest.ledger import ledger_path, update_ledger
@@ -2806,7 +2834,19 @@ def archivable(
     folder = dflt_ledger_dir(ledger_dir)
     update_ledger(label, ledger_dir=folder, state=state)
     path = ledger_path(label, ledger_dir=folder).resolve()
-    return claims.record({**me, "name": label}, ledger=path, state=state, store=store)
+    doc = claims.record({**me, "name": label}, ledger=path, state=state, store=store)
+    # A finished session lets go of the issues it claimed (ADR 0002). Best effort and
+    # bounded: the ledger and the archivable record above are already written.
+    from crowsnest import ghclaims
+
+    try:
+        who = _claimer(None if session is None else {**me, "name": label})
+        released = ghclaims.release_all(
+            {**who, "name": label}, gh=gh or ghclaims.gh_api, store=gh_claims_store
+        )
+    except Exception as exc:  # noqa: BLE001 -- reported, never raised
+        released = [{"target": "", "error": f"{type(exc).__name__}: {exc}"}]
+    return {**doc, "released": released} if released else doc
 
 
 def finished(
@@ -3308,3 +3348,147 @@ def cadence_switch(name: str, on: bool) -> dict:
     from crowsnest import cadence as _cadence
 
     return _cadence.switch(name, on)
+
+
+# --------------------------------------------------------------------------------------
+# Claims on GitHub (ADR 0002): which session is working on which issue
+
+
+def _claimer(session: Mapping | None = None, *, config=None) -> dict:
+    """The session running this, as a claim names it: id, name, account and link."""
+    from crowsnest.config import homes as _homes
+    from crowsnest.lineage import current_session
+    from crowsnest.registry import claude_home
+
+    if session is not None:
+        return dict(session)
+    me = dict(current_session())
+    if not me.get("session_id"):
+        return me
+    here = claude_home().resolve()
+    account = ""
+    for home in _homes(path=config):
+        if Path(home.path).expanduser().resolve() == here:
+            account = home.account or home.name
+    bridge = os.environ.get("CLAUDE_CODE_BRIDGE_SESSION_ID", "")
+    if not bridge:
+        found = next(
+            (s for s in live_sessions() if s.session_id == me["session_id"]), None
+        )
+        bridge = found.bridge_session_id if found else ""
+    from crowsnest.questions import bridge_url
+
+    return {
+        **me,
+        "account": account,
+        "link": bridge_url(bridge) if bridge else "",
+    }
+
+
+def claim(
+    target: str,
+    *,
+    take_over: bool = False,
+    hours: float | None = None,
+    session: Mapping | None = None,
+    config: str | Path | None = None,
+    gh=None,
+    store=None,
+) -> dict:
+    """Claim an issue or PR for the session running this (ADR 0002).
+
+    Refuses (``ghclaims.ClaimHeld``) when another session holds it, or its status says
+    someone has it and no claim says who. Renews a claim this session already holds.
+    Posted only on repositories ``[gh_claims] repos`` allows; elsewhere kept locally.
+    """
+    from crowsnest import ghclaims
+    from crowsnest.config import gh_claims_settings
+
+    settings = gh_claims_settings(path=config)
+    me = _claimer(session, config=config)
+    return ghclaims.claim(
+        target,
+        me,
+        repos=settings.repos,
+        never=settings.never,
+        hours=settings.hours if hours is None else hours,
+        take_over=take_over,
+        gh=gh or ghclaims.gh_api,
+        store=store,
+    )
+
+
+def release(
+    target: str = "",
+    *,
+    session: Mapping | None = None,
+    config: str | Path | None = None,
+    gh=None,
+    store=None,
+) -> list[dict]:
+    """Release this session's claim on ``target``, or, with none, every claim it holds."""
+    from crowsnest import ghclaims
+
+    me = _claimer(session, config=config)
+    if not me.get("session_id"):
+        raise ValueError("run it from inside the session that holds the claim")
+    gh = gh or ghclaims.gh_api
+    if target:
+        return [ghclaims.release(target, me, gh=gh, store=store)]
+    return ghclaims.release_all(me, gh=gh, store=store)
+
+
+def claims_tick(
+    *, config: str | Path | None = None, gh=None, store=None, alive=None
+) -> dict:
+    """What a timer runs (ADR 0002): renew the claims of this machine's live sessions
+    before they lapse, and release those of sessions that ended. ``alive`` is the live
+    session ids, read from every local home's registry when not given."""
+    from crowsnest import ghclaims
+    from crowsnest.config import gh_claims_settings
+    from crowsnest.registry import is_local
+
+    settings = gh_claims_settings(path=config)
+    if alive is None:
+        alive = {
+            s.session_id
+            for s in sessions(all_homes=True, config=config)
+            if is_local(s.pid_domain)
+        }
+    return ghclaims.tick(
+        alive,
+        renew_within=settings.hours / 2,
+        hours=settings.hours,
+        repos=settings.repos,
+        never=settings.never,
+        gh=gh or ghclaims.gh_api,
+        store=store,
+    )
+
+
+def claims(
+    target: str = "",
+    *,
+    mine: bool = False,
+    recover_id: str = "",
+    gh=None,
+    store=None,
+    config: str | Path | None = None,
+) -> dict:
+    """Who holds what. With ``target``: GitHub's view of that issue (one read). With
+    ``recover_id``: the transcript and claude.ai link of the session a public claim
+    names, if one of this machine's homes has it. Otherwise this machine's own record,
+    which nothing fetched: every session's claims, live first (``mine``: this one's)."""
+    from crowsnest import ghclaims
+    from crowsnest.config import homes as _homes
+
+    if recover_id:
+        return ghclaims.recover(recover_id, homes=[h.path for h in _homes(path=config)])
+    if target:
+        return ghclaims.claims_on(target, gh=gh or ghclaims.gh_api)
+    found = ghclaims.local_claims(store)
+    if mine:
+        me = _claimer(config=config)
+        found = [c for c in found if c["session_id"] == me.get("session_id")]
+    found.sort(key=lambda c: not c["live"])
+    return {"claims": found}

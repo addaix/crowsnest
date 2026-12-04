@@ -32,6 +32,10 @@ a single file to answer a status request — answering is free, and it should st
 If the honest answer does not fit in five lines, put the long version in your ledger and
 make line 5 the path and its link (`crowsnest ledger <your name> --link`).
 
+## Taking an issue or PR from GitHub
+
+Before you start on an issue or PR, from a brief or on your own, run `crowsnest claim <its URL>`. It is the check and the claim at once: exit 3 means another session (on any account or machine) or a person has it, and names who; take another issue and note this one in your ledger (the holder may be where no message reaches it). Otherwise it sets the issue's status and posts who has it, which is how sessions you cannot see keep off it. A `(local only)` claim was not posted (the repository is not in `[gh_claims] repos`): only this machine's sessions are kept off it. While you live, the machine's timer renews your claim, and it releases it when you end. Stopping without finishing: `crowsnest release <URL>`. A merged `Closes #N` releases it, and `crowsnest archivable` releases whatever is left. Why and how: `docs/adr/0002-claims-on-github.md`.
+
 ## While you wait (CI, an agent, a merge)
 
 A turn woken only to find the wait still on (a CI poll, a loop tick, a `Monitor` re-arm, an

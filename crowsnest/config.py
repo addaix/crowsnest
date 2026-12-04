@@ -162,6 +162,9 @@ class Home:
     fresh_seconds: float = DFLT_FRESH_SECONDS
     #: ``""`` derives it: ``"fresh"`` for a remote home, else ``"pid"``.
     liveness: str = ""
+    #: The account's name as the person says it (``iqc``), where it differs from the
+    #: home's name; a claim on a private repository shows it (:mod:`crowsnest.ghclaims`).
+    account: str = ""
 
     def __post_init__(self):
         if not self.liveness:
@@ -1153,6 +1156,40 @@ def conflict_warn_settings(*, path: str | Path | None = None) -> ConflictWarnSet
     return _typed_table(path, CONFLICT_WARN_KEY, ConflictWarnSettings)
 
 
+#: The config file's table for claims on GitHub (:mod:`crowsnest.ghclaims`).
+GH_CLAIMS_KEY = "gh_claims"
+
+
+@dataclass(frozen=True)
+class GhClaimsSettings:
+    """The ``[gh_claims]`` table: where a session's claim on an issue is posted (ADR 0002).
+
+    ``repos`` lists ``owner/name`` patterns (``fnmatch``) a claim may be posted on;
+    ``never`` lists those it may not, whatever ``repos`` says (team repositories, a
+    client's). Empty ``repos``, the default, posts nowhere: a claim is then kept on this
+    machine only. ``hours`` is how long a claim lasts unless renewed.
+
+    >>> GhClaimsSettings().repos, GhClaimsSettings().hours
+    ((), 24.0)
+    """
+
+    repos: tuple = ()
+    never: tuple = ()
+    hours: float = 24.0
+
+
+def gh_claims_settings(*, path: str | Path | None = None) -> GhClaimsSettings:
+    """The config file's ``[gh_claims]`` table, or the defaults (nothing posted).
+
+    .. code-block:: toml
+
+        [gh_claims]
+        repos = ["me/*", "my-org/*"]
+        never = ["my-org/shared-with-a-client"]
+    """
+    return _typed_table(path, GH_CLAIMS_KEY, GhClaimsSettings)
+
+
 #: The config file's table for the overlap check at dispatch (:mod:`crowsnest.overlap`).
 DISPATCH_OVERLAP_KEY = "dispatch_overlap"
 
@@ -1432,6 +1469,7 @@ def configured_homes(*, path: str | Path | None = None) -> list[Home]:
                 remote=bool(entry.get("remote", False)),
                 fresh_seconds=float(entry.get("fresh_seconds", DFLT_FRESH_SECONDS)),
                 liveness=str(entry.get("liveness") or ""),
+                account=str(entry.get("account") or ""),
             )
         )
     return found
