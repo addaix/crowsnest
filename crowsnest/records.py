@@ -23,9 +23,15 @@ and one per message that waits, or waited, for its owner's approval. Each is
   and nowhere else: whoever shows a result shows this link and composes none. Without
   that page in the config it is ``""``.
 
-Nothing is asked of a model, and nothing is written. What the records say was already
-made fit to show where it was made (the relations document, the courier's copy of the
-store); a text is never richer here than on the page.
+``state`` takes these values: for a session its triage group (``needs_you``, ``working``,
+``safe_to_close``, ``unclassified``…), or ``exited`` once it has ended; for an approval
+what became of it (``pending``, ``approved``, ``declined``, ``expired``, ``withdrawn``…).
+
+Nothing is asked of a model, and nothing is written. Every text passes the check the
+page's own text passes (:func:`crowsnest.live.publishable`: credential-shaped text is
+withheld): a session's words where the relations document was made, a message's words
+here. A settled message is exported with its words, as the page's log shows them, so
+that a search finds what became of it.
 
 >>> doc = {"nodes": [
 ...     {"id": "session:0a1b2c3d-1111", "type": "session", "data": {
@@ -82,15 +88,17 @@ def item_link(page: str, kind: str, item: str) -> str:
     'https://x/crowsnest/#sel=session%3Aab-12'
     >>> item_link("https://x/crowsnest/", "approval", "key-1"), item_link("", "ask", "s")
     ('https://x/crowsnest/#approvals/key-1', '')
+    >>> item_link("https://x/crowsnest/#approvals", "session", "session:ab-12")
+    'https://x/crowsnest/#sel=session%3Aab-12'
     """
-    from crowsnest.intents import approval_link
+    from crowsnest.intents import approval_link, page_base
 
-    page = str(page or "").strip()
-    if not page:
+    base = page_base(page)
+    if not base:
         return ""
     if kind == "approval":
-        return approval_link(page, item)
-    return f"{page.rstrip('/')}/#sel={quote(str(item), safe='')}"
+        return approval_link(base, item)
+    return f"{base}#sel={quote(str(item), safe='')}"
 
 
 def _page(config) -> str:
@@ -118,7 +126,10 @@ def _approvals(page: str) -> list[dict]:
 def _session(node: Mapping, page: str) -> dict:
     data = node.get("data") or {}
     waits = data.get("group") == "needs_you" or data.get("status") == "waiting"
-    said = str(data.get("ask") or data.get("waiting_for") or "").strip()
+    # what it asks, else what it last said, else what it waits for: the page's own order
+    said = str(
+        data.get("ask") or data.get("state") or data.get("waiting_for") or ""
+    ).strip()
     label = str(data.get("label") or "")
     project = str(data.get("project") or "")
     plain = str(node["id"]).split(":", 1)[-1]
@@ -126,7 +137,7 @@ def _session(node: Mapping, page: str) -> dict:
         "id": str(node["id"]),
         "text": "\n".join(part for part in (label, said, project) if part),
         "kind": "ask" if waits else "session",
-        "short_id": plain[:SHORT],
+        "short_id": plain.lstrip("~")[:SHORT],  # an ended session's id starts with a mark
         "title": label,
         "session": label,
         "project": project,
@@ -147,7 +158,9 @@ def _approval(row: Mapping, page: str) -> dict:
         if limit
         else f"Message to {row.get('session') or 'a session'}"
     )
-    words = str(row.get("text") or "")
+    from crowsnest.live import publishable
+
+    words = publishable(str(row.get("text") or ""))
     return {
         "id": str(row["id"]),
         "text": "\n".join(part for part in (title, words) if part),
@@ -169,6 +182,7 @@ def records(
     doc: Mapping | None = None,
     approvals: Iterable[Mapping] | None = None,
     all_homes: bool = True,
+    kinds: Iterable[str] | None = None,
 ) -> Iterator[dict]:
     """One record per session and per approval, for a retrieval index (see the module).
 
@@ -176,16 +190,24 @@ def records(
     (default: the config's ``[courier] approve_url``). ``doc`` is a relations document
     (default: :func:`crowsnest.tools.relations` of every home, read now); ``approvals``
     are the messages with an approval record (default: the courier's own copy of the
-    store on this machine, :func:`crowsnest.intents.approvals`).
+    store on this machine, :func:`crowsnest.intents.approvals`). ``kinds`` keeps only
+    records of those kinds (``session``, ``ask``, ``approval``); asked for approvals
+    alone, the sessions are not read at all, which is the slow part.
     """
+    want = None if kinds is None else set(kinds)
     if page is None:
         page = _page(config)
-    if doc is None:
-        from crowsnest import tools
+    if want is None or want & {"session", "ask"}:
+        if doc is None:
+            from crowsnest import tools
 
-        doc = tools.relations(all_homes=all_homes, config=config)
-    for node in doc.get("nodes") or ():
-        if node.get("type") == "session":
-            yield _session(node, page)
-    for row in _approvals(page) if approvals is None else approvals:
-        yield _approval(row, page)
+            doc = tools.relations(all_homes=all_homes, config=config)
+        for node in doc.get("nodes") or ():
+            if node.get("type") != "session":
+                continue
+            made = _session(node, page)
+            if want is None or made["kind"] in want:
+                yield made
+    if want is None or "approval" in want:
+        for row in _approvals(page) if approvals is None else approvals:
+            yield _approval(row, page)

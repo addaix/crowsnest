@@ -103,3 +103,65 @@ def test_an_approval_is_found_after_it_was_settled_and_held_lists_only_what_wait
     # a machine that keeps no copy of the store has no approvals to export, and says nothing
     monkeypatch.setattr(courier, "dflt_mirror", lambda: tmp_path / "nowhere")
     assert list(records(page=PAGE, doc={"nodes": []})) == []
+
+
+def test_a_page_address_with_an_anchor_still_gives_each_item_its_own_link():
+    """The config may name the page with its approvals anchor: a session's link must not
+    inherit it, or the page would open the approvals instead of the session."""
+    for page in (PAGE, PAGE + "#approvals", PAGE.rstrip("/")):
+        (row,) = records(page=page, doc=DOC, approvals=[])
+        assert row["link"] == PAGE + "#sel=session%3A0a1b2c3d-1111", page
+        assert item_link(page, "approval", "k1") == PAGE + "#approvals/k1", page
+    assert intents.approval_link(PAGE + "?host=a#lens=map", "k1") == (
+        PAGE + "?host=a#approvals/k1"
+    )
+
+
+def test_a_messages_words_pass_the_pages_check_and_approvals_can_be_asked_for_alone():
+    secret = "ghp_" + "A" * 36
+    held = [
+        {"id": "20260101T111300Z-3f9a1c2e", "session": "parser", "text": f"use {secret}"}
+    ]
+    (row,) = records(page=PAGE, doc={"nodes": []}, approvals=held)
+    assert secret not in row["text"] and "withheld" in row["text"]
+
+    def unread(*a, **k):  # the sessions are the slow part: not read for approvals alone
+        raise AssertionError("the sessions were read")
+
+    from crowsnest import tools
+
+    original, tools.relations = tools.relations, unread
+    try:
+        rows = list(records(page=PAGE, approvals=held, kinds=["approval"]))
+    finally:
+        tools.relations = original
+    assert [r["kind"] for r in rows] == ["approval"]
+    assert [
+        r["kind"] for r in records(page=PAGE, doc=DOC, approvals=held, kinds=["ask"])
+    ] == ["ask"]
+
+
+def test_what_a_session_last_said_is_in_its_text_and_an_ended_one_has_a_sayable_id():
+    doc = {
+        "nodes": [
+            {
+                "id": "session:~boss",
+                "type": "session",
+                "data": {"label": "boss", "status": "exited", "group": "unclassified"},
+            },
+            {
+                "id": "session:11112222-aaaa",
+                "type": "session",
+                "data": {
+                    "label": "builder",
+                    "group": "working",
+                    "state": "compiling the parser",
+                },
+            },
+            {"id": "session:nodata", "type": "session"},
+        ]
+    }
+    ended, working, bare = records(page=PAGE, doc=doc, approvals=[])
+    assert ended["short_id"] == "boss" and ended["state"] == "exited"
+    assert "compiling the parser" in working["text"] and working["state"] == "working"
+    assert bare["title"] == "" and bare["kind"] == "session"

@@ -82,6 +82,7 @@ __all__ = [
     "limit",
     "limit_text",
     "limits_in_force",
+    "page_base",
     "put",
     "short_id",
     "status",
@@ -568,6 +569,21 @@ def short_id(intent: str) -> str:
     return str(intent).rsplit("-", 1)[-1][:4]
 
 
+def page_base(page: str) -> str:
+    """``page`` (the address people open) ready to take a fragment: whatever follows a
+    ``#`` dropped, and a path that ends in ``/``; ``""`` when no page is named.
+
+    >>> page_base("https://x/crowsnest"), page_base("https://x/crowsnest/#approvals")
+    ('https://x/crowsnest/', 'https://x/crowsnest/')
+    >>> page_base("https://x/crowsnest/?host=a#lens=map"), page_base("  ")
+    ('https://x/crowsnest/?host=a', '')
+    """
+    base = str(page or "").strip().split("#", 1)[0]
+    if not base:
+        return ""
+    return base if "?" in base or base.endswith("/") else base + "/"
+
+
 def approval_link(page: str, intent: str) -> str:
     """The address of one approval: ``page`` (the page people open) followed by
     ``#approvals/<intent id>``, which that page lands on; ``""`` when no page is named.
@@ -577,11 +593,8 @@ def approval_link(page: str, intent: str) -> str:
     >>> approval_link("https://x/crowsnest/#approvals", "key-1"), approval_link("", "key-1")
     ('https://x/crowsnest/#approvals/key-1', '')
     """
-    page = str(page or "").strip()
-    if not page:
-        return ""
-    base = page.removesuffix("#approvals")
-    return f"{base.rstrip('/')}/#approvals/{intent}"
+    base = page_base(page)
+    return f"{base}#approvals/{intent}" if base else ""
 
 
 def held(*, store: str | Path, page: str = "") -> list[dict]:
