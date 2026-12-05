@@ -79,7 +79,7 @@
     ['free', 'Free', 'Everything shown, pulled together by its links: what clusters around what.']
   ];
   var OPENS_ON = CFG.entry === 'inbox' || CFG.entry === 'docket' ? 'inbox' : CFG.entry === 'board' ? 'board' : 'map'; /* the lens an address that names none means */
-  var S = { lens: OPENS_ON, box: 'all', view: 'all', show: 'key', focus: '', sel: '', explore: '', on: [], refs: false, approval: '' };
+  var S = { lens: OPENS_ON, box: 'all', view: 'all', show: 'key', focus: '', sel: '', explore: '', on: [], refs: false, approval: '', find: null }; /* find: what is typed in the search box; null when it is closed */
   var WORD = CFG.approvals || null; /* the one word for the place where a message waits for a yes */
   var APPROVALS_ON = !!(CFG.console && WORD && typeof cnHttpStore !== 'undefined'); /* the store's script declares it; without one the page has no such place */
   var ANSWERS = CFG.answers || null; /* null: the page was made without the person's questions */
@@ -114,6 +114,7 @@
     if (S.refs) p.set('refs', '1');
     if (S.lens === 'inbox' && S.box !== 'all') p.set('box', S.box);
     if (S.lens === 'approvals' && S.approval) p.set('approval', S.approval);
+    if (S.find !== null) p.set('find', S.find);
     var url = '#' + p.toString();
     if (url === location.hash) return false;
     try { if (push) history.pushState({ ours: true }, '', url); else history.replaceState(history.state, '', url); } catch (e) { return false; /* a sandboxed frame: the view still works */ }
@@ -122,8 +123,9 @@
   var carry = null; /* what was chosen in a mode that is being left by going back: it stays chosen */
   window.addEventListener('popstate', function () {
     var ours = !!(history.state && history.state.ours);
-    S.sel = ''; S.focus = ''; S.explore = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = '';
+    S.sel = ''; S.focus = ''; S.explore = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = ''; S.find = null;
     readHash();
+    FIND.pushed = ours && S.find !== null;
     if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; carry = null; writeHash(); }
     if (S.explore && (WIDE.matches || S.lens !== 'map')) { S.explore = ''; writeHash(); }
     sheetPushed = ours && !!S.sel;
@@ -991,6 +993,7 @@
       Object.keys(AP.sent).forEach(function (id) { if (!AP.docs.some(function (x) { return x.id === id && held(x.d); })) delete AP.sent[id]; });
       AP.last = apOpen().length;
       apPaint();
+      if (S.find === '') drawFind();
     }, function (err) { AP.state = 'failed'; AP.error = why(err); AP.code = (err && err.code) || ''; apPaint(); });
     window.addEventListener('pageshow', function (ev) { if (ev.persisted) apRefresh(); });
     setInterval(apBadge, POLL);
@@ -1117,6 +1120,202 @@
     window.scrollTo(0, 0);
   }
 
+  /* ---------- search: one box over everything the page holds ----------
+     A scan of every record on every keystroke: a few thousand short records need no index
+     and no library. Ranked by tiers, not one blended score (an exact id, the start of an
+     id, a title or name at its start, at a word's start, inside a word, the body), and
+     within a tier what waits on the person first, then the newest. */
+  var FIND = { kind: '', needs: false, pushed: false, recs: null, first: null, from: null };
+  var FIND_KINDS = [['approval', 'Approvals'], ['ask', 'Asks'], ['answer', 'Answers'], ['session', 'Sessions'], ['place', 'Places'], ['ref', 'Issues and pages'], ['go', 'Go to']];
+  var KIND_WORD = { approval: 'approval', ask: 'ask', answer: 'answer', session: 'session', place: 'place', ref: '', go: '' };
+  function low(text) { return String(text || '').toLowerCase(); }
+  function rec(kind, id, title, name, body, time, open, go, meta) {
+    var lid = low(id);
+    return { kind: kind, id: String(id), ids: uniq([lid, lid.split(':').pop(), lid.split('-').pop()]), title: String(title || ''), ltitle: low(title), lname: low(name), lbody: low(body),
+      time: Date.parse(time || '') || 0, open: !!open, go: go, meta: meta || '' };
+  }
+  function leaveFind() { S.find = null; FIND.kind = ''; FIND.needs = false; hideFind(); }
+  function goNode(id) { leaveFind(); S.sel = ''; select(id, true); }
+  function goLens(lens, box) { leaveFind(); S.lens = lens; S.box = box || 'all'; if (lens !== 'approvals') S.approval = ''; writeHash(true); render(); window.scrollTo(0, 0); }
+  function goApproval(id) { leaveFind(); S.lens = 'approvals'; S.approval = id; AP.landed = ''; writeHash(true); render(); }
+  function goAnswer(a) {
+    goLens('inbox', 'answers');
+    var rows = $('inbox').querySelectorAll('details.ans'), at = (ANSWERS ? ANSWERS.rows : []).indexOf(a);
+    if (rows[at]) { rows[at].open = true; rows[at].scrollIntoView({ block: 'start' }); }
+  }
+  function staticRecs() {
+    var out = [];
+    SESSIONS.forEach(function (n) {
+      var d = n.data, place = placeOf(n.id), where = place ? label(place) : '', needs = cls(n) === 'needs', ask = plainAsk(n);
+      out.push(rec(needs ? 'ask' : 'session', n.id, needs && ask ? ask : d.label, d.label + ' ' + where, ask, d.said_at || d.since, needs, function () { goNode(n.id); },
+        needs ? d.label + (where ? ' · ' + where : '') : says(n) + (where ? ' · ' + where : ''))); /* a session's name is its title: not said twice */
+    });
+    (ANSWERS ? ANSWERS.rows : []).forEach(function (a) {
+      out.push(rec('answer', a.id || a.q, plain(a.q), a.who, (a.gist || '') + ' ' + (a.a || ''), a.answered || a.asked, true, function () { goAnswer(a); }, a.who || ''));
+    });
+    DOC.nodes.forEach(function (n) {
+      var d = n.data;
+      if (n.type === 'repo' || n.type === 'folder') out.push(rec('place', n.id, d.label, d.org || d.path || '', '', '', false, function () { goNode(n.id); }, n.type === 'repo' ? 'repository' : 'folder'));
+      else if (n.type === 'issue' || n.type === 'pr' || n.type === 'doc') out.push(rec('ref', n.id, d.label, d.repo || '', '', '', false, function () { goNode(n.id); }, n.type === 'pr' ? 'pull request' : n.type === 'doc' ? 'page' : 'issue'));
+    });
+    var places = [['inbox', 'Inbox'], ['map', 'Map'], ['board', 'Board']];
+    if (APPROVALS_ON) places.unshift(['approvals', WORD.label]);
+    places.forEach(function (v) { out.push(rec('go', 'lens:' + v[0], v[1], '', '', '', false, function () { goLens(v[0]); }, 'on this page')); });
+    Array.prototype.forEach.call($('nav').querySelectorAll('a'), function (a) {
+      out.push(rec('go', 'page:' + a.getAttribute('href'), a.textContent, '', '', '', false, function () { leaveFind(); around().location.href = a.href; }, 'another page'));
+    });
+    return out;
+  }
+  function liveRecs() { /* what waits for a yes is read live, so it is found live too */
+    return apRows().map(function (x) {
+      var d = x.d;
+      return rec('approval', x.id, d.kind === 'limit' ? 'Limit raise for ' + String((d.limit || {}).source || d.source || '?') : 'Message to ' + String(d.session || '?'),
+        String(d.session || '') + ' ' + String(d.source || ''), d.text, (d.approval || {}).asked_at, true, function () { goApproval(x.id); }, shortId(x.id) + ' · from ' + String(d.source || '?'));
+    });
+  }
+  function parseFind(q) { /* the words to match, and a time term taken out of them: 2h, 3d, 1w, today, yesterday */
+    var p = { words: [], since: 0, until: 0, says: '', term: '' };
+    low(q).split(/\s+/).forEach(function (w) {
+      if (!w) return;
+      var m = /^(\d{1,3})([hdw])$/.exec(w), day = new Date();
+      day.setHours(0, 0, 0, 0);
+      if (m) { p.since = Date.now() - Number(m[1]) * { h: 3600e3, d: 86400e3, w: 604800e3 }[m[2]]; p.until = 0; p.says = 'last ' + m[1] + ' ' + { h: 'hour', d: 'day', w: 'week' }[m[2]] + (m[1] === '1' ? '' : 's'); p.term = w; }
+      else if (w === 'today') { p.since = day.getTime(); p.until = 0; p.says = 'today'; p.term = w; }
+      else if (w === 'yesterday') { p.until = day.getTime(); p.since = p.until - 86400e3; p.says = 'yesterday'; p.term = w; }
+      else p.words.push(w);
+    });
+    return p;
+  }
+  function tierOf(r, w) {
+    if (r.ids.indexOf(w) >= 0) return 0;
+    if (w.length >= 4 && r.ids.some(function (i) { return i.indexOf(w) === 0; })) return 1;
+    var best = 9;
+    [r.ltitle, r.lname].forEach(function (f) { var i = f.indexOf(w); if (i >= 0) best = Math.min(best, i === 0 ? 2 : /[^a-z0-9]/.test(f.charAt(i - 1)) ? 3 : 4); });
+    return best === 9 && r.lbody.indexOf(w) >= 0 ? 5 : best;
+  }
+  function findAll(q) {
+    var p = parseFind(q), out = [];
+    FIND.recs = FIND.recs || staticRecs();
+    FIND.recs.concat(liveRecs()).forEach(function (r) {
+      if (p.since && !(r.time >= p.since && (!p.until || r.time < p.until))) return;
+      if (FIND.needs && !r.open) return;
+      var tier = 0, sum = 0;
+      for (var i = 0; i < p.words.length; i++) { var t = tierOf(r, p.words[i]); if (t === 9) return; tier = Math.max(tier, t); sum += t; }
+      out.push({ r: r, tier: tier, sum: sum });
+    });
+    out.sort(function (a, b) { return (a.tier - b.tier) || (a.sum - b.sum) || ((b.r.open ? 1 : 0) - (a.r.open ? 1 : 0)) || (b.r.time - a.r.time) || (a.r.ltitle < b.r.ltitle ? -1 : 1); });
+    return { hits: out, p: p };
+  }
+  function recall() { try { return JSON.parse(sessionStorage.getItem('crowsnest:relations:found') || '[]'); } catch (e) { return []; } }
+  function findRow(r, lead) {
+    var kind = KIND_WORD[r.kind], meta = [kind, r.meta, r.time ? age(new Date(r.time).toISOString()) : ''].filter(Boolean).join(' · ');
+    return el('button', { class: 'row find-row', type: 'button', 'data-kind': r.kind, on: { click: function () {
+      press(this);
+      try { sessionStorage.setItem('crowsnest:relations:found', JSON.stringify([r.id].concat(recall().filter(function (i) { return i !== r.id; })).slice(0, 5))); } catch (e) { /* no storage: nothing is remembered */ }
+      r.go();
+    } } }, [el('span', { class: 'row-say' }, [lead ? el('b', { text: lead + ' ' }) : null, r.title]), el('span', { class: 'row-meta', text: meta })]);
+  }
+  function findHead(text, n) { return el('h3', {}, [text, n === undefined ? null : el('span', { class: 'count', text: String(n) })]); }
+  function elsewhere() { /* what this page does not hold, and where it is */
+    var links = Array.prototype.filter.call($('nav').querySelectorAll('a'), function (a) { return /open loops|annals/i.test(a.textContent); });
+    if (!links.length) return null;
+    var box = el('p', { class: 'find-else' }, ['Open loops and published documents are not on this page:']);
+    links.forEach(function (a) { var to = el('a', { href: a.href, target: '_top', text: a.textContent }); to.insertAdjacentHTML('beforeend', CHEVRON); box.appendChild(to); });
+    return box;
+  }
+  function drawFindEmpty(list) { /* nothing typed: what must not be missed first, then what waits, then where one was */
+    if (APPROVALS_ON) {
+      var waits = liveRecs();
+      list.appendChild(findHead(WORD.label, AP.state === 'ok' ? waits.length : undefined));
+      if (AP.state !== 'ok') list.appendChild(el('button', { class: 'row find-row', type: 'button', on: { click: function () { goLens('approvals'); } } }, [el('span', { class: 'row-say', text: AP.state === 'failed' ? 'Could not check for approvals: ' + AP.error + '.' : 'Checking for approvals…' })]));
+      else if (!waits.length) list.appendChild(el('p', { class: 'find-none', text: 'No approvals waiting.' }));
+      else waits.forEach(function (r) { list.appendChild(findRow(r)); });
+    }
+    var mine = FIND.recs.filter(function (r) { return r.kind === 'ask'; });
+    if (mine.length) {
+      list.appendChild(findHead('Needs you', mine.length));
+      asks().slice(0, 3).forEach(function (n) { var r = FIND.recs.filter(function (x) { return x.id === n.id; })[0]; if (r) list.appendChild(findRow(r)); });
+      if (mine.length > 3) list.appendChild(more('All ' + mine.length + ' asks', ANSWERS ? 'asks' : 'all'));
+    }
+    var seen = recall().map(function (id) { return FIND.recs.concat(liveRecs()).filter(function (r) { return r.id === id; })[0]; }).filter(Boolean);
+    if (seen.length) { list.appendChild(findHead('Recently opened')); seen.forEach(function (r) { list.appendChild(findRow(r)); }); }
+    list.appendChild(findHead('Go to'));
+    FIND.recs.filter(function (r) { return r.kind === 'go'; }).forEach(function (r) { list.appendChild(findRow(r)); });
+  }
+  function drawFind() {
+    var list = $('find-list'), bar = $('find-chips'), q = S.find || '', found = findAll(q), p = found.p;
+    var any = p.words.length || p.since || FIND.needs || FIND.kind, cap = WIDE.matches ? 5 : 3;
+    list.textContent = ''; bar.textContent = ''; FIND.first = null;
+    function chipOf(text, n, on, pick) {
+      return el('button', { type: 'button', class: 'pick', 'aria-pressed': String(!!on), on: { click: function () { press(this); pick(); drawFind(); } } }, [text, n === null ? null : el('span', { class: 'n', text: String(n) })]);
+    }
+    if (p.says) bar.appendChild(el('button', { type: 'button', class: 'pick', 'aria-pressed': 'true', 'aria-label': 'Remove the time: ' + p.says, text: p.says + ' ×', on: { click: function () {
+      S.find = (S.find || '').split(/\s+/).filter(function (w) { return low(w) !== p.term; }).join(' ');
+      $('find-q').value = S.find; writeHash(); drawFind();
+    } } }));
+    if (any) {
+      bar.appendChild(chipOf('Needs you', null, FIND.needs, function () { FIND.needs = !FIND.needs; }));
+      FIND_KINDS.forEach(function (k) {
+        var n = found.hits.filter(function (h) { return h.r.kind === k[0]; }).length;
+        if (n || FIND.kind === k[0]) bar.appendChild(chipOf(k[1], n, FIND.kind === k[0], function () { FIND.kind = FIND.kind === k[0] ? '' : k[0]; }));
+      });
+    }
+    bar.hidden = !bar.children.length;
+    if (!any) return drawFindEmpty(list);
+    var hits = FIND.kind ? found.hits.filter(function (h) { return h.r.kind === FIND.kind; }) : found.hits;
+    if (!hits.length) {
+      list.appendChild(el('p', { class: 'find-none', role: 'status', text: 'Nothing on this page matches' + (p.words.length ? ' “' + p.words.join(' ') + '”' : '') + (p.says ? ' from ' + p.says : '') + '.' }));
+    } else {
+      /* one word that is an id, or the start of exactly one: that item, and Enter opens it */
+      var exact = p.words.length === 1 ? hits.filter(function (h) { return h.tier <= 1; }) : [];
+      var top = exact.length === 1 ? exact[0] : null;
+      FIND.first = (top || hits[0]).r;
+      if (top) list.appendChild(findRow(top.r, 'Go to'));
+      var rest = top ? hits.filter(function (h) { return h !== top; }) : hits, kinds = uniq(rest.map(function (h) { return h.r.kind; }));
+      if (kinds.length <= 1 || FIND.kind) {
+        rest.slice(0, 60).forEach(function (h) { list.appendChild(findRow(h.r)); });
+        if (rest.length > 60) list.appendChild(el('p', { class: 'find-none', text: (rest.length - 60) + ' more: type another word to narrow them.' }));
+      } else FIND_KINDS.forEach(function (k) {
+        var of = rest.filter(function (h) { return h.r.kind === k[0]; });
+        if (!of.length) return;
+        list.appendChild(findHead(k[1], of.length));
+        of.slice(0, cap).forEach(function (h) { list.appendChild(findRow(h.r)); });
+        if (of.length > cap) list.appendChild(el('button', { class: 'to-all', type: 'button', text: 'Show all ' + of.length, on: { click: function () { FIND.kind = k[0]; drawFind(); $('find-list').scrollTop = 0; } } }));
+      });
+    }
+    var other = elsewhere();
+    if (other) list.appendChild(other);
+  }
+  function fitFind() { /* on a phone the list ends where the keyboard begins */
+    var box = $('finder'), vv = window.visualViewport;
+    if (box.hidden) return;
+    if (WIDE.matches || !vv) { box.style.height = ''; box.style.top = ''; return; }
+    box.style.height = vv.height + 'px'; box.style.top = vv.offsetTop + 'px';
+  }
+  function showFind(focus) {
+    var box = $('finder'), field = $('find-q');
+    if (box.hidden) { FIND.from = document.activeElement; box.hidden = false; $('find-shade').hidden = !WIDE.matches; document.body.classList.add('finding'); fitFind(); }
+    if (field.value !== (S.find || '')) field.value = S.find || '';
+    if (focus) field.focus(); /* inside the tap or key that opened it: a phone raises its keyboard only then */
+    drawFind();
+  }
+  function hideFind() {
+    var box = $('finder');
+    if (box.hidden) return;
+    box.hidden = true; $('find-shade').hidden = true; document.body.classList.remove('finding');
+    if (FIND.from && FIND.from.focus && document.contains(FIND.from)) FIND.from.focus({ preventScroll: true });
+    FIND.from = null;
+  }
+  function openFind() {
+    if (S.find !== null) { $('find-q').focus(); $('find-q').select(); return; } /* already open (one came back to it): the key or tap puts the cursor in it */
+    S.find = ''; FIND.kind = ''; FIND.needs = false; FIND.pushed = writeHash(true); showFind(true);
+  }
+  function closeFind() {
+    if (S.find === null) return;
+    if (FIND.pushed) { FIND.pushed = false; try { history.back(); return; } catch (e) { /* fall through */ } }
+    leaveFind(); writeHash();
+  }
+
   /* ---------- controls ---------- */
   function chips(into, items, current, pick) {
     into.textContent = '';
@@ -1127,15 +1326,6 @@
   function layers() {
     var box = $('layers-body');
     box.textContent = '';
-    box.appendChild(el('h4', { text: 'Find' }));
-    var results = el('div', { class: 'results' });
-    box.appendChild(el('input', { type: 'search', class: 'find', placeholder: 'a session, a repository, an issue', 'aria-label': 'Find a node', on: { input: function () {
-      var q = this.value.trim().toLowerCase();
-      results.textContent = '';
-      if (q.length < 2) return;
-      DOC.nodes.filter(function (n) { return (n.data.label || '').toLowerCase().indexOf(q) >= 0; }).sort(byInterest).slice(0, 12).forEach(function (n) { results.appendChild(nodeRow(n.id, n.type)); });
-    } } }));
-    box.appendChild(results);
     var about = VIEWS.filter(function (v) { return v[0] === S.view; })[0];
     if (about) box.appendChild(el('p', { class: 'note', text: about[1] + ': ' + about[2] }));
     box.appendChild(el('h4', { text: 'How much' }));
@@ -1170,6 +1360,7 @@
     if (S.lens !== 'inbox') $('boxes').hidden = true; /* the inbox shows its own, when it has two lanes */
     sentence();
     layers();
+    if (S.find !== null) showFind(false); else hideFind();
     if (S.lens === 'approvals') drawApprovals();
     else if (S.lens === 'map') { if (CFG.entry === 'hybrid') drawBrief(); drawMap(); }
     else if (S.lens === 'inbox') drawInbox();
@@ -1234,7 +1425,18 @@
   $('backdrop').addEventListener('click', function () { if (!$('layers').hidden) layersOpen(false); else closeSheet(); });
   $('fit').addEventListener('click', function () { press(this); fit(); });
   $('nav-open').addEventListener('click', function () { press(this); this.setAttribute('aria-expanded', String($('nav').classList.toggle('open'))); });
-  document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if (!$('layers').hidden) layersOpen(false); else if (!$('sheet').hidden) closeSheet(); else if (exploring()) explore(false); });
+  $('find-open').addEventListener('click', function () { press(this); openFind(); });
+  $('find-close').addEventListener('click', closeFind);
+  $('find-shade').addEventListener('click', closeFind);
+  $('find-q').addEventListener('input', function () { S.find = this.value; writeHash(); drawFind(); }); /* typing replaces the entry: Back does not step through half-typed words */
+  $('find-q').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && FIND.first) { ev.preventDefault(); FIND.first.go(); } });
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', fitFind); window.visualViewport.addEventListener('scroll', fitFind); }
+  document.addEventListener('keydown', function (ev) {
+    var typing = /^(input|textarea|select)$/i.test((ev.target && ev.target.tagName) || '') || (ev.target && ev.target.isContentEditable);
+    if ((ev.key === 'k' || ev.key === 'K') && (ev.metaKey || ev.ctrlKey) && !ev.altKey) { ev.preventDefault(); openFind(); }
+    else if (ev.key === '/' && !typing && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { ev.preventDefault(); openFind(); }
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if (S.find !== null) closeFind(); else if (!$('layers').hidden) layersOpen(false); else if (!$('sheet').hidden) closeSheet(); else if (exploring()) explore(false); });
   var lastWidth = 0, lastWindow = window.innerWidth;
   function refit() {
     var w = $('cy').clientWidth;
