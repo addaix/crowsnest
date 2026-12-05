@@ -109,8 +109,8 @@ fallback, and the report does not show it as your state.
 - **`open questions`** is what is genuinely blocked on the user. Empty it the moment it is
   answered — the fields are rewritten, not appended, so this is not rewriting history.
   A stale open question puts you in front of the user every time they look, which teaches
-  them to stop looking. If there is nothing, write `none`; that reads as nothing, not as a
-  request.
+  them to stop looking. If there is nothing, write `none`, with nothing after it: the field is
+  rewritten, not explained, and a sentence around the word can still read as a request.
 
 If what the user needs is an errand rather than an answer — attach a file to an issue, run
 something only they can run, approve a spend — say the verb first (`attach …`, `run …`,
