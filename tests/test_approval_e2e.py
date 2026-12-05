@@ -70,7 +70,8 @@ def test_a_bosun_message_is_held_shown_approved_delivered_and_answered(
             "--source", "claude-ai", "--max-per-hour", "6", "--approve-url", PAGE,
         ]
     )  # fmt: skip
-    intent, link_line = capsys.readouterr().out.strip().splitlines()
+    intent, link_line, budget = capsys.readouterr().out.strip().splitlines()
+    assert budget.startswith("Budget: ")  # tw_platform#742
     assert f"{PAGE}/{intent}" in link_line  # what Bosun gives the owner at once
 
     # 2. the courier holds it and pushes once, with the link to its card

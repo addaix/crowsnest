@@ -160,7 +160,10 @@ error, or an item the person put off **woke** (its time passed, or it changed wh
   and start no work, spawn or write on it without the user's own yes. When the config's
   `[courier] watcher` names you, the same intent also arrives as a message ("handed to
   you, the watching session"), even with no watch armed: act on it once, whichever came
-  first.
+  first. A **batch** (Bosun gathers several requests into one message near its hourly
+  limit, tw_platform#742: one line per request, each naming its session) is forwarded line
+  by line to the sessions it names, each under the same rules as a message of its own;
+  answer with one line per request.
 
 **Default shape for every message that reports on a session** — a line from that stream,
 a scout's or worker's result you relay, and an answer about what a session did — unless the

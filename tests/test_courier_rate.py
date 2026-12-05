@@ -593,3 +593,28 @@ def test_the_owners_request_replaces_a_waiting_card_and_a_failed_apply_says_so(
     )
     _tick(remote, tmp_path, at=NOW + timedelta(minutes=3))
     assert read(remote, "intents", "tap")["status"] == "failed"
+
+
+def test_the_courier_publishes_the_limits_the_owner_set(remote, tmp_path):
+    # tw_platform#742: a sender on the store's machine counts against the owner's limit
+    put(
+        remote,
+        "intents",
+        "lower",
+        {
+            "kind": "limit",
+            "session": "",
+            "home": "",
+            "text": intents.limit_text("claude-ai", 1),
+            "limit": {"source": "claude-ai", "per_hour": 1},
+            "status": "queued",
+            "source": "console",
+            "at": "2026-02-01T11:59:00Z",
+        },
+    )
+    _tick(remote, tmp_path)
+    assert intents.limits_in_force(remote) == {"claude-ai": 1}
+    got = intents.put(
+        "tell", "fixer", "go", store=remote, source="claude-ai", max_per_hour=10, now=NOW
+    )
+    assert got["budget"]["per_hour"] == 1 and got["budget"]["left"] == 0

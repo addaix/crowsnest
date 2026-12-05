@@ -1202,13 +1202,16 @@ def intent_put(
     session directly, the rest go to the watching session first. `--max-per-hour N` is
     that source's hourly limit: past it the message waits its turn (the courier releases
     the oldest first) and a second line says so; it is refused only when three hours'
-    worth already wait. `intent limit` changes the limit. `--approve-url URL` (the
+    worth already wait. The answer's last line is the budget: how many are left this
+    hour (against the limit the owner set, as the courier publishes it), when the next
+    frees up, and, when few are left, a word to warn the owner or offer to batch.
+    `intent limit` changes the limit. `--approve-url URL` (the
     page's approvals link, e.g. `https://host/crowsnest/all/#approvals`) adds a second line
     with the link to this message's own card, for a sender whose messages wait for a tap;
     with a `--source` and no flag, the config file's `[courier] approve_url` gives it.
     """
     from crowsnest.courier import approval_link
-    from crowsnest.intents import MAX_DOC_BYTES, QUEUE_MARK
+    from crowsnest.intents import MAX_DOC_BYTES, QUEUE_MARK, budget_line
 
     text = ""
     if sys.stdin is not None and not sys.stdin.isatty():
@@ -1242,20 +1245,24 @@ def intent_put(
         )
     if not approve_url and source and _held_here(source):
         approve_url = _approvals_page()
+    # The last line says how much of the hourly limit is left (tw_platform#742).
+    tail = f"\n{budget_line(put['budget'])}" if put.get("budget") else ""
     if put.get("waits"):
+        cap = put["budget"]["per_hour"] if put.get("budget") else max_per_hour
         return (
             f"{put['id']}\n"
-            f"Queued, {QUEUE_MARK}: {source} sent {max_per_hour} in the last hour. It "
+            f"Queued, {QUEUE_MARK}: {source} sent {cap} in the last hour. It "
             "goes in turn, oldest first; intent status says its place, withdraw takes it back."
+            + tail
         )
     if approve_url and not put["reused"]:
         link = approval_link(approve_url, put["id"])
         return (
             f"{put['id']}\n"
             "Held for the owner's Approve or Decline; the push opens its card. The card's "
-            f"link, to show on screen (not to read aloud): {link}"
+            f"link, to show on screen (not to read aloud): {link}" + tail
         )
-    return put["id"]
+    return put["id"] + tail
 
 
 def _held_here(source: str) -> bool:
