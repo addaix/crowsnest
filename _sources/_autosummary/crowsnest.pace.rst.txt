@@ -1,0 +1,25 @@
+crowsnest.pace
+==============
+
+.. automodule:: crowsnest.pace
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PAUSE_MESSAGE
+      RESUME_MESSAGE
+      STALE_MINUTES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      assess
+      dflt_store_dir
+      even_line
+      lanes_of
+      report_line
+      tick
+   

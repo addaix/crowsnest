@@ -73,6 +73,7 @@
    overlap
    owed
    ownwork
+   pace
    page_server
    paths
    publish
@@ -93,5 +94,6 @@
    tools
    tree
    triage
+   usage
    watch
    words

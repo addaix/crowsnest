@@ -1,0 +1,39 @@
+crowsnest.usage
+===============
+
+.. automodule:: crowsnest.usage
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_USAGE_DIR
+      DFLT_WINDOW
+      DFLT_MAX_AGE_H
+      DFLT_RESET_DROP
+      DFLT_RESET_CONFIRM
+      LOGGER_SNIPPET
+      DFLT_WARN_PCT
+      DFLT_WARN_HOURS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      current
+      default_profile
+      format_line
+      parse_line
+      profiles
+      read_all
+      read_usage
+      spawn_note
+      usage_dir
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Reading
+   

@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.pace - crowsnest</title><link rel="index" title="Index" href="../../genindex.html" /><link rel="search" title="Search" href="../../search.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.pace"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">API reference</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../_autosummary/crowsnest.html">crowsnest</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.pace.html">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">Module code</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.pace</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <h1>Source code for crowsnest.pace</h1><div class="highlight"><pre>
+<span></span><span data-line="1"><span class="sd">"""Hold the weekly usage to an even line, pausing and resuming lanes (#249).</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="sd">A token burn spends the week's allowance on purpose, and a burn that races ahead of the</span>
+</span><span data-line="4"><span class="sd">clock hits the limit with days left. ``crowsnest pace`` is the script that watches</span>
+</span><span data-line="5"><span class="sd">(no model): per account it reads the usage (:mod:`crowsnest.usage`), computes the even</span>
+</span><span data-line="6"><span class="sd">line from the week's start to ``resets_at``, and says whether the account is over or under</span>
+</span><span data-line="7"><span class="sd">it. With ``[pace] act = "apply"`` it also acts:</span>
+</span><span data-line="8">
+</span><span data-line="9"><span class="sd">1. **Over its line** (``ahead`` points): every idle *lane* of that account (a live session of</span>
+</span><span data-line="10"><span class="sd">   its home whose name matches ``[pace] lanes``) gets a "land what is landable, write a</span>
+</span><span data-line="11"><span class="sd">   ``resume from`` line in your ledger, stop" message, through :func:`crowsnest.switchboard.tell`.</span>
+</span><span data-line="12"><span class="sd">   A busy or waiting lane is never interrupted: it is tried again on the next run.</span>
+</span><span data-line="13"><span class="sd">2. **The paused lanes are kept** in ``&lt;data dir&gt;/pace/paused.json``, per account.</span>
+</span><span data-line="14"><span class="sd">3. **Back under the line** (``resume`` points), or after the reset (the ``resets_at`` changed),</span>
+</span><span data-line="15"><span class="sd">   each paused lane gets "resume from your ledger's resume line". An account with room may take</span>
+</span><span data-line="16"><span class="sd">   new lanes meanwhile: the report says which accounts are under their line.</span>
+</span><span data-line="17">
+</span><span data-line="18"><span class="sd">Report-only by default. A reading older than ``STALE_MINUTES`` is reported and never acted on:</span>
+</span><span data-line="19"><span class="sd">the log advances only while a session of that account renders its status line.</span>
+</span><span data-line="20">
+</span><span data-line="21"><span class="sd">Seams (keyword arguments of :func:`tick`): ``readings`` (the usage readings), ``lanes_of``</span>
+</span><span data-line="22"><span class="sd">(an account's live lanes), ``tell`` (``(session, text) -&gt; None``, raising on refusal),</span>
+</span><span data-line="23"><span class="sd">``store_dir`` and ``now``.</span>
+</span><span data-line="24"><span class="sd">"""</span>
+</span><span data-line="25">
+</span><span data-line="26"><span class="c1"># Usage readings carry local wall-clock times (crowsnest.usage): this module compares in local time.</span>
+</span><span data-line="27">
+</span><span data-line="28"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="29">
+</span><span data-line="30"><span class="kn">import</span><span class="w"> </span><span class="nn">fnmatch</span>
+</span><span data-line="31"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span data-line="32"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span>
+</span><span data-line="33"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span>
+</span><span data-line="34"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="35">
+</span><span data-line="36"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">PaceSettings</span><span class="p">,</span> <span class="n">pace_settings</span>
+</span><span data-line="37">
+</span><span data-line="38"><span class="c1">#: What a lane over its line is told. A lane writes its own resume point: only it knows it.</span>
+</span><span data-line="39"><span class="n">PAUSE_MESSAGE</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="40">    <span class="s2">"Pace guard: this account is over its even line for the week. Land what is landable, "</span>
+</span><span data-line="41">    <span class="s2">"write a `resume from:` line in your ledger saying where to pick up, and stop."</span>
+</span><span data-line="42"><span class="p">)</span>
+</span><span data-line="43">
+</span><span data-line="44"><span class="c1">#: What a paused lane is told when the account has room again.</span>
+</span><span data-line="45"><span class="n">RESUME_MESSAGE</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="46">    <span class="s2">"Pace guard: this account is back under its line (or its week reset). Resume from your "</span>
+</span><span data-line="47">    <span class="s2">"ledger's `resume from:` line."</span>
+</span><span data-line="48"><span class="p">)</span>
+</span><span data-line="49">
+</span><span data-line="50"><span class="c1">#: A reading older than this many minutes is reported but never acted on.</span>
+</span><span data-line="51"><span class="n">STALE_MINUTES</span> <span class="o">=</span> <span class="mf">120.0</span>
+</span><span data-line="52">
+</span><span data-line="53"><span class="n">PAUSED_FILE</span> <span class="o">=</span> <span class="s2">"paused.json"</span>
+</span><span data-line="54">
+</span><span data-line="55">
+<div class="viewcode-block" id="even_line">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.pace.html#crowsnest.pace.even_line">[docs]</a>
+</span><span data-line="56"><span class="k">def</span><span class="w"> </span><span class="nf">even_line</span><span class="p">(</span><span class="n">resets_at</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">settings</span><span class="p">:</span> <span class="n">PaceSettings</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="57"><span class="w">    </span><span class="sd">"""Usage the even line asks for at ``now``: 0 at the week's start, ``target - reserve`` at the reset.</span>
+</span><span data-line="58">
+</span><span data-line="59"><span class="sd">    &gt;&gt;&gt; reset = datetime(2026, 12, 8, 12, 0)</span>
+</span><span data-line="60"><span class="sd">    &gt;&gt;&gt; even_line(reset, reset - timedelta(hours=84), settings=PaceSettings())</span>
+</span><span data-line="61"><span class="sd">    45.0</span>
+</span><span data-line="62"><span class="sd">    &gt;&gt;&gt; even_line(reset, reset + timedelta(hours=1), settings=PaceSettings())</span>
+</span><span data-line="63"><span class="sd">    90.0</span>
+</span><span data-line="64"><span class="sd">    """</span>
+</span><span data-line="65">    <span class="n">start</span> <span class="o">=</span> <span class="p">(</span><span class="n">resets_at</span> <span class="o">-</span> <span class="n">_hours</span><span class="p">(</span><span class="n">settings</span><span class="o">.</span><span class="n">week_hours</span><span class="p">))</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span>
+</span><span data-line="66">    <span class="n">span</span> <span class="o">=</span> <span class="n">resets_at</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
+</span><span data-line="67">    <span class="n">frac</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="p">(</span><span class="n">now</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span><span class="p">)</span> <span class="o">/</span> <span class="n">span</span><span class="p">))</span> <span class="k">if</span> <span class="n">span</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">1.0</span>
+</span><span data-line="68">    <span class="k">return</span> <span class="nb">round</span><span class="p">((</span><span class="n">settings</span><span class="o">.</span><span class="n">target</span> <span class="o">-</span> <span class="n">settings</span><span class="o">.</span><span class="n">reserve</span><span class="p">)</span> <span class="o">*</span> <span class="n">frac</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span></div>
+
+</span><span data-line="69">
+</span><span data-line="70">
+</span><span data-line="71"><span class="k">def</span><span class="w"> </span><span class="nf">_hours</span><span class="p">(</span><span class="n">h</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">timedelta</span><span class="p">:</span>
+</span><span data-line="72">    <span class="k">return</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="n">h</span><span class="p">)</span>
+</span><span data-line="73">
+</span><span data-line="74">
+<div class="viewcode-block" id="assess">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.pace.html#crowsnest.pace.assess">[docs]</a>
+</span><span data-line="75"><span class="k">def</span><span class="w"> </span><span class="nf">assess</span><span class="p">(</span><span class="n">reading</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">settings</span><span class="p">:</span> <span class="n">PaceSettings</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="76"><span class="w">    </span><span class="sd">"""One account against its line: ``{profile, pct, line, over, state, stale}``.</span>
+</span><span data-line="77">
+</span><span data-line="78"><span class="sd">    ``state`` is ``over`` (``ahead`` points or more over the line), ``under`` (``resume`` or</span>
+</span><span data-line="79"><span class="sd">    more under it) or ``on line``; ``unknown`` when the reading has no reset time.</span>
+</span><span data-line="80"><span class="sd">    """</span>
+</span><span data-line="81">    <span class="n">when</span> <span class="o">=</span> <span class="n">reading</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"resets_at"</span><span class="p">)</span>
+</span><span data-line="82">    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="83">        <span class="s2">"profile"</span><span class="p">:</span> <span class="n">reading</span><span class="p">[</span><span class="s2">"profile"</span><span class="p">],</span>
+</span><span data-line="84">        <span class="s2">"pct"</span><span class="p">:</span> <span class="n">reading</span><span class="p">[</span><span class="s2">"pct"</span><span class="p">],</span>
+</span><span data-line="85">        <span class="s2">"resets_at"</span><span class="p">:</span> <span class="n">when</span><span class="p">,</span>
+</span><span data-line="86">        <span class="s2">"stale"</span><span class="p">:</span> <span class="p">(</span><span class="n">reading</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"age_min"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">STALE_MINUTES</span><span class="p">,</span>
+</span><span data-line="87">    <span class="p">}</span>
+</span><span data-line="88">    <span class="k">if</span> <span class="ow">not</span> <span class="n">when</span><span class="p">:</span>
+</span><span data-line="89">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"line"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"over"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">}</span>
+</span><span data-line="90">    <span class="n">line</span> <span class="o">=</span> <span class="n">even_line</span><span class="p">(</span><span class="n">datetime</span><span class="o">.</span><span class="n">strptime</span><span class="p">(</span><span class="n">when</span><span class="p">,</span> <span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2"> %H:%M"</span><span class="p">),</span> <span class="n">now</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">)</span>
+</span><span data-line="91">    <span class="n">over</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">reading</span><span class="p">[</span><span class="s2">"pct"</span><span class="p">]</span> <span class="o">-</span> <span class="n">line</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+</span><span data-line="92">    <span class="n">state</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="93">        <span class="s2">"over"</span>
+</span><span data-line="94">        <span class="k">if</span> <span class="n">over</span> <span class="o">&gt;=</span> <span class="n">settings</span><span class="o">.</span><span class="n">ahead</span>
+</span><span data-line="95">        <span class="k">else</span> <span class="s2">"under"</span>
+</span><span data-line="96">        <span class="k">if</span> <span class="n">over</span> <span class="o">&lt;=</span> <span class="o">-</span><span class="n">settings</span><span class="o">.</span><span class="n">resume</span>
+</span><span data-line="97">        <span class="k">else</span> <span class="s2">"on line"</span>
+</span><span data-line="98">    <span class="p">)</span>
+</span><span data-line="99">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"line"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span> <span class="s2">"over"</span><span class="p">:</span> <span class="n">over</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">}</span></div>
+
+</span><span data-line="100">
+</span><span data-line="101">
+</span><span data-line="102"><span class="k">def</span><span class="w"> </span><span class="nf">_load</span><span class="p">(</span><span class="n">store_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="103">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="104">        <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">((</span><span class="n">store_dir</span> <span class="o">/</span> <span class="n">PAUSED_FILE</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span data-line="105">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="106">        <span class="k">return</span> <span class="p">{}</span>
+</span><span data-line="107">    <span class="k">return</span> <span class="n">data</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="108">
+</span><span data-line="109">
+</span><span data-line="110"><span class="k">def</span><span class="w"> </span><span class="nf">_save</span><span class="p">(</span><span class="n">store_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="111">    <span class="n">store_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="112">    <span class="n">tmp</span> <span class="o">=</span> <span class="n">store_dir</span> <span class="o">/</span> <span class="p">(</span><span class="n">PAUSED_FILE</span> <span class="o">+</span> <span class="s2">".tmp"</span><span class="p">)</span>
+</span><span data-line="113">    <span class="n">tmp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</span><span data-line="114">    <span class="n">tmp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">store_dir</span> <span class="o">/</span> <span class="n">PAUSED_FILE</span><span class="p">)</span>
+</span><span data-line="115">
+</span><span data-line="116">
+<div class="viewcode-block" id="dflt_store_dir">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.pace.html#crowsnest.pace.dflt_store_dir">[docs]</a>
+</span><span data-line="117"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_store_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="118"><span class="w">    </span><span class="sd">"""Where the paused-lane list is kept: ``&lt;data dir&gt;/pace``."""</span>
+</span><span data-line="119">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.paths</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
+</span><span data-line="120">
+</span><span data-line="121">    <span class="k">return</span> <span class="n">data_dir</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"pace"</span></div>
+
+</span><span data-line="122">
+</span><span data-line="123">
+<div class="viewcode-block" id="lanes_of">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.pace.html#crowsnest.pace.lanes_of">[docs]</a>
+</span><span data-line="124"><span class="k">def</span><span class="w"> </span><span class="nf">lanes_of</span><span class="p">(</span>
+</span><span data-line="125">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">patterns</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="126"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+</span><span data-line="127"><span class="w">    </span><span class="sd">"""The live sessions of ``profile``'s home whose name matches one of ``patterns``."""</span>
+</span><span data-line="128">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">configured_homes</span>
+</span><span data-line="129">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">live_sessions</span>
+</span><span data-line="130">
+</span><span data-line="131">    <span class="n">patterns</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">patterns</span><span class="p">)</span>
+</span><span data-line="132">    <span class="k">if</span> <span class="ow">not</span> <span class="n">patterns</span><span class="p">:</span>
+</span><span data-line="133">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="134">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="135">    <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">configured_homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">):</span>
+</span><span data-line="136">        <span class="k">if</span> <span class="n">profile</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"account"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)):</span>
+</span><span data-line="137">            <span class="k">continue</span>
+</span><span data-line="138">        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">h</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">home_name</span><span class="o">=</span><span class="n">h</span><span class="o">.</span><span class="n">name</span><span class="p">):</span>
+</span><span data-line="139">            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">fnmatch</span><span class="o">.</span><span class="n">fnmatchcase</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">patterns</span><span class="p">):</span>
+</span><span data-line="140">                <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+</span><span data-line="141">    <span class="k">return</span> <span class="n">found</span></div>
+
+</span><span data-line="142">
+</span><span data-line="143">
+</span><span data-line="144"><span class="k">def</span><span class="w"> </span><span class="nf">_send</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">tell</span><span class="p">:</span> <span class="n">Callable</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="145"><span class="w">    </span><span class="sd">"""``'sent'``, or why the lane was left for the next run."""</span>
+</span><span data-line="146">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">switchboard</span>
+</span><span data-line="147">
+</span><span data-line="148">    <span class="n">why</span> <span class="o">=</span> <span class="n">switchboard</span><span class="o">.</span><span class="n">deliverable</span><span class="p">(</span><span class="n">session</span><span class="p">)</span>
+</span><span data-line="149">    <span class="k">if</span> <span class="n">why</span><span class="p">:</span>
+</span><span data-line="150">        <span class="k">return</span> <span class="n">why</span>
+</span><span data-line="151">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="152">        <span class="n">tell</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="153">    <span class="k">except</span> <span class="p">(</span><span class="n">switchboard</span><span class="o">.</span><span class="n">Refused</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="154">        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+</span><span data-line="155">    <span class="k">return</span> <span class="s2">"sent"</span>
+</span><span data-line="156">
+</span><span data-line="157">
+<div class="viewcode-block" id="tick">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.pace.html#crowsnest.pace.tick">[docs]</a>
+</span><span data-line="158"><span class="k">def</span><span class="w"> </span><span class="nf">tick</span><span class="p">(</span>
+</span><span data-line="159">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="160">    <span class="n">settings</span><span class="p">:</span> <span class="n">PaceSettings</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="161">    <span class="n">readings</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="162">    <span class="n">lanes_for</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="163">    <span class="n">tell</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="164">    <span class="n">store_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="165">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="166">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="167"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="168"><span class="w">    </span><span class="sd">"""Assess every account once, and act on it when ``settings.act == "apply"``.</span>
+</span><span data-line="169">
+</span><span data-line="170"><span class="sd">    Returns ``{"applied": bool, "accounts": [{..., "paused": [...], "resumed": [...],</span>
+</span><span data-line="171"><span class="sd">    "pending": {lane: why}}]}``. A lane already paused is not told again; a paused lane whose</span>
+</span><span data-line="172"><span class="sd">    session is gone is forgotten. Nothing is sent for a stale reading.</span>
+</span><span data-line="173"><span class="sd">    """</span>
+</span><span data-line="174">    <span class="n">settings</span> <span class="o">=</span> <span class="n">settings</span> <span class="ow">or</span> <span class="n">pace_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="175">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span>
+</span><span data-line="176">    <span class="k">if</span> <span class="n">readings</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="177">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
+</span><span data-line="178">
+</span><span data-line="179">        <span class="k">def</span><span class="w"> </span><span class="nf">readings</span><span class="p">():</span>
+</span><span data-line="180">            <span class="k">return</span> <span class="n">tools</span><span class="o">.</span><span class="n">usage</span><span class="p">(</span><span class="n">all_profiles</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)[</span><span class="s2">"readings"</span><span class="p">]</span>
+</span><span data-line="181">
+</span><span data-line="182">    <span class="k">if</span> <span class="n">lanes_for</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="183">
+</span><span data-line="184">        <span class="k">def</span><span class="w"> </span><span class="nf">lanes_for</span><span class="p">(</span><span class="n">profile</span><span class="p">):</span>
+</span><span data-line="185">            <span class="k">return</span> <span class="n">lanes_of</span><span class="p">(</span><span class="n">profile</span><span class="p">,</span> <span class="n">patterns</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">lanes</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="186">
+</span><span data-line="187">    <span class="k">if</span> <span class="n">tell</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="188">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">switchboard</span>
+</span><span data-line="189">
+</span><span data-line="190">        <span class="k">def</span><span class="w"> </span><span class="nf">tell</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">text</span><span class="p">):</span>
+</span><span data-line="191">            <span class="n">switchboard</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">sender</span><span class="o">=</span><span class="s2">"pace"</span><span class="p">)</span>
+</span><span data-line="192">
+</span><span data-line="193">    <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">store_dir</span><span class="p">)</span> <span class="k">if</span> <span class="n">store_dir</span> <span class="k">else</span> <span class="n">dflt_store_dir</span><span class="p">()</span>
+</span><span data-line="194">    <span class="n">kept</span> <span class="o">=</span> <span class="n">_load</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+</span><span data-line="195">    <span class="n">apply</span> <span class="o">=</span> <span class="n">settings</span><span class="o">.</span><span class="n">act</span> <span class="o">==</span> <span class="s2">"apply"</span>
+</span><span data-line="196">    <span class="n">accounts</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="197">    <span class="k">for</span> <span class="n">reading</span> <span class="ow">in</span> <span class="n">readings</span><span class="p">():</span>
+</span><span data-line="198">        <span class="n">row</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="199">            <span class="o">**</span><span class="n">assess</span><span class="p">(</span><span class="n">reading</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">),</span>
+</span><span data-line="200">            <span class="s2">"paused"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span data-line="201">            <span class="s2">"resumed"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span data-line="202">            <span class="s2">"pending"</span><span class="p">:</span> <span class="p">{},</span>
+</span><span data-line="203">        <span class="p">}</span>
+</span><span data-line="204">        <span class="n">profile</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s2">"profile"</span><span class="p">]</span>
+</span><span data-line="205">        <span class="n">held</span> <span class="o">=</span> <span class="n">kept</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">profile</span><span class="p">,</span> <span class="p">{})</span>
+</span><span data-line="206">        <span class="n">acting</span> <span class="o">=</span> <span class="n">apply</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">row</span><span class="p">[</span><span class="s2">"stale"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"unknown"</span>
+</span><span data-line="207">        <span class="n">live</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">:</span> <span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">lanes_for</span><span class="p">(</span><span class="n">profile</span><span class="p">)}</span> <span class="k">if</span> <span class="n">acting</span> <span class="ow">or</span> <span class="n">held</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="208">        <span class="n">new_week</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">held</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
+</span><span data-line="209">            <span class="n">v</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"resets_at"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">row</span><span class="p">[</span><span class="s2">"resets_at"</span><span class="p">]</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">held</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+</span><span data-line="210">        <span class="p">)</span>
+</span><span data-line="211">        <span class="k">if</span> <span class="n">acting</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"over"</span><span class="p">:</span>
+</span><span data-line="212">            <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">live</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="213">                <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">held</span><span class="p">:</span>
+</span><span data-line="214">                    <span class="k">continue</span>
+</span><span data-line="215">                <span class="n">result</span> <span class="o">=</span> <span class="n">_send</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">PAUSE_MESSAGE</span><span class="p">,</span> <span class="n">tell</span><span class="p">)</span>
+</span><span data-line="216">                <span class="k">if</span> <span class="n">result</span> <span class="o">==</span> <span class="s2">"sent"</span><span class="p">:</span>
+</span><span data-line="217">                    <span class="n">held</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="218">                        <span class="s2">"name"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+</span><span data-line="219">                        <span class="s2">"paused_at"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
+</span><span data-line="220">                        <span class="s2">"resets_at"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"resets_at"</span><span class="p">],</span>
+</span><span data-line="221">                    <span class="p">}</span>
+</span><span data-line="222">                    <span class="n">row</span><span class="p">[</span><span class="s2">"paused"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="223">                <span class="k">else</span><span class="p">:</span>
+</span><span data-line="224">                    <span class="n">row</span><span class="p">[</span><span class="s2">"pending"</span><span class="p">][</span><span class="n">session</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span>
+</span><span data-line="225">        <span class="k">elif</span> <span class="n">acting</span> <span class="ow">and</span> <span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"under"</span> <span class="ow">or</span> <span class="n">new_week</span><span class="p">):</span>
+</span><span data-line="226">            <span class="k">for</span> <span class="n">sid</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">held</span><span class="p">):</span>
+</span><span data-line="227">                <span class="n">session</span> <span class="o">=</span> <span class="n">live</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">sid</span><span class="p">)</span>
+</span><span data-line="228">                <span class="k">if</span> <span class="n">session</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># the lane is gone: nothing to resume</span>
+</span><span data-line="229">                    <span class="k">del</span> <span class="n">held</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>
+</span><span data-line="230">                    <span class="k">continue</span>
+</span><span data-line="231">                <span class="n">result</span> <span class="o">=</span> <span class="n">_send</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">RESUME_MESSAGE</span><span class="p">,</span> <span class="n">tell</span><span class="p">)</span>
+</span><span data-line="232">                <span class="k">if</span> <span class="n">result</span> <span class="o">==</span> <span class="s2">"sent"</span><span class="p">:</span>
+</span><span data-line="233">                    <span class="k">del</span> <span class="n">held</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>
+</span><span data-line="234">                    <span class="n">row</span><span class="p">[</span><span class="s2">"resumed"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="235">                <span class="k">else</span><span class="p">:</span>
+</span><span data-line="236">                    <span class="n">row</span><span class="p">[</span><span class="s2">"pending"</span><span class="p">][</span><span class="n">session</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span>
+</span><span data-line="237">        <span class="n">row</span><span class="p">[</span><span class="s2">"still_paused"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">held</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+</span><span data-line="238">        <span class="n">accounts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+</span><span data-line="239">    <span class="k">if</span> <span class="n">apply</span><span class="p">:</span>
+</span><span data-line="240">        <span class="n">_save</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kept</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span><span class="p">})</span>
+</span><span data-line="241">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="242">        <span class="s2">"applied"</span><span class="p">:</span> <span class="n">apply</span><span class="p">,</span>
+</span><span data-line="243">        <span class="s2">"accounts"</span><span class="p">:</span> <span class="n">accounts</span><span class="p">,</span>
+</span><span data-line="244">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
+</span><span data-line="245">    <span class="p">}</span></div>
+
+</span><span data-line="246">
+</span><span data-line="247">
+<div class="viewcode-block" id="report_line">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.pace.html#crowsnest.pace.report_line">[docs]</a>
+</span><span data-line="248"><span class="k">def</span><span class="w"> </span><span class="nf">report_line</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="249"><span class="w">    </span><span class="sd">"""One account's line: ``tw  62% against a line of 50% (+12): over; paused 2, resumed 0``."""</span>
+</span><span data-line="250">    <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"unknown"</span><span class="p">:</span>
+</span><span data-line="251">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'profile'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">%, reset time unknown: nothing to hold it to"</span>
+</span><span data-line="252">    <span class="n">line</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="253">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'profile'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">% against a line of </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'line'</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">% "</span>
+</span><span data-line="254">        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'over'</span><span class="p">]</span><span class="si">:</span><span class="s2">+g</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'state'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="255">    <span class="p">)</span>
+</span><span data-line="256">    <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"stale"</span><span class="p">]:</span>
+</span><span data-line="257">        <span class="n">line</span> <span class="o">+=</span> <span class="s2">"; reading is stale, nothing sent"</span>
+</span><span data-line="258">    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"paused"</span><span class="p">,</span> <span class="s2">"resumed"</span><span class="p">):</span>
+</span><span data-line="259">        <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="n">key</span><span class="p">]:</span>
+</span><span data-line="260">            <span class="n">line</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="n">key</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="261">    <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"pending"</span><span class="p">]:</span>
+</span><span data-line="262">        <span class="n">line</span> <span class="o">+=</span> <span class="s2">"; waiting for "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span data-line="263">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">w</span><span class="si">}</span><span class="s2">)"</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">row</span><span class="p">[</span><span class="s2">"pending"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span data-line="264">        <span class="p">)</span>
+</span><span data-line="265">    <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"still_paused"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">row</span><span class="p">[</span><span class="s2">"resumed"</span><span class="p">]:</span>
+</span><span data-line="266">        <span class="n">line</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; paused: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">'still_paused'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="267">    <span class="k">return</span> <span class="n">line</span></div>
+
+</span></pre></div>
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../../_static/documentation_options.js?v=0749b9a1"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script></body>
+</html>

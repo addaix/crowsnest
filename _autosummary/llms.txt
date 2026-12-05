@@ -42,6 +42,7 @@
 - [crowsnest.overlap](crowsnest.overlap.html.md): Overlap check at dispatch: before work is handed out, say what in flight it will run into (#306).
 - [crowsnest.owed](crowsnest.owed.html.md): What the person owes their sessions: the open &#96;manual-task&#96; issues openloops lists.
 - [crowsnest.ownwork](crowsnest.ownwork.html.md): What work a session made itself, and whether that work has landed (#198).
+- [crowsnest.pace](crowsnest.pace.html.md): Hold the weekly usage to an even line, pausing and resuming lanes (#249).
 - [crowsnest.page_server](crowsnest.page_server.html.md): The crow’s nest page server: the pages each machine pushes, and the page’s document store.
 - [crowsnest.paths](crowsnest.paths.html.md): Where crowsnest keeps what is not code: the data directory, and nothing else.
 - [crowsnest.publish](crowsnest.publish.html.md): Deliver the report page to a place its owner can open from anywhere – by their route, not ours.
@@ -62,6 +63,7 @@
 - [crowsnest.tools](crowsnest.tools.html.md): The operations, as plain functions: JSON-able arguments in, JSON-able dicts out.
 - [crowsnest.tree](crowsnest.tree.html.md): The spawn forest as a picture: laid out in Python, drawn as inline SVG.
 - [crowsnest.triage](crowsnest.triage.html.md): Which sessions need you, which are safe to close, and which are still going.
+- [crowsnest.usage](crowsnest.usage.html.md): Read the weekly usage a token burn paces on, from the status-line log (#207).
 - [crowsnest.watch](crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 

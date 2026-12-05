@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.pace - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.page_server" href="crowsnest.page_server.html" /><link rel="prev" title="crowsnest.ownwork" href="crowsnest.ownwork.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.pace"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.pace.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.pace.PAUSE_MESSAGE"><code class="docutils literal notranslate"><span class="pre">PAUSE_MESSAGE</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.pace.RESUME_MESSAGE"><code class="docutils literal notranslate"><span class="pre">RESUME_MESSAGE</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.pace.STALE_MINUTES"><code class="docutils literal notranslate"><span class="pre">STALE_MINUTES</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.pace.assess"><code class="docutils literal notranslate"><span class="pre">assess()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.pace.dflt_store_dir"><code class="docutils literal notranslate"><span class="pre">dflt_store_dir()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.pace.even_line"><code class="docutils literal notranslate"><span class="pre">even_line()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.pace.lanes_of"><code class="docutils literal notranslate"><span class="pre">lanes_of()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.pace.report_line"><code class="docutils literal notranslate"><span class="pre">report_line()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.pace.tick"><code class="docutils literal notranslate"><span class="pre">tick()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.pace</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.pace">
+<span id="crowsnest-pace"></span><h1>crowsnest.pace<a class="headerlink" href="#module-crowsnest.pace" title="Link to this heading">#</a></h1>
+<p>Hold the weekly usage to an even line, pausing and resuming lanes (#249).</p>
+<p>A token burn spends the week’s allowance on purpose, and a burn that races ahead of the
+clock hits the limit with days left. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">pace</span></code> is the script that watches
+(no model): per account it reads the usage (<a class="reference internal" href="crowsnest.usage.html#module-crowsnest.usage" title="crowsnest.usage"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.usage</span></code></a>), computes the even
+line from the week’s start to <code class="docutils literal notranslate"><span class="pre">resets_at</span></code>, and says whether the account is over or under
+it. With <code class="docutils literal notranslate"><span class="pre">[pace]</span> <span class="pre">act</span> <span class="pre">=</span> <span class="pre">&quot;apply&quot;</span></code> it also acts:</p>
+<ol class="arabic simple">
+<li><p><strong>Over its line</strong> (<code class="docutils literal notranslate"><span class="pre">ahead</span></code> points): every idle <em>lane</em> of that account (a live session of
+its home whose name matches <code class="docutils literal notranslate"><span class="pre">[pace]</span> <span class="pre">lanes</span></code>) gets a “land what is landable, write a
+<code class="docutils literal notranslate"><span class="pre">resume</span> <span class="pre">from</span></code> line in your ledger, stop” message, through <a class="reference internal" href="crowsnest.switchboard.html#crowsnest.switchboard.tell" title="crowsnest.switchboard.tell"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.switchboard.tell()</span></code></a>.
+A busy or waiting lane is never interrupted: it is tried again on the next run.</p></li>
+<li><p><strong>The paused lanes are kept</strong> in <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/pace/paused.json</span></code>, per account.</p></li>
+<li><p><strong>Back under the line</strong> (<code class="docutils literal notranslate"><span class="pre">resume</span></code> points), or after the reset (the <code class="docutils literal notranslate"><span class="pre">resets_at</span></code> changed),
+each paused lane gets “resume from your ledger’s resume line”. An account with room may take
+new lanes meanwhile: the report says which accounts are under their line.</p></li>
+</ol>
+<p>Report-only by default. A reading older than <code class="docutils literal notranslate"><span class="pre">STALE_MINUTES</span></code> is reported and never acted on:
+the log advances only while a session of that account renders its status line.</p>
+<p>Seams (keyword arguments of <a class="reference internal" href="#crowsnest.pace.tick" title="crowsnest.pace.tick"><code class="xref py py-func docutils literal notranslate"><span class="pre">tick()</span></code></a>): <code class="docutils literal notranslate"><span class="pre">readings</span></code> (the usage readings), <code class="docutils literal notranslate"><span class="pre">lanes_of</span></code>
+(an account’s live lanes), <code class="docutils literal notranslate"><span class="pre">tell</span></code> (<code class="docutils literal notranslate"><span class="pre">(session,</span> <span class="pre">text)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>, raising on refusal),
+<code class="docutils literal notranslate"><span class="pre">store_dir</span></code> and <code class="docutils literal notranslate"><span class="pre">now</span></code>.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.pace.PAUSE_MESSAGE" title="crowsnest.pace.PAUSE_MESSAGE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PAUSE_MESSAGE</span></code></a></p></td>
+<td><p>only it knows it.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.pace.RESUME_MESSAGE" title="crowsnest.pace.RESUME_MESSAGE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RESUME_MESSAGE</span></code></a></p></td>
+<td><p>What a paused lane is told when the account has room again.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.pace.STALE_MINUTES" title="crowsnest.pace.STALE_MINUTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STALE_MINUTES</span></code></a></p></td>
+<td><p>A reading older than this many minutes is reported but never acted on.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.pace.assess" title="crowsnest.pace.assess"><code class="xref py py-obj docutils literal notranslate"><span class="pre">assess</span></code></a>(reading, now, *, settings)</p></td>
+<td><p>One account against its line: <code class="docutils literal notranslate"><span class="pre">{profile,</span> <span class="pre">pct,</span> <span class="pre">line,</span> <span class="pre">over,</span> <span class="pre">state,</span> <span class="pre">stale}</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.pace.dflt_store_dir" title="crowsnest.pace.dflt_store_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_store_dir</span></code></a>()</p></td>
+<td><p>Where the paused-lane list is kept: <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/pace</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.pace.even_line" title="crowsnest.pace.even_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">even_line</span></code></a>(resets_at, now, *, settings)</p></td>
+<td><p>Usage the even line asks for at <code class="docutils literal notranslate"><span class="pre">now</span></code>: 0 at the week's start, <code class="docutils literal notranslate"><span class="pre">target</span> <span class="pre">-</span> <span class="pre">reserve</span></code> at the reset.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.pace.lanes_of" title="crowsnest.pace.lanes_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lanes_of</span></code></a>(profile, *, patterns[, config])</p></td>
+<td><p>The live sessions of <code class="docutils literal notranslate"><span class="pre">profile</span></code>'s home whose name matches one of <code class="docutils literal notranslate"><span class="pre">patterns</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.pace.report_line" title="crowsnest.pace.report_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report_line</span></code></a>(row)</p></td>
+<td><p>One account's line: <code class="docutils literal notranslate"><span class="pre">tw</span>&#160; <span class="pre">62%</span> <span class="pre">against</span> <span class="pre">a</span> <span class="pre">line</span> <span class="pre">of</span> <span class="pre">50%</span> <span class="pre">(+12):</span> <span class="pre">over;</span> <span class="pre">paused</span> <span class="pre">2,</span> <span class="pre">resumed</span> <span class="pre">0</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.pace.tick" title="crowsnest.pace.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(*[, settings, readings, lanes_for, ...])</p></td>
+<td><p>Assess every account once, and act on it when <code class="docutils literal notranslate"><span class="pre">settings.act</span> <span class="pre">==</span> <span class="pre">&quot;apply&quot;</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.pace.PAUSE_MESSAGE">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.pace.</span></span><span class="sig-name descname"><span class="pre">PAUSE_MESSAGE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Pace</span> <span class="pre">guard:</span> <span class="pre">this</span> <span class="pre">account</span> <span class="pre">is</span> <span class="pre">over</span> <span class="pre">its</span> <span class="pre">even</span> <span class="pre">line</span> <span class="pre">for</span> <span class="pre">the</span> <span class="pre">week.</span> <span class="pre">Land</span> <span class="pre">what</span> <span class="pre">is</span> <span class="pre">landable,</span> <span class="pre">write</span> <span class="pre">a</span> <span class="pre">`resume</span> <span class="pre">from:`</span> <span class="pre">line</span> <span class="pre">in</span> <span class="pre">your</span> <span class="pre">ledger</span> <span class="pre">saying</span> <span class="pre">where</span> <span class="pre">to</span> <span class="pre">pick</span> <span class="pre">up,</span> <span class="pre">and</span> <span class="pre">stop.'</span></span><a class="headerlink" href="#crowsnest.pace.PAUSE_MESSAGE" title="Link to this definition">#</a></dt>
+<dd><p>only it knows it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>What a lane over its line is told. A lane writes its own resume point</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.pace.RESUME_MESSAGE">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.pace.</span></span><span class="sig-name descname"><span class="pre">RESUME_MESSAGE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">&quot;Pace</span> <span class="pre">guard:</span> <span class="pre">this</span> <span class="pre">account</span> <span class="pre">is</span> <span class="pre">back</span> <span class="pre">under</span> <span class="pre">its</span> <span class="pre">line</span> <span class="pre">(or</span> <span class="pre">its</span> <span class="pre">week</span> <span class="pre">reset).</span> <span class="pre">Resume</span> <span class="pre">from</span> <span class="pre">your</span> <span class="pre">ledger's</span> <span class="pre">`resume</span> <span class="pre">from:`</span> <span class="pre">line.&quot;</span></span><a class="headerlink" href="#crowsnest.pace.RESUME_MESSAGE" title="Link to this definition">#</a></dt>
+<dd><p>What a paused lane is told when the account has room again.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.pace.STALE_MINUTES">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.pace.</span></span><span class="sig-name descname"><span class="pre">STALE_MINUTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">120.0</span></span><a class="headerlink" href="#crowsnest.pace.STALE_MINUTES" title="Link to this definition">#</a></dt>
+<dd><p>A reading older than this many minutes is reported but never acted on.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.pace.assess">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.pace.</span></span><span class="sig-name descname"><span class="pre">assess</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reading</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/pace.html#assess"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.pace.assess" title="Link to this definition">#</a></dt>
+<dd><p>One account against its line: <code class="docutils literal notranslate"><span class="pre">{profile,</span> <span class="pre">pct,</span> <span class="pre">line,</span> <span class="pre">over,</span> <span class="pre">state,</span> <span class="pre">stale}</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">state</span></code> is <code class="docutils literal notranslate"><span class="pre">over</span></code> (<code class="docutils literal notranslate"><span class="pre">ahead</span></code> points or more over the line), <code class="docutils literal notranslate"><span class="pre">under</span></code> (<code class="docutils literal notranslate"><span class="pre">resume</span></code> or
+more under it) or <code class="docutils literal notranslate"><span class="pre">on</span> <span class="pre">line</span></code>; <code class="docutils literal notranslate"><span class="pre">unknown</span></code> when the reading has no reset time.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.pace.dflt_store_dir">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.pace.</span></span><span class="sig-name descname"><span class="pre">dflt_store_dir</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/pace.html#dflt_store_dir"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.pace.dflt_store_dir" title="Link to this definition">#</a></dt>
+<dd><p>Where the paused-lane list is kept: <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/pace</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.pace.even_line">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.pace.</span></span><span class="sig-name descname"><span class="pre">even_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">resets_at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/pace.html#even_line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.pace.even_line" title="Link to this definition">#</a></dt>
+<dd><p>Usage the even line asks for at <code class="docutils literal notranslate"><span class="pre">now</span></code>: 0 at the week’s start, <code class="docutils literal notranslate"><span class="pre">target</span> <span class="pre">-</span> <span class="pre">reserve</span></code> at the reset.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">reset</span> <span class="o">=</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">even_line</span><span class="p">(</span><span class="n">reset</span><span class="p">,</span> <span class="n">reset</span> <span class="o">-</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">84</span><span class="p">),</span> <span class="n">settings</span><span class="o">=</span><span class="n">PaceSettings</span><span class="p">())</span>
+</span><span data-line="3"><span class="go">45.0</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">even_line</span><span class="p">(</span><span class="n">reset</span><span class="p">,</span> <span class="n">reset</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">settings</span><span class="o">=</span><span class="n">PaceSettings</span><span class="p">())</span>
+</span><span data-line="5"><span class="go">90.0</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.pace.lanes_of">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.pace.</span></span><span class="sig-name descname"><span class="pre">lanes_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">profile</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">patterns</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/pace.html#lanes_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.pace.lanes_of" title="Link to this definition">#</a></dt>
+<dd><p>The live sessions of <code class="docutils literal notranslate"><span class="pre">profile</span></code>’s home whose name matches one of <code class="docutils literal notranslate"><span class="pre">patterns</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.pace.report_line">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.pace.</span></span><span class="sig-name descname"><span class="pre">report_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/pace.html#report_line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.pace.report_line" title="Link to this definition">#</a></dt>
+<dd><p>One account’s line: <code class="docutils literal notranslate"><span class="pre">tw</span>&#160; <span class="pre">62%</span> <span class="pre">against</span> <span class="pre">a</span> <span class="pre">line</span> <span class="pre">of</span> <span class="pre">50%</span> <span class="pre">(+12):</span> <span class="pre">over;</span> <span class="pre">paused</span> <span class="pre">2,</span> <span class="pre">resumed</span> <span class="pre">0</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.pace.tick">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.pace.</span></span><span class="sig-name descname"><span class="pre">tick</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">readings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lanes_for</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tell</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/pace.html#tick"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.pace.tick" title="Link to this definition">#</a></dt>
+<dd><p>Assess every account once, and act on it when <code class="docutils literal notranslate"><span class="pre">settings.act</span> <span class="pre">==</span> <span class="pre">&quot;apply&quot;</span></code>.</p>
+<p>Returns <code class="docutils literal notranslate"><span class="pre">{&quot;applied&quot;:</span> <span class="pre">bool,</span> <span class="pre">&quot;accounts&quot;:</span> <span class="pre">[{...,</span> <span class="pre">&quot;paused&quot;:</span> <span class="pre">[...],</span> <span class="pre">&quot;resumed&quot;:</span> <span class="pre">[...],</span>
+<span class="pre">&quot;pending&quot;:</span> <span class="pre">{lane:</span> <span class="pre">why}}]}</span></code>. A lane already paused is not told again; a paused lane whose
+session is gone is forgotten. Nothing is sent for a stale reading.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.ownwork.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.ownwork</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.page_server.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.page_server</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=0749b9a1"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>
