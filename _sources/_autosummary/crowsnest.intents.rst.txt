@@ -10,16 +10,21 @@ crowsnest.intents
    
       KINDS
       STATUSES
+      LIMITS_DOC
+      BATCH_LEFT
       HELD_FIELDS
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      budget
+      budget_line
       held
       keyed_id
       limit
       limit_text
+      limits_in_force
       put
       status
       withdraw

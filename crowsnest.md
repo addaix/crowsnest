@@ -1,4 +1,4 @@
-> built 2026-12-04 19:52 UTC from b4c0ed7 (main) · crowsnest 0.0.174. Details: build_info.json
+> built 2026-12-05 10:42 UTC from 62f757e (main) · crowsnest 0.0.175. Details: build_info.json
 
 # index.html.md
 
@@ -3158,7 +3158,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_dde968e0-4f33-4960-a00d-e35e0f309013', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '795', 'RUNNER_NAME': 'GitHub Actions 1000078610', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_dde968e0-4f33-4960-a00d-e35e0f309013', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1836', 'GITHUB_SHA': 'b4c0ed7d3fa92f3907e8529654c9dae8a8ccf77c', 'GITHUB_WORKFLOW_REF': 'thorwhalen/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_15b2a323-3df4-4f03-b585-8e619197fb37', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_dde968e0-4f33-4960-a00d-e35e0f309013', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_dde968e0-4f33-4960-a00d-e35e0f309013', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '5c4ec854f2784494a29de451f6439a59', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47412377531', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_dde968e0-4f33-4960-a00d-e35e0f309013', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '3432db14-1828-8b4b-91bc-1b97e7157646.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_dde968e0-4f33-4960-a00d-e35e0f309013', 'GITHUB_WORKFLOW_SHA': 'b4c0ed7d3fa92f3907e8529654c9dae8a8ccf77c', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:18445', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_dde968e0-4f33-4960-a00d-e35e0f309013', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-04T19:52:28Z", "package": {"name": "crowsnest", "version": "0.0.174", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "b4c0ed7d3fa92f3907e8529654c9dae8a8ccf77c", "short_commit": "b4c0ed7", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/crowsnest", "commit_url": "https://github.com/thorwhalen/crowsnest/commit/b4c0ed7d3fa92f3907e8529654c9dae8a8ccf77c", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/crowsnest", "sha": "b4c0ed7d3fa92f3907e8529654c9dae8a8ccf77c", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47412377531", "run_url": "https://github.com/thorwhalen/crowsnest/actions/runs/47412377531", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.174", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/crowsnest && cd crowsnest\\\\ngit checkout b4c0ed7d3fa92f3907e8529654c9dae8a8ccf77c\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_f6997269-f240-41de-b267-6ccd0ff97546', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '798', 'RUNNER_NAME': 'GitHub Actions 1000079489', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_f6997269-f240-41de-b267-6ccd0ff97546', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2172', 'GITHUB_SHA': '62f757e2ebf10a375e978279b85b01ba023d1379', 'GITHUB_WORKFLOW_REF': 'thorwhalen/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_dbc43089-aa1d-4575-aaf8-5559fe23a464', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_f6997269-f240-41de-b267-6ccd0ff97546', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_f6997269-f240-41de-b267-6ccd0ff97546', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'e48d7a4bd1d34aecadcfe6818e1b965f', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47510553093', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_f6997269-f240-41de-b267-6ccd0ff97546', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'f16d65fa-e4aa-884a-bc8a-1ea7fc2827ae.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_f6997269-f240-41de-b267-6ccd0ff97546', 'GITHUB_WORKFLOW_SHA': '62f757e2ebf10a375e978279b85b01ba023d1379', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:15605', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_f6997269-f240-41de-b267-6ccd0ff97546', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-05T10:42:24Z", "package": {"name": "crowsnest", "version": "0.0.175", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "62f757e2ebf10a375e978279b85b01ba023d1379", "short_commit": "62f757e", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/crowsnest", "commit_url": "https://github.com/thorwhalen/crowsnest/commit/62f757e2ebf10a375e978279b85b01ba023d1379", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/crowsnest", "sha": "62f757e2ebf10a375e978279b85b01ba023d1379", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47510553093", "run_url": "https://github.com/thorwhalen/crowsnest/actions/runs/47510553093", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.175", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/crowsnest && cd crowsnest\\\\ngit checkout 62f757e2ebf10a375e978279b85b01ba023d1379\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -5469,23 +5469,40 @@ only when `QUEUE_HOURS` hours’ worth already wait, so a flood stays bounded. T
 owner changes a source’s limit with [`limit()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limit): lowering (`0` pauses) applies at the
 courier’s next tick, raising waits for the owner’s Approve on the page, like a held message.
 
+**The budget** (tw_platform#742). The courier publishes the limits the owner set into the
+store ([`LIMITS_DOC`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.LIMITS_DOC)), so [`put()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put) on another machine counts against the limit in
+force. [`budget()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.budget) says how many of a source’s messages are left this hour and when
+the next frees up; [`budget_line()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.budget_line) words it as the last line of a sender’s answer,
+asking the assistant to warn the owner when few are left and, at [`BATCH_LEFT`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.BATCH_LEFT), to
+offer to batch further requests into one message to the lookout.
+
 ### Module Attributes
 
-| [`KINDS`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.KINDS)       | the ones handed to a session, then the two the courier answers itself.                                          |
-|--------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| [`STATUSES`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.STATUSES)    | Every status an intent can have, in the order it goes through them.                                             |
-| [`HELD_FIELDS`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.HELD_FIELDS) | The fixed shape of one held intent, as [`held()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.held) lists it (#137). |
+| [`KINDS`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.KINDS)       | the ones handed to a session, then the two the courier answers itself.                                                                                                                                                                               |
+|--------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`STATUSES`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.STATUSES)    | Every status an intent can have, in the order it goes through them.                                                                                                                                                                                  |
+| [`LIMITS_DOC`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.LIMITS_DOC)  | The document, in the store's `console` collection, where the courier publishes the hourly limits the owner set (`{"limits": {source: {"per_hour", "at"}}}`), so a sender on another machine counts against the limit in force, not only its own pin. |
+| [`BATCH_LEFT`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.BATCH_LEFT)  | How many messages left this hour make the budget line ask the assistant to offer batching (several requests in one message to the lookout, which forwards each).                                                                                     |
+| [`HELD_FIELDS`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.HELD_FIELDS) | The fixed shape of one held intent, as [`held()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.held) lists it (#137).                                                                                                                                      |
 
 ### Functions
 
-| [`held`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.held)(\*, store)                                  | The intents waiting for the owner's tap on the page, oldest first (#137).                                   |
-|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
-| [`keyed_id`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry.                            |
-| [`limit`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limit)(source, per_hour, \*, store[, by, now])    | Ask the courier to set `source`'s hourly limit to `per_hour`; the record.                                   |
-| [`limit_text`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limit_text)(source, per_hour)                     | What a limit request says, on the owner's card: the courier applies only one whose words are exactly these. |
-| [`put`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                            |
-| [`status`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                     |
-| [`withdraw`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.                                 |
+| [`budget`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.budget)(source, \*, store, pinned[, now])         | How much of `source`'s hourly limit is left: `{source, per_hour, used, left, frees_at}`.                                                                                                     |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`budget_line`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.budget_line)(budget, \*[, warn_left, batch_left]) | The one line a sender's answer ends with: what is left this hour, and what the assistant should do about it, worded to be said aloud in one short sentence.                                  |
+| [`held`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.held)(\*, store)                                  | The intents waiting for the owner's tap on the page, oldest first (#137).                                                                                                                    |
+| [`keyed_id`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry.                                                                                                             |
+| [`limit`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limit)(source, per_hour, \*, store[, by, now])    | Ask the courier to set `source`'s hourly limit to `per_hour`; the record.                                                                                                                    |
+| [`limit_text`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limit_text)(source, per_hour)                     | What a limit request says, on the owner's card: the courier applies only one whose words are exactly these.                                                                                  |
+| [`limits_in_force`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limits_in_force)(store)                           | The hourly limits the owner set, per source, as the courier last published them in the store ([`LIMITS_DOC`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.LIMITS_DOC)); `{}` when it has published none. |
+| [`put`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                                                                                                             |
+| [`status`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                                                                                                      |
+| [`withdraw`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.                                                                                                                  |
+
+### crowsnest.intents.BATCH_LEFT *= 2*
+
+How many messages left this hour make the budget line ask the assistant to offer
+batching (several requests in one message to the lookout, which forwards each).
 
 ### crowsnest.intents.HELD_FIELDS *= ('id', 'kind', 'session', 'home', 'text', 'source', 'asked_at', 'expires_at')*
 
@@ -5498,9 +5515,57 @@ the ones handed to a session, then the two the courier answers itself.
 * **Type:**
   The page’s kinds
 
+### crowsnest.intents.LIMITS_DOC *= 'limits'*
+
+The document, in the store’s `console` collection, where the courier publishes the
+hourly limits the owner set (`{"limits": {source: {"per_hour", "at"}}}`), so a
+sender on another machine counts against the limit in force, not only its own pin.
+
 ### crowsnest.intents.STATUSES *= ('queued', 'handed', 'done', 'failed')*
 
 Every status an intent can have, in the order it goes through them.
+
+### crowsnest.intents.budget(source, , store, pinned, now=None)
+
+How much of `source`’s hourly limit is left: `{source, per_hour, used, left,
+frees_at}`.
+
+`per_hour` is the limit in force ([`limits_in_force()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limits_in_force)), else `pinned` (the
+sender’s own pin). `used` counts the source’s messages queued in the last hour,
+the ones just sent included, `left` what remains before a message waits its turn,
+and `frees_at` (a UTC datetime, or `None` when none was sent this hour) when the
+next one frees up: an hour after the oldest message that still holds a place.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.intents.budget_line(budget, , warn_left=None, batch_left=2)
+
+The one line a sender’s answer ends with: what is left this hour, and what the
+assistant should do about it, worded to be said aloud in one short sentence.
+
+`warn_left` is how few left make it tell the owner (default: a quarter of the
+limit, at least one more than `batch_left`); at `batch_left` or fewer it also
+offers to batch further requests into one message to the lookout.
+
+```pycon
+>>> from datetime import datetime, timezone
+>>> at = datetime(2026, 12, 5, 13, 5, tzinfo=timezone.utc)
+>>> b = dict(source='claude-ai', per_hour=20, used=3, left=17, frees_at=at)
+>>> budget_line(b)
+'Budget: 17 of 20 messages left this hour; the next frees at 13:05 UTC.'
+>>> budget_line({**b, 'used': 16, 'left': 4})[:62]
+'Budget: 4 of 20 messages left this hour; the next frees at 13:'
+>>> 'Tell the owner' in budget_line({**b, 'used': 16, 'left': 4})
+True
+>>> 'lookout' in budget_line({**b, 'used': 18, 'left': 2})
+True
+>>> budget_line({**b, 'per_hour': 0, 'left': 0})[:35]
+'Budget: messages from here are paus'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.intents.held(, store)
 
@@ -5554,6 +5619,18 @@ words are exactly these.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.intents.limits_in_force(store)
+
+The hourly limits the owner set, per source, as the courier last published them
+in the store ([`LIMITS_DOC`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.LIMITS_DOC)); `{}` when it has published none.
+
+Only display and counting read it: the courier enforces its own copy, so a document
+written here by anyone else changes what a sender is told, never what is released.
+A value that is not a whole number from 0 to `MAX_LIMIT` is ignored.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 ### crowsnest.intents.put(kind, session, text='', , store, idempotency_key=None, source=None, max_per_hour=None, now=None)
 
@@ -12513,7 +12590,7 @@ Where a reader that wants only *new* lines should start: the end of the file now
 
 # About this build
 
-This documentation was built on **2026-12-04 19:52 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/b4c0ed7d3fa92f3907e8529654c9dae8a8ccf77c"><code>b4c0ed7</code></a> on branch <code>main</code>, for **crowsnest 0.0.174** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 10:42 UTC** from commit <a href="https://github.com/thorwhalen/crowsnest/commit/62f757e2ebf10a375e978279b85b01ba023d1379"><code>62f757e</code></a> on branch <code>main</code>, for **crowsnest 0.0.175** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -12522,7 +12599,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/b4c0ed7d3fa92f3907e8529654c9dae8a8ccf77c"><code>b4c0ed7d3fa92f3907e8529654c9dae8a8ccf77c</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/crowsnest/commit/62f757e2ebf10a375e978279b85b01ba023d1379"><code>62f757e2ebf10a375e978279b85b01ba023d1379</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -12533,9 +12610,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/crowsnest</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47412377531">47412377531</a> |
+| Run          | <a href="https://github.com/thorwhalen/crowsnest/actions/runs/47510553093">47510553093</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>b4c0ed7d3fa92f3907e8529654c9dae8a8ccf77c</code> (in the history of the built commit) |
+| Event commit | <code>62f757e2ebf10a375e978279b85b01ba023d1379</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -12560,13 +12637,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.174/">0.0.174</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.175/">0.0.175</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/crowsnest && cd crowsnest
-git checkout b4c0ed7d3fa92f3907e8529654c9dae8a8ccf77c
+git checkout 62f757e2ebf10a375e978279b85b01ba023d1379
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

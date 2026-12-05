@@ -38,23 +38,40 @@ only when `QUEUE_HOURS` hours’ worth already wait, so a flood stays bounded. T
 owner changes a source’s limit with [`limit()`](#crowsnest.intents.limit): lowering (`0` pauses) applies at the
 courier’s next tick, raising waits for the owner’s Approve on the page, like a held message.
 
+**The budget** (tw_platform#742). The courier publishes the limits the owner set into the
+store ([`LIMITS_DOC`](#crowsnest.intents.LIMITS_DOC)), so [`put()`](#crowsnest.intents.put) on another machine counts against the limit in
+force. [`budget()`](#crowsnest.intents.budget) says how many of a source’s messages are left this hour and when
+the next frees up; [`budget_line()`](#crowsnest.intents.budget_line) words it as the last line of a sender’s answer,
+asking the assistant to warn the owner when few are left and, at [`BATCH_LEFT`](#crowsnest.intents.BATCH_LEFT), to
+offer to batch further requests into one message to the lookout.
+
 ### Module Attributes
 
-| [`KINDS`](#crowsnest.intents.KINDS)       | the ones handed to a session, then the two the courier answers itself.                                          |
-|--------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| [`STATUSES`](#crowsnest.intents.STATUSES)    | Every status an intent can have, in the order it goes through them.                                             |
-| [`HELD_FIELDS`](#crowsnest.intents.HELD_FIELDS) | The fixed shape of one held intent, as [`held()`](#crowsnest.intents.held) lists it (#137). |
+| [`KINDS`](#crowsnest.intents.KINDS)       | the ones handed to a session, then the two the courier answers itself.                                                                                                                                                                               |
+|--------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`STATUSES`](#crowsnest.intents.STATUSES)    | Every status an intent can have, in the order it goes through them.                                                                                                                                                                                  |
+| [`LIMITS_DOC`](#crowsnest.intents.LIMITS_DOC)  | The document, in the store's `console` collection, where the courier publishes the hourly limits the owner set (`{"limits": {source: {"per_hour", "at"}}}`), so a sender on another machine counts against the limit in force, not only its own pin. |
+| [`BATCH_LEFT`](#crowsnest.intents.BATCH_LEFT)  | How many messages left this hour make the budget line ask the assistant to offer batching (several requests in one message to the lookout, which forwards each).                                                                                     |
+| [`HELD_FIELDS`](#crowsnest.intents.HELD_FIELDS) | The fixed shape of one held intent, as [`held()`](#crowsnest.intents.held) lists it (#137).                                                                                                                                      |
 
 ### Functions
 
-| [`held`](#crowsnest.intents.held)(\*, store)                                  | The intents waiting for the owner's tap on the page, oldest first (#137).                                   |
-|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
-| [`keyed_id`](#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry.                            |
-| [`limit`](#crowsnest.intents.limit)(source, per_hour, \*, store[, by, now])    | Ask the courier to set `source`'s hourly limit to `per_hour`; the record.                                   |
-| [`limit_text`](#crowsnest.intents.limit_text)(source, per_hour)                     | What a limit request says, on the owner's card: the courier applies only one whose words are exactly these. |
-| [`put`](#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                            |
-| [`status`](#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                     |
-| [`withdraw`](#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.                                 |
+| [`budget`](#crowsnest.intents.budget)(source, \*, store, pinned[, now])         | How much of `source`'s hourly limit is left: `{source, per_hour, used, left, frees_at}`.                                                                                                     |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`budget_line`](#crowsnest.intents.budget_line)(budget, \*[, warn_left, batch_left]) | The one line a sender's answer ends with: what is left this hour, and what the assistant should do about it, worded to be said aloud in one short sentence.                                  |
+| [`held`](#crowsnest.intents.held)(\*, store)                                  | The intents waiting for the owner's tap on the page, oldest first (#137).                                                                                                                    |
+| [`keyed_id`](#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry.                                                                                                             |
+| [`limit`](#crowsnest.intents.limit)(source, per_hour, \*, store[, by, now])    | Ask the courier to set `source`'s hourly limit to `per_hour`; the record.                                                                                                                    |
+| [`limit_text`](#crowsnest.intents.limit_text)(source, per_hour)                     | What a limit request says, on the owner's card: the courier applies only one whose words are exactly these.                                                                                  |
+| [`limits_in_force`](#crowsnest.intents.limits_in_force)(store)                           | The hourly limits the owner set, per source, as the courier last published them in the store ([`LIMITS_DOC`](#crowsnest.intents.LIMITS_DOC)); `{}` when it has published none. |
+| [`put`](#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                                                                                                             |
+| [`status`](#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                                                                                                      |
+| [`withdraw`](#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.                                                                                                                  |
+
+### crowsnest.intents.BATCH_LEFT *= 2*
+
+How many messages left this hour make the budget line ask the assistant to offer
+batching (several requests in one message to the lookout, which forwards each).
 
 ### crowsnest.intents.HELD_FIELDS *= ('id', 'kind', 'session', 'home', 'text', 'source', 'asked_at', 'expires_at')*
 
@@ -67,9 +84,57 @@ the ones handed to a session, then the two the courier answers itself.
 * **Type:**
   The page’s kinds
 
+### crowsnest.intents.LIMITS_DOC *= 'limits'*
+
+The document, in the store’s `console` collection, where the courier publishes the
+hourly limits the owner set (`{"limits": {source: {"per_hour", "at"}}}`), so a
+sender on another machine counts against the limit in force, not only its own pin.
+
 ### crowsnest.intents.STATUSES *= ('queued', 'handed', 'done', 'failed')*
 
 Every status an intent can have, in the order it goes through them.
+
+### crowsnest.intents.budget(source, , store, pinned, now=None)
+
+How much of `source`’s hourly limit is left: `{source, per_hour, used, left,
+frees_at}`.
+
+`per_hour` is the limit in force ([`limits_in_force()`](#crowsnest.intents.limits_in_force)), else `pinned` (the
+sender’s own pin). `used` counts the source’s messages queued in the last hour,
+the ones just sent included, `left` what remains before a message waits its turn,
+and `frees_at` (a UTC datetime, or `None` when none was sent this hour) when the
+next one frees up: an hour after the oldest message that still holds a place.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.intents.budget_line(budget, , warn_left=None, batch_left=2)
+
+The one line a sender’s answer ends with: what is left this hour, and what the
+assistant should do about it, worded to be said aloud in one short sentence.
+
+`warn_left` is how few left make it tell the owner (default: a quarter of the
+limit, at least one more than `batch_left`); at `batch_left` or fewer it also
+offers to batch further requests into one message to the lookout.
+
+```pycon
+>>> from datetime import datetime, timezone
+>>> at = datetime(2026, 12, 5, 13, 5, tzinfo=timezone.utc)
+>>> b = dict(source='claude-ai', per_hour=20, used=3, left=17, frees_at=at)
+>>> budget_line(b)
+'Budget: 17 of 20 messages left this hour; the next frees at 13:05 UTC.'
+>>> budget_line({**b, 'used': 16, 'left': 4})[:62]
+'Budget: 4 of 20 messages left this hour; the next frees at 13:'
+>>> 'Tell the owner' in budget_line({**b, 'used': 16, 'left': 4})
+True
+>>> 'lookout' in budget_line({**b, 'used': 18, 'left': 2})
+True
+>>> budget_line({**b, 'per_hour': 0, 'left': 0})[:35]
+'Budget: messages from here are paus'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.intents.held(, store)
 
@@ -123,6 +188,18 @@ words are exactly these.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.intents.limits_in_force(store)
+
+The hourly limits the owner set, per source, as the courier last published them
+in the store ([`LIMITS_DOC`](#crowsnest.intents.LIMITS_DOC)); `{}` when it has published none.
+
+Only display and counting read it: the courier enforces its own copy, so a document
+written here by anyone else changes what a sender is told, never what is released.
+A value that is not a whole number from 0 to `MAX_LIMIT` is ignored.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 ### crowsnest.intents.put(kind, session, text='', , store, idempotency_key=None, source=None, max_per_hour=None, now=None)
 
