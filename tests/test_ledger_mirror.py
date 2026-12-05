@@ -6,6 +6,7 @@ fills exactly as rsync fills a remote one (newer wins, times kept, nothing delet
 
 from __future__ import annotations
 
+import json
 import os
 import time
 
@@ -141,7 +142,7 @@ def test_temp_files_symlinks_and_caches_never_reach_the_mirror(folders, tmp_path
     outside.write_text("not a ledger")
     (ledgers / "link.md").symlink_to(outside)
     assert ledger_mirror.push(str(mirror), ledger_dir=ledgers, stamp_path=stamp)["ok"]
-    assert sorted(p.name for p in mirror.rglob("*")) == ["alpha.md"]
+    assert sorted(p.name for p in mirror.rglob("*")) == ["_mirror.json", "alpha.md"]
     argv = ledger_mirror.rsync_tree_argv(str(ledgers), "box:/m")
     assert {"--exclude=*.tmp", "--exclude=.*", "--exclude=__pycache__"} <= set(argv)
 
@@ -189,3 +190,39 @@ def test_publish_still_sends_the_page_when_the_ledgers_cannot_go(
     cli.publish(home=str(tmp_path / "home"))
     assert page.is_file() and "mirorr" in capsys.readouterr().err
     assert "!! ledgers:" in cli._ledger_alarm()
+
+
+def test_push_stamps_the_mirror_with_machine_and_time_and_expands_the_placeholder(
+    folders,
+):
+    ledgers, mirror, stamp = folders
+    (ledgers / "alpha.md").write_text("# alpha\n")
+    template = str(mirror.parent / "{machine}")
+    out = ledger_mirror.push(
+        template, ledger_dir=ledgers, stamp_path=stamp, clock=lambda: NOW, machine="mac"
+    )
+    assert out["ok"] and out["to"] == str(mirror.parent / "mac")
+    got = json.loads((mirror.parent / "mac" / ledger_mirror.MIRROR_STAMP).read_text())
+    assert (
+        got["machine"] == "mac"
+        and got["pushed_at"] == out["started"]
+        and got["files"] == 1
+    )
+    # the stamp is not a ledger: it never counts as one
+    assert ledger_mirror.stale(
+        ledger_dir=ledgers, stamp_path=stamp, clock=lambda: NOW + 9999
+    ) == {
+        "names": [],
+        "last_ok": out["last_ok"],
+        "error": "",
+        "never": False,
+    }
+
+
+def test_two_machines_push_into_mirrors_of_their_own(folders):
+    ledgers, mirror, stamp = folders
+    (ledgers / "alpha.md").write_text("# alpha\n")
+    template = str(mirror.parent / "{machine}")
+    for name in ("mac", "tw"):
+        ledger_mirror.push(template, ledger_dir=ledgers, stamp_path=stamp, machine=name)
+    assert {p.name for p in mirror.parent.iterdir()} == {"mac", "tw"}

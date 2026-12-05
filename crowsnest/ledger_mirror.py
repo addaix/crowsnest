@@ -12,10 +12,12 @@ that happen to use one session name never overwrite each other.
 
     # ~/.config/crowsnest/config.toml
     [ledgers]
-    mirror = "me@myserver:/srv/ledger-hosts/laptop"     # or a local directory
+    mirror = "me@myserver:/srv/ledger-hosts/{machine}"  # or a local directory; {machine} is this host
     url = "https://example.com/ledgers/laptop/{name}.md"  # one ledger's page; {name} is its stem
     page = "https://example.com/ledgers"                  # every ledger, newest first
 
+Each push also writes ``_mirror.json`` (machine, push time, ledger count) into the folder it
+sends, so a mirror says which machine it came from and when it last heard from it (#142).
 Each push records how it went in ``<data dir>/ledger-push.json``. :func:`stale` reads that
 record and the folder's times, and lists the ledgers changed since the last push that
 worked, once they have had ``grace`` seconds to go: that is the check that would have said,
@@ -45,10 +47,12 @@ from crowsnest.paths import data_dir
 
 __all__ = [
     "DFLT_GRACE",
+    "MIRROR_STAMP",
     "STAMP_NAME",
     "dflt_tree_copy",
     "link",
     "local_tree_copy",
+    "machine_name",
     "push",
     "rsync_tree_copy",
     "stale",
@@ -59,6 +63,14 @@ TreeCopy = Callable[[str, str], None]
 
 #: Where :func:`push` records its last run, under the data directory.
 STAMP_NAME = "ledger-push.json"
+
+#: The file each push writes into the folder it sends, so a mirror says which machine it
+#: came from and when it was last pushed (#142). Not a ``.md``: ledger readers skip it.
+MIRROR_STAMP = "_mirror.json"
+
+#: ``{machine}`` in a mirror string is replaced by :func:`machine_name`, so one config line
+#: serves every machine and each pushes into a mirror of its own.
+MACHINE_PLACEHOLDER = "{machine}"
 
 #: Seconds a changed ledger is given to reach its mirror before :func:`stale` names it:
 #: several scheduled runs, so one dropped connection is not an alarm.
@@ -81,6 +93,31 @@ RSYNC_VANISHED = 24
 
 def _skip(name: str) -> bool:
     return any(fnmatch.fnmatch(name, pat) for pat in SKIPPED)
+
+
+def machine_name() -> str:
+    """This machine's short host name (``$CROWSNEST_MACHINE`` overrides it).
+
+    >>> machine_name() != ''
+    True
+    """
+    import socket
+
+    return os.environ.get("CROWSNEST_MACHINE") or socket.gethostname().split(".")[0]
+
+
+def _write_mirror_stamp(src: Path, *, machine: str, pushed: str, files: int) -> None:
+    """Write :data:`MIRROR_STAMP` into ``src`` so the copy carries it (best effort)."""
+    try:
+        (src / MIRROR_STAMP).write_text(
+            json.dumps(
+                {"machine": machine, "pushed_at": pushed, "files": files}, indent=2
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    except OSError:
+        pass  # a read-only ledger folder still pushes, just without the stamp
 
 
 def _iso(t: float) -> str:
@@ -213,8 +250,12 @@ def push(
     copy: TreeCopy | None = None,
     stamp_path: str | Path | None = None,
     clock: Callable[[], float] = time.time,
+    machine: str = "",
 ) -> dict:
     """Copy the whole ledger folder to ``mirror`` and record how it went.
+
+    ``{machine}`` in ``mirror`` becomes ``machine`` (default :func:`machine_name`), and the
+    folder is stamped with it and the push time (:data:`MIRROR_STAMP`) before it is sent.
 
     Returns ``{"ok", "to", "files", "started", "last_ok", "error"}``. A failure is
     recorded and returned, not raised, so a scheduled run that also publishes a page
@@ -225,6 +266,8 @@ def push(
             "a ledger push needs a mirror: [ledgers] mirror in the config file"
         )
     src = _ledger_dir(ledger_dir)
+    machine = machine or machine_name()
+    mirror = mirror.replace(MACHINE_PLACEHOLDER, machine)
     copy = copy or dflt_tree_copy(mirror)
     before = _read_stamp(stamp_path)
     started = clock()
@@ -243,6 +286,12 @@ def push(
         _write_stamp(record, stamp_path)
         return record
     try:
+        _write_mirror_stamp(
+            src,
+            machine=machine,
+            pushed=record["started"],
+            files=sum(1 for _ in src.glob("*.md")),
+        )
         copy(str(src), mirror)
     except Exception as e:  # noqa: BLE001 -- recorded; stale() is the alarm
         record["error"] = str(e) or type(e).__name__
@@ -269,6 +318,8 @@ def stale(
     """
     src = _ledger_dir(ledger_dir)
     stamp = _read_stamp(stamp_path)
+    if mirror is not None:
+        mirror = mirror.replace(MACHINE_PLACEHOLDER, machine_name())
     if mirror is not None and stamp.get("to") != mirror:
         stamp = {}
     last_ok = float(stamp.get("last_ok_ts") or 0.0)
