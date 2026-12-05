@@ -124,13 +124,14 @@ _PAGE = """<!doctype html>
 <header class="top">
 <div class="bar"><span class="brand">{title}</span>
 <div id="lenses" class="seg" role="group" aria-label="How to look at it"></div>
-<button id="fresh" class="fresh" type="button"></button>
 <button id="nav-open" class="iconbtn" type="button" aria-label="Other pages" aria-expanded="false"{nav_hidden}>{icon_menu}</button></div>
 <nav id="nav" aria-label="Other pages">{nav}</nav>
 </header>
-<div id="boxes" class="picks boxes" role="group" aria-label="What to list" hidden></div>
+<div class="under"><div id="boxes" class="picks boxes" role="group" aria-label="What to list" hidden></div>
 <p id="sentence" class="sentence" role="status"></p>
+<button id="fresh" class="fresh" type="button"></button></div>
 <main>
+<section id="approvals" aria-label="{approvals}"></section>
 <section id="lens-map" aria-label="Map"><div id="brief"></div>
 <div class="stage">
 <div class="maphead"><button id="explore-close" class="iconbtn" type="button" aria-label="Close the map" hidden>{icon_x}</button>
@@ -154,7 +155,7 @@ _PAGE = """<!doctype html>
 <aside id="layers" aria-label="Layers and key" hidden><button id="layers-close" class="iconbtn shut" type="button" aria-label="Close">{icon_x}</button><div id="layers-body"></div></aside>
 <script type="application/json" id="relations-data">{data}</script>
 <script type="application/json" id="relations-config">{config}</script>
-<script>{library}</script>
+<script>{library}</script>{store}
 <script>{script}</script>
 </body></html>
 """
@@ -329,6 +330,7 @@ def render_relations_page(
     every: float | None = None,
     answers: Mapping | None = None,
     questions_href: str = "",
+    console=None,
 ) -> str:
     """``doc`` (:func:`crowsnest.relations.relations`'s document) as one self-contained
     HTML page.
@@ -345,7 +347,16 @@ def render_relations_page(
     are the owner's unread answers, listed in the inbox under what the sessions ask; ``None`` leaves that lane out, which is not the
     same as an empty one ("nothing unread"). ``questions_href`` is the address of the
     full record of the owner's questions, linked under them.
+
+    ``console`` is the page's console store (a :class:`crowsnest.report.ConsoleStore`, or
+    the base address of one): given it, the page has a place named
+    :data:`crowsnest.words.APPROVALS`, first among its lenses, that reads the store's
+    ``intents`` while the page is open and lists the messages waiting for the owner's
+    yes, each with Approve and Decline, and a count beside its name. Without it the page
+    asks nothing of anyone and has no such place.
     """
+    from crowsnest.words import APPROVALS
+
     if entry not in ENTRIES:
         raise ValueError(f"entry must be one of {', '.join(ENTRIES)}, not {entry!r}")
     links = _nav(nav, current)
@@ -361,6 +372,18 @@ def render_relations_page(
         }
     if is_page_address(questions_href):
         config["questions_href"] = str(questions_href).strip()
+    store = ""
+    if console is not None:
+        from crowsnest.report import HTTP_STORE_SCRIPT, ConsoleStore
+
+        if isinstance(console, str):
+            console = ConsoleStore(console)
+        config["console"] = {"url": console.url, "poll": int(console.poll_seconds)}
+        config["approvals"] = {
+            key: APPROVALS[key]
+            for key in ("label", "one", "many", "slug", "says", "empty")
+        }
+        store = f"\n<script>{HTTP_STORE_SCRIPT}</script>"
     return _PAGE.format(
         title=_html.escape(title),
         tokens=_TOKENS,
@@ -371,5 +394,7 @@ def render_relations_page(
         config=json.dumps(config).replace("<", "\\u003c"),
         library=(_DATA / LIBRARY).read_text(encoding="utf-8"),
         script=(_DATA / "page.js").read_text(encoding="utf-8"),
+        store=store,
+        approvals=_html.escape(APPROVALS["label"]),
         **ICONS,
     )

@@ -1215,6 +1215,7 @@ def publish(
             config=config,
             as_of=made["made_at"],
             questions=made.get("questions"),
+            console=console or None,
         )
         beside = page.with_name("relations.html")
         beside.write_text(drawn["html"], encoding="utf-8")
@@ -2147,6 +2148,7 @@ def relations_page(
     title: str | None = None,
     as_of: str | None = None,
     questions: Sequence[Mapping] | None = None,
+    console=None,
     **read,
 ) -> dict:
     """The relations document as one self-contained page: ``{"html", "made_at", "counts"}``.
@@ -2161,6 +2163,11 @@ def relations_page(
     :func:`report` returns them under ``"questions"``; the inbox lists the unread ones as
     answers. Without them the inbox shows what the sessions ask and nothing else: reading
     every transcript for the questions is the report's work, not this page's.
+
+    ``console`` is the page's console store (its base address, or a
+    :class:`crowsnest.report.ConsoleStore`): with it the page has its Approvals place,
+    which reads the store while the page is open. :func:`publish` passes the one the
+    report beside it uses.
     """
     from crowsnest.config import relations_settings
     from crowsnest.relations_page import inbox_answers, render_relations_page
@@ -2177,6 +2184,7 @@ def relations_page(
         every=_snapshot_period(),
         answers=None if questions is None else inbox_answers(questions),
         questions_href=settings.questions_page,
+        console=console,
     )
     return {
         "html": html,
