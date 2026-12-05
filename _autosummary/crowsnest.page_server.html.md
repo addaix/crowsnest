@@ -1,0 +1,74 @@
+# crowsnest.page_server
+
+The crow’s nest page server: the pages each machine pushes, and the page’s document store.
+
+`mk_app(...)` returns a self-contained FastAPI app (needs the `server` extra:
+`pip install crowsnest[server]`). It renders nothing: each machine runs `crowsnest
+publish` on a schedule and puts its page into a data directory; this app hands the files
+back and says how old each is, so a frontend can tell “nothing changed” from “that machine
+is asleep”. Authentication is the host’s concern (enlace mounts it behind its own); pass
+`auth=` (a FastAPI dependency) to guard every route here instead.
+
+Two layouts, one per generation:
+
+* the **legacy host** (`legacy_host`, default `mac`): the page at `<root>/index.html`
+  and its store at `<root>/db`, served at the unprefixed routes. The Mac’s launchd job
+  writes there, and its rendered pages carry `/api/crowsnest` as their store URL.
+* **every other host**: `<hosts>/<host>/index.html` and `<hosts>/<host>/db`, served
+  under `/hosts/<host>/`. A host exists once its directory does: the machine’s own
+  publisher creates it, never a web request. Each host keeps its own store, so attention
+  ids never need a host in them.
+
+The store is plain JSON files at `<store>/<collection>/<id>.json` (the Mac’s courier
+rsyncs the same tree both ways). The page may only write what the reader does:
+`attention` by id (PUT, rewritten in place) and `intents` by append (POST); `live`
+and `console` are written only by the courier. The protocol is
+[`crowsnest.report.ConsoleStore`](crowsnest.report.html.md#crowsnest.report.ConsoleStore).
+
+Beside its page a machine may push `relations.html` (the map of its sessions), served at
+`/relations`. It may also push a folder of read-only session pages, one per session
+(`<session id>.html`, no script), to `<root>/sessions/`; they are served at
+`/sessions/<session id>.html` and every answer of that route, 404 included, carries
+`SESSION_PAGE_HEADERS`: they are the words of the owner’s sessions. There is no
+listing, share or token route.
+
+Data directories resolve at request time: an explicit keyword argument wins, then the
+environment variable (`CROWSNEST_PAGE`, `CROWSNEST_STORE`, `CROWSNEST_HOSTS`,
+`CROWSNEST_SESSIONS`, `CROWSNEST_LEGACY_HOST`), then `~/.local/share/crowsnest_page`.
+
+Endpoints: GET /health · GET /hosts · GET /stamp · GET /page · GET /relations ·
+GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · GET
+/sessions/{name}, and the seven stamp-to-POST ones again under `/hosts/{host}/`.
+
+```pycon
+>>> sorted(COLLECTIONS)
+['attention', 'console', 'intents', 'live']
+>>> bool(SESSION_PAGE_RE.match('abc-1.html')), bool(SESSION_PAGE_RE.match('../x.html'))
+(True, False)
+```
+
+### Functions
+
+| [`mk_app`](#crowsnest.page_server.mk_app)(\*[, root, page, store, hosts, ...])   | The page server, as a FastAPI app.   |
+|------------------------------------------------------------------------------------------------|--------------------------------------|
+
+### crowsnest.page_server.mk_app(, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest")
+
+The page server, as a FastAPI app.
+
+Every data directory is a keyword; `None` means the environment variable, else the
+default under `root` (itself `~/.local/share/crowsnest_page`). They resolve per
+request, so a test or a running process may change the environment.
+
+* **Parameters:**
+  * **root** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the data root; the others default beneath it.
+  * **page** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the legacy host’s page file (`$CROWSNEST_PAGE`, `<root>/index.html`).
+  * **store** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the legacy host’s store (`$CROWSNEST_STORE`, `<root>/db`).
+  * **hosts** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – one subdirectory per other host (`$CROWSNEST_HOSTS`, `<root>/hosts`).
+  * **sessions** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the folder of session pages (`$CROWSNEST_SESSIONS`, `<root>/sessions`).
+  * **legacy_host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the host served at the unprefixed routes (`$CROWSNEST_LEGACY_HOST`, `mac`).
+  * **auth** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – a FastAPI dependency run before every route (raise `HTTPException` to refuse).
+  * **max_body_bytes** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – the largest request body accepted (413 above it).
+  * **max_docs_per_collection** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – the most documents a collection may hold (507 past it).
+  * **session_page_headers** ([`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the headers on every session-page answer (ADR-0033 by default).
+  * **title** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – the app’s title.

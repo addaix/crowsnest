@@ -1,0 +1,12 @@
+crowsnest.page\_server
+======================
+
+.. automodule:: crowsnest.page_server
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      mk_app
+   
