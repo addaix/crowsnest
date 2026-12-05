@@ -913,13 +913,61 @@ def publish(
     When the config file has a `[ledgers]` table with a `mirror`, every run first pushes
     this machine's ledger folder there (newer wins, nothing deleted), so the ledgers' page
     stays as fresh as this schedule without any session publishing its own.
+
+    One publish runs at a time: while one holds the lock, another prints `skipped: ...`
+    and exits 0, so a scheduler's next tick never piles on a slow run (#226). Run
+    `crowsnest courier` as its own job, so a slow publish never holds it up.
     """
+    from crowsnest.paths import data_dir
+    from crowsnest.publish import PUBLISH_LOCK, try_lock
+
+    # One publish at a time (#226): a tick that starts while a slow one runs skips itself
+    # rather than piling a second render and upload on a machine that is already late.
+    with try_lock(data_dir() / "publish" / PUBLISH_LOCK) as taken:
+        if not taken:
+            return "skipped: another publish is still running"
+        return _publish_locked(
+            to=to,
+            home=home,
+            all_homes=all_homes,
+            ledger_dir=ledger_dir,
+            tz=tz,
+            plain=plain,
+            console_url=console_url,
+            refs=refs,
+            actions=actions,
+            owed=owed,
+            blocked=blocked,
+            questions=questions,
+        )
+
+
+def _publish_locked(
+    *,
+    to,
+    home,
+    all_homes,
+    ledger_dir,
+    tz,
+    plain,
+    console_url,
+    refs,
+    actions,
+    owed,
+    blocked,
+    questions,
+) -> str:
+    """The body of :func:`publish`, run while its lock is held."""
+    import time
+
+    began = time.monotonic()
     try:  # the ledgers never stop the page: a failure is said, and the roster flags it
         pushed = tools.push_ledgers(ledger_dir=ledger_dir)
     except (OSError, ValueError) as e:
         pushed = {"ok": False, "error": f"ledger push: {e}"}
     if pushed and not pushed["ok"]:
         print(f"crowsnest: {pushed['error']}", file=sys.stderr)
+    ledgers_took = time.monotonic() - began
     result = tools.publish(
         to=to,
         home=home,
@@ -949,7 +997,9 @@ def publish(
     from crowsnest.publish import span
 
     took = f" in {span(result['seconds'])}" if "seconds" in result else ""
-    return f"published {result['bytes']} bytes to {result['to']}{took}"
+    # Each phase's time, so a slow one is named in the scheduler's log (#226).
+    phases = f" (ledgers {span(ledgers_took)})" if pushed is not None else ""
+    return f"published {result['bytes']} bytes to {result['to']}{took}{phases}"
 
 
 def _doc(doc: dict) -> str:
