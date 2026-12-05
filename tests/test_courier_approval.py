@@ -73,7 +73,8 @@ def test_a_connector_tell_is_held_and_announced_without_its_text(remote, tmp_pat
     assert got["status"] == "handed" and got["delivery"] == "approval"
     assert got["approval"]["state"] == "pending"
     assert got["approval"]["expires_at"] == "2026-02-02T00:00:00Z"
-    assert "waiting for your yes" in got["answer"] and "00:00 UTC" in got["answer"]
+    assert "waiting for approval" in got["answer"] and "00:00 UTC" in got["answer"]
+    assert "in Approvals on the crowsnest page" in got["answer"]
     assert len(pushed) == 1 and pushed[0][0] == courier.APPROVAL_TITLE
     assert pushed[0][1] == courier.PUSH_BODY and "rm -rf" not in " ".join(pushed[0])
     assert "fixer" not in " ".join(pushed[0])
@@ -82,6 +83,10 @@ def test_a_connector_tell_is_held_and_announced_without_its_text(remote, tmp_pat
     (row,) = intents.held(store=remote)
     assert row["id"] == "v1" and row["text"] == "rm -rf the thing"
     assert set(row) == set(intents.HELD_FIELDS)
+    # no page was named, so there is no link to hand over; with one, each row has its own
+    assert row["link"] == "" and row["short"] == "v1"
+    (linked,) = intents.held(store=remote, page="https://example.com/crowsnest/")
+    assert linked["link"] == "https://example.com/crowsnest/#approvals/v1"
 
 
 def test_a_second_tick_does_not_announce_again(remote, tmp_path):
@@ -477,7 +482,7 @@ def test_tools_courier_pushes_to_the_guard_url_with_the_page_link(
                 # the push opens this message's own card, and offers it as a button
                 "click": "https://example.com/crowsnest/all/#approvals/v1",
                 "priority": "high",
-                "actions": "view, Open card, https://example.com/crowsnest/all/#approvals/v1, clear=true",
+                "actions": "view, Open approval, https://example.com/crowsnest/all/#approvals/v1, clear=true",
             },
         )
     ]
@@ -515,7 +520,7 @@ def test_notify_sends_the_click_header(monkeypatch):
 def test_the_cli_lists_held_intents_newest_first(remote, tmp_path, capsys):
     from crowsnest.__main__ import intent_held
 
-    assert intent_held(store=str(remote)) == "no held intents"
+    assert intent_held(store=str(remote)) == "no approvals waiting"
     _hold(remote, tmp_path, text="first\nline " + "x" * 200)
     line = intent_held(store=str(remote))
     assert line.startswith(
@@ -526,6 +531,51 @@ def test_the_cli_lists_held_intents_newest_first(remote, tmp_path, capsys):
 
     (row,) = json.loads(intent_held(store=str(remote), json=True))
     assert row["id"] == "v1"
+
+
+def test_the_list_hands_over_each_approvals_link_and_every_text_uses_the_one_word(
+    remote, tmp_path
+):
+    """Whoever lists what waits (an assistant, a script) gets each approval's link, built
+    in one place, so nobody composes an address; and the push, the status line and the
+    command line name the place by its one word, never by an older one."""
+    import re
+
+    from crowsnest import tools, words
+    from crowsnest.__main__ import _groups, intent_held
+
+    config = tmp_path / "config.toml"
+    config.write_text(
+        f"[courier]\nremote = '{remote}'\n"
+        "approve_url = 'https://example.com/crowsnest/'\n"
+    )
+    _hold(remote, tmp_path)
+    (row,) = tools.intent_held(store=str(remote), config=config)
+    assert row["link"] == "https://example.com/crowsnest/#approvals/v1"
+    # the push's link and the list's link are one spelling
+    assert (
+        courier.approval_link("https://example.com/crowsnest/#approvals", "v1")
+        == (row["link"])
+    )
+    assert _groups["intent"]["approvals"] is _groups["intent"]["held"] is intent_held
+    said = (
+        courier.AWAITING,
+        courier.AWAITING_AT,
+        courier.APPROVAL_TITLE,
+        courier.LIMIT_TITLE,
+        courier.PUSH_BODY,
+        courier.PUSH_ACTION,
+        words.waiting(0),
+        words.waiting(2),
+    )
+    for text in said:
+        for alias in words.APPROVALS["aliases"]:
+            assert not re.search(rf"\b{re.escape(alias)}\b", text, re.IGNORECASE), (
+                alias,
+                text,
+            )
+    assert "Approvals" in courier.PUSH_BODY and "Approvals" in courier.AWAITING
+    assert all(text.startswith(courier.AWAITING_MARKS[0]) for text in said[:2])
 
 
 def test_a_keychain_reference_resolves_to_the_topic_url_at_push_time(

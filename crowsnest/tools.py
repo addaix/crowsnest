@@ -1452,7 +1452,9 @@ def courier(
                 body,
                 click=link or page_link,
                 priority=_courier.APPROVAL_PRIORITY,
-                actions=f"view, Open card, {link}, clear=true" if link else "",
+                actions=f"view, {_courier.PUSH_ACTION}, {link}, clear=true"
+                if link
+                else "",
             )
 
     done = _courier.tick(
@@ -1640,11 +1642,18 @@ def intent_held(
     store: str | Path | None = None,
     config: str | Path | None = None,
 ) -> list[dict]:
-    """The intents waiting for the owner's tap on the page, each ``{id, kind, session,
-    home, text, source, asked_at, expires_at}`` (:func:`crowsnest.intents.held`)."""
+    """The intents waiting for the owner's tap on the page, each ``{id, short, kind,
+    session, home, text, source, asked_at, expires_at, link}``
+    (:func:`crowsnest.intents.held`). ``link`` is the address of that one approval on the
+    page ``[courier] approve_url`` names, and empty when the config names none."""
     from crowsnest import intents
+    from crowsnest.config import courier_settings
 
-    return intents.held(store=_console_root(store, config))
+    try:
+        page = courier_settings(path=config).approve_url
+    except (OSError, ValueError):
+        page = ""
+    return intents.held(store=_console_root(store, config), page=page)
 
 
 def intent_limit(

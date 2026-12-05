@@ -28,6 +28,7 @@ from crowsnest import said as _said
 from crowsnest import skills as _skills
 from crowsnest import tools
 from crowsnest import watch as _watch
+from crowsnest import words as _words
 from crowsnest.open import open_session as _open_session
 from crowsnest.rows import RowContext
 from crowsnest.spawn import DFLT_WAIT, unexpanded_vars
@@ -1342,8 +1343,9 @@ def intent_put(
         link = approval_link(approve_url, put["id"])
         return (
             f"{put['id']}\n"
-            "Held for the owner's Approve or Decline; the push opens its card. The card's "
-            f"link, to show on screen (not to read aloud): {link}" + tail
+            "Waiting for the owner's approval: it is in Approvals on the crowsnest page, "
+            "and the push opens it. Its link, to show on screen (not to read aloud): "
+            f"{link}" + tail
         )
     return put["id"] + tail
 
@@ -1385,22 +1387,25 @@ def intent_status(intent: str, *, store: str | None = None, json: bool = False):
 
 
 def intent_held(*, store: str | None = None, json: bool = False):
-    """The intents waiting for the owner's Approve or Decline on the crowsnest page.
+    """The approvals waiting: messages held for the owner's Approve or Decline on the page.
 
     Newest first, one line each: `ID  HH:MM UTC  to SESSION  (KIND, from SOURCE): TEXT`
-    (the text on one line, its first 100 characters); `--json` prints the list, each
-    `{id, kind, session, home, text, source, asked_at, expires_at}`. Nothing is sent or
-    changed: only the owner's tap on the page, behind their login, decides.
+    (the text on one line, its first 100 characters), and under it, when the config
+    names the page (`[courier] approve_url`), that approval's link, to show and never to
+    read aloud. `--json` prints the list, each `{id, short, kind, session, home, text,
+    source, asked_at, expires_at, link}`. `no approvals waiting` when there are none.
+    Nothing is sent or changed: only the owner's tap in Approvals on the page, behind
+    their login, decides. `crowsnest intent approvals` is the same command.
     """
     rows = tools.intent_held(store=store)
     if json:
         return _json.dumps(rows, ensure_ascii=False)
     if not rows:
-        return "no held intents"
+        return _words.waiting(0).lower()
     return "\n".join(
         f"{r['id']}  {r['asked_at'][11:16]} UTC  to {r['session']}  "
         f"({r['kind']}, from {r['source'] or 'unknown'}): "
-        f"{' '.join(r['text'].split())[:100]}"
+        f"{' '.join(r['text'].split())[:100]}" + (f"\n  {r['link']}" if r["link"] else "")
         for r in reversed(rows)
     )
 
@@ -2860,6 +2865,7 @@ _groups = {
     "intent": {
         "answer": intent_answer,
         "held": intent_held,
+        "approvals": intent_held,
         "limit": intent_limit,
         "put": intent_put,
         "status": intent_status,

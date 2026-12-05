@@ -49,8 +49,9 @@ WORD = "canary-0000"
 #: How long a canary waits for its answer, and how often it asks, in seconds.
 DFLT_WAIT, DFLT_EVERY = 300.0, 15.0
 
-#: What a held message's status says (crowsnest's courier, AWAITING_AT).
-_HELD = "waiting for your yes"
+#: What a held message's status says (crowsnest's courier, AWAITING_AT), now and in
+#: documents written before the place was named Approvals.
+_HELD = ("waiting for approval", "waiting for your yes")
 
 #: What ``intent put`` and ``intent status`` say about a message behind the hourly limit
 #: (queued in turn, or refused when the queue is full); the older refusal's words too.
@@ -123,7 +124,7 @@ def run_canary(
             }
         if state == "failed":
             return {**out, "stage": "failed", "detail": answer}
-        if _HELD in answer:
+        if any(mark in answer for mark in _HELD):
             return {**out, "stage": "held", "detail": answer}
         if state == "queued" and QUEUE_MARK in answer:
             return {**out, "stage": "busy", "detail": answer}

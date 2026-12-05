@@ -1038,7 +1038,7 @@ CONSOLE_SCRIPT = r"""
         : "That message is not on this page yet: reload in a minute, or open the machine "
           + "that holds it (the first tab); it may also have been decided already.";
     } else if (!approvalList.children.length) {
-      note = "Nothing is waiting for your yes.";
+      note = "No approvals waiting.";
     }
     if (approvalEmpty) { approvalEmpty.textContent = note; approvalEmpty.hidden = !note; }
     approvals.hidden = false;
@@ -4636,7 +4636,7 @@ def _console(settings: AttentionSettings) -> str:
         # First in the masthead: a held message is the one thing here that waits on a
         # tap, and on a phone anything under the console's log is screens away.
         '<section class="approvals" id="approvals" data-approvals hidden>'
-        '<p class="approvals-head">Waiting for your yes</p>'
+        '<p class="approvals-head">Approvals</p>'
         '<p class="approvals-empty" hidden></p><ul></ul></section>'
         f'<div class="console"{where}>'
         '<button type="button" data-kind="refresh" data-console hidden>Refresh</button>'

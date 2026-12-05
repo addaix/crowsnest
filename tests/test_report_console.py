@@ -334,7 +334,7 @@ def test_the_held_messages_come_first_and_a_link_lands_on_them():
     assert '<p class="approvals-empty" hidden></p>' in page
     land = CONSOLE_SCRIPT[CONSOLE_SCRIPT.index("function landApprovals") :]
     land = land[: land.index("function paint(doc)")]
-    assert "scrollIntoView" in land and "Nothing is waiting for your yes." in land
+    assert "scrollIntoView" in land and "No approvals waiting." in land
     assert '"approvals/"' in CONSOLE_SCRIPT and "innerHTML" not in land
     assert (
         "landApprovals();" in CONSOLE_SCRIPT[CONSOLE_SCRIPT.index("onSnapshot((snap)") :]
