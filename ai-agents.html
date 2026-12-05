@@ -40,7 +40,7 @@
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
 </form><div class="sy-head-socials">
-  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
     <iconify-icon icon="simple-icons:github"></iconify-icon>
   </a></div></div>
     </div>
@@ -194,34 +194,34 @@ machine-readable copies of this documentation.</p>
 <section id="crowsnest">
 <h3><code class="docutils literal notranslate"><span class="pre">crowsnest</span></code><a class="headerlink" href="#crowsnest" title="Link to this heading">#</a></h3>
 <p>Be the one session that watches the user’s other Claude Code sessions. Use when the user asks what their sessions are doing, which session is waiting on them, whether anything finished or got stuck, what a particular session just said or was asked, to ask a live session a question, to watch their sessions and tell them when something needs them, or to notify them when a session finishes. Triggers on: ‘what are my sessions doing’, ‘is anything waiting on me’, ‘which sessions need me’, ‘did X finish’, ‘what is X doing’, ‘what did X say’, ‘ask X what it is doing’, ‘watch my sessions’, ‘tell me when X is done’, ‘monitor my sessions’, ‘what happened in X’, ‘catch me up on my sessions’, ‘be my crowsnest’, ‘you are the crowsnest’, ‘act as my lookout’, ‘watch my other sessions for me’. Read-only: it never closes, kills, or writes into another session.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/crowsnest<span class="w"> </span>crowsnest<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/crowsnest<span class="w"> </span>crowsnest<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </span></pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/crowsnest/tree/HEAD/crowsnest/data/skills/crowsnest"><code class="docutils literal notranslate"><span class="pre">crowsnest/data/skills/crowsnest</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/crowsnest/tree/HEAD/crowsnest/data/skills/crowsnest"><code class="docutils literal notranslate"><span class="pre">crowsnest/data/skills/crowsnest</span></code></a> (bundled with the pip package).</p>
 </section>
 <section id="crowsnest-dispatch">
 <h3><code class="docutils literal notranslate"><span class="pre">crowsnest-dispatch</span></code><a class="headerlink" href="#crowsnest-dispatch" title="Link to this heading">#</a></h3>
 <p>Hand a corpus of work to a Claude Code session instead of doing it yourself. Use when the watching (crowsnest) session is asked to start work somewhere, when a conversation about one project has run on long enough that it belongs in that project’s own session, or when an existing session should be given the next thing to do. Also use in ANY session (not only the watcher) whose task spans several repositories or needs a long implementation: the user’s standing preference is to spawn one session per corpus and keep the current context small, rather than do it all inline. Triggers on: ‘start a session in X to do Y’, ‘get someone working on this’, ‘have X do the next issue’, ‘spin up a session for’, ‘tell the parser session to’, ‘hand this off’, ‘who should do this’, ‘take this over to that repo’. Covers naming, scoping (which cwd and add-dirs, so the session sees the routing documents and skills it needs), the model, the brief, spawning, subscribing to the finish, and recording the dispatch. Also covers the token burn (spend the rest of the weekly allowance before the reset; triggers: ‘token burn’, ‘burn the allowance’, ‘spend the rest of the week’): the procedure is in references/token-burn.md.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/crowsnest<span class="w"> </span>crowsnest-dispatch<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/crowsnest<span class="w"> </span>crowsnest-dispatch<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </span></pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/crowsnest/tree/HEAD/crowsnest/data/skills/crowsnest-dispatch"><code class="docutils literal notranslate"><span class="pre">crowsnest/data/skills/crowsnest-dispatch</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/crowsnest/tree/HEAD/crowsnest/data/skills/crowsnest-dispatch"><code class="docutils literal notranslate"><span class="pre">crowsnest/data/skills/crowsnest-dispatch</span></code></a> (bundled with the pip package).</p>
 </section>
 <section id="crowsnest-report">
 <h3><code class="docutils literal notranslate"><span class="pre">crowsnest-report</span></code><a class="headerlink" href="#crowsnest-report" title="Link to this heading">#</a></h3>
 <p>Turn the session roster into one readable page, publish it where the user can open it on a phone, and act on the comments they leave on it. Use when the watching (crowsnest) session is asked for something readable, shareable or phone-friendly rather than a terminal roster, when the user wants a link to check on their sessions from elsewhere, or when a comment arrives on a published report. Triggers on: ‘give me a page’, ‘make me a dashboard’, ‘something I can read on my phone’, ‘send me a link’, ‘publish the status’, ‘share this with me’, ‘update the report’, plus any comment or reply notice on a report you published.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/crowsnest<span class="w"> </span>crowsnest-report<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/crowsnest<span class="w"> </span>crowsnest-report<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </span></pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/crowsnest/tree/HEAD/crowsnest/data/skills/crowsnest-report"><code class="docutils literal notranslate"><span class="pre">crowsnest/data/skills/crowsnest-report</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/crowsnest/tree/HEAD/crowsnest/data/skills/crowsnest-report"><code class="docutils literal notranslate"><span class="pre">crowsnest/data/skills/crowsnest-report</span></code></a> (bundled with the pip package).</p>
 </section>
 <section id="crowsnest-worker">
 <h3><code class="docutils literal notranslate"><span class="pre">crowsnest-worker</span></code><a class="headerlink" href="#crowsnest-worker" title="Link to this heading">#</a></h3>
 <p>Answer a status request from the user’s watching (crowsnest) session, and keep this session’s ledger. Use whenever a cross-session message arrives asking what you are doing, what you were last asked, what you are blocked on, or for a status line — and whenever you finish a unit of work worth recording. Triggers on: ‘status request from’, ‘reply in at most five lines’, ‘what are you working on’, ‘what do you need from the user’, ‘report to <name>’, ‘update your ledger’. Every session on this machine may be asked, so this skill is installed everywhere.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/crowsnest<span class="w"> </span>crowsnest-worker<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/crowsnest<span class="w"> </span>crowsnest-worker<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </span></pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/crowsnest/tree/HEAD/crowsnest/data/skills/crowsnest-worker"><code class="docutils literal notranslate"><span class="pre">crowsnest/data/skills/crowsnest-worker</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/crowsnest/tree/HEAD/crowsnest/data/skills/crowsnest-worker"><code class="docutils literal notranslate"><span class="pre">crowsnest/data/skills/crowsnest-worker</span></code></a> (bundled with the pip package).</p>
 <p>The bundled skills are also on disk after <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">crowsnest</span></code>, under the package’s <code class="docutils literal notranslate"><span class="pre">data/skills/</span></code> directory; link them into an agent without network access with <code class="docutils literal notranslate"><span class="pre">skill</span> <span class="pre">link-skills</span> <span class="pre">&lt;that</span> <span class="pre">directory&gt;</span></code>.</p>
 </section>
 </section>
@@ -231,24 +231,24 @@ machine-readable copies of this documentation.</p>
 <section id="crowsnest-scout">
 <h3><code class="docutils literal notranslate"><span class="pre">crowsnest-scout</span></code><a class="headerlink" href="#crowsnest-scout" title="Link to this heading">#</a></h3>
 <p>Reads the user’s live Claude Code sessions with the <code class="docutils literal notranslate"><span class="pre">crowsnest</span></code> command in a fresh context and returns a short page: what is waiting on the user, what just finished, and what is working — never the raw command output. Invoke whenever the user asks what their sessions are doing, which need them, whether one finished, or what one was asked or said. Read-only: it never messages, kills, or writes into another session.</p>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/crowsnest/tree/HEAD/crowsnest/data/agents/crowsnest-scout.md"><code class="docutils literal notranslate"><span class="pre">crowsnest/data/agents/crowsnest-scout.md</span></code></a>; tools: <code class="docutils literal notranslate"><span class="pre">Bash</span></code>.</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/crowsnest/tree/HEAD/crowsnest/data/agents/crowsnest-scout.md"><code class="docutils literal notranslate"><span class="pre">crowsnest/data/agents/crowsnest-scout.md</span></code></a>; tools: <code class="docutils literal notranslate"><span class="pre">Bash</span></code>.</p>
 </section>
 </section>
 <section id="instruction-files">
 <h2>Instruction files<a class="headerlink" href="#instruction-files" title="Link to this heading">#</a></h2>
 <p>Files agents read before working in this repository.</p>
 <ul class="simple">
-<li><p><a class="reference external" href="https://github.com/thorwhalen/crowsnest/tree/HEAD/.claude/CLAUDE.md"><code class="docutils literal notranslate"><span class="pre">.claude/CLAUDE.md</span></code></a>: read by Claude Code</p></li>
+<li><p><a class="reference external" href="https://github.com/addaix/crowsnest/tree/HEAD/.claude/CLAUDE.md"><code class="docutils literal notranslate"><span class="pre">.claude/CLAUDE.md</span></code></a>: read by Claude Code</p></li>
 </ul>
 </section>
 <section id="machine-readable-documentation">
 <h2>Machine-readable documentation<a class="headerlink" href="#machine-readable-documentation" title="Link to this heading">#</a></h2>
 <p>This site publishes the same documentation in forms that fit an agent’s context window:</p>
 <ul class="simple">
-<li><p><a class="reference external" href="https://thorwhalen.github.io/crowsnest/llms.txt"><code class="docutils literal notranslate"><span class="pre">llms.txt</span></code></a>: an index of every page with a one-line description (<a class="reference external" href="https://llmstxt.org">llms.txt</a> format)</p></li>
-<li><p><a class="reference external" href="https://thorwhalen.github.io/crowsnest/crowsnest.md"><code class="docutils literal notranslate"><span class="pre">crowsnest.md</span></code></a>: the whole documentation as one Markdown file</p></li>
+<li><p><a class="reference external" href="https://addaix.github.io/crowsnest/llms.txt"><code class="docutils literal notranslate"><span class="pre">llms.txt</span></code></a>: an index of every page with a one-line description (<a class="reference external" href="https://llmstxt.org">llms.txt</a> format)</p></li>
+<li><p><a class="reference external" href="https://addaix.github.io/crowsnest/crowsnest.md"><code class="docutils literal notranslate"><span class="pre">crowsnest.md</span></code></a>: the whole documentation as one Markdown file</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">&lt;page&gt;.html.md</span></code>: a rendered Markdown twin of every page, advertised from each page’s <code class="docutils literal notranslate"><span class="pre">&lt;head&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">rel=&quot;alternate&quot;</span> <span class="pre">type=&quot;text/markdown&quot;&gt;</span></code></p></li>
-<li><p><a class="reference external" href="https://thorwhalen.github.io/crowsnest/objects.inv"><code class="docutils literal notranslate"><span class="pre">objects.inv</span></code></a>: the Sphinx inventory: a symbol-to-URL index (<code class="docutils literal notranslate"><span class="pre">sphobjinv</span> <span class="pre">convert</span> <span class="pre">plain</span> <span class="pre">objects.inv</span> <span class="pre">-</span></code>)</p></li>
+<li><p><a class="reference external" href="https://addaix.github.io/crowsnest/objects.inv"><code class="docutils literal notranslate"><span class="pre">objects.inv</span></code></a>: the Sphinx inventory: a symbol-to-URL index (<code class="docutils literal notranslate"><span class="pre">sphobjinv</span> <span class="pre">convert</span> <span class="pre">plain</span> <span class="pre">objects.inv</span> <span class="pre">-</span></code>)</p></li>
 </ul>
 </section>
 </section>
@@ -279,13 +279,13 @@ machine-readable copies of this documentation.</p>
   </p>
 </div>
       <div class="sy-foot-socials">
-  <a href="https://github.com/thorwhalen/crowsnest" aria-label="GitHub">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
     <iconify-icon icon="simple-icons:github"></iconify-icon>
   </a></div>
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=1d3a144a"></script>
+      <script src="_static/documentation_options.js?v=2ac29e20"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
