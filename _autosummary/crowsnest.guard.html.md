@@ -281,7 +281,7 @@ POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.
 `click` is the link a tap on the notification opens (ntfy’s `Click` header);
 `priority` is ntfy’s `Priority` header (`high` breaks through a quiet topic and,
 on iOS, is delivered as time-sensitive), unset for the server’s default; `actions`
-is ntfy’s `Actions` header (buttons, e.g. `view, Open card, https://..., clear=true`).
+is ntfy’s `Actions` header (buttons, e.g. `view, Open approval, https://..., clear=true`).
 A header value must be latin-1: `body` carries anything else.
 
 Under pytest it returns `False` without sending, unless the test sets

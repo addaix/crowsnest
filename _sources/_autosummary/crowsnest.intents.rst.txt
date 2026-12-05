@@ -18,6 +18,7 @@ crowsnest.intents
 
    .. autosummary::
    
+      approval_link
       budget
       budget_line
       held
@@ -26,6 +27,7 @@ crowsnest.intents
       limit_text
       limits_in_force
       put
+      short_id
       status
       withdraw
    

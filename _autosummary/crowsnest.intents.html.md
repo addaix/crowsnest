@@ -56,15 +56,17 @@ offer to batch further requests into one message to the lookout.
 
 ### Functions
 
-| [`budget`](#crowsnest.intents.budget)(source, \*, store, pinned[, now])         | How much of `source`'s hourly limit is left: `{source, per_hour, used, left, frees_at}`.                                                                                                     |
+| [`approval_link`](#crowsnest.intents.approval_link)(page, intent)                      | The address of one approval: `page` (the page people open) followed by `#approvals/<intent id>`, which that page lands on; `""` when no page is named.                                       |
 |---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`budget`](#crowsnest.intents.budget)(source, \*, store, pinned[, now])         | How much of `source`'s hourly limit is left: `{source, per_hour, used, left, frees_at}`.                                                                                                     |
 | [`budget_line`](#crowsnest.intents.budget_line)(budget, \*[, warn_left, batch_left]) | The one line a sender's answer ends with: what is left this hour, and what the assistant should do about it, worded to be said aloud in one short sentence.                                  |
-| [`held`](#crowsnest.intents.held)(\*, store)                                  | The intents waiting for the owner's tap on the page, oldest first (#137).                                                                                                                    |
+| [`held`](#crowsnest.intents.held)(\*, store[, page])                          | The intents waiting for the owner's tap on the page, oldest first (#137).                                                                                                                    |
 | [`keyed_id`](#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry.                                                                                                             |
 | [`limit`](#crowsnest.intents.limit)(source, per_hour, \*, store[, by, now])    | Ask the courier to set `source`'s hourly limit to `per_hour`; the record.                                                                                                                    |
 | [`limit_text`](#crowsnest.intents.limit_text)(source, per_hour)                     | What a limit request says, on the owner's card: the courier applies only one whose words are exactly these.                                                                                  |
 | [`limits_in_force`](#crowsnest.intents.limits_in_force)(store)                           | The hourly limits the owner set, per source, as the courier last published them in the store ([`LIMITS_DOC`](#crowsnest.intents.LIMITS_DOC)); `{}` when it has published none. |
 | [`put`](#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                                                                                                             |
+| [`short_id`](#crowsnest.intents.short_id)(intent)                                 | The few characters of an intent's id a person can say or type: the start of its random tail (ids begin with a time, which many share).                                                       |
 | [`status`](#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                                                                                                      |
 | [`withdraw`](#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.                                                                                                                  |
 
@@ -73,7 +75,7 @@ offer to batch further requests into one message to the lookout.
 How many messages left this hour make the budget line ask the assistant to offer
 batching (several requests in one message to the lookout, which forwards each).
 
-### crowsnest.intents.HELD_FIELDS *= ('id', 'kind', 'session', 'home', 'text', 'source', 'asked_at', 'expires_at')*
+### crowsnest.intents.HELD_FIELDS *= ('id', 'short', 'kind', 'session', 'home', 'text', 'source', 'asked_at', 'expires_at', 'link')*
 
 The fixed shape of one held intent, as [`held()`](#crowsnest.intents.held) lists it (#137).
 
@@ -93,6 +95,21 @@ sender on another machine counts against the limit in force, not only its own pi
 ### crowsnest.intents.STATUSES *= ('queued', 'handed', 'done', 'failed')*
 
 Every status an intent can have, in the order it goes through them.
+
+### crowsnest.intents.approval_link(page, intent)
+
+The address of one approval: `page` (the page people open) followed by
+`#approvals/<intent id>`, which that page lands on; `""` when no page is named.
+
+```pycon
+>>> approval_link("https://x/crowsnest/", "key-1")
+'https://x/crowsnest/#approvals/key-1'
+>>> approval_link("https://x/crowsnest/#approvals", "key-1"), approval_link("", "key-1")
+('https://x/crowsnest/#approvals/key-1', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.intents.budget(source, , store, pinned, now=None)
 
@@ -136,14 +153,17 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.intents.held(, store)
+### crowsnest.intents.held(, store, page='')
 
 The intents waiting for the owner’s tap on the page, oldest first (#137).
 
-Each is `{id, kind, session, home, text, source, asked_at, expires_at}`
-([`HELD_FIELDS`](#crowsnest.intents.HELD_FIELDS)), the text exactly as it will be delivered, stripped of control
-characters only. What the owner then does (Approve or Decline on the page) shows in
-[`status()`](#crowsnest.intents.status): `handed` with `waiting for your yes`, then `handed` with
+Each is `{id, short, kind, session, home, text, source, asked_at, expires_at,
+link}` ([`HELD_FIELDS`](#crowsnest.intents.HELD_FIELDS)), the text exactly as it will be delivered, stripped of
+control characters only. `short` is what a person can say of the id
+([`short_id()`](#crowsnest.intents.short_id)); `link` is that approval’s address on `page` (the page people
+open, as `[courier] approve_url` names it; [`approval_link()`](#crowsnest.intents.approval_link)), so whoever lists
+them can hand the link over without composing it, and `""` without a page. What the owner then does (Approve or Decline on the page) shows in
+[`status()`](#crowsnest.intents.status): `handed` with `waiting for approval`, then `handed` with
 `delivered to ...` or `failed` with `declined` / `not approved in time`. An
 intent past its `expires_at` is listed until the courier next ticks and settles it.
 
@@ -221,6 +241,19 @@ its keyed intent is never refused.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.intents.short_id(intent)
+
+The few characters of an intent’s id a person can say or type: the start of its
+random tail (ids begin with a time, which many share).
+
+```pycon
+>>> short_id("20261205T111400Z-3f9a1c2e"), short_id("key-a6ee0a8f"), short_id("plain")
+('3f9a', 'a6ee', 'plai')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.intents.status(intent, , store)
 
