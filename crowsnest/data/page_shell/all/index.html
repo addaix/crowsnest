@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>crowsnest: every session</title>
+<style>
+  /* A frame around the page a machine pushes: the page brings its own design, this only
+     picks which machine's page, keeps it current, and says when it cannot. */
+  :root { --bar:#f2e6d4; --bar-ink:#94510a; --tabs:#e4e5e0; --tab-ink:#3c403d;
+    --tab-on:#fffdf8; --stale:#a3a59e; }
+  @media (prefers-color-scheme: dark) { :root { --bar:#2c2317; --bar-ink:#e0a44a;
+    --tabs:#181d1b; --tab-ink:#c9ccc5; --tab-on:#26302c; --stale:#6c716b; } }
+  html, body { margin:0; height:100%; background:#eff0ec; }
+  @media (prefers-color-scheme: dark) { html, body { background:#0e1211; } }
+  body { display:flex; flex-direction:column; }
+  #hosts { display:flex; gap:6px; overflow-x:auto; background:var(--tabs);
+    padding:6px max(16px, env(safe-area-inset-left)); padding-top:max(6px, env(safe-area-inset-top));
+    font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; }
+  #hosts button { font:inherit; color:var(--tab-ink); background:transparent; border:1px solid transparent;
+    border-radius:6px; padding:4px 10px; white-space:nowrap; cursor:pointer; }
+  #hosts button[aria-selected="true"] { background:var(--tab-on); border-color:var(--stale); font-weight:600; }
+  #hosts button.stale .age { color:var(--stale); }
+  #bar { font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bar);
+    color:var(--bar-ink); padding:8px max(16px, env(safe-area-inset-left)); }
+  #hosts[hidden] + #bar { padding-top:max(8px, env(safe-area-inset-top)); }
+  #bar a { color:inherit; }
+  iframe { flex:1; width:100%; border:0; display:block; }
+  #fleet { display:flex; gap:4px 14px; flex-wrap:wrap; align-items:center; background:var(--tabs);
+    padding:0 max(16px, env(safe-area-inset-left)); padding-top:env(safe-area-inset-top);
+    font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; }
+  #fleet a { display:inline-flex; align-items:center; min-height:44px; color:var(--tab-ink); text-decoration:none; }
+  #fleet a[aria-current] { font-weight:700; border-bottom:2px solid currentColor; }
+</style>
+</head>
+<body>
+<nav id="fleet" aria-label="pages">
+  <a href="/crowsnest/">&lsaquo; Map</a>
+  <a href="/crowsnest/all/" aria-current="page">Every session</a>
+  <a href="/crowsnest/all/#questions">Your questions</a>
+  <a href="/openloops/">Open loops</a>
+  <a href="/equerry_desk/">Desk</a>
+  <a href="/annals/">Annals</a>
+  <a href="/hailing/">Hailing</a>
+  <a href="/xa/">xa</a>
+</nav>
+<nav id="hosts" role="tablist" aria-label="machine" hidden></nav>
+<div id="bar" hidden></div>
+<iframe id="page" title="crowsnest" src="about:blank"></iframe>
+<script>
+// Under enlace the app is at /crowsnest/ with its API at /api/crowsnest. Each machine
+// pushes its own page and keeps its own store; /hosts lists them with their ages.
+const API = "/api/crowsnest";
+const POLL_SECONDS = 30;          // how often to ask whether a machine pushed a new page
+const ASLEEP_AFTER_SECONDS = 300; // no push for this long: that machine's page may be behind
+const PICK_KEY = "crowsnest.host"; // the reader's last choice, a per-device convenience
+
+const frame = document.getElementById("page");
+const bar = document.getElementById("bar");
+const tabs = document.getElementById("hosts");
+let hosts = [];     // [{host, base, pushed_at}] from the last /hosts answer
+let picked = null;  // the host shown; null until the first answer
+let shown = null;   // "host|pushed_at" of the page in the frame
+
+// Text only: host names come from the server, so nothing here is parsed as HTML.
+function say(text, link) {
+  bar.replaceChildren(text || "");
+  if (link) {
+    const a = document.createElement("a");
+    a.href = link.href; a.target = "_top"; a.textContent = link.text;
+    bar.append(a);
+  }
+  bar.hidden = !text;
+}
+function remembered() { try { return localStorage.getItem(PICK_KEY); } catch (e) { return null; } }
+function remember(h) { try { localStorage.setItem(PICK_KEY, h); } catch (e) {} }
+function ageOf(h) { return h.pushed_at ? (Date.now() - Date.parse(h.pushed_at)) / 1000 : Infinity; }
+function shortAge(s) {
+  if (s === Infinity) return "never";
+  if (s < 90) return "now";
+  if (s < 5400) return Math.round(s / 60) + "m";
+  if (s < 129600) return Math.round(s / 3600) + "h";
+  return Math.round(s / 86400) + "d";
+}
+
+// The page is interactive: never reload it out from under a reader who is typing, has a
+// button press in flight, or has the "later" sheet open. check() skips the reload and
+// leaves `shown` stale, so the next check tries again.
+function busy() {
+  let doc;
+  try { doc = frame.contentDocument; } catch (e) { return false; }
+  if (!doc) return false;
+  const a = doc.activeElement;
+  if (a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT")) return true;
+  if (doc.querySelector('.acts[data-pending]:not([data-pending=""])')) return true;
+  const sheet = doc.getElementById("later-sheet");
+  return !!(sheet && !sheet.hidden);
+}
+
+function load(h, keepPlace) {
+  // Same origin, so the reader's place survives a reload of the same machine's page.
+  let y = 0;
+  if (keepPlace) { try { y = frame.contentWindow.scrollY || 0; } catch (e) {} }
+  // A link to a place in the page (/crowsnest/all/#questions) is passed to the page, which
+  // opens the register it names and scrolls there; it wins over the remembered place.
+  const place = location.hash.length > 1 ? location.hash : "";
+  frame.onload = () => {
+    if (!place) { try { frame.contentWindow.scrollTo(0, y); } catch (e) {} return; }
+    // The link has done its job once the page has it: drop it from this URL, so the
+    // reload a new push brings keeps the reader's place instead of jumping back.
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  };
+  frame.src = API + h.base + "/page?t=" + Date.now() + place;
+}
+
+// The fragment changing while the page is open (the "Your questions" link above): the
+// page inside gets it, and lands there.
+addEventListener("hashchange", () => {
+  if (approvalsLink() && hosts.length && picked !== hosts[0].host) { picked = hosts[0].host; show(true); return; }
+  try { if (location.hash.length > 1) frame.contentWindow.location.hash = location.hash; } catch (e) {}
+});
+
+// The machine whose store holds the held messages: the first /hosts lists (the legacy,
+// unprefixed one, whose console store the courier carries). A link to them opens it.
+function approvalsLink() { return location.hash.indexOf("#approvals") === 0; }
+
+// The remembered machine if it still exists, else the one that pushed most recently; a
+// link to the held messages always opens the machine that holds them.
+function choose() {
+  if (approvalsLink()) return hosts[0].host;
+  const mine = remembered();
+  if (mine && hosts.some(h => h.host === mine)) return mine;
+  return hosts.slice().sort((a, b) => ageOf(a) - ageOf(b))[0].host;
+}
+
+function drawTabs() {
+  tabs.hidden = hosts.length < 2;
+  tabs.replaceChildren(...hosts.map(h => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(h.host === picked));
+    b.className = ageOf(h) > ASLEEP_AFTER_SECONDS ? "stale" : "";
+    const name = document.createElement("span");
+    name.textContent = h.host + " ";
+    const age = document.createElement("span");
+    age.className = "age";
+    age.textContent = "· " + shortAge(ageOf(h));
+    b.append(name, age);
+    b.onclick = () => { if (h.host !== picked) { picked = h.host; remember(picked); show(true); } };
+    return b;
+  }));
+}
+
+function show(switched) {
+  drawTabs();
+  const h = hosts.find(x => x.host === picked);
+  if (!h) return;
+  const key = h.host + "|" + (h.pushed_at || "");
+  if (switched || (key !== shown && !busy())) { shown = key; load(h, !switched); }
+  if (!h.pushed_at) { say(h.host + " has not pushed a page yet"); return; }
+  if (ageOf(h) > ASLEEP_AFTER_SECONDS) {
+    const at = new Date(h.pushed_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+    say(h.host + " last pushed at " + at + ": it may be asleep, so these sessions may not be live");
+  } else say("");
+}
+
+async function check() {
+  let r;
+  try { r = await fetch(API + "/hosts", { cache: "no-store", credentials: "same-origin" }); }
+  catch (e) { say("offline: showing the last page loaded"); return; }
+  if (r.status === 401 || r.status === 403) {
+    say("signed out: ", { href: location.pathname, text: "sign in again" });
+    return;
+  }
+  if (!r.ok) { say("the server answered " + r.status + ": showing the last page loaded"); return; }
+  hosts = (await r.json()).hosts || [];
+  if (!hosts.length) { say("no page pushed yet"); return; }
+  if (picked === null || !hosts.some(h => h.host === picked)) picked = choose();
+  else if (approvalsLink() && picked !== hosts[0].host) { picked = hosts[0].host; show(true); return; }
+  show(false);
+}
+
+check();
+setInterval(check, POLL_SECONDS * 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,379 @@
+"""The crow's nest page server: the pages each machine pushes, and the page's document store.
+
+``mk_app(...)`` returns a self-contained FastAPI app (needs the ``server`` extra:
+``pip install crowsnest[server]``). It renders nothing: each machine runs ``crowsnest
+publish`` on a schedule and puts its page into a data directory; this app hands the files
+back and says how old each is, so a frontend can tell "nothing changed" from "that machine
+is asleep". Authentication is the host's concern (enlace mounts it behind its own); pass
+``auth=`` (a FastAPI dependency) to guard every route here instead.
+
+Two layouts, one per generation:
+
+* the **legacy host** (``legacy_host``, default ``mac``): the page at ``<root>/index.html``
+  and its store at ``<root>/db``, served at the unprefixed routes. The Mac's launchd job
+  writes there, and its rendered pages carry ``/api/crowsnest`` as their store URL.
+* **every other host**: ``<hosts>/<host>/index.html`` and ``<hosts>/<host>/db``, served
+  under ``/hosts/<host>/``. A host exists once its directory does: the machine's own
+  publisher creates it, never a web request. Each host keeps its own store, so attention
+  ids never need a host in them.
+
+The store is plain JSON files at ``<store>/<collection>/<id>.json`` (the Mac's courier
+rsyncs the same tree both ways). The page may only write what the reader does:
+``attention`` by id (PUT, rewritten in place) and ``intents`` by append (POST); ``live``
+and ``console`` are written only by the courier. The protocol is
+:class:`crowsnest.report.ConsoleStore`.
+
+Beside its page a machine may push ``relations.html`` (the map of its sessions), served at
+``/relations``. It may also push a folder of read-only session pages, one per session
+(``<session id>.html``, no script), to ``<root>/sessions/``; they are served at
+``/sessions/<session id>.html`` and every answer of that route, 404 included, carries
+:data:`SESSION_PAGE_HEADERS`: they are the words of the owner's sessions. There is no
+listing, share or token route.
+
+Data directories resolve at request time: an explicit keyword argument wins, then the
+environment variable (``CROWSNEST_PAGE``, ``CROWSNEST_STORE``, ``CROWSNEST_HOSTS``,
+``CROWSNEST_SESSIONS``, ``CROWSNEST_LEGACY_HOST``), then ``~/.local/share/crowsnest_page``.
+
+Endpoints: GET /health · GET /hosts · GET /stamp · GET /page · GET /relations ·
+GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · GET
+/sessions/{name}, and the seven stamp-to-POST ones again under ``/hosts/{host}/``.
+
+>>> sorted(COLLECTIONS)
+['attention', 'console', 'intents', 'live']
+>>> bool(SESSION_PAGE_RE.match('abc-1.html')), bool(SESSION_PAGE_RE.match('../x.html'))
+(True, False)
+"""
+
+import json
+import os
+import re
+import secrets
+from collections.abc import Callable
+from datetime import datetime, timezone
+from pathlib import Path
+
+DFLT_ROOT = Path.home() / ".local" / "share" / "crowsnest_page"
+DFLT_LEGACY_HOST = "mac"
+HOST_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+
+COLLECTIONS = ("attention", "intents", "live", "console")
+# What the page itself may write; everything else is the courier's (rsync, not HTTP).
+WEB_PUT = frozenset({"attention"})  # the reader's marks, rewritten in place by id
+WEB_POST = frozenset({"intents"})  # the reader's requests, appended and never rewritten
+ID_RE = re.compile(r"^(?!\.\.?$)[A-Za-z0-9_.:@+-]{1,200}$")
+MAX_BODY_BYTES = 64 * 1024
+MAX_DOCS_PER_COLLECTION = 5000
+RELATIONS_NAME = "relations.html"
+
+# The page changes every minute and is private: never cache it anywhere. Caddy's and
+# enlace's HTML revalidation rules cover static mounts, not an API response.
+NO_STORE = {"Cache-Control": "no-store"}
+
+# A session page is the most private thing this platform serves: no cache anywhere, no
+# framing, no indexing, no referrer, and a CSP that forbids every script and subresource
+# (the pages carry none), so a script planted in one cannot run.
+SESSION_PAGE_HEADERS = {
+    "Cache-Control": "private, no-store",
+    "Content-Security-Policy": (
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox; frame-ancestors 'none'"
+    ),
+    "X-Robots-Tag": "noindex, nofollow",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+}
+SESSION_PAGE_RE = re.compile(r"^[A-Za-z0-9_-]{1,100}\.html$")
+
+
+def _pushed_at(path: Path) -> str | None:
+    """The file's mtime as a UTC ISO time, or None if there is no file."""
+    if not path.is_file():
+        return None
+    mtime = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+    return mtime.isoformat(timespec="seconds")
+
+
+def _new_id() -> str:
+    """Sortable by time, unique enough for one reader: 20260925T071500Z-1a2b3c4d."""
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return f"{stamp}-{secrets.token_hex(4)}"
+
+
+def _read_doc(path: Path):
+    """The document in ``path``, or None if it is unreadable or not an object."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def mk_app(
+    *,
+    root: str | os.PathLike | None = None,
+    page: str | os.PathLike | None = None,
+    store: str | os.PathLike | None = None,
+    hosts: str | os.PathLike | None = None,
+    sessions: str | os.PathLike | None = None,
+    legacy_host: str | None = None,
+    auth: Callable | None = None,
+    max_body_bytes: int = MAX_BODY_BYTES,
+    max_docs_per_collection: int = MAX_DOCS_PER_COLLECTION,
+    session_page_headers: dict[str, str] | None = None,
+    title: str = "crow's nest",
+):
+    """The page server, as a FastAPI app.
+
+    Every data directory is a keyword; ``None`` means the environment variable, else the
+    default under ``root`` (itself ``~/.local/share/crowsnest_page``). They resolve per
+    request, so a test or a running process may change the environment.
+
+    :param root: the data root; the others default beneath it.
+    :param page: the legacy host's page file (``$CROWSNEST_PAGE``, ``<root>/index.html``).
+    :param store: the legacy host's store (``$CROWSNEST_STORE``, ``<root>/db``).
+    :param hosts: one subdirectory per other host (``$CROWSNEST_HOSTS``, ``<root>/hosts``).
+    :param sessions: the folder of session pages (``$CROWSNEST_SESSIONS``, ``<root>/sessions``).
+    :param legacy_host: the host served at the unprefixed routes (``$CROWSNEST_LEGACY_HOST``, ``mac``).
+    :param auth: a FastAPI dependency run before every route (raise ``HTTPException`` to refuse).
+    :param max_body_bytes: the largest request body accepted (413 above it).
+    :param max_docs_per_collection: the most documents a collection may hold (507 past it).
+    :param session_page_headers: the headers on every session-page answer (ADR-0033 by default).
+    :param title: the app's title.
+    """
+    from fastapi import Depends, FastAPI, HTTPException, Request
+    from fastapi.responses import FileResponse, HTMLResponse
+
+    hosts_arg, page_arg, store_arg, sessions_arg = hosts, page, store, sessions
+    data_root = Path(root).expanduser() if root is not None else DFLT_ROOT
+    session_headers = dict(
+        SESSION_PAGE_HEADERS if session_page_headers is None else session_page_headers
+    )
+
+    def _path(explicit, env_name: str, default: Path) -> Path:
+        value = explicit if explicit is not None else os.environ.get(env_name, default)
+        return Path(value).expanduser()
+
+    def _legacy() -> str:
+        if legacy_host is not None:
+            return legacy_host
+        return os.environ.get("CROWSNEST_LEGACY_HOST", DFLT_LEGACY_HOST)
+
+    def _hosts_root() -> Path:
+        return _path(hosts_arg, "CROWSNEST_HOSTS", data_root / "hosts")
+
+    def _host_dir(host: str) -> Path:
+        """The directory of a non-legacy host, which must already exist (404 otherwise)."""
+        if not HOST_RE.match(host):
+            raise HTTPException(400, "bad host")
+        d = _hosts_root() / host
+        if not d.is_dir():
+            raise HTTPException(404, "no such host")
+        return d
+
+    def _page_path(host: str | None = None) -> Path:
+        if host is None or host == _legacy():
+            return _path(page_arg, "CROWSNEST_PAGE", data_root / "index.html")
+        return _host_dir(host) / "index.html"
+
+    def _pushed_page(name: str | None, host: str | None, missing: str):
+        path = _page_path(host)
+        if name is not None:
+            path = path.with_name(name)
+        if not path.is_file():
+            return HTMLResponse(missing.format(who=host or _legacy()), headers=NO_STORE)
+        return FileResponse(path, media_type="text/html", headers=NO_STORE)
+
+    no_page = (
+        "<p style='font:16px system-ui;padding:2rem'>No page yet: "
+        "{who} has not pushed one. Its scheduled job renders and sends it every "
+        "minute while it is awake.</p>"
+    )
+    no_map = (
+        "<p style='font:16px system-ui;padding:2rem'>No map yet: "
+        "{who} has not pushed one. Its publisher sends it beside the page once its "
+        "config file has a [relations] table. "
+        "<a href='/crowsnest/all/' target='_top'>Every session</a></p>"
+    )
+
+    # -- the page's document store ------------------------------------------------
+
+    def _store_root(host: str | None = None) -> Path:
+        """That host's store, with its collection dirs (the Mac's courier rsyncs the
+        whole tree, so they exist even before the first write)."""
+        if host is None or host == _legacy():
+            root_ = _path(store_arg, "CROWSNEST_STORE", data_root / "db")
+        else:
+            root_ = _host_dir(host) / "db"
+        for c in COLLECTIONS:
+            (root_ / c).mkdir(parents=True, exist_ok=True)
+        return root_
+
+    def _collection_dir(c: str, *, host: str | None = None) -> Path:
+        if c not in COLLECTIONS:
+            raise HTTPException(404, "no such collection")
+        return _store_root(host) / c
+
+    def _doc_path(c: str, doc_id: str, *, host: str | None = None) -> Path:
+        if not ID_RE.match(doc_id):
+            raise HTTPException(400, "bad id")
+        return _collection_dir(c, host=host) / f"{doc_id}.json"
+
+    async def _json_object_body(request: Request) -> dict:
+        too_big = HTTPException(413, f"body over {max_body_bytes} bytes")
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > max_body_bytes:
+            raise too_big
+        body = b""
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > max_body_bytes:
+                raise too_big
+        try:
+            data = json.loads(body)
+        except ValueError:
+            raise HTTPException(400, "body is not JSON") from None
+        if not isinstance(data, dict):
+            raise HTTPException(400, "body must be a JSON object")
+        return data
+
+    def _write_doc(path: Path, data: dict, *, new: bool) -> None:
+        """Write atomically (tmp + replace), refusing a new file past the collection cap."""
+        if new or not path.exists():
+            count = sum(1 for _ in path.parent.glob("*.json"))
+            if count >= max_docs_per_collection:
+                raise HTTPException(507, "collection is full")
+        tmp = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
+        try:
+            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)  # gone already after a successful replace
+
+    def _list_docs(c: str, *, host: str | None = None) -> dict:
+        d = _collection_dir(c, host=host)
+        docs = []
+        for path in sorted(d.glob("*.json")):
+            data = _read_doc(path)
+            if data is not None:
+                docs.append({"id": path.stem, "data": data})
+        return {"docs": docs}
+
+    def _get_doc(c: str, doc_id: str, *, host: str | None = None) -> dict:
+        data = _read_doc(_doc_path(c, doc_id, host=host))
+        if data is None:
+            raise HTTPException(404, "no such document")
+        return {"id": doc_id, "data": data}
+
+    async def _put_doc(
+        c: str, doc_id: str, request: Request, *, host: str | None = None
+    ) -> dict:
+        if c in COLLECTIONS and c not in WEB_PUT:  # refuse before touching the store
+            raise HTTPException(403, "the page may not write here")
+        path = _doc_path(c, doc_id, host=host)
+        _write_doc(path, await _json_object_body(request), new=False)
+        return {"id": doc_id}
+
+    async def _post_doc(c: str, request: Request, *, host: str | None = None) -> dict:
+        if c in COLLECTIONS and c not in WEB_POST:  # refuse before touching the store
+            raise HTTPException(403, "the page may not write here")
+        d = _collection_dir(c, host=host)
+        doc_id = _new_id()
+        _write_doc(d / f"{doc_id}.json", await _json_object_body(request), new=True)
+        return {"id": doc_id}
+
+    # -- routes -------------------------------------------------------------------
+
+    app = FastAPI(title=title, dependencies=[Depends(auth)] if auth is not None else None)
+
+    @app.get("/health")
+    def health_endpoint() -> dict:
+        """Cheap liveness probe."""
+        return {"ok": True}
+
+    @app.get("/hosts")
+    def hosts() -> dict:
+        """Every host that has pushed or may push a page, the legacy one first, with its age.
+
+        ``base`` is where that host's routes are, relative to this API.
+        """
+        legacy = _legacy()
+        found = [{"host": legacy, "base": "", "pushed_at": _pushed_at(_page_path())}]
+        root_ = _hosts_root()
+        if root_.is_dir():
+            for d in sorted(root_.iterdir()):
+                if d.is_dir() and HOST_RE.match(d.name) and d.name != legacy:
+                    found.append(
+                        {
+                            "host": d.name,
+                            "base": f"/hosts/{d.name}",
+                            "pushed_at": _pushed_at(d / "index.html"),
+                        }
+                    )
+        return {"hosts": found}
+
+    @app.get("/sessions/{name}", response_class=HTMLResponse)
+    def session_page(name: str):
+        """One session page, with the strict headers on every answer, 404 included."""
+        path = _path(sessions_arg, "CROWSNEST_SESSIONS", data_root / "sessions") / name
+        if not SESSION_PAGE_RE.match(name) or not path.is_file() or path.is_symlink():
+            return HTMLResponse("Not found", status_code=404, headers=session_headers)
+        return FileResponse(path, media_type="text/html", headers=session_headers)
+
+    # The legacy host's routes (unprefixed: the Mac's pages carry /api/crowsnest) ...
+    @app.get("/stamp")
+    def stamp() -> dict:
+        return {"pushed_at": _pushed_at(_page_path())}
+
+    @app.get("/page", response_class=HTMLResponse)
+    def page():
+        return _pushed_page(None, None, no_page)
+
+    @app.get("/relations", response_class=HTMLResponse)
+    def relations():
+        return _pushed_page(RELATIONS_NAME, None, no_map)
+
+    @app.get("/docs/{c}")
+    def list_docs(c: str) -> dict:
+        return _list_docs(c)
+
+    @app.get("/docs/{c}/{doc_id}")
+    def get_doc(c: str, doc_id: str) -> dict:
+        return _get_doc(c, doc_id)
+
+    @app.put("/docs/{c}/{doc_id}")
+    async def put_doc(c: str, doc_id: str, request: Request) -> dict:
+        return await _put_doc(c, doc_id, request)
+
+    @app.post("/docs/{c}")
+    async def post_doc(c: str, request: Request) -> dict:
+        return await _post_doc(c, request)
+
+    # ... and every other host's, the same six under /hosts/{host}.
+    @app.get("/hosts/{host}/stamp")
+    def host_stamp(host: str) -> dict:
+        return {"pushed_at": _pushed_at(_page_path(host))}
+
+    @app.get("/hosts/{host}/page", response_class=HTMLResponse)
+    def host_page(host: str):
+        return _pushed_page(None, host, no_page)
+
+    @app.get("/hosts/{host}/relations", response_class=HTMLResponse)
+    def host_relations(host: str):
+        return _pushed_page(RELATIONS_NAME, host, no_map)
+
+    @app.get("/hosts/{host}/docs/{c}")
+    def host_list_docs(host: str, c: str) -> dict:
+        return _list_docs(c, host=host)
+
+    @app.get("/hosts/{host}/docs/{c}/{doc_id}")
+    def host_get_doc(host: str, c: str, doc_id: str) -> dict:
+        return _get_doc(c, doc_id, host=host)
+
+    @app.put("/hosts/{host}/docs/{c}/{doc_id}")
+    async def host_put_doc(host: str, c: str, doc_id: str, request: Request) -> dict:
+        return await _put_doc(c, doc_id, request, host=host)
+
+    @app.post("/hosts/{host}/docs/{c}")
+    async def host_post_doc(host: str, c: str, request: Request) -> dict:
+        return await _post_doc(c, request, host=host)
+
+    return app
