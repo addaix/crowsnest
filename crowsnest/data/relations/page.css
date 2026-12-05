@@ -14,32 +14,39 @@ a{color:var(--ink);text-underline-offset:.15em}
 svg.i{width:1.25rem;height:1.25rem;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 [data-pressed]{transform:scale(.97);background:var(--sunk)}
 
-/* ---- the bar: lenses, how fresh, the other pages ---- */
+/* ---- the bar: lenses and the other pages; under it, what the lens says and how fresh it is ---- */
 .top{position:sticky;top:0;z-index:3;background:var(--surface);border-bottom:1px solid var(--rule-soft);
   padding:.25rem .75rem;padding-top:max(.25rem,env(safe-area-inset-top))}
 .bar{display:flex;align-items:center;gap:.5rem;min-height:2.75rem}
 .brand{display:none;font-family:var(--serif);font-weight:600;font-size:1.25rem;white-space:nowrap}
 .seg{display:flex;flex:none;background:var(--sunk);border-radius:.5rem;padding:.15rem;gap:.1rem}
-.seg .pick{border:0;background:none;border-radius:.4rem;min-height:2.75rem;padding:0 .7rem;font-size:.875rem;color:var(--ink-soft);cursor:pointer}
+.seg .pick{display:inline-flex;align-items:center;gap:.35rem;border:0;background:none;border-radius:.4rem;min-height:2.75rem;padding:0 .7rem;font-size:.875rem;color:var(--ink-soft);cursor:pointer}
+/* The count of what waits for a yes: the page's only filled badge, in ink so it is not one more amber mark
+   among the map's. Hollow, in the warning colour, when the count could not be read. */
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:1.25rem;height:1.25rem;padding:0 .3rem;border-radius:999px;background:var(--ink);color:var(--ground);font-family:var(--mono);font-size:.75rem;font-weight:700;line-height:1}
+.badge.unsure{background:none;color:var(--unsure);box-shadow:inset 0 0 0 1.5px var(--unsure)}
 .seg .pick[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--rule)}
-.fresh{margin-left:auto;display:inline-flex;align-items:center;gap:.35rem;min-height:2.75rem;padding:0 .6rem;border:1px solid transparent;
+.fresh{flex:none;margin-left:auto;margin-right:.35rem;display:inline-flex;align-items:center;gap:.35rem;min-height:2.75rem;padding:0 .6rem;border:1px solid transparent;
   border-radius:.5rem;background:none;font-family:var(--mono);font-size:.75rem;color:var(--ink-soft);white-space:nowrap;cursor:pointer}
 .fresh svg.i{width:1rem;height:1rem}
 .fresh.stale{background:var(--unsure-wash);color:var(--unsure);font-weight:700;border-color:var(--unsure)}
 .fresh[data-pending]{opacity:.6}
 .fresh.new{border-color:var(--ink);color:var(--ink);font-weight:700}
+#nav-open{margin-left:auto}
 .iconbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:2.75rem;min-height:2.75rem;border:1px solid var(--rule);
   border-radius:.5rem;background:var(--surface);cursor:pointer}
 #nav{display:none;flex-direction:column;padding:.25rem 0 .1rem}
 #nav.open{display:flex}
 #nav a{display:flex;align-items:center;min-height:2.75rem;font-size:1rem;text-decoration:none;border-bottom:1px solid var(--rule-soft)}
-.sentence{margin:0;padding:.4rem .75rem;font-size:.875rem;line-height:1.35;color:var(--ink-soft);background:var(--surface);border-bottom:1px solid var(--rule)}
+.under{display:flex;align-items:center;gap:.25rem;min-height:2.75rem;background:var(--surface);border-bottom:1px solid var(--rule)}
+body[data-lens="approvals"] .under,body[data-lens="approvals"] .foot{display:none} /* what waits there is read live: the snapshot's age says nothing about it */
+.sentence{flex:1 1 auto;min-width:0;margin:0;padding:.4rem .75rem;font-size:.875rem;line-height:1.35;color:var(--ink-soft)}
 .sentence b{color:var(--ink);font-weight:600}
 
 /* ---- lenses ---- */
-#lens-map,#inbox,#board{display:none}
+#lens-map,#inbox,#board,#approvals{display:none}
 body[data-lens="map"] #lens-map{display:block}
-body[data-lens="inbox"] #inbox,body[data-lens="board"] #board{display:block;padding:.5rem .75rem 1rem;max-width:52rem;margin:0 auto}
+body[data-lens="inbox"] #inbox,body[data-lens="board"] #board,body[data-lens="approvals"] #approvals{display:block;padding:.5rem .75rem 1rem;max-width:52rem;margin:0 auto}
 #brief{display:none}
 body.hybrid[data-lens="map"] #brief{display:block;padding:.2rem .75rem .1rem;border-bottom:1px solid var(--rule)}
 #brief .onward{display:flex;flex-wrap:wrap;column-gap:1.25rem}
@@ -83,9 +90,9 @@ body.exploring #views{order:5;flex-basis:100%}
 body.exploring #zoom-out{margin-left:auto}
 
 /* ---- the inbox: the chips carry the counts, so the sentence above the other lenses is not said twice ---- */
-.boxes{flex:none;padding:.4rem .75rem;background:var(--surface);border-bottom:1px solid var(--rule)}
+.boxes{padding:.4rem .75rem}
 .pick .n{margin-left:.4rem;font-family:var(--mono);font-size:.75rem;font-weight:400;color:var(--ink-soft)}
-body[data-lens="inbox"] .sentence{display:none}
+body[data-lens="inbox"] .boxes:not([hidden])~.sentence{display:none}
 .lane+.lane{border-top:1px solid var(--rule);margin-top:.6rem}
 .reg h2.quiet{font-family:inherit;font-size:.875rem;font-weight:600;color:var(--ink-soft)}
 .reg h3{margin:.9rem 0 0;font-family:var(--mono);font-size:.75rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-soft)}
@@ -123,6 +130,31 @@ body[data-lens="inbox"] .sentence{display:none}
 .btn svg.i{margin-left:.35rem}
 .to-all{display:flex;align-items:center;gap:.25rem;width:100%;min-height:2.75rem;padding:0;border:0;background:none;color:var(--ink);font-size:.875rem;font-weight:600;text-decoration:none;cursor:pointer}
 .to-all svg.i{width:1rem;height:1rem}
+/* ---- approvals: one card per message that waits for a yes ---- */
+.ap-head{display:flex;align-items:baseline;gap:.5rem;margin:.6rem 0 0}
+.ap-head h2{margin:0;font-family:var(--serif);font-weight:500;font-size:1.25rem}
+.ap-checked{margin-left:auto;font-family:var(--mono);font-size:.75rem;color:var(--ink-soft)}
+.ap-card{max-width:44rem;border:1px solid var(--rule);border-left:4px solid var(--needs);border-radius:.5rem;background:var(--surface);margin:.6rem 0;padding:.7rem .75rem;scroll-margin-top:4rem}
+.ap-card.is-target{outline:2px solid var(--needs);outline-offset:2px}
+.ap-to{margin:0;font-size:1rem;overflow-wrap:anywhere}
+.ap-to b{font-weight:600}
+.ap-id{float:right;margin-left:.5rem;font-family:var(--mono);font-size:.75rem;color:var(--ink-soft)}
+.ap-meta{margin:.15rem 0 0;font-size:.875rem;color:var(--ink-soft)}
+.ap-words{margin:.5rem 0;padding:.6rem .7rem;border-radius:.5rem;background:var(--sunk);font-size:1rem;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+/* Decline cannot be taken back: a thumb's width between it and Approve. */
+.ap-acts{display:flex;align-items:center;gap:.5rem 1.5rem;flex-wrap:wrap;margin-top:.6rem}
+.ap-acts .btn{min-width:6rem;justify-content:center;font-size:1rem;font-weight:600}
+.btn.solid{background:var(--ink);color:var(--ground)}
+.ap-acts .btn[aria-disabled="true"]{opacity:.5;cursor:default}
+.ap-acts .btn[data-pending]{opacity:1}
+.ap-copy{margin-left:auto;min-height:2.75rem;padding:0 .25rem;border:0;background:none;font-size:.875rem;text-decoration:underline;text-underline-offset:.15em;cursor:pointer}
+.ap-said{margin:.5rem 0 0;font-size:.875rem;color:var(--unsure)}
+.ap-said.ok{color:var(--ink);font-weight:600}
+.ap-note,.ap-warn{margin:.6rem 0;padding:.6rem .7rem;border:1px solid var(--rule);border-radius:.5rem;background:var(--surface);font-size:.875rem}
+.ap-warn{border-color:var(--unsure)}
+.ap-warn p{margin:0 0 .5rem}
+.ap-was{margin:.2rem 0;font-size:.875rem;color:var(--ink-soft)}
+.ap-was b{font-weight:600;color:var(--ink)}
 /* ---- rows (the brief, the inbox, a card's sessions) ---- */
 .reg h2,.fold>summary{font-family:var(--serif);font-weight:500;font-size:1.25rem;margin:1rem 0 .2rem;display:flex;align-items:baseline;gap:.5rem}
 .fold>summary{cursor:pointer;min-height:2.75rem;align-items:center;color:var(--ink-soft)}
@@ -188,14 +220,15 @@ body[data-lens="inbox"] .sentence{display:none}
   .top{position:static;flex:none;display:flex;align-items:center;gap:1rem;padding:.25rem .9rem}
   .bar{flex:1 1 auto;gap:.75rem}
   .brand{display:block}
-  .sentence{flex:none;padding:.3rem .9rem}
+  .under{flex:none}
+  .ap-copy{margin-left:0}
+  .sentence{padding:.3rem .9rem}
   #nav{display:flex;flex-direction:row;gap:1rem;padding:0;flex:none;order:3}
   #nav a{min-height:2.75rem;min-width:1.5rem;padding:0 .25rem;border:0;font-size:.875rem}
   #nav-open{display:none}
-  .fresh{margin-left:0}
   main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
   body[data-lens="map"] #lens-map{display:flex;flex:1 1 auto;min-height:0}
-  body[data-lens="inbox"] #inbox,body[data-lens="board"] #board{flex:1 1 auto;overflow-y:auto;width:100%}
+  body[data-lens="inbox"] #inbox,body[data-lens="board"] #board,body[data-lens="approvals"] #approvals{flex:1 1 auto;overflow-y:auto;width:100%}
   body.hybrid[data-lens="map"] #brief{width:22rem;flex:none;border-bottom:0;border-right:1px solid var(--rule);overflow-y:auto;padding:.4rem .9rem}
   .stage{flex:1 1 auto;min-width:0;min-height:0}
   .mapbox{flex:1 1 auto;height:auto;min-height:0}

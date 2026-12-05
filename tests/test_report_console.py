@@ -315,6 +315,15 @@ def test_the_held_message_card_is_hidden_until_the_script_finds_one_pending():
     assert 'source: "console"' in card and "kind, of: doc.id" in card
 
 
+def test_a_held_message_is_looked_for_among_every_intent_not_the_sixty_newest():
+    """The log lists the 60 newest intents. Cutting to 60 before looking for a held
+    message hid one that waited behind 60 newer intents, with nothing on the page for it."""
+    feed = CONSOLE_SCRIPT[CONSOLE_SCRIPT.index('intents.orderBy("at", "desc")') :]
+    feed = feed[: feed.index("landApprovals();")]
+    assert ".limit(" not in feed
+    assert "if (i < 60) return paint(doc);" in feed and "paintApproval(doc, d);" in feed
+
+
 def test_the_held_messages_come_first_and_a_link_lands_on_them():
     """On a phone the console's log is many screens long: the held messages are drawn above
     it, and a link to them (#approvals, #approvals/<id>) scrolls there once the store has

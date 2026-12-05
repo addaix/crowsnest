@@ -232,3 +232,25 @@ def test_the_script_a_served_page_carries_parses(tmp_path):
         [NODE, "--check", str(path)], capture_output=True, text=True, check=False
     )
     assert ran.returncode == 0, ran.stderr
+
+
+@needs_node
+def test_refresh_reads_every_watched_path_again_now(tmp_path):
+    """A page restored from the back-forward cache, or whose person asked to try again,
+    does not wait out the poll: one call re-reads what is being watched, and nothing else."""
+    out = run(
+        tmp_path,
+        """
+        coll("intents").set("a", { at: "1" });
+        const seen = [];
+        db.collection("intents").onSnapshot((snap) => seen.push(snap.docs.length));
+        for (let i = 0; i < 5; i++) await settle();
+        coll("intents").set("b", { at: "2" });
+        const before = log.length;
+        db.refresh();
+        for (let i = 0; i < 5; i++) await settle();
+        out.seen = seen; out.asked = log.slice(before);
+        """,
+    )
+    assert out["seen"] == [1, 2]
+    assert out["asked"] == ["GET /docs/intents"]

@@ -732,7 +732,7 @@ const cnAttention = (() => {
 #: :class:`ConsoleStore` documents, so :data:`CONSOLE_SCRIPT` runs unchanged on either.
 #: A subscription is a poll, one per path however many listen, every ``pollSeconds`` while
 #: the page is visible and never while it is hidden; a write re-reads its collection at
-#: once. Credentials are the page's own same-origin cookie: nothing here authenticates.
+#: once, and ``refresh()`` re-reads every watched path. Credentials are the page's own same-origin cookie: nothing here authenticates.
 HTTP_STORE_SCRIPT = r"""
 const cnHttpStore = (() => {
   "use strict";
@@ -850,7 +850,9 @@ const cnHttpStore = (() => {
         onSnapshot: (next, error) => docFeed(c, id, next, error),
       };
     }
-    return { collection, doc };
+    // Read every watched path again now (the page was restored, or its person asked).
+    const refresh = () => { feeds.forEach((f) => f.now()); };
+    return { collection, doc, refresh };
   }
   return { make };
 })();
@@ -1057,9 +1059,16 @@ CONSOLE_SCRIPT = r"""
     li.appendChild(document.createTextNode(line));
   }
   try {
-    intents.orderBy("at", "desc").limit(60).onSnapshot((snap) => {
+    // Every intent is looked at for a held message; only the 60 newest are listed in the
+    // log. Cutting to 60 first hid a held message behind 60 newer intents.
+    intents.orderBy("at", "desc").onSnapshot((snap) => {
       const docs = snap && snap.docs ? snap.docs : [];
-      if (docs.length) docs.forEach(paint); else if (snap && typeof snap.forEach === "function") snap.forEach(paint);
+      const all = docs.length ? docs : (snap && typeof snap.forEach === "function" ? (() => { const a = []; snap.forEach((x) => a.push(x)); return a; })() : []);
+      all.forEach((doc, i) => {
+        if (i < 60) return paint(doc);
+        const d = doc.data ? doc.data() : null; if (!d) return;
+        lastDocs.set(doc.id, d); paintApproval(doc, d);
+      });
       landApprovals();
     }, (err) => say("console lost its feed: " + codeOf(err)));
   } catch (e) { say("console cannot subscribe: " + codeOf(e)); }

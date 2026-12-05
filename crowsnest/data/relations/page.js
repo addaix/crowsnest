@@ -1,6 +1,8 @@
 /* The relations page: three lenses (inbox, map, board) over one nodes-and-links
-   document. Everything shown comes from that document, already sanitised where it was
-   made; this script only ever sets textContent, never markup. No request goes anywhere. */
+   document. Everything they show comes from that document, already sanitised where it was
+   made; this script only ever sets textContent, never markup. A page made with a console
+   store also has Approvals: the one place that reads anything while the page is open (the
+   store's intents, same origin), and the one place a tap writes. */
 (function () {
   'use strict';
   var DOC = JSON.parse(document.getElementById('relations-data').textContent);
@@ -77,17 +79,30 @@
     ['free', 'Free', 'Everything shown, pulled together by its links: what clusters around what.']
   ];
   var OPENS_ON = CFG.entry === 'inbox' || CFG.entry === 'docket' ? 'inbox' : CFG.entry === 'board' ? 'board' : 'map'; /* the lens an address that names none means */
-  var S = { lens: OPENS_ON, box: 'all', view: 'all', show: 'key', focus: '', sel: '', explore: '', on: [], refs: false };
+  var S = { lens: OPENS_ON, box: 'all', view: 'all', show: 'key', focus: '', sel: '', explore: '', on: [], refs: false, approval: '' };
+  var WORD = CFG.approvals || null; /* the one word for the place where a message waits for a yes */
+  var APPROVALS_ON = !!(CFG.console && WORD && typeof cnHttpStore !== 'undefined'); /* the store's script declares it; without one the page has no such place */
   var ANSWERS = CFG.answers || null; /* null: the page was made without the person's questions */
   var expanded = new Set();
   function readHash() {
+    /* A link to the approvals as it has always been written: #approvals, or #approvals/<id> for one of them. */
+    var old = /^#approvals(?:\/(.*))?$/.exec(location.hash);
+    if (old) {
+      if (!APPROVALS_ON) return; /* a page made without its store has no such place: it opens as usual */
+      S.lens = 'approvals';
+      try { S.approval = decodeURIComponent(old[1] || ''); } catch (e) { S.approval = ''; }
+      writeHash();
+      return;
+    }
     new URLSearchParams(location.hash.slice(1)).forEach(function (v, k) {
       if (k === 'on') S.on = v ? v.split(',') : [];
       else if (k === 'refs') S.refs = v === '1';
       else if (Object.prototype.hasOwnProperty.call(S, k)) S[k] = v;
     });
     if (S.lens === 'docket') S.lens = 'inbox'; /* its former name, in links made before */
-    if (['map', 'inbox', 'board'].indexOf(S.lens) < 0) S.lens = 'map';
+    if (S.lens === 'approvals' && !APPROVALS_ON) S.lens = OPENS_ON;
+    if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) S.lens = 'map';
+    if (S.lens !== 'approvals') S.approval = '';
     if (['all', 'asks', 'answers'].indexOf(S.box) < 0 || !ANSWERS) S.box = 'all';
     if (!BUILD[S.view]) S.view = 'all';
     if (!SHOW.hasOwnProperty(S.show)) S.show = 'key';
@@ -98,6 +113,7 @@
     if (S.on.length) p.set('on', S.on.join(','));
     if (S.refs) p.set('refs', '1');
     if (S.lens === 'inbox' && S.box !== 'all') p.set('box', S.box);
+    if (S.lens === 'approvals' && S.approval) p.set('approval', S.approval);
     var url = '#' + p.toString();
     if (url === location.hash) return false;
     try { if (push) history.pushState({ ours: true }, '', url); else history.replaceState(history.state, '', url); } catch (e) { return false; /* a sandboxed frame: the view still works */ }
@@ -106,7 +122,7 @@
   var carry = null; /* what was chosen in a mode that is being left by going back: it stays chosen */
   window.addEventListener('popstate', function () {
     var ours = !!(history.state && history.state.ours);
-    S.sel = ''; S.focus = ''; S.explore = ''; S.box = 'all'; S.lens = OPENS_ON;
+    S.sel = ''; S.focus = ''; S.explore = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = '';
     readHash();
     if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; carry = null; writeHash(); }
     if (S.explore && (WIDE.matches || S.lens !== 'map')) { S.explore = ''; writeHash(); }
@@ -896,6 +912,190 @@
     });
   }
 
+  /* ---------- approvals: the messages that go out only on the person's yes ----------
+     Read from the console store while the page is open, never from the baked document:
+     a count that was true a minute ago is the one thing this place must not show. One
+     test (held) says what waits; the number beside the name is how many rows it finds. */
+  var AP = { state: APPROVALS_ON ? 'loading' : 'off', slow: false, error: '', code: '', checked: null, last: null, docs: [], sent: {}, busy: {}, failed: {}, landed: '', db: null, intents: null };
+  var TAP_WAIT = 90000; /* how long a tap may go unanswered before the page offers the buttons again */
+  function held(d) {
+    var a = d && d.approval, until = a ? Date.parse(a.expires_at || '') : NaN;
+    return !!a && d.delivery === 'approval' && a.state === 'pending' && !(until <= Date.now());
+  }
+  function tapOf(id) { /* the newest Approve or Decline for this message: the store's copy, else the one just sent */
+    var found = null;
+    AP.docs.forEach(function (x) { var d = x.d; if ((d.kind === 'approve' || d.kind === 'decline') && d.of === id && (!found || String(d.at || '') > String(found.at || ''))) found = d; });
+    return found || AP.sent[id] || null;
+  }
+  function answered(id) { /* tapped, and the courier has not yet said what became of it */
+    var t = tapOf(id);
+    return !!t && (t.status || 'queued') === 'queued' && Date.now() - Date.parse(t.at || '') < TAP_WAIT;
+  }
+  function apRows() { return AP.docs.filter(function (x) { return held(x.d); }).sort(function (a, b) { return String(a.d.approval.asked_at || '') < String(b.d.approval.asked_at || '') ? -1 : 1; }); }
+  function apOpen() { return apRows().filter(function (x) { return !answered(x.id); }); }
+  function why(err) { return err && err.code === 'signed-out' ? 'you are signed out' : err && err.code ? String(err.message) : 'no connection'; }
+  function shortId(id) { var tail = String(id).split('-').pop(); return tail.slice(0, 4); }
+  function until(iso) {
+    var m = Math.round((Date.parse(iso) - Date.now()) / 60000);
+    return isNaN(m) ? '' : m < 1 ? 'in under a minute' : m < 60 ? 'in ' + m + ' min' : m < 2880 ? 'in ' + Math.round(m / 60) + ' h' : 'in ' + Math.round(m / 1440) + ' d';
+  }
+  function pageAddress() { /* the address people open: the window around this frame, when it can be read */
+    try { if (window.top !== window) return window.top.location.origin + window.top.location.pathname; } catch (e) { /* another origin: this page's own */ }
+    return location.href.split('#')[0];
+  }
+  function approvalLink(id) { return pageAddress() + '#approvals/' + encodeURIComponent(id); }
+  function apBadge() {
+    var btn = $('lens-approvals'), b = $('ap-badge');
+    if (!btn || !b) return;
+    var unsure = AP.state === 'failed' || (AP.state === 'loading' && AP.slow), n = AP.state === 'ok' ? apOpen().length : AP.last;
+    var text = unsure ? (n ? n + '?' : '?') : (n ? String(n) : '');
+    b.textContent = text;
+    b.hidden = !text;
+    b.className = 'badge' + (unsure ? ' unsure' : '');
+    btn.setAttribute('aria-label', WORD.label + (unsure ? ', could not check' + (n ? ', ' + n + ' waiting when last checked' : '') : n ? ', ' + n + ' waiting' : ''));
+  }
+  function apPaint() { apBadge(); if (S.lens === 'approvals') drawApprovals(); }
+  function signIn() { /* signed out: load the page people open again, on this place, so its own login can run */
+    var to = pageAddress() + '#' + WORD.slug;
+    try { if (window.top !== window) { window.top.location.href = to; window.top.location.reload(); return; } } catch (e) { /* another origin: this page's own */ }
+    location.href = to; location.reload();
+  }
+  function apRefresh() { if (AP.db && AP.db.refresh) AP.db.refresh(); }
+  function apStart() {
+    if (!APPROVALS_ON) return;
+    try {
+      AP.db = cnHttpStore.make(CFG.console.url, { pollSeconds: CFG.console.poll || 20 });
+      AP.intents = AP.db.collection('intents');
+    } catch (e) { AP.state = 'failed'; AP.error = 'the store could not be opened'; return; }
+    /* Not answered within a second: say the count is not known, never an empty badge that reads as none. */
+    setTimeout(function () { if (AP.state === 'loading') { AP.slow = true; apPaint(); } }, 1000);
+    AP.intents.onSnapshot(function (snap) {
+      AP.docs = ((snap && snap.docs) || []).map(function (x) { return { id: x.id, d: x.data() || {} }; });
+      AP.state = 'ok'; AP.error = ''; AP.code = ''; AP.checked = new Date();
+      Object.keys(AP.sent).forEach(function (id) { if (!AP.docs.some(function (x) { return x.id === id && held(x.d); })) delete AP.sent[id]; });
+      AP.last = apOpen().length;
+      apPaint();
+    }, function (err) { AP.state = 'failed'; AP.error = why(err); AP.code = (err && err.code) || ''; apPaint(); });
+    window.addEventListener('pageshow', function (ev) { if (ev.persisted) apRefresh(); });
+  }
+  function apSend(x, kind) {
+    if (AP.busy[x.id]) return;
+    var d = x.d;
+    AP.busy[x.id] = kind; delete AP.failed[x.id];
+    apPaint(); /* the press is acknowledged before anything is sent */
+    AP.intents.add({ kind: kind, of: x.id, session: d.session || '', home: d.home || '', text: d.text || '', at: new Date().toISOString(), status: 'queued', source: 'console' }).then(function () {
+      delete AP.busy[x.id];
+      AP.sent[x.id] = { kind: kind, at: new Date().toISOString(), status: 'queued' };
+      AP.last = apOpen().length;
+      apPaint();
+      setTimeout(apPaint, TAP_WAIT + 500);
+    }, function (err) {
+      delete AP.busy[x.id];
+      AP.failed[x.id] = 'Not sent: ' + why(err) + '. ' + (err && err.code === 'signed-out' ? 'Sign in and tap again.' : 'Tap again.');
+      apPaint();
+    });
+  }
+  function copyLink(btn, id) {
+    var link = approvalLink(id), done = function (ok) { btn.textContent = ok ? 'Link copied' : 'Could not copy'; setTimeout(function () { btn.textContent = 'Copy link'; }, 2000); };
+    press(btn);
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(link).then(function () { done(true); }, function () { done(false); }); return; }
+    var box = el('textarea', { readonly: '', 'aria-hidden': 'true', style: 'position:fixed;top:0;left:0;opacity:0' });
+    box.value = link; document.body.appendChild(box); box.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    box.remove(); done(ok);
+  }
+  function apCard(x) {
+    var d = x.d, a = d.approval || {}, tap = tapOf(x.id), sent = answered(x.id), busy = AP.busy[x.id] || '';
+    var head = el('p', { class: 'ap-to' }, d.kind === 'limit'
+      ? [el('b', { text: 'Limit raise' }), ' for ', el('b', { text: String((d.limit || {}).source || d.source || '?') })]
+      : [el('b', { text: d.kind === 'ask' ? 'Question' : 'Message' }), ' to ', el('b', { text: String(d.session || '?') + (d.home ? '@' + d.home : '') })]);
+    head.appendChild(el('span', { class: 'ap-id', text: shortId(x.id) }));
+    var card = el('article', { class: 'ap-card' + (S.approval === x.id ? ' is-target' : ''), id: 'approval-' + x.id, 'aria-busy': busy ? 'true' : null }, [
+      head,
+      el('p', { class: 'ap-meta', text: 'from ' + String(d.source || '?') + ' · asked ' + clock(a.asked_at) + (a.asked_at ? ', ' + age(a.asked_at) : '') }),
+      el('p', { class: 'ap-words', text: String(d.text || '') }),
+      el('p', { class: 'ap-meta', text: 'Expires ' + clock(a.expires_at) + (a.expires_at ? ', ' + until(a.expires_at) : '') + '.' })
+    ]);
+    var said = '';
+    if (sent) said = tap.kind === 'approve' ? 'Approved. It goes out within a minute.' : 'Declined. Nothing will be sent.';
+    else if (AP.failed[x.id]) said = AP.failed[x.id];
+    else if (tap && (tap.status || 'queued') === 'queued') said = 'No answer from the courier yet; the message stays held. You can tap again.';
+    else if (tap) said = 'The courier did not take that' + (tap.answer ? ': ' + tap.answer : '') + '. The message stays held.';
+    if (said) card.appendChild(el('p', { class: 'ap-said' + (sent ? ' ok' : ''), role: sent ? 'status' : 'alert', text: said }));
+    var acts = el('div', { class: 'ap-acts' });
+    if (!sent) [['approve', 'Approve', 'Approving…', 'btn solid'], ['decline', 'Decline', 'Declining…', 'btn']].forEach(function (b) {
+      acts.appendChild(el('button', { type: 'button', class: b[3], 'data-pending': busy === b[0] ? '' : null, 'aria-disabled': busy ? 'true' : null, text: busy === b[0] ? b[2] : b[1],
+        on: { click: function () { if (AP.busy[x.id]) return; press(this); apSend(x, b[0]); } } }));
+    });
+    acts.appendChild(el('button', { type: 'button', class: 'ap-copy', text: 'Copy link', on: { click: function () { copyLink(this, x.id); } } }));
+    card.appendChild(acts);
+    return card;
+  }
+  function settledSays(d) { /* what became of a message that no longer waits, in words */
+    var a = d.approval || {}, at = clock(a.decided_at || d.answered_at || a.expires_at || ''), when = at ? ' at ' + at : '';
+    var how = a.state === 'approved' ? 'approved' + when + (d.answer ? ' (' + d.answer + ')' : '')
+      : a.state === 'declined' ? 'declined' + when + '; nothing was sent'
+      : a.state === 'withdrawn' ? 'withdrawn by its sender' + when + '; nothing was sent'
+      : 'it expired' + (a.expires_at ? ' at ' + clock(a.expires_at) : '') + ' without an answer; nothing was sent';
+    return 'This approval is settled: ' + how + '. Nothing is left to do.';
+  }
+  function linkNote(rows) { /* a followed link always ends in words: found, settled, unknown, or could not check */
+    var id = S.approval;
+    if (!id) return null;
+    if (rows.some(function (x) { return x.id === id; })) return null; /* found: its card is marked */
+    var doc = AP.docs.filter(function (x) { return x.id === id; })[0];
+    if (doc && doc.d.approval) return el('p', { class: 'ap-note', role: 'status', text: settledSays(doc.d) });
+    if (AP.state === 'loading') return el('p', { class: 'ap-note', role: 'status', 'aria-busy': 'true', text: 'Looking for this approval…' });
+    if (AP.state === 'failed' && !AP.checked) return el('p', { class: 'ap-note', role: 'alert', text: 'Could not check this link: ' + AP.error + '.' });
+    return el('p', { class: 'ap-note', role: 'status', text: 'No approval with the id ' + shortId(id) + ' here. It may have been cleared from this page’s record, or belong to another machine’s page.' });
+  }
+  function drawApprovals() {
+    var into = $('approvals'), rows = apRows(), open = rows.filter(function (x) { return !answered(x.id); });
+    into.textContent = '';
+    into.appendChild(el('div', { class: 'ap-head' }, [
+      el('h2', { text: WORD.label }),
+      el('span', { class: 'count', text: AP.state !== 'loading' && open.length ? open.length + ' waiting' : '' }),
+      el('span', { class: 'ap-checked', text: AP.checked ? 'checked ' + clock(AP.checked.toISOString()) : '' })]));
+    into.appendChild(el('p', { class: 'reg-note', text: WORD.says }));
+    if (AP.state === 'failed') {
+      var then = AP.checked ? ' Last checked ' + clock(AP.checked.toISOString()) + '; ' + (AP.last ? AP.last + (AP.last === 1 ? ' was' : ' were') : 'none were') + ' waiting then.' : '';
+      into.appendChild(el('div', { class: 'ap-warn', role: 'alert' }, [
+        el('p', { text: 'Could not check for approvals: ' + AP.error + '.' + then }),
+        AP.code === 'signed-out'
+          ? el('button', { type: 'button', class: 'btn', text: 'Sign in', on: { click: function () { press(this); this.textContent = 'Opening…'; this.setAttribute('aria-busy', 'true'); signIn(); } } })
+          : el('button', { type: 'button', class: 'btn', text: 'Try again', on: { click: function () { press(this); this.textContent = 'Checking…'; this.setAttribute('aria-busy', 'true'); apRefresh(); } } })]));
+    } else if (AP.state === 'loading') into.appendChild(el('p', { class: 'calm', 'aria-busy': 'true', text: 'Checking for approvals…' }));
+    var note = linkNote(rows);
+    if (note) into.appendChild(note);
+    rows.forEach(function (x) { into.appendChild(apCard(x)); });
+    if (AP.state === 'ok' && !rows.length) into.appendChild(el('p', { class: 'calm', text: WORD.empty }));
+    var today = new Date().toDateString(), done = AP.docs.filter(function (x) { var a = x.d.approval; return a && x.d.delivery === 'approval' && !held(x.d) && new Date(a.decided_at || x.d.answered_at || a.asked_at || 0).toDateString() === today; });
+    if (done.length) {
+      var fold = el('details', { class: 'more ap-done' }, [el('summary', { text: 'Settled today (' + done.length + ')' })]);
+      done.forEach(function (x) {
+        var d = x.d;
+        fold.appendChild(el('p', { class: 'ap-was' }, [el('b', { text: d.kind === 'limit' ? 'Limit raise for ' + String((d.limit || {}).source || d.source || '?') : 'Message to ' + String(d.session || '?') }), ' ' + settledSays(d).replace('This approval is settled: ', '').replace(' Nothing is left to do.', '')]));
+      });
+      into.appendChild(fold);
+    }
+    /* A link to one of them lands on it once, after the store has answered. */
+    if (S.approval && AP.landed !== S.approval && AP.state !== 'loading') {
+      AP.landed = S.approval;
+      var target = document.getElementById('approval-' + S.approval);
+      if (target && target.scrollIntoView) target.scrollIntoView({ block: 'start' });
+    }
+  }
+  function pickLens(v) {
+    var into = v === 'approvals' && S.lens !== 'approvals';
+    S.lens = v;
+    if (v !== 'approvals') S.approval = '';
+    writeHash(into); /* opening Approvals is going somewhere: Back returns to where one was */
+    if (into) apRefresh();
+    render();
+    window.scrollTo(0, 0);
+  }
+
   /* ---------- controls ---------- */
   function chips(into, items, current, pick) {
     into.textContent = '';
@@ -938,14 +1138,19 @@
   function render() {
     document.body.setAttribute('data-lens', S.lens);
     document.body.classList.toggle('hybrid', CFG.entry === 'hybrid');
-    chips($('lenses'), [['inbox', 'Inbox'], ['map', 'Map'], ['board', 'Board']], S.lens, function (v) { S.lens = v; writeHash(); render(); window.scrollTo(0, 0); });
+    chips($('lenses'), [['inbox', 'Inbox'], ['map', 'Map'], ['board', 'Board']], S.lens, pickLens);
+    if (APPROVALS_ON) { /* first among them, and the only one with a filled count */
+      $('lenses').insertBefore(el('button', { type: 'button', class: 'pick', id: 'lens-approvals', 'aria-pressed': String(S.lens === 'approvals'), on: { click: function () { press(this); pickLens('approvals'); } } }, [WORD.label, el('span', { class: 'badge', id: 'ap-badge', hidden: '' })]), $('lenses').firstChild);
+      apBadge();
+    }
     var views = VIEWS.slice();
     if (S.view === 'focus') views = [['back', '‹ Back', 'Back to the view before'], ['focus', 'Focus on ' + label(S.focus), '']];
     chips($('views'), views, S.view, function (v) { if (v === 'back') { if (focusPushed) { focusPushed = false; history.back(); return; } v = 'all'; } S.view = v; if (v !== 'focus') S.focus = ''; writeHash(); render(); });
     if (S.lens !== 'inbox') $('boxes').hidden = true; /* the inbox shows its own, when it has two lanes */
     sentence();
     layers();
-    if (S.lens === 'map') { if (CFG.entry === 'hybrid') drawBrief(); drawMap(); }
+    if (S.lens === 'approvals') drawApprovals();
+    else if (S.lens === 'map') { if (CFG.entry === 'hybrid') drawBrief(); drawMap(); }
     else if (S.lens === 'inbox') drawInbox();
     else drawBoard();
   }
@@ -1021,6 +1226,7 @@
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('cy')); else window.addEventListener('resize', refit);
   if (window.matchMedia) { var dark = window.matchMedia('(prefers-color-scheme: dark)'); var restyle = function () { if (cy) cy.style(style()); }; if (dark.addEventListener) dark.addEventListener('change', restyle); }
   readHash();
+  apStart();
   if (S.explore && S.lens === 'map' && !WIDE.matches) document.body.classList.add('exploring'); else S.explore = '';
   tickAge();
   setInterval(tickAge, 30000);

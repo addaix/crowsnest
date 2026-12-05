@@ -319,6 +319,47 @@ def test_the_page_is_one_file_that_asks_for_nothing():
     assert "Cytoscape Consortium" in page and "Permission is hereby granted" in page
 
 
+def test_a_page_given_its_store_has_an_approvals_place_and_one_without_asks_nothing():
+    """The one place that reads anything while the page is open exists only when the
+    page is made with its console store; the word for it comes from one definition."""
+    from crowsnest.report import ConsoleStore
+    from crowsnest.words import APPROVALS
+
+    plain = render_relations_page(graph())
+    assert "const cnHttpStore" not in plain and "console" not in config_of(plain)
+    assert "approvals" not in config_of(plain)
+    for store in ("/api/nest", ConsoleStore("/api/nest", poll_seconds=7)):
+        page = render_relations_page(graph(), console=store)
+        config = config_of(page)
+        assert config["console"]["url"] == "/api/nest"
+        assert config["approvals"]["label"] == APPROVALS["label"] == "Approvals"
+        assert config["approvals"]["empty"] == APPROVALS["empty"]
+        assert "aliases" not in config["approvals"]  # accepted as input, never printed
+        assert "const cnHttpStore" in page and "<script src" not in page
+        # the store's script is declared before the page's own, which looks for it
+        assert page.index("const cnHttpStore") < page.index("var APPROVALS_ON")
+    assert config["console"]["poll"] == 7
+    with pytest.raises(ValueError):
+        render_relations_page(graph(), console="")
+
+
+def test_the_words_for_a_held_message_are_inputs_and_only_one_is_printed():
+    """Older spellings name the same place when read, and none of them is in the page's
+    own text: the label, the sentence under it and the empty state use the one word."""
+    from pathlib import Path
+
+    from crowsnest import words
+
+    assert words.names("Held") is words.APPROVALS
+    assert words.names("waiting for your yes") is words.APPROVALS
+    assert words.names("approval card") is words.APPROVALS and words.names("map") is None
+    assert words.waiting(2) == "2 approvals waiting"
+    script = (Path(tools.__file__).parent / "data" / "relations" / "page.js").read_text()
+    shown = " ".join(re.findall(r"'([^'\\]*(?:\\.[^'\\]*)*)'", script)).lower()
+    for alias in ("waiting for your yes", "held message", "held intent", "approval card"):
+        assert alias not in shown, alias
+
+
 def test_the_page_carries_the_document_and_no_text_can_close_its_script():
     rows = [
         row("a1", "</script><b>x", verdict=needs("question", "<!-- hm --> </script>"))
@@ -502,6 +543,25 @@ def test_publish_sends_the_relations_page_beside_the_report(tmp_path, monkeypatc
     assert (tmp_path / "relations.html").is_file()  # kept beside the kept page
     # the report listed no questions, so this page has no answers lane
     assert "answers" not in config_of(sent)
+    # no console store is configured, so the page has no Approvals place
+    assert "console" not in config_of(sent) and "const cnHttpStore" not in sent
+
+
+def test_publish_gives_the_relations_page_the_reports_console_store(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(tools, "live_sessions", lambda *a, **k: [])
+    cfg = tmp_path / "config.toml"
+    page, beside = tmp_path / "out" / "index.html", tmp_path / "out" / "relations.html"
+    cfg.write_text(
+        f"[publish]\nto = '{page}'\nconsole = '/api/nest'\n[relations]\nto = '{beside}'\n"
+    )
+    tools.publish(
+        config=cfg, home=demo_home(tmp_path), page_path=tmp_path / "kept.html", tz="UTC"
+    )
+    config = config_of(beside.read_text())
+    assert config["console"]["url"] == "/api/nest"
+    assert config["approvals"]["label"] == "Approvals"
 
 
 def test_publish_gives_the_inbox_the_questions_the_report_drew(tmp_path, monkeypatch):

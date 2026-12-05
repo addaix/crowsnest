@@ -22,22 +22,26 @@
 ## 3. Layout
 
 - **Archetype:** Dashboard, with a stage inside it (the map).
-- **Phone (under 60rem): the page is an ordinary scrolling document.** Nothing is fixed at the bottom. Top to bottom: one sticky bar (the three lenses as a segmented control, how fresh the snapshot is, the menu of other pages), one status sentence that scrolls away with the page, then the content: the brief (the first asks, then one line of ways on: the asks it left out and the unread answers, each opening the Inbox on that list), the map's own row of controls (the views, Layers), the map in a bounded frame, the rows for what is not drawn, a footer with the full time.
+- **Phone (under 60rem): the page is an ordinary scrolling document.** Nothing is fixed at the bottom. Top to bottom: one sticky bar (Approvals with its count, then the three lenses, as a segmented control; the menu of other pages), one row under it that scrolls away with the page (the status sentence or the Inbox's chips, and at its end how fresh the snapshot is), then the content: the brief (the first asks, then one line of ways on: the asks it left out and the unread answers, each opening the Inbox on that list), the map's own row of controls (the views, Layers), the map in a bounded frame, the rows for what is not drawn, a footer with the full time.
 - **The Inbox is the first lens, and what the page opens on when told to** (`entry = "inbox"`). Under the bar it has one row of filter chips (All, Asks, Answers), in place of the status sentence, which the Inbox does not show: a count is said once. Asks and Answers carry their counts; All carries none, because things to do and things to read do not add up to a number that means anything. With no Answers lane there is nothing to filter and no row of chips. Then two lanes on one screen. *Asks*: the sessions that cannot go on until their person answers, decisions first, the first three and a row that opens the rest. *Answers*: what the sessions said to the person's own questions, the unread ones, the newest first, the first two and a row that opens the rest. Then, folded, what does not wait on the person. The page carries the newest fifty unread answers; it counts all of them and says how many are not on the page and where they are. A page made without the person's questions has no Answers lane and no chip for it.
+- **Approvals is the first item of the bar on a page made with its console store,** and the one place that reads anything while the page is open. It lists the messages that go out only on the person's yes, one card each: what it is and to whom, a short id a person can say, who asked and when, the exact text (never clipped), when it expires, Approve and Decline, Copy link. Beside its name is the page's only filled badge: the number of cards, from the same test that draws them, filled in ink so that it is not one more amber mark among the map's. With none waiting the name stays and the badge goes; when the store cannot be read the badge is hollow, in the warning colour, with the last known number and a question mark, and the place says what failed and offers the way out (Sign in when signed out, Try again otherwise), because a count that silently reads as none is the worst thing this page can show. It has no second row: what it shows is live, so the snapshot's age says nothing about it. A page made without the store has no such item.
 - **The map never takes the page's scroll.** In the scrolling layout the map is a picture: a swipe that starts on it scrolls the page, a tap on a mark opens that mark. *Expand* gives the map the whole screen and every gesture (one finger pans, two zoom, plus and minus buttons for one hand); it is a history entry, so Back, Escape or the close button leave it at the scroll position it was opened from. One view, the Overview, is taller than a screen: on a phone its frame grows to the drawing, which is fitted to the width so that the project names stay readable, and the page scrolls past it.
-- **Wide (60rem and up): the page fits the window and does not scroll,** so the map takes gestures directly. One bar holds the brand, the lenses, the freshness and the links to other pages, with the status sentence on a line of its own under it; the brief is a left pane, the map fills the rest, a node's details open as a right pane.
+- **Wide (60rem and up): the page fits the window and does not scroll,** so the map takes gestures directly. One bar holds the brand, Approvals and the lenses, and the links to other pages, with the status sentence and the freshness on a line of their own under it; the brief is a left pane, the map fills the rest, a node's details open as a right pane.
 - **Chrome budget on a phone:** one bar and one more row above the content (the Inbox's chips, or the status sentence on the other lenses); the content starts in the top 20% of a 390 by 844 screen and the first item in the top quarter.
 
 ## 4. Actions and icons
 
 | Action | Tier | Shown as | Icon | Name (accessible name and tooltip) |
 |---|---|---|---|---|
+| Open Approvals | 1 | label, first in the segmented control, with a filled count | none | "Approvals, 2 waiting" |
+| Approve, Decline a held message | content, on its card | labels: solid and outline | none | the label; "Approving…" while it is sent |
+| Copy the link to one approval | content, on its card | text button | none | Copy link |
 | Switch lens (Inbox, Map, Board) | 1 | labels, segmented | none | the label |
 | Filter the Inbox (All, Asks, Answers) | 1 for the Inbox | label chips, each with its count | none | the label |
 | Open an ask | content | the row | none | the row's text; opens the session's details |
 | Read an answer | content | the row, which opens in place; a link a session wrote shows the site it goes to beside its words | `chevron-right`, turned when open | the row's text |
 | Open the session | content, in an opened answer and in a session's details | label and icon | `external-link` | Open the session |
-| Reload the snapshot | 1 | text: the time, or how old when stale | none | "Snapshot from 07:43. Reload." |
+| Reload the snapshot | 1, at the end of the row under the bar | text: the time, or how old when stale | none | "Snapshot from 07:43. Reload." |
 | Other pages | 1 on a phone; inline links when wide | icon | `menu` | Other pages |
 | Switch the map's view | 1 for the map | label chips | none | the label |
 | Layers and key (how much, derived links, find, legend) | 2 | icon | `sliders-horizontal` | Layers and key |
@@ -48,16 +52,17 @@
 
 ## 5. Information architecture
 
-- **Navigation model:** three lenses over one document (tabs); inside the Inbox a row of filters, inside the Map lens a row of views. Details of one node open in a sheet (phone) or a side pane (wide).
+- **Navigation model:** Approvals (a destination: its own kind of thing, read live), then three lenses over one document (tabs); inside the Inbox a row of filters, inside the Map lens a row of views. Details of one node open in a sheet (phone) or a side pane (wide).
 - **Where each of the top three tasks starts:** 1. on the first screen (the Inbox: its counts and its first asks and answers), no tap. 2. on the first screen below the brief, or one tap on *Map* then *Overview*. 3. one tap on a view chip, or a tap on a mark and then *Focus here*.
 
 ## 6. Interaction rules
 
 The behaviour rules are `tw-frontend-ux`. Specific here:
 
-- **Staleness is said once, where the eye lands:** the freshness control in the bar turns into "5 h old" in the warning colour; it is the reload button. A reload that brings nothing newer says so in the footer.
+- **Staleness is said once, where the eye lands:** the freshness control under the bar turns into "5 h old" in the warning colour; it is the reload button. A reload that brings nothing newer says so in the footer.
 - **Sheets:** one at a time; a transparent backdrop closes the open one and keeps a tap from reaching the page behind; focus moves into the sheet and back to where it came from.
-- **History:** opening a node's details, focusing on a node, expanding the map and going to the inbox from the brief are entries; switching lens, filter, view or level replaces.
+- **Approvals:** a press is acknowledged before anything is sent ("Approving…", both buttons inert); the tap writes the same document the every-session page writes, and the count drops at once. The card then says what was done until the courier settles it; a tap that could not be sent, was refused, or got no answer in 90 seconds says so on the card and offers the buttons again. No undo: it would race the courier. A link to one approval (`#approvals/<id>`) always ends in words: its card marked, what became of it, that no such id is here, or that the store could not be asked; never the default view in silence.
+- **History:** opening Approvals, opening a node's details, focusing on a node, expanding the map and going to the inbox from the brief are entries; switching lens, filter, view or level replaces.
 - **Empty and failing states:** a view with nothing to show says what is missing in the map's frame; if the drawing library cannot start, the frame says so and points at the Inbox and the Board, which hold the same sessions.
 
 ## 7. Components
@@ -73,6 +78,7 @@ The behaviour rules are `tw-frontend-ux`. Specific here:
 
 - [ ] `tests/test_relations_touch.py` passes (a real browser with touch emulation): a swipe that starts on the map scrolls the page and leaves the map where it was; everything below the map can be reached and hit; a tap opens a mark and Back closes it; Expand gives the map the screen and the gestures until Back.
 - [ ] The same tests, for the Inbox: it opens on what waits, the first ask starts in the top quarter of a phone screen and both lanes are on the first screen; each chip lists what it counts; an answer opens in place and an ask opens its session; a link made when the lens was called the docket still opens it.
+- [ ] `tests/test_relations_approvals.py` passes (a real browser at phone width against a made-up store): the count is the number of cards, even behind many newer intents; nothing waiting shows the name and no badge; an unreadable store never reads as none; Approve writes the tap and the count drops at once; a refused or unsent tap says so; a link ends in found, settled, unknown or could-not-check; the bar fits 390 px with every control at 44 px.
 - [ ] `ui_probe.py` on a phone: the controls end and the content starts in the top 20% of the screen; no control under 44 px; no text under 12 px; no glyph used as an icon. The probe's `system-font` finding is expected (section 2).
 - [ ] At 1440 px the page uses the full width and does not scroll.
 
@@ -87,3 +93,7 @@ The behaviour rules are `tw-frontend-ux`. Specific here:
 | 2026-11-28 | After the design review: the Overview's frame grows on a phone; native checkboxes take the theme; links are ink; only the bar is sticky | The Overview's names were 4.5 px in a fixed frame; white checkboxes were the brightest marks in the dark sheet; teal was both link and state; the sticky header kept 100 px at every scroll position. |
 | 2026-11-28 | The Docket becomes the Inbox, the first lens and what a phone opens on: asks and unread answers on one screen, the counts on the filter chips | The owner asked for it to be obvious what needs him and easy to see his questions and their answers. "Questions" meant sessions asking him on one page and him asking sessions on the other, and one count was shown as four numbers. Two independent reads (behaviour, visual) reached the same two-lane model. |
 | 2026-11-28 | The page carries the newest fifty unread answers and counts them all | A record nobody has read through yet holds hundreds of unread answers: megabytes of text on a phone, and a list nobody scrolls. The count stays true and the page says where the rest are. |
+| 2026-12-05 | Approvals is the first item of the bar, with the page's only filled badge; the cards with Approve and Decline are on this page | A message was held for the person's yes, the person was told to approve it "on the page", opened this page and found nothing: the cards were on another page under another name. A place that must not be missed is a labelled item in the visible navigation with a count, not a section elsewhere, a banner or a menu entry. |
+| 2026-12-05 | The freshness control moves from the bar to the end of the row under it (changes the decision of 2026-11-28 above) | Four items and the menu fill a 390 px bar. Staleness is still said once, in one control, one row lower. |
+| 2026-12-05 | One word, "Approvals", defined in `crowsnest/words.py`; older words for it are read, never printed | The same thing was called held, waiting for your yes, approvals and card in four kinds of text, so being told where to go did not help. |
+| 2026-12-05 | After the design review: the badge is ink, not amber; Approve and Decline are 24 px apart; a signed-out store offers Sign in; the card does not repeat the place's subtitle; the footer's snapshot time is not shown on Approvals | Amber made the count one of five alike marks on the map lens; Decline cannot be taken back and sat 8 px from Approve; "Try again" cannot mend a sign-out; two times in two formats said different things on a place that is live. |
