@@ -126,7 +126,7 @@ of the relations document does.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.relations_page.render_relations_page(doc, , title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='')
+### crowsnest.relations_page.render_relations_page(doc, , title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None)
 
 `doc` ([`crowsnest.relations.relations()`](crowsnest.relations.html.md#crowsnest.relations.relations)’s document) as one self-contained
 HTML page.
@@ -143,6 +143,13 @@ known: the page says it when asked for a newer snapshot and there is none.
 are the owner’s unread answers, listed in the inbox under what the sessions ask; `None` leaves that lane out, which is not the
 same as an empty one (“nothing unread”). `questions_href` is the address of the
 full record of the owner’s questions, linked under them.
+
+`console` is the page’s console store (a [`crowsnest.report.ConsoleStore`](crowsnest.report.html.md#crowsnest.report.ConsoleStore), or
+the base address of one): given it, the page has a place named
+[`crowsnest.words.APPROVALS`](crowsnest.words.html.md#crowsnest.words.APPROVALS), first among its lenses, that reads the store’s
+`intents` while the page is open and lists the messages waiting for the owner’s
+yes, each with Approve and Decline, and a count beside its name. Without it the page
+asks nothing of anyone and has no such place.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

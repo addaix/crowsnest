@@ -1,0 +1,20 @@
+crowsnest.words
+===============
+
+.. automodule:: crowsnest.words
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      APPROVALS
+      PLACES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      names
+      waiting
+   

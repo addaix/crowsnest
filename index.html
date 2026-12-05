@@ -122,6 +122,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.tree.html">crowsnest.tree</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.triage.html">crowsnest.triage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.words.html">crowsnest.words</a></li>
 </ul>
 </li>
 </ul>
@@ -399,6 +400,7 @@ data-aria-dark="Switch to auto color mode">
 <p>The document is a typed graph in the plain nodes-and-links shape. <strong>Nodes</strong>: you, each session, its machine, its folder, the folder’s repository, and the issues, pull requests and pages its words refer to. <strong>Links</strong> are read from what is already recorded: who waits on you (triage), who started whom (the spawn record), who messaged whom and what you asked of a session (the event log), where each session works, what it mentions. Every link says how it is known: <code class="docutils literal notranslate"><span class="pre">recorded</span></code>, <code class="docutils literal notranslate"><span class="pre">observed</span></code>, or <code class="docutils literal notranslate"><span class="pre">inferred</span></code>.</p>
 <p><strong>Rules derive the relations nobody recorded</strong>, and a rule is data: a path of link types to walk. <em>Works in</em>, then <em>in repository</em>, is <em>works on</em>; <em>works on</em>, then <em>works on</em> backwards, is <em>shares a repository with</em>; <em>started</em> walked more than once is <em>descends from</em>. A derived link lists the nodes it went through, so you can ask why it is there. A node shared by more than a dozen others is reported as a hub rather than expanded into pairs.</p>
 <p>Its first lens is the inbox: what your sessions ask of you, decisions first, and (when <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">publish</span></code> sends it beside a report that lists your questions) the answers to your own questions that you have not read, with the counts on the filter chips over the list. The map opens on an overview: every live session as a mark, boxed by what it works on, coloured by whether it needs you, is working, or is done. On a phone the page is an ordinary scrolling page and the map is a picture inside it: a swipe that starts on the map scrolls the page, a tap on a mark opens it, and <em>Expand</em> gives the map the whole screen and the gestures until you go back. In a wide window the page fits the window and the map takes gestures directly. The page’s design contract is <code class="docutils literal notranslate"><span class="pre">DESIGN.md</span></code>. Six more views answer one question each (who waits on you, which sessions share a place, who started whom, who messaged whom, what clusters around what, and what surrounds any one node), and the inbox and the board list the same sessions for a small screen or a screen reader. It is one file that fetches nothing from anywhere else. The control showing the snapshot’s time asks the page’s own address whether a newer copy exists: it loads one when there is, and says so plainly when there is not (when the one shown was published, and how often a new one arrives).</p>
+<p>When <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">publish</span></code> has a console store (<code class="docutils literal notranslate"><span class="pre">console</span></code> in <code class="docutils literal notranslate"><span class="pre">[publish]</span></code>), the page also has <strong>Approvals</strong>, first in its bar: the messages the courier holds until you say yes, one card each with its exact text, Approve and Decline, and beside the name a count of how many wait. It is read from the store while the page is open, so the count is of this moment and not of the last snapshot; when the store cannot be read the count says so instead of reading as none. A link to one of them is the page’s address followed by <code class="docutils literal notranslate"><span class="pre">#approvals/&lt;intent</span> <span class="pre">id&gt;</span></code>, and a link whose message no longer waits says what became of it.</p>
 <p>To have it sent beside the report on the same schedule, and to choose what it opens on (the page names your sessions and their folders and quotes what they asked and what they answered you, sanitised as the report is, so send it only where you alone can read it: behind your own login or in a private folder, never a public bucket):</p>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[relations]</span>
 </span><span data-line="2"><span class="n">to</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"me@myserver:/srv/crowsnest/relations.html"</span><span class="w">   </span><span class="c1"># or a local path; empty: not sent</span>
@@ -778,7 +780,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 16:17 UTC from <a href="https://github.com/addaix/crowsnest/commit/927528335ba371af5c4160e89a52591c57743534">9275283</a> (main) · crowsnest 0.0.179 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 16:46 UTC from <a href="https://github.com/addaix/crowsnest/commit/16312efdc0e4f49a652c4c52b91949d5949a59c9">16312ef</a> (main) · crowsnest 0.0.180 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -813,7 +815,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=c2d83de2"></script>
+      <script src="_static/documentation_options.js?v=30b133cb"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
