@@ -275,7 +275,7 @@ def test_the_resume_line_states_no_model_when_the_transcript_has_none(tmp_path):
 
 def _homes_config(tmp_path, home):
     config = tmp_path / "homes.toml"
-    config.write_text(f'[[homes]]\nname = "iq"\npath = "{home}"\n')
+    config.write_text(f"[[homes]]\nname = 'iq'\npath = '{home}'\n")
     return config
 
 
