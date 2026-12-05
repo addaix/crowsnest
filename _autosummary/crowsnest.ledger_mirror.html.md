@@ -13,11 +13,13 @@ that happen to use one session name never overwrite each other.
 ```toml
 # ~/.config/crowsnest/config.toml
 [ledgers]
-mirror = "me@myserver:/srv/ledger-hosts/laptop"     # or a local directory
+mirror = "me@myserver:/srv/ledger-hosts/{machine}"  # or a local directory; {machine} is this host
 url = "https://example.com/ledgers/laptop/{name}.md"  # one ledger's page; {name} is its stem
 page = "https://example.com/ledgers"                  # every ledger, newest first
 ```
 
+Each push also writes `_mirror.json` (machine, push time, ledger count) into the folder it
+sends, so a mirror says which machine it came from and when it last heard from it (#142).
 Each push records how it went in `<data dir>/ledger-push.json`. [`stale()`](#crowsnest.ledger_mirror.stale) reads that
 record and the folder’s times, and lists the ledgers changed since the last push that
 worked, once they have had `grace` seconds to go: that is the check that would have said,
@@ -31,6 +33,7 @@ newer-wins copy for a directory.
 
 | [`STAMP_NAME`](#crowsnest.ledger_mirror.STAMP_NAME)   | Where [`push()`](#crowsnest.ledger_mirror.push) records its last run, under the data directory.                                                                                      |
 |---------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`MIRROR_STAMP`](#crowsnest.ledger_mirror.MIRROR_STAMP) | The file each push writes into the folder it sends, so a mirror says which machine it came from and when it was last pushed (#142).                                                                |
 | [`DFLT_GRACE`](#crowsnest.ledger_mirror.DFLT_GRACE)   | Seconds a changed ledger is given to reach its mirror before [`stale()`](#crowsnest.ledger_mirror.stale) names it: several scheduled runs, so one dropped connection is not an alarm. |
 
 ### Functions
@@ -39,6 +42,7 @@ newer-wins copy for a directory.
 |---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | [`link`](#crowsnest.ledger_mirror.link)(name, url)                                  | One ledger's page: `url` with `{name}` replaced by the ledger's file stem.          |
 | [`local_tree_copy`](#crowsnest.ledger_mirror.local_tree_copy)(src, dst)                        | Copy every file under `src` into `dst`, each only when newer; never delete.         |
+| [`machine_name`](#crowsnest.ledger_mirror.machine_name)()                                   | This machine's short host name (`$CROWSNEST_MACHINE` overrides it).                 |
 | [`push`](#crowsnest.ledger_mirror.push)(mirror, \*[, ledger_dir, copy, ...])        | Copy the whole ledger folder to `mirror` and record how it went.                    |
 | [`rsync_tree_copy`](#crowsnest.ledger_mirror.rsync_tree_copy)(src, dst)                        | Push `src` to the remote `dst` with rsync over ssh; a failure raises `ValueError`.  |
 | [`stale`](#crowsnest.ledger_mirror.stale)(\*[, mirror, ledger_dir, stamp_path, ...]) | The ledgers changed since the last push that worked, older than `grace` seconds.    |
@@ -47,6 +51,11 @@ newer-wins copy for a directory.
 
 Seconds a changed ledger is given to reach its mirror before [`stale()`](#crowsnest.ledger_mirror.stale) names it:
 several scheduled runs, so one dropped connection is not an alarm.
+
+### crowsnest.ledger_mirror.MIRROR_STAMP *= '_mirror.json'*
+
+The file each push writes into the folder it sends, so a mirror says which machine it
+came from and when it was last pushed (#142). Not a `.md`: ledger readers skip it.
 
 ### crowsnest.ledger_mirror.STAMP_NAME *= 'ledger-push.json'*
 
@@ -91,9 +100,24 @@ that vanishes mid-copy is left for the next run.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.ledger_mirror.push(mirror, \*, ledger_dir=None, copy=None, stamp_path=None, clock=<built-in function time>)
+### crowsnest.ledger_mirror.machine_name()
+
+This machine’s short host name (`$CROWSNEST_MACHINE` overrides it).
+
+```pycon
+>>> machine_name() != ''
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.ledger_mirror.push(mirror, \*, ledger_dir=None, copy=None, stamp_path=None, clock=<built-in function time>, machine='')
 
 Copy the whole ledger folder to `mirror` and record how it went.
+
+`{machine}` in `mirror` becomes `machine` (default [`machine_name()`](#crowsnest.ledger_mirror.machine_name)), and the
+folder is stamped with it and the push time ([`MIRROR_STAMP`](#crowsnest.ledger_mirror.MIRROR_STAMP)) before it is sent.
 
 Returns `{"ok", "to", "files", "started", "last_ok", "error"}`. A failure is
 recorded and returned, not raised, so a scheduled run that also publishes a page

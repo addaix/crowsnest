@@ -144,10 +144,12 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#crowsnest.ledger_mirror.DFLT_GRACE"><code class="docutils literal notranslate"><span class="pre">DFLT_GRACE</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ledger_mirror.MIRROR_STAMP"><code class="docutils literal notranslate"><span class="pre">MIRROR_STAMP</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger_mirror.STAMP_NAME"><code class="docutils literal notranslate"><span class="pre">STAMP_NAME</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger_mirror.dflt_tree_copy"><code class="docutils literal notranslate"><span class="pre">dflt_tree_copy()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger_mirror.link"><code class="docutils literal notranslate"><span class="pre">link()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger_mirror.local_tree_copy"><code class="docutils literal notranslate"><span class="pre">local_tree_copy()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ledger_mirror.machine_name"><code class="docutils literal notranslate"><span class="pre">machine_name()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger_mirror.push"><code class="docutils literal notranslate"><span class="pre">push()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger_mirror.rsync_tree_copy"><code class="docutils literal notranslate"><span class="pre">rsync_tree_copy()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger_mirror.stale"><code class="docutils literal notranslate"><span class="pre">stale()</span></code></a></li>
@@ -201,12 +203,14 @@ Each machine pushes into its own mirror (<code class="docutils literal notransla
 that happen to use one session name never overwrite each other.</p>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c1"># ~/.config/crowsnest/config.toml</span>
 </span><span data-line="2"><span class="k">[ledgers]</span>
-</span><span data-line="3"><span class="n">mirror</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"me@myserver:/srv/ledger-hosts/laptop"</span><span class="w">     </span><span class="c1"># or a local directory</span>
+</span><span data-line="3"><span class="n">mirror</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"me@myserver:/srv/ledger-hosts/{machine}"</span><span class="w">  </span><span class="c1"># or a local directory; {machine} is this host</span>
 </span><span data-line="4"><span class="n">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://example.com/ledgers/laptop/{name}.md"</span><span class="w">  </span><span class="c1"># one ledger's page; {name} is its stem</span>
 </span><span data-line="5"><span class="n">page</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://example.com/ledgers"</span><span class="w">                  </span><span class="c1"># every ledger, newest first</span>
 </span></pre></div>
 </div>
-<p>Each push records how it went in <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/ledger-push.json</span></code>. <a class="reference internal" href="#crowsnest.ledger_mirror.stale" title="crowsnest.ledger_mirror.stale"><code class="xref py py-func docutils literal notranslate"><span class="pre">stale()</span></code></a> reads that
+<p>Each push also writes <code class="docutils literal notranslate"><span class="pre">_mirror.json</span></code> (machine, push time, ledger count) into the folder it
+sends, so a mirror says which machine it came from and when it last heard from it (#142).
+Each push records how it went in <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/ledger-push.json</span></code>. <a class="reference internal" href="#crowsnest.ledger_mirror.stale" title="crowsnest.ledger_mirror.stale"><code class="xref py py-func docutils literal notranslate"><span class="pre">stale()</span></code></a> reads that
 record and the folder’s times, and lists the ledgers changed since the last push that
 worked, once they have had <code class="docutils literal notranslate"><span class="pre">grace</span></code> seconds to go: that is the check that would have said,
 on the first day, that ledgers had stopped reaching their page.</p>
@@ -220,7 +224,10 @@ newer-wins copy for a directory.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger_mirror.STAMP_NAME" title="crowsnest.ledger_mirror.STAMP_NAME"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STAMP_NAME</span></code></a></p></td>
 <td><p>Where <a class="reference internal" href="#crowsnest.ledger_mirror.push" title="crowsnest.ledger_mirror.push"><code class="xref py py-func docutils literal notranslate"><span class="pre">push()</span></code></a> records its last run, under the data directory.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger_mirror.DFLT_GRACE" title="crowsnest.ledger_mirror.DFLT_GRACE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_GRACE</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger_mirror.MIRROR_STAMP" title="crowsnest.ledger_mirror.MIRROR_STAMP"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIRROR_STAMP</span></code></a></p></td>
+<td><p>The file each push writes into the folder it sends, so a mirror says which machine it came from and when it was last pushed (#142).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger_mirror.DFLT_GRACE" title="crowsnest.ledger_mirror.DFLT_GRACE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_GRACE</span></code></a></p></td>
 <td><p>Seconds a changed ledger is given to reach its mirror before <a class="reference internal" href="#crowsnest.ledger_mirror.stale" title="crowsnest.ledger_mirror.stale"><code class="xref py py-func docutils literal notranslate"><span class="pre">stale()</span></code></a> names it: several scheduled runs, so one dropped connection is not an alarm.</p></td>
 </tr>
 </tbody>
@@ -239,13 +246,16 @@ newer-wins copy for a directory.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger_mirror.local_tree_copy" title="crowsnest.ledger_mirror.local_tree_copy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_tree_copy</span></code></a>(src, dst)</p></td>
 <td><p>Copy every file under <code class="docutils literal notranslate"><span class="pre">src</span></code> into <code class="docutils literal notranslate"><span class="pre">dst</span></code>, each only when newer; never delete.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger_mirror.push" title="crowsnest.ledger_mirror.push"><code class="xref py py-obj docutils literal notranslate"><span class="pre">push</span></code></a>(mirror, *[, ledger_dir, copy, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger_mirror.machine_name" title="crowsnest.ledger_mirror.machine_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">machine_name</span></code></a>()</p></td>
+<td><p>This machine's short host name (<code class="docutils literal notranslate"><span class="pre">$CROWSNEST_MACHINE</span></code> overrides it).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger_mirror.push" title="crowsnest.ledger_mirror.push"><code class="xref py py-obj docutils literal notranslate"><span class="pre">push</span></code></a>(mirror, *[, ledger_dir, copy, ...])</p></td>
 <td><p>Copy the whole ledger folder to <code class="docutils literal notranslate"><span class="pre">mirror</span></code> and record how it went.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger_mirror.rsync_tree_copy" title="crowsnest.ledger_mirror.rsync_tree_copy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rsync_tree_copy</span></code></a>(src, dst)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger_mirror.rsync_tree_copy" title="crowsnest.ledger_mirror.rsync_tree_copy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rsync_tree_copy</span></code></a>(src, dst)</p></td>
 <td><p>Push <code class="docutils literal notranslate"><span class="pre">src</span></code> to the remote <code class="docutils literal notranslate"><span class="pre">dst</span></code> with rsync over ssh; a failure raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger_mirror.stale" title="crowsnest.ledger_mirror.stale"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stale</span></code></a>(*[, mirror, ledger_dir, stamp_path, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger_mirror.stale" title="crowsnest.ledger_mirror.stale"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stale</span></code></a>(*[, mirror, ledger_dir, stamp_path, ...])</p></td>
 <td><p>The ledgers changed since the last push that worked, older than <code class="docutils literal notranslate"><span class="pre">grace</span></code> seconds.</p></td>
 </tr>
 </tbody>
@@ -256,6 +266,13 @@ newer-wins copy for a directory.</p>
 <span class="sig-prename descclassname"><span class="pre">crowsnest.ledger_mirror.</span></span><span class="sig-name descname"><span class="pre">DFLT_GRACE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">900</span></span><a class="headerlink" href="#crowsnest.ledger_mirror.DFLT_GRACE" title="Link to this definition">#</a></dt>
 <dd><p>Seconds a changed ledger is given to reach its mirror before <a class="reference internal" href="#crowsnest.ledger_mirror.stale" title="crowsnest.ledger_mirror.stale"><code class="xref py py-func docutils literal notranslate"><span class="pre">stale()</span></code></a> names it:
 several scheduled runs, so one dropped connection is not an alarm.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.ledger_mirror.MIRROR_STAMP">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ledger_mirror.</span></span><span class="sig-name descname"><span class="pre">MIRROR_STAMP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'_mirror.json'</span></span><a class="headerlink" href="#crowsnest.ledger_mirror.MIRROR_STAMP" title="Link to this definition">#</a></dt>
+<dd><p>The file each push writes into the folder it sends, so a mirror says which machine it
+came from and when it was last pushed (#142). Not a <code class="docutils literal notranslate"><span class="pre">.md</span></code>: ledger readers skip it.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -313,9 +330,26 @@ that vanishes mid-copy is left for the next run.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.ledger_mirror.machine_name">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ledger_mirror.</span></span><span class="sig-name descname"><span class="pre">machine_name</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ledger_mirror.html#machine_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ledger_mirror.machine_name" title="Link to this definition">#</a></dt>
+<dd><p>This machine’s short host name (<code class="docutils literal notranslate"><span class="pre">$CROWSNEST_MACHINE</span></code> overrides it).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">machine_name</span><span class="p">()</span> <span class="o">!=</span> <span class="s1">''</span>
+</span><span data-line="2"><span class="go">True</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.ledger_mirror.push">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.ledger_mirror.</span></span><span class="sig-name descname"><span class="pre">push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mirror</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ledger_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">copy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stamp_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">clock</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;built-in</span> <span class="pre">function</span> <span class="pre">time&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ledger_mirror.html#push"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ledger_mirror.push" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ledger_mirror.</span></span><span class="sig-name descname"><span class="pre">push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mirror</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ledger_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">copy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stamp_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">clock</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;built-in</span> <span class="pre">function</span> <span class="pre">time&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">machine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ledger_mirror.html#push"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ledger_mirror.push" title="Link to this definition">#</a></dt>
 <dd><p>Copy the whole ledger folder to <code class="docutils literal notranslate"><span class="pre">mirror</span></code> and record how it went.</p>
+<p><code class="docutils literal notranslate"><span class="pre">{machine}</span></code> in <code class="docutils literal notranslate"><span class="pre">mirror</span></code> becomes <code class="docutils literal notranslate"><span class="pre">machine</span></code> (default <a class="reference internal" href="#crowsnest.ledger_mirror.machine_name" title="crowsnest.ledger_mirror.machine_name"><code class="xref py py-func docutils literal notranslate"><span class="pre">machine_name()</span></code></a>), and the
+folder is stamped with it and the push time (<a class="reference internal" href="#crowsnest.ledger_mirror.MIRROR_STAMP" title="crowsnest.ledger_mirror.MIRROR_STAMP"><code class="xref py py-data docutils literal notranslate"><span class="pre">MIRROR_STAMP</span></code></a>) before it is sent.</p>
 <p>Returns <code class="docutils literal notranslate"><span class="pre">{&quot;ok&quot;,</span> <span class="pre">&quot;to&quot;,</span> <span class="pre">&quot;files&quot;,</span> <span class="pre">&quot;started&quot;,</span> <span class="pre">&quot;last_ok&quot;,</span> <span class="pre">&quot;error&quot;}</span></code>. A failure is
 recorded and returned, not raised, so a scheduled run that also publishes a page
 still publishes it; <a class="reference internal" href="#crowsnest.ledger_mirror.stale" title="crowsnest.ledger_mirror.stale"><code class="xref py py-func docutils literal notranslate"><span class="pre">stale()</span></code></a> is what makes a failure that persists visible.</p>
@@ -393,7 +427,7 @@ A stamp recorded for another <code class="docutils literal notranslate"><span cl
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=0749b9a1"></script>
+      <script src="../_static/documentation_options.js?v=ccc0296c"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
