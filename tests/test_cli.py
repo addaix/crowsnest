@@ -438,6 +438,7 @@ def test_roster_has_no_model_column_when_no_model_is_known(home, capsys, monkeyp
 
 def test_a_second_publish_skips_itself_while_one_holds_the_lock(tmp_path, monkeypatch):
     """#226: a slow publish must not be piled on by the next scheduled tick."""
+    pytest.importorskip("fcntl")  # no lock to take off POSIX
     from crowsnest import __main__ as cli
     from crowsnest.paths import data_dir
     from crowsnest.publish import PUBLISH_LOCK, try_lock
