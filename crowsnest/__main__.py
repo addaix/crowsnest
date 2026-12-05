@@ -1044,6 +1044,35 @@ def usage(
     return "\n".join(lines)
 
 
+def pace(*, json: bool = False) -> str:
+    """Compare each account's weekly usage with its even line, and pause or resume lanes (#249).
+
+    Reads `crowsnest usage` for every logged account, draws the even line from the week's
+    start to `resets_at` (`[pace] target`, minus `reserve`), and says per account whether it
+    is over, under or on it. A script, no model. It only reports, unless `[pace] act =
+    "apply"`: then an account `ahead` points over its line has each idle lane
+    (`[pace] lanes`, names of live sessions in that account's home) told to land what is
+    landable, write a `resume from:` line in its ledger and stop; the paused list is kept in
+    the data dir; once the account is `resume` points under the line, or the week resets,
+    each paused lane is told to resume from that line. A busy or waiting lane is never
+    interrupted, only tried again next run, and a reading older than two hours (the log
+    advances only while a session of that account renders its status line) is never acted
+    on. `--json` prints the whole result.
+    """
+    from crowsnest import pace as _pace
+
+    got = tools.pace()
+    if json:
+        return _doc(got)
+    mode = "acting" if got["applied"] else 'report only ([pace] act = "apply" to act)'
+    lines = [_pace.report_line(r) for r in got["accounts"]]
+    if not lines:
+        raise ValueError(
+            "no usage logs here: `crowsnest usage --snippet` prints the logger"
+        )
+    return "\n".join([*lines, f"({mode})"])
+
+
 def _doc(doc: dict) -> str:
     return _json.dumps(doc, indent=2)
 
@@ -2870,6 +2899,7 @@ def cadence_off(name: str) -> str:
 _commands = [
     roster,
     usage,
+    pace,
     show,
     turns,
     brief,

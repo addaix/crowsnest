@@ -1110,6 +1110,17 @@ def usage(
     return {"readings": readings, "errors": errors}
 
 
+def pace(*, config: str | Path | None = None, **seams) -> dict:
+    """Hold each account's weekly usage to its even line (:func:`crowsnest.pace.tick`).
+
+    Report-only unless the config file's ``[pace] act`` is ``"apply"``; ``seams`` are
+    ``tick``'s (``readings``, ``lanes_for``, ``tell``, ``store_dir``, ``now``).
+    """
+    from crowsnest import pace as _pace
+
+    return _pace.tick(config=config, **seams)
+
+
 def publish(
     *,
     to: str | None = None,
