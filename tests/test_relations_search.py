@@ -89,6 +89,21 @@ def test_words_find_items_of_every_kind_grouped_and_capped(served):
         .inner_text()
         .startswith("Asks")
     )
+    # Enter guesses nothing when several match: the box stays, the keyboard leaves
+    page.locator("#find-q").press("Enter")
+    expect(page.locator("#finder")).to_be_visible()
+    assert page.evaluate("document.activeElement.id") != "find-q"
+    # opening one and coming back returns to the list as it was: the same kind, the same rows
+    rows(page).first.tap()
+    expect(page.locator("#sheet")).to_be_visible()
+    expect(page.locator("#finder")).to_be_hidden()
+    page.go_back()
+    expect(page.locator("#finder")).to_be_visible()
+    expect(page.locator("#sheet")).to_be_hidden()
+    expect(rows(page)).to_have_count(4)
+    pressed = page.locator("#find-chips .pick[aria-pressed='true']")
+    assert pressed.inner_text().startswith("Asks")
+    assert page.locator("#find-q").input_value() == "session"
     # a name hit comes before a body hit, and what waits before what does not
     type_(page, "place1")
     first = rows(page).first.inner_text()
@@ -170,6 +185,12 @@ def test_a_result_opens_what_it_names_and_the_keys_open_the_box_on_a_wide_window
     expect(rows(page).first).to_contain_text("Inbox")
     page.keyboard.press("Enter")
     lens_is(page, "inbox")
+    # nothing stays open over what was found, and storage holding something else breaks nothing
+    expect(page.locator("#sheet")).to_be_hidden()
+    page.evaluate("sessionStorage.setItem('crowsnest:relations:found', '{}')")
+    page.keyboard.press("Control+k")
+    expect(page.locator("#find-list h3").first).to_be_visible()
+    page.keyboard.press("Escape")
     # typing a slash into the field is typing, not a command
     page.keyboard.press("Control+k")
     page.keyboard.type("a/b")

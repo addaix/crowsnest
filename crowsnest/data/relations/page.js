@@ -801,7 +801,7 @@
     var where = a.node && N.get(a.node) ? placeOf(a.node) : '', said = a.state === 'unanswered' ? 'No answer yet.' : plain(a.gist || a.a);
     var turn = el('span', { class: 'turn' });
     turn.insertAdjacentHTML('beforeend', CHEVRON);
-    var row = el('details', { class: 'ans' + (a.state === 'unanswered' ? ' none' : '') }, [el('summary', {}, [el('span', { class: 'ans-text' }, [
+    var row = el('details', { class: 'ans' + (a.state === 'unanswered' ? ' none' : ''), 'data-at': ANSWERS ? String(ANSWERS.rows.indexOf(a)) : null }, [el('summary', {}, [el('span', { class: 'ans-text' }, [
       el('span', { class: 'ans-q' }, [el('b', { text: 'You asked: ' }), plain(a.q)]),
       el('span', { class: 'ans-a', text: said }),
       el('span', { class: 'row-meta' }, [el('b', { text: a.who }), where ? el('span', { class: 'row-place', text: label(where) }) : null, el('time', { text: clock(a.answered || a.asked) }), how ? el('span', { text: how }) : null])]), turn])]);
@@ -1129,29 +1129,35 @@
   var FIND_KINDS = [['approval', 'Approvals'], ['ask', 'Asks'], ['answer', 'Answers'], ['session', 'Sessions'], ['place', 'Places'], ['ref', 'Issues and pages'], ['go', 'Go to']];
   var KIND_WORD = { approval: 'approval', ask: 'ask', answer: 'answer', session: 'session', place: 'place', ref: '', go: '' };
   function low(text) { return String(text || '').toLowerCase(); }
-  function rec(kind, id, title, name, body, time, open, go, meta) {
-    var lid = low(id);
-    return { kind: kind, id: String(id), ids: uniq([lid, lid.split(':').pop(), lid.split('-').pop()]), title: String(title || ''), ltitle: low(title), lname: low(name), lbody: low(body),
+  function rec(kind, id, title, name, body, time, open, go, meta, ids) { /* ids: what a person is shown or told of the id, and nothing derived from it */
+    return { kind: kind, id: String(id), ids: (ids || []).map(low), title: String(title || ''), ltitle: low(title), lname: low(name), lbody: low(body),
       time: Date.parse(time || '') || 0, open: !!open, go: go, meta: meta || '' };
   }
-  function leaveFind() { S.find = null; FIND.kind = ''; FIND.needs = false; hideFind(); }
+  var findLater = null;
+  function flushFind() { if (findLater !== null) { clearTimeout(findLater); findLater = null; writeHash(); } }
+  function leaveFind() { /* nothing stays open over what was found; the kind and the filter stay, for coming back to the list as it was */
+    flushFind();
+    S.find = null; hideFind();
+    if (!$('sheet').hidden) hideSheet();
+    sheetPushed = false; layersOpen(false);
+  }
   function goNode(id) { leaveFind(); S.sel = ''; select(id, true); }
   function goLens(lens, box) { leaveFind(); S.lens = lens; S.box = box || 'all'; if (lens !== 'approvals') S.approval = ''; writeHash(true); render(); window.scrollTo(0, 0); }
   function goApproval(id) { leaveFind(); S.lens = 'approvals'; S.approval = id; AP.landed = ''; writeHash(true); render(); }
   function goAnswer(a) {
     goLens('inbox', 'answers');
-    var rows = $('inbox').querySelectorAll('details.ans'), at = (ANSWERS ? ANSWERS.rows : []).indexOf(a);
-    if (rows[at]) { rows[at].open = true; rows[at].scrollIntoView({ block: 'start' }); }
+    var at = (ANSWERS ? ANSWERS.rows : []).indexOf(a), row = Array.prototype.filter.call($('inbox').querySelectorAll('details.ans'), function (r) { return r.getAttribute('data-at') === String(at); })[0];
+    if (row) { row.open = true; row.scrollIntoView({ block: 'start' }); }
   }
   function staticRecs() {
     var out = [];
     SESSIONS.forEach(function (n) {
       var d = n.data, place = placeOf(n.id), where = place ? label(place) : '', needs = cls(n) === 'needs', ask = plainAsk(n);
       out.push(rec(needs ? 'ask' : 'session', n.id, needs && ask ? ask : d.label, d.label + ' ' + where, ask, d.said_at || d.since, needs, function () { goNode(n.id); },
-        needs ? d.label + (where ? ' · ' + where : '') : says(n) + (where ? ' · ' + where : ''))); /* a session's name is its title: not said twice */
+        needs ? d.label + (where ? ' · ' + where : '') : says(n) + (where ? ' · ' + where : ''), [n.id.replace(/^session:/, '')])); /* a session's name is its title: not said twice */
     });
     (ANSWERS ? ANSWERS.rows : []).forEach(function (a) {
-      out.push(rec('answer', a.id || a.q, plain(a.q), a.who, (a.gist || '') + ' ' + (a.a || ''), a.answered || a.asked, true, function () { goAnswer(a); }, a.who || ''));
+      out.push(rec('answer', a.id || a.q, plain(a.q), a.who, (a.gist || '') + ' ' + (a.a || ''), a.answered || a.asked, true, function () { goAnswer(a); }, a.who || '', a.id ? [a.id] : []));
     });
     DOC.nodes.forEach(function (n) {
       var d = n.data;
@@ -1170,18 +1176,18 @@
     return apRows().map(function (x) {
       var d = x.d;
       return rec('approval', x.id, d.kind === 'limit' ? 'Limit raise for ' + String((d.limit || {}).source || d.source || '?') : 'Message to ' + String(d.session || '?'),
-        String(d.session || '') + ' ' + String(d.source || ''), d.text, (d.approval || {}).asked_at, true, function () { goApproval(x.id); }, shortId(x.id) + ' · from ' + String(d.source || '?'));
+        String(d.session || '') + ' ' + String(d.source || ''), d.text, (d.approval || {}).asked_at, true, function () { goApproval(x.id); }, shortId(x.id) + ' · from ' + String(d.source || '?'), [x.id, String(x.id).split('-').pop()]);
     });
   }
   function parseFind(q) { /* the words to match, and a time term taken out of them: 2h, 3d, 1w, today, yesterday */
-    var p = { words: [], since: 0, until: 0, says: '', term: '' };
+    var p = { words: [], since: 0, until: 0, says: '', terms: [] };
     low(q).split(/\s+/).forEach(function (w) {
       if (!w) return;
       var m = /^(\d{1,3})([hdw])$/.exec(w), day = new Date();
       day.setHours(0, 0, 0, 0);
-      if (m) { p.since = Date.now() - Number(m[1]) * { h: 3600e3, d: 86400e3, w: 604800e3 }[m[2]]; p.until = 0; p.says = 'last ' + m[1] + ' ' + { h: 'hour', d: 'day', w: 'week' }[m[2]] + (m[1] === '1' ? '' : 's'); p.term = w; }
-      else if (w === 'today') { p.since = day.getTime(); p.until = 0; p.says = 'today'; p.term = w; }
-      else if (w === 'yesterday') { p.until = day.getTime(); p.since = p.until - 86400e3; p.says = 'yesterday'; p.term = w; }
+      if (m && Number(m[1]) > 0) { p.since = Date.now() - Number(m[1]) * { h: 3600e3, d: 86400e3, w: 604800e3 }[m[2]]; p.until = 0; p.says = 'last ' + m[1] + ' ' + { h: 'hour', d: 'day', w: 'week' }[m[2]] + (m[1] === '1' ? '' : 's'); p.terms.push(w); }
+      else if (w === 'today') { p.since = day.getTime(); p.until = 0; p.says = 'today'; p.terms.push(w); }
+      else if (w === 'yesterday') { p.until = day.getTime(); p.since = p.until - 86400e3; p.says = 'yesterday'; p.terms.push(w); }
       else p.words.push(w);
     });
     return p;
@@ -1206,9 +1212,10 @@
     out.sort(function (a, b) { return (a.tier - b.tier) || (a.sum - b.sum) || ((b.r.open ? 1 : 0) - (a.r.open ? 1 : 0)) || (b.r.time - a.r.time) || (a.r.ltitle < b.r.ltitle ? -1 : 1); });
     return { hits: out, p: p };
   }
-  function recall() { try { return JSON.parse(sessionStorage.getItem('crowsnest:relations:found') || '[]'); } catch (e) { return []; } }
+  function recall() { try { var v = JSON.parse(sessionStorage.getItem('crowsnest:relations:found') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
   function findRow(r, lead) {
-    var kind = KIND_WORD[r.kind], meta = [kind, r.meta, r.time ? age(new Date(r.time).toISOString()) : ''].filter(Boolean).join(' · ');
+    var seen = [low(r.title)], parts = [KIND_WORD[r.kind]].concat(String(r.meta || '').split(' · ')).concat(r.time ? [age(new Date(r.time).toISOString())] : []);
+    var meta = parts.filter(function (part) { var l = low(part); if (!l || seen.indexOf(l) >= 0) return false; seen.push(l); return true; }).join(' · ');
     return el('button', { class: 'row find-row', type: 'button', 'data-kind': r.kind, on: { click: function () {
       press(this);
       try { sessionStorage.setItem('crowsnest:relations:found', JSON.stringify([r.id].concat(recall().filter(function (i) { return i !== r.id; })).slice(0, 5))); } catch (e) { /* no storage: nothing is remembered */ }
@@ -1216,10 +1223,10 @@
     } } }, [el('span', { class: 'row-say' }, [lead ? el('b', { text: lead + ' ' }) : null, r.title]), el('span', { class: 'row-meta', text: meta })]);
   }
   function findHead(text, n) { return el('h3', {}, [text, n === undefined ? null : el('span', { class: 'count', text: String(n) })]); }
-  function elsewhere() { /* what this page does not hold, and where it is */
+  function elsewhere(none) { /* what this page does not hold, and where it is: a sentence when nothing was found, one line otherwise */
     var links = Array.prototype.filter.call($('nav').querySelectorAll('a'), function (a) { return /open loops|annals/i.test(a.textContent); });
     if (!links.length) return null;
-    var box = el('p', { class: 'find-else' }, ['Open loops and published documents are not on this page:']);
+    var box = el('p', { class: 'find-else' }, [none ? 'Open loops and published documents are not on this page:' : 'Not searched here:']);
     links.forEach(function (a) { var to = el('a', { href: a.href, target: '_top', text: a.textContent }); to.insertAdjacentHTML('beforeend', CHEVRON); box.appendChild(to); });
     return box;
   }
@@ -1240,7 +1247,7 @@
     var seen = recall().map(function (id) { return FIND.recs.concat(liveRecs()).filter(function (r) { return r.id === id; })[0]; }).filter(Boolean);
     if (seen.length) { list.appendChild(findHead('Recently opened')); seen.forEach(function (r) { list.appendChild(findRow(r)); }); }
     list.appendChild(findHead('Go to'));
-    FIND.recs.filter(function (r) { return r.kind === 'go'; }).forEach(function (r) { list.appendChild(findRow(r)); });
+    FIND.recs.filter(function (r) { return r.kind === 'go' && r.id.indexOf('lens:') === 0; }).forEach(function (r) { list.appendChild(findRow(r)); });
   }
   function drawFind() {
     var list = $('find-list'), bar = $('find-chips'), q = S.find || '', found = findAll(q), p = found.p;
@@ -1250,11 +1257,12 @@
       return el('button', { type: 'button', class: 'pick', 'aria-pressed': String(!!on), on: { click: function () { press(this); pick(); drawFind(); } } }, [text, n === null ? null : el('span', { class: 'n', text: String(n) })]);
     }
     if (p.says) bar.appendChild(el('button', { type: 'button', class: 'pick', 'aria-pressed': 'true', 'aria-label': 'Remove the time: ' + p.says, text: p.says + ' ×', on: { click: function () {
-      S.find = (S.find || '').split(/\s+/).filter(function (w) { return low(w) !== p.term; }).join(' ');
+      S.find = (S.find || '').split(/\s+/).filter(function (w) { return p.terms.indexOf(low(w)) < 0; }).join(' ');
       $('find-q').value = S.find; writeHash(); drawFind();
     } } }));
     if (any) {
-      bar.appendChild(chipOf('Needs you', null, FIND.needs, function () { FIND.needs = !FIND.needs; }));
+      var open = found.hits.filter(function (h) { return h.r.open; }).length;
+      if (FIND.needs || (open && open < found.hits.length)) bar.appendChild(chipOf('Needs you', FIND.needs ? null : open, FIND.needs, function () { FIND.needs = !FIND.needs; }));
       FIND_KINDS.forEach(function (k) {
         var n = found.hits.filter(function (h) { return h.r.kind === k[0]; }).length;
         if (n || FIND.kind === k[0]) bar.appendChild(chipOf(k[1], n, FIND.kind === k[0], function () { FIND.kind = FIND.kind === k[0] ? '' : k[0]; }));
@@ -1264,12 +1272,12 @@
     if (!any) return drawFindEmpty(list);
     var hits = FIND.kind ? found.hits.filter(function (h) { return h.r.kind === FIND.kind; }) : found.hits;
     if (!hits.length) {
-      list.appendChild(el('p', { class: 'find-none', role: 'status', text: 'Nothing on this page matches' + (p.words.length ? ' “' + p.words.join(' ') + '”' : '') + (p.says ? ' from ' + p.says : '') + '.' }));
+      list.appendChild(el('p', { class: 'find-none', role: 'status', text: 'Nothing on this page matches' + (p.words.length ? ' “' + p.words.join(' ') + '”' : '') + (p.says ? ' from ' + p.says + ' (places and pages carry no time)' : '') + '.' }));
     } else {
       /* one word that is an id, or the start of exactly one: that item, and Enter opens it */
       var exact = p.words.length === 1 ? hits.filter(function (h) { return h.tier <= 1; }) : [];
       var top = exact.length === 1 ? exact[0] : null;
-      FIND.first = (top || hits[0]).r;
+      FIND.first = top ? top.r : hits.length === 1 ? hits[0].r : null;
       if (top) list.appendChild(findRow(top.r, 'Go to'));
       var rest = top ? hits.filter(function (h) { return h !== top; }) : hits, kinds = uniq(rest.map(function (h) { return h.r.kind; }));
       if (kinds.length <= 1 || FIND.kind) {
@@ -1283,7 +1291,7 @@
         if (of.length > cap) list.appendChild(el('button', { class: 'to-all', type: 'button', text: 'Show all ' + of.length, on: { click: function () { FIND.kind = k[0]; drawFind(); $('find-list').scrollTop = 0; } } }));
       });
     }
-    var other = elsewhere();
+    var other = elsewhere(!hits.length);
     if (other) list.appendChild(other);
   }
   function fitFind() { /* on a phone the list ends where the keyboard begins */
@@ -1312,6 +1320,7 @@
   }
   function closeFind() {
     if (S.find === null) return;
+    if (findLater !== null) { clearTimeout(findLater); findLater = null; }
     if (FIND.pushed) { FIND.pushed = false; try { history.back(); return; } catch (e) { /* fall through */ } }
     leaveFind(); writeHash();
   }
@@ -1428,8 +1437,16 @@
   $('find-open').addEventListener('click', function () { press(this); openFind(); });
   $('find-close').addEventListener('click', closeFind);
   $('find-shade').addEventListener('click', closeFind);
-  $('find-q').addEventListener('input', function () { S.find = this.value; writeHash(); drawFind(); }); /* typing replaces the entry: Back does not step through half-typed words */
-  $('find-q').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && FIND.first) { ev.preventDefault(); FIND.first.go(); } });
+  $('find-q').addEventListener('input', function () { /* typing replaces the entry, a moment after the last key: Back does not step through half-typed words */
+    S.find = this.value; drawFind();
+    if (findLater !== null) clearTimeout(findLater);
+    findLater = setTimeout(function () { findLater = null; if (S.find !== null) writeHash(); }, 250);
+  });
+  $('find-q').addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' || ev.isComposing) return;
+    ev.preventDefault();
+    if (FIND.first) FIND.first.go(); else this.blur(); /* several match: none is guessed; the keyboard gets out of the list's way */
+  });
   if (window.visualViewport) { window.visualViewport.addEventListener('resize', fitFind); window.visualViewport.addEventListener('scroll', fitFind); }
   document.addEventListener('keydown', function (ev) {
     var typing = /^(input|textarea|select)$/i.test((ev.target && ev.target.tagName) || '') || (ev.target && ev.target.isContentEditable);
