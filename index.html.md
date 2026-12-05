@@ -218,6 +218,8 @@ Its first lens is the inbox: what your sessions ask of you, decisions first, and
 
 When `crowsnest publish` has a console store (`console` in `[publish]`), the page also has **Approvals**, first in its bar: the messages the courier holds until you say yes, one card each with its exact text, Approve and Decline, and beside the name a count of how many wait. It is read from the store while the page is open, so the count is of this moment and not of the last snapshot; when the store cannot be read the count says so instead of reading as none. A link to one of them is the page’s address followed by `#approvals/<intent id>`, and a link whose message no longer waits says what became of it.
 
+The page has one search box (the icon in its bar; Ctrl/Cmd+K or `/` with a keyboard) over everything it holds: sessions, what they ask, your unread answers, approvals, repositories and folders, issues and pages. It matches an id or the start of one, a name, or the words of what was said; lists what waits on you first, then the newest; and takes `2h`, `3d`, `today` or `yesterday` as a time. It runs in the page and asks nothing of anyone.
+
 To have it sent beside the report on the same schedule, and to choose what it opens on (the page names your sessions and their folders and quotes what they asked and what they answered you, sanitised as the report is, so send it only where you alone can read it: behind your own login or in a private folder, never a public bucket):
 
 ```toml
