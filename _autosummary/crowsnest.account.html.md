@@ -104,6 +104,11 @@ so a watching session states its account once instead of on every spawn.
 '/h/.claude-iq'
 ```
 
+A bare word for `home` (`iq`, `main`) is a `[[homes]]` name, as on the
+command line (`--home iq`), never a directory relative to the current folder: that
+once started a session under `./iq`, a blank account showing the first-run theme
+picker.
+
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
