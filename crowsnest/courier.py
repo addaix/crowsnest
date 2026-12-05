@@ -36,6 +36,7 @@ import json
 import re
 import shlex
 import shutil
+import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import contextmanager
@@ -375,6 +376,102 @@ def rsync_copy(src: str, dst: str, collection: str) -> None:
         return
     tail = said.splitlines()[-1] if said else "no output"
     raise ValueError(f"courier: rsync of {collection} exited {done.returncode}: {tail}")
+
+
+# --------------------------------------------------------------------------------------
+# Ticking often without paying for it (#328)
+
+#: ``(remote, mirror) -> bool``: whether the store holds something a tick would pull.
+Probe = Callable[[str, Path], bool]
+
+#: The shortest interval ``--every`` takes, in seconds: below it a probe's own connection
+#: would be most of the time.
+MIN_EVERY = 2.0
+
+#: How long a loop of probes goes without a full tick, in seconds: the tick also writes
+#: the heartbeat and the live roster, which the page reads as freshness.
+FULL_EVERY = 60.0
+
+
+def dir_pending(remote: str, mirror: Path) -> bool:
+    """Whether a directory store holds a document newer than the mirror's copy."""
+    for collection in PULLED:
+        here = Path(remote).expanduser() / collection
+        if not here.is_dir():
+            continue
+        there = Path(mirror) / collection
+        for path in here.glob("*.json"):
+            if not DOC_ID.match(path.stem):
+                continue
+            target = there / path.name
+            if not target.exists() or target.stat().st_mtime < path.stat().st_mtime:
+                return True
+    return False
+
+
+def rsync_pending(remote: str, mirror: Path) -> bool:
+    """Whether ``remote`` holds a document a pull would transfer: one dry-run listing.
+
+    ``rsync -n --update -i`` over the same bounded, non-prompting ssh as the pull, one
+    connection per collection. A failure says ``True``: the tick that follows reports it.
+    """
+    if not shutil.which("rsync"):
+        return True
+    for collection in PULLED:
+        (Path(mirror) / collection).mkdir(parents=True, exist_ok=True)
+    argv = rsync_argv(f"{remote.rstrip('/')}/", f"{mirror}/")
+    argv.remove("-q")  # quiet would hide the very listing this asks for
+    # One connection for every pulled collection: only their ``*.json`` are listed.
+    filters = [f"--include={c}/" for c in PULLED] + ["--include=*.json", "--exclude=*"]
+    argv[1:1] = ["-n", "-i", *filters]
+    done = attempt(argv)
+    if done.returncode != 0:
+        said = (done.stderr or done.stdout).strip()
+        return "No such file or directory" not in said
+    return any(line.startswith(">f") for line in done.stdout.splitlines())
+
+
+def dflt_probe(remote: str) -> Probe:
+    """:func:`rsync_pending` for a ``[user@]host:path``, :func:`dir_pending` otherwise."""
+    return rsync_pending if is_remote(remote) else dir_pending
+
+
+def run(
+    tick_once: Callable[[], object],
+    *,
+    remote: str,
+    every: float,
+    mirror: str | Path | None = None,
+    probe: Probe | None = None,
+    full_every: float = FULL_EVERY,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    stop: Callable[[], bool] = lambda: False,
+) -> int:
+    """Tick every ``every`` seconds while the store has something, else at most every ``full_every``.
+
+    The first call to ``tick_once`` is at once. After it, each ``every`` seconds one
+    :func:`dflt_probe` listing asks whether the page wrote anything a tick would pull;
+    only then (or when ``full_every`` seconds have passed since the last tick, for the
+    heartbeat) does a full tick run. A tick that finds the lock held is the tick's own
+    no-op, so this loop and a scheduled tick may overlap. ``stop`` ends it; the number
+    of full ticks is returned.
+    """
+    if every < MIN_EVERY:
+        raise ValueError(f"--every is at least {MIN_EVERY:g} seconds, not {every:g}")
+    where = Path(mirror).expanduser() if mirror else dflt_mirror()
+    probe = dflt_probe(remote) if probe is None else probe
+    ticks, last = 0, None
+    while not stop():
+        due = last is None or clock() - last >= full_every
+        if due or probe(remote, where):
+            tick_once()
+            ticks += 1
+            last = clock()
+        if stop():
+            break
+        sleep(every)
+    return ticks
 
 
 def dflt_copy(remote: str) -> Copy:
