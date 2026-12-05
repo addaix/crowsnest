@@ -35,7 +35,8 @@ import shutil
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -307,6 +308,37 @@ def _moment(text) -> datetime | None:
     except ValueError:
         return None
     return found if found.tzinfo else found.replace(tzinfo=timezone.utc)
+
+
+#: The lock a scheduled ``crowsnest publish`` holds while it runs (#226): in the folder
+#: the page is kept in, so a second run started while a slow one goes on skips itself.
+PUBLISH_LOCK = ".publish.lock"
+
+
+@contextmanager
+def try_lock(path: str | Path) -> Iterator[bool]:
+    """Hold the lock file ``path`` while the block runs; yield whether it was taken.
+
+    Non-blocking: a lock held elsewhere yields ``False`` at once. Without ``fcntl`` (not
+    POSIX) there is no lock to take, and the block runs as before.
+    """
+    try:
+        import fcntl
+    except ImportError:
+        yield True
+        return
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 def span(seconds: float) -> str:

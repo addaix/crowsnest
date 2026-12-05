@@ -51,6 +51,7 @@ from crowsnest.publish import (
     attempt,
     is_remote,
     ssh_command,
+    try_lock,
 )
 
 __all__ = [
@@ -450,21 +451,8 @@ def _locked(mirror: Path):
 
     Without ``fcntl`` (not POSIX) there is no lock to take, and the block runs as before.
     """
-    try:
-        import fcntl
-    except ImportError:
-        yield True
-        return
-    with (mirror / LOCK_FILE).open("a") as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            yield False
-            return
-        try:
-            yield True
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+    with try_lock(mirror / LOCK_FILE) as taken:
+        yield taken
 
 
 def _one_at_a_time(func):

@@ -516,6 +516,28 @@ def test_an_open_questions_field_that_opens_with_none_asks_nothing():
     )
 
 
+@pytest.mark.parametrize(
+    "field",
+    [
+        "none (optional, nothing blocked on it: the issue's body asks whether to reopen)",
+        "(no longer needs the owner, 2026-01-21: triaged to automation, see the issue)",
+    ],
+)
+def test_a_field_that_says_none_in_a_sentence_asks_nothing(field):
+    """#223: the two real shapes that landed in Needs you."""
+    assert (
+        classify_row(_row(), ledger=_ledger(open_questions=field))["group"]
+        == "unclassified"
+    )
+
+
+def test_none_of_the_branches_is_merged_still_asks():
+    field = "none of the three branches is merged, which do I keep?"
+    assert (
+        classify_row(_row(), ledger=_ledger(open_questions=field))["group"] == "needs_you"
+    )
+
+
 def test_none_blocking_with_a_call_left_to_the_person_still_asks():
     free = "## For Thor\n\nNone blocking. The rollout window is your call.\n"
     assert classify_row(_row(), ledger=_ledger(free))["group"] == "needs_you"

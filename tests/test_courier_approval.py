@@ -506,6 +506,7 @@ def test_notify_sends_the_click_header(monkeypatch):
 
     import urllib.request
 
+    monkeypatch.setenv("CROWSNEST_NOTIFY_ALLOW_UNDER_TEST", "1")
     monkeypatch.setattr(urllib.request, "urlopen", fake)
     assert guard.notify("https://ntfy.example.com/t", "T", "b", click="https://x/y")
     assert got["headers"]["Click"] == "https://x/y" and got["headers"]["Title"] == "T"
@@ -858,6 +859,7 @@ def test_the_approval_push_is_sent_high(monkeypatch):
         seen.update(req.headers)
         return Done()
 
+    monkeypatch.setenv("CROWSNEST_NOTIFY_ALLOW_UNDER_TEST", "1")
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     assert guard.notify(
         "https://ntfy.example/t", "T", "B", click="https://x", priority="high"
@@ -1089,3 +1091,18 @@ def test_with_owner_screen_off_the_card_is_the_only_yes(remote, tmp_path, monkey
     config.write_text(body + "owner_screen = false\n")
     tools.courier(config=config, mirror=tmp_path / "m", copy=courier.dir_copy)
     assert seen["screen"] is courier.no_screen
+
+
+def test_the_real_sender_sends_nothing_under_pytest_unless_a_test_opts_in(monkeypatch):
+    """#327: a test that forgets its fake cannot push for real."""
+    import urllib.request
+
+    from crowsnest import guard
+
+    sent = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: sent.append(a))
+    assert guard.notify("https://ntfy.example/t", "T", "B") is False
+    assert sent == []
+    monkeypatch.setenv("CROWSNEST_NOTIFY_ALLOW_UNDER_TEST", "1")
+    guard.notify("https://ntfy.example/t", "T", "B")
+    assert len(sent) == 1

@@ -1188,8 +1188,12 @@ _NOTHING_REALLY = re.compile(
 _OPENS_WITH_NOTHING = re.compile(
     r"(?i)^[\s>*#_(\u2014-]*(?:none|nothing|n/?a)\b"
     r"(?:\s+(?:yet|for now|for (?:the user|you)))*"
-    r"[ \t]*(?:[\u2014\u2013:,.;!)_\-]|$)"
+    r"[ \t]*(?:[\u2014\u2013:,.;!()_\-]|$)"
 )
+
+#: A field that is one parenthesis opening with "no longer": "(no longer needs the owner,
+#: ...: triaged to automation)" is a session saying the ask is withdrawn (#223).
+_NO_LONGER = re.compile(r"(?is)^[\s>*_-]*\(\s*no longer\b.*\)[\s_.]*$")
 
 
 def _opens_with_nothing(text: str) -> bool:
@@ -1214,8 +1218,19 @@ def _opens_with_nothing(text: str) -> bool:
     True
     >>> _opens_with_nothing('None blocking. The runbook is your call.')
     False
+
+    A parenthesis after it explains rather than asks, and a field that is one parenthesis
+    opening "no longer" says the ask is withdrawn (#223); "none of ..." is still a sentence:
+
+    >>> _opens_with_nothing("none (optional, nothing blocked on it: the issue asks whether)")
+    True
+    >>> _opens_with_nothing("(no longer needs the owner, 2026-01-21: triaged to automation)")
+    True
+    >>> _opens_with_nothing("none of the three branches is merged, which do I keep?")
+    False
     """
-    return bool(_OPENS_WITH_NOTHING.match(str(text or "")))
+    text = str(text or "")
+    return bool(_OPENS_WITH_NOTHING.match(text) or _NO_LONGER.match(text))
 
 
 def _substantive(value) -> str:

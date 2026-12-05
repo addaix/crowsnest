@@ -983,6 +983,22 @@ def _keychain_secret(service: str) -> str:
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
+#: Set to ``1`` to let :func:`notify` send while a test runs: a test that fakes the
+#: transport (``urllib.request.urlopen``) says so, and nothing else may send (#327).
+NOTIFY_ALLOW_UNDER_TEST = "CROWSNEST_NOTIFY_ALLOW_UNDER_TEST"
+
+
+def under_test() -> bool:
+    """Whether a test is running (``PYTEST_CURRENT_TEST``), so no real push may go out.
+
+    >>> under_test() in (True, False)
+    True
+    """
+    return bool(os.environ.get("PYTEST_CURRENT_TEST")) and (
+        os.environ.get(NOTIFY_ALLOW_UNDER_TEST) != "1"
+    )
+
+
 def notify(
     url: str,
     title: str,
@@ -1000,8 +1016,11 @@ def notify(
     on iOS, is delivered as time-sensitive), unset for the server's default; ``actions``
     is ntfy's ``Actions`` header (buttons, e.g. ``view, Open card, https://..., clear=true``).
     A header value must be latin-1: ``body`` carries anything else.
+
+    Under pytest it returns ``False`` without sending, unless the test sets
+    ``CROWSNEST_NOTIFY_ALLOW_UNDER_TEST=1`` along with a faked transport.
     """
-    if not url:
+    if not url or under_test():  # the suite can never push for real (#327)
         return False
     import urllib.request
 

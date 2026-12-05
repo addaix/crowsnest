@@ -434,3 +434,28 @@ def test_roster_has_no_model_column_when_no_model_is_known(home, capsys, monkeyp
     monkeypatch.setattr(tools, "_session_model", lambda pid, *, home=None: ("x", "flag"))
     main(["--home", str(home), "--brief"])
     assert len(capsys.readouterr().out.splitlines()[0]) > len(first)
+
+
+def test_a_second_publish_skips_itself_while_one_holds_the_lock(tmp_path, monkeypatch):
+    """#226: a slow publish must not be piled on by the next scheduled tick."""
+    pytest.importorskip("fcntl")  # no lock to take off POSIX
+    from crowsnest import __main__ as cli
+    from crowsnest.paths import data_dir
+    from crowsnest.publish import PUBLISH_LOCK, try_lock
+
+    monkeypatch.setattr(
+        cli.tools, "publish", lambda **k: pytest.fail("a held lock means no render")
+    )
+    with try_lock(data_dir() / "publish" / PUBLISH_LOCK) as taken:
+        assert taken
+        assert cli.publish(to=str(tmp_path / "x.html")).startswith("skipped")
+    # released: the next one runs
+    seen = []
+    monkeypatch.setattr(cli.tools, "push_ledgers", lambda **k: None)
+    monkeypatch.setattr(
+        cli.tools,
+        "publish",
+        lambda **k: seen.append(1) or {"bytes": 1, "to": "x", "generated": {}},
+    )
+    assert cli.publish(to=str(tmp_path / "x.html")).startswith("published")
+    assert seen == [1]
