@@ -1,0 +1,19 @@
+crowsnest.records
+=================
+
+.. automodule:: crowsnest.records
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      METADATA_KEYS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      item_link
+      records
+   

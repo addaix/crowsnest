@@ -109,6 +109,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.records.html">crowsnest.records</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
@@ -864,55 +865,58 @@ silently wrote nothing would be worse than a stack trace.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.queues.html#module-crowsnest.queues" title="crowsnest.queues"><code class="xref py py-obj docutils literal notranslate"><span class="pre">queues</span></code></a></p></td>
 <td><p>Queue status: one small JSON file per lander, and the reader behind <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">queue</span></code> (#201).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.refstate.html#module-crowsnest.refstate" title="crowsnest.refstate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refstate</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.records.html#module-crowsnest.records" title="crowsnest.records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">records</span></code></a></p></td>
+<td><p>crowsnest's items as records for a retrieval index, so a search across tools finds them.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.refstate.html#module-crowsnest.refstate" title="crowsnest.refstate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refstate</span></code></a></p></td>
 <td><p>What a referenced issue or pull request is now: open or closed, and its title.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.registry.html#module-crowsnest.registry" title="crowsnest.registry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registry</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.registry.html#module-crowsnest.registry" title="crowsnest.registry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registry</span></code></a></p></td>
 <td><p>Who is alive right now, read from the registry Claude Code keeps while a session runs.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.relations.html#module-crowsnest.relations" title="crowsnest.relations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">relations</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.relations.html#module-crowsnest.relations" title="crowsnest.relations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">relations</span></code></a></p></td>
 <td><p>What relates to what: the sessions and the things they touch, as one typed graph.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.relations_page.html#module-crowsnest.relations_page" title="crowsnest.relations_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">relations_page</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.relations_page.html#module-crowsnest.relations_page" title="crowsnest.relations_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">relations_page</span></code></a></p></td>
 <td><p>The relations graph as a page: one self-contained file, three lenses over one document.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.report.html#module-crowsnest.report" title="crowsnest.report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.report.html#module-crowsnest.report" title="crowsnest.report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report</span></code></a></p></td>
 <td><p>The live roster as one self-contained HTML page: no stylesheet, script, font, or request to anywhere.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.rows.html#module-crowsnest.rows" title="crowsnest.rows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rows</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.rows.html#module-crowsnest.rows" title="crowsnest.rows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rows</span></code></a></p></td>
 <td><p>How an item's row is built and hashed: one value, taken whole by every surface that pins it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.said.html#module-crowsnest.said" title="crowsnest.said"><code class="xref py py-obj docutils literal notranslate"><span class="pre">said</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.said.html#module-crowsnest.said" title="crowsnest.said"><code class="xref py py-obj docutils literal notranslate"><span class="pre">said</span></code></a></p></td>
 <td><p>When the thing an item quotes was said: its own time, taken from its own source.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.skills.html#module-crowsnest.skills" title="crowsnest.skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.skills.html#module-crowsnest.skills" title="crowsnest.skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>The agent-facing surface: the skills, the subagent, and the command that installs them.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.switchboard.html#module-crowsnest.switchboard" title="crowsnest.switchboard"><code class="xref py py-obj docutils literal notranslate"><span class="pre">switchboard</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.switchboard.html#module-crowsnest.switchboard" title="crowsnest.switchboard"><code class="xref py py-obj docutils literal notranslate"><span class="pre">switchboard</span></code></a></p></td>
 <td><p>The switchboard: any session or plain process messages a live session, with no model turn.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.synopsis.html#module-crowsnest.synopsis" title="crowsnest.synopsis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synopsis</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.synopsis.html#module-crowsnest.synopsis" title="crowsnest.synopsis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synopsis</span></code></a></p></td>
 <td><p>A group's synopsis: a few lines on what needs the person, what is working, what finished.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.themes.html#module-crowsnest.themes" title="crowsnest.themes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">themes</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.themes.html#module-crowsnest.themes" title="crowsnest.themes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">themes</span></code></a></p></td>
 <td><p>Which theme each session belongs to: the person's <code class="docutils literal notranslate"><span class="pre">[themes]</span></code> table first, then what the row itself says (the action-first pass, C1).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.tools.html#module-crowsnest.tools" title="crowsnest.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.tools.html#module-crowsnest.tools" title="crowsnest.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>The operations, as plain functions: JSON-able arguments in, JSON-able dicts out.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.tree.html#module-crowsnest.tree" title="crowsnest.tree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tree</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.tree.html#module-crowsnest.tree" title="crowsnest.tree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tree</span></code></a></p></td>
 <td><p>The spawn forest as a picture: laid out in Python, drawn as inline SVG.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.triage.html#module-crowsnest.triage" title="crowsnest.triage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triage</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.triage.html#module-crowsnest.triage" title="crowsnest.triage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triage</span></code></a></p></td>
 <td><p>Which sessions need you, which are safe to close, and which are still going.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.usage.html#module-crowsnest.usage" title="crowsnest.usage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">usage</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.usage.html#module-crowsnest.usage" title="crowsnest.usage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">usage</span></code></a></p></td>
 <td><p>Read the weekly usage a token burn paces on, from the status-line log (#207).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.watch.html#module-crowsnest.watch" title="crowsnest.watch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.watch.html#module-crowsnest.watch" title="crowsnest.watch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch</span></code></a></p></td>
 <td><p>A stream of what changed, so a monitor is told instead of made to poll.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.words.html#module-crowsnest.words" title="crowsnest.words"><code class="xref py py-obj docutils literal notranslate"><span class="pre">words</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.words.html#module-crowsnest.words" title="crowsnest.words"><code class="xref py py-obj docutils literal notranslate"><span class="pre">words</span></code></a></p></td>
 <td><p>The words crowsnest prints for its places, each defined once.</p></td>
 </tr>
 </tbody>
@@ -960,7 +964,7 @@ silently wrote nothing would be worse than a stack trace.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=68b8ad75"></script>
+      <script src="../_static/documentation_options.js?v=5f40271f"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

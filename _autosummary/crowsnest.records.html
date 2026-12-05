@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.records - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.refstate" href="crowsnest.refstate.html" /><link rel="prev" title="crowsnest.queues" href="crowsnest.queues.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.records"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.records.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pace.html">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.records.METADATA_KEYS"><code class="docutils literal notranslate"><span class="pre">METADATA_KEYS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.records.item_link"><code class="docutils literal notranslate"><span class="pre">item_link()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.records.records"><code class="docutils literal notranslate"><span class="pre">records()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.records</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.records">
+<span id="crowsnest-records"></span><h1>crowsnest.records<a class="headerlink" href="#module-crowsnest.records" title="Link to this heading">#</a></h1>
+<p>crowsnest’s items as records for a retrieval index, so a search across tools finds them.</p>
+<p>The page has its own search box, over what the page holds (the relations page’s script).
+Searching across tools (“the session that was fixing the parser”, “the message I was
+asked to approve yesterday”) is an index’s job, and an index takes any package’s records
+through a named callable. This is that callable:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">ir</span> <span class="n">register</span> <span class="n">crowsnest</span> <span class="o">--</span><span class="n">records</span> <span class="n">crowsnest</span><span class="o">.</span><span class="n">records</span><span class="p">:</span><span class="n">records</span> \
+</span><span data-line="2">    <span class="o">--</span><span class="n">metadata</span><span class="o">-</span><span class="n">keys</span> <span class="n">kind</span><span class="p">,</span><span class="n">short_id</span><span class="p">,</span><span class="n">title</span><span class="p">,</span><span class="n">session</span><span class="p">,</span><span class="n">project</span><span class="p">,</span><span class="n">time</span><span class="p">,</span><span class="n">state</span><span class="p">,</span><span class="n">link</span>
+</span></pre></div>
+</div>
+<p>One record per session (what it is called, what it last asked or said, where it works)
+and one per message that waits, or waited, for its owner’s approval. Each is
+<code class="docutils literal notranslate"><span class="pre">{id,</span> <span class="pre">text,</span> <span class="pre">kind,</span> <span class="pre">short_id,</span> <span class="pre">title,</span> <span class="pre">session,</span> <span class="pre">project,</span> <span class="pre">time,</span> <span class="pre">state,</span> <span class="pre">link}</span></code>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">id</span></code> is the item’s own (a session’s node id, an intent’s id), minted where the item
+was made, so a rebuild finds the same record;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">text</span></code> is what an index reads: the title, then the words;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">kind</span></code> is <code class="docutils literal notranslate"><span class="pre">session</span></code>, <code class="docutils literal notranslate"><span class="pre">ask</span></code> (a session that waits on its owner) or <code class="docutils literal notranslate"><span class="pre">approval</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">short_id</span></code> is what a person can say or type of the id;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">state</span></code> is where it stands (<code class="docutils literal notranslate"><span class="pre">needs_you</span></code>, <code class="docutils literal notranslate"><span class="pre">working</span></code>, <code class="docutils literal notranslate"><span class="pre">exited</span></code>…; <code class="docutils literal notranslate"><span class="pre">pending</span></code>,
+<code class="docutils literal notranslate"><span class="pre">approved</span></code>, <code class="docutils literal notranslate"><span class="pre">declined</span></code>, <code class="docutils literal notranslate"><span class="pre">expired</span></code>… for an approval);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">link</span></code> opens the item on the page people open (<code class="docutils literal notranslate"><span class="pre">[courier]</span> <span class="pre">approve_url</span></code>), built here
+and nowhere else: whoever shows a result shows this link and composes none. Without
+that page in the config it is <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">state</span></code> takes these values: for a session its triage group (<code class="docutils literal notranslate"><span class="pre">needs_you</span></code>, <code class="docutils literal notranslate"><span class="pre">working</span></code>,
+<code class="docutils literal notranslate"><span class="pre">safe_to_close</span></code>, <code class="docutils literal notranslate"><span class="pre">unclassified</span></code>…), or <code class="docutils literal notranslate"><span class="pre">exited</span></code> once it has ended; for an approval
+what became of it (<code class="docutils literal notranslate"><span class="pre">pending</span></code>, <code class="docutils literal notranslate"><span class="pre">approved</span></code>, <code class="docutils literal notranslate"><span class="pre">declined</span></code>, <code class="docutils literal notranslate"><span class="pre">expired</span></code>, <code class="docutils literal notranslate"><span class="pre">withdrawn</span></code>…).</p>
+<p>Nothing is asked of a model, and nothing is written. Every text passes the check the
+page’s own text passes (<a class="reference internal" href="crowsnest.live.html#crowsnest.live.publishable" title="crowsnest.live.publishable"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.live.publishable()</span></code></a>: credential-shaped text is
+withheld): a session’s words where the relations document was made, a message’s words
+here. A settled message is exported with its words, as the page’s log shows them, so
+that a search finds what became of it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">doc</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"nodes"</span><span class="p">:</span> <span class="p">[</span>
+</span><span data-line="2"><span class="gp">... </span>    <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="s2">"session:0a1b2c3d-1111"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"session"</span><span class="p">,</span> <span class="s2">"data"</span><span class="p">:</span> <span class="p">{</span>
+</span><span data-line="3"><span class="gp">... </span>        <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"parser"</span><span class="p">,</span> <span class="s2">"group"</span><span class="p">:</span> <span class="s2">"needs_you"</span><span class="p">,</span> <span class="s2">"ask"</span><span class="p">:</span> <span class="s2">"keep the old grammar?"</span><span class="p">,</span>
+</span><span data-line="4"><span class="gp">... </span>        <span class="s2">"project"</span><span class="p">:</span> <span class="s2">"toolkit"</span><span class="p">,</span> <span class="s2">"said_at"</span><span class="p">:</span> <span class="s2">"2026-01-01T11:00:00Z"</span><span class="p">}},</span>
+</span><span data-line="5"><span class="gp">... </span>    <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="s2">"session:9f8e7d6c-2222"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"session"</span><span class="p">,</span> <span class="s2">"data"</span><span class="p">:</span> <span class="p">{</span>
+</span><span data-line="6"><span class="gp">... </span>        <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"docs-sweep"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"exited"</span><span class="p">,</span> <span class="s2">"project"</span><span class="p">:</span> <span class="s2">"docs"</span><span class="p">}},</span>
+</span><span data-line="7"><span class="gp">... </span>    <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="s2">"repo:acme/toolkit"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"repo"</span><span class="p">,</span> <span class="s2">"data"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"toolkit"</span><span class="p">}}]}</span>
+</span><span data-line="8"><span class="gp">&gt;&gt;&gt; </span><span class="n">held</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"id"</span><span class="p">:</span> <span class="s2">"20260101T111400Z-3f9a1c2e"</span><span class="p">,</span> <span class="s2">"short"</span><span class="p">:</span> <span class="s2">"3f9a"</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"tell"</span><span class="p">,</span>
+</span><span data-line="9"><span class="gp">... </span>         <span class="s2">"session"</span><span class="p">:</span> <span class="s2">"parser"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="s2">"Rebase the branch."</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"voice"</span><span class="p">,</span>
+</span><span data-line="10"><span class="gp">... </span>         <span class="s2">"asked_at"</span><span class="p">:</span> <span class="s2">"2026-01-01T11:14:00Z"</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"pending"</span><span class="p">}]</span>
+</span><span data-line="11"><span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">records</span><span class="p">(</span><span class="n">page</span><span class="o">=</span><span class="s2">"https://x/crowsnest/"</span><span class="p">,</span> <span class="n">doc</span><span class="o">=</span><span class="n">doc</span><span class="p">,</span> <span class="n">approvals</span><span class="o">=</span><span class="n">held</span><span class="p">))</span>
+</span><span data-line="12"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">r</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"short_id"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"title"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">]</span>
+</span><span data-line="13"><span class="go">[('ask', '0a1b2c3d', 'parser', 'needs_you'), ('session', '9f8e7d6c', 'docs-sweep', 'exited'), ('approval', '3f9a', 'Message to parser', 'pending')]</span>
+</span><span data-line="14"><span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"link"</span><span class="p">],</span> <span class="n">rows</span><span class="p">[</span><span class="mi">2</span><span class="p">][</span><span class="s2">"link"</span><span class="p">]</span>
+</span><span data-line="15"><span class="go">('https://x/crowsnest/#sel=session%3A0a1b2c3d-1111', 'https://x/crowsnest/#approvals/20260101T111400Z-3f9a1c2e')</span>
+</span><span data-line="16"><span class="gp">&gt;&gt;&gt; </span><span class="s2">"keep the old grammar?"</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"text"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"text"</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"parser"</span><span class="p">)</span>
+</span><span data-line="17"><span class="go">True</span>
+</span><span data-line="18"><span class="gp">&gt;&gt;&gt; </span><span class="nb">set</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">==</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">,</span> <span class="o">*</span><span class="n">METADATA_KEYS</span><span class="p">}</span>
+</span><span data-line="19"><span class="go">True</span>
+</span></pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.records.METADATA_KEYS" title="crowsnest.records.METADATA_KEYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">METADATA_KEYS</span></code></a></p></td>
+<td><p>The record fields that are filters in an index (<code class="docutils literal notranslate"><span class="pre">ir</span></code>'s <code class="docutils literal notranslate"><span class="pre">metadata_keys</span></code>).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.records.item_link" title="crowsnest.records.item_link"><code class="xref py py-obj docutils literal notranslate"><span class="pre">item_link</span></code></a>(page, kind, item)</p></td>
+<td><p>The address of one item on <code class="docutils literal notranslate"><span class="pre">page</span></code> (the page people open), or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> without one.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.records.records" title="crowsnest.records.records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">records</span></code></a>(*[, page, config, doc, approvals, ...])</p></td>
+<td><p>One record per session and per approval, for a retrieval index (see the module).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.records.METADATA_KEYS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.records.</span></span><span class="sig-name descname"><span class="pre">METADATA_KEYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('kind',</span> <span class="pre">'short_id',</span> <span class="pre">'title',</span> <span class="pre">'session',</span> <span class="pre">'project',</span> <span class="pre">'time',</span> <span class="pre">'state',</span> <span class="pre">'link')</span></span><a class="headerlink" href="#crowsnest.records.METADATA_KEYS" title="Link to this definition">#</a></dt>
+<dd><p>The record fields that are filters in an index (<code class="docutils literal notranslate"><span class="pre">ir</span></code>’s <code class="docutils literal notranslate"><span class="pre">metadata_keys</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.records.item_link">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.records.</span></span><span class="sig-name descname"><span class="pre">item_link</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">page</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">item</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/records.html#item_link"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.records.item_link" title="Link to this definition">#</a></dt>
+<dd><p>The address of one item on <code class="docutils literal notranslate"><span class="pre">page</span></code> (the page people open), or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> without one.</p>
+<p>An approval is <code class="docutils literal notranslate"><span class="pre">&lt;page&gt;/#approvals/&lt;id&gt;</span></code> (<a class="reference internal" href="crowsnest.intents.html#crowsnest.intents.approval_link" title="crowsnest.intents.approval_link"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.intents.approval_link()</span></code></a>);
+a session, or what it asks, is <code class="docutils literal notranslate"><span class="pre">&lt;page&gt;/#sel=&lt;node</span> <span class="pre">id&gt;</span></code>, which opens its details.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">item_link</span><span class="p">(</span><span class="s2">"https://x/crowsnest"</span><span class="p">,</span> <span class="s2">"session"</span><span class="p">,</span> <span class="s2">"session:ab-12"</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">'https://x/crowsnest/#sel=session%3Aab-12'</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">item_link</span><span class="p">(</span><span class="s2">"https://x/crowsnest/"</span><span class="p">,</span> <span class="s2">"approval"</span><span class="p">,</span> <span class="s2">"key-1"</span><span class="p">),</span> <span class="n">item_link</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"ask"</span><span class="p">,</span> <span class="s2">"s"</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">('https://x/crowsnest/#approvals/key-1', '')</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">item_link</span><span class="p">(</span><span class="s2">"https://x/crowsnest/#approvals"</span><span class="p">,</span> <span class="s2">"session"</span><span class="p">,</span> <span class="s2">"session:ab-12"</span><span class="p">)</span>
+</span><span data-line="6"><span class="go">'https://x/crowsnest/#sel=session%3Aab-12'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.records.records">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.records.</span></span><span class="sig-name descname"><span class="pre">records</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">page</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">approvals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">all_homes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kinds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/records.html#records"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.records.records" title="Link to this definition">#</a></dt>
+<dd><p>One record per session and per approval, for a retrieval index (see the module).</p>
+<p><code class="docutils literal notranslate"><span class="pre">page</span></code> is the address of the page people open, which the links are made from
+(default: the config’s <code class="docutils literal notranslate"><span class="pre">[courier]</span> <span class="pre">approve_url</span></code>). <code class="docutils literal notranslate"><span class="pre">doc</span></code> is a relations document
+(default: <code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.tools.relations()</span></code> of every home, read now); <code class="docutils literal notranslate"><span class="pre">approvals</span></code>
+are the messages with an approval record (default: the courier’s own copy of the
+store on this machine, <a class="reference internal" href="crowsnest.intents.html#crowsnest.intents.approvals" title="crowsnest.intents.approvals"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.intents.approvals()</span></code></a>). <code class="docutils literal notranslate"><span class="pre">kinds</span></code> keeps only
+records of those kinds (<code class="docutils literal notranslate"><span class="pre">session</span></code>, <code class="docutils literal notranslate"><span class="pre">ask</span></code>, <code class="docutils literal notranslate"><span class="pre">approval</span></code>); asked for approvals
+alone, the sessions are not read at all, which is the slow part.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.queues.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.queues</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.refstate.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.refstate</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5f40271f"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

@@ -109,6 +109,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.records.html">crowsnest.records</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
@@ -149,6 +150,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.intents.LIMITS_DOC"><code class="docutils literal notranslate"><span class="pre">LIMITS_DOC</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.STATUSES"><code class="docutils literal notranslate"><span class="pre">STATUSES</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.approval_link"><code class="docutils literal notranslate"><span class="pre">approval_link()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.intents.approvals"><code class="docutils literal notranslate"><span class="pre">approvals()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.budget"><code class="docutils literal notranslate"><span class="pre">budget()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.budget_line"><code class="docutils literal notranslate"><span class="pre">budget_line()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.held"><code class="docutils literal notranslate"><span class="pre">held()</span></code></a></li>
@@ -156,6 +158,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.intents.limit"><code class="docutils literal notranslate"><span class="pre">limit()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.limit_text"><code class="docutils literal notranslate"><span class="pre">limit_text()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.limits_in_force"><code class="docutils literal notranslate"><span class="pre">limits_in_force()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.intents.page_base"><code class="docutils literal notranslate"><span class="pre">page_base()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.put"><code class="docutils literal notranslate"><span class="pre">put()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.short_id"><code class="docutils literal notranslate"><span class="pre">short_id()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.status"><code class="docutils literal notranslate"><span class="pre">status()</span></code></a></li>
@@ -266,26 +269,32 @@ offer to batch further requests into one message to the lookout.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.approval_link" title="crowsnest.intents.approval_link"><code class="xref py py-obj docutils literal notranslate"><span class="pre">approval_link</span></code></a>(page, intent)</p></td>
 <td><p>The address of one approval: <code class="docutils literal notranslate"><span class="pre">page</span></code> (the page people open) followed by <code class="docutils literal notranslate"><span class="pre">#approvals/&lt;intent</span> <span class="pre">id&gt;</span></code>, which that page lands on; <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when no page is named.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.budget" title="crowsnest.intents.budget"><code class="xref py py-obj docutils literal notranslate"><span class="pre">budget</span></code></a>(source, *, store, pinned[, now])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.approvals" title="crowsnest.intents.approvals"><code class="xref py py-obj docutils literal notranslate"><span class="pre">approvals</span></code></a>(*, store[, page])</p></td>
+<td><p>Every intent that has an approval record, waiting or settled, oldest first.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.budget" title="crowsnest.intents.budget"><code class="xref py py-obj docutils literal notranslate"><span class="pre">budget</span></code></a>(source, *, store, pinned[, now])</p></td>
 <td><p>How much of <code class="docutils literal notranslate"><span class="pre">source</span></code>'s hourly limit is left: <code class="docutils literal notranslate"><span class="pre">{source,</span> <span class="pre">per_hour,</span> <span class="pre">used,</span> <span class="pre">left,</span> <span class="pre">frees_at}</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.budget_line" title="crowsnest.intents.budget_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">budget_line</span></code></a>(budget, *[, warn_left, batch_left])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.budget_line" title="crowsnest.intents.budget_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">budget_line</span></code></a>(budget, *[, warn_left, batch_left])</p></td>
 <td><p>The one line a sender's answer ends with: what is left this hour, and what the assistant should do about it, worded to be said aloud in one short sentence.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.held" title="crowsnest.intents.held"><code class="xref py py-obj docutils literal notranslate"><span class="pre">held</span></code></a>(*, store[, page])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.held" title="crowsnest.intents.held"><code class="xref py py-obj docutils literal notranslate"><span class="pre">held</span></code></a>(*, store[, page])</p></td>
 <td><p>The intents waiting for the owner's tap on the page, oldest first (#137).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.keyed_id" title="crowsnest.intents.keyed_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keyed_id</span></code></a>(key)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.keyed_id" title="crowsnest.intents.keyed_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keyed_id</span></code></a>(key)</p></td>
 <td><p>The id of the intent queued with idempotency key <code class="docutils literal notranslate"><span class="pre">key</span></code>: the same on every retry.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.limit" title="crowsnest.intents.limit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">limit</span></code></a>(source, per_hour, *, store[, by, now])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.limit" title="crowsnest.intents.limit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">limit</span></code></a>(source, per_hour, *, store[, by, now])</p></td>
 <td><p>Ask the courier to set <code class="docutils literal notranslate"><span class="pre">source</span></code>'s hourly limit to <code class="docutils literal notranslate"><span class="pre">per_hour</span></code>; the record.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.limit_text" title="crowsnest.intents.limit_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">limit_text</span></code></a>(source, per_hour)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.limit_text" title="crowsnest.intents.limit_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">limit_text</span></code></a>(source, per_hour)</p></td>
 <td><p>What a limit request says, on the owner's card: the courier applies only one whose words are exactly these.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.limits_in_force" title="crowsnest.intents.limits_in_force"><code class="xref py py-obj docutils literal notranslate"><span class="pre">limits_in_force</span></code></a>(store)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.limits_in_force" title="crowsnest.intents.limits_in_force"><code class="xref py py-obj docutils literal notranslate"><span class="pre">limits_in_force</span></code></a>(store)</p></td>
 <td><p>The hourly limits the owner set, per source, as the courier last published them in the store (<a class="reference internal" href="#crowsnest.intents.LIMITS_DOC" title="crowsnest.intents.LIMITS_DOC"><code class="xref py py-data docutils literal notranslate"><span class="pre">LIMITS_DOC</span></code></a>); <code class="docutils literal notranslate"><span class="pre">{}</span></code> when it has published none.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.page_base" title="crowsnest.intents.page_base"><code class="xref py py-obj docutils literal notranslate"><span class="pre">page_base</span></code></a>(page)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">page</span></code> (the address people open) ready to take a fragment: whatever follows a <code class="docutils literal notranslate"><span class="pre">#</span></code> dropped, and a path that ends in <code class="docutils literal notranslate"><span class="pre">/</span></code>; <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when no page is named.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.put" title="crowsnest.intents.put"><code class="xref py py-obj docutils literal notranslate"><span class="pre">put</span></code></a>(kind, session[, text, idempotency_key, ...])</p></td>
 <td><p>Queue one intent in the console store at <code class="docutils literal notranslate"><span class="pre">store</span></code>, as the page would; its record.</p></td>
@@ -354,6 +363,23 @@ sender on another machine counts against the limit in force, not only its own pi
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.intents.approvals">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">approvals</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">page</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/intents.html#approvals"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.intents.approvals" title="Link to this definition">#</a></dt>
+<dd><p>Every intent that has an approval record, waiting or settled, oldest first.</p>
+<p>Each is a <a class="reference internal" href="#crowsnest.intents.held" title="crowsnest.intents.held"><code class="xref py py-func docutils literal notranslate"><span class="pre">held()</span></code></a> row (<a class="reference internal" href="#crowsnest.intents.HELD_FIELDS" title="crowsnest.intents.HELD_FIELDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HELD_FIELDS</span></code></a>) plus <code class="docutils literal notranslate"><span class="pre">state</span></code> (<code class="docutils literal notranslate"><span class="pre">pending</span></code>,
+<code class="docutils literal notranslate"><span class="pre">approved</span></code>, <code class="docutils literal notranslate"><span class="pre">declined</span></code>, <code class="docutils literal notranslate"><span class="pre">expired</span></code>, <code class="docutils literal notranslate"><span class="pre">withdrawn</span></code>…), <code class="docutils literal notranslate"><span class="pre">delivery</span></code> (what the
+courier last made of it), <code class="docutils literal notranslate"><span class="pre">decided_at</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> while it waits) and <code class="docutils literal notranslate"><span class="pre">at</span></code> (when
+the intent was queued, for one that was settled before it was ever asked about). <a class="reference internal" href="#crowsnest.intents.held" title="crowsnest.intents.held"><code class="xref py py-func docutils literal notranslate"><span class="pre">held()</span></code></a> is
+the ones still waiting; this is for whoever must find one after it was settled, such
+as a search that should lead to what became of it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -489,6 +515,24 @@ A value that is not a whole number from 0 to <code class="xref py py-data docuti
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.intents.page_base">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">page_base</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">page</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/intents.html#page_base"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.intents.page_base" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">page</span></code> (the address people open) ready to take a fragment: whatever follows a
+<code class="docutils literal notranslate"><span class="pre">#</span></code> dropped, and a path that ends in <code class="docutils literal notranslate"><span class="pre">/</span></code>; <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when no page is named.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">page_base</span><span class="p">(</span><span class="s2">"https://x/crowsnest"</span><span class="p">),</span> <span class="n">page_base</span><span class="p">(</span><span class="s2">"https://x/crowsnest/#approvals"</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">('https://x/crowsnest/', 'https://x/crowsnest/')</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">page_base</span><span class="p">(</span><span class="s2">"https://x/crowsnest/?host=a#lens=map"</span><span class="p">),</span> <span class="n">page_base</span><span class="p">(</span><span class="s2">"  "</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">('https://x/crowsnest/?host=a', '')</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.intents.put">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">put</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">session</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idempotency_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_per_hour</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/intents.html#put"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.intents.put" title="Link to this definition">#</a></dt>
 <dd><p>Queue one intent in the console store at <code class="docutils literal notranslate"><span class="pre">store</span></code>, as the page would; its record.</p>
@@ -601,7 +645,7 @@ twice reuses the first document (its id is derived from the intent’s), whose
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=68b8ad75"></script>
+      <script src="../_static/documentation_options.js?v=5f40271f"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

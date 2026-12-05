@@ -80,6 +80,7 @@
    question_pages
    questions
    queues
+   records
    refstate
    registry
    relations

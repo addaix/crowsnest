@@ -58,6 +58,7 @@ offer to batch further requests into one message to the lookout.
 
 | [`approval_link`](#crowsnest.intents.approval_link)(page, intent)                      | The address of one approval: `page` (the page people open) followed by `#approvals/<intent id>`, which that page lands on; `""` when no page is named.                                       |
 |---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`approvals`](#crowsnest.intents.approvals)(\*, store[, page])                     | Every intent that has an approval record, waiting or settled, oldest first.                                                                                                                  |
 | [`budget`](#crowsnest.intents.budget)(source, \*, store, pinned[, now])         | How much of `source`'s hourly limit is left: `{source, per_hour, used, left, frees_at}`.                                                                                                     |
 | [`budget_line`](#crowsnest.intents.budget_line)(budget, \*[, warn_left, batch_left]) | The one line a sender's answer ends with: what is left this hour, and what the assistant should do about it, worded to be said aloud in one short sentence.                                  |
 | [`held`](#crowsnest.intents.held)(\*, store[, page])                          | The intents waiting for the owner's tap on the page, oldest first (#137).                                                                                                                    |
@@ -65,6 +66,7 @@ offer to batch further requests into one message to the lookout.
 | [`limit`](#crowsnest.intents.limit)(source, per_hour, \*, store[, by, now])    | Ask the courier to set `source`'s hourly limit to `per_hour`; the record.                                                                                                                    |
 | [`limit_text`](#crowsnest.intents.limit_text)(source, per_hour)                     | What a limit request says, on the owner's card: the courier applies only one whose words are exactly these.                                                                                  |
 | [`limits_in_force`](#crowsnest.intents.limits_in_force)(store)                           | The hourly limits the owner set, per source, as the courier last published them in the store ([`LIMITS_DOC`](#crowsnest.intents.LIMITS_DOC)); `{}` when it has published none. |
+| [`page_base`](#crowsnest.intents.page_base)(page)                                  | `page` (the address people open) ready to take a fragment: whatever follows a `#` dropped, and a path that ends in `/`; `""` when no page is named.                                          |
 | [`put`](#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                                                                                                             |
 | [`short_id`](#crowsnest.intents.short_id)(intent)                                 | The few characters of an intent's id a person can say or type: the start of its random tail (ids begin with a time, which many share).                                                       |
 | [`status`](#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                                                                                                      |
@@ -110,6 +112,20 @@ The address of one approval: `page` (the page people open) followed by
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.intents.approvals(, store, page='')
+
+Every intent that has an approval record, waiting or settled, oldest first.
+
+Each is a [`held()`](#crowsnest.intents.held) row ([`HELD_FIELDS`](#crowsnest.intents.HELD_FIELDS)) plus `state` (`pending`,
+`approved`, `declined`, `expired`, `withdrawn`…), `delivery` (what the
+courier last made of it), `decided_at` (`""` while it waits) and `at` (when
+the intent was queued, for one that was settled before it was ever asked about). [`held()`](#crowsnest.intents.held) is
+the ones still waiting; this is for whoever must find one after it was settled, such
+as a search that should lead to what became of it.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### crowsnest.intents.budget(source, , store, pinned, now=None)
 
@@ -220,6 +236,21 @@ A value that is not a whole number from 0 to `MAX_LIMIT` is ignored.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### crowsnest.intents.page_base(page)
+
+`page` (the address people open) ready to take a fragment: whatever follows a
+`#` dropped, and a path that ends in `/`; `""` when no page is named.
+
+```pycon
+>>> page_base("https://x/crowsnest"), page_base("https://x/crowsnest/#approvals")
+('https://x/crowsnest/', 'https://x/crowsnest/')
+>>> page_base("https://x/crowsnest/?host=a#lens=map"), page_base("  ")
+('https://x/crowsnest/?host=a', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.intents.put(kind, session, text='', , store, idempotency_key=None, source=None, max_per_hour=None, now=None)
 

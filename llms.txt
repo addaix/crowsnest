@@ -51,6 +51,7 @@
 - [crowsnest.question_pages](_autosummary/crowsnest.question_pages.html.md): Read-only pages of the sessions that hold an answer you have not read (#235).
 - [crowsnest.questions](_autosummary/crowsnest.questions.html.md): Your questions: what the person asked their sessions, and what each answered (#129).
 - [crowsnest.queues](_autosummary/crowsnest.queues.html.md): Queue status: one small JSON file per lander, and the reader behind &#96;crowsnest queue&#96; (#201).
+- [crowsnest.records](_autosummary/crowsnest.records.html.md): crowsnest’s items as records for a retrieval index, so a search across tools finds them.
 - [crowsnest.refstate](_autosummary/crowsnest.refstate.html.md): What a referenced issue or pull request is now: open or closed, and its title.
 - [crowsnest.registry](_autosummary/crowsnest.registry.html.md): Who is alive right now, read from the registry Claude Code keeps while a session runs.
 - [crowsnest.relations](_autosummary/crowsnest.relations.html.md): What relates to what: the sessions and the things they touch, as one typed graph.
@@ -69,7 +70,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): &#96;crowsnest&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-05 18:04 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-05 18:19 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 
