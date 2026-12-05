@@ -16,6 +16,7 @@ crowsnest.publish
       DFLT_TIMEOUT
       DFLT_CONTROL_PERSIST
       TRANSIENT_EXITS
+      PUBLISH_LOCK
       TOLD_NAME
    
    .. rubric:: Functions
@@ -37,4 +38,5 @@ crowsnest.publish
       to_path
       to_rsync
       told
+      try_lock
    

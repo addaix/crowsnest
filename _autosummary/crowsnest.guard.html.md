@@ -284,6 +284,9 @@ on iOS, is delivered as time-sensitive), unset for the server’s default; `acti
 is ntfy’s `Actions` header (buttons, e.g. `view, Open card, https://..., clear=true`).
 A header value must be latin-1: `body` carries anything else.
 
+Under pytest it returns `False` without sending, unless the test sets
+`CROWSNEST_NOTIFY_ALLOW_UNDER_TEST=1` along with a faked transport.
+
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 

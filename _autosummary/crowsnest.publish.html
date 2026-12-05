@@ -144,6 +144,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.publish.DFLT_PAGE_STALE_AFTER"><code class="docutils literal notranslate"><span class="pre">DFLT_PAGE_STALE_AFTER</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.DFLT_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">DFLT_TIMEOUT</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.PAGE_PLACEHOLDER"><code class="docutils literal notranslate"><span class="pre">PAGE_PLACEHOLDER</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.publish.PUBLISH_LOCK"><code class="docutils literal notranslate"><span class="pre">PUBLISH_LOCK</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.Publisher"><code class="docutils literal notranslate"><span class="pre">Publisher</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.STATUS_NAME"><code class="docutils literal notranslate"><span class="pre">STATUS_NAME</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.TOLD_NAME"><code class="docutils literal notranslate"><span class="pre">TOLD_NAME</span></code></a></li>
@@ -163,6 +164,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.publish.to_path"><code class="docutils literal notranslate"><span class="pre">to_path()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.to_rsync"><code class="docutils literal notranslate"><span class="pre">to_rsync()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.publish.told"><code class="docutils literal notranslate"><span class="pre">told()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.publish.try_lock"><code class="docutils literal notranslate"><span class="pre">try_lock()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -253,7 +255,10 @@ and says in one line where it went. <a class="reference internal" href="#crowsne
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.publish.TRANSIENT_EXITS" title="crowsnest.publish.TRANSIENT_EXITS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TRANSIENT_EXITS</span></code></a></p></td>
 <td><p>ssh's 255, and rsync's socket (10), stream (12) and timeout (30, 35) errors.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.publish.TOLD_NAME" title="crowsnest.publish.TOLD_NAME"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TOLD_NAME</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.publish.PUBLISH_LOCK" title="crowsnest.publish.PUBLISH_LOCK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PUBLISH_LOCK</span></code></a></p></td>
+<td><p>in the folder the page is kept in, so a second run started while a slow one goes on skips itself.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.publish.TOLD_NAME" title="crowsnest.publish.TOLD_NAME"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TOLD_NAME</span></code></a></p></td>
 <td><p>Where <a class="reference internal" href="#crowsnest.publish.staleness_event" title="crowsnest.publish.staleness_event"><code class="xref py py-func docutils literal notranslate"><span class="pre">staleness_event()</span></code></a> remembers what it last said, beside the run record.</p></td>
 </tr>
 </tbody>
@@ -308,6 +313,9 @@ and says in one line where it went. <a class="reference internal" href="#crowsne
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.publish.told" title="crowsnest.publish.told"><code class="xref py py-obj docutils literal notranslate"><span class="pre">told</span></code></a>(folder, event)</p></td>
 <td><p>Remember that <code class="docutils literal notranslate"><span class="pre">event</span></code> (a line <a class="reference internal" href="#crowsnest.publish.staleness_event" title="crowsnest.publish.staleness_event"><code class="xref py py-func docutils literal notranslate"><span class="pre">staleness_event()</span></code></a> gave) is in the log, so the same change is not said again.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.publish.try_lock" title="crowsnest.publish.try_lock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">try_lock</span></code></a>(path)</p></td>
+<td><p>Hold the lock file <code class="docutils literal notranslate"><span class="pre">path</span></code> while the block runs; yield whether it was taken.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -344,6 +352,18 @@ scheduled publish that hangs would pile up behind itself.</p>
 <dt class="sig sig-object py" id="crowsnest.publish.PAGE_PLACEHOLDER">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.publish.</span></span><span class="sig-name descname"><span class="pre">PAGE_PLACEHOLDER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'{page}'</span></span><a class="headerlink" href="#crowsnest.publish.PAGE_PLACEHOLDER" title="Link to this definition">#</a></dt>
 <dd><p>The placeholder a <code class="docutils literal notranslate"><span class="pre">command</span></code> publisher replaces with the rendered page’s path.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.publish.PUBLISH_LOCK">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.publish.</span></span><span class="sig-name descname"><span class="pre">PUBLISH_LOCK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'.publish.lock'</span></span><a class="headerlink" href="#crowsnest.publish.PUBLISH_LOCK" title="Link to this definition">#</a></dt>
+<dd><p>in the folder
+the page is kept in, so a second run started while a slow one goes on skips itself.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The lock a scheduled <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">publish</span></code> holds while it runs (#226)</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py data">
@@ -640,6 +660,19 @@ same change is not said again.</p>
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.publish.try_lock">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.publish.</span></span><span class="sig-name descname"><span class="pre">try_lock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/publish.html#try_lock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.publish.try_lock" title="Link to this definition">#</a></dt>
+<dd><p>Hold the lock file <code class="docutils literal notranslate"><span class="pre">path</span></code> while the block runs; yield whether it was taken.</p>
+<p>Non-blocking: a lock held elsewhere yields <code class="docutils literal notranslate"><span class="pre">False</span></code> at once. Without <code class="docutils literal notranslate"><span class="pre">fcntl</span></code> (not
+POSIX) there is no lock to take, and the block runs as before.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
         </article><button class="back-to-top" type="button">
@@ -682,7 +715,7 @@ same change is not said again.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=8eba1a39"></script>
+      <script src="../_static/documentation_options.js?v=66a0b9fb"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

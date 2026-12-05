@@ -38,6 +38,7 @@ and says in one line where it went. [`dflt_publisher()`](#crowsnest.publish.dflt
 | [`DFLT_TIMEOUT`](#crowsnest.publish.DFLT_TIMEOUT)          | Seconds rsync may stall, and ssh may take to connect, before a run gives up.                                                 |
 | [`DFLT_CONTROL_PERSIST`](#crowsnest.publish.DFLT_CONTROL_PERSIST)  | How long an idle shared ssh connection stays open, in seconds.                                                               |
 | [`TRANSIENT_EXITS`](#crowsnest.publish.TRANSIENT_EXITS)       | ssh's 255, and rsync's socket (10), stream (12) and timeout (30, 35) errors.                                                 |
+| [`PUBLISH_LOCK`](#crowsnest.publish.PUBLISH_LOCK)          | in the folder the page is kept in, so a second run started while a slow one goes on skips itself.                            |
 | [`TOLD_NAME`](#crowsnest.publish.TOLD_NAME)             | Where [`staleness_event()`](#crowsnest.publish.staleness_event) remembers what it last said, beside the run record. |
 
 ### Functions
@@ -58,6 +59,7 @@ and says in one line where it went. [`dflt_publisher()`](#crowsnest.publish.dflt
 | [`to_path`](#crowsnest.publish.to_path)(page, to)                                  | Copy `page` to the local path `to`, atomically: a reader never sees half a page.                                                                                                                                               |
 | [`to_rsync`](#crowsnest.publish.to_rsync)(page, to)                                 | Send `page` to the remote `[user@]host:path` `to` with rsync over ssh.                                                                                                                                                         |
 | [`told`](#crowsnest.publish.told)(folder, event)                                | Remember that `event` (a line [`staleness_event()`](#crowsnest.publish.staleness_event) gave) is in the log, so the same change is not said again.                                                                    |
+| [`try_lock`](#crowsnest.publish.try_lock)(path)                                     | Hold the lock file `path` while the block runs; yield whether it was taken.                                                                                                                                                    |
 
 ### crowsnest.publish.DFLT_CONTROL_PERSIST *= 120*
 
@@ -83,6 +85,14 @@ scheduled publish that hangs would pile up behind itself.
 ### crowsnest.publish.PAGE_PLACEHOLDER *= '{page}'*
 
 The placeholder a `command` publisher replaces with the rendered page’s path.
+
+### crowsnest.publish.PUBLISH_LOCK *= '.publish.lock'*
+
+in the folder
+the page is kept in, so a second run started while a slow one goes on skips itself.
+
+* **Type:**
+  The lock a scheduled `crowsnest publish` holds while it runs (#226)
 
 ### crowsnest.publish.Publisher
 
@@ -318,3 +328,13 @@ same change is not said again.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.publish.try_lock(path)
+
+Hold the lock file `path` while the block runs; yield whether it was taken.
+
+Non-blocking: a lock held elsewhere yields `False` at once. Without `fcntl` (not
+POSIX) there is no lock to take, and the block runs as before.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
