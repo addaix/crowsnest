@@ -30,7 +30,7 @@ from crowsnest import tools
 from crowsnest import watch as _watch
 from crowsnest.open import open_session as _open_session
 from crowsnest.rows import RowContext
-from crowsnest.spawn import DFLT_WAIT
+from crowsnest.spawn import DFLT_WAIT, unexpanded_vars
 from crowsnest.spawn import spawn as _spawn
 
 __all__ = ["main"]
@@ -1869,9 +1869,14 @@ def _dir_list(spec: str | None) -> list[str]:
     """Directories from a comma-separated list, or from a file with one per line."""
     if not spec:
         return []
-    path = Path(spec).expanduser()
-    if path.is_file():
-        return [ln.strip() for ln in path.read_text().splitlines() if ln.strip()]
+    if "," not in spec:
+        path = Path(spec).expanduser()
+        try:
+            is_file = path.is_file()
+        except OSError:  # a name too long to stat is not a file (#189)
+            is_file = False
+        if is_file:
+            return [ln.strip() for ln in path.read_text().splitlines() if ln.strip()]
     return [d.strip() for d in spec.split(",") if d.strip()]
 
 
@@ -1892,6 +1897,7 @@ def spawn(
     permission_mode: str | None = None,
     resume: str = "",
     touches: str = "",
+    strict: bool = False,
 ) -> str:
     """Start a named session in `--cwd`; waits for it to register, then prints its row.
 
@@ -1911,6 +1917,9 @@ def spawn(
 
     `--add-dirs a,b,c` (or a file path with one directory per line) grants the session
     those directories too, which is how a fleet manager gets every repository of its fleet.
+
+    A `--prompt` holding `$NAME` text the shell did not expand (an escaped `\\$COMMON`) is
+    warned about, `$PP` and `$HOME` excepted; `--strict` refuses it instead (#247).
 
     A `--cwd` or `--add-dirs` folder the account has never trusted is refused with the
     one-time fix (a session there would sit at the trust dialog); `--trust` records it as
@@ -1959,6 +1968,15 @@ def spawn(
     """
     if not cwd:
         raise ValueError("spawn requires --cwd <dir>")
+    stray = unexpanded_vars(prompt)
+    if stray:
+        note = (
+            f"--prompt holds {', '.join('$' + v for v in stray)}, which the shell did not "
+            "expand: the session would receive that literal text"
+        )
+        if strict:
+            raise ValueError(note + " (--strict)")
+        warnings.warn(note, stacklevel=2)
     result = _spawn(
         name,
         cwd=cwd,
@@ -2004,7 +2022,12 @@ def spawn(
             f"{result['name']:<20}pid {result['pid']:<8}"
             f"session {result['session_id'][:8]}  {how}  ({result['how']}){where}"
         )
-    return "\n".join(filter(None, (row, advice)))
+    text = "\n".join(filter(None, (row, advice)))
+    if result.get("started") and not result["pid"]:
+        # Distinct from "nothing started": a caller must wait or look, never retry (#227).
+        print(text)
+        raise SystemExit(EX_UNREGISTERED)
+    return text
 
 
 def _csv(value: str) -> list[str]:
@@ -2772,6 +2795,9 @@ _groups = {
 
 #: The exit code of a spawn the guard refused: try again later (sysexits' EX_TEMPFAIL).
 EX_TEMPFAIL = 75
+
+#: The exit code of a spawn that started but has not registered yet (#227): do not retry.
+EX_UNREGISTERED = 76
 
 #: The exit code of a claim another session holds (``crowsnest claim``, ADR 0002).
 EX_HELD = 3
