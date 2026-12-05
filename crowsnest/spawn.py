@@ -95,6 +95,7 @@ __all__ = [
     "trust_config_path",
     "trust_dialog_key",
     "trusted",
+    "unapproved_mcp_servers",
 ]
 
 #: The variables that select which account a session runs under. ``CLAUDE_CONFIG_DIR`` is
@@ -693,9 +694,10 @@ def child_env(
 ) -> dict[str, str]:
     """``environ`` (default ``os.environ``) as a new session should inherit it.
 
-    Every ``CLAUDE*`` marker of the *spawning* session goes (``CLAUDECODE``,
-    ``CLAUDE_CODE_SESSION_ID``, ``CLAUDE_EFFORT``, the messaging socket, ...): Claude Code
-    reads them to register the new process as a *child* of the spawning session, under its
+    Every identity marker of the *spawning* session goes (:data:`SESSION_VARS`:
+    ``CLAUDECODE``, ``CLAUDE_CODE_SESSION_ID``, ``CLAUDE_EFFORT``, the messaging socket,
+    ...); every other ``CLAUDE*`` variable is a setting the person exported (a token,
+    ``CLAUDE_CODE_USE_BEDROCK``, a proxy) and stays (#182). Claude Code reads the markers to register the new process as a *child* of the spawning session, under its
     name and effort, rather than as the standalone session `spawn` asked for.
 
     The account stays, including a ``CLAUDE_CODE_OAUTH_TOKEN`` (:data:`TOKEN_VARS`), unless
@@ -712,6 +714,8 @@ def child_env(
 
     >>> child_env({'CLAUDECODE': '1', 'CLAUDE_CONFIG_DIR': '/h/iq', 'PATH': '/bin'})
     {'CLAUDE_CONFIG_DIR': '/h/iq', 'PATH': '/bin'}
+    >>> child_env({'CLAUDE_CODE_USE_BEDROCK': '1'})
+    {'CLAUDE_CODE_USE_BEDROCK': '1'}
     >>> child_env({'ANTHROPIC_API_KEY': 'sk-x', 'PATH': '/bin'})
     {'PATH': '/bin'}
     >>> env = child_env({'CLAUDE_CONFIG_DIR': '/h/iq', 'CLAUDE_PROFILE': 'iq'}, home='/h/work')
@@ -720,12 +724,8 @@ def child_env(
     """
     environ = os.environ if environ is None else environ
     dropped = set(drop)
-    env = {
-        k: v
-        for k, v in environ.items()
-        if (not k.startswith("CLAUDE") or k in ACCOUNT_VARS or k in TOKEN_VARS)
-        and k not in dropped
-    }
+    markers = set(SESSION_VARS)
+    env = {k: v for k, v in environ.items() if k not in markers and k not in dropped}
     if home is None:
         return env
     target = _resolved(home)
@@ -757,8 +757,7 @@ def env_prefix(
     For the spawners that hand a command *line* to another program (tmux, a terminal
     tab): the shell that runs it is not this process's child and starts with whatever
     ``CLAUDE*`` variables its own login put there. So each name this function *controls*
-    -- ``markers`` (:data:`SESSION_VARS`), the ``CLAUDE*`` of ``environ``,
-    :data:`ACCOUNT_VARS`, ``drop`` and :data:`crowsnest.account.DROPPED_VARS` -- is
+    -- ``markers`` (:data:`SESSION_VARS`), :data:`ACCOUNT_VARS`, ``drop`` and :data:`crowsnest.account.DROPPED_VARS` -- is
     stated either way round: set when ``env`` has it, unset when it does not. Nothing
     controlled is left to the shell.
 
@@ -766,12 +765,11 @@ def env_prefix(
     it matters: a tmux server started once from inside a session hands that session's
     markers to every window it opens afterwards, so a spawn run later from a plain
     terminal -- nothing to see, nothing to unset -- would put its new session under the
-    name and effort of a session that has long since ended. The scan of ``environ``
-    (default ``os.environ``) is kept on top of the list, but only as a bonus: it can add
-    a name a later version invents *when the spawner is itself a session*, which is
-    precisely the case that already worked. The list is what covers the case that did
-    not, so a marker missing from it is missing, full stop -- see :data:`SESSION_VARS`
-    for how to re-derive it.
+    name and effort of a session that has long since ended. The list is what covers
+    that case, so a marker missing from it is missing, full stop -- see
+    :data:`SESSION_VARS` for how to re-derive it. Any other ``CLAUDE*`` variable is a
+    setting, left to the shell whether or not ``env`` has it (``environ`` is kept for
+    callers and no longer read).
 
     ``drop`` is unset for the neighbouring reason: this process not having an API key
     says nothing about the shell that will run the command. Conversely ``drop=()`` --
@@ -787,16 +785,15 @@ def env_prefix(
     ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY']
     """
     environ = os.environ if environ is None else environ
-    seen = [k for k in environ if k.startswith("CLAUDE")]
     controlled: list[str] = []
-    for k in (*markers, *seen, *ACCOUNT_VARS, *drop, *DROPPED_VARS):
+    for k in (*markers, *ACCOUNT_VARS, *drop, *DROPPED_VARS):
         if k not in controlled:
             controlled.append(k)
     unset = [k for k in controlled if k not in env]
     stated = {*controlled, SANDBOX_VAR}  # handed on, never unset: a launcher may set it
-    assignments = [
-        f"{k}={v}" for k, v in env.items() if k.startswith("CLAUDE") or k in stated
-    ]
+    # Only the names controlled here are written on the command line, where ``ps`` and
+    # tmux show them. Every other value, a token included, is left to the shell (#182).
+    assignments = [f"{k}={v}" for k, v in env.items() if k in stated]
     if not unset and not assignments:
         return []
     tokens = ["env"]
@@ -965,6 +962,72 @@ def mcp_prompt(text: str) -> bool:
         ln.strip(_OPTION_FRAME).lower().startswith("new mcp server")
         for ln in text.splitlines()
     )
+
+
+def _project_mcp_servers(folder: str | Path) -> dict[str, Path]:
+    """``{server name: .mcp.json}`` for the project servers Claude Code would find from ``folder``.
+
+    Every ``.mcp.json`` in ``folder`` and its ancestors; the nearest wins a repeated name.
+    An unreadable file names nothing.
+    """
+    path = _resolved(folder)
+    found: dict[str, Path] = {}
+    for p in (path, *path.parents):
+        try:
+            servers = json.loads((p / ".mcp.json").read_text()).get("mcpServers")
+        except (OSError, ValueError, AttributeError):
+            continue
+        for name in servers if isinstance(servers, dict) else ():
+            found.setdefault(name, p / ".mcp.json")
+    return found
+
+
+def unapproved_mcp_servers(
+    folder: str | Path, *, home: str | Path | None = None
+) -> list[str] | None:
+    """Project MCP servers for ``folder`` that ``home``'s account has not decided on.
+
+    Claude Code asks about each server of a project's ``.mcp.json`` the first time, and
+    keeps the answer in the account's config file: the project's ``enabledMcpjsonServers``
+    / ``disabledMcpjsonServers`` lists, or ``enableAllProjectMcpServers`` (there or in the
+    home's ``settings.json``). Read-only, like :func:`trusted`. A project record for
+    ``folder`` or an ancestor counts. ``[]`` when nothing is pending; ``None`` when the
+    record cannot be read (the caller falls back to the pane's dialog, :func:`mcp_prompt`).
+
+    >>> unapproved_mcp_servers('/nowhere', home='/no/such/home')
+    []
+    """
+    servers = _project_mcp_servers(folder)
+    if not servers:
+        return []
+    try:
+        data = json.loads(trust_config_path(home).read_text())
+        projects = data["projects"]
+        if not isinstance(projects, dict):
+            return None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    settings = {}
+    try:
+        base = (
+            _resolved(home)
+            if home is not None
+            else _resolved(os.environ.get(HOME_ENV_VAR) or DFLT_HOME)
+        )
+        settings = json.loads((base / "settings.json").read_text())
+    except (OSError, ValueError):
+        pass
+    path = _resolved(folder)
+    records = [projects.get(str(p)) or {} for p in (path, *path.parents)]
+    records += [data, settings if isinstance(settings, dict) else {}]
+    if any(r.get("enableAllProjectMcpServers") is True for r in records):
+        return []
+    decided = set()
+    for r in records:
+        for key in ("enabledMcpjsonServers", "disabledMcpjsonServers"):
+            if isinstance(r.get(key), list):
+                decided |= set(r[key])
+    return [name for name in servers if name not in decided]
 
 
 def trust_config_path(home: str | Path | None) -> Path:
@@ -1413,6 +1476,16 @@ def spawn(
                     f"once by hand (`cd {folder} && claude`, accept the dialog), or "
                     "pass --trust to record it as trusted."
                 )
+    if builtin and not resume:
+        pending = unapproved_mcp_servers(cwd, home=home)
+        if pending:
+            raise McpServerPrompt(
+                f"{cwd} holds project MCP server(s) this account has not decided on "
+                f"({', '.join(pending)}), so the session would stop at Claude Code's "
+                "new-MCP-server dialog and never register. A spawn never approves an MCP "
+                f"server: open the folder once by hand (`cd {cwd} && claude`) and answer "
+                "it, or remove the project's .mcp.json."
+            )
     model_source = "explicit" if model is not None else "default"
     effort_source = "explicit" if effort else "default"
     if resume:
