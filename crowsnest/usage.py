@@ -297,6 +297,56 @@ def read_usage(
     )
 
 
+#: The usage at which the account a session is spawned on is warned about (#298) ...
+DFLT_WARN_PCT = 75.0
+
+#: ... when it also has more than this many hours to its reset.
+DFLT_WARN_HOURS = 48.0
+
+
+def spawn_note(
+    readings: Iterable[dict],
+    *,
+    target: str | None = None,
+    warn_pct: float = DFLT_WARN_PCT,
+    warn_hours: float = DFLT_WARN_HOURS,
+) -> tuple[str, str]:
+    """``(line, warning)`` for a spawn: every account's usage, and a warning on ``target`` (#298).
+
+    ``line`` is ``usage: tw 46% (55h to reset), iq 29% (77h to reset; more headroom)``, the
+    account with more headroom per remaining day marked. ``warning`` is non-empty when
+    ``target`` is past ``warn_pct`` with more than ``warn_hours`` left, and says which
+    account has room. Both are ``''`` when there is nothing to compare.
+
+    >>> a = dict(profile='tw', pct=85, hours_to_reset=60.0, headroom_per_day=6.0)
+    >>> b = dict(profile='iq', pct=9, hours_to_reset=60.0, headroom_per_day=36.4)
+    >>> line, warning = spawn_note([a, b], target='tw')
+    >>> line
+    'usage: tw 85% (60h to reset), iq 9% (60h to reset; more headroom)'
+    >>> warning.startswith('tw is at 85%')
+    True
+    """
+    rows = [r for r in readings if r.get("headroom_per_day") is not None]
+    if not rows:
+        return "", ""
+    best = max(rows, key=lambda r: r["headroom_per_day"])
+    parts = []
+    for r in sorted(rows, key=lambda r: r["profile"] != target):
+        more = "; more headroom" if r is best and len(rows) > 1 else ""
+        parts.append(
+            f"{r['profile']} {r['pct']:g}% ({r['hours_to_reset']:g}h to reset{more})"
+        )
+    warning = ""
+    mine = next((r for r in rows if r["profile"] == target), None)
+    if mine and mine["pct"] >= warn_pct and mine["hours_to_reset"] > warn_hours:
+        elsewhere = f"; {best['profile']} has more headroom" if best is not mine else ""
+        warning = (
+            f"{target} is at {mine['pct']:g}% of its week with "
+            f"{mine['hours_to_reset']:g}h to its reset{elsewhere}"
+        )
+    return "usage: " + ", ".join(parts), warning
+
+
 def read_all(**kw) -> dict[str, Reading | str]:
     """Every logged profile's reading, or the reason it has none (a string)."""
     folder = kw.get("usage_dir_")

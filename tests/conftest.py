@@ -40,3 +40,9 @@ def _no_lander_switch_from_the_forge(monkeypatch):
     from crowsnest import dependsguard
 
     monkeypatch.setattr(dependsguard, "_lander_on", lambda repo_spec: False)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_usage_log(monkeypatch, tmp_path):
+    """The status-line usage logs are the machine's own: a test reads a folder of its own."""
+    monkeypatch.setenv("CLAUDE_USAGE_DIR", str(tmp_path / "usage-logs"))

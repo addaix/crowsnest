@@ -2155,6 +2155,26 @@ def spawn(
     return text
 
 
+def _usage_note(account: str | None, resume: str = "") -> str:
+    """The row's usage line, and a warning when its account is far along its week (#298).
+
+    Never fails a spawn: no log, or one it cannot read, says nothing. A resume keeps its
+    account, so it says nothing either. ``account`` is the ``--profile`` name; a ``--home``
+    path matches a profile only when it is a ``[[homes]]`` name's path.
+    """
+    if resume:
+        return ""
+    try:
+        from crowsnest import usage as _usage
+
+        got = tools.usage(all_profiles=True)["readings"]
+        target = account if account and "/" not in account else None
+        line, warning = _usage.spawn_note(got, target=target)
+    except Exception:  # noqa: BLE001 -- advice, never a reason to fail a spawn
+        return ""
+    return "\n".join(filter(None, (line, warning and f"warning: {warning}")))
+
+
 def _csv(value: str) -> list[str]:
     """``a, b,c`` as ``['a', 'b', 'c']``.
 

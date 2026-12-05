@@ -1,6 +1,6 @@
 """``crowsnest usage``: the weekly reading from the status-line log (#207)."""
 
-# ruff: noqa: DTZ001  (the log's times are local wall-clock, naive by convention)
+# ruff: noqa: DTZ001, DTZ005  (the log's times are local wall-clock, naive by convention)
 
 import json
 from datetime import datetime
@@ -104,3 +104,39 @@ def test_the_profile_defaults_to_the_only_log_and_refuses_to_guess_among_several
     _log(tmp_path, "iq", _line(10))
     with pytest.raises(ValueError, match="--profile"):
         usage.default_profile(usage_dir_=tmp_path)
+
+
+def test_spawn_note_ranks_accounts_and_warns_only_on_a_far_along_target():
+    far = {"profile": "tw", "pct": 85, "hours_to_reset": 60.0, "headroom_per_day": 6.0}
+    free = {"profile": "iq", "pct": 9, "hours_to_reset": 60.0, "headroom_per_day": 36.4}
+    line, warning = usage.spawn_note([far, free], target="tw")
+    assert line == "usage: tw 85% (60h to reset), iq 9% (60h to reset; more headroom)"
+    assert "iq has more headroom" in warning
+    assert usage.spawn_note([far, free], target="iq")[1] == ""
+    # close to its reset, the high percentage is not a problem
+    soon = {**far, "hours_to_reset": 10.0}
+    assert usage.spawn_note([soon, free], target="tw")[1] == ""
+    assert usage.spawn_note([], target="tw") == ("", "")
+
+
+def test_the_spawn_row_names_both_accounts_and_never_fails_without_a_log(
+    tmp_path, monkeypatch
+):
+    from crowsnest import __main__ as cli
+
+    monkeypatch.setenv("CLAUDE_USAGE_DIR", str(tmp_path))
+    assert cli._usage_note("tw") == ""  # no log: nothing to say
+    soon = int(datetime.now().timestamp()) + 3 * 86400
+    _log(
+        tmp_path,
+        "tw",
+        _line(85, resets=soon, t=datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+    )
+    _log(
+        tmp_path,
+        "iq",
+        _line(9, resets=soon, t=datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+    )
+    note = cli._usage_note("tw")
+    assert "usage: tw 85%" in note and "iq 9%" in note and "warning: tw is at 85%" in note
+    assert cli._usage_note("tw", resume="abc") == ""
