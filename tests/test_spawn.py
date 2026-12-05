@@ -290,6 +290,7 @@ def test_claude_argv_carries_model_effort_and_prompt_last():
         "opus",
         "--effort",
         "high",
+        "--",
         "go",
     ]
 
@@ -1012,6 +1013,7 @@ def test_claude_argv_passes_a_named_mode_as_permission_mode():
         "acceptEdits",
         "-n",
         "demo",
+        "--",
         "go",
     ]
     for alias in ("bypass", "bypassPermissions", "dangerously-skip-permissions"):
@@ -1531,3 +1533,155 @@ def test_a_resume_that_recorded_no_model_cannot_poison_the_next_one(tmp_path):
     rows.append(req("2026-11-30T12:05:00.000Z", "claude-opus-5-5", "high"))
     (d / "s1.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     assert original_settings("s1", **kw) == ("claude-opus-5-5", "high")
+
+
+def test_a_prompt_starting_with_a_dash_follows_double_dash_and_is_never_a_flag():
+    """#190: claude must read a prompt such as ``--model x`` as the prompt."""
+    argv = claude_argv("demo", prompt='--settings={"a": 1}', add_dirs=["/a"])
+    assert argv[-2:] == ["--", '--settings={"a": 1}']
+    assert "--" not in argv[:-2]
+
+
+def test_dir_list_survives_a_list_longer_than_a_file_name_can_be(tmp_path):
+    """#189: ``Path(spec).is_file()`` raised OSError (File name too long)."""
+    from crowsnest.__main__ import _dir_list
+
+    dirs = [f"/some/long/directory/name/number/{i:04d}" for i in range(400)]
+    assert _dir_list(",".join(dirs)) == dirs
+    listing = tmp_path / "dirs.txt"
+    listing.write_text("\n".join(dirs[:3]) + "\n")
+    assert _dir_list(str(listing)) == dirs[:3]
+
+
+def test_unexpanded_vars_names_stray_variables_but_not_path_placeholders():
+    """#247."""
+    from crowsnest.spawn import unexpanded_vars
+
+    assert unexpanded_vars("rules: $COMMON") == ["COMMON"]
+    assert unexpanded_vars("see $PP/t/x and $HOME/y and ${PP}") == []
+    assert unexpanded_vars("") == []
+
+
+def test_cli_spawn_warns_on_a_stray_variable_and_refuses_under_strict(monkeypatch):
+    import warnings
+
+    from crowsnest import __main__ as cli
+
+    monkeypatch.setattr(
+        cli,
+        "_spawn",
+        lambda *a, **k: {"name": "n", "pid": 0, "session_id": "", "how": "x", "home": ""},
+    )
+    monkeypatch.setattr(cli.tools, "dispatch_overlap", lambda *a, **k: {})
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        cli.spawn("n", cwd="/x", prompt="rules: $COMMON")
+    assert any("$COMMON" in str(w.message) for w in caught)
+    with pytest.raises(ValueError, match="COMMON"):
+        cli.spawn("n", cwd="/x", prompt="rules: $COMMON", strict=True)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        cli.spawn("n", cwd="/x", prompt="see $PP/t/x")
+    assert not caught
+
+
+def _tmux_fake(monkeypatch, exists):
+    monkeypatch.setattr(spawn_module, "tmux_session_exists", lambda name: exists)
+    monkeypatch.setattr(
+        spawn_module, "default_spawner", lambda: (lambda *a, **k: None, "tmux")
+    )
+    monkeypatch.setattr(spawn_module, "_BUILTIN_SPAWNERS", ())
+
+
+def test_a_slow_start_is_reported_as_started_not_registered(tmp_path, monkeypatch):
+    """#227: the tmux session is there, only the registry has not seen it."""
+    calls = iter([False, True])  # absent before the start, present after
+    monkeypatch.setattr(spawn_module, "tmux_session_exists", lambda name: next(calls))
+    monkeypatch.setattr(
+        spawn_module, "default_spawner", lambda: (lambda *a, **k: None, "tmux")
+    )
+    monkeypatch.setattr(spawn_module, "gate", lambda *a, **k: None, raising=False)
+    result = spawn(
+        "slow",
+        cwd="/some/repo",
+        home=tmp_path / "h",
+        wait=0.1,
+        peek=lambda n: "",
+        press=lambda n, k: None,
+        gate=lambda *a, **k: None,
+    )
+    assert result["pid"] == 0 and result["started"] is True
+    assert "not registered yet" in result["how"] and "do not retry" in result["how"]
+
+
+def test_spawn_refuses_a_name_whose_tmux_session_already_exists(tmp_path, monkeypatch):
+    """#227: a retry after a slow start must not start a second session."""
+    monkeypatch.setattr(spawn_module, "tmux_session_exists", lambda name: True)
+    monkeypatch.setattr(
+        spawn_module, "default_spawner", lambda: (lambda *a, **k: None, "tmux")
+    )
+    with pytest.raises(ValueError, match="tmux session named 'slow' already exists"):
+        spawn(
+            "slow",
+            cwd="/some/repo",
+            home=tmp_path / "h",
+            wait=0.1,
+            gate=lambda *a, **k: None,
+        )
+
+
+def test_cli_exits_with_its_own_code_when_a_session_started_but_not_registered(
+    monkeypatch, capsys
+):
+    from crowsnest import __main__ as cli
+
+    monkeypatch.setattr(
+        cli,
+        "_spawn",
+        lambda *a, **k: {
+            "name": "n",
+            "pid": 0,
+            "session_id": "",
+            "how": "tmux: slow",
+            "home": "",
+            "started": True,
+        },
+    )
+    monkeypatch.setattr(cli.tools, "dispatch_overlap", lambda *a, **k: {})
+    with pytest.raises(SystemExit) as err:
+        cli.spawn("n", cwd="/x")
+    assert err.value.code == cli.EX_UNREGISTERED
+    assert "not confirmed" in capsys.readouterr().out
+
+
+def test_mcp_prompt_is_told_by_its_heading_line_only():
+    from crowsnest.spawn import mcp_prompt
+
+    assert mcp_prompt(
+        "│ New MCP server found in .mcp.json: demo\n  1. Use this MCP server"
+    )
+    assert not mcp_prompt("> tell me about a new MCP server")
+
+
+@pytest.mark.parametrize("trust", [False, True])
+def test_spawn_closes_and_refuses_at_the_new_mcp_server_dialog_even_with_trust(
+    tmp_path, monkeypatch, trust
+):
+    """#294: a spawn never answers it (``--trust`` is for folders), and never hangs on it."""
+    monkeypatch.setattr(spawn_module, "_POLL_INTERVAL", 0.01)
+    _noop_builtin(monkeypatch, [])
+    pressed, closed = [], []
+    with pytest.raises(
+        spawn_module.McpServerPrompt, match="never approves an MCP server"
+    ):
+        spawn(
+            "demo",
+            cwd=str(tmp_path),
+            home=tmp_path,
+            wait=0.3,
+            trust=trust,
+            peek=lambda n: "New MCP server found in .mcp.json: x\n1. Use this MCP server",
+            press=lambda n, k: pressed.append(k),
+            close=closed.append,
+        )
+    assert pressed == [] and closed == ["demo"]

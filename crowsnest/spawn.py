@@ -34,7 +34,7 @@ else claude's default; ``permission_mode=`` overrides both. :func:`pick_permissi
 is the order. Bypass is never implied by anything else.
 
 >>> claude_argv('demo', prompt='hello')
-['claude', '--remote-control', '-n', 'demo', 'hello']
+['claude', '--remote-control', '-n', 'demo', '--', 'hello']
 >>> claude_argv('demo', permission_mode='bypass', remote_control=False)
 ['claude', '--dangerously-skip-permissions', '-n', 'demo']
 """
@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -74,6 +75,7 @@ __all__ = [
     "SESSION_VARS",
     "STARTUP_DIALOGS",
     "TOKEN_VARS",
+    "McpServerPrompt",
     "StartupDialog",
     "UntrustedFolder",
     "canonical_permission_mode",
@@ -636,6 +638,8 @@ def claude_argv(
     ['claude', '--dangerously-skip-permissions', '-n', 'demo', '--model', 'opus', '--effort', 'high']
     >>> claude_argv('demo', remote_control=False, permission_mode='acceptEdits')
     ['claude', '--permission-mode', 'acceptEdits', '-n', 'demo']
+    >>> claude_argv('demo', remote_control=False, prompt='--model x')[-2:]
+    ['--', '--model x']
     >>> claude_argv('demo', binary='/v/2.1.263')[0]
     '/v/2.1.263'
     """
@@ -652,8 +656,33 @@ def claude_argv(
     if effort:
         argv += ["--effort", effort]
     if prompt:
-        argv.append(prompt)
+        # ``--`` ends the options, so a prompt starting with ``-`` stays the prompt and
+        # is never read as a claude flag (#190).
+        argv += ["--", prompt]
     return argv
+
+
+#: Variables a brief may name literally: path placeholders agents resolve themselves (#247).
+KNOWN_PLACEHOLDERS = ("PP", "HOME")
+
+_SHELL_VAR = re.compile(r"\$\{?([A-Z_][A-Z0-9_]{2,})\}?")
+
+
+def unexpanded_vars(
+    prompt: str, *, known: Sequence[str] = KNOWN_PLACEHOLDERS
+) -> list[str]:
+    """Shell-variable-looking tokens in ``prompt`` that are not ``known`` placeholders.
+
+    A brief built in a shell with an escaped ``\\$COMMON`` reaches the session as that
+    literal text, and nothing else flags it (#247).
+
+    >>> unexpanded_vars("rules: $COMMON, see $PP/t/x and ${HOME}")
+    ['COMMON']
+    >>> unexpanded_vars("no variables here")
+    []
+    """
+    found = dict.fromkeys(m.group(1) for m in _SHELL_VAR.finditer(prompt or ""))
+    return [v for v in found if v not in known]
 
 
 def child_env(
@@ -914,6 +943,30 @@ class UntrustedFolder(ValueError):
     """A folder the target account has never trusted: its session would stop at the dialog."""
 
 
+class McpServerPrompt(UntrustedFolder):
+    """A project ``.mcp.json`` server the account has not decided on: Claude Code asks.
+
+    Never answered by a spawn, ``--trust`` included: *Use this MCP server* hands the
+    session a tool server the owner did not approve (#294).
+    """
+
+
+def mcp_prompt(text: str) -> bool:
+    """Whether ``text`` shows Claude Code's "New MCP server found" dialog.
+
+    A whole line starting with the heading, so a prompt that merely mentions it is not one.
+
+    >>> mcp_prompt("  New MCP server found in .mcp.json: x\\n  1. Use this MCP server")
+    True
+    >>> mcp_prompt("> please read about a new MCP server")
+    False
+    """
+    return any(
+        ln.strip(_OPTION_FRAME).lower().startswith("new mcp server")
+        for ln in text.splitlines()
+    )
+
+
 def trust_config_path(home: str | Path | None) -> Path:
     """The file Claude Code keeps per-folder trust in for the account ``home``.
 
@@ -1006,6 +1059,21 @@ def pane_state(text: str, *, lines: int = 3) -> str:
             return state
     tail = [ln.strip() for ln in text.splitlines() if ln.strip()][-lines:]
     return "pane shows: " + " | ".join(tail) if tail else ""
+
+
+def tmux_session_exists(name: str) -> bool:
+    """Whether a tmux session named exactly ``name`` exists (``False`` without tmux)."""
+    try:
+        return (
+            subprocess.run(
+                ["tmux", "has-session", "-t", tmux_exact(name)],
+                capture_output=True,
+                check=False,
+            ).returncode
+            == 0
+        )
+    except OSError:
+        return False
 
 
 def _tmux_peek(name: str) -> str:
@@ -1366,6 +1434,13 @@ def spawn(
         permission_mode=pick_permission_mode(permission_mode, config=config),
         resume=resume,
     )
+    if how == "tmux" and builtin and tmux_session_exists(name):
+        raise ValueError(
+            f"a tmux session named {name!r} already exists: a slow earlier start may "
+            "still be registering (look with `crowsnest sessions`, or `tmux attach -t "
+            f"{name}`), so starting another would make two. Pick another name, or close "
+            "that tmux session first."
+        )
     spawner(argv, cwd=cwd, name=name, home=home)
     where = str(home) if home is not None else ""
     reader = peek or (_tmux_peek if how == "tmux" else None)
@@ -1375,7 +1450,18 @@ def spawn(
 
     def answer_dialog() -> bool:
         """Send the next key to a dialog the pane shows; whether one is showing."""
-        shown = startup_dialog(reader(name))
+        pane = reader(name)
+        if mcp_prompt(pane):
+            if close is not None:
+                close(name)
+            raise McpServerPrompt(
+                f"session {name!r} stopped at Claude Code's new-MCP-server dialog for "
+                f"{cwd}"
+                + (" and was closed" if close is not None else ", where it still waits")
+                + ". A spawn never approves an MCP server: open the folder once by hand "
+                f"(`cd {cwd} && claude`) and answer it, or remove the project's .mcp.json."
+            )
+        shown = startup_dialog(pane)
         if shown is None:
             return False
         dialog, key = shown
@@ -1428,18 +1514,28 @@ def spawn(
         _set_tier(found, config=config)
     if found is None:
         shown = pane_state(reader(name)) if reader else ""
+        # The tmux session outlives a slow registration: say so, so a caller waits or
+        # looks instead of retrying under the same name (#227).
+        started = bool(how == "tmux" and builtin and tmux_session_exists(name))
         return {
+            "started": started,
             "name": name,
             "pid": 0,
             "session_id": "",
             "how": f"{how}: no registry file for {name!r} within {wait:.0f}s"
+            + (
+                f"; started in tmux session {name!r}, not registered yet: do not retry, "
+                "it may still register"
+                if started
+                else ""
+            )
             + (
                 f"; the session is showing {shown}"
                 if shown
                 else "; nothing is showing"
                 + (
                     " (the tmux session is gone: claude likely exited at startup -- "
-                    f"run `{shlex.join(argv[: -1 if prompt else None])}` by hand to see why)"
+                    f"run `{shlex.join(argv[: -2 if prompt else None])}` by hand to see why)"
                     if how == "tmux" and reader
                     else ""
                 )
