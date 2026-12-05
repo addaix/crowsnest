@@ -219,6 +219,8 @@ When `crowsnest publish` has a console store (`console` in `[publish]`), the pag
 
 The page has one search box (the icon in its bar; Ctrl/Cmd+K or `/` with a keyboard) over everything it holds: sessions, what they ask, your unread answers, approvals, repositories and folders, issues and pages. It matches an id or the start of one, a name, or the words of what was said; lists what waits on you first, then the newest; and takes `2h`, `3d`, `today` or `yesterday` as a time. It runs in the page and asks nothing of anyone.
 
+For a search across tools, `crowsnest.records:records` yields the same items as records for a retrieval index (one per session and per approval, waiting or settled: `id`, `text`, `kind`, `short_id`, `title`, `session`, `project`, `time`, `state`, and the `link` that opens the item on your page); register it with your index by name, as you would any package's records. It reads what is on this machine, asks nothing of a model, and writes nothing.
+
 To have it sent beside the report on the same schedule, and to choose what it opens on (the page names your sessions and their folders and quotes what they asked and what they answered you, sanitised as the report is, so send it only where you alone can read it: behind your own login or in a private folder, never a public bucket):
 
 ```toml
