@@ -74,6 +74,7 @@ __all__ = [
     "LIMITS_DOC",
     "STATUSES",
     "approval_link",
+    "approvals",
     "budget",
     "budget_line",
     "held",
@@ -596,17 +597,29 @@ def held(*, store: str | Path, page: str = "") -> list[dict]:
     ``delivered to ...`` or ``failed`` with ``declined`` / ``not approved in time``. An
     intent past its ``expires_at`` is listed until the courier next ticks and settles it.
     """
+    return [
+        {key: row[key] for key in HELD_FIELDS}
+        for row in approvals(store=store, page=page)
+        if row["state"] == "pending" and row["delivery"] == "approval"
+    ]
+
+
+def approvals(*, store: str | Path, page: str = "") -> list[dict]:
+    """Every intent that has an approval record, waiting or settled, oldest first.
+
+    Each is a :func:`held` row (:data:`HELD_FIELDS`) plus ``state`` (``pending``,
+    ``approved``, ``declined``, ``expired``, ``withdrawn``…), ``delivery`` (what the
+    courier last made of it), ``decided_at`` (``""`` while it waits) and ``at`` (when
+    the intent was queued, for one that was settled before it was ever asked about). :func:`held` is
+    the ones still waiting; this is for whoever must find one after it was settled, such
+    as a search that should lead to what became of it.
+    """
     folder = _intents(store)
     out = []
     for path in sorted(folder.glob("*.json")):
         doc = _read(path)
         approval = doc.get("approval") if doc else None
-        if (
-            not doc
-            or doc.get("delivery") != "approval"
-            or not isinstance(approval, dict)
-            or approval.get("state") != "pending"
-        ):
+        if not doc or not isinstance(approval, dict):
             continue
         out.append(
             {
@@ -620,6 +633,10 @@ def held(*, store: str | Path, page: str = "") -> list[dict]:
                 "asked_at": str(approval.get("asked_at") or ""),
                 "expires_at": str(approval.get("expires_at") or ""),
                 "link": approval_link(page, path.stem),
+                "at": str(doc.get("at") or ""),
+                "state": str(approval.get("state") or ""),
+                "delivery": str(doc.get("delivery") or ""),
+                "decided_at": str(approval.get("decided_at") or ""),
             }
         )
     return sorted(out, key=lambda row: (row["asked_at"], row["id"]))
