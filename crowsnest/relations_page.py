@@ -124,6 +124,7 @@ _PAGE = """<!doctype html>
 <header class="top">
 <div class="bar"><span class="brand">{title}</span>
 <div id="lenses" class="seg" role="group" aria-label="How to look at it"></div>
+<button id="find-open" class="iconbtn" type="button" aria-label="Search">{icon_search}</button>
 <button id="nav-open" class="iconbtn" type="button" aria-label="Other pages" aria-expanded="false"{nav_hidden}>{icon_menu}</button></div>
 <nav id="nav" aria-label="Other pages">{nav}</nav>
 </header>
@@ -153,6 +154,12 @@ _PAGE = """<!doctype html>
 <div id="backdrop" class="backdrop" hidden></div>
 <aside id="sheet" aria-label="Details" hidden><button id="sheet-close" class="iconbtn shut" type="button" aria-label="Close">{icon_x}</button><div id="sheet-body"></div></aside>
 <aside id="layers" aria-label="Layers and key" hidden><button id="layers-close" class="iconbtn shut" type="button" aria-label="Close">{icon_x}</button><div id="layers-body"></div></aside>
+<div id="find-shade" class="find-shade" hidden></div>
+<div id="finder" class="finder" role="dialog" aria-modal="true" aria-label="Search" hidden>
+<div class="finder-bar"><button id="find-close" class="iconbtn" type="button" aria-label="Close search">{icon_back}</button>
+<input id="find-q" class="find" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="a session, an id, what it said" aria-label="Search this page"></div>
+<div id="find-chips" class="picks finder-chips" role="group" aria-label="Narrow the results" hidden></div>
+<div id="find-list" class="finder-list"></div></div>
 <script type="application/json" id="relations-data">{data}</script>
 <script type="application/json" id="relations-config">{config}</script>
 <script>{library}</script>{store}
@@ -167,10 +174,12 @@ def _icon(*paths: str) -> str:
     return f'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">{drawn}</svg>'
 
 
-#: The page's icons, from the standard vocabulary: a menu, close, layers (sliders),
-#: expand. Every button that shows one alone carries its name as its ``aria-label``.
+#: The page's icons, from the standard vocabulary: a menu, search, close, layers
+#: (sliders), expand. Every button that shows one alone carries its name as its ``aria-label``.
 ICONS = {
     "icon_menu": _icon("M4 6h16", "M4 12h16", "M4 18h16"),
+    "icon_back": _icon("M15 18l-6-6 6-6"),
+    "icon_search": _icon("M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14z", "M21 21l-4.3-4.3"),
     "icon_x": _icon("M18 6 6 18", "M6 6l12 12"),
     "icon_layers": _icon(
         "M21 4h-7",
