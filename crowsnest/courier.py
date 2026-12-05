@@ -98,7 +98,10 @@ PENDING, POSTED, WATCHER = "pending", "delivered", "watcher"
 
 #: The push's words: the same for every held intent, so a connector's text and target
 #: never reach the push service or the lock screen.
-PUSH_BODY = "Open the crowsnest page to read it, then Approve or Decline."
+PUSH_BODY = "Open Approvals on the crowsnest page to read it, then Approve or Decline."
+
+#: What the push's button says: it opens that one approval.
+PUSH_ACTION = "Open approval"
 
 #: The push's ntfy priority: a held message is the owner's to answer within hours, and
 #: its topic may carry routine alerts too, so it is sent above them.
@@ -283,16 +286,20 @@ STATE_FILE = ".courier.json"
 #: What a pending approval's ``answer`` says (the id's ``intent status`` line), and the
 #: notification's title; neither carries the message itself.
 AWAITING = (
-    "waiting for your yes on the crowsnest page (Approve or Decline); expires {at} UTC"
+    "waiting for approval: in Approvals on the crowsnest page, tap Approve or Decline; "
+    "expires {at} UTC"
 )
 #: The same, naming the page, so whoever reads the status can say where to tap.
 AWAITING_AT = (
-    "waiting for your yes: open {url} and tap Approve or Decline; expires {at} UTC"
+    "waiting for approval: open {url} and tap Approve or Decline; expires {at} UTC"
 )
-APPROVAL_TITLE = "A voice message is waiting for your yes"
+#: What a status line says while a message waits for its owner's yes: the words above
+#: start with it, and so did the older ones, which documents written before still carry.
+AWAITING_MARKS = ("waiting for approval", "waiting for your yes")
+APPROVAL_TITLE = "A message is waiting for your approval"
 
 #: The push's title for a raise of a source's hourly limit, held for the same tap (#288).
-LIMIT_TITLE = "A raise of a message limit is waiting for your yes"
+LIMIT_TITLE = "A higher message limit is waiting for your approval"
 
 Copy = Callable[[str, str, str], None]
 
@@ -884,7 +891,7 @@ def tick(
             title = (
                 "Declined: nothing was sent"
                 if delivery == "declined"
-                else "A held message expired: nothing was sent"
+                else "An approval expired: nothing was sent"
             )
         elif delivery == "undelivered":
             title = "Approved, but not delivered"
@@ -1690,7 +1697,11 @@ def approval_link(page: str, intent: str) -> str:
     'https://x/crowsnest/all/'
     """
     page = page.strip()
-    return f"{page}/{intent}" if page.endswith("#approvals") and intent else page
+    if page.endswith("#approvals") and intent:
+        from crowsnest import intents as _intents
+
+        return _intents.approval_link(page, intent)  # the one spelling of the form
+    return page
 
 
 def _the_lookout(watcher: Iterable[str], lookouts, find):

@@ -32,6 +32,7 @@ def _run(lines, *, send=None, wait=30.0):
         (["queued: queued", "handed: delivered", "done: w1"], "done", True),
         (["done: something else"], "answer", False),
         (["handed: waiting for your yes: open the page"], "held", False),
+        (["handed: waiting for approval: open the page"], "held", False),
         (["failed: refused by the courier's screen"], "failed", False),
         (["queued: queued"] * 10, "delivery", False),
         (["handed: delivered to sink; no answer yet"] * 10, "answer", False),

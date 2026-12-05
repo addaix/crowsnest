@@ -147,7 +147,7 @@ def test_lowering_applies_at_once_and_zero_pauses(remote, tmp_path):
     _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
     assert delivered == []
     held = intents.status(resume["id"], store=remote)
-    assert held["status"] == "handed" and "waiting for your yes" in held["answer"]
+    assert held["status"] == "handed" and "waiting for approval" in held["answer"]
 
 
 def test_a_raise_waits_for_the_pages_approve_and_only_that_applies_it(remote, tmp_path):

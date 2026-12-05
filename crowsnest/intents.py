@@ -73,6 +73,7 @@ __all__ = [
     "KINDS",
     "LIMITS_DOC",
     "STATUSES",
+    "approval_link",
     "budget",
     "budget_line",
     "held",
@@ -81,6 +82,7 @@ __all__ = [
     "limit_text",
     "limits_in_force",
     "put",
+    "short_id",
     "status",
     "withdraw",
 ]
@@ -543,6 +545,7 @@ def status(intent: str, *, store: str | Path) -> dict:
 #: The fixed shape of one held intent, as :func:`held` lists it (#137).
 HELD_FIELDS = (
     "id",
+    "short",
     "kind",
     "session",
     "home",
@@ -550,16 +553,46 @@ HELD_FIELDS = (
     "source",
     "asked_at",
     "expires_at",
+    "link",
 )
 
 
-def held(*, store: str | Path) -> list[dict]:
+def short_id(intent: str) -> str:
+    """The few characters of an intent's id a person can say or type: the start of its
+    random tail (ids begin with a time, which many share).
+
+    >>> short_id("20261205T111400Z-3f9a1c2e"), short_id("key-a6ee0a8f"), short_id("plain")
+    ('3f9a', 'a6ee', 'plai')
+    """
+    return str(intent).rsplit("-", 1)[-1][:4]
+
+
+def approval_link(page: str, intent: str) -> str:
+    """The address of one approval: ``page`` (the page people open) followed by
+    ``#approvals/<intent id>``, which that page lands on; ``""`` when no page is named.
+
+    >>> approval_link("https://x/crowsnest/", "key-1")
+    'https://x/crowsnest/#approvals/key-1'
+    >>> approval_link("https://x/crowsnest/#approvals", "key-1"), approval_link("", "key-1")
+    ('https://x/crowsnest/#approvals/key-1', '')
+    """
+    page = str(page or "").strip()
+    if not page:
+        return ""
+    base = page.removesuffix("#approvals")
+    return f"{base.rstrip('/')}/#approvals/{intent}"
+
+
+def held(*, store: str | Path, page: str = "") -> list[dict]:
     """The intents waiting for the owner's tap on the page, oldest first (#137).
 
-    Each is ``{id, kind, session, home, text, source, asked_at, expires_at}``
-    (:data:`HELD_FIELDS`), the text exactly as it will be delivered, stripped of control
-    characters only. What the owner then does (Approve or Decline on the page) shows in
-    :func:`status`: ``handed`` with ``waiting for your yes``, then ``handed`` with
+    Each is ``{id, short, kind, session, home, text, source, asked_at, expires_at,
+    link}`` (:data:`HELD_FIELDS`), the text exactly as it will be delivered, stripped of
+    control characters only. ``short`` is what a person can say of the id
+    (:func:`short_id`); ``link`` is that approval's address on ``page`` (the page people
+    open, as ``[courier] approve_url`` names it; :func:`approval_link`), so whoever lists
+    them can hand the link over without composing it, and ``""`` without a page. What the owner then does (Approve or Decline on the page) shows in
+    :func:`status`: ``handed`` with ``waiting for approval``, then ``handed`` with
     ``delivered to ...`` or ``failed`` with ``declined`` / ``not approved in time``. An
     intent past its ``expires_at`` is listed until the courier next ticks and settles it.
     """
@@ -578,6 +611,7 @@ def held(*, store: str | Path) -> list[dict]:
         out.append(
             {
                 "id": path.stem,
+                "short": short_id(path.stem),
                 "kind": str(doc.get("kind") or ""),
                 "session": _printable(str(doc.get("session") or "")),
                 "home": _printable(str(doc.get("home") or "")),
@@ -585,6 +619,7 @@ def held(*, store: str | Path) -> list[dict]:
                 "source": source_of(doc),
                 "asked_at": str(approval.get("asked_at") or ""),
                 "expires_at": str(approval.get("expires_at") or ""),
+                "link": approval_link(page, path.stem),
             }
         )
     return sorted(out, key=lambda row: (row["asked_at"], row["id"]))
