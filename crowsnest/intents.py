@@ -35,6 +35,13 @@ the rest waiting with their place in the queue as their status line. :func:`put`
 only when :data:`QUEUE_HOURS` hours' worth already wait, so a flood stays bounded. The
 owner changes a source's limit with :func:`limit`: lowering (``0`` pauses) applies at the
 courier's next tick, raising waits for the owner's Approve on the page, like a held message.
+
+**The budget** (tw_platform#742). The courier publishes the limits the owner set into the
+store (:data:`LIMITS_DOC`), so :func:`put` on another machine counts against the limit in
+force. :func:`budget` says how many of a source's messages are left this hour and when
+the next frees up; :func:`budget_line` words it as the last line of a sender's answer,
+asking the assistant to warn the owner when few are left and, at :data:`BATCH_LEFT`, to
+offer to batch further requests into one message to the lookout.
 """
 
 from __future__ import annotations
@@ -61,13 +68,18 @@ from crowsnest.courier import (
 from crowsnest.live import publishable
 
 __all__ = [
+    "BATCH_LEFT",
     "HELD_FIELDS",
     "KINDS",
+    "LIMITS_DOC",
     "STATUSES",
+    "budget",
+    "budget_line",
     "held",
     "keyed_id",
     "limit",
     "limit_text",
+    "limits_in_force",
     "put",
     "status",
     "withdraw",
@@ -140,6 +152,15 @@ MAX_LIMIT = 120
 #: A limited source's limit until the owner sets one: the courier never goes above it on a
 #: message's word, so a higher pin in a profile needs the owner's raise to take effect.
 DFLT_LIMIT = 10
+
+#: The document, in the store's ``console`` collection, where the courier publishes the
+#: hourly limits the owner set (``{"limits": {source: {"per_hour", "at"}}}``), so a
+#: sender on another machine counts against the limit in force, not only its own pin.
+LIMITS_DOC = "limits"
+
+#: How many messages left this hour make the budget line ask the assistant to offer
+#: batching (several requests in one message to the lookout, which forwards each).
+BATCH_LEFT = 2
 
 
 def keyed_id(key: str) -> str:
@@ -227,11 +248,13 @@ def put(
         )
     waits = False
     if max_per_hour is not None:
+        cap = limits_in_force(store).get(source, max_per_hour)
+        room = max(max_per_hour, cap) * QUEUE_HOURS
         waiting = _waiting(folder, source)
-        if waiting >= max_per_hour * QUEUE_HOURS:
+        if waiting >= room:
             raise ValueError(
                 f"{source} has {waiting} messages {QUEUE_MARK} (at most "
-                f"{max_per_hour * QUEUE_HOURS} may wait); nothing was queued"
+                f"{room} may wait); nothing was queued"
             )
         recent = _recent(folder, source, since=moment - RATE_WINDOW, until=moment)
         if recent >= MAX_LIMIT:
@@ -240,7 +263,7 @@ def put(
                 f"{source} queued {recent} messages in the last hour, {QUEUE_MARK} (at "
                 f"most {MAX_LIMIT} an hour); nothing was queued"
             )
-        waits = recent >= max_per_hour
+        waits = recent >= cap
     body = json.dumps(doc, ensure_ascii=False)
     if len(body.encode("utf-8")) > MAX_DOC_BYTES:
         raise ValueError(
@@ -258,7 +281,10 @@ def put(
         return _reused(intent, was, doc)
     except OSError as exc:
         raise ValueError(f"could not queue the intent ({exc.strerror})") from None
-    return {"id": intent, "doc": doc, "reused": False, "waits": waits}
+    record = {"id": intent, "doc": doc, "reused": False, "waits": waits}
+    if max_per_hour is not None:
+        record["budget"] = budget(source, store=store, pinned=max_per_hour, now=moment)
+    return record
 
 
 def _waiting(folder: Path, source: str) -> int:
@@ -366,7 +392,15 @@ def _recent(folder: Path, source: str, *, since: datetime, until: datetime) -> i
     ``until``, is not counted, so a document dated ahead cannot lock a source out. The
     count is not locked against a racing call: two at once may both pass at the limit.
     """
-    count = 0
+    return len(_moments(folder, source, since=since, until=until))
+
+
+def _moments(
+    folder: Path, source: str, *, since: datetime, until: datetime
+) -> list[datetime]:
+    """When each of ``source``'s messages in ``folder`` was queued in ``[since, until]``,
+    oldest first (what :func:`_recent` counts)."""
+    found = []
     for path in folder.glob("*.json"):
         doc = _read(path)
         if doc is None or source_of(doc) != source or doc.get("kind") not in KINDS:
@@ -376,8 +410,113 @@ def _recent(folder: Path, source: str, *, since: datetime, until: datetime) -> i
         except ValueError:
             continue
         if at.tzinfo and since <= at <= until:
-            count += 1
-    return count
+            found.append(at)
+    return sorted(found)
+
+
+def limits_in_force(store: str | Path) -> dict[str, int]:
+    """The hourly limits the owner set, per source, as the courier last published them
+    in the store (:data:`LIMITS_DOC`); ``{}`` when it has published none.
+
+    Only display and counting read it: the courier enforces its own copy, so a document
+    written here by anyone else changes what a sender is told, never what is released.
+    A value that is not a whole number from 0 to :data:`MAX_LIMIT` is ignored.
+    """
+    path = Path(store).expanduser() / "console" / f"{LIMITS_DOC}.json"
+    doc = _read(path)
+    table = doc.get("limits") if isinstance(doc, dict) else None
+    if not isinstance(table, dict):
+        return {}
+    found = {}
+    for source, entry in table.items():
+        n = entry.get("per_hour") if isinstance(entry, dict) else None
+        if isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= MAX_LIMIT:
+            found[str(source)] = n
+    return found
+
+
+def budget(
+    source: str,
+    *,
+    store: str | Path,
+    pinned: int,
+    now: datetime | None = None,
+) -> dict:
+    """How much of ``source``'s hourly limit is left: ``{source, per_hour, used, left,
+    frees_at}``.
+
+    ``per_hour`` is the limit in force (:func:`limits_in_force`), else ``pinned`` (the
+    sender's own pin). ``used`` counts the source's messages queued in the last hour,
+    the ones just sent included, ``left`` what remains before a message waits its turn,
+    and ``frees_at`` (a UTC datetime, or ``None`` when none was sent this hour) when the
+    next one frees up: an hour after the oldest message that still holds a place.
+    """
+    moment = datetime.now(timezone.utc) if now is None else now
+    per_hour = limits_in_force(store).get(source, pinned)
+    stamps = _moments(
+        _intents(store, create=True), source, since=moment - RATE_WINDOW, until=moment
+    )
+    used = len(stamps)
+    frees_at = (
+        stamps[max(0, used - per_hour)] + RATE_WINDOW if used and per_hour > 0 else None
+    )
+    return {
+        "source": source,
+        "per_hour": per_hour,
+        "used": used,
+        "left": max(0, per_hour - used),
+        "frees_at": frees_at,
+    }
+
+
+def budget_line(
+    budget: dict, *, warn_left: int | None = None, batch_left: int = BATCH_LEFT
+) -> str:
+    """The one line a sender's answer ends with: what is left this hour, and what the
+    assistant should do about it, worded to be said aloud in one short sentence.
+
+    ``warn_left`` is how few left make it tell the owner (default: a quarter of the
+    limit, at least one more than ``batch_left``); at ``batch_left`` or fewer it also
+    offers to batch further requests into one message to the lookout.
+
+    >>> from datetime import datetime, timezone
+    >>> at = datetime(2026, 12, 5, 13, 5, tzinfo=timezone.utc)
+    >>> b = dict(source='claude-ai', per_hour=20, used=3, left=17, frees_at=at)
+    >>> budget_line(b)
+    'Budget: 17 of 20 messages left this hour; the next frees at 13:05 UTC.'
+    >>> budget_line({**b, 'used': 16, 'left': 4})[:62]
+    'Budget: 4 of 20 messages left this hour; the next frees at 13:'
+    >>> 'Tell the owner' in budget_line({**b, 'used': 16, 'left': 4})
+    True
+    >>> 'lookout' in budget_line({**b, 'used': 18, 'left': 2})
+    True
+    >>> budget_line({**b, 'per_hour': 0, 'left': 0})[:35]
+    'Budget: messages from here are paus'
+    """
+    per_hour, left, frees = budget["per_hour"], budget["left"], budget["frees_at"]
+    if warn_left is None:
+        warn_left = max(batch_left + 1, per_hour // 4)
+    batch = (
+        " and offer to gather further requests into one message to the lookout, "
+        "which forwards each to its session."
+    )
+    if per_hour <= 0:
+        return (
+            "Budget: messages from here are paused (limit 0) and wait until the owner "
+            "raises the limit. Tell the owner."
+        )
+    when = f"; the next frees at {frees:%H:%M} UTC" if frees else ""
+    if left == 0:
+        return (
+            f"Budget: none of {per_hour} left this hour, so more messages wait their "
+            f"turn{when}. Tell the owner," + batch
+        )
+    said = f"Budget: {left} of {per_hour} messages left this hour{when}."
+    if left <= batch_left:
+        return said + " Tell the owner now," + batch
+    if left <= warn_left:
+        return said + " Tell the owner in one short sentence."
+    return said
 
 
 def status(intent: str, *, store: str | Path) -> dict:

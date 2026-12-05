@@ -1435,6 +1435,17 @@ def tick(
         live(home=home, all_homes=all_homes, config=config),
     )
     _write(mirror / "console" / "heartbeat.json", {"at": stamp})
+    # The limits the owner set, for senders on the store's machine to count against
+    # (tw_platform#742); this machine's state stays the one the releases obey.
+    _write(
+        mirror / "console" / f"{_intents.LIMITS_DOC}.json",
+        {
+            "limits": {
+                src: {"per_hour": v["per_hour"], "at": v.get("at", "")}
+                for src, v in sorted(limits.items())
+            }
+        },
+    )
 
     for collection in COLLECTIONS:
         copy(str(mirror), remote, collection)

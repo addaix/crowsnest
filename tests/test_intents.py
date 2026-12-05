@@ -298,14 +298,101 @@ def test_the_cli_takes_a_source_and_a_limit_and_says_when_it_waits(
     ]
     monkeypatch.setattr("sys.stdin", io.StringIO("go"))
     main(argv)
-    intent = capsys.readouterr().out.strip()
+    intent, line = capsys.readouterr().out.strip().split("\n")
+    assert line.startswith("Budget: none of 1 left this hour")  # tw_platform#742
+    assert "lookout" in line  # the offer to batch
     doc = json.loads((store / "intents" / f"{intent}.json").read_text())
     assert doc["source"] == "claude-ai" and doc["rate"] == {"per_hour": 1}
     monkeypatch.setattr("sys.stdin", io.StringIO("again"))
     main(argv)
-    first, second = capsys.readouterr().out.strip().split("\n")
+    first, second, third = capsys.readouterr().out.strip().split("\n")
     assert (store / "intents" / f"{first}.json").exists()
-    assert intents.QUEUE_MARK in second
+    assert intents.QUEUE_MARK in second and third.startswith("Budget: none of 1")
+
+
+def _publish(store, per_hour, source="claude-ai"):
+    folder = store / "console"
+    folder.mkdir(exist_ok=True)
+    (folder / f"{intents.LIMITS_DOC}.json").write_text(
+        json.dumps({"limits": {source: {"per_hour": per_hour, "at": "x"}}})
+    )
+
+
+def test_the_budget_counts_against_the_limit_in_force_not_the_pin(store):
+    # tw_platform#742: the owner raised the limit to 3; the rule still pins 1
+    from datetime import timedelta
+
+    _publish(store, 3)
+
+    def send(text, at):
+        return intents.put(
+            "tell", "fixer", text, store=store, source="claude-ai", max_per_hour=1, now=at
+        )
+
+    first = send("one", NOW)
+    assert not first["waits"]
+    assert first["budget"] == {
+        "source": "claude-ai",
+        "per_hour": 3,
+        "used": 1,
+        "left": 2,
+        "frees_at": NOW + timedelta(hours=1),
+    }
+    second = send("two", NOW + timedelta(minutes=10))
+    assert not second["waits"] and second["budget"]["left"] == 1
+    third = send("three", NOW + timedelta(minutes=20))
+    assert not third["waits"] and third["budget"]["left"] == 0
+    fourth = send("four", NOW + timedelta(minutes=30))
+    assert fourth["waits"] and fourth["budget"]["left"] == 0
+    # room returns an hour after the second message (the first's place goes to the fourth)
+    assert fourth["budget"]["frees_at"] == NOW + timedelta(minutes=70)
+    # an hour on, the first has aged out
+    later = intents.budget(
+        "claude-ai", store=store, pinned=1, now=NOW + timedelta(minutes=61)
+    )
+    assert later["used"] == 3 and later["left"] == 0
+
+
+def test_a_published_limit_out_of_range_is_ignored(store):
+    for bad in (-1, intents.MAX_LIMIT + 1, "20", True):
+        _publish(store, bad)
+        assert intents.limits_in_force(store) == {}
+    (store / "console" / f"{intents.LIMITS_DOC}.json").write_text("not json")
+    assert intents.limits_in_force(store) == {}
+    assert intents.budget("claude-ai", store=store, pinned=4)["per_hour"] == 4
+
+
+def test_a_pause_in_force_makes_every_message_wait(store):
+    _publish(store, 0)
+    got = intents.put(
+        "tell", "fixer", "go", store=store, source="claude-ai", max_per_hour=10, now=NOW
+    )
+    assert got["waits"] and got["budget"]["frees_at"] is None
+    assert "paused" in intents.budget_line(got["budget"])
+
+
+def test_the_budget_line_warns_then_offers_to_batch():
+    from datetime import timedelta
+
+    def line(left, per_hour=20, **kw):
+        b = {
+            "source": "claude-ai",
+            "per_hour": per_hour,
+            "used": per_hour - left,
+            "left": left,
+            "frees_at": NOW + timedelta(hours=1),
+        }
+        return intents.budget_line(b, **kw)
+
+    assert "Tell the owner" not in line(6)
+    assert "Tell the owner in one short sentence" in line(5) and "lookout" not in line(5)
+    assert "lookout" in line(intents.BATCH_LEFT) and "lookout" in line(1)
+    assert "none of 20" in line(0) and "lookout" in line(0)
+    assert "Tell the owner" in line(8, warn_left=8)
+    assert "Tell the owner" in line(3, per_hour=6)  # a small limit still warns early
+    for left in range(21):  # one short spoken sentence, a time hatchway can localize
+        text = line(left)
+        assert len(text) < 240 and ("UTC" in text)
 
 
 def test_limit_writes_a_request_the_courier_applies(store):
