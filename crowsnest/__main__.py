@@ -1003,6 +1003,77 @@ def _publish_locked(
     return f"published {result['bytes']} bytes to {result['to']}{took}{phases}"
 
 
+def usage(
+    *,
+    profile: str | None = None,
+    all: bool = False,
+    json: bool = False,
+    snippet: bool = False,
+    usage_dir: str | None = None,
+    window: int | None = None,
+) -> str:
+    """The weekly usage a token burn paces on, read from the status-line log (#207).
+
+    `crowsnest usage` prints one line for the current account: the weekly percentage
+    (the max over the last readings of the current week, never the last line alone, so
+    the log's stale lines do not flap it), `five_hour` (or `absent`, which is what every
+    payload logged so far shows), the reset time with the hours left, and the age of the
+    newest reading. The log advances only while a session of that account renders its
+    status line, so an old reading says so. A reading that fell with the reset time
+    unchanged is flagged as a suspected off-cycle reset.
+
+    `--profile P` names an account (not a machine); `--all` lists every logged one;
+    `--json` prints the readings, with `hours_to_reset` and `headroom_per_day` (points
+    left per remaining day: the account with more takes new work). `--snippet` prints
+    the status-line block that writes the log, for a machine that has none. `--usage-dir`
+    (or `$CLAUDE_USAGE_DIR`) is where the logs are; `--window N` is how many of the last
+    lines it reads.
+    """
+    from crowsnest import usage as _usage
+
+    if snippet:
+        return _usage.LOGGER_SNIPPET.rstrip("\n")
+    got = tools.usage(profile, all_profiles=all, usage_dir=usage_dir, window=window)
+    if json:
+        return _doc(got)
+    lines = [_usage.format_line(r) for r in got["readings"]]
+    lines += [f"{name}: {why}" for name, why in got["errors"].items()]
+    if not got["readings"]:
+        raise ValueError(
+            "\n".join(lines) or "no usage logs here (crowsnest usage --snippet)"
+        )
+    return "\n".join(lines)
+
+
+def pace(*, json: bool = False) -> str:
+    """Compare each account's weekly usage with its even line, and pause or resume lanes (#249).
+
+    Reads `crowsnest usage` for every logged account, draws the even line from the week's
+    start to `resets_at` (`[pace] target`, minus `reserve`), and says per account whether it
+    is over, under or on it. A script, no model. It only reports, unless `[pace] act =
+    "apply"`: then an account `ahead` points over its line has each idle lane
+    (`[pace] lanes`, names of live sessions in that account's home) told to land what is
+    landable, write a `resume from:` line in its ledger and stop; the paused list is kept in
+    the data dir; once the account is `resume` points under the line, or the week resets,
+    each paused lane is told to resume from that line. A busy or waiting lane is never
+    interrupted, only tried again next run, and a reading older than two hours (the log
+    advances only while a session of that account renders its status line) is never acted
+    on. `--json` prints the whole result.
+    """
+    from crowsnest import pace as _pace
+
+    got = tools.pace()
+    if json:
+        return _doc(got)
+    mode = "acting" if got["applied"] else 'report only ([pace] act = "apply" to act)'
+    lines = [_pace.report_line(r) for r in got["accounts"]]
+    if not lines:
+        raise ValueError(
+            "no usage logs here: `crowsnest usage --snippet` prints the logger"
+        )
+    return "\n".join([*lines, f"({mode})"])
+
+
 def _doc(doc: dict) -> str:
     return _json.dumps(doc, indent=2)
 
@@ -2118,6 +2189,26 @@ def spawn(
     return text
 
 
+def _usage_note(account: str | None, resume: str = "") -> str:
+    """The row's usage line, and a warning when its account is far along its week (#298).
+
+    Never fails a spawn: no log, or one it cannot read, says nothing. A resume keeps its
+    account, so it says nothing either. ``account`` is the ``--profile`` name; a ``--home``
+    path matches a profile only when it is a ``[[homes]]`` name's path.
+    """
+    if resume:
+        return ""
+    try:
+        from crowsnest import usage as _usage
+
+        got = tools.usage(all_profiles=True)["readings"]
+        target = account if account and "/" not in account else None
+        line, warning = _usage.spawn_note(got, target=target)
+    except Exception:  # noqa: BLE001 -- advice, never a reason to fail a spawn
+        return ""
+    return "\n".join(filter(None, (line, warning and f"warning: {warning}")))
+
+
 def _csv(value: str) -> list[str]:
     """``a, b,c`` as ``['a', 'b', 'c']``.
 
@@ -2812,6 +2903,8 @@ def cadence_off(name: str) -> str:
 
 _commands = [
     roster,
+    usage,
+    pace,
     show,
     turns,
     brief,

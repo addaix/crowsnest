@@ -107,6 +107,15 @@ the procedure turns out to be wrong on repository one. Run one corpus at a time 
 user asks for parallel — and when a corpus is a fleet, let the first one land and be read
 before the second starts.
 
+**Then choose the account.** Run `crowsnest usage --all` before a long job: it prints each
+account's weekly percentage and hours to its reset. Spawn on the account with more headroom
+per remaining day (`--json` gives `headroom_per_day`), unless the work needs one account's
+credentials or connectors. Sessions message each other across accounts, so sitting beside
+another session on the same account buys nothing. `crowsnest spawn` prints the same
+comparison under its confirmation row, and warns when its account is at 75% or more of the
+week with more than two days to its reset. A spawn never changes account on its own: pass
+`--profile` to choose.
+
 ## 5. Compose the brief as pointers
 
 Six parts, in this order, and nothing else:

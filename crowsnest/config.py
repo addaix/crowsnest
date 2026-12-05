@@ -1127,6 +1127,54 @@ def _typed_values(file, key: str, table, cls):
     return cls(**values)
 
 
+#: The config file's table for the weekly-usage pace guard (:mod:`crowsnest.pace`, #249).
+PACE_KEY = "pace"
+
+
+@dataclass(frozen=True)
+class PaceSettings:
+    """The ``[pace]`` table: the even line a week's usage is held to, and which lanes it may pause.
+
+    ``act`` is what ``crowsnest pace`` does about an account over its line: ``"report"``
+    (the default) only says, ``"apply"`` messages the idle lanes. ``target`` is the usage
+    to reach at the reset and ``reserve`` the points kept for the owner's own sessions, so
+    the line runs from 0 at the week's start to ``target - reserve`` at ``resets_at``.
+    ``ahead`` is how many points over the line pauses the lanes and ``resume`` how many
+    under it (or a new week) lets them go on. ``lanes`` are fnmatch patterns of session
+    names the guard may message: none, none touched.
+
+    >>> PaceSettings().act, PaceSettings().lanes
+    ('report', ())
+    """
+
+    act: str = "report"
+    target: float = 95.0
+    reserve: float = 5.0
+    ahead: float = 3.0
+    resume: float = 1.5
+    week_hours: float = 168.0
+    lanes: tuple[str, ...] = ()
+
+
+def pace_settings(*, path: str | Path | None = None) -> PaceSettings:
+    """The config file's ``[pace]`` table, or the defaults when it has none.
+
+    .. code-block:: toml
+
+        [pace]
+        act = "report"       # "apply": message the idle lanes of an account over its line
+        target = 95          # usage wanted at the reset
+        reserve = 5          # points kept for your own sessions
+        ahead = 3            # points over the line that pause the lanes
+        resume = 1.5         # points under it that let them go on
+        lanes = ["burn-*"]   # names of the sessions the guard may message
+    """
+    got = _typed_table(path, PACE_KEY, PaceSettings)
+    if got.act not in ("report", "apply"):
+        raise ValueError(f"[{PACE_KEY}] act must be 'report' or 'apply', not {got.act!r}")
+    return got
+
+
 #: The config file's table for the early conflict warning (:mod:`crowsnest.conflictwarn`).
 CONFLICT_WARN_KEY = "conflict_warn"
 

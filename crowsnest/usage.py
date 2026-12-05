@@ -1,0 +1,358 @@
+"""Read the weekly usage a token burn paces on, from the status-line log (#207).
+
+A status-line script appends one JSON line to ``<usage_dir>/<profile>.jsonl`` whenever the
+reading changes, and keeps the latest in ``<profile>.json``::
+
+    {"t": "2026-11-22 08:44:12", "rate_limits": {"seven_day": {"used_percentage": 25, "resets_at": 1795478400}}}
+
+``t`` is local time, ``resets_at`` epoch seconds. The profile names an *account*, not a
+machine. Only ``seven_day`` has ever been logged; ``five_hour`` is reported when present,
+and said to be absent when not. ``crowsnest usage --snippet`` prints the logger.
+
+Two traps the reader handles, both seen in past burns:
+
+- **Flapping.** Sessions render the status line from payloads of different ages, so the
+  raw log interleaves stale readings, up to ~18 points low. The current value is the max
+  over the recent lines of the current week (the newest ``resets_at``), never the last
+  line alone.
+- **Off-cycle reset.** A reading fell from 96 to 0 with ``resets_at`` unchanged, and stale
+  highs kept interleaving for an hour. A run of ``reset_confirm`` readings at least
+  ``reset_drop`` points below the max, *after* it, is taken as a reset: the value is then
+  the max of those low readings, and ``reset_suspected`` is set.
+
+The log only advances while a session of that profile renders its status line, so a stale
+file looks like a flat curve: :attr:`Reading.age_min` says how old the newest line is.
+
+Seams (keyword arguments): ``usage_dir`` (default ``$CLAUDE_USAGE_DIR`` or
+``~/.local/state/claude-usage``), ``window``, ``max_age_h``, ``reset_drop``,
+``reset_confirm``, ``now``.
+"""
+
+# The log's ``t`` is the status line's local wall-clock time and the reader compares it with
+# local time: naive datetimes are the log's own convention, not an oversight.
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
+
+#: The folder the logger writes, when ``$CLAUDE_USAGE_DIR`` does not say another.
+DFLT_USAGE_DIR = "~/.local/state/claude-usage"
+
+#: How many of the log's last lines a reading looks at.
+DFLT_WINDOW = 20
+
+#: How much older than the newest line a line may be and still count, in hours.
+DFLT_MAX_AGE_H = 6.0
+
+#: A reading this many points under the max (and after it) is a candidate for a reset.
+DFLT_RESET_DROP = 30.0
+
+#: How many such readings confirm an off-cycle reset.
+DFLT_RESET_CONFIRM = 3
+
+#: The status-line block that writes the log. ``jq`` reads the payload on stdin (the
+#: status-line script's own input) and ``PROFILE`` names the account.
+LOGGER_SNIPPET = """\
+# crowsnest usage logger: add to your status-line script, where $input is its JSON payload
+# and PROFILE names the account this status line runs under (an account, not a machine).
+PROFILE="${CLAUDE_PROFILE:-main}"
+USAGE_DIR="${CLAUDE_USAGE_DIR:-$HOME/.local/state/claude-usage}"
+limits=$(printf '%s' "$input" | jq -c '.rate_limits // empty')
+if [ -n "$limits" ]; then
+  mkdir -p "$USAGE_DIR"
+  line=$(jq -nc --arg t "$(date '+%Y-%m-%d %H:%M:%S')" --argjson r "$limits" '{t:$t, rate_limits:$r}')
+  if [ "$line" != "$(cat "$USAGE_DIR/$PROFILE.json" 2>/dev/null)" ]; then
+    printf '%s\\n' "$line" > "$USAGE_DIR/$PROFILE.json"
+    printf '%s\\n' "$line" >> "$USAGE_DIR/$PROFILE.jsonl"
+  fi
+fi
+"""
+
+
+def usage_dir(path: str | Path | None = None) -> Path:
+    """Where the logs are: ``path``, else ``$CLAUDE_USAGE_DIR``, else :data:`DFLT_USAGE_DIR`."""
+    return Path(path or os.environ.get("CLAUDE_USAGE_DIR") or DFLT_USAGE_DIR).expanduser()
+
+
+@dataclass(frozen=True)
+class Reading:
+    """The current weekly usage of one account, with how fresh and how trustworthy it is."""
+
+    profile: str
+    pct: float
+    resets_at: datetime | None  # local time
+    t: datetime | None  # local time of the newest line read
+    age_min: float | None  # minutes since that line
+    reset_suspected: bool = False
+    five_hour: float | None = None
+    lines: int = 0
+
+    def hours_to_reset(self, *, now: datetime | None = None) -> float | None:
+        """Hours from ``now`` (default: now) to the weekly reset, ``None`` when unknown."""
+        if self.resets_at is None:
+            return None
+        return round(
+            ((self.resets_at - (now or datetime.now())).total_seconds()) / 3600, 2
+        )
+
+    def headroom_per_day(self, *, now: datetime | None = None) -> float | None:
+        """Points left under 100 per remaining day: the account with more takes the work (#298).
+
+        ``None`` when the reset time is unknown; a reset under an hour away counts as an hour.
+        """
+        hours = self.hours_to_reset(now=now)
+        if hours is None:
+            return None
+        return round((100 - self.pct) / (max(hours, 1.0) / 24), 1)
+
+    def to_dict(self, *, now: datetime | None = None) -> dict:
+        d = asdict(self)
+        for k in ("resets_at", "t"):
+            d[k] = d[k].strftime("%Y-%m-%d %H:%M") if d[k] else None
+        d["hours_to_reset"] = self.hours_to_reset(now=now)
+        d["headroom_per_day"] = self.headroom_per_day(now=now)
+        return d
+
+    def line(self, *, now: datetime | None = None) -> str:
+        """The one-line form (:func:`format_line`)."""
+        return format_line(self.to_dict(now=now))
+
+
+def format_line(d: dict) -> str:
+    """``tw  seven_day=63%  five_hour=absent  resets_at=2026-11-24 09:00 (61h)  reading 4m old``.
+
+    From a reading's :meth:`Reading.to_dict`, so a JSON-able result prints the same way.
+
+    >>> format_line({'profile': 'tw', 'pct': 63.0, 'five_hour': None, 'resets_at': '2026-11-24 09:00',
+    ...              'hours_to_reset': 61.0, 'age_min': 4.0, 'reset_suspected': False})
+    'tw  seven_day=63%  five_hour=absent  resets_at=2026-11-24 09:00 (61h)  reading 4m old'
+    """
+    hours = d.get("hours_to_reset")
+    reset = (
+        f"resets_at={d['resets_at']} ({hours:g}h)"
+        if d.get("resets_at") and hours is not None
+        else "resets_at=unknown"
+    )
+    five = "absent" if d.get("five_hour") is None else f"{d['five_hour']:g}%"
+    age = "" if d.get("age_min") is None else f"  reading {_span(d['age_min'])} old"
+    flag = (
+        "  RESET SUSPECTED (the reading fell with the reset time unchanged)"
+        if d.get("reset_suspected")
+        else ""
+    )
+    return (
+        f"{d['profile']}  seven_day={d['pct']:g}%  five_hour={five}  {reset}{age}{flag}"
+    )
+
+
+def _span(minutes: float) -> str:
+    return f"{minutes:g}m" if minutes < 120 else f"{minutes / 60:.1f}h"
+
+
+def parse_line(line: str) -> dict | None:
+    """One log line as ``dict(t, pct, resets_at, five_hour)``, or ``None`` when it holds no weekly reading.
+
+    >>> parse_line('{"t": "2026-11-22 08:44:12", "rate_limits": {"seven_day": {"used_percentage": 25, "resets_at": 5}}}')['pct']
+    25.0
+    >>> parse_line('not json') is None
+    True
+    """
+    try:
+        j = json.loads(line)
+        week = j["rate_limits"]["seven_day"]
+        pct = float(week["used_percentage"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    five = (j["rate_limits"].get("five_hour") or {}).get("used_percentage")
+    try:
+        t = datetime.strptime(j.get("t", ""), "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        t = None
+    return {"t": t, "pct": pct, "resets_at": week.get("resets_at"), "five_hour": five}
+
+
+def current(
+    rows: Iterable[dict],
+    *,
+    reset_drop: float = DFLT_RESET_DROP,
+    reset_confirm: int = DFLT_RESET_CONFIRM,
+    stale_margin: float = 3,
+) -> tuple[float, bool, int | None]:
+    """``(pct, reset_suspected, resets_at)`` from parsed rows, oldest first (see the module docstring).
+
+    Within the current week the truth only climbs, and stale lines read low, so the value
+    is the max. An off-cycle reset is a run of ``reset_confirm`` readings ``reset_drop``
+    below the max that come *after* it (low lines before the max are just the climb). After
+    a reset the value is the max of the later readings that are not old-week stale highs
+    (within ``stale_margin`` of the old max); erring high only makes a guard stop early.
+
+    >>> rows = [dict(pct=p, resets_at=9, t=None, five_hour=None) for p in (40, 36, 41, 39)]
+    >>> current(rows)
+    (41, False, 9)
+    """
+    rows = list(rows)
+    if not rows:
+        raise ValueError("no readings")
+    stamps = [r["resets_at"] for r in rows if r["resets_at"] is not None]
+    week = max(stamps) if stamps else None
+    pcts = [r["pct"] for r in rows if r["resets_at"] == week] or [r["pct"] for r in rows]
+    top = max(pcts)
+    after = pcts[pcts.index(top) + 1 :]
+    low = [i for i, p in enumerate(after) if p <= top - reset_drop]
+    if len(low) >= reset_confirm:
+        post = [p for p in after[low[0] :] if p < top - stale_margin]
+        return max(post), True, week
+    return top, False, week
+
+
+def profiles(*, usage_dir_: str | Path | None = None) -> list[str]:
+    """The accounts this machine logs usage for."""
+    folder = usage_dir(usage_dir_)
+    return sorted(p.stem for p in folder.glob("*.jsonl")) if folder.exists() else []
+
+
+def default_profile(
+    *, usage_dir_: str | Path | None = None, config: str | Path | None = None
+) -> str:
+    """The current account's profile: ``$CLAUDE_PROFILE``, else the ``[[homes]]`` name of the
+    running home, else the only log there is. ``ValueError`` names the choices when none fits.
+    """
+    named = os.environ.get("CLAUDE_PROFILE")
+    if named:
+        return named
+    try:
+        from crowsnest.config import configured_homes
+        from crowsnest.registry import DFLT_HOME, HOME_ENV_VAR
+
+        here = Path(os.environ.get(HOME_ENV_VAR) or DFLT_HOME).expanduser().resolve()
+        for h in configured_homes(path=config):
+            if Path(h.path).expanduser().resolve() == here:
+                return h.name
+    except Exception:  # noqa: BLE001, S110 -- an unreadable config just narrows the guess
+        pass
+    have = profiles(usage_dir_=usage_dir_)
+    if len(have) == 1:
+        return have[0]
+    raise ValueError(
+        f"which account? pass --profile (logged here: {', '.join(have) or 'none'})"
+    )
+
+
+def read_usage(
+    profile: str,
+    *,
+    usage_dir_: str | Path | None = None,
+    window: int = DFLT_WINDOW,
+    max_age_h: float = DFLT_MAX_AGE_H,
+    reset_drop: float = DFLT_RESET_DROP,
+    reset_confirm: int = DFLT_RESET_CONFIRM,
+    now: datetime | None = None,
+) -> Reading:
+    """The current reading for ``profile`` from the last ``window`` log lines, at most ``max_age_h`` older than the newest.
+
+    ``FileNotFoundError`` names the fix when no log exists: no session of that account has
+    rendered the status line on this machine, or the logger is not installed
+    (``crowsnest usage --snippet``).
+    """
+    folder = usage_dir(usage_dir_)
+    path = folder / f"{profile}.jsonl"
+    if not path.exists():
+        raise FileNotFoundError(
+            f"no usage reading for {profile!r}: {path} does not exist. It is written only "
+            "while a session of that account renders its status line, by the logger "
+            "`crowsnest usage --snippet` prints. "
+            f"Logged here: {profiles(usage_dir_=folder) or 'none'}"
+        )
+    rows = [r for r in map(parse_line, path.read_text().splitlines()[-window:]) if r]
+    if not rows:
+        raise ValueError(f"{path}: no weekly reading in its last {window} lines")
+    if rows[-1]["t"]:
+        rows = [
+            r
+            for r in rows
+            if r["t"] is None
+            or (rows[-1]["t"] - r["t"]).total_seconds() <= max_age_h * 3600
+        ]
+    pct, suspected, week = current(
+        rows, reset_drop=reset_drop, reset_confirm=reset_confirm
+    )
+    newest = rows[-1]
+    now = now or datetime.now()
+    age = round((now - newest["t"]).total_seconds() / 60, 1) if newest["t"] else None
+    return Reading(
+        profile=profile,
+        pct=pct,
+        resets_at=datetime.fromtimestamp(week) if week else None,
+        t=newest["t"],
+        age_min=age,
+        reset_suspected=suspected,
+        five_hour=newest["five_hour"],
+        lines=len(rows),
+    )
+
+
+#: The usage at which the account a session is spawned on is warned about (#298) ...
+DFLT_WARN_PCT = 75.0
+
+#: ... when it also has more than this many hours to its reset.
+DFLT_WARN_HOURS = 48.0
+
+
+def spawn_note(
+    readings: Iterable[dict],
+    *,
+    target: str | None = None,
+    warn_pct: float = DFLT_WARN_PCT,
+    warn_hours: float = DFLT_WARN_HOURS,
+) -> tuple[str, str]:
+    """``(line, warning)`` for a spawn: every account's usage, and a warning on ``target`` (#298).
+
+    ``line`` is ``usage: tw 46% (55h to reset), iq 29% (77h to reset; more headroom)``, the
+    account with more headroom per remaining day marked. ``warning`` is non-empty when
+    ``target`` is past ``warn_pct`` with more than ``warn_hours`` left, and says which
+    account has room. Both are ``''`` when there is nothing to compare.
+
+    >>> a = dict(profile='tw', pct=85, hours_to_reset=60.0, headroom_per_day=6.0)
+    >>> b = dict(profile='iq', pct=9, hours_to_reset=60.0, headroom_per_day=36.4)
+    >>> line, warning = spawn_note([a, b], target='tw')
+    >>> line
+    'usage: tw 85% (60h to reset), iq 9% (60h to reset; more headroom)'
+    >>> warning.startswith('tw is at 85%')
+    True
+    """
+    rows = [r for r in readings if r.get("headroom_per_day") is not None]
+    if not rows:
+        return "", ""
+    best = max(rows, key=lambda r: r["headroom_per_day"])
+    parts = []
+    for r in sorted(rows, key=lambda r: r["profile"] != target):
+        more = "; more headroom" if r is best and len(rows) > 1 else ""
+        parts.append(
+            f"{r['profile']} {r['pct']:g}% ({r['hours_to_reset']:g}h to reset{more})"
+        )
+    warning = ""
+    mine = next((r for r in rows if r["profile"] == target), None)
+    if mine and mine["pct"] >= warn_pct and mine["hours_to_reset"] > warn_hours:
+        elsewhere = f"; {best['profile']} has more headroom" if best is not mine else ""
+        warning = (
+            f"{target} is at {mine['pct']:g}% of its week with "
+            f"{mine['hours_to_reset']:g}h to its reset{elsewhere}"
+        )
+    return "usage: " + ", ".join(parts), warning
+
+
+def read_all(**kw) -> dict[str, Reading | str]:
+    """Every logged profile's reading, or the reason it has none (a string)."""
+    folder = kw.get("usage_dir_")
+    out: dict[str, Reading | str] = {}
+    for name in profiles(usage_dir_=folder):
+        try:
+            out[name] = read_usage(name, **kw)
+        except (OSError, ValueError) as exc:
+            out[name] = str(exc)
+    return out
