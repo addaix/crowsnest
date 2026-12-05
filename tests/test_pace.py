@@ -1,7 +1,5 @@
 """``crowsnest pace``: the weekly line, and pausing and resuming lanes (#249)."""
 
-# ruff: noqa: DTZ001, DTZ005  (usage readings carry naive local times by convention)
-
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 

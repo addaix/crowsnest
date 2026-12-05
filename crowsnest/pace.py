@@ -23,7 +23,6 @@ Seams (keyword arguments of :func:`tick`): ``readings`` (the usage readings), ``
 ``store_dir`` and ``now``.
 """
 
-# ruff: noqa: DTZ005, DTZ007
 # Usage readings carry local wall-clock times (crowsnest.usage): this module compares in local time.
 
 from __future__ import annotations

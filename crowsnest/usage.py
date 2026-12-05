@@ -28,7 +28,6 @@ Seams (keyword arguments): ``usage_dir`` (default ``$CLAUDE_USAGE_DIR`` or
 ``reset_confirm``, ``now``.
 """
 
-# ruff: noqa: DTZ005, DTZ006, DTZ007
 # The log's ``t`` is the status line's local wall-clock time and the reader compares it with
 # local time: naive datetimes are the log's own convention, not an oversight.
 
@@ -234,7 +233,7 @@ def default_profile(
         for h in configured_homes(path=config):
             if Path(h.path).expanduser().resolve() == here:
                 return h.name
-    except Exception:  # noqa: BLE001, S110 -- an unreadable config just narrows the guess
+    except Exception:  # noqa: BLE001 -- an unreadable config just narrows the guess
         pass
     have = profiles(usage_dir_=usage_dir_)
     if len(have) == 1:

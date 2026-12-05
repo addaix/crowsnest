@@ -1,7 +1,5 @@
 """``crowsnest usage``: the weekly reading from the status-line log (#207)."""
 
-# ruff: noqa: DTZ001, DTZ005  (the log's times are local wall-clock, naive by convention)
-
 import json
 from datetime import datetime
 
