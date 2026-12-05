@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shlex
@@ -229,12 +230,25 @@ def test_env_prefix_unsets_the_session_markers_this_process_does_not_have():
     assert "CLAUDE_CODE_SESSION_ID" in SESSION_VARS
 
 
-def test_env_prefix_still_unsets_a_marker_the_fixed_list_has_never_heard_of():
-    """The fixed list is the floor, not the ceiling: a marker a later version of Claude
-    Code invents is caught by the scan of ``environ`` whenever the spawner is a session.
-    """
-    tokens = env_prefix({"PATH": "/b"}, environ={"CLAUDE_CODE_FUTURE_THING": "1"})
-    assert "CLAUDE_CODE_FUTURE_THING" in _unset(tokens)
+def test_settings_stay_and_are_never_written_on_the_command_line():
+    """#182: a token or ``CLAUDE_CODE_USE_BEDROCK`` is configuration, not identity."""
+    given = {
+        "CLAUDE_CODE_USE_BEDROCK": "1",
+        "CLAUDE_CODE_OAUTH_TOKEN": "tok-secret",
+        "CLAUDE_CODE_SESSION_ID": "s1",
+        "PATH": "/b",
+    }
+    env = child_env(given)
+    assert env == {
+        "CLAUDE_CODE_USE_BEDROCK": "1",
+        "CLAUDE_CODE_OAUTH_TOKEN": "tok-secret",
+        "PATH": "/b",
+    }
+    tokens = env_prefix(env, environ=given)
+    assert "CLAUDE_CODE_USE_BEDROCK" not in _unset(tokens)
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in _unset(tokens)
+    assert not any("tok-secret" in t or "BEDROCK" in t for t in tokens)
+    assert "CLAUDE_CODE_SESSION_ID" in _unset(tokens)
 
 
 def test_env_prefix_never_unsets_what_it_is_about_to_set():
@@ -742,12 +756,13 @@ def _home_with_trust(tmp_path, projects):
     import json
 
     home = tmp_path / "acct"
-    home.mkdir()
+    home.mkdir(exist_ok=True)
     (home / ".claude.json").write_text(json.dumps({"projects": projects}))
     return home
 
 
 def _noop_builtin(monkeypatch, calls):
+    monkeypatch.setattr(spawn_module, "tmux_session_exists", lambda name: False)
     monkeypatch.setattr(
         spawn_module,
         "default_spawner",
@@ -808,7 +823,7 @@ def test_spawn_does_not_check_a_callers_spawner_or_an_unknown_account(tmp_path):
 
 def test_a_registration_timeout_says_what_the_pane_shows(tmp_path):
     home = tmp_path / "h"
-    home.mkdir()
+    home.mkdir(exist_ok=True)
     result = spawn(
         "ghost",
         cwd="/some/repo",
@@ -1685,3 +1700,73 @@ def test_spawn_closes_and_refuses_at_the_new_mcp_server_dialog_even_with_trust(
             close=closed.append,
         )
     assert pressed == [] and closed == ["demo"]
+
+
+def _mcp_home(tmp_path, record, *, settings=None):
+    home = tmp_path / "acct"
+    home.mkdir(exist_ok=True)
+    (home / ".claude.json").write_text(json.dumps({"projects": record}))
+    if settings is not None:
+        (home / "settings.json").write_text(json.dumps(settings))
+    return home
+
+
+def _mcp_project(tmp_path, *names):
+    proj = tmp_path / "grp" / "repo"
+    proj.mkdir(parents=True)
+    (tmp_path / "grp" / ".mcp.json").write_text(
+        json.dumps({"mcpServers": {n: {"command": "x"} for n in names}})
+    )
+    return proj
+
+
+def test_unapproved_mcp_servers_reads_the_ancestors_mcp_json_against_the_record(tmp_path):
+    """#294: a group folder's ``.mcp.json`` reaches a repo below it."""
+    from crowsnest.spawn import unapproved_mcp_servers
+
+    proj = _mcp_project(tmp_path, "a", "b")
+    home = _mcp_home(tmp_path, {})
+    assert unapproved_mcp_servers(proj, home=home) == ["a", "b"]
+    home = _mcp_home(
+        tmp_path,
+        {
+            str(proj.resolve()): {
+                "enabledMcpjsonServers": ["a"],
+                "disabledMcpjsonServers": ["b"],
+            }
+        },
+    )
+    assert unapproved_mcp_servers(proj, home=home) == []
+    home = _mcp_home(
+        tmp_path, {str(proj.resolve()): {"enableAllProjectMcpServers": True}}
+    )
+    assert unapproved_mcp_servers(proj, home=home) == []
+    home = _mcp_home(tmp_path, {}, settings={"enableAllProjectMcpServers": True})
+    assert unapproved_mcp_servers(proj, home=home) == []
+
+
+def test_unapproved_mcp_servers_is_empty_without_an_mcp_json_and_unknown_without_a_record(
+    tmp_path,
+):
+    from crowsnest.spawn import unapproved_mcp_servers
+
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert unapproved_mcp_servers(plain, home=tmp_path / "nohome") == []
+    proj = _mcp_project(tmp_path, "a")
+    assert unapproved_mcp_servers(proj, home=tmp_path / "nohome") is None
+
+
+def test_spawn_refuses_before_starting_when_an_mcp_server_is_undecided(
+    tmp_path, monkeypatch
+):
+    from crowsnest.spawn import McpServerPrompt
+
+    proj = _mcp_project(tmp_path, "demo-server")
+    home = _mcp_home(tmp_path, {})
+    started = []
+    _noop_builtin(monkeypatch, started)
+    monkeypatch.setattr(spawn_module, "trusted", lambda *a, **k: True)
+    with pytest.raises(McpServerPrompt, match="demo-server"):
+        spawn("demo", cwd=str(proj), home=home, wait=0.1)
+    assert started == []
