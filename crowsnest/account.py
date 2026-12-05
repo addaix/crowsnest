@@ -305,6 +305,20 @@ def profile_home(
     )
 
 
+def is_home_name(home: str | Path | None) -> bool:
+    """Whether ``home`` is a bare ``[[homes]]`` name (``iq``) rather than a path.
+
+    >>> [is_home_name(h) for h in ('iq', '~/.claude-iq', './iq', '/h/iq', '', None)]
+    [True, False, False, False, False, False]
+    """
+    if home is None or isinstance(home, Path):
+        return False
+    text = str(home)
+    return bool(text) and not (
+        "/" in text or "\\" in text or text.startswith(("~", "."))
+    )
+
+
 def account_home(
     *,
     home: str | Path | None = None,
@@ -323,6 +337,11 @@ def account_home(
     >>> account_home(environ={})
     >>> account_home(home='/h/.claude-iq', environ={})
     '/h/.claude-iq'
+
+    A bare word for ``home`` (``iq``, ``main``) is a ``[[homes]]`` name, as on the
+    command line (``--home iq``), never a directory relative to the current folder: that
+    once started a session under ``./iq``, a blank account showing the first-run theme
+    picker.
     """
     if home is not None and profile:
         raise ValueError(
@@ -330,6 +349,8 @@ def account_home(
             f"(home={home!r}, profile={profile!r})"
         )
     if home is not None:
+        if is_home_name(home):
+            return profile_home(str(home), config=config, resolver=resolver)
         return home
     environ = os.environ if environ is None else environ
     name = (profile or environ.get(PROFILE_ENV_VAR) or "").strip()

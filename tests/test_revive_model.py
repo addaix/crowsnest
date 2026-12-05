@@ -271,3 +271,37 @@ def test_the_resume_line_states_no_model_when_the_transcript_has_none(tmp_path):
         )
         == 1
     )
+
+
+def _homes_config(tmp_path, home):
+    config = tmp_path / "homes.toml"
+    config.write_text(f"[[homes]]\nname = 'iq'\npath = '{home}'\n")
+    return config
+
+
+def test_revive_takes_a_home_name_not_a_relative_folder(
+    tmp_path, monkeypatch, started
+):
+    """`--home iq` once started the session under `./iq`: a blank account, stuck on the theme picker."""
+    home = tmp_path / "home"
+    _dead_session(home, 901, "s1", "cn-x")
+    monkeypatch.setattr(guard, "claude_alive", lambda pid, proc=None: False)
+    monkeypatch.chdir(tmp_path)
+    got = tools.revive(
+        "cn-x",
+        cwd=CWD,
+        home="iq",
+        config=_homes_config(tmp_path, home),
+        spawner=started,
+    )
+    assert got["action"] == "resumed"
+    assert _flag(started.argvs[0], "--resume") == "s1"
+    assert not (tmp_path / "iq").exists()
+
+
+def test_account_home_reads_a_bare_word_as_a_home_name(tmp_path):
+    from crowsnest.account import account_home
+
+    home = tmp_path / "home"
+    got = account_home(home="iq", config=_homes_config(tmp_path, home), environ={})
+    assert Path(got) == home
