@@ -3006,6 +3006,8 @@ def revive(
     from crowsnest.config import guard_settings
     from crowsnest.spawn import spawn as _spawn_session
 
+    # `--home iq` names a [[homes]] entry; read as a path it was `./iq`, a blank account.
+    home = guard.scoped_home(home, config=config) if home else home
     live = guard._local_sessions(home=home, config=config, is_alive=guard.claude_alive)
     for s in live:
         if s.name == name:
