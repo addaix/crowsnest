@@ -46,12 +46,12 @@ from pathlib import Path
 from crowsnest.config import CONSOLE_SOURCE, DFLT_DELIVER_SOURCES, SOURCE
 from crowsnest.live import publishable
 from crowsnest.publish import (
-    try_lock,
     DFLT_CONNECT_TIMEOUT,
     DFLT_TIMEOUT,
     attempt,
     is_remote,
     ssh_command,
+    try_lock,
 )
 
 __all__ = [
