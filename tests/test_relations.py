@@ -353,11 +353,14 @@ def test_the_words_for_a_held_message_are_inputs_and_only_one_is_printed():
     assert words.names("Held") is words.APPROVALS
     assert words.names("waiting for your yes") is words.APPROVALS
     assert words.names("approval card") is words.APPROVALS and words.names("map") is None
+    # the courier's own "pending" is another thing (approved, waiting for its session)
+    assert words.names("pending") is None
     assert words.waiting(2) == "2 approvals waiting"
     script = (Path(tools.__file__).parent / "data" / "relations" / "page.js").read_text()
     shown = " ".join(re.findall(r"'([^'\\]*(?:\\.[^'\\]*)*)'", script)).lower()
     for alias in ("waiting for your yes", "held message", "held intent", "approval card"):
         assert alias not in shown, alias
+    assert "stays held" not in shown
 
 
 def test_the_page_carries_the_document_and_no_text_can_close_its_script():

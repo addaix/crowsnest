@@ -254,3 +254,19 @@ def test_refresh_reads_every_watched_path_again_now(tmp_path):
     )
     assert out["seen"] == [1, 2]
     assert out["asked"] == ["GET /docs/intents"]
+
+
+@needs_node
+def test_a_request_that_never_answers_is_given_up_after_one_poll(tmp_path):
+    """A hung read would hold its path's poll for good, the last answer still on screen
+    as if it were current: it fails with a reason after one poll's length instead."""
+    out = run(
+        tmp_path,
+        """
+        const never = (url, init) => new Promise((_, no) => init.signal.addEventListener("abort", () => no(new Error("aborted"))));
+        const slow = cnHttpStore.make("/api/cn/", { pollSeconds: 0.05, fetch: never, document: page, setTimeout: setT, clearTimeout: clearT });
+        slow.collection("intents").onSnapshot(() => { out.read = true; }, (e) => { out.code = e.code; out.said = e.message; });
+        await new Promise((r) => setTimeout(r, 300));
+        """,
+    )
+    assert out == {"code": "timeout", "said": "no answer in 0.05 s"}

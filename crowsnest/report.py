@@ -732,7 +732,8 @@ const cnAttention = (() => {
 #: :class:`ConsoleStore` documents, so :data:`CONSOLE_SCRIPT` runs unchanged on either.
 #: A subscription is a poll, one per path however many listen, every ``pollSeconds`` while
 #: the page is visible and never while it is hidden; a write re-reads its collection at
-#: once, and ``refresh()`` re-reads every watched path. Credentials are the page's own same-origin cookie: nothing here authenticates.
+#: once, and ``refresh()`` re-reads every watched path. A request that has not answered
+#: after one poll's length is given up (code ``timeout``). Credentials are the page's own same-origin cookie: nothing here authenticates.
 HTTP_STORE_SCRIPT = r"""
 const cnHttpStore = (() => {
   "use strict";
@@ -749,7 +750,18 @@ const cnHttpStore = (() => {
     async function call(method, c, id, body) {
       const init = { method, credentials: "same-origin", cache: "no-store", headers: {} };
       if (body !== undefined) { init.headers["content-type"] = "application/json"; init.body = JSON.stringify(body); }
-      const r = await get(url(c, id), init);
+      // A request that never answers would hold its path's poll for good, with the last
+      // answer still on screen: give up after one poll's length and say so.
+      const stop = typeof AbortController === "function" ? new AbortController() : null;
+      let late = null;
+      if (stop) { init.signal = stop.signal; late = setTimeout(() => stop.abort(), pollSeconds * 1000); }
+      let r;
+      try { r = await get(url(c, id), init); }
+      catch (error) {
+        if (!stop || !stop.signal.aborted) throw error;
+        const e = new Error("no answer in " + pollSeconds + " s"); e.code = "timeout"; throw e;
+      }
+      finally { if (late !== null) clearTimeout(late); }
       if (method === "GET" && id !== undefined && r.status === 404) return null;
       if (!r.ok) {
         const e = new Error(r.status === 401 || r.status === 403 ? "signed out (" + r.status + ")" : "the server answered " + r.status);

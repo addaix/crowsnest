@@ -168,6 +168,15 @@ def place(page):
     return page.locator("#approvals")
 
 
+def no_alias(text):
+    """The older words for an approval are read, never printed."""
+    for alias in APPROVALS["aliases"]:
+        assert not re.search(rf"\b{re.escape(alias)}\b", text, re.IGNORECASE), (
+            alias,
+            text,
+        )
+
+
 def test_a_page_made_without_a_store_has_no_approvals_place(served):
     page = served("#approvals/20260101T111400Z-3f9a1c2e", console=None)
     assert page.locator("#lens-approvals").count() == 0
@@ -182,6 +191,7 @@ def test_with_nothing_waiting_the_name_stays_and_the_badge_goes(served):
     first.tap()
     lens_is(page, "approvals")
     expect(place(page)).to_contain_text(APPROVALS["empty"])  # the store has answered
+    no_alias(place(page).inner_text())
     badge_is(page, "")
     assert page.locator("#lens-approvals").get_attribute("aria-label") == "Approvals"
     assert page.locator(".ap-card").count() == 0
@@ -194,7 +204,8 @@ def test_the_count_is_the_number_of_cards_even_behind_many_newer_intents(served)
         kind="limit",
         limit={"source": "voice", "per_hour": 10},
     )
-    # an expired one still marked pending is not waiting: a tap on it would be refused
+    # past its expiry and not yet settled by the courier: it still waits, as the command
+    # line's list says too, and its card says the time has passed
     served.store.docs["20260101T100000Z-0ld00000"] = held(
         "too late",
         approval={
@@ -212,19 +223,20 @@ def test_the_count_is_the_number_of_cards_even_behind_many_newer_intents(served)
             "at": f"2026-01-01T12:{i % 60:02d}:00Z",
         }
     page = served()
-    badge_is(page, "2")
+    badge_is(page, "3")
     assert (
         page.locator("#lens-approvals").get_attribute("aria-label")
-        == "Approvals, 2 waiting"
+        == "Approvals, 3 waiting"
     )
     assert page.locator(".badge").count() == 1  # the page's only filled badge
     page.locator("#lens-approvals").tap()
-    expect(page.locator(".ap-card")).to_have_count(2)
-    expect(page.locator(".ap-head")).to_contain_text("2 waiting")
+    expect(page.locator(".ap-card")).to_have_count(3)
+    expect(page.locator(".ap-head")).to_contain_text("3 waiting")
     text = place(page).inner_text()
     assert "Message to parser@laptop" in text and "Limit raise for voice" in text
     assert "Rebase the branch and tell me what broke." in text
-    assert "too late" not in text
+    assert "too late" in text and "Expired at" in text and "by this device" in text
+    no_alias(text)
     assert "3f9a" in text  # the short id a person can say
     # Back returns to where one was: opening the place was going somewhere
     page.go_back()
@@ -293,9 +305,11 @@ def test_approve_writes_the_same_tap_and_the_count_drops_at_once(served):
         "decided_at": page.evaluate("new Date().toISOString()"),
     }
     served.store.docs[name]["status"] = "done"
+    served.store.docs[name]["delivery"] = "delivered"  # as the courier writes it
     refresh(page)
     expect(card).to_have_count(0)
     expect(place(page)).to_contain_text("Settled today (1)")
+    no_alias(place(page).inner_text())
 
 
 def test_a_tap_the_courier_refused_brings_the_buttons_back_with_its_reason(served):
@@ -316,6 +330,11 @@ def test_a_tap_the_courier_refused_brings_the_buttons_back_with_its_reason(serve
     )
     assert card.get_by_role("button", name="Approve").count() == 1
     badge_is(page, "1")
+    # tapping again counts: the tap just sent is newer than the refused one in the store
+    card.get_by_role("button", name="Approve").tap()
+    expect(card).to_contain_text("Approved. It goes out within a minute.")
+    badge_is(page, "")
+    assert [d["kind"] for d in served.store.added] == ["approve"]
 
 
 def test_a_tap_that_cannot_be_sent_says_so_and_keeps_the_card(served):
@@ -346,6 +365,7 @@ def test_a_count_that_cannot_be_read_never_reads_as_none(served):
         "Could not check for approvals: you are signed out."
     )
     assert APPROVALS["empty"] not in place(page).inner_text()
+    no_alias(place(page).inner_text())
     # signed out is mended by signing in, not by asking again: the button says which
     assert page.get_by_role("button", name="Sign in").count() == 1
     assert page.get_by_role("button", name="Try again").count() == 0
@@ -369,6 +389,8 @@ def test_a_link_to_one_approval_always_ends_in_words(served):
     served.store.docs[here] = held()
     served.store.docs[gone] = held(
         "old",
+        delivery="declined",  # as the courier writes it: the delivery follows the state
+        status="failed",
         approval={
             "state": "declined",
             "asked_at": "2026-01-01T10:14:00Z",

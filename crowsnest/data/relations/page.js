@@ -917,19 +917,21 @@
      a count that was true a minute ago is the one thing this place must not show. One
      test (held) says what waits; the number beside the name is how many rows it finds. */
   var AP = { state: APPROVALS_ON ? 'loading' : 'off', slow: false, error: '', code: '', checked: null, last: null, docs: [], sent: {}, busy: {}, failed: {}, landed: '', db: null, intents: null };
+  var POLL = ((CFG.console && CFG.console.poll) || 20) * 1000;
   var TAP_WAIT = 90000; /* how long a tap may go unanswered before the page offers the buttons again */
-  function held(d) {
-    var a = d && d.approval, until = a ? Date.parse(a.expires_at || '') : NaN;
-    return !!a && d.delivery === 'approval' && a.state === 'pending' && !(until <= Date.now());
+  function held(d) { /* the same test as the command line's (intents.held): past its expiry it still waits until the courier settles it */
+    var a = d && d.approval;
+    return !!a && d.delivery === 'approval' && a.state === 'pending';
   }
   function tapOf(id) { /* the newest Approve or Decline for this message: the store's copy, else the one just sent */
     var found = null;
     AP.docs.forEach(function (x) { var d = x.d; if ((d.kind === 'approve' || d.kind === 'decline') && d.of === id && (!found || String(d.at || '') > String(found.at || ''))) found = d; });
-    return found || AP.sent[id] || null;
+    var mine = AP.sent[id] || null;
+    return found && mine ? (String(mine.at) > String(found.at || '') ? mine : found) : (found || mine);
   }
   function answered(id) { /* tapped, and the courier has not yet said what became of it */
     var t = tapOf(id);
-    return !!t && (t.status || 'queued') === 'queued' && Date.now() - Date.parse(t.at || '') < TAP_WAIT;
+    return !!t && (t.status || 'queued') === 'queued' && Math.abs(Date.now() - Date.parse(t.at || '')) < TAP_WAIT; /* either clock may run ahead */
   }
   function apRows() { return AP.docs.filter(function (x) { return held(x.d); }).sort(function (a, b) { return String(a.d.approval.asked_at || '') < String(b.d.approval.asked_at || '') ? -1 : 1; }); }
   function apOpen() { return apRows().filter(function (x) { return !answered(x.id); }); }
@@ -939,32 +941,46 @@
     var m = Math.round((Date.parse(iso) - Date.now()) / 60000);
     return isNaN(m) ? '' : m < 1 ? 'in under a minute' : m < 60 ? 'in ' + m + ' min' : m < 2880 ? 'in ' + Math.round(m / 60) + ' h' : 'in ' + Math.round(m / 1440) + ' d';
   }
-  function pageAddress() { /* the address people open: the window around this frame, when it can be read */
-    try { if (window.top !== window) return window.top.location.origin + window.top.location.pathname; } catch (e) { /* another origin: this page's own */ }
-    return location.href.split('#')[0];
+  function around() { /* the window around this frame when it is this site's own, else this window */
+    try { if (window.top !== window && window.top.location.origin === location.origin) return window.top; } catch (e) { /* another origin */ }
+    return window;
   }
+  function pageAddress() { var w = around(); return w.location.origin + w.location.pathname; } /* the address people open */
   function approvalLink(id) { return pageAddress() + '#approvals/' + encodeURIComponent(id); }
   function apBadge() {
     var btn = $('lens-approvals'), b = $('ap-badge');
     if (!btn || !b) return;
-    var unsure = AP.state === 'failed' || (AP.state === 'loading' && AP.slow), n = AP.state === 'ok' ? apOpen().length : AP.last;
+    var old = AP.state === 'ok' && !!AP.checked && Date.now() - AP.checked > 3 * POLL; /* a read that hangs leaves the last count on screen: say it is not known */
+    var unsure = old || AP.state === 'failed' || (AP.state === 'loading' && AP.slow), n = AP.state === 'ok' ? apOpen().length : AP.last;
     var text = unsure ? (n ? n + '?' : '?') : (n ? String(n) : '');
     b.textContent = text;
     b.hidden = !text;
     b.className = 'badge' + (unsure ? ' unsure' : '');
     btn.setAttribute('aria-label', WORD.label + (unsure ? ', could not check' + (n ? ', ' + n + ' waiting when last checked' : '') : n ? ', ' + n + ' waiting' : ''));
   }
-  function apPaint() { apBadge(); if (S.lens === 'approvals') drawApprovals(); }
+  function apSig() { /* everything the place draws, as one string */
+    return JSON.stringify([AP.state, AP.error, AP.code, AP.last, S.approval, AP.busy, AP.failed, AP.docs.filter(function (x) { return x.d.approval || x.d.of; }).map(function (x) {
+      var t = tapOf(x.id);
+      return [x.id, x.d.delivery, (x.d.approval || {}).state, x.d.status, x.d.answer, x.d.of, answered(x.id), t && t.status, Date.parse((x.d.approval || {}).expires_at || '') <= Date.now()];
+    })]);
+  }
+  function apPaint() {
+    apBadge();
+    if (S.lens !== 'approvals') return;
+    var sig = apSig(), shown = $('ap-checked');
+    if (sig === AP.drawn && shown) { shown.textContent = AP.checked ? 'checked ' + clock(AP.checked.toISOString()) : ''; return; }
+    drawApprovals();
+  }
   function signIn() { /* signed out: load the page people open again, on this place, so its own login can run */
-    var to = pageAddress() + '#' + WORD.slug;
-    try { if (window.top !== window) { window.top.location.href = to; window.top.location.reload(); return; } } catch (e) { /* another origin: this page's own */ }
-    location.href = to; location.reload();
+    var w = around();
+    w.location.href = pageAddress() + '#' + WORD.slug;
+    w.location.reload();
   }
   function apRefresh() { if (AP.db && AP.db.refresh) AP.db.refresh(); }
   function apStart() {
     if (!APPROVALS_ON) return;
     try {
-      AP.db = cnHttpStore.make(CFG.console.url, { pollSeconds: CFG.console.poll || 20 });
+      AP.db = cnHttpStore.make(CFG.console.url, { pollSeconds: POLL / 1000 });
       AP.intents = AP.db.collection('intents');
     } catch (e) { AP.state = 'failed'; AP.error = 'the store could not be opened'; return; }
     /* Not answered within a second: say the count is not known, never an empty badge that reads as none. */
@@ -977,6 +993,8 @@
       apPaint();
     }, function (err) { AP.state = 'failed'; AP.error = why(err); AP.code = (err && err.code) || ''; apPaint(); });
     window.addEventListener('pageshow', function (ev) { if (ev.persisted) apRefresh(); });
+    setInterval(apBadge, POLL);
+    document.addEventListener('visibilitychange', apBadge);
   }
   function apSend(x, kind) {
     if (AP.busy[x.id]) return;
@@ -1015,13 +1033,13 @@
       head,
       el('p', { class: 'ap-meta', text: 'from ' + String(d.source || '?') + ' · asked ' + clock(a.asked_at) + (a.asked_at ? ', ' + age(a.asked_at) : '') }),
       el('p', { class: 'ap-words', text: String(d.text || '') }),
-      el('p', { class: 'ap-meta', text: 'Expires ' + clock(a.expires_at) + (a.expires_at ? ', ' + until(a.expires_at) : '') + '.' })
+      el('p', { class: 'ap-meta', text: Date.parse(a.expires_at || '') <= Date.now() ? 'Expired at ' + clock(a.expires_at) + ' by this device’s clock; the courier settles it within a minute.' : 'Expires ' + clock(a.expires_at) + (a.expires_at ? ', ' + until(a.expires_at) : '') + '.' })
     ]);
     var said = '';
     if (sent) said = tap.kind === 'approve' ? 'Approved. It goes out within a minute.' : 'Declined. Nothing will be sent.';
     else if (AP.failed[x.id]) said = AP.failed[x.id];
-    else if (tap && (tap.status || 'queued') === 'queued') said = 'No answer from the courier yet; the message stays held. You can tap again.';
-    else if (tap) said = 'The courier did not take that' + (tap.answer ? ': ' + tap.answer : '') + '. The message stays held.';
+    else if (tap && (tap.status || 'queued') === 'queued') said = 'No answer from the courier yet; the message still waits. You can tap again.';
+    else if (tap) said = 'The courier did not take that' + (tap.answer ? ': ' + tap.answer : '') + '. The message still waits.';
     if (said) card.appendChild(el('p', { class: 'ap-said' + (sent ? ' ok' : ''), role: sent ? 'status' : 'alert', text: said }));
     var acts = el('div', { class: 'ap-acts' });
     if (!sent) [['approve', 'Approve', 'Approving…', 'btn solid'], ['decline', 'Decline', 'Declining…', 'btn']].forEach(function (b) {
@@ -1037,7 +1055,9 @@
     var how = a.state === 'approved' ? 'approved' + when + (d.answer ? ' (' + d.answer + ')' : '')
       : a.state === 'declined' ? 'declined' + when + '; nothing was sent'
       : a.state === 'withdrawn' ? 'withdrawn by its sender' + when + '; nothing was sent'
-      : 'it expired' + (a.expires_at ? ' at ' + clock(a.expires_at) : '') + ' without an answer; nothing was sent';
+      : a.state === 'superseded' ? 'replaced by a newer request' + when + '; nothing was applied'
+      : a.state === 'expired' ? 'it expired' + (a.expires_at ? ' at ' + clock(a.expires_at) : '') + ' without an answer; nothing was sent'
+      : 'it no longer waits' + (d.answer ? ' (' + d.answer + ')' : '');
     return 'This approval is settled: ' + how + '. Nothing is left to do.';
   }
   function linkNote(rows) { /* a followed link always ends in words: found, settled, unknown, or could not check */
@@ -1052,11 +1072,12 @@
   }
   function drawApprovals() {
     var into = $('approvals'), rows = apRows(), open = rows.filter(function (x) { return !answered(x.id); });
+    AP.drawn = apSig();
     into.textContent = '';
     into.appendChild(el('div', { class: 'ap-head' }, [
       el('h2', { text: WORD.label }),
       el('span', { class: 'count', text: AP.state !== 'loading' && open.length ? open.length + ' waiting' : '' }),
-      el('span', { class: 'ap-checked', text: AP.checked ? 'checked ' + clock(AP.checked.toISOString()) : '' })]));
+      el('span', { class: 'ap-checked', id: 'ap-checked', text: AP.checked ? 'checked ' + clock(AP.checked.toISOString()) : '' })]));
     into.appendChild(el('p', { class: 'reg-note', text: WORD.says }));
     if (AP.state === 'failed') {
       var then = AP.checked ? ' Last checked ' + clock(AP.checked.toISOString()) + '; ' + (AP.last ? AP.last + (AP.last === 1 ? ' was' : ' were') : 'none were') + ' waiting then.' : '';
@@ -1070,7 +1091,7 @@
     if (note) into.appendChild(note);
     rows.forEach(function (x) { into.appendChild(apCard(x)); });
     if (AP.state === 'ok' && !rows.length) into.appendChild(el('p', { class: 'calm', text: WORD.empty }));
-    var today = new Date().toDateString(), done = AP.docs.filter(function (x) { var a = x.d.approval; return a && x.d.delivery === 'approval' && !held(x.d) && new Date(a.decided_at || x.d.answered_at || a.asked_at || 0).toDateString() === today; });
+    var today = new Date().toDateString(), done = AP.docs.filter(function (x) { var a = x.d.approval; return a && a.state && !held(x.d) && new Date(a.decided_at || x.d.answered_at || a.asked_at || 0).toDateString() === today; });
     if (done.length) {
       var fold = el('details', { class: 'more ap-done' }, [el('summary', { text: 'Settled today (' + done.length + ')' })]);
       done.forEach(function (x) {

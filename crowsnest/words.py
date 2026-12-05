@@ -42,7 +42,6 @@ APPROVALS: Mapping = MappingProxyType(
             "held intent",
             "held intents",
             "waiting for your yes",
-            "pending",
             "card",
             "approval card",
             "to approve",
