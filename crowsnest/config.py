@@ -954,6 +954,10 @@ class CourierSettings:
     #: session's own permission rules still apply). The owner's choice for voice, where a
     #: second tap on a page cannot be made.
     owner_screen: bool = True
+    #: Seconds between the checks of a long-running ``crowsnest courier`` (#328): it ticks
+    #: when the store holds something new, else about once a minute. ``0``: off, one tick
+    #: per call, as a scheduler runs it.
+    every: float = 0.0
 
 
 #: The config table holding ``crowsnest watch``'s selection (#141).
@@ -1029,6 +1033,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         approve_reveal = false   # the push names the target and the text's start
         owner_sources = []       # e.g. ["claude-ai"]: its messages are the owner's words
         owner_screen = true      # false: their card is the only yes, nothing held
+        every = 10               # seconds: run `crowsnest courier` as one long job (#328)
 
     Delivery and recording are off by default, so a table that says only ``remote``
     behaves as it did before they existed. ``deliver_sources`` names sources as

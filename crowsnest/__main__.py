@@ -1194,6 +1194,7 @@ def courier(
     remote: str | None = None,
     home: str | None = None,
     all_homes: bool = False,
+    every: float | None = None,
 ):
     """Carry the page's own console store both ways once, with no LLM.
 
@@ -1205,8 +1206,40 @@ def courier(
     disk, and writes the live status and the heartbeat. Ask, Tell and Start need a
     session: each becomes an `intent` line in `crowsnest watch`, and the session that acts
     on it answers with `crowsnest intent answer`.
+
+    `--every N` (seconds, at least 2; or `every` in `[courier]`; default off) keeps this
+    running instead of ticking once: each N seconds it lists what the store holds, and
+    runs a full tick when the page wrote something new, else about once a minute for the
+    heartbeat. A message queued with `intent put` then waits seconds, not a minute. Run it
+    as one long job (launchd KeepAlive, a systemd service) in place of the per-minute one;
+    an overlap with a scheduled tick is a no-op, as ever.
     """
+    from crowsnest.config import courier_settings
+
+    settings = courier_settings()
+    seconds = settings.every if every is None else float(every)
+    if seconds:
+        from crowsnest import courier as _courier
+
+        where = remote or settings.remote
+        if not where:
+            raise ValueError(
+                "the courier needs --remote HOST:PATH or `remote` in [courier]"
+            )
+
+        def tick_once():
+            moved = tools.courier(remote=where, home=home, all_homes=all_homes)
+            if any(moved.get(k) for k in _courier.SUMMARY_KEYS if k != "skipped"):
+                print(_courier_line(moved), flush=True)
+
+        _courier.run(tick_once, remote=where, every=seconds)
+        return ""
     moved = tools.courier(remote=remote, home=home, all_homes=all_homes)
+    return _courier_line(moved)
+
+
+def _courier_line(moved: dict) -> str:
+    """One tick's summary as the line `crowsnest courier` prints."""
     if moved.get("locked"):
         return "courier: another tick is carrying this store; nothing done"
     return (
