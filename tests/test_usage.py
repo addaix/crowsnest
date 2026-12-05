@@ -1,0 +1,106 @@
+"""``crowsnest usage``: the weekly reading from the status-line log (#207)."""
+
+# ruff: noqa: DTZ001  (the log's times are local wall-clock, naive by convention)
+
+import json
+from datetime import datetime
+
+import pytest
+
+from crowsnest import tools, usage
+from crowsnest.__main__ import main
+
+WEEK = 1796688000  # an arbitrary reset time, epoch seconds
+NOW = datetime(2026, 12, 5, 18, 10, 0)
+
+
+def _line(pct, *, t="2026-12-05 18:00:00", resets=WEEK, five=None):
+    limits = {"seven_day": {"used_percentage": pct, "resets_at": resets}}
+    if five is not None:
+        limits["five_hour"] = {"used_percentage": five}
+    return json.dumps({"t": t, "rate_limits": limits})
+
+
+def _log(tmp_path, profile, *lines):
+    (tmp_path / f"{profile}.jsonl").write_text("\n".join(lines) + "\n")
+    return tmp_path
+
+
+def test_a_stale_line_does_not_lower_the_reading(tmp_path):
+    """Sessions of different ages interleave stale readings: take the max, not the last."""
+    _log(tmp_path, "tw", _line(40), _line(46), _line(43), _line(44))
+    got = usage.read_usage("tw", usage_dir_=tmp_path, now=NOW)
+    assert got.pct == 46 and not got.reset_suspected
+    assert got.age_min == 10.0 and got.five_hour is None
+
+
+def test_only_the_newest_weeks_lines_count(tmp_path):
+    _log(tmp_path, "tw", _line(95, resets=WEEK - 604800), _line(5), _line(7))
+    assert usage.read_usage("tw", usage_dir_=tmp_path, now=NOW).pct == 7
+
+
+def test_an_off_cycle_reset_is_flagged_and_reads_the_low_values(tmp_path):
+    lines = [_line(96), _line(0), _line(1), _line(95), _line(0), _line(2)]
+    got = usage.read_usage("tw", usage_dir_=tmp_path_with(tmp_path, lines), now=NOW)
+    assert got.reset_suspected and got.pct == 2
+
+
+def tmp_path_with(tmp_path, lines):
+    return _log(tmp_path, "tw", *lines)
+
+
+def test_a_missing_log_names_the_fix(tmp_path):
+    with pytest.raises(FileNotFoundError, match="--snippet"):
+        usage.read_usage("tw", usage_dir_=tmp_path)
+
+
+def test_five_hour_is_read_when_present_and_said_absent_otherwise(tmp_path):
+    _log(tmp_path, "a", _line(10, five=30.0))
+    _log(tmp_path, "b", _line(10))
+    assert "five_hour=30%" in usage.read_usage("a", usage_dir_=tmp_path, now=NOW).line(
+        now=NOW
+    )
+    assert "five_hour=absent" in usage.read_usage("b", usage_dir_=tmp_path, now=NOW).line(
+        now=NOW
+    )
+
+
+def test_headroom_per_remaining_day_ranks_two_accounts(tmp_path):
+    soon = int(datetime(2026, 12, 7, 18, 10).timestamp())  # 2 days away
+    _log(tmp_path, "full", _line(85, resets=soon))
+    _log(tmp_path, "free", _line(9, resets=soon))
+    full = usage.read_usage("full", usage_dir_=tmp_path, now=NOW)
+    free = usage.read_usage("free", usage_dir_=tmp_path, now=NOW)
+    assert (
+        full.headroom_per_day(now=NOW) == 7.5 and free.headroom_per_day(now=NOW) == 45.5
+    )
+
+
+def test_tools_usage_reads_every_profile_and_reports_the_ones_it_cannot(tmp_path):
+    _log(tmp_path, "tw", _line(46))
+    (tmp_path / "bad.jsonl").write_text("garbage\n")
+    got = tools.usage(all_profiles=True, usage_dir=tmp_path, now=NOW)
+    assert [r["profile"] for r in got["readings"]] == ["tw"]
+    assert "bad" in got["errors"]
+
+
+def test_the_cli_prints_one_line_and_the_snippet(tmp_path, capsys):
+    _log(tmp_path, "tw", _line(46))
+    main(["usage", "--profile", "tw", "--usage-dir", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert out.startswith("tw  seven_day=46%  five_hour=absent  resets_at=")
+    main(["usage", "--snippet"])
+    assert "rate_limits" in capsys.readouterr().out
+
+
+def test_the_profile_defaults_to_the_only_log_and_refuses_to_guess_among_several(
+    tmp_path, monkeypatch
+):
+    monkeypatch.delenv("CLAUDE_PROFILE", raising=False)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "no-such-home"))
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(tmp_path / "none.toml"))
+    _log(tmp_path, "tw", _line(46))
+    assert usage.default_profile(usage_dir_=tmp_path) == "tw"
+    _log(tmp_path, "iq", _line(10))
+    with pytest.raises(ValueError, match="--profile"):
+        usage.default_profile(usage_dir_=tmp_path)

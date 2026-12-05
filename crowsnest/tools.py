@@ -1072,6 +1072,44 @@ def report(
     }
 
 
+def usage(
+    profile: str | None = None,
+    *,
+    all_profiles: bool = False,
+    usage_dir: str | Path | None = None,
+    window: int | None = None,
+    config: str | Path | None = None,
+    now=None,
+) -> dict:
+    """The weekly usage the status-line log holds (:mod:`crowsnest.usage`), JSON-able.
+
+    ``{"readings": [{profile, pct, resets_at, hours_to_reset, headroom_per_day,
+    age_min, reset_suspected, five_hour, ...}], "errors": {profile: why}}``. One profile
+    (default: the current account's), or every logged one with ``all_profiles``. The
+    profile names an account, not a machine.
+    """
+    from crowsnest import usage as _usage
+
+    options = {"usage_dir_": usage_dir, "now": now}
+    if window:
+        options["window"] = window
+    readings: list[dict] = []
+    errors: dict[str, str] = {}
+    if all_profiles:
+        for name, got in _usage.read_all(**options).items():
+            if isinstance(got, str):
+                errors[name] = got
+            else:
+                readings.append(got.to_dict(now=now))
+    else:
+        name = profile or _usage.default_profile(usage_dir_=usage_dir, config=config)
+        try:
+            readings.append(_usage.read_usage(name, **options).to_dict(now=now))
+        except (OSError, ValueError) as exc:
+            errors[name] = str(exc)
+    return {"readings": readings, "errors": errors}
+
+
 def publish(
     *,
     to: str | None = None,

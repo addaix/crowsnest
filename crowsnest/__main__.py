@@ -1002,6 +1002,48 @@ def _publish_locked(
     return f"published {result['bytes']} bytes to {result['to']}{took}{phases}"
 
 
+def usage(
+    *,
+    profile: str | None = None,
+    all: bool = False,
+    json: bool = False,
+    snippet: bool = False,
+    usage_dir: str | None = None,
+    window: int | None = None,
+) -> str:
+    """The weekly usage a token burn paces on, read from the status-line log (#207).
+
+    `crowsnest usage` prints one line for the current account: the weekly percentage
+    (the max over the last readings of the current week, never the last line alone, so
+    the log's stale lines do not flap it), `five_hour` (or `absent`, which is what every
+    payload logged so far shows), the reset time with the hours left, and the age of the
+    newest reading. The log advances only while a session of that account renders its
+    status line, so an old reading says so. A reading that fell with the reset time
+    unchanged is flagged as a suspected off-cycle reset.
+
+    `--profile P` names an account (not a machine); `--all` lists every logged one;
+    `--json` prints the readings, with `hours_to_reset` and `headroom_per_day` (points
+    left per remaining day: the account with more takes new work). `--snippet` prints
+    the status-line block that writes the log, for a machine that has none. `--usage-dir`
+    (or `$CLAUDE_USAGE_DIR`) is where the logs are; `--window N` is how many of the last
+    lines it reads.
+    """
+    from crowsnest import usage as _usage
+
+    if snippet:
+        return _usage.LOGGER_SNIPPET.rstrip("\n")
+    got = tools.usage(profile, all_profiles=all, usage_dir=usage_dir, window=window)
+    if json:
+        return _doc(got)
+    lines = [_usage.format_line(r) for r in got["readings"]]
+    lines += [f"{name}: {why}" for name, why in got["errors"].items()]
+    if not got["readings"]:
+        raise ValueError(
+            "\n".join(lines) or "no usage logs here (crowsnest usage --snippet)"
+        )
+    return "\n".join(lines)
+
+
 def _doc(doc: dict) -> str:
     return _json.dumps(doc, indent=2)
 
@@ -2807,6 +2849,7 @@ def cadence_off(name: str) -> str:
 
 _commands = [
     roster,
+    usage,
     show,
     turns,
     brief,

@@ -20,7 +20,7 @@ Usage now, the reset time, hours left. Take the reset time from the usage payloa
 
 Calibration from past burns: about **0.5 points per live worker-hour**, blended (Sonnet medium roughly 0.3 to 0.4, Opus high roughly 0.8 to 1.0, plus whatever its subagents spend). Two to three live workers held 1.6 to 2.8 points per hour. Size the plan so the committed work covers about 80% of the budget and a flex lane absorbs the rest, because estimates run both ways.
 
-The usage source must exist on the machine that runs the burn (the status line logs the payload's `rate_limits`). If it does not, installing that logger is wave 0; until then pace by worker-hours and ask the owner for a reading.
+Read the numbers with `crowsnest usage` (`--all` for every account, `--json` for a script): it filters the log's stale lines, flags a suspected off-cycle reset and says how old the reading is. If it says there is no reading, `crowsnest usage --snippet` prints the status-line logger, and installing it is wave 0; until then pace by worker-hours and ask the owner for a reading.
 
 ## 2. Check what the other accounts are doing, first
 
