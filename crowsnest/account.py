@@ -314,9 +314,7 @@ def is_home_name(home: str | Path | None) -> bool:
     if home is None or isinstance(home, Path):
         return False
     text = str(home)
-    return bool(text) and not (
-        "/" in text or "\\" in text or text.startswith(("~", "."))
-    )
+    return bool(text) and not ("/" in text or "\\" in text or text.startswith(("~", ".")))
 
 
 def account_home(

@@ -279,9 +279,7 @@ def _homes_config(tmp_path, home):
     return config
 
 
-def test_revive_takes_a_home_name_not_a_relative_folder(
-    tmp_path, monkeypatch, started
-):
+def test_revive_takes_a_home_name_not_a_relative_folder(tmp_path, monkeypatch, started):
     """`--home iq` once started the session under `./iq`: a blank account, stuck on the theme picker."""
     home = tmp_path / "home"
     _dead_session(home, 901, "s1", "cn-x")
