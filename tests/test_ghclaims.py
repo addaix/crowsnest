@@ -541,3 +541,141 @@ def test_tick_releases_a_lapsed_claim_of_an_ended_session_and_prunes():
 def test_an_unreadable_record_is_skipped():
     store = {"x1234": {"claims": "garbage"}, "y1234": "not a dict"}
     assert ghclaims.local_claims(store, now=NOW) == []
+
+
+# --- coverage lane: the transport, the guards and the per-entry error paths ----------
+
+
+class _Done:
+    def __init__(self, out="", err="", rc=0):
+        self.stdout, self.stderr, self.returncode = out, err, rc
+
+
+def _run(monkeypatch, done, seen=None):
+    import subprocess
+
+    def fake(argv, **kw):
+        if seen is not None:
+            seen.update(argv=argv, **kw)
+        return done
+
+    monkeypatch.setattr(subprocess, "run", fake)
+
+
+def test_gh_api_reads_comments_whole_and_sends_a_body_on_stdin(monkeypatch):
+    seen = {}
+    _run(monkeypatch, _Done('[[{"id": 1}], [{"id": 2}], null]'), seen)
+    got = ghclaims.gh_api("GET", "repos/o/r/issues/7/comments")
+    assert got == [{"id": 1}, {"id": 2}] and "--slurp" in seen["argv"]
+    _run(monkeypatch, _Done('{"id": 3}'), seen)
+    assert ghclaims.gh_api("POST", "repos/o/r/issues/7/comments", {"body": "x"}) == {
+        "id": 3
+    }
+    assert seen["argv"][-2:] == ["--input", "-"] and json.loads(seen["input"]) == {
+        "body": "x"
+    }
+    _run(monkeypatch, _Done(""), seen)
+    assert ghclaims.gh_api("GET", "user") is None  # an empty answer is null
+
+
+def test_gh_api_failures_say_what_gh_said(monkeypatch):
+    _run(monkeypatch, _Done(err="HTTP 404\nNot Found", rc=1))
+    with pytest.raises(ghclaims.ForgeError, match="Not Found"):
+        ghclaims.gh_api("GET", "repos/o/r")
+    _run(monkeypatch, _Done(rc=1))
+    with pytest.raises(ghclaims.ForgeError, match="failed"):
+        ghclaims.gh_api("GET", "repos/o/r")
+    _run(monkeypatch, _Done("<html>"))
+    with pytest.raises(ghclaims.ForgeError, match="not JSON"):
+        ghclaims.gh_api("GET", "repos/o/r")
+
+
+def test_no_login_means_gh_is_not_authenticated():
+    with pytest.raises(ghclaims.ForgeError, match="authenticated"):
+        ghclaims._viewer(lambda m, p, b=None: {})
+
+
+def test_claim_and_release_need_a_session_id_that_looks_like_one():
+    with pytest.raises(ValueError, match="inside the session"):
+        claim(URL, {"name": "x"}, **ALLOW, gh=Forge(), store={}, now=NOW)
+    with pytest.raises(ValueError, match="not a session id"):
+        claim(URL, {"session_id": "../etc"}, **ALLOW, gh=Forge(), store={}, now=NOW)
+    with pytest.raises(ValueError, match="inside the session"):
+        release(URL, {"name": "x"}, gh=Forge(), store={}, now=NOW)
+
+
+def test_a_repo_that_cannot_be_read_is_kept_locally_when_posting_is_not_allowed():
+    def down(method, path, body=None):
+        raise ghclaims.ForgeError("offline")
+
+    store = {}
+    got = claim(URL, ME, gh=down, store=store, now=NOW)  # no repos allowed
+    assert got["checked"] is False and "kept here" in got["why"]
+    assert store[ME["session_id"]]["claims"]
+    with pytest.raises(ghclaims.ForgeError):
+        claim(
+            URL, ME, **ALLOW, gh=down, store={}, now=NOW
+        )  # allowed: the failure is real
+
+
+def test_release_all_skips_what_is_past_its_deadline():
+    forge, store = Forge(), {}
+    claim(URL, ME, **ALLOW, gh=forge, store=store, now=NOW)
+    done = release_all(ME, gh=forge, store=store, deadline=-1, now=NOW)
+    assert done == [{"target": URL, "error": "skipped: past the deadline"}]
+    assert ghclaims.parse_body(forge.comments[0]["body"])["state"] == "claimed"
+
+
+def test_tick_reports_a_failing_entry_and_goes_on():
+    forge, store = Forge(), {}
+    claim(URL, ME, **ALLOW, gh=forge, store=store, now=NOW)
+
+    class Broken(Forge):
+        def __call__(self, method, path, body=None):
+            raise RuntimeError("boom")
+
+    out = ghclaims.tick(set(), **ALLOW, gh=Broken(), store=store, now=NOW)
+    assert out["released"] == [] and "RuntimeError: boom" in out["errors"][0]["error"]
+
+
+def test_tick_reports_a_lost_claim_whose_release_fails(monkeypatch):
+    forge, store = Forge(), {}
+    claim(URL, ME, **ALLOW, hours=5, gh=forge, store=store, now=NOW)
+
+    def held(*a, **k):
+        raise ClaimHeld("taken", {})
+
+    def broken(*a, **k):
+        raise RuntimeError("cannot release")
+
+    monkeypatch.setattr(ghclaims, "claim", held)
+    monkeypatch.setattr(ghclaims, "release", broken)
+    out = ghclaims.tick({ME["session_id"]}, **ALLOW, gh=forge, store=store,
+                        now=NOW + timedelta(hours=4))  # fmt: skip
+    assert out["lost"] == [URL] and out["errors"][0]["error"] == "cannot release"
+
+
+def test_prune_skips_unreadable_records_and_keeps_what_is_recent():
+    store = {
+        "good1234": {"claims": {"o/r#1": {"state": "claimed", "until": ghclaims._iso(NOW)}}},
+        "bad12345": {"claims": 5},
+        "old12345": {"claims": {"o/r#2": {"state": "released",
+                                          "released_at": "2020-01-01T00:00:00Z"}},
+                     },
+    }  # fmt: skip
+    ghclaims._prune(store, NOW - timedelta(days=1))
+    assert set(store) == {"good1234", "bad12345"}
+
+
+def test_setting_and_resetting_a_status_fail_soft():
+    target = ghclaims.parse_target(URL)
+
+    def down(method, path, body=None):
+        raise ghclaims.ForgeError("no")
+
+    assert ghclaims._set_status(target, "Todo", down) is False
+    assert ghclaims._reset_status(target, down) is False
+    assert (
+        ghclaims._set_status(target, "Todo", lambda m, p, b=None: {"status": "Todo"})
+        is False
+    )
