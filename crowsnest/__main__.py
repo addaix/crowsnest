@@ -1718,6 +1718,7 @@ def tell(
     home: str | None = None,
     all_homes: bool = False,
     exact: bool = False,
+    expects_reply: bool = False,
 ):
     """Message a live session through its inbox socket, from any session or script.
 
@@ -1730,6 +1731,8 @@ def tell(
     machine. Each message sent is a `message` line in the event log (`crowsnest log`).
     Whether the session accepts it is its own `crossSessionInbound` setting. `--exact`
     takes only a whole name or id, never a prefix: for a script nobody watches.
+    `--expects-reply` says you wait on an answer: the relations graph then draws you as
+    waiting on that session until it messages you back.
     """
     from crowsnest.switchboard import MAX_TEXT
 
@@ -1743,6 +1746,7 @@ def tell(
         home=home,
         all_homes=all_homes,
         exact=exact,
+        expects_reply=expects_reply,
     )
     said = f"told {sent['to']} ({sent['status']}), as {sent['sender']}"
     if sent["inbound"] != "accept":
