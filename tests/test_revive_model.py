@@ -328,9 +328,7 @@ def test_killed_sessions_falls_back_to_the_event_logs_batch_of_exits(tmp_path):
     ]
     rows.append(_exit_line("s9", "w9", "2026-12-05T10:00:06+00:00", status="idle"))
     # s1 wrote a line after its exit: it was resumed, so it was not killed after all
-    rows.append(
-        {"event": "stop", "session_id": "s1", "at": "2026-12-05T11:00:00+00:00"}
-    )
+    rows.append({"event": "stop", "session_id": "s1", "at": "2026-12-05T11:00:00+00:00"})
     log.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
     for i in (0, 1, 2, 3):  # s4 has no transcript left: it cannot be resumed
         _transcript(home, f"s{i}", {"type": "user", "cwd": CWD}, _request("m", "high"))
@@ -342,9 +340,7 @@ def test_killed_sessions_falls_back_to_the_event_logs_batch_of_exits(tmp_path):
     assert sorted(k["name"] for k in got) == ["w0", "w2", "w3"]
     assert {k["source"] for k in got} == {"events"} and got[0]["cwd"] == CWD
     assert got[0]["model"] == "m" and got[0]["effort"] == "high"
-    off = tools.killed_sessions(
-        home=home, config=cfg, events_path=log, from_events=False
-    )
+    off = tools.killed_sessions(home=home, config=cfg, events_path=log, from_events=False)
     assert off == []
     # two exits are a person closing sessions, not a kill
     log.write_text("\n".join(json.dumps(r) for r in rows[:2]) + "\n")
