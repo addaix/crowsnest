@@ -423,7 +423,8 @@ changes a source’s limit, kept in this machine’s state: a lower limit, or <c
 (pause), applies at once; a higher one is held for the page’s Approve like a held
 message, and applies only on that tap. Every change is pushed (<code class="docutils literal notranslate"><span class="pre">announce</span></code>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">burst</span></code> (#290), when above 0, also holds each of those sources to at most
-<code class="docutils literal notranslate"><span class="pre">burst</span></code> released in any minute (<code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.intents.BURST_WINDOW</span></code>), counted
+<code class="docutils literal notranslate"><span class="pre">burst</span></code> (a whole number, or a <code class="docutils literal notranslate"><span class="pre">{source:</span> <span class="pre">n}</span></code> table whose <code class="docutils literal notranslate"><span class="pre">*</span></code> entry is the
+default and whose <code class="docutils literal notranslate"><span class="pre">0</span></code> entry turns a source off) released in any minute (<code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.intents.BURST_WINDOW</span></code>), counted
 from the same release times: the rest wait in the same queue, oldest first, and
 their status line names both limits. It bounds what reaches a session: a released
 message held for a busy session is delivered later only while its source has
@@ -479,7 +480,7 @@ burst room. <code class="docutils literal notranslate"><span class="pre">0</span
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=18e9a458"></script>
+      <script src="../_static/documentation_options.js?v=7a1c24d3"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

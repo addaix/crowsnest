@@ -178,7 +178,8 @@ unless the config file’s `[courier]` table turns them on (read by
   (pause), applies at once; a higher one is held for the page’s Approve like a held
   message, and applies only on that tap. Every change is pushed (`announce`).
 - `burst` (#290), when above 0, also holds each of those sources to at most
-  `burst` released in any minute (`crowsnest.intents.BURST_WINDOW`), counted
+  `burst` (a whole number, or a `{source: n}` table whose `*` entry is the
+  default and whose `0` entry turns a source off) released in any minute (`crowsnest.intents.BURST_WINDOW`), counted
   from the same release times: the rest wait in the same queue, oldest first, and
   their status line names both limits. It bounds what reaches a session: a released
   message held for a busy session is delivered later only while its source has

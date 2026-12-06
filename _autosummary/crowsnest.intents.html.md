@@ -59,8 +59,9 @@ offer to batch further requests into one message to the lookout.
 | [`approval_link`](#crowsnest.intents.approval_link)(page, intent)                      | The address of one approval: `page` (the page people open) followed by `#approvals/<intent id>`, which that page lands on; `""` when no page is named.                                       |
 |---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`approvals`](#crowsnest.intents.approvals)(\*, store[, page])                     | Every intent that has an approval record, waiting or settled, oldest first.                                                                                                                  |
-| [`budget`](#crowsnest.intents.budget)(source, \*, store, pinned[, now])         | How much of `source`'s hourly limit is left: `{source, per_hour, used, left, frees_at}`.                                                                                                     |
+| [`budget`](#crowsnest.intents.budget)(source, \*, store, pinned[, now])         | How much of `source`'s hourly limit is left: `{source, per_hour, used, left, frees_at}`, and `per_minute` (the burst limit) when there is one.                                               |
 | [`budget_line`](#crowsnest.intents.budget_line)(budget, \*[, warn_left, batch_left]) | The one line a sender's answer ends with: what is left this hour, and what the assistant should do about it, worded to be said aloud in one short sentence.                                  |
+| [`bursts_in_force`](#crowsnest.intents.bursts_in_force)(store)                           | The per-minute burst limits the courier last published (`{source or "*": n}`), `{}` when none.                                                                                               |
 | [`held`](#crowsnest.intents.held)(\*, store[, page])                          | The intents waiting for the owner's tap on the page, oldest first (#137).                                                                                                                    |
 | [`keyed_id`](#crowsnest.intents.keyed_id)(key)                                    | The id of the intent queued with idempotency key `key`: the same on every retry.                                                                                                             |
 | [`limit`](#crowsnest.intents.limit)(source, per_hour, \*, store[, by, now])    | Ask the courier to set `source`'s hourly limit to `per_hour`; the record.                                                                                                                    |
@@ -130,7 +131,7 @@ as a search that should lead to what became of it.
 ### crowsnest.intents.budget(source, , store, pinned, now=None)
 
 How much of `source`’s hourly limit is left: `{source, per_hour, used, left,
-frees_at}`.
+frees_at}`, and `per_minute` (the burst limit) when there is one.
 
 `per_hour` is the limit in force ([`limits_in_force()`](#crowsnest.intents.limits_in_force)), else `pinned` (the
 sender’s own pin). `used` counts the source’s messages queued in the last hour,
@@ -168,6 +169,15 @@ True
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.intents.bursts_in_force(store)
+
+The per-minute burst limits the courier last published (`{source or "*": n}`),
+`{}` when none. Display only; a value that is not a whole number from 1 to
+`MAX_LIMIT` is ignored.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 ### crowsnest.intents.held(, store, page='')
 
