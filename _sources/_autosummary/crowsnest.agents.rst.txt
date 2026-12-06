@@ -16,5 +16,6 @@ crowsnest.agents
    
       blocked
       blocked_background
+      blocked_in_homes
       read
    
