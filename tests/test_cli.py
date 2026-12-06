@@ -555,3 +555,22 @@ def test_a_background_session_the_roster_already_lists_is_not_listed_as_holding_
     ]
     got = tools.roster(home=str(home), background=lambda: agents.blocked(entries))
     assert [b["name"] for b in got["background_blocked"]] == ["gone"]
+
+
+def test_all_homes_lists_the_blocked_background_sessions_of_each_home(
+    home, capsys, monkeypatch
+):
+    """#402 item 4: `claude agents` reads one account, so --all-homes asks each home."""
+    from crowsnest import agents
+
+    row = {
+        "name": "iq-job", "session_id": "q1", "cwd": "/w", "state": "blocked",
+        "started_at": 1_700_000_000.0, "home": "iq",
+        "attach": "CLAUDE_CONFIG_DIR=/h/iq claude attach iq-job",
+    }  # fmt: skip
+    monkeypatch.setattr(agents, "blocked_in_homes", lambda **kw: [row])
+    monkeypatch.setattr(agents, "blocked_background", lambda **kw: [])
+    main(["--all-homes"])
+    out = capsys.readouterr().out
+    assert "1 background session(s) wait on you" in out
+    assert "CLAUDE_CONFIG_DIR=/h/iq claude attach iq-job" in out
