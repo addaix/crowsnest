@@ -3110,7 +3110,7 @@ def archivable(
     from crowsnest.ledger import ledger_dir as dflt_ledger_dir
 
     folder = dflt_ledger_dir(ledger_dir)
-    update_ledger(label, ledger_dir=folder, state=state)
+    update_ledger(label, ledger_dir=folder, state=state, restamp=True)
     path = ledger_path(label, ledger_dir=folder).resolve()
     doc = claims.record({**me, "name": label}, ledger=path, state=state, store=store)
     # A finished session lets go of the issues it claimed (ADR 0002). Best effort and

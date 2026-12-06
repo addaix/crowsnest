@@ -58,10 +58,11 @@ somewhere else.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -318,13 +319,58 @@ def read_ledger(name: str, *, ledger_dir: str | Path | None = None) -> dict:
     }
 
 
-def update_ledger(name: str, *, ledger_dir: str | Path | None = None, **fields) -> dict:
+def _stamp(state) -> str:
+    """The ``state at`` value for these words: the time and a short hash of the words.
+
+    The hash is what lets a reader tell a stamp that still belongs to the words from one a
+    hand edit left behind (:func:`state_stamp`, #393).
+    """
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return f"{now} #{_digest(state)}"
+
+
+def _digest(state) -> str:
+    """A short hash of the words of ``state`` as they read back: a list written as bullets
+    and the same words read from the file hash alike."""
+    text = state if isinstance(state, str) else "\n".join(str(x) for x in state or [])
+    words = " ".join(re.sub(r"^\s*[-*]\s+", "", ln).strip() for ln in text.splitlines())
+    return hashlib.sha256(" ".join(words.split()).encode()).hexdigest()[:8]
+
+
+def state_stamp(fields: Mapping) -> str:
+    """The time of the ``state`` words, or ``''`` when the stamp is for other words.
+
+    >>> s = _stamp('done — merged')
+    >>> state_stamp({'state': 'done — merged', 'state_at': s}) == s.split(' #')[0]
+    True
+    >>> state_stamp({'state': 'done — merged by hand', 'state_at': s})
+    ''
+    >>> state_stamp({'state': 'x', 'state_at': '2026-12-01T10:00:00+00:00'})  # no hash: older ledger
+    '2026-12-01T10:00:00+00:00'
+    """
+    stamp = str(fields.get("state_at") or "").strip()
+    when, _, digest = stamp.partition(" #")
+    if digest and digest != _digest(fields.get("state") or ""):
+        return ""
+    return when
+
+
+def update_ledger(
+    name: str,
+    *,
+    ledger_dir: str | Path | None = None,
+    restamp: bool = False,
+    **fields,
+) -> dict:
     """Rewrite the named fields of one ledger and leave every other byte of it alone.
 
     Each value is a string (one line, or several) or a sequence of strings (rendered as
     bullets); ``None`` means *do not touch this field*, and ``''`` means *empty it*. A
     field the file does not yet have is appended after the ones it does, above the free
     part. The file is created from a template when it is missing.
+
+    ``restamp`` dates ``state`` now even when its words are unchanged (``archivable``: the
+    session just vouched for them, #393).
 
     Raises ``ValueError`` on a name that is not one of :data:`FIELDS` -- a typo that
     silently wrote nothing would be worse than a stack trace.
@@ -346,8 +392,10 @@ def update_ledger(name: str, *, ledger_dir: str | Path | None = None, **fields) 
         # words of ``state`` carry the time they were written (#312). A rewrite of the
         # same words keeps its stamp.
         before = next((_value_of(raw) for key, raw in parsed if key == "state"), None)
-        if before is None or _flat(before) != _flat(wanted["state"]):
-            wanted["state_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        stamp = next((_value_of(raw) for key, raw in parsed if key == "state_at"), "")
+        stale = state_stamp({"state": before or "", "state_at": stamp}) == ""
+        if restamp or before is None or stale or _flat(before) != _flat(wanted["state"]):
+            wanted["state_at"] = _stamp(wanted["state"])
     lines = list(preamble)
     for key, raw in parsed:
         lines += _render(key.replace("_", " "), wanted[key]) if key in wanted else raw
