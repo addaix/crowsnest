@@ -94,6 +94,8 @@ def test_publish_renders_and_delivers_through_the_seam(tmp_path, monkeypatch):
     )
     assert out["to"] == "somewhere" and out["bytes"] > 0
     assert sent["html"].lstrip().lower().startswith("<!doctype html")
+    # The run's generation budget is said in the result, nothing skipped here (#221).
+    assert out["generation_budget"]["skipped"] == 0
 
 
 def test_publish_reads_the_config_file(tmp_path, monkeypatch):

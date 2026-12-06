@@ -24,11 +24,14 @@ no watcher and reads no project's instructions.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
 import subprocess
 import tempfile
+import threading
+import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
 from datetime import datetime, timezone
 from pathlib import Path
@@ -196,6 +199,71 @@ def kept(answer: Mapping) -> dict:
     return {"line": line, "cites": cites, "verdict": "ok"}
 
 
+#: How long a run may spend generating lines (actions, gists, half pages, pairings) before
+#: the rest are skipped for this run (#221). The page is rendered without them and says so.
+DFLT_BUDGET_S = 300.0
+
+
+class GenerationSkipped(ValueError):
+    """A line was not generated: the run's budget is spent, or ``claude`` cannot start."""
+
+
+class Budget:
+    """The generation budget of one run: wall-clock seconds from its start, shared by every
+    synthesiser the run makes, and a latch for "``claude`` cannot start at all".
+
+    Callers already treat a synthesiser that raises as a failed line and carry on, so the
+    budget needs no change to them: once spent, each further call raises
+    :class:`GenerationSkipped` at once and is counted in :attr:`skipped`.
+    """
+
+    def __init__(self, seconds: float = DFLT_BUDGET_S, *, clock=time.monotonic):
+        self.seconds = float(seconds)
+        self._clock = clock
+        self._began = clock()
+        self.unavailable = ""
+        self.skipped = 0
+        self._lock = threading.Lock()
+
+    @property
+    def spent(self) -> bool:
+        return self.seconds > 0 and self._clock() - self._began >= self.seconds
+
+    def check(self) -> None:
+        reason = self.unavailable or ("budget spent" if self.spent else "")
+        if reason:
+            with self._lock:
+                self.skipped += 1
+            raise GenerationSkipped(reason)
+
+    def mark_unavailable(self, why: str) -> None:
+        self.unavailable = self.unavailable or why
+
+    def report(self) -> dict:
+        return {
+            "budget_s": self.seconds,
+            "spent": self.spent,
+            "skipped": self.skipped,
+            "unavailable": self.unavailable,
+        }
+
+
+_ACTIVE: Budget | None = None
+
+
+@contextlib.contextmanager
+def generation_budget(seconds: float | None = None, *, clock=time.monotonic):
+    """Bound the generation inside the block: every :func:`claude_synthesiser` call made
+    in it (in any thread) draws on one :class:`Budget`. ``seconds=0`` is no bound."""
+    global _ACTIVE
+    budget = Budget(DFLT_BUDGET_S if seconds is None else seconds, clock=clock)
+    before, _ACTIVE = _ACTIVE, budget
+    try:
+        yield budget
+    finally:
+        _ACTIVE = before
+
+
 def claude_synthesiser(
     *,
     model: str = DFLT_MODEL,
@@ -210,6 +278,18 @@ def claude_synthesiser(
     from crowsnest.hook import QUIET_ENV_VAR
 
     def synthesise(brief: Mapping) -> Mapping:
+        budget = _ACTIVE
+        if budget is not None:
+            budget.check()
+        try:
+            return _ask(brief, budget)
+        except (FileNotFoundError, PermissionError) as exc:
+            # `claude` cannot start (not on a scheduler's PATH): not again this run.
+            if budget is not None:
+                budget.mark_unavailable(f"claude cannot start: {exc}")
+            raise
+
+    def _ask(brief: Mapping, budget) -> Mapping:
         claude = binary
         if claude is None:
             from crowsnest.account import claude_bin

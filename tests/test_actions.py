@@ -5,6 +5,7 @@ The synthesiser is a stand-in; nothing here runs a model.
 
 from __future__ import annotations
 
+import sys
 from datetime import datetime, timezone
 
 import pytest
@@ -213,3 +214,62 @@ def test_a_clause_that_cannot_stand_alone_points_to_the_source():
     )
     assert "gen-tag" in _raw_action(_Sanitizer(), "npm scope or unscoped names")
     assert _first_clause("Set it. Then more.") == "Set it."
+
+
+# --------------------------------------------------------------------------------------
+# The run's generation budget (#221)
+
+
+def _script(tmp_path, body):
+    path = tmp_path / "claude"
+    path.write_text("#!/bin/sh\n" + body + "\n")
+    path.chmod(0o755)
+    return str(path)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in claude is a shell script")
+def test_a_spent_budget_skips_the_rest_without_starting_claude(tmp_path):
+    ran = tmp_path / "ran"
+    binary = _script(
+        tmp_path,
+        f'echo x >> {ran}; echo \'{{"result": "{{\\"line\\": \\"Say yes\\", '
+        f'\\"cites\\": [], \\"verdict\\": \\"ok\\"}}"}}\'',
+    )
+    clock = iter([0.0, 1.0, 400.0, 400.0, 400.0])
+    synth = actions.claude_synthesiser(binary=binary)
+    brief = {"asks": ["x"], "refs": [], "kind": ""}
+    with actions.generation_budget(300, clock=lambda: next(clock)) as budget:
+        assert synth(brief)["line"] == "Say yes"
+        with pytest.raises(actions.GenerationSkipped):
+            synth(brief)
+    assert ran.read_text().count("x") == 1  # the second call never started claude
+    assert budget.skipped == 1 and budget.report()["spent"] is True
+
+
+def test_a_claude_that_cannot_start_is_not_tried_again_in_the_run(tmp_path):
+    synth = actions.claude_synthesiser(binary=str(tmp_path / "no-such-claude"))
+    brief = {"asks": ["x"], "refs": [], "kind": ""}
+    with actions.generation_budget(300) as budget:
+        with pytest.raises(FileNotFoundError):
+            synth(brief)
+        with pytest.raises(actions.GenerationSkipped, match="cannot start"):
+            synth(brief)
+    assert budget.unavailable and budget.skipped == 1
+
+
+def test_refresh_under_a_spent_budget_counts_failures_and_leaves_the_store(tmp_path):
+    store = {}
+    synth = actions.claude_synthesiser(binary=str(tmp_path / "no-such-claude"))
+    rows = [needs("a", "one"), needs("b", "two")]
+    with actions.generation_budget(300):
+        counts = actions.refresh(
+            rows, item=item, rev=rev, store=store, synthesiser=synth, now=NOW
+        )
+    assert counts["made"] == 0 and counts["failed"] == 2 and store == {}
+
+
+def test_outside_a_budget_nothing_changes(tmp_path):
+    assert actions._ACTIVE is None
+    with actions.generation_budget(0) as budget:  # 0: no bound
+        assert not budget.spent
+    assert actions._ACTIVE is None

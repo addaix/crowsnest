@@ -1018,6 +1018,14 @@ def _publish_locked(
             "set claude_bin in the config file",
             file=sys.stderr,
         )
+    spent = result.get("generation_budget") or {}
+    if spent.get("skipped"):
+        # Said, so the page's missing lines are explained in the scheduler's log (#221).
+        why = spent.get("unavailable") or f"the {spent['budget_s']:.0f}s budget was spent"
+        print(
+            f"crowsnest: skipped {spent['skipped']} generated lines this run ({why})",
+            file=sys.stderr,
+        )
     from crowsnest.publish import span
 
     took = f" in {span(result['seconds'])}" if "seconds" in result else ""

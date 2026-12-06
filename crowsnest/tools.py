@@ -1206,8 +1206,16 @@ def publish(
     blocked: bool | None = None,
     questions: bool | None = None,
     pages_root: str | Path | None = None,
+    generation_budget: float | None = None,
 ) -> dict:
     """Render the report as a whole page and deliver it where its owner reads it.
+
+    ``generation_budget`` is how many seconds the run may spend generating lines (actions,
+    gists, half pages, pairings; default :data:`crowsnest.actions.DFLT_BUDGET_S`, ``0`` for
+    no bound): past it, the lines not yet made are skipped for this run, the page is
+    rendered without them and still delivered, and ``result["generation_budget"]`` says
+    how many were skipped (#221). A ``claude`` that cannot start is not tried again in the
+    run.
 
     The destination is ``to`` (a local path, or ``[user@]host:path`` sent by rsync over
     ssh) or ``command`` (argv with ``{page}`` for the rendered file); without either, the
@@ -1277,25 +1285,28 @@ def publish(
                 "publish needs a destination: --to PATH or HOST:PATH, or a [publish] "
                 "table in the config file with `to` or `command`"
             )
-    made = report(
-        home=home,
-        all_homes=all_homes,
-        config=config,
-        tz=tz,
-        plain=plain,
-        row_context=row_context,
-        open_helper=True,
-        interactive=bool(console),
-        console=console or None,
-        refs=refs,
-        actions=actions,
-        owed=owed,
-        blocked=blocked,
-        questions=questions,
-        questions_page=bool(asked_to),
-        pages=session_settings.pages,
-        pages_root=pages_root,
-    )
+    from crowsnest import actions as _actions
+
+    with _actions.generation_budget(generation_budget) as budget:
+        made = report(
+            home=home,
+            all_homes=all_homes,
+            config=config,
+            tz=tz,
+            plain=plain,
+            row_context=row_context,
+            open_helper=True,
+            interactive=bool(console),
+            console=console or None,
+            refs=refs,
+            actions=actions,
+            owed=owed,
+            blocked=blocked,
+            questions=questions,
+            questions_page=bool(asked_to),
+            pages=session_settings.pages,
+            pages_root=pages_root,
+        )
     page = (
         Path(page_path).expanduser()
         if page_path
@@ -1319,6 +1330,7 @@ def publish(
         "bytes": page.stat().st_size,
         "made_at": made["made_at"],
         "generated": made.get("generated") or {},
+        "generation_budget": budget.report(),
     }
     if beside_to:
         # The same rows, the same moment: the relations page never disagrees with the
