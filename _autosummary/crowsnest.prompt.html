@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.prompt - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.publish" href="crowsnest.publish.html" /><link rel="prev" title="crowsnest.pressure" href="crowsnest.pressure.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.prompt"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.prompt.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.agents.html">crowsnest.agents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.digest.html">crowsnest.digest</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pace.html">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pressure.html">crowsnest.pressure</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.prompt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.records.html">crowsnest.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.schedule.html">crowsnest.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.standing.html">crowsnest.standing</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.prompt.PROMPT_MARK"><code class="docutils literal notranslate"><span class="pre">PROMPT_MARK</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.prompt.TMUX_PLACES"><code class="docutils literal notranslate"><span class="pre">TMUX_PLACES</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.prompt.TMUX_TIMEOUT_S"><code class="docutils literal notranslate"><span class="pre">TMUX_TIMEOUT_S</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.prompt.dflt_peek"><code class="docutils literal notranslate"><span class="pre">dflt_peek()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.prompt.dflt_tmux"><code class="docutils literal notranslate"><span class="pre">dflt_tmux()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.prompt.panes"><code class="docutils literal notranslate"><span class="pre">panes()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.prompt.terminal_of"><code class="docutils literal notranslate"><span class="pre">terminal_of()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.prompt.tmux_binary"><code class="docutils literal notranslate"><span class="pre">tmux_binary()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.prompt.unsent_text"><code class="docutils literal notranslate"><span class="pre">unsent_text()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.prompt</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.prompt">
+<span id="crowsnest-prompt"></span><h1>crowsnest.prompt<a class="headerlink" href="#module-crowsnest.prompt" title="Link to this heading">#</a></h1>
+<p>What a session has typed and not sent: read off its tmux pane (#377).</p>
+<p>Closing a session throws away whatever sits in its prompt box, and nothing else holds it:
+the transcript records a prompt only once it is sent. So the reaper keeps a session whose
+box holds text (<code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard.check_prompt_empty()</span></code>).</p>
+<dl class="simple">
+<dt>The box</dt><dd><p>Claude Code draws it between two rule lines of <code class="docutils literal notranslate"><span class="pre">─</span></code> at the bottom of the screen, its
+first line opening with <code class="docutils literal notranslate"><span class="pre">❯</span></code>. An empty box often shows a <em>suggestion</em> there, drawn
+dim (SGR 2), which a plain <code class="docutils literal notranslate"><span class="pre">tmux</span> <span class="pre">capture-pane</span> <span class="pre">-p</span></code> cannot tell from typed text.
+<a class="reference internal" href="#crowsnest.prompt.unsent_text" title="crowsnest.prompt.unsent_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">unsent_text()</span></code></a> reads the pane <em>with</em> its escapes (<code class="docutils literal notranslate"><span class="pre">-e</span></code>) and keeps only text
+that is not dim. Only the bottom pair of rules is read: a box that is not a <code class="docutils literal notranslate"><span class="pre">❯</span></code>
+prompt there (a dialog, bash or memory mode) is “cannot tell”, never an older box
+further up.</p>
+</dd>
+<dt>The pane</dt><dd><p><a class="reference internal" href="#crowsnest.prompt.dflt_peek" title="crowsnest.prompt.dflt_peek"><code class="xref py py-func docutils literal notranslate"><span class="pre">dflt_peek()</span></code></a> finds the session’s pane by its terminal: the pane whose tty is the
+<code class="docutils literal notranslate"><span class="pre">claude</span></code> process’s, so a session started through a wrapper or a nested shell is
+found as well. The panes are listed once per run. A session whose terminal is no
+tmux pane (an iTerm tab, a plain terminal) has nothing to read, and it says so with
+<code class="docutils literal notranslate"><span class="pre">None</span></code>; a session that is not in the foreground of its pane (suspended behind
+another program) cannot be read, and that raises.</p>
+</dd>
+<dt>Failures keep</dt><dd><p>Only “tmux is not installed” and “no tmux server is running” mean there are no panes.
+Any other failure to list or capture raises <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#OSError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">OSError</span></code></a>, which the reaper reads
+as “could not tell” and keeps the session. <code class="docutils literal notranslate"><span class="pre">tmux</span></code> is found on <code class="docutils literal notranslate"><span class="pre">PATH</span></code> or in the
+usual install places, since a scheduler’s <code class="docutils literal notranslate"><span class="pre">PATH</span></code> often lacks Homebrew’s.</p>
+</dd>
+</dl>
+<p>Seam: the <code class="docutils literal notranslate"><span class="pre">peek=</span></code> field of <a class="reference internal" href="crowsnest.guard.html#crowsnest.guard.ReapContext" title="crowsnest.guard.ReapContext"><code class="xref py py-class docutils literal notranslate"><span class="pre">crowsnest.guard.ReapContext</span></code></a>, <code class="docutils literal notranslate"><span class="pre">(session)</span> <span class="pre">-&gt;</span> <span class="pre">str</span> <span class="pre">|</span>
+<span class="pre">None</span></code>, reachable through the <code class="docutils literal notranslate"><span class="pre">ctx=</span></code> of <code class="docutils literal notranslate"><span class="pre">plan</span></code>, <code class="docutils literal notranslate"><span class="pre">reap</span></code>, <code class="docutils literal notranslate"><span class="pre">close</span></code> and <code class="docutils literal notranslate"><span class="pre">finished</span></code>;
+<code class="docutils literal notranslate"><span class="pre">xa</span></code>’s pane reader is its replacement on another host.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.prompt.PROMPT_MARK" title="crowsnest.prompt.PROMPT_MARK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROMPT_MARK</span></code></a></p></td>
+<td><p>The first character of the prompt box's first line.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.prompt.TMUX_TIMEOUT_S" title="crowsnest.prompt.TMUX_TIMEOUT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TMUX_TIMEOUT_S</span></code></a></p></td>
+<td><p>Seconds a tmux or ps call may take.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.prompt.TMUX_PLACES" title="crowsnest.prompt.TMUX_PLACES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TMUX_PLACES</span></code></a></p></td>
+<td><p>Where tmux is installed when <code class="docutils literal notranslate"><span class="pre">PATH</span></code> does not say (a scheduler's <code class="docutils literal notranslate"><span class="pre">PATH</span></code>).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.prompt.dflt_peek" title="crowsnest.prompt.dflt_peek"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_peek</span></code></a>(session, *[, memo, tmux, terminal])</p></td>
+<td><p>The session's pane, captured with its escapes; <code class="docutils literal notranslate"><span class="pre">None</span></code> when its terminal is not a tmux pane (or it is another machine's).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.prompt.dflt_tmux" title="crowsnest.prompt.dflt_tmux"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_tmux</span></code></a>(*args)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tmux</span> <span class="pre">args</span></code> on stdout; <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is no tmux or no server.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.prompt.panes" title="crowsnest.prompt.panes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">panes</span></code></a>(*[, tmux])</p></td>
+<td><p>Every tmux pane on this machine, by its tty's name (<code class="docutils literal notranslate"><span class="pre">ttys012</span></code>, <code class="docutils literal notranslate"><span class="pre">pts/3</span></code>): <code class="docutils literal notranslate"><span class="pre">(pane</span> <span class="pre">id,</span> <span class="pre">pane</span> <span class="pre">process</span> <span class="pre">id)</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.prompt.terminal_of" title="crowsnest.prompt.terminal_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">terminal_of</span></code></a>(pid)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(tty,</span> <span class="pre">process</span> <span class="pre">group,</span> <span class="pre">the</span> <span class="pre">tty's</span> <span class="pre">foreground</span> <span class="pre">group)</span></code> of <code class="docutils literal notranslate"><span class="pre">pid</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has no terminal.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.prompt.tmux_binary" title="crowsnest.prompt.tmux_binary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tmux_binary</span></code></a>()</p></td>
+<td><p>Where tmux is: on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>, else in <a class="reference internal" href="#crowsnest.prompt.TMUX_PLACES" title="crowsnest.prompt.TMUX_PLACES"><code class="xref py py-data docutils literal notranslate"><span class="pre">TMUX_PLACES</span></code></a>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when nowhere.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.prompt.unsent_text" title="crowsnest.prompt.unsent_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unsent_text</span></code></a>(pane)</p></td>
+<td><p>The text typed in the prompt box at the bottom of <code class="docutils literal notranslate"><span class="pre">pane</span></code> (captured with escapes); <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when it is empty or shows only a dim suggestion; <code class="docutils literal notranslate"><span class="pre">None</span></code> when the bottom pair of rules holds no <code class="docutils literal notranslate"><span class="pre">❯</span></code> prompt, or there is none.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.prompt.PROMPT_MARK">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.prompt.</span></span><span class="sig-name descname"><span class="pre">PROMPT_MARK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'❯'</span></span><a class="headerlink" href="#crowsnest.prompt.PROMPT_MARK" title="Link to this definition">#</a></dt>
+<dd><p>The first character of the prompt box’s first line.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.prompt.TMUX_PLACES">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.prompt.</span></span><span class="sig-name descname"><span class="pre">TMUX_PLACES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('/opt/homebrew/bin/tmux',</span> <span class="pre">'/usr/local/bin/tmux',</span> <span class="pre">'/usr/bin/tmux')</span></span><a class="headerlink" href="#crowsnest.prompt.TMUX_PLACES" title="Link to this definition">#</a></dt>
+<dd><p>Where tmux is installed when <code class="docutils literal notranslate"><span class="pre">PATH</span></code> does not say (a scheduler’s <code class="docutils literal notranslate"><span class="pre">PATH</span></code>).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.prompt.TMUX_TIMEOUT_S">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.prompt.</span></span><span class="sig-name descname"><span class="pre">TMUX_TIMEOUT_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5.0</span></span><a class="headerlink" href="#crowsnest.prompt.TMUX_TIMEOUT_S" title="Link to this definition">#</a></dt>
+<dd><p>Seconds a tmux or ps call may take.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.prompt.dflt_peek">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.prompt.</span></span><span class="sig-name descname"><span class="pre">dflt_peek</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">memo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmux</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_tmux&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terminal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">terminal_of&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/prompt.html#dflt_peek"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.prompt.dflt_peek" title="Link to this definition">#</a></dt>
+<dd><p>The session’s pane, captured with its escapes; <code class="docutils literal notranslate"><span class="pre">None</span></code> when its terminal is not
+a tmux pane (or it is another machine’s). Raises <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#OSError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">OSError</span></code></a> when the pane is
+there but cannot be read, or the session is not in its foreground.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.prompt.dflt_tmux">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.prompt.</span></span><span class="sig-name descname"><span class="pre">dflt_tmux</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/prompt.html#dflt_tmux"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.prompt.dflt_tmux" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">tmux</span> <span class="pre">args</span></code> on stdout; <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is no tmux or no server. Raises
+<a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#OSError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">OSError</span></code></a> for any other failure, so the caller keeps rather than guesses.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.prompt.panes">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.prompt.</span></span><span class="sig-name descname"><span class="pre">panes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmux</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_tmux&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/prompt.html#panes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.prompt.panes" title="Link to this definition">#</a></dt>
+<dd><p>Every tmux pane on this machine, by its tty’s name (<code class="docutils literal notranslate"><span class="pre">ttys012</span></code>, <code class="docutils literal notranslate"><span class="pre">pts/3</span></code>):
+<code class="docutils literal notranslate"><span class="pre">(pane</span> <span class="pre">id,</span> <span class="pre">pane</span> <span class="pre">process</span> <span class="pre">id)</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.prompt.terminal_of">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.prompt.</span></span><span class="sig-name descname"><span class="pre">terminal_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pid</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/prompt.html#terminal_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.prompt.terminal_of" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(tty,</span> <span class="pre">process</span> <span class="pre">group,</span> <span class="pre">the</span> <span class="pre">tty's</span> <span class="pre">foreground</span> <span class="pre">group)</span></code> of <code class="docutils literal notranslate"><span class="pre">pid</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when
+it has no terminal. Raises <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#OSError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">OSError</span></code></a> when <code class="docutils literal notranslate"><span class="pre">ps</span></code> cannot say.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.prompt.tmux_binary">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.prompt.</span></span><span class="sig-name descname"><span class="pre">tmux_binary</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/prompt.html#tmux_binary"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.prompt.tmux_binary" title="Link to this definition">#</a></dt>
+<dd><p>Where tmux is: on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>, else in <a class="reference internal" href="#crowsnest.prompt.TMUX_PLACES" title="crowsnest.prompt.TMUX_PLACES"><code class="xref py py-data docutils literal notranslate"><span class="pre">TMUX_PLACES</span></code></a>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when nowhere.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.prompt.unsent_text">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.prompt.</span></span><span class="sig-name descname"><span class="pre">unsent_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pane</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/prompt.html#unsent_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.prompt.unsent_text" title="Link to this definition">#</a></dt>
+<dd><p>The text typed in the prompt box at the bottom of <code class="docutils literal notranslate"><span class="pre">pane</span></code> (captured with
+escapes); <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when it is empty or shows only a dim suggestion; <code class="docutils literal notranslate"><span class="pre">None</span></code> when the
+bottom pair of rules holds no <code class="docutils literal notranslate"><span class="pre">❯</span></code> prompt, or there is none.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">rule</span> <span class="o">=</span> <span class="s1">'</span><span class="se">\x1b</span><span class="s1">[38;5;244m'</span> <span class="o">+</span> <span class="s1">'─'</span> <span class="o">*</span> <span class="mi">20</span> <span class="o">+</span> <span class="s1">'</span><span class="se">\x1b</span><span class="s1">[39m'</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">unsent_text</span><span class="p">(</span><span class="s1">'</span><span class="se">\n</span><span class="s1">'</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">rule</span><span class="p">,</span> <span class="s1">'❯</span><span class="se">\xa0\x1b</span><span class="s1">[2mTry "fix"</span><span class="se">\x1b</span><span class="s1">[0m'</span><span class="p">,</span> <span class="n">rule</span><span class="p">,</span> <span class="s1">'footer'</span><span class="p">]))</span>
+</span><span data-line="3"><span class="go">''</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">unsent_text</span><span class="p">(</span><span class="s1">'</span><span class="se">\n</span><span class="s1">'</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">rule</span><span class="p">,</span> <span class="s1">'❯ please land'</span><span class="p">,</span> <span class="s1">'  it now'</span><span class="p">,</span> <span class="n">rule</span><span class="p">]))</span>
+</span><span data-line="5"><span class="go">'please land\nit now'</span>
+</span><span data-line="6"><span class="gp">&gt;&gt;&gt; </span><span class="n">unsent_text</span><span class="p">(</span><span class="s1">'no box here'</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span data-line="7"><span class="go">True</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.pressure.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.pressure</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.publish.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.publish</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=f2e537df"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

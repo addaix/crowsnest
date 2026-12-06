@@ -79,6 +79,7 @@
    page_server
    paths
    pressure
+   prompt
    publish
    question_pages
    questions

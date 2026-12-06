@@ -87,7 +87,7 @@ cap applies only when `max_sessions` is configured.
 | [`SpawnRefused`](#crowsnest.guard.SpawnRefused)   | The machine is at its session cap or memory floor; the spawn was not started.   |
 |-----------------------------------------------------------------|---------------------------------------------------------------------------------|
 
-### crowsnest.guard.ARCHIVE_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>)*
+### crowsnest.guard.ARCHIVE_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>)*
 
 the named-close
 checks (naming stands in for the idle age and the ledger, and so does the claim), with
@@ -97,19 +97,19 @@ which stays last. A check added to the reaper reaches this tuple too.
 * **Type:**
   The checks that verify a session’s “can be archived” claim (#303)
 
-### crowsnest.guard.DFLT_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_nothing_unlanded>)*
+### crowsnest.guard.DFLT_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>)*
 
 The reaper’s checks, cheap first. Each returns why the session is kept, or `None`.
 `nothing_unlanded` runs git, so it runs only once every cheaper check has passed.
 
-### crowsnest.guard.NAMED_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_nothing_unlanded>)*
+### crowsnest.guard.NAMED_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_nothing_unlanded>)*
 
 The checks on a session a person closes by name. Naming it stands in for two of the
 reaper’s checks – how long it has been idle, and whether its ledger says it is done
 (most ledgers say nothing) – and for nothing else: a protected session, one at work,
 the parent of a live session, or one with unlanded work is still kept.
 
-### *class* crowsnest.guard.ReapContext(settings, now=time(), verdicts=dict(), parents=frozenset({}), callers=frozenset({}), argv_of=<function ReapContext.<lambda>>, touched_cache=None, is_landed=None, prs=None, memo=dict(), claims=None)
+### *class* crowsnest.guard.ReapContext(settings, now=time(), verdicts=dict(), parents=frozenset({}), callers=frozenset({}), argv_of=<function ReapContext.<lambda>>, touched_cache=None, is_landed=None, prs=None, memo=dict(), claims=None, peek=<function ReapContext.<lambda>>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -123,8 +123,10 @@ session ids of whoever runs this; `is_landed` is [`unlanded()`](#crowsnest.guard
 keeps git and pull-request answers for the run, so a shared checkout is asked once.
 `claims` maps a session id to its “can be archived” claim ([`crowsnest.claims`](crowsnest.claims.html.md#module-crowsnest.claims));
 `None` reads [`crowsnest.claims.dflt_store()`](crowsnest.claims.html.md#crowsnest.claims.dflt_store) when a check first needs it.
+`peek(session)` is its tmux pane with escapes, `None` when it has none
+([`crowsnest.prompt.dflt_peek()`](crowsnest.prompt.html.md#crowsnest.prompt.dflt_peek) in a reaper run; nothing to read by default).
 
-### crowsnest.guard.SELECT_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_nothing_unlanded>)*
+### crowsnest.guard.SELECT_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_prompt_empty>, <function check_nothing_unlanded>)*
 
 the reaper’s, less the ledger gate. [`finished()`](#crowsnest.guard.finished) reads the
 ledger itself, to sort what passes into *finished* and *for review*. Both tuples are
@@ -139,7 +141,7 @@ Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueEr
 
 The machine is at its session cap or memory floor; the spawn was not started.
 
-### crowsnest.guard.archivable(sessions, \*, ctx, checks=(<function check_protected>, <function check_resting>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>))
+### crowsnest.guard.archivable(sessions, \*, ctx, checks=(<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>))
 
 [`archive_state()`](#crowsnest.guard.archive_state) of every session in `sessions` that made a claim, by id.
 
@@ -158,7 +160,7 @@ so that a parent of a live session anywhere is known as one.
 * **Return type:**
   [`ReapContext`](#crowsnest.guard.ReapContext)
 
-### crowsnest.guard.archive_state(session, ctx, \*, checks=(<function check_protected>, <function check_resting>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>))
+### crowsnest.guard.archive_state(session, ctx, \*, checks=(<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>))
 
 Whether a session that said it can be archived can be; `None` when it never said.
 
@@ -202,7 +204,7 @@ the triage group, for the person to see what they are overriding.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.finished(\*, idle_hours=None, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_nothing_unlanded>), claimed_checks=(<function check_protected>, <function check_resting>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>), words=<function last_words>, workers=8, timeout=120.0, progress=None)
+### crowsnest.guard.finished(\*, idle_hours=None, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_prompt_empty>, <function check_nothing_unlanded>), claimed_checks=(<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>), words=<function last_words>, workers=8, timeout=120.0, progress=None)
 
 Propose what to close: the sessions that pass every check but the ledger’s, sorted.
 
@@ -307,7 +309,7 @@ inherited when the lookout’s tree started it, and passed to every pane opened 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.plan(\*, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_nothing_unlanded>), is_alive=None, workers=8, timeout=120.0, progress=None)
+### crowsnest.guard.plan(\*, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>), is_alive=None, workers=8, timeout=120.0, progress=None)
 
 Every live session, each `{"session": row, "close": bool, "keep_because": [...]}`.
 
@@ -320,7 +322,7 @@ reports each one finished.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.guard.reap(\*, apply=False, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_nothing_unlanded>), closer=None, log_path=None, why='')
+### crowsnest.guard.reap(\*, apply=False, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>), closer=None, log_path=None, why='')
 
 The plan, and – only with `apply=True` – the closes, at most `max_closes`.
 

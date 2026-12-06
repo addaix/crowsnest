@@ -1,0 +1,25 @@
+crowsnest.prompt
+================
+
+.. automodule:: crowsnest.prompt
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PROMPT_MARK
+      TMUX_TIMEOUT_S
+      TMUX_PLACES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      dflt_peek
+      dflt_tmux
+      panes
+      terminal_of
+      tmux_binary
+      unsent_text
+   
