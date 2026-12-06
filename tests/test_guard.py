@@ -1631,6 +1631,22 @@ def test_saying_archivable_writes_the_state_and_a_claim_by_session_id(tmp_path):
     assert read_ledger("w9", ledger_dir=tmp_path)["fields"]["state"].startswith("done")
 
 
+def test_archivable_accepts_a_failure_handed_to_an_issue_and_names_the_word(tmp_path):
+    """#322: true evidence is not reworded; a refusal names what tripped it."""
+    from crowsnest import tools
+
+    me = {"session_id": "sid-8", "name": "w8"}
+    got = tools.archivable(
+        "both landed; the night-time red is filed as #1892",
+        ledger_dir=tmp_path,
+        store={},
+        session=me,
+    )
+    assert got["state"].startswith("done")
+    with pytest.raises(ValueError, match="it says 'red'"):
+        tools.archivable("landed; red, will file an issue", ledger_dir=tmp_path, store={}, session=me)
+
+
 def test_input_after_a_claim_withdraws_it(repo, tmp_path):
     from fixtures import user
 

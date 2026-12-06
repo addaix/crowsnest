@@ -489,6 +489,16 @@ _ANSWERED = re.compile(
     r"(?:\s+(?:for|on)\s+(?:the (?:user|owner)|you))?"
 )
 
+#: A failure the evidence hands to a filed issue is answered: "the night-time red is filed
+#: as #1892", "the audio failure is tracked in acme/app#12". The failure word has to be
+#: followed at once by a hand-off verb phrase and then the reference, so "red, will file an
+#: issue" and "failing; see #12" still read as unfinished (#322). Removed, like
+#: :data:`_ANSWERED`, before :data:`_UNSAID` reads the evidence.
+_HANDED_OFF = re.compile(
+    r"(?i)\b(?:fail(?:s|ed|ing|ures?)?|red)\s+(?:(?:is|are|was|were|has been|have been)\s+)?"
+    r"(?:filed\s+(?:as|in|under)|tracked\s+(?:in|as|by)|owned\s+by|is|are)\s+"
+    r"(?:[\w.-]+/[\w.-]+)?#\d+(?:\s*(?:,|and)\s*(?:[\w.-]+/[\w.-]+)?#\d+)*"
+)
 
 #: One item of a negated list: a word or two, never a word that brings a remainder back.
 _ITEM = r"(?!(?:yet|still|until|only|but|except|though)\b)[\w'#/-]+"
@@ -553,15 +563,44 @@ def _stated_status(text: str) -> re.Match | None:
     False
     >>> bool(_stated_status('done — no tests yet, but PR open'))
     False
+
+    A failure handed to a filed issue is answered; one that is not still takes it back (#322):
+
+    >>> bool(_stated_status('done — the night-time red is filed as #1892'))
+    True
+    >>> bool(_stated_status('done — the audio failure is tracked in acme/app#12'))
+    True
+    >>> bool(_stated_status('done — red, will file an issue'))
+    False
+    >>> bool(_stated_status('done — failing; see #12'))
+    False
+    """
+    found, obstacle = _read_state(text)
+    return None if obstacle else found
+
+
+def _read_state(text: str) -> tuple[re.Match | None, str]:
+    """``(token match, obstacle)``: the status token the field opens with, and the first
+    word or phrase of its evidence that takes it back (``''`` when none does).
+
+    >>> _read_state('done — not merged yet')[1]
+    'not'
+    >>> _read_state('done — the audio failure is tracked in #1892')[1]
+    ''
+    >>> _read_state('done — red, will file an issue')[1]
+    'red'
+    >>> _read_state('done — failing; see #12')[1]
+    'failing'
     """
     found = _STATE_TOKEN.match(text or "")
     if not found:
-        return None
+        return None, ""
     evidence = _paragraph(text[found.end() :])
-    evidence = _ANSWERED.sub(" ", _ANSWERED_LIST.sub(" ", evidence))
-    if _UNSAID.search(evidence) or _ONLY_PARTLY.search(evidence):
-        return None
-    return found
+    evidence = _HANDED_OFF.sub(
+        " ", _ANSWERED.sub(" ", _ANSWERED_LIST.sub(" ", evidence))
+    )
+    hit = _UNSAID.search(evidence) or _ONLY_PARTLY.search(evidence)
+    return found, hit.group(0).strip() if hit else ""
 
 
 #: Words that make a request a *decision* rather than an errand -- a choice between named

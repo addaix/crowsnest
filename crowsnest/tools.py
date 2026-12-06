@@ -2913,17 +2913,19 @@ def archivable(
     from crowsnest import claims
     from crowsnest.ledger import ledger_path, update_ledger
     from crowsnest.lineage import current_session
-    from crowsnest.triage import _stated_status
+    from crowsnest.triage import _read_state
 
     me = dict(current_session() if session is None else session)
     if not me.get("session_id"):
         raise ValueError("run it from inside the session that can be archived")
     label = str(me.get("name") or me["session_id"][:8])
     state = claims.state_for(evidence)
-    if not _stated_status(state):
+    found, obstacle = _read_state(state)
+    if not found or obstacle:
+        why = f" (it says {obstacle!r})" if obstacle else ""
         raise ValueError(
-            f"{state!r} reads as unfinished; say what remains in the ledger's state "
-            "with `working — ...` instead"
+            f"{state!r} reads as unfinished{why}; say what remains in the ledger's "
+            "state with `working — ...` instead"
         )
     from crowsnest.ledger import ledger_dir as dflt_ledger_dir
 
