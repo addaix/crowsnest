@@ -3991,3 +3991,52 @@ def claims(
         found = [c for c in found if c["session_id"] == me.get("session_id")]
     found.sort(key=lambda c: not c["live"])
     return {"claims": found}
+
+
+# --------------------------------------------------------------------------------------
+# Cross-repository change sets (#314)
+
+
+def changeset_show(ref: str, *, read=None, dependents=None, owners=None) -> dict:
+    """The set of changes reachable from ``ref`` (a PR URL or ``owner/name#N``) through
+    ``Depends-On`` lines both ways, its landing order and its errors
+    (:mod:`crowsnest.changeset`). ``ValueError`` for a ``ref`` that names no change."""
+    from crowsnest import changeset
+
+    return changeset.collect(
+        ref, **_given(read=read, dependents=dependents, owners=owners)
+    ).to_jdict()
+
+
+def changeset_validate(
+    ref: str,
+    *,
+    again: bool = False,
+    read=None,
+    dependents=None,
+    owners=None,
+    store=None,
+    run=None,
+    gate_of=None,
+    workspace=None,
+    clone_url=None,
+) -> dict:
+    """Install every tree of ``ref``'s set into one environment, run each consumer's
+    gate, and keep the verdict per plan (:mod:`crowsnest.changeset`)."""
+    from crowsnest import changeset
+
+    found = changeset.collect(
+        ref, **_given(read=read, dependents=dependents, owners=owners)
+    )
+    out = changeset.validated(
+        found,
+        store=store,
+        again=again,
+        **_given(run=run, gate_of=gate_of, workspace=workspace, clone_url=clone_url),
+    )
+    return {**out, "set": found.to_jdict()}
+
+
+def _given(**kw) -> dict:
+    """The keyword arguments a caller gave: ``None`` leaves the callee's default."""
+    return {k: v for k, v in kw.items() if v is not None}

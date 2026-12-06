@@ -3192,6 +3192,64 @@ def schedule_add(
     return "\n".join([said, *(f"warning: {n}" for n in notes)])
 
 
+def changeset_show(ref: str, *, json: bool = False) -> str:
+    """The changes REF (owner/name#N) belongs with: what it needs through `Depends-On`
+    lines, what needs it, and the order they land in. Reads GitHub; changes nothing."""
+    try:
+        got = tools.changeset_show(ref)
+    except ValueError as exc:
+        raise SystemExit(f"crowsnest changeset: {exc}") from None
+    if json:
+        return _json.dumps(got, indent=2)
+    lines = [f"{len(got['changes'])} changes, landing order:"]
+    for k in got["order"]:
+        c = got["changes"].get(k, {})
+        needs = f"  needs {', '.join(c['needs'])}" if c.get("needs") else ""
+        lines.append(
+            f"  {k}  {c.get('state', '?').lower():<7}{needs}  {c.get('title', '')}"
+        )
+    lines += [f"  ! {e}" for e in got["errors"]]
+    return "\n".join(lines)
+
+
+def changeset_validate(ref: str, *, again: bool = False, json: bool = False) -> str:
+    """Validate REF's change set together before any of it lands: check out every open
+    change's head, install them into one fresh environment (each consumer against the
+    others' heads, not their releases), and run the gate of each change that needs
+    another (`[changeset.gates] "owner/name"`, else pytest). Only changes under trusted
+    owners (this one's, the `[lander]` repositories', `[changeset] owners`) by members
+    are run. Python repositories only. The verdict is kept per plan; `--again` runs it
+    anyway. Exit 1 on `fail` (a gate, or the trees do not install together), 2 on
+    `environment` (an error of the set, or a clone that failed: nobody's change)."""
+    try:
+        got = tools.changeset_validate(ref, again=again)
+    except ValueError as exc:
+        raise SystemExit(f"crowsnest changeset: {exc}") from None
+    if json:
+        text = _json.dumps(got, indent=2)
+    else:
+        cached = " (cached)" if got.get("cached") else ""
+        lines = [f"{got['verdict']}{cached}: {len(got.get('installs') or ())} trees"]
+        for k, c in got["consumers"].items():
+            lines.append(f"  {c['verdict']:<5} {k}  ({c['gate']})")
+            lines += [f"      {t}" for t in c["tail"].strip().splitlines()[-15:]]
+        if got.get("install"):
+            lines.append("  the trees do not install together:")
+            lines += [
+                f"      {t}" for t in str(got["install"]).strip().splitlines()[-15:]
+            ]
+        if got.get("environment"):
+            e = got["environment"]
+            lines.append(f"  environment: {e['step']}")
+            lines += [f"      {t}" for t in str(e["tail"]).strip().splitlines()[-15:]]
+        text = "\n".join(lines)
+    code = {"fail": 1, "environment": 2}.get(got["verdict"], 0)
+    if code:
+        print(text)
+        raise SystemExit(code)
+    return text
+
+
 def schedule_ls(*, json: bool = False) -> str:
     """Scheduled sessions on this machine: when, the last run, and the run live now."""
     rows = tools.schedule_ls()
@@ -3286,6 +3344,7 @@ _groups = {
     "lander": {"tick": lander_tick, "on": lander_on, "off": lander_off},
     "standing": {"add": standing_add, "ls": standing_ls, "rm": standing_rm},
     "schedule": {"add": schedule_add, "ls": schedule_ls, "rm": schedule_rm},
+    "changeset": {"show": changeset_show, "validate": changeset_validate},
     "cadence": {
         "request": cadence_request,
         "tick": cadence_tick,

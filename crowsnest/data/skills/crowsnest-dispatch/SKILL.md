@@ -194,6 +194,15 @@ trees, and their ledgers' `files touched`. It answers one of:
   (the `mergeset` skill).
 - `no overlap`: go ahead.
 
+When the work spans repositories, each PR declares what it needs (`Depends-On: owner/lib#12`), and before the first of the set lands, prove the set works together (#314):
+
+```bash
+crowsnest changeset show owner/app#7       # the set, both ways, in landing order
+crowsnest changeset validate owner/app#7   # every head installed together; each consumer's gate
+```
+
+`validate` exits 1 when a consumer fails against the other heads (or the heads do not install together), and 2 when the set has an error or the workspace could not be made (nobody's change). It runs only changes under trusted owners (this change's owner, the `[lander]` repositories' owners, `[changeset] owners` in the config file) by an owner, member or collaborator. A consumer's gate is `[changeset.gates] "owner/name"`, else pytest. A verdict is kept per plan, so asking again costs nothing until a head or a gate changes.
+
 `crowsnest spawn` runs the same check once the session has started (without fetching
 the open changes' heads) and prints it under the row, so a spawn you did not check first
 still shows it; read that line. The session asking is never compared, nor the one being
