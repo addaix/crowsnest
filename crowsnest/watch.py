@@ -162,9 +162,14 @@ def selected(
     *,
     kinds: frozenset[str] | None = None,
     mute: Iterable[str] = (),
+    skip_ids: Iterable[str] = (),
 ) -> Iterator[Mapping[str, Any]]:
     """The events of ``stream`` whose kind is in ``kinds`` (``None``: all) and whose
     session is not muted.
+
+    ``skip_ids`` are session ids whose events never pass: the watcher's own, since a line
+    about the session that reads the stream wakes it, and answering ends a turn that emits
+    the next line (#348).
 
     A session is muted by its name, or by ``name@home`` for one home only. This is the
     watcher's filter kept as configuration rather than in a session's context, where a
@@ -175,8 +180,11 @@ def selected(
     ['b']
     """
     muted = frozenset(mute)
+    skipped = frozenset(i for i in skip_ids if i)
     for event in stream:
         if kinds is not None and event.get("kind") not in kinds:
+            continue
+        if event.get("session_id") in skipped:
             continue
         name, home = event.get("name", ""), event.get("home", "")
         if name in muted or (home and f"{name}@{home}" in muted):
