@@ -3039,7 +3039,10 @@ def standing_add(
     )
     if json:
         return _json.dumps(out, indent=2, default=str)
-    return ("(dry run) " if dry_run else "") + str(out.get("echo") or out["name"])
+    said = ("(dry run) " if dry_run else "") + str(out.get("echo") or out["name"])
+    problem = (out.get("clock") or {}).get("problem")
+    notes = [*(out.get("warnings") or []), *([problem] if problem else [])]
+    return "\n".join([said, *(f"warning: {n}" for n in notes)])
 
 
 def standing_ls(*, session: str = "", json: bool = False) -> str:

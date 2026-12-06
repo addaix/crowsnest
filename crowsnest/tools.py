@@ -3631,17 +3631,24 @@ def standing_add(
     """Keep a standing watch: whenthen tells ``session`` ``text`` every ``every``.
 
     The session must be live now and is named whole (:func:`resolve` with ``exact``), so
-    a typo fails here rather than at every tick. The watch follows its name afterwards
+    a typo fails here rather than at every tick. Its home is pinned into the tick (a
+    scheduled run has no ``CLAUDE_CONFIG_DIR``); the watch follows its name afterwards
     (:mod:`crowsnest.standing`).
     """
     from crowsnest import standing
+    from crowsnest.config import homes as _homes
 
     target = resolve(session, home=home, all_homes=all_homes, config=config, exact=True)
+    if target.home:  # read through `all_homes`: the record names its home
+        where = next(h.path for h in _homes(path=config) if h.name == target.home)
+    else:
+        where = home
     return standing.add(
         target.label,
         text,
         every=every,
         label=label,
+        home=str(Path(claude_home(where)).expanduser().resolve()),
         replace=replace,
         dry_run=dry_run,
         scheduler=scheduler,

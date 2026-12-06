@@ -20,7 +20,8 @@ Any whenthen job whose command is a ``crowsnest tell`` is read as a watch, so on
 by hand (``whenthen add ... --command "crowsnest tell ..."``, as whenthen's agent-tasks
 reference teaches) shows up too; :func:`add` only names it ``standing-<session>[-label]``.
 
-Seam: ``scheduler=``, an object with whenthen's ``add``/``ls``/``show``/``rm`` functions
+Seam: ``scheduler=``, an object with whenthen's ``add``/``ls``/``show``/``rm`` (and,
+optionally, ``runs``) functions
 (default: the ``whenthen`` module, imported only when used; the ``schedule`` extra).
 """
 
@@ -87,23 +88,28 @@ def job_name(session: str, label: str = "") -> str:
     return (PREFIX + slug)[:80].rstrip("-._")
 
 
-def tell_argv(session: str, text: str, *, binary: str = "crowsnest") -> list[str]:
+def tell_argv(
+    session: str, text: str, *, home: str = "", binary: str = "crowsnest"
+) -> list[str]:
     """The command a watch runs at each tick.
 
-    >>> tell_argv('cn-mac', 'scan the queue')  # doctest: +NORMALIZE_WHITESPACE
-    ['crowsnest', 'tell', 'cn-mac', '--exact', '--busy-ok',
-     '--sender', 'a standing watch (whenthen)', '--text', 'scan the queue']
+    Values are joined to their flags (``--text=-x`` stays a value), and ``home`` pins the
+    account the session lives in: a scheduled run gets no ``CLAUDE_CONFIG_DIR``.
+
+    >>> tell_argv('cn-mac', '-x', home='/h/.claude')  # doctest: +NORMALIZE_WHITESPACE
+    ['crowsnest', 'tell', 'cn-mac', '--exact', '--busy-ok', '--home=/h/.claude',
+     '--sender=a standing watch (whenthen)', '--text=-x']
     """
+    pinned = [f"--home={home}"] if home else []
     return [
         binary,
         "tell",
         session,
         "--exact",
         "--busy-ok",
-        "--sender",
-        SENDER,
-        "--text",
-        text,
+        *pinned,
+        f"--sender={SENDER}",
+        f"--text={text}",
     ]
 
 
@@ -114,18 +120,25 @@ def target_of(argv: Sequence[str]) -> str | None:
     'cn-mac'
     >>> target_of(['crowsnest', 'tell', '--busy-ok', 'cn-mac', '--text', 'hi'])
     'cn-mac'
+    >>> target_of(['crowsnest', 'tell', '-s', 'bot', '-t', 'hi', 'cn-mac'])
+    'cn-mac'
+    >>> target_of(['/v/bin/python', '-m', 'crowsnest', 'tell', '--text=hi', 'cn-mac'])
+    'cn-mac'
     >>> target_of(['crowsnest', 'roster']) is None
     True
     """
-    if len(argv) < 3 or PurePath(str(argv[0])).name != "crowsnest" or argv[1] != "tell":
+    argv = [str(a) for a in argv]
+    if len(argv) > 2 and argv[1:3] == ["-m", "crowsnest"]:
+        argv = ["crowsnest", *argv[3:]]
+    if len(argv) < 3 or PurePath(argv[0]).name != "crowsnest" or argv[1] != "tell":
         return None
-    takes_value = {"--text", "--sender", "--home"}
+    takes_value = {"--text", "-t", "--sender", "-s", "--home"}
     rest = iter(argv[2:])
     for arg in rest:
         if arg in takes_value:
             next(rest, None)
-        elif not str(arg).startswith("-"):
-            return str(arg)
+        elif not arg.startswith("-"):
+            return arg
     return None
 
 
@@ -190,14 +203,27 @@ def overdue(
     return late if late > timedelta(0) else None
 
 
-def watch_of(shown: Mapping, *, now: datetime | None = None) -> dict | None:
-    """A watch's row from whenthen's ``show`` of one job, or ``None`` if not a watch."""
+#: How many of a watch's newest runs are read for its last good one: ``show`` gives three,
+#: and three refused ticks (a session waiting on its person) would hide an older success.
+RUNS_READ = 50
+
+
+def watch_of(
+    shown: Mapping,
+    *,
+    runs: Sequence[Mapping] | None = None,
+    now: datetime | None = None,
+) -> dict | None:
+    """A watch's row from whenthen's ``show`` of one job, or ``None`` if not a watch.
+
+    ``runs`` (newest first) replaces the few ``show`` carries.
+    """
     job = shown.get("job") or {}
     task = job.get("task") or {}
     target = target_of(task.get("argv") or []) if task.get("kind") == "command" else None
     if target is None:
         return None
-    runs = shown.get("runs") or []
+    runs = list(shown.get("runs") or []) if runs is None else list(runs)
     period = period_of(job.get("trigger") or {})
     late = overdue(job, runs, now=now)
     ok_at = last_ok(runs)
@@ -224,7 +250,8 @@ def watches(
 ) -> list[dict]:
     """Every standing watch whenthen keeps on this machine, overdue first.
 
-    ``session`` keeps only the watches addressed to that name.
+    ``session`` keeps only the watches addressed to that name. A job that cannot be read
+    (removed meanwhile, a damaged record) is skipped, never the whole listing.
     """
     sched = scheduler or dflt_scheduler()
     rows = []
@@ -232,7 +259,12 @@ def watches(
         name = summary.get("name")
         if not name or "error" in summary:
             continue
-        row = watch_of(sched.show(name), now=now)
+        try:
+            shown = sched.show(name)
+            runs = sched.runs(name, limit=RUNS_READ) if hasattr(sched, "runs") else None
+        except (ValueError, KeyError, OSError):
+            continue
+        row = watch_of(shown, runs=runs, now=now)
         if row and (session is None or row["session"] == session):
             rows.append(row)
     return sorted(rows, key=lambda r: (not r["overdue"], -r["overdue_s"], r["name"]))
@@ -244,6 +276,7 @@ def add(
     *,
     every: str,
     label: str = "",
+    home: str = "",
     replace: bool = False,
     dry_run: bool = False,
     scheduler=None,
@@ -251,17 +284,22 @@ def add(
 ) -> dict:
     """Keep a standing watch: tell ``session`` ``text`` every ``every`` (``30m``, ``2h``).
 
-    Returns whenthen's answer (its ``echo`` line says when it next fires) plus ``name``
-    and ``session``. ``replace`` overwrites a watch of the same name; ``dry_run`` checks
-    and stores nothing.
+    Returns whenthen's answer (its ``echo`` line says when it next fires; its
+    ``warnings`` say when nothing will run it) plus ``name`` and ``session``. ``home``
+    is the session's Claude Code home, pinned into each tick. ``replace`` overwrites a
+    watch of the same name; ``dry_run`` checks and stores nothing.
     """
+    from crowsnest.switchboard import MAX_TEXT
+
     if not text.strip():
         raise ValueError("a standing watch needs the text to send at each tick")
+    if len(text) > MAX_TEXT:
+        raise ValueError(f"the text is {len(text)} characters; a tick carries {MAX_TEXT}")
     name = job_name(session, label)
     sched = scheduler or dflt_scheduler()
     out = sched.add(
         name,
-        command=shlex.join(tell_argv(session, text, binary=binary)),
+        command=shlex.join(tell_argv(session, text, home=home, binary=binary)),
         every=every,
         overlap="skip",
         replace=replace,
