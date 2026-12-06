@@ -36,7 +36,7 @@ import re
 import subprocess
 import uuid
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 #: Cards looked at per refresh (each one fetch, and a model call when out of date), the
@@ -60,7 +60,13 @@ BROWSER_WORDS = 120
 NAMESPACE = uuid.UUID("6b1d1c56-9f3b-4f43-8a3e-6c4a8f0d2f79")
 
 #: Bumped when the prompt or the kept fields change, so every card is remade once.
-PROMPT_VERSION = "2"
+PROMPT_VERSION = "3"
+
+#: A card whose fetch failed (a 404, a private repository) is not fetched again for this
+#: many hours, doubling with each further failure up to ``BACKOFF_MAX_HOURS``; it takes no
+#: slot of ``limit`` meanwhile, so one dead link cannot starve the cards behind it.
+BACKOFF_HOURS = 6.0
+BACKOFF_MAX_HOURS = 96.0
 
 KINDS = ("command", "browser", "decision", "review", "physical", "other")
 
@@ -127,9 +133,59 @@ def key_of(url: str) -> str:
 
 
 def rev_of(issue: Mapping, asks: Iterable[str]) -> str:
-    """What a card is made from: the issue's last update and the asks quoted on it."""
-    h = hashlib.sha256("\n".join(sorted(asks)).encode()).hexdigest()[:16]
-    return f"{PROMPT_VERSION}|{issue.get('updated_at') or ''}|{h}"
+    """What a card is made from: the issue's text and the asks quoted on it.
+
+    The issue's ``updated_at`` is not in it: a comment, a label or a reaction moves that
+    and changes nothing the model is shown, so it would spend a call for no new input.
+
+    >>> a = rev_of({'title': 't', 'body': 'b', 'updated_at': '1'}, ['x'])
+    >>> a == rev_of({'title': 't', 'body': 'b', 'updated_at': '2'}, ['x'])
+    True
+    >>> a == rev_of({'title': 't', 'body': 'c'}, ['x'])
+    False
+    """
+    asked = hashlib.sha256("\n".join(sorted(asks)).encode()).hexdigest()[:16]
+    seen = "\x00".join(
+        str(issue.get(f) or "") for f in ("title", "body", "state", "author_association")
+    )
+    return f"{PROMPT_VERSION}|{hashlib.sha256(seen.encode()).hexdigest()[:16]}|{asked}"
+
+
+def _failure_key(url: str) -> str:
+    return str(uuid.uuid5(NAMESPACE, "fetch-failed:" + key_of(url)))
+
+
+def _backed_off(store: Mapping[str, dict], url: str, now: datetime) -> bool:
+    """Whether ``url``'s last fetch failed recently enough that it is not tried again."""
+    try:
+        note = store[_failure_key(url)]
+        until = datetime.fromisoformat(note["until"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    return now < until.astimezone(timezone.utc) if until.tzinfo else False
+
+
+def _note_failure(
+    store: MutableMapping[str, dict], url: str, now: datetime, error: Exception
+) -> None:
+    key = _failure_key(url)
+    try:
+        count = int(store[key].get("count") or 0) + 1
+    except (KeyError, TypeError, ValueError):
+        count = 1
+    hours = min(BACKOFF_HOURS * 2 ** (count - 1), BACKOFF_MAX_HOURS)
+    store[key] = {
+        "count": count,
+        "until": (now + timedelta(hours=hours)).isoformat(timespec="seconds"),
+        "error": str(error)[:200],
+        "url": url,
+    }
+
+
+def _clear_failure(store: MutableMapping[str, dict], url: str) -> None:
+    key = _failure_key(url)
+    if key in store:
+        store[key] = {"count": 0, "until": "", "url": url}
 
 
 def _lines_clipped(text: str, limit: int) -> str:
@@ -291,8 +347,10 @@ def refresh(
     """Make the card of each of the first ``limit`` cards in ``found["by_ref"]`` (the
     digest's order: most sessions first) whose stored card is for another revision.
 
-    One ``fetch`` per card considered; a fetch or a synthesiser that fails leaves the
-    store as it was. Returns ``{"made", "failed", "current"}`` counts and ``fresh``, the
+    One ``fetch`` per card considered; a synthesiser that fails leaves the store as it was,
+    and a fetch that fails writes only a back-off note (:data:`BACKOFF_HOURS`): the card is
+    skipped, without using a slot of ``limit``, until it is over. Returns ``{"made",
+    "failed", "current", "backed_off"}`` counts and ``fresh``, the
     store keys made or confirmed current in this run: the only cards a page should show,
     since any other may describe an issue that has changed since.
     """
@@ -304,12 +362,21 @@ def refresh(
     now = datetime.now(timezone.utc) if now is None else now
     made = failed = current = 0
     fresh: list[str] = []
-    for card in list(found.get("by_ref") or ())[: max(0, limit)]:
+    looked = backed_off = 0
+    for card in found.get("by_ref") or ():
+        if looked >= max(0, limit):
+            break
+        if _backed_off(store, card["url"], now):
+            backed_off += 1
+            continue
+        looked += 1
         try:
             issue = fetch(card["url"])
-        except (OSError, ValueError, subprocess.SubprocessError):
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
             failed += 1
+            _note_failure(store, card["url"], now, exc)
             continue
+        _clear_failure(store, card["url"])
         key, rev = key_of(card["url"]), rev_of(issue, card.get("asks") or ())
         try:
             if store[key].get("rev") == rev:
@@ -333,7 +400,13 @@ def refresh(
         }
         made += 1
         fresh.append(key)
-    return {"made": made, "failed": failed, "current": current, "fresh": fresh}
+    return {
+        "made": made,
+        "failed": failed,
+        "current": current,
+        "backed_off": backed_off,
+        "fresh": fresh,
+    }
 
 
 def card_for(url: str, *, store: Mapping[str, dict] | None = None) -> dict | None:

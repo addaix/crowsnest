@@ -52,8 +52,12 @@ def test_a_card_is_made_once_and_remade_only_when_the_issue_or_asks_change():
     assert got["fresh"] == [cards.key_of(URL)]
     assert run(_found("rotate o/r#3"), ISSUE)["current"] == 1
     assert run(_found("rotate o/r#3", "also o/r#3 today"), ISSUE)["made"] == 1
-    later = {**ISSUE, "updated_at": "2026-12-07T00:00:00Z"}
-    assert run(_found("rotate o/r#3", "also o/r#3 today"), later)["made"] == 1
+    both = _found("rotate o/r#3", "also o/r#3 today")
+    # a comment, a label or a reaction moves updated_at and nothing the model is shown
+    touched = {**ISSUE, "updated_at": "2026-12-07T00:00:00Z"}
+    assert run(both, touched)["current"] == 1
+    edited = {**ISSUE, "body": ISSUE["body"] + "\nDone: rotated."}
+    assert run(both, edited)["made"] == 1
     assert len(model.briefs) == 3
     card = cards.card_for(URL, store=store)
     assert card["command"] == "tw-edit-secret KEY" and card["what"] == GOOD["what"]
@@ -98,13 +102,72 @@ def test_a_failed_fetch_or_model_leaves_the_store_as_it_was():
     def refuse(_):
         raise ValueError("no JSON")
 
+    store = {}  # the failed fetch above left its back-off note, and nothing else
     assert (
         cards.refresh(
             _found("a"), fetch=lambda u: ISSUE, synthesiser=refuse, store=store
         )["failed"]
         == 1
     )
-    assert store == {}
+    assert cards.card_for(URL, store=store) is None
+
+
+def test_a_card_whose_fetch_keeps_failing_is_backed_off_and_frees_its_slot():
+    from datetime import datetime, timedelta, timezone
+
+    t0 = datetime(2026, 12, 6, 12, tzinfo=timezone.utc)
+    dead, live = "https://github.com/o/gone/issues/1", URL
+    found = {
+        "by_ref": [
+            {"url": dead, "state": {}, "rows": [], "asks": ["a"]},
+            {"url": live, "state": {}, "rows": [], "asks": ["a"]},
+        ]
+    }
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        if url == dead:
+            raise OSError("404")
+        return ISSUE
+
+    store = {}
+    run = lambda now: cards.refresh(
+        found, fetch=fetch, synthesiser=Model(GOOD), store=store, limit=1, now=now
+    )
+    got = run(t0)
+    assert (got["failed"], got["made"]) == (1, 0) and calls == [dead]
+    # inside the back-off: not fetched, and the live card behind it gets the one slot
+    got = run(t0 + timedelta(hours=1))
+    assert calls == [dead, live] and (got["backed_off"], got["made"]) == (1, 1)
+    # past it: tried again, failing doubles the wait
+    run(t0 + timedelta(hours=7))
+    assert calls.count(dead) == 2
+    assert run(t0 + timedelta(hours=7 + 11))["backed_off"] == 1
+    assert run(t0 + timedelta(hours=7 + 13))["failed"] == 1
+    assert cards.card_for(dead, store=store) is None
+
+
+def test_a_fetch_that_works_again_clears_the_back_off():
+    from datetime import datetime, timedelta, timezone
+
+    t0 = datetime(2026, 12, 6, 12, tzinfo=timezone.utc)
+    store, up = {}, []
+
+    def fetch(url):
+        if not up:
+            raise OSError("404")
+        return ISSUE
+
+    run = lambda now: cards.refresh(
+        _found("a"), fetch=fetch, synthesiser=Model(GOOD), store=store, now=now
+    )
+    run(t0)
+    up.append(1)
+    assert run(t0 + timedelta(hours=7))["made"] == 1
+    up.clear()
+    run(t0 + timedelta(hours=8))  # the old failure count is gone: 6 h, not 12
+    assert run(t0 + timedelta(hours=14.5))["failed"] == 1
 
 
 def test_only_the_first_limit_cards_are_worked():
