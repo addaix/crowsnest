@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from crowsnest import digest, tools
 
 REPO = "https://github.com/o/r"
@@ -225,3 +227,66 @@ def test_refresh_asks_only_about_the_repositories_the_asks_name(monkeypatch):
     )
     tools.digest(refresh=True)
     assert seen == [["o/r", "x/y"]]
+
+
+def test_a_blocked_rows_ask_that_names_no_issue_is_not_dropped():
+    """#404: it used to show only the prompt the session waits on, never the ask."""
+    row = _row(
+        "a", "I need your AWS token to continue", status="waiting", waiting_for="a prompt"
+    )
+    found = _found(row)
+    assert [i["ask"] for i in found["no_ref"]] == ["I need your AWS token to continue"]
+    text = digest.render(found)
+    assert "AWS token" in text and "## 1." in text
+
+
+def _live_definitions(text: str) -> list[str]:
+    """Lines that still read as a link reference definition: an unescaped `]:` after a `[`."""
+    return [ln for ln in text.splitlines() if re.search(r"\[[^\n]*(?<!\\)\]:", ln)]
+
+
+def test_reference_style_links_to_anything_but_http_are_defused():
+    text = "see [the guide][g]\n[g]: javascript:alert(1)\n[h]: https://ok.example.org\n   [i]:data:x"
+    got = digest.clean(text)
+    assert _live_definitions(got) == [
+        "[h]: https://ok.example.org"
+    ]  # http(s) is left alone
+
+
+def test_definitions_are_defused_inside_lists_quotes_and_escaped_labels():
+    for text in (
+        "- [g]: javascript:x",
+        "1. [g]: javascript:x",
+        "> [g]: javascript:x",
+        "* [g]:\n  javascript:x",
+        "[a\\]b]: javascript:x",
+    ):
+        assert _live_definitions(digest.clean(text)) == [], text
+    assert (
+        digest.clean("![a](https://e.org/i.png) and [b](https://e.org)").count("!\\[")
+        == 1
+    )
+
+
+def test_an_issue_title_cannot_embed_an_image():
+    state = lambda url: {
+        "state": "open",
+        "title": "Fix ![](https://evil.example/t.png?u=me)",
+    }
+    found = digest.collect(_triage(_row("a", "o/r#3")), ref_state=state)
+    text = digest.render(found)
+    assert "![" not in text and "!\\[" in text
+
+
+def test_the_finished_figure_counts_only_what_its_command_closes():
+    found = _found(_row("a", "decide o/r#3"))
+    text = digest.render(
+        found,
+        finished={
+            "finished": ["a", "b", "c"],
+            "archivable": ["c"],
+            "command": "crowsnest close -- a b",
+            "archive_command": "crowsnest close --archivable -- c",
+        },
+    )
+    assert "2 finished, by the reaper's own checks" in text

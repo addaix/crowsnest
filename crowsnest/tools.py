@@ -678,6 +678,12 @@ def digest(
             )
         if made["failed"]:
             notes.append(f"{made['failed']} cards could not be made this time")
+        if made.get("outage"):
+            notes.append(f"cards stopped, nothing backed off: {made['outage']}")
+        if made.get("backed_off"):
+            notes.append(
+                f"{made['backed_off']} cards are backed off after failed fetches"
+            )
         fresh = set(made["fresh"])
 
         def card_of(url):

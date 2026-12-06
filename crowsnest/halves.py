@@ -218,7 +218,9 @@ def refresh(
     ``limit``, ``workers`` at a time. A reply the model fails on is asked again next time;
     one it condensed badly is stored empty, so it falls back to :func:`cut` and is not asked
     again until the reply changes. A failure is stored too, with the moment and a count, and
-    asked again after an hour, then two, up to a day. Returns ``{"made", "failed", "current", "waiting"}``.
+    asked again after an hour, then two, up to a day. A reply skipped for the run's time
+    budget (:class:`~crowsnest.actions.GenerationSkipped`) is neither stored nor counted as
+    a failure: it is ``waiting`` and the next run asks it at once (#401). Returns ``{"made", "failed", "current", "waiting"}``.
     """
     store = dflt_store() if store is None else store
     if synthesiser is None:
@@ -239,17 +241,26 @@ def refresh(
         todo.append(reply)
     from concurrent.futures import ThreadPoolExecutor
 
+    from crowsnest.actions import GenerationSkipped
+
+    skipped = object()
+
     def ask(reply):
         try:
             return synthesiser(brief_of(reply))
+        except GenerationSkipped:  # the run's budget: not the reply's fault (#401)
+            return skipped
         except Exception:  # noqa: BLE001 -- a model or CLI failing must not fail the page
             return None
 
     batch = todo[:limit]
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         answers = list(pool.map(ask, batch))
-    made = failed = 0
+    made = failed = held = 0
     for reply, answer in zip(batch, answers, strict=True):
+        if answer is skipped:
+            held += 1  # nothing stored, nothing counted: the next run asks it
+            continue
         if answer is None:
             failed += 1
             tries = int((store.get(key_of(reply)) or {}).get("tries") or 0) + 1
@@ -274,7 +285,7 @@ def refresh(
         "made": made,
         "failed": failed,
         "current": current,
-        "waiting": max(0, len(todo) - limit),
+        "waiting": max(0, len(todo) - limit) + held,
     }
 
 
