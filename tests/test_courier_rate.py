@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 
+import pytest
 from test_courier import (  # noqa: F401  (the fixtures are used by name)
     NOW,
     _accepting_home,
@@ -262,8 +263,9 @@ def test_a_risky_message_is_still_screened_when_its_turn_comes(remote, tmp_path)
     assert read(remote, "intents", "m1")["delivery"] == "approval"
 
 
+@pytest.mark.parametrize("burst", [0, 1])
 def test_a_text_rewritten_after_it_was_screened_is_screened_again_not_delivered(
-    remote, tmp_path
+    remote, tmp_path, burst
 ):
     # #455 item 3: a screen verdict belongs to the text it saw, not to the intent id.
     def tick(at, status):
@@ -279,6 +281,7 @@ def test_a_text_rewritten_after_it_was_screened_is_screened_again_not_delivered(
             find=find,
             deliver=deliver,
             announce=lambda *a, **k: True,
+            burst=burst,
             **OWNER,
         )
         return delivered

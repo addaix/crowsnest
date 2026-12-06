@@ -827,7 +827,12 @@ def tick(
     screened: list[str] = list(state.get("screened") or [])[-POSTED_KEPT:]
 
     def was_screened(intent: str, doc: Mapping) -> bool:
-        return f"{intent}:{_digest(doc)}" in screened
+        # The screen saw this text, or the owner approved it (a tap on a card that shows
+        # the text covers it, so a busy session never sends it back to the owner).
+        key = f"{intent}:{_digest(doc)}"
+        return key in screened or (
+            key in approved and (doc.get("approval") or {}).get("state") == "approved"
+        )
 
     notified: list[str] = list(state.get("notified") or [])[-POSTED_KEPT:]
     # The hourly limit (#288): the owner's limit per source, the limit documents already
