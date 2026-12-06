@@ -312,3 +312,72 @@ def test_the_courier_writes_the_stale_line_into_the_event_log_once(tmp_path, mon
     lines = [json.loads(line) for line in log.read_text().splitlines()]
     assert [line["event"] for line in lines] == ["page_stale"]
     assert "5 h" in lines[0]["detail"]
+
+
+# --- coverage lane: a failed copy leaves no half page, and the helpers fail soft ------
+
+
+def test_a_failed_copy_leaves_neither_a_partial_page_nor_its_temp_file(tmp_path):
+    dest = tmp_path / "out" / "page.html"
+    missing = (
+        tmp_path / "no-such-page.html"
+    )  # reading it fails after the temp file exists
+    with pytest.raises(OSError):
+        publish.to_path(missing, str(dest))
+    assert not dest.exists()
+    assert list((tmp_path / "out").iterdir()) == []
+
+
+def test_ssh_keeps_one_connection_per_host_except_where_it_cannot(tmp_path):
+    ctrl = tmp_path / "ssh"
+    assert "ControlMaster" in publish.ssh_command(control_dir=ctrl) and ctrl.is_dir()
+    spaced = tmp_path / "a b"
+    assert "ControlMaster" not in publish.ssh_command(
+        control_dir=spaced
+    )  # rsync splits -e
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    assert "ControlMaster" not in publish.ssh_command(control_dir=blocker / "sub")
+
+
+def test_publishing_over_rsync_names_the_missing_tool(tmp_path, monkeypatch):
+    monkeypatch.setattr(publish.shutil, "which", lambda name: None)
+    page = tmp_path / "p.html"
+    page.write_text("x")
+    with pytest.raises(ValueError, match="needs rsync"):
+        publish.to_rsync(page, "me@host:/srv/p.html")
+    with pytest.raises(ValueError, match="needs rsync"):
+        publish.sync_dir(tmp_path, "me@host:/srv/pages")
+
+
+def test_a_held_lock_is_not_taken_twice(tmp_path):
+    lock = tmp_path / "sub" / publish.PUBLISH_LOCK
+    with publish.try_lock(lock) as first:
+        assert first is True
+        with publish.try_lock(lock) as second:
+            assert second is False  # a slow run is still going: this one skips itself
+    with publish.try_lock(lock) as again:
+        assert again is True  # released when the first ended
+
+
+def test_rsync_publishing_runs_rsync_and_returns_where_it_went(tmp_path, monkeypatch):
+    ran = []
+    monkeypatch.setattr(publish.shutil, "which", lambda name: "/usr/bin/rsync")
+    monkeypatch.setattr(publish, "_run", lambda argv, *, what: ran.append((argv, what)))
+    page = tmp_path / "p.html"
+    page.write_text("x")
+    assert publish.to_rsync(page, "me@host:/srv/p.html") == "me@host:/srv/p.html"
+    assert publish.sync_dir(tmp_path, "me@host:/srv/pages") == "me@host:/srv/pages"
+    assert [what for _, what in ran] == [
+        "rsync to me@host:/srv/p.html",
+        "rsync to me@host:/srv/pages",
+    ]
+    assert ran[0][0][0] == "rsync"
+
+
+def test_a_run_record_with_a_garbled_length_still_reads(tmp_path):
+    (tmp_path / publish.STATUS_NAME).write_text(
+        '{"made_at": "2026-01-01T12:00:00+00:00", "seconds": "slow"}'
+    )
+    got = publish.state(tmp_path, now=publish._moment("2026-01-01T12:05:00+00:00"))
+    assert got["known"] is True and got["seconds"] == 0.0

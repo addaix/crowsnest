@@ -151,3 +151,50 @@ def test_the_shell_ships_with_the_package():
     shell = files("crowsnest") / "data" / "page_shell"
     for name in ("index.html", "all/index.html"):
         assert "/api/crowsnest" in (shell / name).read_text(encoding="utf-8"), name
+
+
+# --- coverage lane: the stamp and the per-host routes the Mac's courier feeds ---------
+
+
+def test_the_stamp_says_when_each_hosts_page_was_pushed(client, root):
+    assert client.get("/stamp").json()["pushed_at"].endswith("+00:00")
+    assert client.get("/hosts/twb/stamp").json()["pushed_at"].endswith("+00:00")
+    assert client.get("/hosts/nohost/stamp").status_code == 404  # no such host
+
+
+def test_a_hosts_relations_map_and_its_documents_are_served_apart(client, root):
+    assert "No map yet" in client.get("/hosts/twb/relations").text  # nothing pushed yet
+    (root / "hosts" / "twb" / "relations.html").write_text("<p>map</p>")
+    assert client.get("/hosts/twb/relations").text == "<p>map</p>"
+    assert client.get("/hosts/nohost/relations").status_code == 404
+    assert (
+        client.put(
+            "/hosts/twb/docs/attention/k", content='{"a": 1}', headers=JSON
+        ).status_code
+        == 200
+    )
+    assert client.get("/hosts/twb/docs/attention/k").json() == {
+        "id": "k",
+        "data": {"a": 1},
+    }
+    assert [d["id"] for d in client.get("/hosts/twb/docs/attention").json()["docs"]] == [
+        "k"
+    ]
+    assert (
+        client.get("/docs/attention/k").status_code == 404
+    )  # the legacy host's store is its own
+    assert client.get("/hosts/twb/docs/attention/missing").status_code == 404
+    new = client.post("/hosts/twb/docs/intents", content='{"q": 1}', headers=JSON)
+    assert new.status_code == 200
+    assert (
+        client.put("/hosts/twb/docs/live/k", content="{}", headers=JSON).status_code
+        == 403
+    )
+
+
+def test_an_unreadable_document_is_not_found(client, root):
+    client.put("/docs/attention/k", content="{}", headers=JSON)
+    (root / "db" / "attention" / "k.json").write_text("not json")
+    assert client.get("/docs/attention/k").status_code == 404
+    (root / "db" / "attention" / "k.json").write_text("[1]")  # JSON, but not an object
+    assert client.get("/docs/attention/k").status_code == 404
