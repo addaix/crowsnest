@@ -328,6 +328,9 @@ def test_a_failed_copy_leaves_neither_a_partial_page_nor_its_temp_file(tmp_path)
     assert list((tmp_path / "out").iterdir()) == []
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="no ssh control sockets or fcntl locks on Windows"
+)
 def test_ssh_keeps_one_connection_per_host_except_where_it_cannot(tmp_path):
     ctrl = tmp_path / "ssh"
     assert "ControlMaster" in publish.ssh_command(control_dir=ctrl) and ctrl.is_dir()
@@ -350,6 +353,9 @@ def test_publishing_over_rsync_names_the_missing_tool(tmp_path, monkeypatch):
         publish.sync_dir(tmp_path, "me@host:/srv/pages")
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="no ssh control sockets or fcntl locks on Windows"
+)
 def test_a_held_lock_is_not_taken_twice(tmp_path):
     lock = tmp_path / "sub" / publish.PUBLISH_LOCK
     with publish.try_lock(lock) as first:
