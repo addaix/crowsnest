@@ -1,0 +1,29 @@
+crowsnest.digest
+================
+
+.. automodule:: crowsnest.digest
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      NO_ASK
+      DONE
+      MAX_REFS_PER_LINE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      ask_text
+      asks_of
+      canonical
+      clean
+      collect
+      digest
+      lines_of
+      named_repos
+      refs_of
+      render
+   

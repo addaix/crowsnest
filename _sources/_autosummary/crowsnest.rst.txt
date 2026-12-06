@@ -51,6 +51,7 @@
    conflictwarn
    courier
    dependsguard
+   digest
    egress
    envelope_cache
    eventlog
