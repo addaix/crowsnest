@@ -786,7 +786,7 @@ def test_a_burst_table_limits_each_source_by_its_own_entry(remote, tmp_path):
     for i in range(4):
         _msg(remote, f"a{i}", f"2026-02-01T11:59:0{i}Z", per_hour=10, source="claude-ai")
         _msg(remote, f"o{i}", f"2026-02-01T11:59:1{i}Z", per_hour=10, source="other")
-    moved, delivered, _ = _tick(
+    _, delivered, _ = _tick(
         remote,
         tmp_path,
         burst={"claude-ai": 1},
