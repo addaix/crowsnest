@@ -60,6 +60,8 @@ __all__ = [
     "MAX_LINKS",
     "SECRET_URL_SHAPES",
     "Link",
+    "card_resolver",
+    "cards_from_annals",
     "from_commits",
     "from_issue_refs",
     "from_markdown_links",
@@ -482,6 +484,98 @@ def from_commits(text: str, context: Mapping) -> list[Link]:
 #: The resolvers :func:`resolve` uses when the caller names none, best first. Order is
 #: precedence: the first resolver to claim a URL is the one whose label it keeps, which is
 #: why the markdown one -- the only source where a human named the link -- comes first.
+#: The annals tag a published primitive card carries, and the ``source.item`` prefix that
+#: names the primitive: ``card:<name>``.
+CARD_TAG = "primitive-card"
+CARD_ITEM_PREFIX = "card:"
+
+#: Seconds the one ``annals ls`` call may take before no card is known.
+CARDS_TIMEOUT_S = 20.0
+
+
+def cards_from_annals(*, run: Callable[[Sequence[str], float], str] | None = None) -> dict[str, str]:
+    """``{skill or agent name: URL of its published card}`` from one ``annals ls`` call.
+
+    A card is an annals document tagged :data:`CARD_TAG` whose ``source.item`` is
+    ``card:<name>``. ``run(argv, timeout)`` returns the command's stdout (default: the
+    ``annals`` binary on ``PATH``); no ``annals``, a failing call or unreadable output is
+    an empty map, never an error: a page without cards is a page.
+
+    >>> out = '{"docs": [{"url": "https://h/d/1", "source": {"item": "card:crowsnest-dispatch"}}, {"url": "https://h/d/2", "source": {"item": "primitive-cards:index"}}]}'
+    >>> cards_from_annals(run=lambda argv, timeout: out)
+    {'crowsnest-dispatch': 'https://h/d/1'}
+    """
+    import json
+    import subprocess
+
+    argv = ["annals", "ls", "--tag", CARD_TAG, "--json"]
+
+    def default(argv: Sequence[str], timeout: float) -> str:
+        return subprocess.run(  # noqa: S603 -- a fixed argv
+            list(argv), capture_output=True, text=True, timeout=timeout, check=False
+        ).stdout
+
+    try:
+        docs = json.loads((run or default)(argv, CARDS_TIMEOUT_S)).get("docs") or []
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        return {}
+    cards: dict[str, str] = {}
+    for doc in docs:
+        item = str(((doc or {}).get("source") or {}).get("item") or "")
+        url = str((doc or {}).get("url") or "")
+        if item.startswith(CARD_ITEM_PREFIX) and url.startswith(_SCHEMES):
+            cards.setdefault(item[len(CARD_ITEM_PREFIX) :], url)
+    return cards
+
+
+def card_resolver(
+    cards: Mapping[str, str] | Callable[[], Mapping[str, str]] | None = None,
+) -> Callable[[str, Mapping], list[Link]]:
+    """A resolver for ``resolvers=`` that links a skill or agent name to its card (#325).
+
+    ``cards`` is the ``{name: url}`` map, or a callable that makes it (default:
+    :func:`cards_from_annals`), called once, on the first text read, and kept for the life
+    of this resolver: build one per page. A name is matched as a whole word, hyphens
+    included (``crowsnest-dispatch`` does not match inside ``crowsnest-dispatcher``), and a
+    name with no card stays plain text. Not in :data:`DFLT_RESOLVERS`: it asks ``annals``,
+    which the other resolvers never do.
+
+    >>> r = card_resolver({'crowsnest-dispatch': 'https://h/d/1'})
+    >>> [(l.type, l.text) for l in r('used crowsnest-dispatch, not crowsnest-dispatcher', {})]
+    [('card', 'crowsnest-dispatch')]
+    """
+    made: dict[str, object] = {}
+
+    def pattern() -> tuple[re.Pattern | None, Mapping[str, str]]:
+        if "pattern" not in made:
+            got = dict(
+                (cards() if callable(cards) else cards)
+                if cards is not None
+                else cards_from_annals()
+            )
+            names = sorted((n for n in got if len(n) >= 3), key=len, reverse=True)
+            made["map"] = got
+            made["pattern"] = (
+                re.compile(
+                    r"(?<![\w-])(" + "|".join(map(re.escape, names)) + r")(?![\w-])"
+                )
+                if names
+                else None
+            )
+        return made["pattern"], made["map"]  # type: ignore[return-value]
+
+    def from_cards(text: str, context: Mapping) -> list[Link]:
+        regex, got = pattern()
+        if regex is None:
+            return []
+        seen: dict[str, Link] = {}
+        for m in regex.finditer(text or ""):
+            seen.setdefault(m.group(1), Link("card", got[m.group(1)], m.group(1)))
+        return list(seen.values())
+
+    return from_cards
+
+
 DFLT_RESOLVERS: tuple[Callable[[str, Mapping], Iterable[Link]], ...] = (
     from_markdown_links,
     from_urls,
