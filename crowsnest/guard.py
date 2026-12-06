@@ -826,6 +826,11 @@ PLAN_WORKERS = 8
 PLAN_TIMEOUT_S = 120.0
 
 
+#: What a session's keep reason starts with when its checks outlasted the timeout, so a
+#: caller can count the sessions that were never decided (:func:`finished`).
+TIMED_OUT = "checks timed out"
+
+
 def _reasons_each(
     sessions: Sequence[LiveSession],
     ctx: ReapContext,
@@ -835,15 +840,18 @@ def _reasons_each(
     timeout: float | None = PLAN_TIMEOUT_S,
     progress: Callable[[int, int], None] | None = None,
 ) -> list[list[str]]:
-    """:func:`_reasons` for each session, concurrently, in the order of ``sessions``.
+    """:func:`_reasons` for each session, ``workers`` at a time, in the order of ``sessions``.
 
-    A session whose checks take longer than ``timeout`` seconds is kept ("checks timed
-    out"), never closed: a check that cannot answer keeps (the reaper's rule). Its worker
-    thread is left to finish on its own (each ``git`` call has a timeout of its own).
-    ``progress(done, total)`` is called as each session finishes. ``workers=1`` is the
-    sequential walk, in this thread.
+    The ``timeout`` of a session runs from the moment a worker starts on it, so one queued
+    behind slow ones is not charged for the wait. A session past it is kept
+    (``"checks timed out ..."``), never closed (a check that cannot answer keeps), and a
+    replacement worker takes its place so the queue goes on; the stuck one is a daemon
+    thread, abandoned: it ends with its own ``git``/``gh`` timeouts and never holds the
+    process's exit. ``progress(done, total)`` is called as each session's result is taken,
+    in order. ``workers=1`` is the sequential walk, in this thread.
     """
-    from concurrent.futures import ThreadPoolExecutor, TimeoutError as _Timeout
+    import queue
+    import threading
 
     total = len(sessions)
     if workers <= 1 or total <= 1:
@@ -853,27 +861,49 @@ def _reasons_each(
             if progress:
                 progress(n, total)
         return out
-    pool = ThreadPoolExecutor(max_workers=min(workers, total))
-    started = {s.pid: time.monotonic() for s in sessions}
-    futures = [pool.submit(_reasons, s, ctx, checks) for s in sessions]
-    out = []
-    try:
-        for n, (s, future) in enumerate(zip(sessions, futures), 1):
+    jobs: queue.Queue = queue.Queue()
+    for i in range(total):
+        jobs.put(i)
+    results: list[list[str] | None] = [None] * total
+    began: list[float | None] = [None] * total
+    finished = [threading.Event() for _ in range(total)]
+
+    def work() -> None:
+        while True:
             try:
-                # The clock for a session runs from the start of the run, so a session
-                # waiting behind slow ones is not charged for the wait.
-                left = (
-                    None
-                    if timeout is None
-                    else max(0.0, timeout - (time.monotonic() - started[s.pid]))
-                )
-                out.append(future.result(timeout=left))
-            except _Timeout:
-                out.append([f"checks timed out after {timeout:.0f}s: kept"])
-            if progress:
-                progress(n, total)
-    finally:
-        pool.shutdown(wait=False, cancel_futures=True)
+                i = jobs.get_nowait()
+            except queue.Empty:
+                return
+            began[i] = time.monotonic()
+            try:
+                found = _reasons(sessions[i], ctx, checks)
+            except BaseException as exc:  # noqa: BLE001 -- unable to tell keeps it
+                found = [f"checks could not tell: {exc}"]
+            if not finished[i].is_set():  # a timed-out one's late answer is dropped
+                results[i] = found
+                finished[i].set()
+
+    def start() -> None:
+        threading.Thread(target=work, daemon=True, name="crowsnest-plan").start()
+
+    for _ in range(min(workers, total)):
+        start()
+    out = []
+    for i in range(total):
+        while not finished[i].wait(0.02):
+            since = began[i]
+            if (
+                timeout is not None
+                and since is not None
+                and time.monotonic() - since > timeout
+                and not finished[i].is_set()
+            ):
+                results[i] = [f"{TIMED_OUT} after {timeout:.0f}s: kept"]
+                finished[i].set()
+                start()  # the stuck worker is lost to the queue; replace it
+        out.append(results[i] or [])
+        if progress:
+            progress(i + 1, total)
     return out
 
 
@@ -1769,6 +1799,13 @@ def finished(
             else ""
         ),
         "plan": rows,
+        # Sessions whose checks timed out, kept and never decided: a caller must not read
+        # "nothing to close" as "all checked" (#228).
+        "not_checked": [
+            r["session"]["session_id"]
+            for r in rows
+            if any(why.startswith(TIMED_OUT) for why in r["keep_because"])
+        ],
     }
 
 

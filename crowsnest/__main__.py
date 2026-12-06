@@ -2573,6 +2573,11 @@ def _finished_page(result: dict) -> str:
         "nothing was closed."
     )
     out = [head]
+    if result.get("not_checked"):
+        out.append(
+            f"{len(result['not_checked'])} sessions were not checked (their checks timed "
+            "out, so they were kept): run it again."
+        )
     if archivable:
         out += ["", "Archivable (said so, and the closing check agrees):"]
         out += [line(n) for n in archivable]
