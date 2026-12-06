@@ -141,7 +141,7 @@ unless the config file’s `[courier]` table turns them on (read by
   returns whether it went; never the text itself) is called once per held intent. The
   page’s Approve is a `kind: approve` document of source `console` naming the
   intent and repeating its session and text; only a decision that matches the held
-  intent exactly delivers it, as if typed on the page, and one not decided within
+  intent exactly delivers it, signed by the connector that wrote it and marked as approved by the owner on the page (#285), and one not decided within
   `approve_hold` expires, never delivered. Approval wins over `deliver_sources`
   and over the watcher. Which intents were approved is kept in this machine’s own
   state, never in a document, so no stored field can approve itself.

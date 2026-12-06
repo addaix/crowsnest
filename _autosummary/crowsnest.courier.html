@@ -375,7 +375,7 @@ the page with its exact text and target, and <code class="docutils literal notra
 returns whether it went; never the text itself) is called once per held intent. The
 page’s Approve is a <code class="docutils literal notranslate"><span class="pre">kind:</span> <span class="pre">approve</span></code> document of source <code class="docutils literal notranslate"><span class="pre">console</span></code> naming the
 intent and repeating its session and text; only a decision that matches the held
-intent exactly delivers it, as if typed on the page, and one not decided within
+intent exactly delivers it, signed by the connector that wrote it and marked as approved by the owner on the page (#285), and one not decided within
 <code class="docutils literal notranslate"><span class="pre">approve_hold</span></code> expires, never delivered. Approval wins over <code class="docutils literal notranslate"><span class="pre">deliver_sources</span></code>
 and over the watcher. Which intents were approved is kept in this machine’s own
 state, never in a document, so no stored field can approve itself.</p></li>
@@ -463,7 +463,7 @@ message, and applies only on that tap. Every change is pushed (<code class="docu
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=9ff77342"></script>
+      <script src="../_static/documentation_options.js?v=77edd080"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
