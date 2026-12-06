@@ -416,6 +416,9 @@ def tell(
         raise Refused(why)
     caller = _caller()
     sender = sender or caller
+    caller_id = (
+        os.environ.get("CLAUDE_CODE_SESSION_ID", "") if caller != ANONYMOUS else ""
+    )
     try:
         deliver(session, envelope(body, sender=sender, reply=reply, note=note))
     except OSError as exc:
@@ -433,6 +436,9 @@ def tell(
                 "project": session.project,
                 "home": session.home,
                 "from": clean(sender),
+                # the real caller's id, only when it is the one named: a claimed sender
+                # is a label that may belong to two sessions (#410)
+                **({"from_id": caller_id} if caller_id and sender == caller else {}),
                 "by": caller,
                 "detail": " ".join(clean(body).split())[:200],
                 **({"expects_reply": True} if expects_reply else {}),

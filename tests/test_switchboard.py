@@ -410,3 +410,18 @@ def test_a_message_that_expects_a_reply_is_marked_on_its_event_line_and_only_the
     )
     plain, asked = events(log)
     assert "expects_reply" not in plain and asked["expects_reply"] is True
+
+
+def test_the_event_line_names_the_real_callers_id_only_for_its_own_name(
+    tmp_path, monkeypatch
+):
+    """#410.2: a claimed sender is a label that may belong to two sessions: no id for it."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "me-id")
+    monkeypatch.setattr(switchboard, "_caller", lambda home=None: "me")
+    _, deliver = capture()
+    log = tmp_path / "events.jsonl"
+    switchboard.tell(IDLE, "a", deliver=deliver, events_path=log)
+    switchboard.tell(IDLE, "b", sender="someone-else", deliver=deliver, events_path=log)
+    own, claimed = events(log)
+    assert own["from"] == "me" and own["from_id"] == "me-id"
+    assert claimed["from"] == "someone-else" and "from_id" not in claimed
