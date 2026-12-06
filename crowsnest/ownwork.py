@@ -214,9 +214,11 @@ class OwnWork:
 
     @property
     def text(self) -> str:
+        """Every command the session ran in the checkout, and the names it used, as one text."""
         return "\n".join((*(c.text for c in self.commands), *self.names))
 
     def names_branch(self, branch: str) -> bool:
+        """Whether a command or name mentions ``branch`` as a whole word."""
         return bool(branch) and bool(_word(branch).search(self.text))
 
     def wrote(self, path: str, *, root: str) -> bool:
@@ -262,6 +264,7 @@ class OwnWork:
         return any(_COMMITS.search(cmd.text) and cmd.reaches(wt) for cmd in self.commands)
 
     def stashed(self) -> bool:
+        """Whether the session pushed a stash."""
         return any(_STASH_PUSH.search(cmd.text) for cmd in self.commands)
 
 

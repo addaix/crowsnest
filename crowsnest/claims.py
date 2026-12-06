@@ -48,6 +48,7 @@ class ClaimStore(MutableMapping):
     """One JSON file per session id in a folder; a key that is not an id is refused."""
 
     def __init__(self, folder: str | Path):
+        """Keep the documents in ``folder`` (made on the first write)."""
         self.folder = Path(folder)
 
     def _path(self, key: str) -> Path:
@@ -56,12 +57,14 @@ class ClaimStore(MutableMapping):
         return self.folder / f"{key}.json"
 
     def __getitem__(self, key: str) -> dict:
+        """The claim of session ``key``; ``KeyError`` when absent or unreadable."""
         try:
             return json.loads(self._path(key).read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             raise KeyError(key) from exc
 
     def __setitem__(self, key: str, value: Mapping) -> None:
+        """Write the claim atomically (a temp file, then a rename)."""
         path = self._path(key)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
@@ -69,17 +72,20 @@ class ClaimStore(MutableMapping):
         os.replace(tmp, path)
 
     def __delitem__(self, key: str) -> None:
+        """Remove the claim; ``KeyError`` when there is none."""
         try:
             self._path(key).unlink()
         except OSError as exc:
             raise KeyError(key) from exc
 
     def __iter__(self) -> Iterator[str]:
+        """The session ids that hold a claim, in order."""
         if not self.folder.is_dir():
             return iter(())
         return iter(sorted(p.stem for p in self.folder.glob("*.json")))
 
     def __len__(self) -> int:
+        """How many claims are kept."""
         return sum(1 for _ in self)
 
 

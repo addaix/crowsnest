@@ -110,6 +110,7 @@ class ClaimHeld(RuntimeError):
     """Another session (or the issue's status) holds the target; ``holder`` says who."""
 
     def __init__(self, message: str, holder: Mapping):
+        """``message`` says what to do about it; ``holder`` is who has the target."""
         super().__init__(message)
         self.holder = dict(holder)
 
@@ -129,14 +130,17 @@ class Target:
 
     @property
     def repo(self) -> str:
+        """``owner/name``."""
         return f"{self.owner}/{self.name}"
 
     @property
     def url(self) -> str:
+        """The target's GitHub URL."""
         return f"https://github.com/{self.repo}/{self.kind}/{self.number}"
 
     @property
     def ref(self) -> str:
+        """``owner/name#N``."""
         return f"{self.repo}#{self.number}"
 
     @property
@@ -182,9 +186,11 @@ class Claim:
     comment_url: str = ""
 
     def live(self, now: datetime) -> bool:
+        """Whether the claim is still held at ``now`` (claimed, and not lapsed)."""
         return self.state == "claimed" and (_when(self.until) or now) > now
 
     def as_dict(self) -> dict:
+        """The claim as plain data."""
         return asdict(self)
 
 

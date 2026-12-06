@@ -107,19 +107,30 @@ class Change:
 
     @property
     def ref(self) -> str:
+        """``owner/name#N``, the key the change is known by in a set."""
         return f"{self.repo}#{self.number}"
 
     @property
     def is_open(self) -> bool:
+        """Whether the change is still open (its head is what would land)."""
         return self.state.upper() == "OPEN"
 
     @property
     def is_merged(self) -> bool:
+        """Whether the change has landed (its merge commit is what is installed)."""
         return self.state.upper() == "MERGED"
 
 
 @dataclass
 class ChangeSet:
+    """The changes reachable from one change through ``Depends-On`` lines both ways.
+
+    ``changes`` maps ``owner/name#N`` to its :class:`Change`; ``order`` is the landing
+    order; ``errors`` are what make the set untrustworthy (a set with any is never run
+    nor answered from the store); ``carried`` and ``skipped`` are described below.
+    :meth:`to_jdict` is the JSON form ``crowsnest changeset show`` prints.
+    """
+
     changes: dict[str, Change] = field(default_factory=dict)
     order: tuple[str, ...] = ()
     errors: list[str] = field(default_factory=list)
@@ -133,6 +144,7 @@ class ChangeSet:
     _skipped_n: int = 0
 
     def skip(self, text: str) -> None:
+        """Record an ignored change; past :data:`MAX_SKIPPED` they are only counted."""
         self._skipped_n += 1
         if self._skipped_n <= MAX_SKIPPED:
             self.skipped.append(text)
@@ -144,6 +156,7 @@ class ChangeSet:
                 self.skipped[-1] = more
 
     def to_jdict(self) -> dict:
+        """The set as plain JSON-able data: order, changes, errors and what was skipped."""
         return {
             "order": list(self.order),
             "changes": {
