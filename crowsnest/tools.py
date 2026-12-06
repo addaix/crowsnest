@@ -10,6 +10,7 @@ here prints, exits, or knows which surface called it.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -3149,10 +3150,19 @@ def killed_sessions(
     config: str | Path | None = None,
     statuses: Sequence[str] = UNFINISHED,
     is_alive=None,
+    from_events: bool = True,
+    events_path: str | Path | None = None,
+    events_since: str = "3d",
 ) -> list[dict]:
     """The sessions a kill (a reboot, an OOM) left behind: a registry record whose process
     is gone, in a status of ``statuses``, that is not running again under its session id or
     its name. One per session id, newest first.
+
+    A reboot leaves no dead records (by the time anyone looks, the registry holds only the
+    new sessions), so with ``from_events`` the event log is read too (#347): the registry
+    sweep's batch of ``exited`` lines (:func:`crowsnest.eventlog.killed_by_batch`, needs
+    ``[courier] record_registry``) within ``events_since``, each resumable when its
+    transcript is still in one of the homes. Such an entry has ``source: "events"``.
 
     Each is ``{session_id, name, cwd, status, home, status_since, model, effort,
     model_source}``: the model and effort it last ran on, read from its transcript
@@ -3204,7 +3214,78 @@ def killed_sessions(
             "effort": was["effort"],
             "model_source": was["source"],
         }
+    if from_events:
+        for k in _killed_from_events(
+            roots, statuses, events_path, events_since, running_ids, running_names
+        ):
+            if k["session_id"] not in out:
+                out[k["session_id"]] = k
     return list(out.values())
+
+
+def _transcript_cwd(path: Path) -> str:
+    """The ``cwd`` a transcript's first records name, ``''`` when it names none."""
+    try:
+        with open(path, "rb") as f:
+            for _ in range(40):
+                line = f.readline()
+                if not line:
+                    break
+                if b'"cwd"' in line:
+                    try:
+                        found = json.loads(line).get("cwd")
+                    except ValueError:
+                        continue
+                    if isinstance(found, str) and found:
+                        return found
+    except OSError:
+        pass
+    return ""
+
+
+def _killed_from_events(
+    roots, statuses, events_path, since, running_ids, running_names
+) -> list[dict]:
+    """:func:`killed_sessions`' second source: the event log's batch of registry exits (#347).
+
+    The log has a name and an id but no directory, so each is placed by its transcript,
+    searched for in every root; one with no transcript left cannot be resumed and is left
+    out, as is one running again under its id or name.
+    """
+    from crowsnest import eventlog
+    from crowsnest.registry import transcript_path
+    from crowsnest.spawn import original_record
+
+    try:
+        records = list(eventlog.read(since=since, events_path=events_path))
+    except (OSError, ValueError):
+        return []
+    found = []
+    for k in eventlog.killed_by_batch(records, statuses=statuses):
+        if k["session_id"] in running_ids or (k["name"] and k["name"] in running_names):
+            continue
+        for root in roots:
+            path = transcript_path("", k["session_id"], home=root)
+            cwd = _transcript_cwd(path) if path.is_file() else ""
+            if cwd and assistant_marker(cwd) is None:
+                was = original_record(k["session_id"], cwd=cwd, home=root)
+                at = eventlog._at(k)
+                found.append(
+                    {
+                        "session_id": k["session_id"],
+                        "name": k["name"] or k["session_id"][:8],
+                        "cwd": cwd,
+                        "status": k["status"],
+                        "home": str(root),
+                        "status_since": at.timestamp() if at else 0.0,
+                        "model": was["model"],
+                        "effort": was["effort"],
+                        "model_source": was["source"],
+                        "source": "events",
+                    }
+                )
+                break
+    return found
 
 
 def revive_killed(
