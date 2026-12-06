@@ -352,3 +352,10 @@ def test_against_the_real_whenthen_in_a_scratch_root(tmp_path, monkeypatch):
     assert len(rows) == 1 and rows[0]["period_s"] == 7200 and not rows[0]["overdue"]
     standing.remove("standing-cn-mac", scheduler=sched)
     assert standing.watches(scheduler=sched) == []
+
+
+def test_a_session_name_starting_with_a_dash_is_refused_at_add():
+    """#403: it would be read as an option on every tick, and could not be listed."""
+    sched = FakeScheduler()
+    with pytest.raises(ValueError, match="cannot start with '-'"):
+        standing.add("-foo", "x", every="2h", scheduler=sched)

@@ -361,7 +361,10 @@ def roster(
         if held.get(s.session_id):
             row["claims"] = held[s.session_id]
     if background is not None:
-        waiting = background()
+        # one the roster already lists (a live process with a registry record) is not
+        # a session that "holds no process" (#402)
+        shown = {s.session_id for s in found}
+        waiting = [w for w in background() or [] if w.get("session_id") not in shown]
         if waiting:
             out["background_blocked"] = waiting
     from crowsnest.said import with_said
@@ -812,14 +815,24 @@ def link(
     from crowsnest.config import homes as _homes
 
     found = resolve(session, home=home, all_homes=all_homes, config=config)
+    entries = _homes(path=config)
+    where = found.home
+    if not where:
+        # a lookup in one home leaves the record's home name empty: it is the home asked
+        # about (or the default one), named by its [[homes]] entry when it has one (#400)
+        asked = claude_home(home)
+        mine = os.path.realpath(asked)
+        where = next(
+            (e.name for e in entries if os.path.realpath(e.path) == mine), str(asked)
+        )
     account = ""
-    for entry in _homes(path=config):
-        if entry.name == found.home:
+    for entry in entries:
+        if entry.name == where:
             account = entry.account or entry.name
     return {
         "name": found.label,
         "session_id": found.session_id,
-        "home": found.home,
+        "home": where,
         "account": account,
         "remote_control": bool(found.bridge_session_id),
         "url": found.session_url,
@@ -3773,8 +3786,10 @@ def schedule_add(
     the account (``home``/``profile``/``$CROWSNEST_PROFILE`` as ``spawn`` reads them,
     else this process's) and the permission mode (``permission_mode``, else
     :func:`crowsnest.spawn.pick_permission_mode` here and now). ``cwd`` and each of
-    ``add_dirs`` are made absolute; ``cwd`` must be a directory the account trusts, or
-    every run would stop at the trust dialog.
+    ``add_dirs`` are made absolute; ``cwd`` and every add-dir must be trusted by the
+    account, or every run would stop at the trust dialog, and the permission mode must work
+    in a run's bare environment (a bypass as root needs ``root_bypass_ok``), else ``add``
+    refuses.
     """
     from crowsnest import schedule
     from crowsnest.account import account_home
@@ -3791,12 +3806,26 @@ def schedule_add(
             f"{folder} is not a trusted folder for {where}: start one session there first "
             "(`crowsnest spawn ... --trust`), or every run would wait at the trust dialog"
         )
-    dirs = ",".join(
-        str(Path(d.strip()).expanduser().resolve())
-        for d in add_dirs.split(",")
-        if d.strip()
-    )
+    folders = [
+        Path(d.strip()).expanduser().resolve() for d in add_dirs.split(",") if d.strip()
+    ]
+    for extra in folders:
+        # spawn refuses an untrusted add-dir, so every run would fail (#405)
+        if not extra.is_dir():
+            raise ValueError(f"--add-dirs {extra} is not a folder")
+        if trusted(extra, home=where) is False:
+            raise ValueError(
+                f"--add-dirs {extra} is not a trusted folder for {where}: start one "
+                "session there first (`crowsnest spawn ... --trust`)"
+            )
+    dirs = ",".join(map(str, folders))
     mode = pick_permission_mode(permission_mode, config=config)
+    # whenthen hands a run only HOME, PATH and a few locale variables: no IS_SANDBOX, no
+    # session. A mode that only works in this environment would fail every run, so judge
+    # it in the run's: no variables, and the config file a run finds from HOME alone (the
+    # adder's CROWSNEST_CONFIG / XDG_CONFIG_HOME / config= do not reach it) (#405).
+    run_config = Path.home() / ".config" / "crowsnest" / "config.toml"
+    pick_permission_mode(mode, environ={}, config=run_config)
     return schedule.add(
         name,
         cwd=str(folder.resolve()),

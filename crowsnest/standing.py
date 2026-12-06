@@ -342,6 +342,10 @@ def add(
         raise ValueError("a standing watch needs the text to send at each tick")
     if len(text) > MAX_TEXT:
         raise ValueError(f"the text is {len(text)} characters; a tick carries {MAX_TEXT}")
+    if session.startswith("-"):
+        # a bare positional that starts with '-' is read as an option on every tick, and
+        # `target_of` could not read it back: the watch would fail, and be unlistable (#403)
+        raise ValueError(f"a session name cannot start with '-': {session!r}")
     name = job_name(session, label)
     sched = scheduler or dflt_scheduler()
     out = sched.add(
