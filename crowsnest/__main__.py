@@ -3231,6 +3231,7 @@ def changeset_show(ref: str, *, json: bool = False) -> str:
             f"  {k}  {c.get('state', '?').lower():<7}{needs}  {c.get('title', '')}"
         )
     lines += [f"  ! {e}" for e in got["errors"]]
+    lines += [f"  - ignored: {e}" for e in got.get("skipped", ())]
     return "\n".join(lines)
 
 

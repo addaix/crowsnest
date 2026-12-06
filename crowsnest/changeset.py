@@ -125,6 +125,23 @@ class ChangeSet:
     errors: list[str] = field(default_factory=list)
     #: An open change carried by the tip of its repository's stack: ``{lower: tip}``.
     carried: dict[str, str] = field(default_factory=dict)
+    #: Changes a search found mentioning one of the set and that were ignored (an outside
+    #: author, or a repository outside the trusted owners), so a set cannot read as
+    #: complete while one that needs it was left out (#407). At most
+    #: :data:`MAX_SKIPPED` are named; the rest are counted in the last entry.
+    skipped: list[str] = field(default_factory=list)
+    _skipped_n: int = 0
+
+    def skip(self, text: str) -> None:
+        self._skipped_n += 1
+        if self._skipped_n <= MAX_SKIPPED:
+            self.skipped.append(text)
+        else:
+            more = f"... and {self._skipped_n - MAX_SKIPPED} more"
+            if self._skipped_n == MAX_SKIPPED + 1:
+                self.skipped.append(more)
+            else:
+                self.skipped[-1] = more
 
     def to_jdict(self) -> dict:
         return {
@@ -141,6 +158,7 @@ class ChangeSet:
                 for k, c in self.changes.items()
             },
             "errors": list(self.errors),
+            "skipped": list(self.skipped),
         }
 
 
@@ -174,6 +192,9 @@ def gh_read(ref) -> dict:
         "author_association": got.get("author_association") or "",
     }
 
+
+#: How many ignored hits a set names one by one (#407).
+MAX_SKIPPED = 20
 
 #: How many search hits one query asks for; a full page is an error of the set (#423).
 SEARCH_LIMIT = 50
@@ -283,6 +304,10 @@ def collect(
                     f"{cur} is outside the trusted owners ({', '.join(sorted(owners))}): "
                     "add its owner to [changeset] owners to validate with it"
                 )
+            else:
+                out.skip(
+                    f"{cur}: repository outside the trusted owners (mentions {wanted_by})"
+                )
             continue
         seen.add(cur)
         if len(seen) > max_changes:
@@ -307,6 +332,7 @@ def collect(
             # body is read (a line it cannot parse is no error of the set) and left out
             # of `seen`, so a trusted change that declares it still reaches `_trouble`
             seen.discard(cur)
+            out.skip(f"{cur}: open change by an outside author (mentions {wanted_by})")
             continue
         try:
             needs = tuple(str(r) for r in declared(got.get("body") or "", repo=cref.repo))

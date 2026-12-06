@@ -433,3 +433,36 @@ def test_a_full_search_page_is_an_error_of_the_set(monkeypatch):
         changeset.gh_dependents(ref)
     monkeypatch.setattr(changeset, "SEARCH_LIMIT", 51)
     assert len(changeset.gh_dependents(ref)) == 50
+
+
+def test_the_set_names_the_outsider_changes_it_ignored():
+    """#407: a set may not read as complete while an outsider's change that needs it was skipped."""
+    prs = {
+        **_prs(),
+        "o/app#9": _pr(head="zzz", body="Depends-On: o/lib#1", author="NONE"),
+    }
+    found = _collect("o/lib#1", prs, who={"o/lib#1": ["o/app#7", "o/app#9", "x/other#4"]},
+                     owners=("o",))  # fmt: skip
+    assert not found.errors
+    assert any(s.startswith("o/app#9") and "outside author" in s for s in found.skipped)
+    assert any(s.startswith("x/other#4") and "trusted owners" in s for s in found.skipped)
+    assert found.to_jdict()["skipped"] == found.skipped
+    assert not _collect("o/lib#1").skipped  # nothing ignored: an empty list
+
+
+def test_a_crowd_of_ignored_hits_is_counted_not_listed_in_full():
+    many = {f"o/x#{n}": _pr(body="Depends-On: o/lib#1", author="NONE") for n in range(40)}
+    found = _collect("o/lib#1", {**_prs(), **many}, who={"o/lib#1": list(many)})
+    assert len(found.skipped) == changeset.MAX_SKIPPED + 1
+    assert found.skipped[-1] == f"... and {40 - changeset.MAX_SKIPPED} more"
+
+
+def test_the_cli_shows_what_was_ignored(monkeypatch):
+    from crowsnest import __main__ as cli
+
+    got = _collect("o/lib#1").to_jdict()
+    got["skipped"] = [
+        "x/other#4: repository outside the trusted owners (mentions o/lib#1)"
+    ]
+    monkeypatch.setattr(cli.tools, "changeset_show", lambda ref: got)
+    assert "  - ignored: x/other#4: repository outside" in cli.changeset_show("o/lib#1")
