@@ -356,6 +356,6 @@ def test_against_the_real_whenthen_in_a_scratch_root(tmp_path, monkeypatch):
 
 def test_a_session_name_starting_with_a_dash_is_refused_at_add():
     """#403: it would be read as an option on every tick, and could not be listed."""
-    sched = FakeScheduler() if "FakeScheduler" in globals() else None
+    sched = FakeScheduler()
     with pytest.raises(ValueError, match="cannot start with '-'"):
         standing.add("-foo", "x", every="2h", scheduler=sched)

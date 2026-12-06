@@ -283,6 +283,18 @@ def test_an_untrusted_add_dir_is_refused_at_add(tmp_path, monkeypatch):
     assert sched.added == []
 
 
+def test_an_add_dir_that_is_a_file_is_refused_at_add(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "acct"))
+    monkeypatch.setattr(SPAWN, "trusted", lambda folder, home=None: True)
+    f = tmp_path / "dirs.txt"
+    f.write_text("x")
+    with pytest.raises(ValueError, match="is not a folder"):
+        tools.schedule_add(
+            "w", cwd=str(tmp_path), prompt="go", every="1w", add_dirs=str(f),
+            permission_mode="plan", confirmed_by="me", scheduler=FakeScheduler(),
+        )  # fmt: skip
+
+
 def test_a_bypass_that_only_this_environment_allows_is_refused_at_add(
     tmp_path, monkeypatch
 ):
@@ -295,7 +307,9 @@ def test_a_bypass_that_only_this_environment_allows_is_refused_at_add(
     monkeypatch.setattr(
         SPAWN, "pick_permission_mode", lambda *a, **k: real(*a, euid=0, **k)
     )
-    cfg = tmp_path / "none.toml"
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    cfg = tmp_path / ".config" / "crowsnest" / "config.toml"  # where a run finds it
     sched = FakeScheduler()
     with pytest.raises(
         ValueError, match="refuses --dangerously-skip-permissions to root"
@@ -305,6 +319,7 @@ def test_a_bypass_that_only_this_environment_allows_is_refused_at_add(
             permission_mode="bypass", confirmed_by="me", scheduler=sched,
         )  # fmt: skip
     assert sched.added == []
+    cfg.parent.mkdir(parents=True)
     cfg.write_text("root_bypass_ok = true\n")  # a launcher that sets it itself: fine
     tools.schedule_add(
         "w", cwd=str(tmp_path), prompt="go", every="1w", config=cfg,

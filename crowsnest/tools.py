@@ -3811,6 +3811,8 @@ def schedule_add(
     ]
     for extra in folders:
         # spawn refuses an untrusted add-dir, so every run would fail (#405)
+        if not extra.is_dir():
+            raise ValueError(f"--add-dirs {extra} is not a folder")
         if trusted(extra, home=where) is False:
             raise ValueError(
                 f"--add-dirs {extra} is not a trusted folder for {where}: start one "
@@ -3820,8 +3822,10 @@ def schedule_add(
     mode = pick_permission_mode(permission_mode, config=config)
     # whenthen hands a run only HOME, PATH and a few locale variables: no IS_SANDBOX, no
     # session. A mode that only works in this environment would fail every run, so judge
-    # it in the run's (#405).
-    pick_permission_mode(mode, environ={}, config=config)
+    # it in the run's: no variables, and the config file a run finds from HOME alone (the
+    # adder's CROWSNEST_CONFIG / XDG_CONFIG_HOME / config= do not reach it) (#405).
+    run_config = Path.home() / ".config" / "crowsnest" / "config.toml"
+    pick_permission_mode(mode, environ={}, config=run_config)
     return schedule.add(
         name,
         cwd=str(folder.resolve()),
