@@ -4091,6 +4091,7 @@ def changeset_validate(
     gate_of=None,
     workspace=None,
     clone_url=None,
+    head_of=None,
 ) -> dict:
     """Install every tree of ``ref``'s set into one environment, run each consumer's
     gate, and keep the verdict per plan (:mod:`crowsnest.changeset`)."""
@@ -4103,7 +4104,13 @@ def changeset_validate(
         found,
         store=store,
         again=again,
-        **_given(run=run, gate_of=gate_of, workspace=workspace, clone_url=clone_url),
+        **_given(
+            run=run,
+            gate_of=gate_of,
+            workspace=workspace,
+            clone_url=clone_url,
+            head_of=head_of,
+        ),
     )
     return {**out, "set": found.to_jdict()}
 

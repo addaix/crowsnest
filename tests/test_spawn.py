@@ -1771,3 +1771,27 @@ def test_spawn_refuses_before_starting_when_an_mcp_server_is_undecided(
     with pytest.raises(McpServerPrompt, match="demo-server"):
         spawn("demo", cwd=str(proj), home=home, wait=0.1)
     assert started == []
+
+
+def test_reports_to_with_a_home_names_that_home_not_the_label_alone(monkeypatch):
+    """#410.1: `--reports-to lookout@iq` must not record the lookout of this home."""
+    import importlib
+
+    _spawn = importlib.import_module("crowsnest.spawn")
+    from crowsnest import tools
+
+    calls = []
+
+    def resolve(name, **kw):
+        calls.append((name, kw))
+        raise KeyError("none")
+
+    monkeypatch.setattr(tools, "resolve", resolve)
+    assert _spawn._session_id_named("lookout@iq") == ""
+    assert calls == [("lookout@iq", {"all_homes": True, "exact": True})]
+
+    class Found:
+        session_id = "L-iq"
+
+    monkeypatch.setattr(tools, "resolve", lambda name, **kw: Found())
+    assert _spawn._session_id_named("lookout@iq") == "L-iq"

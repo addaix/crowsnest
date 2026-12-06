@@ -1353,7 +1353,18 @@ def _session_id_named(name: str, *, home=None) -> str:
     two. Never raises."""
     from crowsnest.registry import live_sessions
 
-    label = name.partition("@")[0]
+    label, _, in_home = name.partition("@")
+    try:
+        if in_home:
+            # `label@home` names one home among several: read them all and keep that one,
+            # as `tools.resolve` does, never the label alone (#410)
+            from crowsnest import tools
+
+            return tools.resolve(name, all_homes=True, exact=True).session_id
+    except KeyError:
+        return ""
+    except Exception:  # noqa: BLE001 -- a lost id may not cost a session
+        return ""
     try:
         for where in (home, None):
             ids = {s.session_id for s in live_sessions(home=where) if s.label == label}

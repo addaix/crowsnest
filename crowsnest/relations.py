@@ -624,7 +624,14 @@ def from_events(events: Iterable[Mapping]) -> Reader:
                 str(event.get("name") or "")
             )
             if event["event"] == "message":
-                source, kind = by_name.get(str(event.get("from") or "")), "messaged"
+                # an id on the line is the sender: when that session is not in the rows
+                # it is no one here, never the label's other bearer (#410)
+                source = (
+                    by_id.get(str(event["from_id"]))
+                    if event.get("from_id")
+                    else by_name.get(str(event.get("from") or ""))
+                )
+                kind = "messaged"
             else:
                 source, kind = OWNER_ID, "told"
             if not source or not target or source == target:

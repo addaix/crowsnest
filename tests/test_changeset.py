@@ -98,9 +98,10 @@ def test_strangers_are_never_run():
     prs = {**_prs(), "o/app#7": _pr(body="Depends-On: evil/pkg#1")}
     found = _collect("o/app#7", prs, who={})
     assert any("outside the trusted owners" in e for e in found.errors)
-    # an open change by an outside author is an error of the set
+    # an open change by an outside author that is asked about, or declared, is an error
+    # of the set (found by a search for ours it is skipped instead, #407)
     prs = {**_prs(), "o/app#7": _pr(body="Depends-On: o/lib#1", author="NONE")}
-    assert any("outside author" in e for e in _collect("o/lib#1", prs).errors)
+    assert any("outside author" in e for e in _collect("o/app#7", prs, who={}).errors)
 
 
 def test_trusted_owners_come_from_the_change_and_the_config(tmp_path):
@@ -284,3 +285,130 @@ def test_the_tools_surface(tmp_path):
     assert got["verdict"] == "pass" and got["set"]["order"] == shown["order"]
     with pytest.raises(ValueError):
         tools.changeset_show("not a change")
+
+
+def test_an_outsiders_open_change_that_names_ours_is_skipped_not_an_error_of_the_set():
+    """#407.5: anyone could block a validation by declaring a dependency on a change."""
+    prs = {
+        **_prs(),
+        "o/app#9": _pr(head="zzz", body="Depends-On: o/lib#1", author="NONE"),
+    }
+    found = _collect(
+        "o/lib#1", prs, who={"o/lib#1": ["o/app#7", "o/app#9"]}, owners=("o",)
+    )
+    assert not found.errors and "o/app#9" not in found.changes
+
+
+def _stack_prs():
+    return {
+        "o/lib#2": _pr(head="l2", body="adds g"),
+        "o/lib#3": _pr(head="l3", body="Depends-On: #2"),
+        "o/app#7": _pr(head="a7", body="Depends-On: o/lib#3"),
+    }
+
+
+def test_a_carried_lower_changes_head_is_in_the_plan_key():
+    """#407.2: moving lib#2's head must not leave a cached pass answering for old code."""
+    one = _collect("o/app#7", _stack_prs(), who={})
+    moved = {**_stack_prs(), "o/lib#2": _pr(head="l2-new", body="adds g")}
+    two = _collect("o/app#7", moved, who={})
+    gate = lambda r: "gate"
+    a, b = changeset.plan(one, gate_of=gate), changeset.plan(two, gate_of=gate)
+    assert a["carries"] == [
+        {"tip": "o/lib#3", "ref": "o/lib#2", "head": "l2", "fetch": 2}
+    ]
+    assert a["key"] != b["key"]
+
+
+def test_the_tip_is_checked_to_contain_the_lower_head(tmp_path):
+    """#407.2: a Depends-On within one repository does not mean the branches stack."""
+    found = _collect("o/app#7", _stack_prs(), who={})
+    run = Runner()
+    changeset.validate(found, workspace=tmp_path, run=run, gate_of=lambda r: "gate")
+    texts = [s[0] for s in run.steps]
+    assert any("fetch --quiet origin pull/2/head" in t for t in texts)
+    assert any("merge-base --is-ancestor l2 HEAD" in t for t in texts)
+    bad = Runner(fail_on="merge-base")
+    got = changeset.validate(
+        found, workspace=tmp_path / "b", run=bad, gate_of=lambda r: "gate"
+    )
+    assert got["verdict"] == "environment"
+    assert "does not contain o/lib#2" in got["environment"]["step"]
+
+
+def _two_merged():
+    return {
+        "o/lib#1": _pr(state="MERGED", merge_commit="m1"),
+        "o/lib#4": _pr(state="MERGED", merge_commit="m4"),
+        "o/app#7": _pr(head="bbb", body="Depends-On: o/lib#1, o/lib#4"),
+    }
+
+
+def test_two_merged_changes_pin_the_default_branch_commit_in_the_key(tmp_path):
+    """#407.3: a cached pass must not outlive later commits to the default branch."""
+    store, run = {}, Runner()
+    kw = {"workspace": tmp_path, "run": run, "gate_of": lambda r: "gate"}
+    found = lambda: _collect("o/app#7", _two_merged(), who={})
+    at = {"sha": "s1"}
+    head_of = lambda repo, url: at["sha"]
+    first = changeset.validated(found(), store=store, head_of=head_of, **kw)
+    assert first["verdict"] == "pass"
+    assert any("checkout --quiet --detach s1" in s[0] for s in run.steps)
+    assert changeset.validated(found(), store=store, head_of=head_of, **kw)["cached"]
+    at["sha"] = "s2"
+    assert not changeset.validated(found(), store=store, head_of=head_of, **kw)["cached"]
+    at["sha"] = ""  # unreadable: run it, keep nothing
+    before = len(store)
+    assert not changeset.validated(found(), store=store, head_of=head_of, **kw)["cached"]
+    assert len(store) == before
+
+
+def test_install_steps_run_with_a_home_of_their_own(tmp_path, monkeypatch):
+    """#407.4: setup.py and build hooks of the changes must not see the person's HOME."""
+    monkeypatch.setenv("HOME", "/the/real/home")
+    run = Runner()
+    changeset.validate(
+        _collect("o/lib#1"), workspace=tmp_path, run=run, gate_of=lambda r: "g"
+    )
+    for text, _where, env in run.steps:
+        if text.startswith(("uv venv", "uv pip install")):
+            assert env["HOME"] == str(tmp_path / ".home"), text
+        if text.startswith("git clone"):
+            assert (
+                env["HOME"] == "/the/real/home"
+            )  # a private clone needs its credentials
+
+
+def test_a_skipped_outsider_does_not_hide_a_trusted_changes_declaration_of_it():
+    """Review of #407.5: the trusted change that needs the outsider's PR is still refused."""
+    prs = {
+        **_prs(),
+        "o/app#9": _pr(head="zzz", body="Depends-On: o/lib#1", author="NONE"),
+        "o/app#8": _pr(head="yyy", body="Depends-On: o/lib#1, o/app#9"),
+    }
+    who = {"o/lib#1": ["o/app#9", "o/app#8"]}
+    found = _collect("o/lib#1", prs, who=who)
+    assert any("o/app#9 is by an outside author" in e for e in found.errors)
+
+
+def test_an_outsiders_hits_neither_error_on_their_body_nor_count_toward_the_cap():
+    prs = {**_prs(), "o/app#9": _pr(body="Depends-On: o/lib#1, junk", author="NONE")}
+    found = _collect("o/lib#1", prs, who={"o/lib#1": ["o/app#9"]})
+    assert not found.errors
+    many = {f"o/x#{n}": _pr(body="Depends-On: o/lib#1", author="NONE") for n in range(30)}
+    found = _collect(
+        "o/lib#1", {**_prs(), **many}, who={"o/lib#1": list(many)}, max_changes=5
+    )
+    assert not found.errors
+
+
+def test_a_head_that_is_not_a_commit_id_is_not_pinned(monkeypatch):
+    import subprocess as sp
+
+    def ran(out):
+        return lambda *a, **k: sp.CompletedProcess(a, 0, out, "")
+
+    monkeypatch.setattr(sp, "run", ran("not-a-sha\tHEAD\n"))
+    assert changeset._dflt_head_of("o/lib", lambda r: "u") == ""
+    monkeypatch.setattr(sp, "run", ran("a" * 40 + "\tHEAD\n"))
+    assert changeset._dflt_head_of("o/lib", lambda r: "u") == "a" * 40

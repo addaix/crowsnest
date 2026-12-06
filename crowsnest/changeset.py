@@ -285,6 +285,16 @@ def collect(
             found_for = f" (found mentioning {wanted_by})" if wanted_by else ""
             out.errors.append(f"{cur}{found_for} cannot be read: {exc}")
             continue
+        if (
+            wanted_by
+            and str(got.get("state") or "").upper() == "OPEN"
+            and str(got.get("author_association") or "").upper() not in TRUSTED_AUTHORS
+        ):
+            # an outsider's open change found by a search for ours: ignored before its
+            # body is read (a line it cannot parse is no error of the set) and left out
+            # of `seen`, so a trusted change that declares it still reaches `_trouble`
+            seen.discard(cur)
+            continue
         try:
             needs = tuple(str(r) for r in declared(got.get("body") or "", repo=cref.repo))
         except ValueError as exc:
@@ -393,14 +403,22 @@ def dflt_gate_of(repo: str, *, path: str | Path | None = None) -> str:
     return str(gates.get(repo) or DFLT_GATE)
 
 
-def plan(found: ChangeSet, *, gate_of: Callable[[str], str] = dflt_gate_of) -> dict:
+def plan(
+    found: ChangeSet,
+    *,
+    gate_of: Callable[[str], str] = dflt_gate_of,
+    heads: Mapping[str, str] | None = None,
+) -> dict:
     """What a run installs and gates, without running anything.
 
     ``installs``: one ``{repo, ref, commit, fetch}`` per repository (``commit`` ``''`` is
     its default branch, with the merge commits it must hold under ``merged``; ``fetch``
     the pull request to fetch first, or ``0``). ``consumers``: ``{ref, repo, gate,
     needs}`` for each installed open change that needs another (itself or a change it
-    carries). ``key``: the plan's store key.
+    carries). ``carries``: ``{tip, ref, head, fetch}`` for each lower change a tip must
+    contain. ``heads``: the commit each default-branch install is pinned to (``heads_of``);
+    ``key``: the plan's store key, which holds the carried heads and those commits, so
+    code that was not tested never answers for the set (#407).
     """
     by_repo: dict[str, list[Change]] = {}
     for c in found.changes.values():
@@ -434,11 +452,64 @@ def plan(found: ChangeSet, *, gate_of: Callable[[str], str] = dflt_gate_of) -> d
         else:
             merged = sorted(c.merge_commit for c in cs)
             installs.append(
-                {"repo": repo, "ref": "", "commit": "", "fetch": 0, "merged": merged}
+                {
+                    "repo": repo,
+                    "ref": "",
+                    "commit": (heads or {}).get(repo, ""),
+                    "fetch": 0,
+                    "merged": merged,
+                }
             )
-    text = json.dumps({"installs": installs, "consumers": consumers}, sort_keys=True)
+    carries = [
+        {
+            "tip": tip,
+            "ref": low,
+            "head": found.changes[low].head,
+            "fetch": found.changes[low].number,
+        }
+        for low, tip in sorted(found.carried.items())
+    ]
+    text = json.dumps(
+        {"installs": installs, "consumers": consumers, "carries": carries},
+        sort_keys=True,
+    )
     key = hashlib.sha256(text.encode()).hexdigest()[:32] + ".json"
-    return {"installs": installs, "consumers": consumers, "key": key}
+    return {"installs": installs, "consumers": consumers, "carries": carries, "key": key}
+
+
+def _dflt_head_of(repo: str, clone_url: Callable[[str], str]) -> str:
+    """The commit a repository's default branch is at now (``git ls-remote``), ``''`` if
+    it cannot be read."""
+    try:
+        done = subprocess.run(
+            ["git", "ls-remote", clone_url(repo), "HEAD"],
+            capture_output=True, text=True, timeout=60, check=False,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    sha = done.stdout.split()[0] if done.returncode == 0 and done.stdout.split() else ""
+    return sha if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha) else ""
+
+
+def heads_of(
+    found: ChangeSet,
+    *,
+    head_of: Callable[[str, Callable[[str], str]], str] = _dflt_head_of,
+    clone_url: Callable[[str], str] = lambda repo: f"https://github.com/{repo}.git",
+) -> dict[str, str]:
+    """The default-branch commit of each repository the set installs from its default
+    branch (two or more merged changes and no open one); a repository it cannot read is
+    left out."""
+    repos = {}
+    for c in found.changes.values():
+        if c.ref not in found.carried:
+            repos.setdefault(c.repo, []).append(c)
+    out = {}
+    for repo, cs in repos.items():
+        pinned = not any(c.is_open for c in cs) and sum(c.is_merged for c in cs) > 1
+        if pinned and (sha := head_of(repo, clone_url)):
+            out[repo] = sha
+    return out
 
 
 def _dflt_run(argv: Sequence[str] | str, *, cwd: Path, env: Mapping, timeout: float):
@@ -477,6 +548,11 @@ def _venv_env(venv: Path | None = None, home: Path | None = None) -> dict:
         )
     if home is not None:  # a gate runs the change's tests: none of the person's files
         env.update(HOME=str(home), USERPROFILE=str(home))
+        if (
+            "UV_CACHE_DIR" not in env
+        ):  # the package cache is not a credential: keep it warm
+            cache = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+            env["UV_CACHE_DIR"] = str(Path(cache) / "uv")
         env.pop("XDG_CACHE_HOME", None)
     return env
 
@@ -508,6 +584,7 @@ def validate(
     run: Callable = _dflt_run,
     gate_of: Callable[[str], str] = dflt_gate_of,
     clone_url: Callable[[str], str] = lambda repo: f"https://github.com/{repo}.git",
+    heads: Mapping[str, str] | None = None,
 ) -> dict:
     """Install the set's trees into one environment and run each consumer's gate in it
     (see the module docstring). Returns ``{"verdict", "key", "installs", "consumers":
@@ -518,7 +595,7 @@ def validate(
     if found.errors:
         return {**result, "verdict": ENVIRONMENT,
                 "environment": {"step": "collect", "tail": "; ".join(found.errors)}}  # fmt: skip
-    planned = plan(found, gate_of=gate_of)
+    planned = plan(found, gate_of=gate_of, heads=heads)
     result.update(key=planned["key"], installs=planned["installs"])
     if not planned["consumers"]:
         return {**result, "verdict": NOTHING}
@@ -568,9 +645,30 @@ def _run_plan(planned, root, result, run, clone_url) -> dict:
             if code:
                 return broken(f"check out {item['ref'] or repo}", tail)
         trees[repo] = where
+    for carry in planned.get("carries", ()):
+        # a tip that needs a lower change must contain it: a Depends-On within one
+        # repository does not mean the branches stack
+        tip_tree = trees.get(
+            next((i["repo"] for i in planned["installs"] if i["ref"] == carry["tip"]), "")
+        )
+        if tip_tree is None:
+            continue
+        for step in (
+            ["git", "fetch", "--quiet", "origin", f"pull/{carry['fetch']}/head"],
+            ["git", "merge-base", "--is-ancestor", carry["head"], "HEAD"],
+        ):
+            code, tail = run(step, cwd=tip_tree, env=env, timeout=STEP_TIMEOUT_S)
+            if code:
+                return broken(
+                    f"{carry['tip']} does not contain {carry['ref']}",
+                    tail or "its branch does not stack on the lower change's head",
+                )
+    # build code of the changes runs from here on: with a home of its own, as the gates do
+    home = root / ".home"
+    home.mkdir(parents=True, exist_ok=True)
     venv = root / ".venv"
-    code, tail = run(["uv", "venv", "--quiet", str(venv)], cwd=root, env=env,
-                     timeout=STEP_TIMEOUT_S)  # fmt: skip
+    code, tail = run(["uv", "venv", "--quiet", str(venv)], cwd=root,
+                     env=_venv_env(home=home), timeout=STEP_TIMEOUT_S)  # fmt: skip
     if code:
         return broken("make the environment", tail)
     python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -578,13 +676,11 @@ def _run_plan(planned, root, result, run, clone_url) -> dict:
     install = ["uv", "pip", "install", "--quiet", "--python", str(python)]
     for repo, tree in trees.items():
         install += requirements_of(tree) if repo in consumers else ["-e", str(tree)]
-    code, tail = run(install, cwd=root, env=_venv_env(venv), timeout=STEP_TIMEOUT_S)
+    code, tail = run(install, cwd=root, env=_venv_env(venv, home), timeout=STEP_TIMEOUT_S)
     if code:
         if _UNRESOLVABLE.search(tail or ""):
             return {**result, "verdict": FAIL, "install": tail}
         return broken("install the trees together", tail)
-    home = root / ".home"
-    home.mkdir(exist_ok=True)
     verdict = PASS
     for c in planned["consumers"]:
         code, tail = run(c["gate"], cwd=trees[c["repo"]], env=_venv_env(venv, home),
@@ -623,6 +719,7 @@ def validated(
     again: bool = False,
     now: datetime | None = None,
     gate_of: Callable[[str], str] = dflt_gate_of,
+    head_of: Callable[[str, Callable[[str], str]], str] = _dflt_head_of,
     **validate_kw,
 ) -> dict:
     """:func:`validate`, unless this plan already has a verdict (``again`` runs it
@@ -631,14 +728,24 @@ def validated(
     if found.errors:
         return {**validate(found, gate_of=gate_of, **validate_kw), "cached": False}
     store = dflt_store() if store is None else store
-    key = plan(found, gate_of=gate_of)["key"]
+    heads = heads_of(
+        found,
+        head_of=head_of,
+        **({"clone_url": validate_kw["clone_url"]} if "clone_url" in validate_kw else {}),
+    )
+    key = plan(found, gate_of=gate_of, heads=heads)["key"]
     if not again:
         try:
             return {**store[key], "cached": True}
         except KeyError:
             pass
-    got = validate(found, gate_of=gate_of, **validate_kw)
-    if got["verdict"] in (PASS, FAIL):
+    got = validate(found, gate_of=gate_of, heads=heads, **validate_kw)
+    unpinned = (
+        any(  # a default branch whose commit we could not read: not a verdict to keep
+            i["ref"] == "" and not i["commit"] for i in got.get("installs") or ()
+        )
+    )
+    if got["verdict"] in (PASS, FAIL) and not unpinned:
         when = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
         store[key] = {**got, "at": when}
     return {**got, "cached": False}

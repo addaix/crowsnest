@@ -956,3 +956,33 @@ def test_waits_on_is_drawn_for_an_unanswered_ask_and_only_until_the_answer():
     assert [t for _, t, *_ in waits([ask, reply, again])] == ["session:b2"]
     # a session that is not live is left out, as for every event link
     assert waits([{**ask, "name": "gone"}]) == []
+
+
+def test_a_reply_clears_the_ask_when_the_askers_label_is_shared():
+    """#410.2: the sender's id on the message line decides which session asked."""
+    from crowsnest.relations import from_events
+
+    rows = [
+        {"session_id": "L-tw", "label": "lookout", "home": "tw"},
+        {"session_id": "L-iq", "label": "lookout", "home": "iq"},
+        {"session_id": "w1", "label": "w1", "home": "tw"},
+    ]
+    ask = {"event": "message", "from": "lookout", "from_id": "L-iq", "name": "w1",
+           "session_id": "w1", "expects_reply": True, "at": "2026-01-01T10:00:00Z"}  # fmt: skip
+    back = {"event": "message", "from": "w1", "from_id": "w1", "name": "lookout",
+            "session_id": "L-iq", "at": "2026-01-01T10:05:00Z"}  # fmt: skip
+    waits = lambda log: [
+        (e["source"], e["target"])
+        for e in from_events(log)(rows)
+        if e["type"] == "waits_on"
+    ]
+    assert waits([ask]) == [("session:L-iq", "session:w1")]  # not tw's lookout
+    assert waits([ask, back]) == []
+
+
+def test_an_id_on_the_message_line_that_is_no_row_here_is_no_one_not_the_labels_other_bearer():
+    rows = [{"session_id": "L-tw", "label": "lookout", "home": "tw"},
+            {"session_id": "w1", "label": "w1", "home": "tw"}]  # fmt: skip
+    ask = {"event": "message", "from": "lookout", "from_id": "L-gone", "name": "w1",
+           "session_id": "w1", "expects_reply": True, "at": "2026-01-01T10:00:00Z"}  # fmt: skip
+    assert list(R.from_events([ask])(rows)) == []
