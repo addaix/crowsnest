@@ -202,9 +202,12 @@ the triage group, for the person to see what they are overriding.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.finished(\*, idle_hours=None, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_nothing_unlanded>), claimed_checks=(<function check_protected>, <function check_resting>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>), words=<function last_words>)
+### crowsnest.guard.finished(\*, idle_hours=None, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_nothing_unlanded>), claimed_checks=(<function check_protected>, <function check_resting>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>), words=<function last_words>, workers=8, timeout=120.0, progress=None)
 
 Propose what to close: the sessions that pass every check but the ledger’s, sorted.
+
+The sessions are checked `workers` at a time, one whose checks outlast `timeout`
+seconds is kept, and `progress(done, total)` reports each finished (#228).
 
 Closes nothing. A session that is resting, idle for `idle_hours` (default
 `[guard] idle_hours`), not protected and with nothing unlanded is
@@ -304,12 +307,15 @@ inherited when the lookout’s tree started it, and passed to every pane opened 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.plan(\*, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_nothing_unlanded>), is_alive=None)
+### crowsnest.guard.plan(\*, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_nothing_unlanded>), is_alive=None, workers=8, timeout=120.0, progress=None)
 
 Every live session, each `{"session": row, "close": bool, "keep_because": [...]}`.
 
 `close` only when no check found a reason to keep it. `checks` is the seam; each is
-`(session, ctx) -> reason | None`.
+`(session, ctx) -> reason | None`. The sessions are checked `workers` at a time,
+and one whose checks outlast `timeout` seconds is kept (#228: with ~150 live
+sessions the sequential walk took over twenty minutes); `progress(done, total)`
+reports each one finished.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
