@@ -606,7 +606,8 @@ def test_a_far_session_that_reads_busy_is_not_hopped_to_before_any_hop_failed(
     _queue(remote)
     run = Runner()
     busy = {"far-fixer": replace(REMOTE, status="busy")}
-    _tick(remote, tmp_path, monkeypatch, busy, run, NOW)
+    for minute in range(3):  # held, and still not hopped to on the ticks after
+        _tick(remote, tmp_path, monkeypatch, busy, run, NOW + timedelta(minutes=minute))
     assert run.calls == []
     assert read(remote, "intents", "far1")["delivery"] == courier.PENDING
 
@@ -700,3 +701,95 @@ def test_a_busy_far_lookout_takes_what_is_handed_to_it(remote, tmp_path, monkeyp
     ((argv, _),) = run.calls
     assert argv[-1].endswith("--busy-ok")
     assert read(remote, "intents", "s1")["delivery"] == courier.WATCHER
+
+
+def test_without_deliver_hosts_the_courier_keeps_no_hop_record(
+    remote, tmp_path, monkeypatch
+):
+    # The live configuration: a tick's state is what it was before #452.
+    from test_courier import NOW, _board, fake_live, fake_recap
+
+    _queue(remote)
+    find, _, deliver = _board({})
+    for minute in range(2):
+        courier.tick(
+            str(remote),
+            mirror=tmp_path / "mirror",
+            copy=courier.dir_copy,
+            recap=fake_recap,
+            live=fake_live,
+            events_path=tmp_path / "events.jsonl",
+            now=NOW + timedelta(minutes=minute),
+            find=find,
+            deliver=deliver,
+            deliver_intents=True,
+            watcher=("cn",),
+        )
+    state = json.loads((tmp_path / "mirror" / courier.STATE_FILE).read_text())
+    assert "hopped" not in state
+
+
+def test_a_far_watchers_retry_carries_the_same_text(remote, tmp_path, monkeypatch):
+    # The far side's memory of what it posted is keyed by the whole text: a retry that
+    # reworded the brief would be posted a second time.
+    from test_courier import NOW
+
+    _queue(remote)  # for a session with no live record: it goes to the watcher
+    lookout = replace(REMOTE, name="cn", status="busy")
+    lost = Runner(exc=subprocess.TimeoutExpired(["ssh"], 15))
+    _tick(remote, tmp_path, monkeypatch, {"cn": lookout}, lost, NOW, watcher=("cn",))
+    again = Runner()
+    later = NOW + timedelta(minutes=1)
+    _tick(remote, tmp_path, monkeypatch, {"cn": lookout}, again, later, watcher=("cn",))
+    ((_, first),), ((_, second),) = lost.calls, again.calls
+    assert first["input"] == second["input"]
+
+
+def test_a_hop_whose_answer_was_lost_gets_a_second_hold_to_learn_it_posted(
+    remote, tmp_path, monkeypatch
+):
+    from test_courier import NOW, read
+
+    _queue(remote)
+    hold = {"hold": timedelta(minutes=5)}
+    busy = {"far-fixer": replace(REMOTE, status="busy")}
+    lost = Runner(exc=subprocess.TimeoutExpired(["ssh"], 15))
+    _tick(remote, tmp_path, monkeypatch, {"far-fixer": REMOTE}, lost, NOW, **hold)
+    # past the hold, the answer lost again: still held, not handed to the watcher
+    later = NOW + timedelta(minutes=6)
+    _tick(remote, tmp_path, monkeypatch, busy, lost, later, **hold)
+    assert read(remote, "intents", "far1")["delivery"] == courier.PENDING
+    # the far side answers at last, the repeat as done: delivered once
+    done = Runner()
+    moved = _tick(
+        remote, tmp_path, monkeypatch, busy, done, NOW + timedelta(minutes=7), **hold
+    )
+    assert moved["delivered"] == 1 and len(done.calls) == 1
+
+
+def test_a_lost_answer_is_held_at_most_twice_the_hold(remote, tmp_path, monkeypatch):
+    from test_courier import NOW, read
+
+    _queue(remote)
+    hold = {"hold": timedelta(minutes=5)}
+    lost = Runner(exc=subprocess.TimeoutExpired(["ssh"], 15))
+    _tick(remote, tmp_path, monkeypatch, {"far-fixer": REMOTE}, lost, NOW, **hold)
+    later = NOW + timedelta(minutes=11)
+    _tick(remote, tmp_path, monkeypatch, {"far-fixer": REMOTE}, lost, later, **hold)
+    assert read(remote, "intents", "far1")["delivery"] == courier.WATCHER
+
+
+@pytest.mark.parametrize(
+    "runner, lost",
+    [
+        (Runner(exc=subprocess.TimeoutExpired(["ssh"], 15)), True),
+        (Runner(code=switchboard.SSH_FAILED, err="Connection reset"), True),
+        (Runner(code=2, err="crowsnest: far-fixer is busy"), False),
+        (Runner(exc=FileNotFoundError("ssh")), False),
+    ],
+)
+def test_only_a_hop_that_may_have_posted_is_unanswered(runner, lost):
+    deliver, _ = _near(runner)
+    with pytest.raises(switchboard.Refused) as exc:
+        deliver(REMOTE, _env())
+    assert isinstance(exc.value, switchboard.Unanswered) is lost

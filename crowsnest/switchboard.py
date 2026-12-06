@@ -100,6 +100,12 @@ class Refused(ValueError):
     prints the reason and exits 2."""
 
 
+class Unanswered(Refused):
+    """A hop to another machine whose answer was lost (it timed out, or ssh failed once
+    it may have connected): the far side may have posted, so a retry, which it answers
+    as done, is the way to know (#452)."""
+
+
 # --------------------------------------------------------------------------------------
 # Is the socket's holder the session the record describes?
 
@@ -578,7 +584,7 @@ def via_hosts(
             )
         except subprocess.TimeoutExpired:
             down.add(session.home)
-            raise Refused(
+            raise Unanswered(
                 f"{session.label} on {session.home} did not answer within {timeout:g} s; "
                 "tried again later (the far side posts a repeat once)"
             ) from None
@@ -589,6 +595,11 @@ def via_hosts(
             raise Refused(f"{session.label}: ssh could not run: {exc}") from None
         if done.returncode == SSH_FAILED:
             down.add(session.home)
+            said = (done.stderr or "").strip().splitlines()
+            raise Unanswered(
+                f"{session.label} on {session.home}: ssh failed"
+                + (f": {clean(said[-1])[:300]}" if said else "")
+            )
         if done.returncode:
             said = (done.stderr or done.stdout or "").strip().splitlines()
             why = said[-1] if said else f"exit {done.returncode}"
@@ -673,7 +684,9 @@ def post_here(
     is the sender the wrapper names (claimed), ``by`` the session that really ran this
     (:func:`_caller`, else :data:`ANONYMOUS`), and ``via_ssh`` is set when it was reached
     over ssh. ``SSH_CONNECTION`` only says how a process was reached: every pane of a tmux
-    server started from an ssh login has it, so it never names who ran it (#452).
+    server started from an ssh login has it, so it never names who ran it (#452). As for
+    an anonymous local :func:`tell`, the line has no ``from_id``: a reader matching
+    ``from`` by name links whichever session has that name.
     """
     if not SESSION_ID.fullmatch(session_id or ""):
         raise Refused(f"{session_id!r} is not a session id")

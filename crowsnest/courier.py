@@ -817,8 +817,16 @@ def tick(
     # Intents whose line is in the event log: written once, whatever the document says.
     logged: list[str] = list(state.get("logged") or [])[-POSTED_KEPT:]
     # Intents whose hop to another machine failed or lost its answer (#452): hopped to
-    # again while held, whatever the synced copy says, since the far side may have posted.
-    hopped: list[str] = list(state.get("hopped") or [])[-POSTED_KEPT:]
+    # again while held, whatever the synced copy says, since the far side may have posted;
+    # each with the reason its watcher brief carried, so a retry sends the same words.
+    hopped: dict[str, str] = {
+        str(k): str(v)
+        for k, v in (
+            (state.get("hopped") or {}).items()
+            if isinstance(state.get("hopped"), dict)
+            else ()
+        )
+    }
 
     # Intents the owner approved on the page, and those already announced: kept here as
     # well, so an approval is never a field a document can carry in.
@@ -898,7 +906,11 @@ def tick(
                 if tried or "tried" in state
                 else {}
             ),
-            **({"hopped": hopped[-POSTED_KEPT:]} if hopped or "hopped" in state else {}),
+            **(
+                {"hopped": dict(list(hopped.items())[-POSTED_KEPT:])}
+                if hopped or "hopped" in state
+                else {}
+            ),
             **(
                 {"notified": notified[-POSTED_KEPT:]}
                 if notified or "notified" in state
@@ -1001,7 +1013,7 @@ def tick(
                 watcher=watcher,
                 lookouts=lookouts,
                 logged=intent in logged,
-                rehop=intent in hopped,
+                rehop=hopped.get(intent),
                 approved=f"{intent}:{_digest(doc)}" in approved
                 and (doc.get("approval") or {}).get("state") == "approved",
             )
@@ -1020,11 +1032,12 @@ def tick(
             }
         summary[routed["counted"]] += 1
         spent(intent, routed["counted"])
-        if routed.get("hop_failed") != (intent in hopped):
-            if intent in hopped:
-                hopped.remove(intent)
-            else:
-                hopped.append(intent)
+        if routed.get("hop_failed"):
+            why = str(routed.get("hop_why") or "")
+            if hopped.get(intent) != why:
+                hopped[intent] = why
+                remember()
+        elif hopped.pop(intent, None) is not None:
             remember()
         if routed.get("logged") and intent not in logged:
             logged.append(intent)
@@ -2534,7 +2547,7 @@ def _route(
     approved: bool = False,
     owner_sources: tuple[str, ...] = (),
     far: frozenset[str] = frozenset(),
-    rehop: bool = False,
+    rehop: str | None = None,
 ) -> dict:
     """Where an ``ask``, ``tell`` or ``start`` intent goes this tick: ``{"doc", "counted"}``,
     plus ``logged`` when the event log has its line now and ``posted`` when it was posted
@@ -2569,11 +2582,15 @@ def _route(
     :data:`APPROVED_NOTE` (#285); a message the page itself wrote keeps :data:`CONSOLE_NOTE`.
 
     A session on another machine (``far``, #284) that refused the message, or whose hop
-    failed or timed out, holds it, and the answer carries ``hop_failed``. The caller
-    remembers that and passes ``rehop`` on the next tick: the hop is then tried again
-    whatever status the synced copy reads, since a hop whose answer was lost may have
-    posted, leaving the session busy. The far side answers a repeat as done before it
-    looks at the status, and judges anything else as it always does (#452).
+    failed or timed out, holds it, and the answer carries ``hop_failed`` (and
+    ``hop_why``, the reason a watcher brief carried). The caller remembers that and passes
+    it back as ``rehop`` on the next tick: the hop is then tried again whatever status
+    the synced copy reads, since a hop whose answer was lost may have posted, leaving the
+    session busy, and a watcher brief is built with the same reason, so the far side
+    sees the same text. The far side answers a repeat as done before it looks at the
+    status, and judges anything else as it always does (#452). A hop whose answer was
+    lost (:class:`~crowsnest.switchboard.Unanswered`) is held for up to twice ``hold``,
+    so a retry can still learn that it posted before the message goes to the watcher.
     """
     from crowsnest import switchboard
     from crowsnest.hook import append_event
@@ -2624,10 +2641,12 @@ def _route(
         source = source_of(doc)
         since = _since(doc.get("watcher_since"), now)
         missed, lasting = [], 0
+        told = why  # the reason the brief carries: kept for a retry of a far hop (#452)
+        far_failed = False
 
         def attempt(target, who: str):
             """Post to ``target`` if it can take it; the handed outcome, else ``None``."""
-            nonlocal lasting
+            nonlocal lasting, far_failed
             if not _accepts(target, far):
                 missed.append(f"{target.label} would hold it for approval")
                 lasting += 1
@@ -2648,6 +2667,7 @@ def _route(
                 )
             except switchboard.Refused as exc:
                 # Another machine's words are not published (they may name its address).
+                far_failed = far_failed or _is_far(target, far)
                 missed.append(
                     f"{target.label}, on another machine, did not take it"
                     if _is_far(target, far)
@@ -2703,7 +2723,7 @@ def _route(
                 f"only in the event log: no watching session took it ({'; '.join(missed)})",
                 delivery=WATCHER,
             )
-        return handed(
+        out = handed(
             f"held for the watching session ({'; '.join(missed)}); "
             f"tried at {stamp[11:16]} UTC",
             "held",
@@ -2711,9 +2731,10 @@ def _route(
             to=WATCHER,
             watcher_since=_iso(since),
         )
+        return {**out, "hop_failed": True, "hop_why": told} if far_failed else out
 
     if doc.get("to") == WATCHER or kind not in DELIVERED:
-        return to_watcher()
+        return to_watcher(rehop or "")
     source = source_of(doc)
 
     def undelivered(reason: str) -> dict:
@@ -2775,7 +2796,7 @@ def _route(
     if not _accepts(target, far):
         return miss(f"{target.label} would hold a message for approval")
     why = switchboard.deliverable(target)
-    if why and rehop and _is_far(target, far):
+    if why and rehop is not None and _is_far(target, far):
         # The copy is not the judge after a lost hop: the far side is (see the docstring).
         target, why = replace(target, status=switchboard.TAKES[0]), ""
     if not why:
@@ -2809,7 +2830,8 @@ def _route(
             from crowsnest.hook import log_failure
 
             log_failure(f"courier: intent {intent}: {target.label}: {exc}")
-            if now - held_since >= hold:
+            lost = isinstance(exc, switchboard.Unanswered)
+            if now - held_since >= (2 * hold if lost else hold):
                 return miss(f"{target.label}, on another machine, did not take it")
             reply = (
                 f"held for {target.label}, on another machine, which did not take it; "
