@@ -144,7 +144,13 @@ def _stream(util=0.59, resets=WEEK):
     ev = {
         "type": "rate_limit_event",
         "rate_limit_info": {
-            "unifiedWindows": {"seven_day": {"utilization": util, "resetsAt": resets, "status": "allowed"}}
+            "unifiedWindows": {
+                "seven_day": {
+                    "utilization": util,
+                    "resetsAt": resets,
+                    "status": "allowed",
+                }
+            }
         },
     }
     return json.dumps({"type": "system"}) + "\n" + json.dumps(ev) + "\n"
@@ -160,7 +166,10 @@ def test_a_probe_reads_the_stream_and_logs_the_reading(tmp_path):
 
     got = usage.probe("tw", usage_dir_=tmp_path, runner=runner, binary="claude", now=NOW)
     assert (got.pct, got.source, got.age_min) == (59.0, "probe", 0.0)
-    assert "--no-session-persistence" in seen["argv"] and seen["env"]["CROWSNEST_QUIET_HOOKS"] == "1"
+    assert (
+        "--no-session-persistence" in seen["argv"]
+        and seen["env"]["CROWSNEST_QUIET_HOOKS"] == "1"
+    )
     # the log now reads the same through the ordinary reader
     again = usage.read_usage("tw", usage_dir_=tmp_path, now=NOW)
     assert again.pct == 59.0 and again.source == "status_line"
@@ -175,12 +184,17 @@ def test_a_stream_without_the_event_is_an_error(tmp_path):
 
 def test_tools_usage_probe_reports_a_failure_per_profile(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_PROFILE", "tw")
+
     def boom(argv, env, timeout):
         raise OSError("no claude")
 
     got = tools.usage("tw", usage_dir=tmp_path, probe=True, runner=boom, now=NOW)
     assert got["readings"] == [] and "probe failed" in got["errors"]["tw"]
-    assert "unknown profile" in got["errors"]["tw"] or "probe failed" in got["errors"]["tw"]
-    ok = tools.usage("tw", usage_dir=tmp_path, probe=True, runner=lambda *a: _stream(0.6), now=NOW)
+    assert (
+        "unknown profile" in got["errors"]["tw"] or "probe failed" in got["errors"]["tw"]
+    )
+    ok = tools.usage(
+        "tw", usage_dir=tmp_path, probe=True, runner=lambda *a: _stream(0.6), now=NOW
+    )
     assert ok["errors"] == {}, ok
     assert ok["readings"][0]["pct"] == 60.0 and ok["readings"][0]["source"] == "probe"
