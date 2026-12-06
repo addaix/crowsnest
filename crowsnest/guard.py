@@ -819,6 +819,64 @@ def _reasons(
     return reasons
 
 
+#: How many sessions :func:`plan` checks at once, and how long one session's checks may
+#: take before it is kept as "could not tell" (#228). The checks are mostly ``git`` and
+#: ``gh`` calls waiting on a disk or the network, which threads overlap.
+PLAN_WORKERS = 8
+PLAN_TIMEOUT_S = 120.0
+
+
+def _reasons_each(
+    sessions: Sequence[LiveSession],
+    ctx: ReapContext,
+    checks: Sequence[Callable[[LiveSession, ReapContext], str | None]],
+    *,
+    workers: int = PLAN_WORKERS,
+    timeout: float | None = PLAN_TIMEOUT_S,
+    progress: Callable[[int, int], None] | None = None,
+) -> list[list[str]]:
+    """:func:`_reasons` for each session, concurrently, in the order of ``sessions``.
+
+    A session whose checks take longer than ``timeout`` seconds is kept ("checks timed
+    out"), never closed: a check that cannot answer keeps (the reaper's rule). Its worker
+    thread is left to finish on its own (each ``git`` call has a timeout of its own).
+    ``progress(done, total)`` is called as each session finishes. ``workers=1`` is the
+    sequential walk, in this thread.
+    """
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError as _Timeout
+
+    total = len(sessions)
+    if workers <= 1 or total <= 1:
+        out = []
+        for n, s in enumerate(sessions, 1):
+            out.append(_reasons(s, ctx, checks))
+            if progress:
+                progress(n, total)
+        return out
+    pool = ThreadPoolExecutor(max_workers=min(workers, total))
+    started = {s.pid: time.monotonic() for s in sessions}
+    futures = [pool.submit(_reasons, s, ctx, checks) for s in sessions]
+    out = []
+    try:
+        for n, (s, future) in enumerate(zip(sessions, futures), 1):
+            try:
+                # The clock for a session runs from the start of the run, so a session
+                # waiting behind slow ones is not charged for the wait.
+                left = (
+                    None
+                    if timeout is None
+                    else max(0.0, timeout - (time.monotonic() - started[s.pid]))
+                )
+                out.append(future.result(timeout=left))
+            except _Timeout:
+                out.append([f"checks timed out after {timeout:.0f}s: kept"])
+            if progress:
+                progress(n, total)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    return out
+
+
 def _context(
     *,
     settings: GuardSettings,
@@ -865,11 +923,17 @@ def plan(
     ctx: ReapContext | None = None,
     checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] = DFLT_CHECKS,
     is_alive: Callable[[int], bool] | None = None,
+    workers: int = PLAN_WORKERS,
+    timeout: float | None = PLAN_TIMEOUT_S,
+    progress: Callable[[int, int], None] | None = None,
 ) -> list[dict]:
     """Every live session, each ``{"session": row, "close": bool, "keep_because": [...]}``.
 
     ``close`` only when no check found a reason to keep it. ``checks`` is the seam; each is
-    ``(session, ctx) -> reason | None``.
+    ``(session, ctx) -> reason | None``. The sessions are checked ``workers`` at a time,
+    and one whose checks outlast ``timeout`` seconds is kept (#228: with ~150 live
+    sessions the sequential walk took over twenty minutes); ``progress(done, total)``
+    reports each one finished.
     """
     settings = guard_settings(path=config) if settings is None else settings
     if sessions is None:
@@ -879,8 +943,12 @@ def plan(
     if ctx is None:
         ctx = _context(settings=settings, home=home, config=config, sessions=sessions)
     out = []
-    for s in sessions:
-        reasons = _reasons(s, ctx, checks)
+    for s, reasons in zip(
+        sessions,
+        _reasons_each(
+            sessions, ctx, checks, workers=workers, timeout=timeout, progress=progress
+        ),
+    ):
         out.append(
             {
                 "session": {
@@ -1597,8 +1665,14 @@ def finished(
         Callable[[LiveSession, ReapContext], str | None]
     ] = ARCHIVE_CHECKS,
     words: Callable[[LiveSession], str] = last_words,
+    workers: int = PLAN_WORKERS,
+    timeout: float | None = PLAN_TIMEOUT_S,
+    progress: Callable[[int, int], None] | None = None,
 ) -> dict:
     """Propose what to close: the sessions that pass every check but the ledger's, sorted.
+
+    The sessions are checked ``workers`` at a time, one whose checks outlast ``timeout``
+    seconds is kept, and ``progress(done, total)`` reports each finished (#228).
 
     Closes nothing. A session that is resting, idle for ``idle_hours`` (default
     ``[guard] idle_hours``), not protected and with nothing unlanded is
@@ -1643,7 +1717,15 @@ def finished(
     elif idle_hours is not None:
         ctx = replace(ctx, settings=replace(ctx.settings, idle_hours=settings.idle_hours))
     by_pid = {s.pid: s for s in sessions}
-    rows = plan(sessions=sessions, settings=settings, ctx=ctx, checks=checks)
+    rows = plan(
+        sessions=sessions,
+        settings=settings,
+        ctx=ctx,
+        checks=checks,
+        workers=workers,
+        timeout=timeout,
+        progress=progress,
+    )
     done, review, archived = [], [], []
     for row in rows:
         s = by_pid[row["session"]["pid"]]
