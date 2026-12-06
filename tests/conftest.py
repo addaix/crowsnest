@@ -55,3 +55,17 @@ def _no_reading_the_developers_tmux(monkeypatch):
     from crowsnest import guard
 
     monkeypatch.setattr(guard, "peek_tmux", lambda: lambda session: None)
+
+
+@pytest.fixture(autouse=True)
+def _no_reading_the_developers_memory(monkeypatch):
+    """The spawn gate reads memory where there is no ``/proc`` (#381): a test sees no
+    figure from ``ps.memory`` unless it passes ``read=``, so it never depends on how full
+    the machine running it is."""
+    import functools
+
+    from crowsnest import guard
+
+    monkeypatch.setattr(
+        guard, "memory_now", functools.partial(guard.memory_now, read=lambda: {})
+    )

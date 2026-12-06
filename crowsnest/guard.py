@@ -127,15 +127,22 @@ def meminfo(path: str | Path | None = None) -> dict[str, int]:
     return found
 
 
+#: A total below this is a unit slip in a reading, not a machine: no figure.
+MIN_TOTAL_BYTES = 256 * 1024**2
+
+
 def memory_now(*, path: str | Path | None = None, read=None) -> dict[str, int]:
     """This machine's memory in the :func:`meminfo` shape: ``MemTotal`` and ``MemAvailable``.
 
     ``/proc/meminfo`` where there is one; else :func:`crowsnest.pressure.reading`
     (``ps.memory``, the ``memory`` extra), which on a Mac knows the free percentage and
     the total, so the gate and the cap work there too. ``{}`` when neither gives a figure.
+    The Mac's percentage is ``kern.memorystatus_level``: memory that is neither wired nor
+    held by the compressor, so it counts app memory macOS can compress as available and the
+    floor trips later than on Linux's stricter ``MemAvailable``.
 
-    >>> memory_now(path='/nonexistent', read=lambda: {'total': 1000, 'available_percent': 25.0})
-    {'MemTotal': 1000, 'MemAvailable': 250}
+    >>> memory_now(path='/nonexistent', read=lambda: {'total': 4_000_000_000, 'available_percent': 25.0})
+    {'MemTotal': 4000000000, 'MemAvailable': 1000000000}
     >>> memory_now(path='/nonexistent', read=lambda: {'error': 'x'})
     {}
     """
@@ -145,16 +152,16 @@ def memory_now(*, path: str | Path | None = None, read=None) -> dict[str, int]:
     from crowsnest import pressure
 
     seen = pressure.reading(read=read)
-    total, percent = _finite(seen.get("total")), _finite(seen.get("available_percent"))
-    if not total or total <= 0 or percent is None or not 0 <= percent <= 100:
+    total = pressure.number(seen.get("total"))
+    percent = pressure.number(seen.get("available_percent"))
+    if (
+        total is None
+        or total < MIN_TOTAL_BYTES
+        or percent is None
+        or not 0 <= percent <= 100
+    ):
         return {}
     return {"MemTotal": int(total), "MemAvailable": int(total * percent / 100)}
-
-
-def _finite(value) -> float | None:
-    """``value`` as a finite number, else ``None`` (a bool or string is no figure)."""
-    ok = isinstance(value, (int, float)) and not isinstance(value, bool)
-    return float(value) if ok and value == value and abs(value) != float("inf") else None
 
 
 def session_cap(settings: GuardSettings, mem: Mapping[str, int]) -> int | None:

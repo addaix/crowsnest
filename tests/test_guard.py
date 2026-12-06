@@ -161,6 +161,7 @@ def test_memory_now_reads_a_mac_from_the_pressure_reading(tmp_path):
         {"total": 10, "available_percent": float("nan")},
         {"total": 10, "available_percent": 140.0},
         {"total": True, "available_percent": 5.0},
+        {"total": 0.5, "available_percent": 5.0},  # a unit slip, not a machine
     ):
         assert guard.memory_now(path=none, read=lambda bad=bad: bad) == {}
 
@@ -172,25 +173,23 @@ def test_memory_now_prefers_proc_meminfo(tmp_path):
 
 
 def test_gate_on_a_mac_refuses_from_the_pressure_reading(tmp_path, monkeypatch):
-    from crowsnest import pressure
-
     home = _homes(tmp_path, ["idle"])
-    monkeypatch.setattr(guard, "MEMINFO", tmp_path / "absent")
-    monkeypatch.setattr(
-        pressure,
-        "dflt_read",
-        lambda: {"total": 32 * 1024**3, "available_percent": 4.0},
-    )
-    with pytest.raises(SpawnRefused, match="floor"):
-        guard.gate("new", home=home, settings=GuardSettings(), is_alive=lambda p: True)
-    monkeypatch.setattr(
-        pressure,
-        "dflt_read",
-        lambda: {"total": 32 * 1024**3, "available_percent": 60.0},
-    )
-    assert guard.gate(
-        "new", home=home, settings=GuardSettings(), is_alive=lambda p: True
-    )["gated"]
+    real = guard.memory_now.func  # the conftest stub wraps it
+    for percent, refused in ((4.0, True), (60.0, False)):
+        monkeypatch.setattr(
+            guard,
+            "memory_now",
+            lambda p=percent: real(
+                path=tmp_path / "absent",
+                read=lambda: {"total": 32 * 1024**3, "available_percent": p},
+            ),
+        )
+        args = dict(home=home, settings=GuardSettings(), is_alive=lambda p: True)
+        if refused:
+            with pytest.raises(SpawnRefused, match="floor"):
+                guard.gate("new", **args)
+        else:
+            assert guard.gate("new", **args)["gated"]
 
 
 def test_gate_never_refuses_a_protected_name(tmp_path):
