@@ -227,7 +227,9 @@ def _script(tmp_path, body):
     return str(path)
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in claude is a shell script")
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="the stand-in claude is a shell script"
+)
 def test_a_spent_budget_skips_the_rest_without_starting_claude(tmp_path):
     ran = tmp_path / "ran"
     binary = _script(
