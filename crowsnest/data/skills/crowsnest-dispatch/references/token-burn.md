@@ -106,3 +106,4 @@ Closing sessions is the owner's or the sweep's job, never the manager's.
 - A pace controller that checks a log with a platform-specific `find` option can silently fall back to its timeout; test it on the platform it runs on.
 - The owner's own sessions eat headroom during a working day: cap the burn lower until the owner stops, then lift the cap.
 - A usage-limit stall hits every worker at once; the revive script is what makes the burn resume without anyone watching.
+- A burn merge into code that the machine's live scheduled jobs run is a live change: it gets a review before the merge and a check of the job's next run after it, because a regression there stops a job silently rather than failing a test. Review lanes over a burn's own merges find real defects often; run them early, not at the end.
