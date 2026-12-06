@@ -293,7 +293,7 @@ a subprocess), <code class="docutils literal notranslate"><span class="pre">mode
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.current" title="crowsnest.usage.current"><code class="xref py py-obj docutils literal notranslate"><span class="pre">current</span></code></a>(rows, *[, reset_drop, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(pct,</span> <span class="pre">reset_suspected,</span> <span class="pre">resets_at)</span></code> from parsed rows, oldest first (see the module docstring).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.default_profile" title="crowsnest.usage.default_profile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_profile</span></code></a>(*[, usage_dir_, config])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.default_profile" title="crowsnest.usage.default_profile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_profile</span></code></a>(*[, usage_dir_, config, strict])</p></td>
 <td><p>The current account's profile: <code class="docutils literal notranslate"><span class="pre">$CLAUDE_PROFILE</span></code>, else the <code class="docutils literal notranslate"><span class="pre">[[homes]]</span></code> name of the running home, else the only log there is.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.format_line" title="crowsnest.usage.format_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_line</span></code></a>(d)</p></td>
@@ -468,9 +468,11 @@ a reset the value is the max of the later readings that are not old-week stale h
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.usage.default_profile">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">default_profile</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">usage_dir_</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#default_profile"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.default_profile" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">default_profile</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">usage_dir_</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strict</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#default_profile"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.default_profile" title="Link to this definition">#</a></dt>
 <dd><p>The current account’s profile: <code class="docutils literal notranslate"><span class="pre">$CLAUDE_PROFILE</span></code>, else the <code class="docutils literal notranslate"><span class="pre">[[homes]]</span></code> name of the
 running home, else the only log there is. <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> names the choices when none fits.</p>
+<p><code class="docutils literal notranslate"><span class="pre">strict</span></code> leaves out the last step, the guess: a probe measures the account this
+process runs as, so it may only take the name the process itself states (#396).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -660,7 +662,7 @@ account has room. Both are <code class="docutils literal notranslate"><span clas
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=684dcd79"></script>
+      <script src="../_static/documentation_options.js?v=cc354960"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

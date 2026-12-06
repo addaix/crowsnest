@@ -439,281 +439,287 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="default_profile">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.usage.html#crowsnest.usage.default_profile">[docs]</a>
 </span><span data-line="228"><span class="k">def</span><span class="w"> </span><span class="nf">default_profile</span><span class="p">(</span>
-</span><span data-line="229">    <span class="o">*</span><span class="p">,</span> <span class="n">usage_dir_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="230"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="231"><span class="w">    </span><span class="sd">"""The current account's profile: ``$CLAUDE_PROFILE``, else the ``[[homes]]`` name of the</span>
-</span><span data-line="232"><span class="sd">    running home, else the only log there is. ``ValueError`` names the choices when none fits.</span>
-</span><span data-line="233"><span class="sd">    """</span>
-</span><span data-line="234">    <span class="n">named</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_PROFILE"</span><span class="p">)</span>
-</span><span data-line="235">    <span class="k">if</span> <span class="n">named</span><span class="p">:</span>
-</span><span data-line="236">        <span class="k">return</span> <span class="n">named</span>
-</span><span data-line="237">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="238">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">configured_homes</span>
-</span><span data-line="239">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">DFLT_HOME</span><span class="p">,</span> <span class="n">HOME_ENV_VAR</span>
-</span><span data-line="240">
-</span><span data-line="241">        <span class="n">here</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">HOME_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_HOME</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
-</span><span data-line="242">        <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">configured_homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">):</span>
-</span><span data-line="243">            <span class="k">if</span> <span class="n">Path</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="o">==</span> <span class="n">here</span><span class="p">:</span>
-</span><span data-line="244">                <span class="k">return</span> <span class="n">h</span><span class="o">.</span><span class="n">name</span>
-</span><span data-line="245">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001, S110 -- an unreadable config just narrows the guess</span>
-</span><span data-line="246">        <span class="k">pass</span>
-</span><span data-line="247">    <span class="n">have</span> <span class="o">=</span> <span class="n">profiles</span><span class="p">(</span><span class="n">usage_dir_</span><span class="o">=</span><span class="n">usage_dir_</span><span class="p">)</span>
-</span><span data-line="248">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">have</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-</span><span data-line="249">        <span class="k">return</span> <span class="n">have</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="250">    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="251">        <span class="sa">f</span><span class="s2">"which account? pass --profile (logged here: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">have</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'none'</span><span class="si">}</span><span class="s2">)"</span>
-</span><span data-line="252">    <span class="p">)</span></div>
+</span><span data-line="229">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="230">    <span class="n">usage_dir_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="231">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="232">    <span class="n">strict</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="233"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="234"><span class="w">    </span><span class="sd">"""The current account's profile: ``$CLAUDE_PROFILE``, else the ``[[homes]]`` name of the</span>
+</span><span data-line="235"><span class="sd">    running home, else the only log there is. ``ValueError`` names the choices when none fits.</span>
+</span><span data-line="236">
+</span><span data-line="237"><span class="sd">    ``strict`` leaves out the last step, the guess: a probe measures the account this</span>
+</span><span data-line="238"><span class="sd">    process runs as, so it may only take the name the process itself states (#396).</span>
+</span><span data-line="239"><span class="sd">    """</span>
+</span><span data-line="240">    <span class="n">named</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_PROFILE"</span><span class="p">)</span>
+</span><span data-line="241">    <span class="k">if</span> <span class="n">named</span><span class="p">:</span>
+</span><span data-line="242">        <span class="k">return</span> <span class="n">named</span>
+</span><span data-line="243">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="244">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">configured_homes</span>
+</span><span data-line="245">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">DFLT_HOME</span><span class="p">,</span> <span class="n">HOME_ENV_VAR</span>
+</span><span data-line="246">
+</span><span data-line="247">        <span class="n">here</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">HOME_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_HOME</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+</span><span data-line="248">        <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">configured_homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">):</span>
+</span><span data-line="249">            <span class="k">if</span> <span class="n">Path</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="o">==</span> <span class="n">here</span><span class="p">:</span>
+</span><span data-line="250">                <span class="k">return</span> <span class="n">h</span><span class="o">.</span><span class="n">name</span>
+</span><span data-line="251">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001, S110 -- an unreadable config just narrows the guess</span>
+</span><span data-line="252">        <span class="k">pass</span>
+</span><span data-line="253">    <span class="n">have</span> <span class="o">=</span> <span class="n">profiles</span><span class="p">(</span><span class="n">usage_dir_</span><span class="o">=</span><span class="n">usage_dir_</span><span class="p">)</span>
+</span><span data-line="254">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">have</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">strict</span><span class="p">:</span>
+</span><span data-line="255">        <span class="k">return</span> <span class="n">have</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="256">    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="257">        <span class="sa">f</span><span class="s2">"which account? pass --profile (logged here: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">have</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'none'</span><span class="si">}</span><span class="s2">)"</span>
+</span><span data-line="258">    <span class="p">)</span></div>
 
-</span><span data-line="253">
-</span><span data-line="254">
+</span><span data-line="259">
+</span><span data-line="260">
 <div class="viewcode-block" id="read_usage">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.usage.html#crowsnest.usage.read_usage">[docs]</a>
-</span><span data-line="255"><span class="k">def</span><span class="w"> </span><span class="nf">read_usage</span><span class="p">(</span>
-</span><span data-line="256">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="257">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="258">    <span class="n">usage_dir_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="259">    <span class="n">window</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_WINDOW</span><span class="p">,</span>
-</span><span data-line="260">    <span class="n">max_age_h</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_MAX_AGE_H</span><span class="p">,</span>
-</span><span data-line="261">    <span class="n">reset_drop</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_RESET_DROP</span><span class="p">,</span>
-</span><span data-line="262">    <span class="n">reset_confirm</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_RESET_CONFIRM</span><span class="p">,</span>
-</span><span data-line="263">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="264"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Reading</span><span class="p">:</span>
-</span><span data-line="265"><span class="w">    </span><span class="sd">"""The current reading for ``profile`` from the last ``window`` log lines, at most ``max_age_h`` older than the newest.</span>
-</span><span data-line="266">
-</span><span data-line="267"><span class="sd">    ``FileNotFoundError`` names the fix when no log exists: no session of that account has</span>
-</span><span data-line="268"><span class="sd">    rendered the status line on this machine, or the logger is not installed</span>
-</span><span data-line="269"><span class="sd">    (``crowsnest usage --snippet``).</span>
-</span><span data-line="270"><span class="sd">    """</span>
-</span><span data-line="271">    <span class="n">folder</span> <span class="o">=</span> <span class="n">usage_dir</span><span class="p">(</span><span class="n">usage_dir_</span><span class="p">)</span>
-</span><span data-line="272">    <span class="n">path</span> <span class="o">=</span> <span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">profile</span><span class="si">}</span><span class="s2">.jsonl"</span>
-</span><span data-line="273">    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-</span><span data-line="274">        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
-</span><span data-line="275">            <span class="sa">f</span><span class="s2">"no usage reading for </span><span class="si">{</span><span class="n">profile</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> does not exist. It is written only "</span>
-</span><span data-line="276">            <span class="s2">"while a session of that account renders its status line, by the logger "</span>
-</span><span data-line="277">            <span class="s2">"`crowsnest usage --snippet` prints. "</span>
-</span><span data-line="278">            <span class="sa">f</span><span class="s2">"Logged here: </span><span class="si">{</span><span class="n">profiles</span><span class="p">(</span><span class="n">usage_dir_</span><span class="o">=</span><span class="n">folder</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'none'</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="279">        <span class="p">)</span>
-</span><span data-line="280">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">parse_line</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="o">-</span><span class="n">window</span><span class="p">:])</span> <span class="k">if</span> <span class="n">r</span><span class="p">]</span>
-</span><span data-line="281">    <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
-</span><span data-line="282">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: no weekly reading in its last </span><span class="si">{</span><span class="n">window</span><span class="si">}</span><span class="s2"> lines"</span><span class="p">)</span>
-</span><span data-line="283">    <span class="k">if</span> <span class="n">rows</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"t"</span><span class="p">]:</span>
-</span><span data-line="284">        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="285">            <span class="n">r</span>
-</span><span data-line="286">            <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span>
-</span><span data-line="287">            <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"t"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span>
-</span><span data-line="288">            <span class="ow">or</span> <span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"t"</span><span class="p">]</span> <span class="o">-</span> <span class="n">r</span><span class="p">[</span><span class="s2">"t"</span><span class="p">])</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">&lt;=</span> <span class="n">max_age_h</span> <span class="o">*</span> <span class="mi">3600</span>
-</span><span data-line="289">        <span class="p">]</span>
-</span><span data-line="290">    <span class="n">pct</span><span class="p">,</span> <span class="n">suspected</span><span class="p">,</span> <span class="n">week</span> <span class="o">=</span> <span class="n">current</span><span class="p">(</span>
-</span><span data-line="291">        <span class="n">rows</span><span class="p">,</span> <span class="n">reset_drop</span><span class="o">=</span><span class="n">reset_drop</span><span class="p">,</span> <span class="n">reset_confirm</span><span class="o">=</span><span class="n">reset_confirm</span>
-</span><span data-line="292">    <span class="p">)</span>
-</span><span data-line="293">    <span class="n">newest</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-</span><span data-line="294">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span>
-</span><span data-line="295">    <span class="n">age</span> <span class="o">=</span> <span class="nb">round</span><span class="p">((</span><span class="n">now</span> <span class="o">-</span> <span class="n">newest</span><span class="p">[</span><span class="s2">"t"</span><span class="p">])</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">newest</span><span class="p">[</span><span class="s2">"t"</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="296">    <span class="k">return</span> <span class="n">Reading</span><span class="p">(</span>
-</span><span data-line="297">        <span class="n">profile</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span>
-</span><span data-line="298">        <span class="n">pct</span><span class="o">=</span><span class="n">pct</span><span class="p">,</span>
-</span><span data-line="299">        <span class="n">resets_at</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">week</span><span class="p">)</span> <span class="k">if</span> <span class="n">week</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="300">        <span class="n">t</span><span class="o">=</span><span class="n">newest</span><span class="p">[</span><span class="s2">"t"</span><span class="p">],</span>
-</span><span data-line="301">        <span class="n">age_min</span><span class="o">=</span><span class="n">age</span><span class="p">,</span>
-</span><span data-line="302">        <span class="n">reset_suspected</span><span class="o">=</span><span class="n">suspected</span><span class="p">,</span>
-</span><span data-line="303">        <span class="n">five_hour</span><span class="o">=</span><span class="n">newest</span><span class="p">[</span><span class="s2">"five_hour"</span><span class="p">],</span>
-</span><span data-line="304">        <span class="n">lines</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span>
-</span><span data-line="305">    <span class="p">)</span></div>
+</span><span data-line="261"><span class="k">def</span><span class="w"> </span><span class="nf">read_usage</span><span class="p">(</span>
+</span><span data-line="262">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="263">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="264">    <span class="n">usage_dir_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="265">    <span class="n">window</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_WINDOW</span><span class="p">,</span>
+</span><span data-line="266">    <span class="n">max_age_h</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_MAX_AGE_H</span><span class="p">,</span>
+</span><span data-line="267">    <span class="n">reset_drop</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_RESET_DROP</span><span class="p">,</span>
+</span><span data-line="268">    <span class="n">reset_confirm</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_RESET_CONFIRM</span><span class="p">,</span>
+</span><span data-line="269">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="270"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Reading</span><span class="p">:</span>
+</span><span data-line="271"><span class="w">    </span><span class="sd">"""The current reading for ``profile`` from the last ``window`` log lines, at most ``max_age_h`` older than the newest.</span>
+</span><span data-line="272">
+</span><span data-line="273"><span class="sd">    ``FileNotFoundError`` names the fix when no log exists: no session of that account has</span>
+</span><span data-line="274"><span class="sd">    rendered the status line on this machine, or the logger is not installed</span>
+</span><span data-line="275"><span class="sd">    (``crowsnest usage --snippet``).</span>
+</span><span data-line="276"><span class="sd">    """</span>
+</span><span data-line="277">    <span class="n">folder</span> <span class="o">=</span> <span class="n">usage_dir</span><span class="p">(</span><span class="n">usage_dir_</span><span class="p">)</span>
+</span><span data-line="278">    <span class="n">path</span> <span class="o">=</span> <span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">profile</span><span class="si">}</span><span class="s2">.jsonl"</span>
+</span><span data-line="279">    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+</span><span data-line="280">        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
+</span><span data-line="281">            <span class="sa">f</span><span class="s2">"no usage reading for </span><span class="si">{</span><span class="n">profile</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> does not exist. It is written only "</span>
+</span><span data-line="282">            <span class="s2">"while a session of that account renders its status line, by the logger "</span>
+</span><span data-line="283">            <span class="s2">"`crowsnest usage --snippet` prints. "</span>
+</span><span data-line="284">            <span class="sa">f</span><span class="s2">"Logged here: </span><span class="si">{</span><span class="n">profiles</span><span class="p">(</span><span class="n">usage_dir_</span><span class="o">=</span><span class="n">folder</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'none'</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="285">        <span class="p">)</span>
+</span><span data-line="286">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">parse_line</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="o">-</span><span class="n">window</span><span class="p">:])</span> <span class="k">if</span> <span class="n">r</span><span class="p">]</span>
+</span><span data-line="287">    <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="288">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: no weekly reading in its last </span><span class="si">{</span><span class="n">window</span><span class="si">}</span><span class="s2"> lines"</span><span class="p">)</span>
+</span><span data-line="289">    <span class="k">if</span> <span class="n">rows</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"t"</span><span class="p">]:</span>
+</span><span data-line="290">        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="291">            <span class="n">r</span>
+</span><span data-line="292">            <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span>
+</span><span data-line="293">            <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"t"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span data-line="294">            <span class="ow">or</span> <span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"t"</span><span class="p">]</span> <span class="o">-</span> <span class="n">r</span><span class="p">[</span><span class="s2">"t"</span><span class="p">])</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">&lt;=</span> <span class="n">max_age_h</span> <span class="o">*</span> <span class="mi">3600</span>
+</span><span data-line="295">        <span class="p">]</span>
+</span><span data-line="296">    <span class="n">pct</span><span class="p">,</span> <span class="n">suspected</span><span class="p">,</span> <span class="n">week</span> <span class="o">=</span> <span class="n">current</span><span class="p">(</span>
+</span><span data-line="297">        <span class="n">rows</span><span class="p">,</span> <span class="n">reset_drop</span><span class="o">=</span><span class="n">reset_drop</span><span class="p">,</span> <span class="n">reset_confirm</span><span class="o">=</span><span class="n">reset_confirm</span>
+</span><span data-line="298">    <span class="p">)</span>
+</span><span data-line="299">    <span class="n">newest</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+</span><span data-line="300">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span>
+</span><span data-line="301">    <span class="n">age</span> <span class="o">=</span> <span class="nb">round</span><span class="p">((</span><span class="n">now</span> <span class="o">-</span> <span class="n">newest</span><span class="p">[</span><span class="s2">"t"</span><span class="p">])</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">newest</span><span class="p">[</span><span class="s2">"t"</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="302">    <span class="k">return</span> <span class="n">Reading</span><span class="p">(</span>
+</span><span data-line="303">        <span class="n">profile</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span>
+</span><span data-line="304">        <span class="n">pct</span><span class="o">=</span><span class="n">pct</span><span class="p">,</span>
+</span><span data-line="305">        <span class="n">resets_at</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">week</span><span class="p">)</span> <span class="k">if</span> <span class="n">week</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="306">        <span class="n">t</span><span class="o">=</span><span class="n">newest</span><span class="p">[</span><span class="s2">"t"</span><span class="p">],</span>
+</span><span data-line="307">        <span class="n">age_min</span><span class="o">=</span><span class="n">age</span><span class="p">,</span>
+</span><span data-line="308">        <span class="n">reset_suspected</span><span class="o">=</span><span class="n">suspected</span><span class="p">,</span>
+</span><span data-line="309">        <span class="n">five_hour</span><span class="o">=</span><span class="n">newest</span><span class="p">[</span><span class="s2">"five_hour"</span><span class="p">],</span>
+</span><span data-line="310">        <span class="n">lines</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span>
+</span><span data-line="311">    <span class="p">)</span></div>
 
-</span><span data-line="306">
-</span><span data-line="307">
-</span><span data-line="308"><span class="c1">#: The usage at which the account a session is spawned on is warned about (#298) ...</span>
-</span><span data-line="309"><span class="n">DFLT_WARN_PCT</span> <span class="o">=</span> <span class="mf">75.0</span>
-</span><span data-line="310">
-</span><span data-line="311"><span class="c1">#: ... when it also has more than this many hours to its reset.</span>
-</span><span data-line="312"><span class="n">DFLT_WARN_HOURS</span> <span class="o">=</span> <span class="mf">48.0</span>
+</span><span data-line="312">
 </span><span data-line="313">
-</span><span data-line="314">
+</span><span data-line="314"><span class="c1">#: The usage at which the account a session is spawned on is warned about (#298) ...</span>
+</span><span data-line="315"><span class="n">DFLT_WARN_PCT</span> <span class="o">=</span> <span class="mf">75.0</span>
+</span><span data-line="316">
+</span><span data-line="317"><span class="c1">#: ... when it also has more than this many hours to its reset.</span>
+</span><span data-line="318"><span class="n">DFLT_WARN_HOURS</span> <span class="o">=</span> <span class="mf">48.0</span>
+</span><span data-line="319">
+</span><span data-line="320">
 <div class="viewcode-block" id="spawn_note">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.usage.html#crowsnest.usage.spawn_note">[docs]</a>
-</span><span data-line="315"><span class="k">def</span><span class="w"> </span><span class="nf">spawn_note</span><span class="p">(</span>
-</span><span data-line="316">    <span class="n">readings</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span>
-</span><span data-line="317">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="318">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="319">    <span class="n">warn_pct</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_WARN_PCT</span><span class="p">,</span>
-</span><span data-line="320">    <span class="n">warn_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_WARN_HOURS</span><span class="p">,</span>
-</span><span data-line="321"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="322"><span class="w">    </span><span class="sd">"""``(line, warning)`` for a spawn: every account's usage, and a warning on ``target`` (#298).</span>
-</span><span data-line="323">
-</span><span data-line="324"><span class="sd">    ``line`` is ``usage: tw 46% (55h to reset), iq 29% (77h to reset; more headroom)``, the</span>
-</span><span data-line="325"><span class="sd">    account with more headroom per remaining day marked. ``warning`` is non-empty when</span>
-</span><span data-line="326"><span class="sd">    ``target`` is past ``warn_pct`` with more than ``warn_hours`` left, and says which</span>
-</span><span data-line="327"><span class="sd">    account has room. Both are ``''`` when there is nothing to compare.</span>
-</span><span data-line="328">
-</span><span data-line="329"><span class="sd">    &gt;&gt;&gt; a = dict(profile='tw', pct=85, hours_to_reset=60.0, headroom_per_day=6.0)</span>
-</span><span data-line="330"><span class="sd">    &gt;&gt;&gt; b = dict(profile='iq', pct=9, hours_to_reset=60.0, headroom_per_day=36.4)</span>
-</span><span data-line="331"><span class="sd">    &gt;&gt;&gt; line, warning = spawn_note([a, b], target='tw')</span>
-</span><span data-line="332"><span class="sd">    &gt;&gt;&gt; line</span>
-</span><span data-line="333"><span class="sd">    'usage: tw 85% (60h to reset), iq 9% (60h to reset; more headroom)'</span>
-</span><span data-line="334"><span class="sd">    &gt;&gt;&gt; warning.startswith('tw is at 85%')</span>
-</span><span data-line="335"><span class="sd">    True</span>
-</span><span data-line="336"><span class="sd">    """</span>
-</span><span data-line="337">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">readings</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"headroom_per_day"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">]</span>
-</span><span data-line="338">    <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
-</span><span data-line="339">        <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
-</span><span data-line="340">    <span class="n">best</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"headroom_per_day"</span><span class="p">])</span>
-</span><span data-line="341">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="342">    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"profile"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">target</span><span class="p">):</span>
-</span><span data-line="343">        <span class="n">more</span> <span class="o">=</span> <span class="s2">"; more headroom"</span> <span class="k">if</span> <span class="n">r</span> <span class="ow">is</span> <span class="n">best</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="344">        <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="345">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'profile'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">% (</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'hours_to_reset'</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">h to reset</span><span class="si">{</span><span class="n">more</span><span class="si">}</span><span class="s2">)"</span>
-</span><span data-line="346">        <span class="p">)</span>
-</span><span data-line="347">    <span class="n">warning</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="348">    <span class="n">mine</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"profile"</span><span class="p">]</span> <span class="o">==</span> <span class="n">target</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="349">    <span class="k">if</span> <span class="n">mine</span> <span class="ow">and</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"pct"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">warn_pct</span> <span class="ow">and</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"hours_to_reset"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">warn_hours</span><span class="p">:</span>
-</span><span data-line="350">        <span class="n">elsewhere</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">best</span><span class="p">[</span><span class="s1">'profile'</span><span class="p">]</span><span class="si">}</span><span class="s2"> has more headroom"</span> <span class="k">if</span> <span class="n">best</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">mine</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="351">        <span class="n">warning</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="352">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2"> is at </span><span class="si">{</span><span class="n">mine</span><span class="p">[</span><span class="s1">'pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">% of its week with "</span>
-</span><span data-line="353">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mine</span><span class="p">[</span><span class="s1">'hours_to_reset'</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">h to its reset</span><span class="si">{</span><span class="n">elsewhere</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="354">        <span class="p">)</span>
-</span><span data-line="355">    <span class="k">return</span> <span class="s2">"usage: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">),</span> <span class="n">warning</span></div>
+</span><span data-line="321"><span class="k">def</span><span class="w"> </span><span class="nf">spawn_note</span><span class="p">(</span>
+</span><span data-line="322">    <span class="n">readings</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span>
+</span><span data-line="323">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="324">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="325">    <span class="n">warn_pct</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_WARN_PCT</span><span class="p">,</span>
+</span><span data-line="326">    <span class="n">warn_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_WARN_HOURS</span><span class="p">,</span>
+</span><span data-line="327"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="328"><span class="w">    </span><span class="sd">"""``(line, warning)`` for a spawn: every account's usage, and a warning on ``target`` (#298).</span>
+</span><span data-line="329">
+</span><span data-line="330"><span class="sd">    ``line`` is ``usage: tw 46% (55h to reset), iq 29% (77h to reset; more headroom)``, the</span>
+</span><span data-line="331"><span class="sd">    account with more headroom per remaining day marked. ``warning`` is non-empty when</span>
+</span><span data-line="332"><span class="sd">    ``target`` is past ``warn_pct`` with more than ``warn_hours`` left, and says which</span>
+</span><span data-line="333"><span class="sd">    account has room. Both are ``''`` when there is nothing to compare.</span>
+</span><span data-line="334">
+</span><span data-line="335"><span class="sd">    &gt;&gt;&gt; a = dict(profile='tw', pct=85, hours_to_reset=60.0, headroom_per_day=6.0)</span>
+</span><span data-line="336"><span class="sd">    &gt;&gt;&gt; b = dict(profile='iq', pct=9, hours_to_reset=60.0, headroom_per_day=36.4)</span>
+</span><span data-line="337"><span class="sd">    &gt;&gt;&gt; line, warning = spawn_note([a, b], target='tw')</span>
+</span><span data-line="338"><span class="sd">    &gt;&gt;&gt; line</span>
+</span><span data-line="339"><span class="sd">    'usage: tw 85% (60h to reset), iq 9% (60h to reset; more headroom)'</span>
+</span><span data-line="340"><span class="sd">    &gt;&gt;&gt; warning.startswith('tw is at 85%')</span>
+</span><span data-line="341"><span class="sd">    True</span>
+</span><span data-line="342"><span class="sd">    """</span>
+</span><span data-line="343">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">readings</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"headroom_per_day"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">]</span>
+</span><span data-line="344">    <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="345">        <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
+</span><span data-line="346">    <span class="n">best</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"headroom_per_day"</span><span class="p">])</span>
+</span><span data-line="347">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="348">    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"profile"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">target</span><span class="p">):</span>
+</span><span data-line="349">        <span class="n">more</span> <span class="o">=</span> <span class="s2">"; more headroom"</span> <span class="k">if</span> <span class="n">r</span> <span class="ow">is</span> <span class="n">best</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="350">        <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="351">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'profile'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">% (</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'hours_to_reset'</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">h to reset</span><span class="si">{</span><span class="n">more</span><span class="si">}</span><span class="s2">)"</span>
+</span><span data-line="352">        <span class="p">)</span>
+</span><span data-line="353">    <span class="n">warning</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="354">    <span class="n">mine</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"profile"</span><span class="p">]</span> <span class="o">==</span> <span class="n">target</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="355">    <span class="k">if</span> <span class="n">mine</span> <span class="ow">and</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"pct"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">warn_pct</span> <span class="ow">and</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"hours_to_reset"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">warn_hours</span><span class="p">:</span>
+</span><span data-line="356">        <span class="n">elsewhere</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">best</span><span class="p">[</span><span class="s1">'profile'</span><span class="p">]</span><span class="si">}</span><span class="s2"> has more headroom"</span> <span class="k">if</span> <span class="n">best</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">mine</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="357">        <span class="n">warning</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="358">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2"> is at </span><span class="si">{</span><span class="n">mine</span><span class="p">[</span><span class="s1">'pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">% of its week with "</span>
+</span><span data-line="359">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mine</span><span class="p">[</span><span class="s1">'hours_to_reset'</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">h to its reset</span><span class="si">{</span><span class="n">elsewhere</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="360">        <span class="p">)</span>
+</span><span data-line="361">    <span class="k">return</span> <span class="s2">"usage: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">),</span> <span class="n">warning</span></div>
 
-</span><span data-line="356">
-</span><span data-line="357">
+</span><span data-line="362">
+</span><span data-line="363">
 <div class="viewcode-block" id="read_all">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.usage.html#crowsnest.usage.read_all">[docs]</a>
-</span><span data-line="358"><span class="k">def</span><span class="w"> </span><span class="nf">read_all</span><span class="p">(</span><span class="o">**</span><span class="n">kw</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Reading</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="359"><span class="w">    </span><span class="sd">"""Every logged profile's reading, or the reason it has none (a string)."""</span>
-</span><span data-line="360">    <span class="n">folder</span> <span class="o">=</span> <span class="n">kw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"usage_dir_"</span><span class="p">)</span>
-</span><span data-line="361">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Reading</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="362">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">profiles</span><span class="p">(</span><span class="n">usage_dir_</span><span class="o">=</span><span class="n">folder</span><span class="p">):</span>
-</span><span data-line="363">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="364">            <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">read_usage</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">)</span>
-</span><span data-line="365">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="366">            <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
-</span><span data-line="367">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span data-line="364"><span class="k">def</span><span class="w"> </span><span class="nf">read_all</span><span class="p">(</span><span class="o">**</span><span class="n">kw</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Reading</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="365"><span class="w">    </span><span class="sd">"""Every logged profile's reading, or the reason it has none (a string)."""</span>
+</span><span data-line="366">    <span class="n">folder</span> <span class="o">=</span> <span class="n">kw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"usage_dir_"</span><span class="p">)</span>
+</span><span data-line="367">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Reading</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="368">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">profiles</span><span class="p">(</span><span class="n">usage_dir_</span><span class="o">=</span><span class="n">folder</span><span class="p">):</span>
+</span><span data-line="369">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="370">            <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">read_usage</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">)</span>
+</span><span data-line="371">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="372">            <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+</span><span data-line="373">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span data-line="368">
-</span><span data-line="369">
-</span><span data-line="370"><span class="c1">#: The model a probe asks: the smallest, since only the stream's rate-limit event matters.</span>
-</span><span data-line="371"><span class="n">DFLT_PROBE_MODEL</span> <span class="o">=</span> <span class="s2">"haiku"</span>
-</span><span data-line="372">
-</span><span data-line="373"><span class="c1">#: Seconds a probe may take before it is given up on.</span>
-</span><span data-line="374"><span class="n">DFLT_PROBE_TIMEOUT</span> <span class="o">=</span> <span class="mf">90.0</span>
+</span><span data-line="374">
 </span><span data-line="375">
-</span><span data-line="376">
-</span><span data-line="377"><span class="k">def</span><span class="w"> </span><span class="nf">_subprocess_runner</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">env</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="378"><span class="w">    </span><span class="sd">"""Run ``argv`` in an empty temp dir (no project settings or hooks to load), return stdout."""</span>
-</span><span data-line="379">    <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">cwd</span><span class="p">:</span>
-</span><span data-line="380">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-</span><span data-line="381">            <span class="n">argv</span><span class="p">,</span>
-</span><span data-line="382">            <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
-</span><span data-line="383">            <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
-</span><span data-line="384">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="385">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="386">            <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
-</span><span data-line="387">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="388">        <span class="p">)</span>
-</span><span data-line="389">    <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span>
-</span><span data-line="390">
-</span><span data-line="391">
+</span><span data-line="376"><span class="c1">#: The model a probe asks: the smallest, since only the stream's rate-limit event matters.</span>
+</span><span data-line="377"><span class="n">DFLT_PROBE_MODEL</span> <span class="o">=</span> <span class="s2">"haiku"</span>
+</span><span data-line="378">
+</span><span data-line="379"><span class="c1">#: Seconds a probe may take before it is given up on.</span>
+</span><span data-line="380"><span class="n">DFLT_PROBE_TIMEOUT</span> <span class="o">=</span> <span class="mf">90.0</span>
+</span><span data-line="381">
+</span><span data-line="382">
+</span><span data-line="383"><span class="k">def</span><span class="w"> </span><span class="nf">_subprocess_runner</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">env</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="384"><span class="w">    </span><span class="sd">"""Run ``argv`` in an empty temp dir (no project settings or hooks to load), return stdout."""</span>
+</span><span data-line="385">    <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">cwd</span><span class="p">:</span>
+</span><span data-line="386">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span data-line="387">            <span class="n">argv</span><span class="p">,</span>
+</span><span data-line="388">            <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
+</span><span data-line="389">            <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
+</span><span data-line="390">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="391">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="392">            <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+</span><span data-line="393">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="394">        <span class="p">)</span>
+</span><span data-line="395">    <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span>
+</span><span data-line="396">
+</span><span data-line="397">
 <div class="viewcode-block" id="parse_probe">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.usage.html#crowsnest.usage.parse_probe">[docs]</a>
-</span><span data-line="392"><span class="k">def</span><span class="w"> </span><span class="nf">parse_probe</span><span class="p">(</span><span class="n">stream</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="393"><span class="w">    </span><span class="sd">"""``{pct, resets_at, status}`` from a ``--output-format stream-json`` stream.</span>
-</span><span data-line="394">
-</span><span data-line="395"><span class="sd">    ``pct`` is in points (the event's ``utilization`` is 0 to 1), ``resets_at`` epoch seconds.</span>
-</span><span data-line="396"><span class="sd">    The newest ``rate_limit_event`` that carries a ``seven_day`` window wins.</span>
-</span><span data-line="397"><span class="sd">    ``ValueError`` when the stream holds none.</span>
-</span><span data-line="398">
-</span><span data-line="399"><span class="sd">    &gt;&gt;&gt; ev = {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"seven_day":</span>
-</span><span data-line="400"><span class="sd">    ...       {"utilization": 0.59, "resetsAt": 5, "status": "allowed"}}}}</span>
-</span><span data-line="401"><span class="sd">    &gt;&gt;&gt; parse_probe(json.dumps(ev))</span>
-</span><span data-line="402"><span class="sd">    {'pct': 59.0, 'resets_at': 5, 'status': 'allowed'}</span>
-</span><span data-line="403"><span class="sd">    """</span>
-</span><span data-line="404">    <span class="n">found</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="405">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">stream</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
-</span><span data-line="406">        <span class="k">if</span> <span class="s2">"rate_limit_event"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">line</span><span class="p">:</span>
-</span><span data-line="407">            <span class="k">continue</span>
-</span><span data-line="408">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="409">            <span class="n">week</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)[</span><span class="s2">"rate_limit_info"</span><span class="p">][</span><span class="s2">"unifiedWindows"</span><span class="p">][</span><span class="s2">"seven_day"</span><span class="p">]</span>
-</span><span data-line="410">            <span class="n">found</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="411">                <span class="s2">"pct"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">week</span><span class="p">[</span><span class="s2">"utilization"</span><span class="p">])</span> <span class="o">*</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-</span><span data-line="412">                <span class="s2">"resets_at"</span><span class="p">:</span> <span class="n">week</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"resetsAt"</span><span class="p">),</span>
-</span><span data-line="413">                <span class="s2">"status"</span><span class="p">:</span> <span class="n">week</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">),</span>
-</span><span data-line="414">            <span class="p">}</span>
-</span><span data-line="415">        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
-</span><span data-line="416">            <span class="k">continue</span>
-</span><span data-line="417">    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="418">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the probe's stream held no seven_day rate_limit_event"</span><span class="p">)</span>
-</span><span data-line="419">    <span class="k">return</span> <span class="n">found</span></div>
+</span><span data-line="398"><span class="k">def</span><span class="w"> </span><span class="nf">parse_probe</span><span class="p">(</span><span class="n">stream</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="399"><span class="w">    </span><span class="sd">"""``{pct, resets_at, status}`` from a ``--output-format stream-json`` stream.</span>
+</span><span data-line="400">
+</span><span data-line="401"><span class="sd">    ``pct`` is in points (the event's ``utilization`` is 0 to 1), ``resets_at`` epoch seconds.</span>
+</span><span data-line="402"><span class="sd">    The newest ``rate_limit_event`` that carries a ``seven_day`` window wins.</span>
+</span><span data-line="403"><span class="sd">    ``ValueError`` when the stream holds none.</span>
+</span><span data-line="404">
+</span><span data-line="405"><span class="sd">    &gt;&gt;&gt; ev = {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"seven_day":</span>
+</span><span data-line="406"><span class="sd">    ...       {"utilization": 0.59, "resetsAt": 5, "status": "allowed"}}}}</span>
+</span><span data-line="407"><span class="sd">    &gt;&gt;&gt; parse_probe(json.dumps(ev))</span>
+</span><span data-line="408"><span class="sd">    {'pct': 59.0, 'resets_at': 5, 'status': 'allowed'}</span>
+</span><span data-line="409"><span class="sd">    """</span>
+</span><span data-line="410">    <span class="n">found</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="411">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">stream</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+</span><span data-line="412">        <span class="k">if</span> <span class="s2">"rate_limit_event"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">line</span><span class="p">:</span>
+</span><span data-line="413">            <span class="k">continue</span>
+</span><span data-line="414">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="415">            <span class="n">week</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)[</span><span class="s2">"rate_limit_info"</span><span class="p">][</span><span class="s2">"unifiedWindows"</span><span class="p">][</span><span class="s2">"seven_day"</span><span class="p">]</span>
+</span><span data-line="416">            <span class="n">found</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="417">                <span class="s2">"pct"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">week</span><span class="p">[</span><span class="s2">"utilization"</span><span class="p">])</span> <span class="o">*</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+</span><span data-line="418">                <span class="s2">"resets_at"</span><span class="p">:</span> <span class="n">week</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"resetsAt"</span><span class="p">),</span>
+</span><span data-line="419">                <span class="s2">"status"</span><span class="p">:</span> <span class="n">week</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">),</span>
+</span><span data-line="420">            <span class="p">}</span>
+</span><span data-line="421">        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+</span><span data-line="422">            <span class="k">continue</span>
+</span><span data-line="423">    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="424">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the probe's stream held no seven_day rate_limit_event"</span><span class="p">)</span>
+</span><span data-line="425">    <span class="k">return</span> <span class="n">found</span></div>
 
-</span><span data-line="420">
-</span><span data-line="421">
+</span><span data-line="426">
+</span><span data-line="427">
 <div class="viewcode-block" id="probe">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.usage.html#crowsnest.usage.probe">[docs]</a>
-</span><span data-line="422"><span class="k">def</span><span class="w"> </span><span class="nf">probe</span><span class="p">(</span>
-</span><span data-line="423">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="424">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="425">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="426">    <span class="n">usage_dir_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="427">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_PROBE_MODEL</span><span class="p">,</span>
-</span><span data-line="428">    <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="429">    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_PROBE_TIMEOUT</span><span class="p">,</span>
-</span><span data-line="430">    <span class="n">runner</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="431">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="432">    <span class="n">record</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="433"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Reading</span><span class="p">:</span>
-</span><span data-line="434"><span class="w">    </span><span class="sd">"""Measure the weekly usage with a headless call, and (``record``) append it to the log (#350).</span>
-</span><span data-line="435">
-</span><span data-line="436"><span class="sd">    Runs ``claude -p`` with no tools and no session file under the account ``home`` selects</span>
-</span><span data-line="437"><span class="sd">    (default: this process's own), reads the stream's ``rate_limit_event`` and returns it as a</span>
-</span><span data-line="438"><span class="sd">    :class:`Reading` of age 0. A few hundred tokens a call. The utilization counts the whole</span>
-</span><span data-line="439"><span class="sd">    point, so a small run reads as an upper bound: no change means under one point.</span>
-</span><span data-line="440"><span class="sd">    """</span>
-</span><span data-line="441">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.account</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_bin</span>
-</span><span data-line="442">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">child_env</span>
-</span><span data-line="443">
-</span><span data-line="444">    <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="445">        <span class="n">binary</span> <span class="ow">or</span> <span class="n">claude_bin</span><span class="p">(),</span>
-</span><span data-line="446">        <span class="s2">"-p"</span><span class="p">,</span>
-</span><span data-line="447">        <span class="s2">"Reply OK."</span><span class="p">,</span>
-</span><span data-line="448">        <span class="s2">"--output-format"</span><span class="p">,</span>
-</span><span data-line="449">        <span class="s2">"stream-json"</span><span class="p">,</span>
-</span><span data-line="450">        <span class="s2">"--verbose"</span><span class="p">,</span>
-</span><span data-line="451">        <span class="s2">"--model"</span><span class="p">,</span>
-</span><span data-line="452">        <span class="n">model</span><span class="p">,</span>
-</span><span data-line="453">        <span class="s2">"--no-session-persistence"</span><span class="p">,</span>
-</span><span data-line="454">        <span class="s2">"--tools"</span><span class="p">,</span>
-</span><span data-line="455">        <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="456">    <span class="p">]</span>
-</span><span data-line="457">    <span class="n">env</span> <span class="o">=</span> <span class="n">child_env</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="458">    <span class="n">env</span><span class="p">[</span><span class="s2">"CROWSNEST_QUIET_HOOKS"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"1"</span>  <span class="c1"># the probe's own hooks wake no watcher</span>
-</span><span data-line="459">    <span class="n">run</span> <span class="o">=</span> <span class="n">runner</span> <span class="ow">or</span> <span class="n">_subprocess_runner</span>
-</span><span data-line="460">    <span class="n">got</span> <span class="o">=</span> <span class="n">parse_probe</span><span class="p">(</span><span class="n">run</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">env</span><span class="p">,</span> <span class="n">timeout</span><span class="p">))</span>
-</span><span data-line="461">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span>
-</span><span data-line="462">    <span class="k">if</span> <span class="n">record</span><span class="p">:</span>
-</span><span data-line="463">        <span class="n">folder</span> <span class="o">=</span> <span class="n">usage_dir</span><span class="p">(</span><span class="n">usage_dir_</span><span class="p">)</span>
-</span><span data-line="464">        <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="465">        <span class="n">line</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
-</span><span data-line="466">            <span class="p">{</span>
-</span><span data-line="467">                <span class="s2">"t"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2"> %H:%M:%S"</span><span class="p">),</span>
-</span><span data-line="468">                <span class="s2">"rate_limits"</span><span class="p">:</span> <span class="p">{</span>
-</span><span data-line="469">                    <span class="s2">"seven_day"</span><span class="p">:</span> <span class="p">{</span>
-</span><span data-line="470">                        <span class="s2">"used_percentage"</span><span class="p">:</span> <span class="n">got</span><span class="p">[</span><span class="s2">"pct"</span><span class="p">],</span>
-</span><span data-line="471">                        <span class="s2">"resets_at"</span><span class="p">:</span> <span class="n">got</span><span class="p">[</span><span class="s2">"resets_at"</span><span class="p">],</span>
-</span><span data-line="472">                    <span class="p">}</span>
-</span><span data-line="473">                <span class="p">},</span>
-</span><span data-line="474">                <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"probe"</span><span class="p">,</span>
-</span><span data-line="475">            <span class="p">}</span>
-</span><span data-line="476">        <span class="p">)</span>
-</span><span data-line="477">        <span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">profile</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">line</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="478">        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">profile</span><span class="si">}</span><span class="s2">.jsonl"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
-</span><span data-line="479">            <span class="n">fh</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">line</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="480">    <span class="k">return</span> <span class="n">Reading</span><span class="p">(</span>
-</span><span data-line="481">        <span class="n">profile</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span>
-</span><span data-line="482">        <span class="n">pct</span><span class="o">=</span><span class="n">got</span><span class="p">[</span><span class="s2">"pct"</span><span class="p">],</span>
-</span><span data-line="483">        <span class="n">resets_at</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">got</span><span class="p">[</span><span class="s2">"resets_at"</span><span class="p">])</span> <span class="k">if</span> <span class="n">got</span><span class="p">[</span><span class="s2">"resets_at"</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="484">        <span class="n">t</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
-</span><span data-line="485">        <span class="n">age_min</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
-</span><span data-line="486">        <span class="n">lines</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-</span><span data-line="487">        <span class="n">source</span><span class="o">=</span><span class="s2">"probe"</span><span class="p">,</span>
-</span><span data-line="488">    <span class="p">)</span></div>
+</span><span data-line="428"><span class="k">def</span><span class="w"> </span><span class="nf">probe</span><span class="p">(</span>
+</span><span data-line="429">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="430">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="431">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="432">    <span class="n">usage_dir_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="433">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_PROBE_MODEL</span><span class="p">,</span>
+</span><span data-line="434">    <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="435">    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_PROBE_TIMEOUT</span><span class="p">,</span>
+</span><span data-line="436">    <span class="n">runner</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="437">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="438">    <span class="n">record</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="439"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Reading</span><span class="p">:</span>
+</span><span data-line="440"><span class="w">    </span><span class="sd">"""Measure the weekly usage with a headless call, and (``record``) append it to the log (#350).</span>
+</span><span data-line="441">
+</span><span data-line="442"><span class="sd">    Runs ``claude -p`` with no tools and no session file under the account ``home`` selects</span>
+</span><span data-line="443"><span class="sd">    (default: this process's own), reads the stream's ``rate_limit_event`` and returns it as a</span>
+</span><span data-line="444"><span class="sd">    :class:`Reading` of age 0. A few hundred tokens a call. The utilization counts the whole</span>
+</span><span data-line="445"><span class="sd">    point, so a small run reads as an upper bound: no change means under one point.</span>
+</span><span data-line="446"><span class="sd">    """</span>
+</span><span data-line="447">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.account</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_bin</span>
+</span><span data-line="448">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">child_env</span>
+</span><span data-line="449">
+</span><span data-line="450">    <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="451">        <span class="n">binary</span> <span class="ow">or</span> <span class="n">claude_bin</span><span class="p">(),</span>
+</span><span data-line="452">        <span class="s2">"-p"</span><span class="p">,</span>
+</span><span data-line="453">        <span class="s2">"Reply OK."</span><span class="p">,</span>
+</span><span data-line="454">        <span class="s2">"--output-format"</span><span class="p">,</span>
+</span><span data-line="455">        <span class="s2">"stream-json"</span><span class="p">,</span>
+</span><span data-line="456">        <span class="s2">"--verbose"</span><span class="p">,</span>
+</span><span data-line="457">        <span class="s2">"--model"</span><span class="p">,</span>
+</span><span data-line="458">        <span class="n">model</span><span class="p">,</span>
+</span><span data-line="459">        <span class="s2">"--no-session-persistence"</span><span class="p">,</span>
+</span><span data-line="460">        <span class="s2">"--tools"</span><span class="p">,</span>
+</span><span data-line="461">        <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="462">    <span class="p">]</span>
+</span><span data-line="463">    <span class="n">env</span> <span class="o">=</span> <span class="n">child_env</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="464">    <span class="n">env</span><span class="p">[</span><span class="s2">"CROWSNEST_QUIET_HOOKS"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"1"</span>  <span class="c1"># the probe's own hooks wake no watcher</span>
+</span><span data-line="465">    <span class="n">run</span> <span class="o">=</span> <span class="n">runner</span> <span class="ow">or</span> <span class="n">_subprocess_runner</span>
+</span><span data-line="466">    <span class="n">got</span> <span class="o">=</span> <span class="n">parse_probe</span><span class="p">(</span><span class="n">run</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">env</span><span class="p">,</span> <span class="n">timeout</span><span class="p">))</span>
+</span><span data-line="467">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span>
+</span><span data-line="468">    <span class="k">if</span> <span class="n">record</span><span class="p">:</span>
+</span><span data-line="469">        <span class="n">folder</span> <span class="o">=</span> <span class="n">usage_dir</span><span class="p">(</span><span class="n">usage_dir_</span><span class="p">)</span>
+</span><span data-line="470">        <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="471">        <span class="n">line</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+</span><span data-line="472">            <span class="p">{</span>
+</span><span data-line="473">                <span class="s2">"t"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2"> %H:%M:%S"</span><span class="p">),</span>
+</span><span data-line="474">                <span class="s2">"rate_limits"</span><span class="p">:</span> <span class="p">{</span>
+</span><span data-line="475">                    <span class="s2">"seven_day"</span><span class="p">:</span> <span class="p">{</span>
+</span><span data-line="476">                        <span class="s2">"used_percentage"</span><span class="p">:</span> <span class="n">got</span><span class="p">[</span><span class="s2">"pct"</span><span class="p">],</span>
+</span><span data-line="477">                        <span class="s2">"resets_at"</span><span class="p">:</span> <span class="n">got</span><span class="p">[</span><span class="s2">"resets_at"</span><span class="p">],</span>
+</span><span data-line="478">                    <span class="p">}</span>
+</span><span data-line="479">                <span class="p">},</span>
+</span><span data-line="480">                <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"probe"</span><span class="p">,</span>
+</span><span data-line="481">            <span class="p">}</span>
+</span><span data-line="482">        <span class="p">)</span>
+</span><span data-line="483">        <span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">profile</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">line</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="484">        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">profile</span><span class="si">}</span><span class="s2">.jsonl"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+</span><span data-line="485">            <span class="n">fh</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">line</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="486">    <span class="k">return</span> <span class="n">Reading</span><span class="p">(</span>
+</span><span data-line="487">        <span class="n">profile</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span>
+</span><span data-line="488">        <span class="n">pct</span><span class="o">=</span><span class="n">got</span><span class="p">[</span><span class="s2">"pct"</span><span class="p">],</span>
+</span><span data-line="489">        <span class="n">resets_at</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">got</span><span class="p">[</span><span class="s2">"resets_at"</span><span class="p">])</span> <span class="k">if</span> <span class="n">got</span><span class="p">[</span><span class="s2">"resets_at"</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="490">        <span class="n">t</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
+</span><span data-line="491">        <span class="n">age_min</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+</span><span data-line="492">        <span class="n">lines</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+</span><span data-line="493">        <span class="n">source</span><span class="o">=</span><span class="s2">"probe"</span><span class="p">,</span>
+</span><span data-line="494">    <span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -742,7 +748,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=684dcd79"></script>
+      <script src="../../_static/documentation_options.js?v=cc354960"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

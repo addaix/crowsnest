@@ -55,7 +55,7 @@ a subprocess), `model`, `binary`, `timeout`.
 
 | [`current`](#crowsnest.usage.current)(rows, \*[, reset_drop, ...])               | `(pct, reset_suspected, resets_at)` from parsed rows, oldest first (see the module docstring).                               |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| [`default_profile`](#crowsnest.usage.default_profile)(\*[, usage_dir_, config])          | The current account's profile: `$CLAUDE_PROFILE`, else the `[[homes]]` name of the running home, else the only log there is. |
+| [`default_profile`](#crowsnest.usage.default_profile)(\*[, usage_dir_, config, strict])  | The current account's profile: `$CLAUDE_PROFILE`, else the `[[homes]]` name of the running home, else the only log there is. |
 | [`format_line`](#crowsnest.usage.format_line)(d)                                     | `tw  seven_day=63%  five_hour=absent  resets_at=2026-11-24 09:00 (61h)  reading 4m old`.                                     |
 | [`parse_line`](#crowsnest.usage.parse_line)(line)                                   | One log line as `dict(t, pct, resets_at, five_hour)`, or `None` when it holds no weekly reading.                             |
 | [`parse_probe`](#crowsnest.usage.parse_probe)(stream)                                | `{pct, resets_at, status}` from a `--output-format stream-json` stream.                                                      |
@@ -163,10 +163,13 @@ a reset the value is the max of the later readings that are not old-week stale h
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`float`](https://docs.python.org/3/builtins/functions.html#float), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### crowsnest.usage.default_profile(, usage_dir_=None, config=None)
+### crowsnest.usage.default_profile(, usage_dir_=None, config=None, strict=False)
 
 The current account’s profile: `$CLAUDE_PROFILE`, else the `[[homes]]` name of the
 running home, else the only log there is. `ValueError` names the choices when none fits.
+
+`strict` leaves out the last step, the guess: a probe measures the account this
+process runs as, so it may only take the name the process itself states (#396).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
