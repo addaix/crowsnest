@@ -165,9 +165,21 @@ def roster(
     when it keeps the session, for instance for unlanded work of its own (#303).
     `--brief` judges none. A session holding a claim on GitHub (`crowsnest claim`) is
     marked `[on owner/name#N]`, from this machine's record.
+
+    A background session (`claude --bg`) that waits on you but holds no process is not in
+    the registry; with no `--home`, the roster adds those from `claude agents --json`,
+    under the rows, with the command that attaches to each (#187).
     """
+    # `claude agents` reads this machine's own account only, so a named home or all homes
+    # keep the registry reader alone (#187).
+    from crowsnest import agents as _agents
+
     result = tools.roster(
-        home=home, all_homes=all_homes, activity=not brief, archive=not brief
+        home=home,
+        all_homes=all_homes,
+        activity=not brief,
+        archive=not brief,
+        background=None if (home or all_homes) else _agents.blocked_background,
     )
     if json:
         return _json.dumps(result, indent=2)
@@ -200,6 +212,17 @@ def roster(
     counts = result["counts"]
     summary = ", ".join(f"{n} {k}" for k, n in counts.items() if n)
     lines.append(f"-- {len(result['sessions'])} live: {summary or 'none'}")
+    waiting = result.get("background_blocked") or []
+    if waiting:
+        lines.append(
+            f"!! {len(waiting)} background session(s) wait on you and hold no process "
+            "(not listed above):"
+        )
+        for b in waiting:
+            lines.append(
+                f"   {b['state']:<8}{_age(b['started_at']):>4}  {b['name'][:26]:<27}"
+                f"{b['attach']}"
+            )
     alarm = _ledger_alarm()
     if alarm:
         lines.append(alarm)
