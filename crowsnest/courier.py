@@ -623,7 +623,7 @@ def tick(
     approve_reveal: bool = False,
     owner_sources: Iterable[str] = (),
     screen: Callable[[Mapping], str] | None = None,
-    burst: int = 0,
+    burst: int | Mapping[str, int] = 0,
 ) -> dict:
     """Carry the console store at ``remote`` both ways once; the summary of what moved.
 
@@ -698,7 +698,8 @@ def tick(
       (pause), applies at once; a higher one is held for the page's Approve like a held
       message, and applies only on that tap. Every change is pushed (``announce``).
     - ``burst`` (#290), when above 0, also holds each of those sources to at most
-      ``burst`` released in any minute (:data:`crowsnest.intents.BURST_WINDOW`), counted
+      ``burst`` (a whole number, or a ``{source: n}`` table whose ``*`` entry is the
+      default and whose ``0`` entry turns a source off) released in any minute (:data:`crowsnest.intents.BURST_WINDOW`), counted
       from the same release times: the rest wait in the same queue, oldest first, and
       their status line names both limits. It bounds what reaches a session: a released
       message held for a busy session is delivered later only while its source has
@@ -718,15 +719,12 @@ def tick(
     if isinstance(owner_sources, str):
         raise TypeError("owner_sources is a collection of source names, not one string")
     owner_sources = tuple(owner_sources)
-    if (
-        not isinstance(burst, int)
-        or isinstance(burst, bool)
-        or not 0 <= burst <= _intents.MAX_LIMIT
-    ):
-        raise ValueError(
-            f"burst is a whole number of messages a minute, 0 (off) to "
-            f"{_intents.MAX_LIMIT}, not {burst!r}"
-        )
+    burst_table = _burst_table(burst)
+
+    def burst_of(source: str) -> int:
+        # This source's messages a minute: its own entry, else the ``*`` one, else off.
+        return burst_table.get(source, burst_table.get("*", 0))
+
     screen = default_screen if screen is None else screen
     deliver_sources = tuple(deliver_sources)
     approve_sources = tuple(approve_sources)
@@ -824,7 +822,7 @@ def tick(
             if (m := _moment(t)) is not None
             and now - m < _intents.BURST_WINDOW - BURST_SLACK
         )
-        return max(0, burst - recent)
+        return max(0, burst_of(source) - recent)
 
     def kept_extra() -> dict:
         return {
@@ -1396,15 +1394,20 @@ def tick(
         cap = 0 if cap is None else cap
         gone = released.setdefault(source, [])
         room = max(0, cap - len(gone))
-        if burst:  # and at most ``burst`` in any minute (#290)
+        if burst_of(source):  # and at most that many in any minute (#290)
             room = min(room, burst_room(source))
         for _ in items[:room]:
             gone.append(stamp)
-            if burst:
+            if burst_of(source):
                 bursts.setdefault(source, []).append(stamp)
         for ahead, (_, intent) in enumerate(items[room:]):
             waiting[intent] = rate_line(
-                source, cap, ahead, gone, burst=burst, bursts=bursts.get(source, ())
+                source,
+                cap,
+                ahead,
+                gone,
+                burst=burst_of(source),
+                bursts=bursts.get(source, ()),
             )
     if any(released.values()):
         remember()
@@ -1475,7 +1478,7 @@ def tick(
                 hold_for_approval(intent, doc, path)  # never screened here: a tap decides
             elif again and intent not in posted:
                 source = source_of(doc)
-                bursting = burst and limited(doc)
+                bursting = burst_of(source) and limited(doc)
                 if bursting and not burst_room(source):
                     continue  # its source's burst is spent: it waits for its session still
                 routed = route(intent, doc, path)
@@ -1597,7 +1600,13 @@ def tick(
             "limits": {
                 src: {"per_hour": v["per_hour"], "at": v.get("at", "")}
                 for src, v in sorted(limits.items())
-            }
+            },
+            # So a sender can say how fast messages go out (``budget_line``).
+            **(
+                {"bursts": {k: v for k, v in sorted(burst_table.items()) if v}}
+                if any(burst_table.values())
+                else {}
+            ),
         },
     )
 
@@ -1619,6 +1628,45 @@ def tick(
         | kept_extra(),
     )
     return summary
+
+
+def _burst_table(burst) -> dict[str, int]:
+    """``burst`` (a whole number of messages a minute, or a ``{source: n}`` table whose
+    ``*`` entry is the default) as a table, validated; ``0`` is off.
+
+    >>> _burst_table(3)
+    {'*': 3}
+    >>> _burst_table({'claude-ai': 2})
+    {'claude-ai': 2}
+    >>> _burst_table(0)
+    {}
+    >>> _burst_table({'a': 0, '*': 3})
+    {'a': 0, '*': 3}
+    """
+
+    from crowsnest import intents as _intents
+
+    def whole(n) -> bool:
+        return (
+            isinstance(n, int)
+            and not isinstance(n, bool)
+            and 0 <= n <= _intents.MAX_LIMIT
+        )
+
+    if isinstance(burst, Mapping):
+        bad = {k: v for k, v in burst.items() if not isinstance(k, str) or not whole(v)}
+        if bad:
+            raise ValueError(
+                f"burst is a table of source -> messages a minute (0 to "
+                f"{_intents.MAX_LIMIT}); bad entries: {bad!r}"
+            )
+        return dict(burst)  # a 0 entry is kept: that source has no burst limit
+    if not whole(burst):
+        raise ValueError(
+            f"burst is a whole number of messages a minute, 0 (off) to "
+            f"{_intents.MAX_LIMIT}, not {burst!r}"
+        )
+    return {"*": burst} if burst else {}
 
 
 def rate_line(

@@ -81,6 +81,7 @@ __all__ = [
     "keyed_id",
     "limit",
     "limit_text",
+    "bursts_in_force",
     "limits_in_force",
     "page_base",
     "put",
@@ -164,6 +165,8 @@ DFLT_LIMIT = 10
 #: hourly limits the owner set (``{"limits": {source: {"per_hour", "at"}}}``), so a
 #: sender on another machine counts against the limit in force, not only its own pin.
 LIMITS_DOC = "limits"
+#: In the same document, ``"bursts": {source or "*": n}``: at most ``n`` of a source's
+#: messages go out in any minute (#290). Display only, like the limits.
 
 #: How many messages left this hour make the budget line ask the assistant to offer
 #: batching (several requests in one message to the lookout, which forwards each).
@@ -442,6 +445,22 @@ def limits_in_force(store: str | Path) -> dict[str, int]:
     return found
 
 
+def bursts_in_force(store: str | Path) -> dict[str, int]:
+    """The per-minute burst limits the courier last published (``{source or "*": n}``),
+    ``{}`` when none. Display only; a value that is not a whole number from 1 to
+    :data:`MAX_LIMIT` is ignored."""
+    path = Path(store).expanduser() / "console" / f"{LIMITS_DOC}.json"
+    doc = _read(path)
+    table = doc.get("bursts") if isinstance(doc, dict) else None
+    if not isinstance(table, dict):
+        return {}
+    return {
+        str(k): v
+        for k, v in table.items()
+        if isinstance(v, int) and not isinstance(v, bool) and 0 < v <= MAX_LIMIT
+    }
+
+
 def budget(
     source: str,
     *,
@@ -450,7 +469,7 @@ def budget(
     now: datetime | None = None,
 ) -> dict:
     """How much of ``source``'s hourly limit is left: ``{source, per_hour, used, left,
-    frees_at}``.
+    frees_at}``, and ``per_minute`` (the burst limit) when there is one.
 
     ``per_hour`` is the limit in force (:func:`limits_in_force`), else ``pinned`` (the
     sender's own pin). ``used`` counts the source's messages queued in the last hour,
@@ -467,13 +486,17 @@ def budget(
     frees_at = (
         stamps[max(0, used - per_hour)] + RATE_WINDOW if used and per_hour > 0 else None
     )
-    return {
+    bursts = bursts_in_force(store)
+    out = {
         "source": source,
         "per_hour": per_hour,
         "used": used,
         "left": max(0, per_hour - used),
         "frees_at": frees_at,
     }
+    if per_minute := bursts.get(source, bursts.get("*", 0)):
+        out["per_minute"] = per_minute
+    return out
 
 
 def budget_line(
@@ -519,6 +542,11 @@ def budget_line(
             f"turn{when}. Tell the owner," + batch
         )
     said = f"Budget: {left} of {per_hour} messages left this hour{when}."
+    if budget.get("per_minute"):
+        said += (
+            f" They go out at most {budget['per_minute']} a minute, so a run of "
+            "messages arrives a few at a time."
+        )
     if left <= batch_left:
         return said + " Tell the owner now," + batch
     if left <= warn_left:

@@ -777,3 +777,75 @@ def test_the_courier_table_reads_burst_per_minute_and_tools_pass_it(
     monkeypatch.setattr(courier, "tick", lambda remote, **kw: seen.update(kw) or {})
     tools.courier(config=config, events_path=tmp_path / "e.jsonl")
     assert seen["burst"] == 3
+
+
+# --- A per-source burst, and a budget line that knows it (#435) --------------------------
+
+
+def test_a_burst_table_limits_each_source_by_its_own_entry(remote, tmp_path):
+    for i in range(4):
+        _msg(remote, f"a{i}", f"2026-02-01T11:59:0{i}Z", per_hour=10, source="claude-ai")
+        _msg(remote, f"o{i}", f"2026-02-01T11:59:1{i}Z", per_hour=10, source="other")
+    moved, delivered, _ = _tick(
+        remote,
+        tmp_path,
+        burst={"claude-ai": 1},
+        deliver_sources=("console", "claude-ai", "other"),
+    )
+    # claude-ai: one a minute; other has no entry, so it is not burst-limited at all
+    assert _texts(delivered).count("a0") == 1 and "a1" not in _texts(delivered)
+    assert {"o0", "o1", "o2", "o3"} <= set(_texts(delivered))
+    assert "1 a minute" in read(remote, "intents", "a1")["answer"]
+
+
+def test_the_star_entry_is_the_default_and_an_entry_beats_it(remote, tmp_path):
+    for i in range(3):
+        _msg(remote, f"a{i}", f"2026-02-01T11:59:0{i}Z", per_hour=10)
+    _, delivered, _ = _tick(remote, tmp_path, burst={"*": 1, "claude-ai": 2})
+    assert _texts(delivered) == ["a0", "a1"]
+
+
+def test_a_bad_burst_table_is_refused():
+    import pytest
+
+    for bad in ({"claude-ai": -1}, {"claude-ai": True}, {"claude-ai": 2.5}, {1: 2}):
+        with pytest.raises(ValueError, match="burst"):
+            courier._burst_table(bad)
+
+
+def test_the_courier_table_takes_a_burst_table(tmp_path):
+    import pytest
+
+    from crowsnest.config import courier_settings
+
+    config = tmp_path / "c.toml"
+    config.write_text("[courier]\nburst_per_minute = { claude-ai = 3, '*' = 1 }\n")
+    assert courier_settings(path=config).burst_per_minute == {"claude-ai": 3, "*": 1}
+    config.write_text("[courier.burst_per_minute]\nclaude-ai = 'x'\n")
+    with pytest.raises(ValueError, match="burst_per_minute"):
+        courier_settings(path=config)
+
+
+def test_the_budget_line_says_messages_go_out_a_few_a_minute(remote, tmp_path):
+    before = intents.put(
+        "tell", "fixer", "go", store=remote, source="claude-ai", max_per_hour=10, now=NOW
+    )["budget"]
+    assert "per_minute" not in before
+    assert "a minute" not in intents.budget_line(before)
+    _tick(remote, tmp_path, burst=3)
+    assert intents.bursts_in_force(remote) == {"*": 3}
+    after = intents.put(
+        "tell", "fixer", "go2", store=remote, source="claude-ai", max_per_hour=10, now=NOW
+    )["budget"]
+    assert after["per_minute"] == 3
+    assert "at most 3 a minute" in intents.budget_line(after)
+    _tick(remote, tmp_path, burst={"claude-ai": 2})
+    assert intents.bursts_in_force(remote) == {"claude-ai": 2}
+
+
+def test_a_zero_entry_turns_that_source_off_whatever_the_default(remote, tmp_path):
+    for i in range(3):
+        _msg(remote, f"a{i}", f"2026-02-01T11:59:0{i}Z", per_hour=10)
+    _, delivered, _ = _tick(remote, tmp_path, burst={"claude-ai": 0, "*": 1})
+    assert _texts(delivered) == ["a0", "a1", "a2"]
+    assert intents.bursts_in_force(remote) == {"*": 1}
