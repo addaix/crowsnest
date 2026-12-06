@@ -42,6 +42,7 @@
 - [crowsnest.live](crowsnest.live.html.md): What a published page may know about the sessions &#42;now&#42;: one small document, and a recap.
 - [crowsnest.locks](crowsnest.locks.html.md): One process at a time: a non-blocking file lock for a tick (the lander, a cadence).
 - [crowsnest.mdlite](crowsnest.mdlite.html.md): A small, safe markdown to HTML renderer for a session’s reply (#234).
+- [crowsnest.modelscreen](crowsnest.modelscreen.html.md): A model screen for the courier’s owner-source messages: it can only tighten (#434).
 - [crowsnest.open](crowsnest.open.html.md): Bring a live session’s terminal to the front, or say where it runs.
 - [crowsnest.overlap](crowsnest.overlap.html.md): Overlap check at dispatch: before work is handed out, say what in flight it will run into (#306).
 - [crowsnest.owed](crowsnest.owed.html.md): What the person owes their sessions: the open &#96;manual-task&#96; issues openloops lists.

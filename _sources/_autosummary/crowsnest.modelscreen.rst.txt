@@ -1,0 +1,21 @@
+crowsnest.modelscreen
+=====================
+
+.. automodule:: crowsnest.modelscreen
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SYSTEM_PROMPT
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      claude_asker
+      fenced
+      label_of
+      model_screen
+   
