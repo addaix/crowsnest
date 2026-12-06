@@ -959,6 +959,11 @@ class CourierSettings:
     #: back waits rather than asking for a tap, so it protects a voice setup too, and it
     #: is what makes a high hourly limit (``crowsnest intent limit``) safe.
     burst_per_minute: int = 0
+    #: Ask a model to look at each owner-source message the deterministic screen let
+    #: through (#434), and hold it for the owner's tap unless the model says ``ok``. It can
+    #: only tighten, and is useful only where a hold can be tapped, so it is ignored with
+    #: ``owner_screen = false``. Off by default.
+    model_screen: bool = False
     #: Seconds between the checks of a long-running ``crowsnest courier`` (#328): it ticks
     #: when the store holds something new, else about once a minute. ``0``: off, one tick
     #: per call, as a scheduler runs it.
@@ -1039,6 +1044,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         owner_sources = []       # e.g. ["claude-ai"]: its messages are the owner's words
         owner_screen = true      # false: their card is the only yes, nothing held
         burst_per_minute = 0     # e.g. 3: past it, a limited source's messages wait (#290)
+        model_screen = false     # true: a model also looks at owner-source text; holds unless ok (#434)
         every = 10               # seconds: run `crowsnest courier` as one long job (#328)
 
     Delivery and recording are off by default, so a table that says only ``remote``

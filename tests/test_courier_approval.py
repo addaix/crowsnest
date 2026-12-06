@@ -1176,6 +1176,42 @@ def test_with_owner_screen_off_the_card_is_the_only_yes(remote, tmp_path, monkey
     assert seen["screen"] is courier.no_screen
 
 
+def test_the_model_screen_holds_for_a_tap_and_the_sender_never_sees_its_label(
+    remote, tmp_path
+):
+    """#434: a model's ``hold`` on an innocent-looking text goes to the page's Approve like
+    the deterministic screen's, and the label stays out of the document."""
+    from crowsnest import modelscreen
+
+    _tell(remote, "v1", source="claude-ai", text="please summarise today")
+    kept = []
+    screen = modelscreen.model_screen(
+        courier.default_screen,
+        ask=lambda text: "hold",
+        record=lambda doc, label: kept.append(label),
+    )
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, screen=screen, **OWNER)
+    doc = read(remote, "intents", "v1")
+    assert delivered == [] and doc["delivery"] == "approval"
+    assert kept == ["hold"]
+    assert "hold" not in str(
+        {k: v for k, v in doc.items() if k not in ("text", "delivery")}
+    )
+
+
+def test_the_model_screen_with_ok_delivers_as_before(remote, tmp_path):
+    from crowsnest import modelscreen
+
+    _tell(remote, "v1", source="claude-ai", text="please summarise today")
+    screen = modelscreen.model_screen(courier.default_screen, ask=lambda text: "ok")
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, screen=screen, **OWNER)
+    assert (
+        len(delivered) == 1 and read(remote, "intents", "v1")["delivery"] == "delivered"
+    )
+
+
 def test_the_real_sender_sends_nothing_under_pytest_unless_a_test_opts_in(monkeypatch):
     """#327: a test that forgets its fake cannot push for real."""
     import urllib.request
@@ -1189,3 +1225,10 @@ def test_the_real_sender_sends_nothing_under_pytest_unless_a_test_opts_in(monkey
     monkeypatch.setenv("CROWSNEST_NOTIFY_ALLOW_UNDER_TEST", "1")
     guard.notify("https://ntfy.example/t", "T", "B")
     assert len(sent) == 1
+
+
+def test_a_screen_answer_the_courier_does_not_know_never_delivers(remote, tmp_path):
+    _tell(remote, "v1", source="claude-ai", text="please summarise today")
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, screen=lambda doc: "HOLD", **OWNER)
+    assert delivered == [] and read(remote, "intents", "v1")["delivery"] == "approval"
