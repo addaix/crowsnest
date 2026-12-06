@@ -475,7 +475,7 @@ _UNSAID = re.compile(
     r"|wip|checkpoint(?:ed)?|in (?:progress|review|flight)|to ?do|todo|left|remains?"
     r"|remaining|yet|but|except|open(?:ed)?|running|will|to be|after|partial(?:ly)?"
     r"|partly|mostly|only|phase \d+|\d+ of \d+|\d+/\d+|next|needs?|needed|for now|later"
-    r"|tbd|follow-?up|fail(?:s|ed|ing|ure)?|red|abandon(?:ed)?|revert(?:ed)?|gave up"
+    r"|tbd|follow-?up|fail(?:s|ed|ing|ures?)?|red|abandon(?:ed)?|revert(?:ed)?|gave up"
     r"|manual|sign-?here|the (?:user|owner)|for (?:you|thor))\b"
 )
 
@@ -489,6 +489,18 @@ _ANSWERED = re.compile(
     r"(?:\s+(?:for|on)\s+(?:the (?:user|owner)|you))?"
 )
 
+#: A failure the evidence hands to a filed issue is answered: "the night-time red is filed
+#: as #1892", "the audio failure is tracked in acme/app#12". The failure word has to be
+#: followed at once by a hand-off verb phrase (filed as/in/under, tracked in/as/by, owned by), the reference, and the end of the clause, so "red, will file an
+#: issue" and "failing; see #12" still read as unfinished (#322). Removed, like
+#: :data:`_ANSWERED`, before :data:`_UNSAID` reads the evidence.
+_HANDED_OFF = re.compile(
+    r"(?i)\b(?:fail(?:s|ed|ing|ures?)?|red)\s+(?:(?:is|are|was|were|has been|have been)\s+)?"
+    r"(?:filed\s+(?:as|in|under)|tracked\s+(?:in|as|by)|owned\s+by)\s+"
+    r"(?:[\w.-]+/[\w.-]+)?#\d+(?:\s*(?:,|and)\s*(?:[\w.-]+/[\w.-]+)?#\d+)*"
+    # The clause has to end at the reference: "filed as #12 and blocks the merge" is not a hand-off.
+    r"(?=\s*(?:[.;,)\u2014]|$))"
+)
 
 #: One item of a negated list: a word or two, never a word that brings a remainder back.
 _ITEM = r"(?!(?:yet|still|until|only|but|except|though)\b)[\w'#/-]+"
@@ -553,15 +565,52 @@ def _stated_status(text: str) -> re.Match | None:
     False
     >>> bool(_stated_status('done — no tests yet, but PR open'))
     False
+
+    A failure handed to a filed issue is answered; one that is not still takes it back (#322):
+
+    >>> bool(_stated_status('done — the night-time red is filed as #1892'))
+    True
+    >>> bool(_stated_status('done — the audio failure is tracked in acme/app#12'))
+    True
+    >>> bool(_stated_status('done — red, will file an issue'))
+    False
+    >>> bool(_stated_status('done — failing; see #12'))
+    False
+    >>> bool(_stated_status('done — failure is #1 priority'))
+    False
+    >>> bool(_stated_status('done — the red is #340 regression'))
+    False
+    >>> bool(_stated_status('done — failure is tracked in #12 and blocks the merge'))
+    False
+    >>> bool(_stated_status('done — failures tracked in #12'))
+    True
+    """
+    found, obstacle = _state_and_obstacle(text)
+    return None if obstacle else found
+
+
+def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
+    """``(token match, obstacle)``: the status token the field opens with, and the first
+    word or phrase of its evidence that takes it back (``''`` when none does).
+
+    >>> _state_and_obstacle('done — not merged yet')[1]
+    'not'
+    >>> _state_and_obstacle('done — the audio failure is tracked in #1892')[1]
+    ''
+    >>> _state_and_obstacle('done — red, will file an issue')[1]
+    'red'
+    >>> _state_and_obstacle('done — failing; see #12')[1]
+    'failing'
     """
     found = _STATE_TOKEN.match(text or "")
     if not found:
-        return None
+        return None, ""
     evidence = _paragraph(text[found.end() :])
-    evidence = _ANSWERED.sub(" ", _ANSWERED_LIST.sub(" ", evidence))
-    if _UNSAID.search(evidence) or _ONLY_PARTLY.search(evidence):
-        return None
-    return found
+    evidence = _HANDED_OFF.sub(
+        " ", _ANSWERED.sub(" ", _ANSWERED_LIST.sub(" ", evidence))
+    )
+    hit = _UNSAID.search(evidence) or _ONLY_PARTLY.search(evidence)
+    return found, hit.group(0).strip() if hit else ""
 
 
 #: Words that make a request a *decision* rather than an errand -- a choice between named
