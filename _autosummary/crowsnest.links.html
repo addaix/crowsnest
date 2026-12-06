@@ -144,13 +144,14 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#crowsnest.links.DFLT_RESOLVERS"><code class="docutils literal notranslate"><span class="pre">DFLT_RESOLVERS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.links.Link"><code class="docutils literal notranslate"><span class="pre">Link</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.links.Link.as_dict"><code class="docutils literal notranslate"><span class="pre">Link.as_dict()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#crowsnest.links.MAX_LINKS"><code class="docutils literal notranslate"><span class="pre">MAX_LINKS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.links.SECRET_URL_SHAPES"><code class="docutils literal notranslate"><span class="pre">SECRET_URL_SHAPES</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.links.card_resolver"><code class="docutils literal notranslate"><span class="pre">card_resolver()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.links.cards_from_annals"><code class="docutils literal notranslate"><span class="pre">cards_from_annals()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.links.from_commits"><code class="docutils literal notranslate"><span class="pre">from_commits()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.links.from_issue_refs"><code class="docutils literal notranslate"><span class="pre">from_issue_refs()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.links.from_markdown_links"><code class="docutils literal notranslate"><span class="pre">from_markdown_links()</span></code></a></li>
@@ -220,7 +221,7 @@ written could never do it.</p>
 to* are the same question, and splitting them into “find a token” and “map a token” makes
 the markdown-link case (which is not token-shaped) impossible to express. They run in
 order and the first link found for a given URL wins, so a better resolver put first
-overrides a worse one. <a class="reference internal" href="#crowsnest.links.DFLT_RESOLVERS" title="crowsnest.links.DFLT_RESOLVERS"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_RESOLVERS</span></code></a> is what a caller gets by leaving it out, in
+overrides a worse one. <code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_RESOLVERS</span></code> is what a caller gets by leaving it out, in
 the order they are worth:</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
@@ -274,9 +275,6 @@ resolver that checked would turn a report into a few hundred network calls.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.links.SECRET_URL_SHAPES" title="crowsnest.links.SECRET_URL_SHAPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SECRET_URL_SHAPES</span></code></a></p></td>
 <td><p>holding it is the whole of the permission, so printing it on a page is disclosing it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.links.DFLT_RESOLVERS" title="crowsnest.links.DFLT_RESOLVERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_RESOLVERS</span></code></a></p></td>
-<td><p>The resolvers <a class="reference internal" href="#crowsnest.links.resolve" title="crowsnest.links.resolve"><code class="xref py py-func docutils literal notranslate"><span class="pre">resolve()</span></code></a> uses when the caller names none, best first.</p></td>
-</tr>
 </tbody>
 </table>
 </div>
@@ -284,6 +282,12 @@ resolver that checked would turn a report into a few hundred network calls.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.links.card_resolver" title="crowsnest.links.card_resolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">card_resolver</span></code></a>([cards])</p></td>
+<td><p>A resolver for <code class="docutils literal notranslate"><span class="pre">resolvers=</span></code> that links a skill or agent name to its card (#325).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.links.cards_from_annals" title="crowsnest.links.cards_from_annals"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cards_from_annals</span></code></a>(*[, run])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{skill</span> <span class="pre">or</span> <span class="pre">agent</span> <span class="pre">name:</span> <span class="pre">URL</span> <span class="pre">of</span> <span class="pre">its</span> <span class="pre">published</span> <span class="pre">card}</span></code> from one <code class="docutils literal notranslate"><span class="pre">annals</span> <span class="pre">ls</span></code> call.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.links.from_commits" title="crowsnest.links.from_commits"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_commits</span></code></a>(text, context)</p></td>
 <td><p>A bare commit sha, against the repository the session is working in.</p></td>
 </tr>
@@ -333,14 +337,6 @@ resolver that checked would turn a report into a few hundred network calls.</p>
 </tbody>
 </table>
 </div>
-<dl class="py data">
-<dt class="sig sig-object py" id="crowsnest.links.DFLT_RESOLVERS">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.links.</span></span><span class="sig-name descname"><span class="pre">DFLT_RESOLVERS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(in Python v3.15)"><span class="pre">Iterable</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#crowsnest.links.Link" title="crowsnest.links.Link"><span class="pre">Link</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(&lt;function</span> <span class="pre">from_markdown_links&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">from_urls&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">from_repo_refs&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">from_issue_refs&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">from_commits&gt;)</span></span><a class="headerlink" href="#crowsnest.links.DFLT_RESOLVERS" title="Link to this definition">#</a></dt>
-<dd><p>The resolvers <a class="reference internal" href="#crowsnest.links.resolve" title="crowsnest.links.resolve"><code class="xref py py-func docutils literal notranslate"><span class="pre">resolve()</span></code></a> uses when the caller names none, best first. Order is
-precedence: the first resolver to claim a URL is the one whose label it keeps, which is
-why the markdown one – the only source where a human named the link – comes first.</p>
-</dd></dl>
-
 <dl class="py class">
 <dt class="sig sig-object py" id="crowsnest.links.Link">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.links.</span></span><span class="sig-name descname"><span class="pre">Link</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">type</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/links.html#Link"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.links.Link" title="Link to this definition">#</a></dt>
@@ -391,6 +387,48 @@ that renders as text.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>URL shapes where the URL <em>is</em> the credential</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.links.card_resolver">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.links.</span></span><span class="sig-name descname"><span class="pre">card_resolver</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cards</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/links.html#card_resolver"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.links.card_resolver" title="Link to this definition">#</a></dt>
+<dd><p>A resolver for <code class="docutils literal notranslate"><span class="pre">resolvers=</span></code> that links a skill or agent name to its card (#325).</p>
+<p><code class="docutils literal notranslate"><span class="pre">cards</span></code> is the <code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">url}</span></code> map, or a callable that makes it (default:
+<a class="reference internal" href="#crowsnest.links.cards_from_annals" title="crowsnest.links.cards_from_annals"><code class="xref py py-func docutils literal notranslate"><span class="pre">cards_from_annals()</span></code></a>), called once, on the first text read, and kept for the life
+of this resolver: build one per page. A name is matched as a whole word, hyphens
+included (<code class="docutils literal notranslate"><span class="pre">crowsnest-dispatch</span></code> does not match inside <code class="docutils literal notranslate"><span class="pre">crowsnest-dispatcher</span></code>), and a
+name with no card stays plain text. Not in <code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_RESOLVERS</span></code>: it asks <code class="docutils literal notranslate"><span class="pre">annals</span></code>,
+which the other resolvers never do.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">r</span> <span class="o">=</span> <span class="n">card_resolver</span><span class="p">({</span><span class="s1">'crowsnest-dispatch'</span><span class="p">:</span> <span class="s1">'https://h/d/1'</span><span class="p">})</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">l</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">l</span><span class="o">.</span><span class="n">text</span><span class="p">)</span> <span class="k">for</span> <span class="n">l</span> <span class="ow">in</span> <span class="n">r</span><span class="p">(</span><span class="s1">'used crowsnest-dispatch, not crowsnest-dispatcher'</span><span class="p">,</span> <span class="p">{})]</span>
+</span><span data-line="3"><span class="go">[('card', 'crowsnest-dispatch')]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Mapping</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="#crowsnest.links.Link" title="crowsnest.links.Link"><code class="xref py py-class docutils literal notranslate"><span class="pre">Link</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.links.cards_from_annals">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.links.</span></span><span class="sig-name descname"><span class="pre">cards_from_annals</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/links.html#cards_from_annals"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.links.cards_from_annals" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{skill</span> <span class="pre">or</span> <span class="pre">agent</span> <span class="pre">name:</span> <span class="pre">URL</span> <span class="pre">of</span> <span class="pre">its</span> <span class="pre">published</span> <span class="pre">card}</span></code> from one <code class="docutils literal notranslate"><span class="pre">annals</span> <span class="pre">ls</span></code> call.</p>
+<p>A card is an annals document tagged <code class="xref py py-data docutils literal notranslate"><span class="pre">CARD_TAG</span></code> whose <code class="docutils literal notranslate"><span class="pre">source.item</span></code> is
+<code class="docutils literal notranslate"><span class="pre">card:&lt;name&gt;</span></code>. <code class="docutils literal notranslate"><span class="pre">run(argv,</span> <span class="pre">timeout)</span></code> returns the command’s stdout (default: the
+<code class="docutils literal notranslate"><span class="pre">annals</span></code> binary on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>); no <code class="docutils literal notranslate"><span class="pre">annals</span></code>, a failing call or unreadable output is
+an empty map, never an error: a page without cards is a page.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">out</span> <span class="o">=</span> <span class="s1">'{"docs": [{"url": "https://h/d/1", "source": {"item": "card:crowsnest-dispatch"}}, {"url": "https://h/d/2", "source": {"item": "primitive-cards:index"}}]}'</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">cards_from_annals</span><span class="p">(</span><span class="n">run</span><span class="o">=</span><span class="k">lambda</span> <span class="n">argv</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="n">out</span><span class="p">)</span>
+</span><span data-line="3"><span class="go">{'crowsnest-dispatch': 'https://h/d/1'}</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -682,7 +720,7 @@ meant – lookbehinds on either side of a match keep working.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=a80ff928"></script>
+      <script src="../_static/documentation_options.js?v=0c777d31"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -20,7 +20,7 @@ written could never do it.
 to\* are the same question, and splitting them into “find a token” and “map a token” makes
 the markdown-link case (which is not token-shaped) impossible to express. They run in
 order and the first link found for a given URL wins, so a better resolver put first
-overrides a worse one. [`DFLT_RESOLVERS`](#crowsnest.links.DFLT_RESOLVERS) is what a caller gets by leaving it out, in
+overrides a worse one. `DFLT_RESOLVERS` is what a caller gets by leaving it out, in
 the order they are worth:
 
 | resolver                                                               | what it reads                                                                                                         |
@@ -49,37 +49,32 @@ resolver that checked would turn a report into a few hundred network calls.
 
 ### Module Attributes
 
-| [`MAX_LINKS`](#crowsnest.links.MAX_LINKS)         | How many links one piece of text yields.                                                                              |
-|--------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
-| [`SECRET_URL_SHAPES`](#crowsnest.links.SECRET_URL_SHAPES) | holding it is the whole of the permission, so printing it on a page is disclosing it.                                 |
-| [`DFLT_RESOLVERS`](#crowsnest.links.DFLT_RESOLVERS)    | The resolvers [`resolve()`](#crowsnest.links.resolve) uses when the caller names none, best first. |
+| [`MAX_LINKS`](#crowsnest.links.MAX_LINKS)         | How many links one piece of text yields.                                              |
+|--------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`SECRET_URL_SHAPES`](#crowsnest.links.SECRET_URL_SHAPES) | holding it is the whole of the permission, so printing it on a page is disclosing it. |
 
 ### Functions
 
-| [`from_commits`](#crowsnest.links.from_commits)(text, context)                    | A bare commit sha, against the repository the session is working in.             |
-|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`from_issue_refs`](#crowsnest.links.from_issue_refs)(text, context)                 | A bare `#N`, resolved against the repository the session is working in.          |
-| [`from_markdown_links`](#crowsnest.links.from_markdown_links)(text, context)             | `[label](url)` a session already wrote out in full, keeping the label it chose.  |
-| [`from_repo_refs`](#crowsnest.links.from_repo_refs)(text, context)                  | `owner/repo#N`, which names its own repository and needs no context.             |
-| [`from_urls`](#crowsnest.links.from_urls)(text, context)                       | A bare URL, typed by where it points and labelled the way a person would say it. |
-| [`github_ref`](#crowsnest.links.github_ref)(url)                                | A GitHub URL as `(kind, owner, repo, number)`; empty strings when it is not one. |
-| [`identity`](#crowsnest.links.identity)(url)                                  | What two links have in common when they are the same reference.                  |
-| [`kind_of`](#crowsnest.links.kind_of)(url)                                   | What a bare URL points at, as one word.                                          |
-| [`label_for`](#crowsnest.links.label_for)(url[, text])                         | `text` when it says something, else a name derived from the URL.                 |
-| [`looks_like_a_secret`](#crowsnest.links.looks_like_a_secret)(url)                       | Is this a URL that *is* a credential, rather than one that merely needs one?     |
-| [`resolve`](#crowsnest.links.resolve)(text, \*[, context, resolvers, limit]) | Every reference in `text`, as JSON-able links, best first and de-duplicated.     |
-| [`without_written_out_links`](#crowsnest.links.without_written_out_links)(text)                | `text` with every markdown link and bare URL blanked, lengths preserved.         |
+| [`card_resolver`](#crowsnest.links.card_resolver)([cards])                         | A resolver for `resolvers=` that links a skill or agent name to its card (#325).   |
+|-------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [`cards_from_annals`](#crowsnest.links.cards_from_annals)(\*[, run])                   | `{skill or agent name: URL of its published card}` from one `annals ls` call.      |
+| [`from_commits`](#crowsnest.links.from_commits)(text, context)                    | A bare commit sha, against the repository the session is working in.               |
+| [`from_issue_refs`](#crowsnest.links.from_issue_refs)(text, context)                 | A bare `#N`, resolved against the repository the session is working in.            |
+| [`from_markdown_links`](#crowsnest.links.from_markdown_links)(text, context)             | `[label](url)` a session already wrote out in full, keeping the label it chose.    |
+| [`from_repo_refs`](#crowsnest.links.from_repo_refs)(text, context)                  | `owner/repo#N`, which names its own repository and needs no context.               |
+| [`from_urls`](#crowsnest.links.from_urls)(text, context)                       | A bare URL, typed by where it points and labelled the way a person would say it.   |
+| [`github_ref`](#crowsnest.links.github_ref)(url)                                | A GitHub URL as `(kind, owner, repo, number)`; empty strings when it is not one.   |
+| [`identity`](#crowsnest.links.identity)(url)                                  | What two links have in common when they are the same reference.                    |
+| [`kind_of`](#crowsnest.links.kind_of)(url)                                   | What a bare URL points at, as one word.                                            |
+| [`label_for`](#crowsnest.links.label_for)(url[, text])                         | `text` when it says something, else a name derived from the URL.                   |
+| [`looks_like_a_secret`](#crowsnest.links.looks_like_a_secret)(url)                       | Is this a URL that *is* a credential, rather than one that merely needs one?       |
+| [`resolve`](#crowsnest.links.resolve)(text, \*[, context, resolvers, limit]) | Every reference in `text`, as JSON-able links, best first and de-duplicated.       |
+| [`without_written_out_links`](#crowsnest.links.without_written_out_links)(text)                | `text` with every markdown link and bare URL blanked, lengths preserved.           |
 
 ### Classes
 
 | [`Link`](#crowsnest.links.Link)(type, url[, text])   | One reference, resolved: what kind it is, where it goes, what to call it.   |
 |----------------------------------------------------------------------------|-----------------------------------------------------------------------------|
-
-### crowsnest.links.DFLT_RESOLVERS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [Iterable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[Link](#crowsnest.links.Link)]], ...]* *= (<function from_markdown_links>, <function from_urls>, <function from_repo_refs>, <function from_issue_refs>, <function from_commits>)*
-
-The resolvers [`resolve()`](#crowsnest.links.resolve) uses when the caller names none, best first. Order is
-precedence: the first resolver to claim a URL is the one whose label it keeps, which is
-why the markdown one – the only source where a human named the link – comes first.
 
 ### *class* crowsnest.links.Link(type, url, text='')
 
@@ -124,6 +119,44 @@ that renders as text.
 
 * **Type:**
   URL shapes where the URL *is* the credential
+
+### crowsnest.links.card_resolver(cards=None)
+
+A resolver for `resolvers=` that links a skill or agent name to its card (#325).
+
+`cards` is the `{name: url}` map, or a callable that makes it (default:
+[`cards_from_annals()`](#crowsnest.links.cards_from_annals)), called once, on the first text read, and kept for the life
+of this resolver: build one per page. A name is matched as a whole word, hyphens
+included (`crowsnest-dispatch` does not match inside `crowsnest-dispatcher`), and a
+name with no card stays plain text. Not in `DFLT_RESOLVERS`: it asks `annals`,
+which the other resolvers never do.
+
+```pycon
+>>> r = card_resolver({'crowsnest-dispatch': 'https://h/d/1'})
+>>> [(l.type, l.text) for l in r('used crowsnest-dispatch, not crowsnest-dispatcher', {})]
+[('card', 'crowsnest-dispatch')]
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Link`](#crowsnest.links.Link)]]
+
+### crowsnest.links.cards_from_annals(, run=None)
+
+`{skill or agent name: URL of its published card}` from one `annals ls` call.
+
+A card is an annals document tagged `CARD_TAG` whose `source.item` is
+`card:<name>`. `run(argv, timeout)` returns the command’s stdout (default: the
+`annals` binary on `PATH`); no `annals`, a failing call or unreadable output is
+an empty map, never an error: a page without cards is a page.
+
+```pycon
+>>> out = '{"docs": [{"url": "https://h/d/1", "source": {"item": "card:crowsnest-dispatch"}}, {"url": "https://h/d/2", "source": {"item": "primitive-cards:index"}}]}'
+>>> cards_from_annals(run=lambda argv, timeout: out)
+{'crowsnest-dispatch': 'https://h/d/1'}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### crowsnest.links.from_commits(text, context)
 
