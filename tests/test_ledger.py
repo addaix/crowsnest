@@ -199,7 +199,9 @@ def test_a_hand_edited_state_loses_the_stamp_of_the_words_it_replaced(tmp_path):
     # saying the same words through update_ledger dates them, as the words are now new to
     # the stamp; and restamp dates them even when the file already holds them
     same = update_ledger("x", state="done — PR merged", ledger_dir=tmp_path)["fields"]
-    assert state_stamp(same) == ""  # same words as the file holds: stamp left alone
+    assert state_stamp(same) != ""  # the words are now written through us: dated again
+    listed = update_ledger("y", state=["a", "b"], ledger_dir=tmp_path)["fields"]
+    assert state_stamp(listed) != ""  # a list hashes as it reads back
     again = update_ledger(
         "x", state="done — PR merged", restamp=True, ledger_dir=tmp_path
     )["fields"]

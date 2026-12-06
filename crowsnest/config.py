@@ -1685,7 +1685,8 @@ def _check_drop_zone(zone: str) -> None:
         raise ValueError(f"drop_zones: {zone!r} is not an absolute path (or ~/...)")
     real = os.path.realpath(path)
     home = os.path.realpath(os.path.expanduser("~"))
-    if home == real or home.startswith(real.rstrip(os.sep) + os.sep) or real == os.sep:
+    root = os.path.dirname(real) == real  # '/', or a drive's root
+    if root or home == real or home.startswith(real.rstrip(os.sep) + os.sep):
         raise ValueError(
             f"drop_zones: {zone!r} holds the home folder, so it would exempt every "
             "checkout there"

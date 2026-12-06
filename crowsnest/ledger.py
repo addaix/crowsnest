@@ -326,7 +326,15 @@ def _stamp(state) -> str:
     hand edit left behind (:func:`state_stamp`, #393).
     """
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    return f"{now} #{hashlib.sha256(_flat(state).encode()).hexdigest()[:8]}"
+    return f"{now} #{_digest(state)}"
+
+
+def _digest(state) -> str:
+    """A short hash of the words of ``state`` as they read back: a list written as bullets
+    and the same words read from the file hash alike."""
+    text = state if isinstance(state, str) else "\n".join(str(x) for x in state or [])
+    words = " ".join(re.sub(r"^\s*[-*]\s+", "", ln).strip() for ln in text.splitlines())
+    return hashlib.sha256(" ".join(words.split()).encode()).hexdigest()[:8]
 
 
 def state_stamp(fields: Mapping) -> str:
@@ -342,11 +350,7 @@ def state_stamp(fields: Mapping) -> str:
     """
     stamp = str(fields.get("state_at") or "").strip()
     when, _, digest = stamp.partition(" #")
-    if (
-        digest
-        and digest
-        != hashlib.sha256(_flat(fields.get("state") or "").encode()).hexdigest()[:8]
-    ):
+    if digest and digest != _digest(fields.get("state") or ""):
         return ""
     return when
 
@@ -388,7 +392,9 @@ def update_ledger(
         # words of ``state`` carry the time they were written (#312). A rewrite of the
         # same words keeps its stamp.
         before = next((_value_of(raw) for key, raw in parsed if key == "state"), None)
-        if restamp or before is None or _flat(before) != _flat(wanted["state"]):
+        stamp = next((_value_of(raw) for key, raw in parsed if key == "state_at"), "")
+        stale = state_stamp({"state": before or "", "state_at": stamp}) == ""
+        if restamp or before is None or stale or _flat(before) != _flat(wanted["state"]):
             wanted["state_at"] = _stamp(wanted["state"])
     lines = list(preamble)
     for key, raw in parsed:
