@@ -115,7 +115,7 @@ def reading(*, read: Callable[[], object] | None = None) -> dict:
         return {f: None for f in FIELDS} | {"error": f"{type(exc).__name__}: {exc}"}
 
 
-def _number(value) -> float | None:
+def number(value) -> float | None:
     """``value`` as a finite float, or ``None`` (a bool, a string, NaN are no figure)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
@@ -140,10 +140,10 @@ def strained(got: Mapping, *, below_percent: float) -> str | None:
     """
     if below_percent <= 0:
         return None
-    avail = _number(got.get("available_percent"))
+    avail = number(got.get("available_percent"))
     if avail is not None and avail < below_percent:
         return f"available memory {avail:.1f}% < {below_percent:g}%"
-    level = _number(got.get("pressure"))
+    level = number(got.get("pressure"))
     if level in STRAINED_LEVELS:
         return f"memory pressure level {level:g} ({'critical' if level == 4 else 'warn'})"
     return None
@@ -193,7 +193,7 @@ def _save(path: Path, state: Mapping) -> None:
 def _waiting(state: Mapping, now: float, every_hours: float) -> float | None:
     """When the last look was, if it is recent enough to wait on; a future time is none."""
     for key, hours in (("proposed_at", every_hours), ("checked_at", RECHECK_HOURS)):
-        last = _number(state.get(key))
+        last = number(state.get(key))
         if last is not None and last <= now and now - last < hours * 3600:
             return last
     return None
