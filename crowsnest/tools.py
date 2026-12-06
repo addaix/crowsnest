@@ -3006,6 +3006,7 @@ def finished(
     idle_hours: float | None = None,
     home: str | Path | None = None,
     config: str | Path | None = None,
+    progress=None,
 ) -> dict:
     """Which sessions look finished (ledger says done) and which to review (it says
     nothing), with the ``crowsnest close`` line for the finished. Closes nothing.
@@ -3014,7 +3015,9 @@ def finished(
     """
     from crowsnest import guard
 
-    return guard.finished(idle_hours=idle_hours, home=home, config=config)
+    return guard.finished(
+        idle_hours=idle_hours, home=home, config=config, progress=progress
+    )
 
 
 def _url_of(

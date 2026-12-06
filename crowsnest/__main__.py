@@ -2523,6 +2523,13 @@ def claims(
     )
 
 
+def _checked_on_stderr(done: int, total: int) -> None:
+    """Progress for a long closing check (#228): a line every ten sessions and at the end,
+    on stderr so a ``--json`` result on stdout stays clean."""
+    if done == total or done % 10 == 0:
+        print(f"checked {done}/{total} sessions", file=sys.stderr, flush=True)
+
+
 def close(
     *names: str,
     dry_run: bool = False,
@@ -2559,7 +2566,9 @@ def close(
             "name sessions to close, or pass --finished to list them, not both"
         )
     if finished:
-        result = tools.finished(idle_hours=idle_hours, home=home)
+        result = tools.finished(
+            idle_hours=idle_hours, home=home, progress=_checked_on_stderr
+        )
         return _json.dumps(result, indent=2) if json else _finished_page(result)
     if not names:
         raise ValueError("name the sessions to close, or pass --finished to list them")
@@ -2599,6 +2608,11 @@ def _finished_page(result: dict) -> str:
         "nothing was closed."
     )
     out = [head]
+    if result.get("not_checked"):
+        out.append(
+            f"{len(result['not_checked'])} sessions were not checked (their checks timed "
+            "out, so they were kept): run it again."
+        )
     if archivable:
         out += ["", "Archivable (said so, and the closing check agrees):"]
         out += [line(n) for n in archivable]

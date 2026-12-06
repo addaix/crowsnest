@@ -513,6 +513,103 @@ def test_a_check_that_raises_keeps_the_session():
     assert rows[0]["keep_because"] == ["broken could not tell: boom"]
 
 
+def test_sessions_are_checked_concurrently_in_order_with_progress():
+    """#228: slow per-session checks overlap; the rows keep the sessions' order."""
+    import threading
+    import time as _time
+
+    live = {"now": 0, "peak": 0}
+    lock = threading.Lock()
+
+    def slow(session, ctx):
+        with lock:
+            live["now"] += 1
+            live["peak"] = max(live["peak"], live["now"])
+        _time.sleep(0.05)
+        with lock:
+            live["now"] -= 1
+        return f"kept {session.pid}" if session.pid % 2 else None
+
+    sessions = [_session(pid) for pid in range(1, 9)]
+    seen = []
+    rows = guard.plan(
+        sessions=sessions,
+        ctx=_ctx(),
+        checks=(slow,),
+        workers=4,
+        progress=lambda done, total: seen.append((done, total)),
+    )
+    assert [r["session"]["pid"] for r in rows] == list(range(1, 9))
+    assert [r["close"] for r in rows] == [bool(pid % 2 == 0) for pid in range(1, 9)]
+    assert live["peak"] > 1
+    assert seen[-1] == (8, 8) and len(seen) == 8
+    serial = guard.plan(sessions=sessions, ctx=_ctx(), checks=(slow,), workers=1)
+    assert [r["close"] for r in serial] == [r["close"] for r in rows]
+
+
+def test_a_session_whose_checks_outlast_the_timeout_is_kept_not_closed():
+    import time as _time
+
+    def stuck(session, ctx):
+        if session.pid == 2:
+            _time.sleep(0.6)
+        return None
+
+    sessions = [_session(1), _session(2), _session(3)]
+    rows = guard.plan(sessions=sessions, ctx=_ctx(), checks=(stuck,), workers=3, timeout=0.2)
+    assert [r["close"] for r in rows] == [True, False, True]
+    assert rows[1]["keep_because"][0].startswith(guard.TIMED_OUT)
+
+
+def test_a_queue_of_fast_sessions_longer_than_the_pool_is_not_timed_out():
+    """The timeout is per session from its start, not a deadline for the whole run."""
+    import time as _time
+
+    def quick(session, ctx):
+        _time.sleep(0.05)
+        return None
+
+    sessions = [_session(pid) for pid in range(1, 41)]
+    rows = guard.plan(
+        sessions=sessions, ctx=_ctx(), checks=(quick,), workers=4, timeout=0.4
+    )
+    assert all(r["close"] for r in rows)  # 40 x 0.05 s over 4 workers outlasts 0.4 s
+
+
+def test_a_stuck_session_does_not_stop_the_queue_behind_it():
+    import threading
+    import time as _time
+
+    hold = threading.Event()
+
+    def check(session, ctx):
+        if session.pid <= 2:
+            hold.wait(5)  # two stuck sessions would starve a two-worker pool
+        return None
+
+    sessions = [_session(pid) for pid in range(1, 6)]
+    began = _time.monotonic()
+    rows = guard.plan(sessions=sessions, ctx=_ctx(), checks=(check,), workers=2, timeout=0.2)
+    hold.set()
+    assert _time.monotonic() - began < 3
+    assert [r["close"] for r in rows] == [False, False, True, True, True]
+    assert all(r["keep_because"][0].startswith(guard.TIMED_OUT) for r in rows[:2])
+
+
+def test_finished_names_the_sessions_it_could_not_check(tmp_path):
+    s = _session(transcript=str(_transcript(tmp_path, [])))
+
+    def stuck(session, ctx):
+        import time as _time
+
+        _time.sleep(0.5)
+
+    out = guard.finished(
+        sessions=[s, _session(2)], ctx=_ctx(), checks=(stuck,), workers=2, timeout=0.1
+    )
+    assert sorted(out["not_checked"]) == sorted(x.session_id for x in (s, _session(2)))
+
+
 def test_the_lookout_its_caller_and_any_parent_are_never_closed():
     lookout = _session(1, name="cn-tw")
     me = _session(2, name="me")
