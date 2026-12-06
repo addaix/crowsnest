@@ -54,4 +54,4 @@ def _no_reading_the_developers_tmux(monkeypatch):
     machine running it; a test of the reader passes its own ``tmux=``."""
     from crowsnest import guard
 
-    monkeypatch.setattr(guard, "peek_tmux", lambda: (lambda session: None))
+    monkeypatch.setattr(guard, "peek_tmux", lambda: lambda session: None)
