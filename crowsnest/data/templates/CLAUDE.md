@@ -127,6 +127,17 @@ crowsnest --brief               # registry only, no transcript reads — the re-
 crowsnest ledger                # every corpus's ledger, with age
 crowsnest ledger <name>         # one of them
 crowsnest brief <session>       # the dated openloops digest for one session
+crowsnest triage                # what needs the user, one verdict per session
+crowsnest questions --all-homes # the user's questions and what each got back
+ol review                       # the openloops half: the weekly review
+ol owed --no-verify             # manual tasks the user owes
+ol blocked                      # work blocked on another, and what became free
+```
+
+(the `openloops-sweep` agent runs the three `ol` lines in a fresh context and returns a
+synthesis, so the raw output stays out of this one)
+
+```bash
 crowsnest report --out FILE     # one readable page, for a phone
 crowsnest spawn <name> --cwd <dir> --prompt "..."   # create a corpus session
 ```

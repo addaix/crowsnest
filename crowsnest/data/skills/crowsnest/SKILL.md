@@ -7,11 +7,11 @@ description: >-
   ask a live session a question, to watch their sessions and tell them when something
   needs them, or to notify them when a session finishes. Triggers on: 'what are my
   sessions doing', 'is anything waiting on me', 'which sessions need me', 'did X finish',
-  'what is X doing', 'what did X say', 'ask X what it is doing', 'watch my sessions',
-  'tell me when X is done', 'monitor my sessions', 'what happened in X', 'catch me up on
-  my sessions', 'be my crowsnest', 'you are the crowsnest', 'act as my lookout', 'watch
-  my other sessions for me'. Read-only: it never closes, kills, or writes into another
-  session.
+  'what is X doing', 'what did X say', 'was my question answered', 'what did X answer', 'repeat the answer',
+  'I asked earlier', 'ask X what it is doing', 'watch my sessions', 'tell me when X is
+  done', 'monitor my sessions', 'what happened in X', 'catch me up on my sessions', 'be my
+  crowsnest', 'act as my lookout'. Answers with `crowsnest triage` (what needs the user)
+  and `crowsnest questions --all-homes` (their questions and replies). Read-only: it never closes, kills, or writes into another session.
 ---
 
 # crowsnest — the session that watches the others
@@ -72,7 +72,14 @@ crowsnest brief <session>     # openloops' dated digest of that session, no tran
 crowsnest turns <session> -l 5          # the last five turns, oldest first
 crowsnest turns <session> -l 5 --before 12   # page further back
 crowsnest log --since 2h      # the event log: every stop, ask, message (and registry change), one line each
+crowsnest triage              # what needs the user, one verdict per session, with its source's time
+crowsnest questions --all-homes   # the user's own questions and what each got back (--unanswered, --json)
 ```
+
+"Was my question answered", "what did X answer", "repeat that answer": `crowsnest
+questions` first, not `show` or `turns`; it reads the user's prompts and the replies
+to them across every account. Obligations are not sessions: manual tasks the user owes and
+work blocked on another are `ol owed` and `ol blocked` (the `openloops` skill).
 
 `<session>` is the name the user gave the session (`-n name`), a unique prefix of one,
 a session-id prefix, or a pid. The roster reads each session's transcript *tail* only;

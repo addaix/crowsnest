@@ -3,18 +3,15 @@ name: crowsnest-dispatch
 description: >-
   Hand a corpus of work to a Claude Code session instead of doing it yourself. Use when
   the watching (crowsnest) session is asked to start work somewhere, when a conversation
-  about one project has run on long enough that it belongs in that project's own session,
-  or when an existing session should be given the next thing to do. Also use in ANY session
-  (not only the watcher) whose task spans several repositories or needs a long
-  implementation: the user's standing preference is to spawn one session per corpus and
-  keep the current context small, rather than do it all inline. Triggers on: 'start a
-  session in X to do Y', 'get someone working on this', 'have X do the next issue', 'spin
-  up a session for', 'tell the parser session to', 'hand this off', 'who should do this',
-  'take this over to that repo'. Covers naming, scoping (which cwd and add-dirs, so the
-  session sees the routing documents and skills it needs), the model, the brief, spawning,
-  subscribing to the finish, and recording the dispatch. Also covers the token burn (spend
-  the rest of the weekly allowance before the reset; triggers: 'token burn', 'burn the
-  allowance', 'spend the rest of the week'): the procedure is in references/token-burn.md.
+  about one project has run long enough to belong in that project's own session, or when
+  an existing session should be given the next thing to do. Also use in ANY session whose
+  task spans several repositories or needs a long implementation: the user prefers one
+  session per corpus and a small current context. Triggers on: 'start a session in X to
+  do Y', 'get someone working on this', 'have X do the next issue', 'spin up a session
+  for', 'tell the parser session to', 'hand this off', 'who should do this', 'take this
+  over to that repo'. Covers naming, scoping (cwd and add-dirs), the model, the brief,
+  spawning, subscribing to the finish, recording it. Also the token burn ('token burn',
+  'burn the allowance'): see references/token-burn.md.
 ---
 
 # crowsnest-dispatch — handing a corpus of work to a session
