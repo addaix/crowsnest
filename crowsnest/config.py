@@ -85,9 +85,11 @@ import math
 import os
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field, fields, replace
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 from crowsnest.registry import claude_home
 
@@ -166,7 +168,7 @@ class Home:
     #: home's name; a claim on a private repository shows it (:mod:`crowsnest.ghclaims`).
     account: str = ""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not self.liveness:
             object.__setattr__(self, "liveness", "fresh" if self.remote else "pid")
         if self.liveness != "pid" and not self.remote:
@@ -182,7 +184,7 @@ class Home:
 LIVENESS = ("pid", "fresh", "mirror")
 
 
-def liveness_rule(home: Home):
+def liveness_rule(home: Home) -> Callable[..., bool] | None:
     """The ``is_live`` rule :func:`crowsnest.registry.live_sessions` needs for ``home``.
 
     ``None`` means the pid check. Every reader of several homes builds its rule here, so
@@ -414,12 +416,12 @@ class AttentionSettings:
                 raise ValueError(f"{key} must be a positive duration, not {value!r}")
 
 
-def _is_int(value) -> bool:
+def _is_int(value: Any) -> bool:
     # `True` is an int to Python and a typo to a person writing `evening_hour = true`.
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _duration(value, *, key: str) -> timedelta:
+def _duration(value: Any, *, key: str) -> timedelta:
     """A config duration: a number of hours, or text like ``"90m"``, ``"24h"``, ``"2d"``.
 
     >>> _duration(24, key='x'), _duration('90m', key='x')
@@ -1178,13 +1180,13 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
 TABLE_TOO = frozenset({"burst_per_minute"})
 
 
-def _typed_table(path, key: str, cls):
+def _typed_table(path: str | Path | None, key: str, cls: type) -> Any:
     """The ``[key]`` table read into ``cls``, every value checked against its default's type
     (a float must also be positive); an unknown key is an error."""
     return _typed_values(config_path(path), key, _loaded(path).get(key), cls)
 
 
-def _typed_values(file, key: str, table, cls):
+def _typed_values(file: Path, key: str, table: Any, cls: type) -> Any:
     """``table`` (the ``[key]`` table of ``file``, or ``None``) read into ``cls``."""
     if table is None:
         return cls()
@@ -1638,7 +1640,7 @@ REAP_MODES = ("off", "report", "apply")
 _SIZE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([MG])B?\s*$", re.IGNORECASE)
 
 
-def _megabytes(value, *, key: str) -> int:
+def _megabytes(value: Any, *, key: str) -> int:
     """A memory size in MB: a number of megabytes, or text like ``"800M"`` or ``"1.5G"``.
 
     >>> _megabytes(330, key='x'), _megabytes('1.5G', key='x'), _megabytes('800M', key='x')

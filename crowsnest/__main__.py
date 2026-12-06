@@ -16,6 +16,7 @@ import json as _json
 import os as _os
 import sys
 import warnings
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -977,7 +978,7 @@ def publish(
     owed: bool = False,
     blocked: bool = False,
     questions: bool = False,
-):
+) -> str:
     """Render the report page and send it where you can open it from a phone.
 
     `--to` is a local path (written atomically, e.g. a synced folder) or `host:path`
@@ -1040,18 +1041,18 @@ def publish(
 
 def _publish_locked(
     *,
-    to,
-    home,
-    all_homes,
-    ledger_dir,
-    tz,
-    plain,
-    console_url,
-    refs,
-    actions,
-    owed,
-    blocked,
-    questions,
+    to: str | None,
+    home: str | None,
+    all_homes: bool,
+    ledger_dir: str | None,
+    tz: str | None,
+    plain: bool,
+    console_url: str | None,
+    refs: bool,
+    actions: bool,
+    owed: bool,
+    blocked: bool,
+    questions: bool,
 ) -> str:
     """The body of :func:`publish`, run while its lock is held."""
     import time
@@ -1985,7 +1986,7 @@ def ledger(
     known = ", ".join(row["name"] for row in _ledger.list_ledgers(ledger_dir=ledger_dir))
     live = _live_ids()
 
-    def shown(page):
+    def shown(page: dict) -> str:
         if not page["exists"]:
             return f"(no ledger for {page['name']!r}; known: {known or 'none'})"
         flags = [f"!! {p}" for p in _ledger.ledger_conflicts(page, live_ids=live)]
@@ -3179,7 +3180,7 @@ def standing_ls(*, session: str = "", json: bool = False) -> str:
     if not rows:
         return "no standing watches"
 
-    def line(r):
+    def line(r: Mapping) -> str:
         flag = f"OVERDUE by {r['overdue_s'] // 60}m" if r["overdue"] else r["state"]
         return (
             f"{flag:>18}  {r['name']}  -> {r['session']}  ({r['when']}); "
@@ -3430,7 +3431,13 @@ EX_UNREGISTERED = 76
 EX_HELD = 3
 
 
-def _cli_warning(message, category, filename, lineno, line=None) -> str:
+def _cli_warning(
+    message: Warning | str,
+    category: type[Warning],
+    filename: str,
+    lineno: int,
+    line: str | None = None,
+) -> str:
     """A warning as a person at the command line should read it: no file, no line.
 
     >>> _cli_warning(UserWarning('kept the default mode'), UserWarning, 'x.py', 1)
