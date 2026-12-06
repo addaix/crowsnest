@@ -194,6 +194,29 @@ def test_session_vars_is_well_formed_and_leaves_the_account_alone():
     assert not set(SESSION_VARS) & set(ACCOUNT_VARS), "the account is stated, not unset"
 
 
+#: ``CLAUDE*`` variables seen in a live session that are the person's configuration, not
+#: the session's identity or account: a spawned child should inherit them (#433).
+#: ``CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION`` is a limit the person sets (the binary
+#: names it only in its "raise it" messages); ``CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS``
+#: is a switch for what a starting session reads; ``CLAUDE_USAGE_DIR`` is crowsnest's own
+#: (``crowsnest.usage`` reads it for the status-line log), so every account shares it.
+CONFIGURATION_VARS = frozenset(
+    {
+        "CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION",
+        "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+        "CLAUDE_USAGE_DIR",
+    }
+)
+
+
+def test_the_configuration_variables_are_inherited_not_unset():
+    env = child_env(
+        {v: "x" for v in CONFIGURATION_VARS} | {"CLAUDE_CODE_SESSION_ID": "s"}
+    )
+    assert set(env) == set(CONFIGURATION_VARS)  # kept; the marker went
+    assert not CONFIGURATION_VARS & (set(SESSION_VARS) | set(ACCOUNT_VARS))
+
+
 @pytest.mark.skipif(
     "CLAUDECODE" not in os.environ,
     reason="only a live Claude Code session carries the markers to check against",
@@ -206,6 +229,7 @@ def test_session_vars_covers_every_marker_this_live_session_carries():
         {k for k in os.environ if k.startswith("CLAUDE")}
         - set(SESSION_VARS)
         - set(ACCOUNT_VARS)
+        - CONFIGURATION_VARS
     )
     assert not uncovered, (
         f"this session carries {sorted(uncovered)}, which SESSION_VARS does not name. "
