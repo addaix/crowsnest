@@ -2056,15 +2056,20 @@ def _moment(value) -> datetime | None:
     return moment if moment.tzinfo else None
 
 
+def _is_far(target, far: frozenset[str]) -> bool:
+    """Whether ``target`` is in a home on another machine that the courier reaches (#284).
+    The home decides, not the pid domain: a synced copy of another Mac reads as local."""
+    return bool(far) and getattr(target, "home", "") in far
+
+
 def _accepts(target, far: frozenset[str]) -> bool:
     """Whether ``target`` takes a message without its person's approval: its home's
     ``crossSessionInbound`` is ``accept``. A session on another machine in a home the
     courier reaches (``far``, #284) is judged there, against that machine's own settings
     (:func:`crowsnest.switchboard.post_here`), since a synced copy may not carry them."""
     from crowsnest import switchboard
-    from crowsnest.registry import is_local
 
-    if target.home in far and not is_local(target.pid_domain):
+    if _is_far(target, far):
         return True
     return switchboard.inbound_of(target) == "accept"
 
@@ -2192,7 +2197,12 @@ def _route(
                     extra={"intent": intent},
                 )
             except switchboard.Refused as exc:
-                missed.append(f"{target.label}'s inbox did not take it: {exc}")
+                # Another machine's words are not published (they may name its address).
+                missed.append(
+                    f"{target.label}, on another machine, did not take it"
+                    if _is_far(target, far)
+                    else f"{target.label}'s inbox did not take it: {exc}"
+                )
                 return None
             out = handed(
                 f"handed to {target.label}, the watching session, at {stamp[11:16]} UTC; "
@@ -2337,8 +2347,25 @@ def _route(
                 events_path=events_path,
                 extra={"intent": intent},
             )
-        except switchboard.Refused:
-            return miss(f"{target.label}'s inbox did not take it")
+        except switchboard.Refused as exc:
+            if not _is_far(target, far):
+                return miss(f"{target.label}'s inbox did not take it")
+            # Another machine's refusal or a failed hop holds the message, as a busy
+            # session does: the far side posts a repeat once, so a retry is safe. Its
+            # words stay in this machine's log, never in the store the page reads.
+            from crowsnest.hook import log_failure
+
+            log_failure(f"courier: intent {intent}: {target.label}: {exc}")
+            if now - held_since >= hold:
+                return miss(f"{target.label}, on another machine, did not take it")
+            reply = (
+                f"held for {target.label}, on another machine, which did not take it; "
+                f"tried at {stamp[11:16]} UTC"
+            )
+            return {
+                "doc": answered(reply, delivery=PENDING, held_since=_iso(held_since)),
+                "counted": "held",
+            }
         called = " (the lookout)" if alias else ""
         reply = (
             f"delivered to {target.label}{called} at {stamp[11:16]} UTC; no answer yet"

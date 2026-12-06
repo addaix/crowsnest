@@ -88,6 +88,8 @@ def test_a_listed_home_is_reached_by_ssh_with_the_text_on_stdin_only():
     deliver(REMOTE, text)
     ((argv, kw),) = run.calls
     assert argv[0] == "ssh" and "BatchMode=yes" in argv and "-T" in argv
+    # nothing of this machine's is forwarded to one that may run injected text
+    assert {"-a", "-x", "ClearAllForwardings=yes"} <= set(argv)
     # options end before the destination, and the remote command is one fixed string
     assert argv[-3:] == ["--", "deploy@box-a", f"crowsnest post {REMOTE.session_id}"]
     assert kw["input"] == text and text not in " ".join(argv)
@@ -114,6 +116,33 @@ def test_every_failure_of_the_hop_is_a_refusal_so_the_message_waits(runner, said
     deliver, _ = _near(runner)
     with pytest.raises(switchboard.Refused, match=said):
         deliver(REMOTE, "hi")
+
+
+def test_an_unreachable_machine_is_tried_once_per_transport_then_held():
+    run = Runner(code=255, err="ssh: connect to host box-a: timed out")
+    deliver, _ = _near(run)
+    for _ in range(3):
+        with pytest.raises(switchboard.Refused):
+            deliver(REMOTE, "hi")
+    assert len(run.calls) == 1
+
+
+def test_a_listed_home_goes_over_the_hop_even_when_its_domain_reads_as_local():
+    # a synced copy of another Mac: its pid domain is "darwin", like this one's
+    run = Runner()
+    deliver, local = _near(run)
+    deliver(replace(REMOTE, pid_domain="darwin"), "hi")
+    assert len(run.calls) == 1 and local == []
+
+
+def test_text_that_cannot_be_utf8_is_a_refusal_not_a_crash():
+    def strict(argv, **kw):
+        kw["input"].encode("utf-8")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    deliver, _ = _near(strict)
+    with pytest.raises(switchboard.Refused, match="UTF-8"):
+        deliver(REMOTE, "lone \ud800 surrogate")
 
 
 def test_a_session_id_that_is_not_an_id_never_reaches_a_command_line():
@@ -172,7 +201,12 @@ def _here(tmp_path, *, inbound="accept", status="idle", domain=""):
     )
 
 
-def _post(tmp_path, session, text="hi", *, now=None):
+def _env(text="hi"):
+    return switchboard.envelope(text, sender="claude-ai")
+
+
+def _post(tmp_path, session, text=None, *, now=None):
+    text = _env() if text is None else text
     sent = []
     got = switchboard.post_here(
         REMOTE.session_id,
@@ -186,24 +220,46 @@ def _post(tmp_path, session, text="hi", *, now=None):
     return got, sent
 
 
-def test_the_far_side_posts_the_exact_text_to_an_idle_accepting_local_session(tmp_path):
-    got, sent = _post(tmp_path, _here(tmp_path), "(from claude-ai)\nrebase please")
-    assert sent == ["(from claude-ai)\nrebase please"] and got["posted"] is True
-    (line,) = [
-        json.loads(x) for x in (tmp_path / "events.jsonl").read_text().splitlines()
-    ]
+def _events(tmp_path):
+    return [json.loads(x) for x in (tmp_path / "events.jsonl").read_text().splitlines()]
+
+
+def test_the_far_side_posts_the_exact_text_to_an_idle_accepting_local_session(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22")
+    text = _env("rebase please")
+    got, sent = _post(tmp_path, _here(tmp_path), text)
+    assert sent == [text] and got["posted"] is True
+    (line,) = _events(tmp_path)
     assert line["event"] == "message" and line["by"] == switchboard.RELAYED_BY
+
+
+def test_the_far_side_records_who_really_ran_it(tmp_path, monkeypatch):
+    monkeypatch.delenv("SSH_CONNECTION", raising=False)
+    _post(tmp_path, _here(tmp_path))
+    (line,) = _events(tmp_path)
+    assert line["by"] != switchboard.RELAYED_BY
 
 
 def test_the_far_side_posts_a_repeat_once_so_a_retry_delivers_nothing_twice(tmp_path):
     session = _here(tmp_path)
-    _post(tmp_path, session, "once")
-    got, sent = _post(tmp_path, session, "once")
+    _post(tmp_path, session, _env("once"))
+    # right after a post the session is busy: the retry still reads as done
+    got, sent = _post(tmp_path, replace(session, status="busy"), _env("once"))
     assert sent == [] and got["posted"] is False
     # a day later the same words are a new message
     later = datetime.now(timezone.utc) + switchboard.POSTED_TTL + timedelta(minutes=1)
-    got, sent = _post(tmp_path, session, "once", now=later)
-    assert sent == ["once"]
+    got, sent = _post(tmp_path, session, _env("once"), now=later)
+    assert sent == [_env("once")]
+
+
+def test_the_far_side_posts_only_a_wrapped_message_never_raw_text(tmp_path):
+    raw = ["rebase please", '<cross-session-message from-name="x">\nhi\n']
+    glued = _env("a") + "\n" + _env("b")  # a second message after the first
+    for text in [*raw, glued]:
+        with pytest.raises(switchboard.Refused, match="wrapper"):
+            _post(tmp_path, _here(tmp_path), text)
 
 
 @pytest.mark.parametrize(
@@ -243,7 +299,7 @@ def test_the_far_side_refuses_an_unknown_id_and_an_id_that_is_not_one(tmp_path):
 
 
 def test_the_far_side_refuses_empty_and_oversized_text(tmp_path):
-    for text in ("", "   ", "x" * (switchboard.MAX_POSTED + 1)):
+    for text in ("", "   ", _env("x" * switchboard.MAX_POSTED)):
         with pytest.raises(switchboard.Refused):
             _post(tmp_path, _here(tmp_path), text)
 
@@ -367,9 +423,14 @@ def test_a_far_refusal_holds_the_message_and_hands_it_to_nobody(
         deliver=deliver,
         deliver_intents=True,
         deliver_hosts={"server": "box-a"},
+        watcher=("cn",),
     )
     assert len(run.calls) == 1
-    assert read(remote, "intents", "far1")["delivery"] != courier.POSTED
+    doc = read(remote, "intents", "far1")
+    # held for the session, as a busy one is: not handed to the watching session
+    assert doc["delivery"] == courier.PENDING and doc.get("to") != courier.WATCHER
+    # the far side's words stay in this machine's log, never in the store
+    assert "busy" not in doc["answer"] and "box-a" not in doc["answer"]
 
 
 # --- configuration -------------------------------------------------------------------------

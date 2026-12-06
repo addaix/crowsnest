@@ -479,8 +479,12 @@ SSH_DEST = re.compile(r"(?:[A-Za-z0-9_][A-Za-z0-9_.-]*@)?[A-Za-z0-9_][A-Za-z0-9_
 #: non-interactive ssh shell may not load the environment an interactive one does).
 FAR_COMMAND = re.compile(r"/?[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*")
 
-#: Seconds the hop may take, connecting included.
-REMOTE_TIMEOUT = 30.0
+#: Seconds the hop may take, connecting included (a third of it to connect). A tick
+#: tries an unreachable machine once, then holds the rest of its messages.
+REMOTE_TIMEOUT = 15.0
+
+#: ssh's own exit code: it could not connect or authenticate.
+SSH_FAILED = 255
 
 #: The longest text the far side posts: a message and its envelope.
 MAX_POSTED = 2 * MAX_TEXT
@@ -533,20 +537,28 @@ def via_hosts(
     hosts = dict(hosts)
     local = socket_post if local is None else local
 
+    down: set[str] = set()  # homes whose hop failed: not tried again by this transport
+
     def deliver(session: LiveSession, text: str) -> None:
-        if is_local(session.pid_domain):
-            local(session, text)
-            return
+        # A listed home is another machine's by configuration (``remote = true``), even
+        # when its pid domain reads as this one's (a synced copy of another Mac).
         dest = hosts.get(session.home)
         if not dest:
+            if is_local(session.pid_domain):
+                local(session, text)
+                return
             raise Refused(
                 f"{session.label} runs on another machine; its inbox is not here"
             )
+        if session.home in down:
+            raise Refused(f"{session.home} did not answer earlier; tried again later")
         if not SESSION_ID.fullmatch(session.session_id or ""):
             raise Refused(f"{session.label}: {session.session_id!r} is not a session id")
         argv = [
-            "ssh", "-T", "-o", "BatchMode=yes",
-            "-o", f"ConnectTimeout={max(1, int(timeout))}",
+            # no agent, X11 or port forwarding to a machine that may run injected text
+            "ssh", "-T", "-a", "-x", "-o", "BatchMode=yes",
+            "-o", "ClearAllForwardings=yes",
+            "-o", f"ConnectTimeout={max(1, int(timeout) // 3)}",
             "--", dest, shlex.join([command, "post", session.session_id]),
         ]  # fmt: skip
         try:
@@ -559,18 +571,48 @@ def via_hosts(
                 check=False,
             )
         except subprocess.TimeoutExpired:
+            down.add(session.home)
             raise Refused(
                 f"{session.label} on {session.home} did not answer within {timeout:g} s; "
                 "tried again later (the far side posts a repeat once)"
             ) from None
+        except UnicodeError:
+            raise Refused(f"{session.label}: the text cannot be sent as UTF-8") from None
         except OSError as exc:
+            down.add(session.home)
             raise Refused(f"{session.label}: ssh could not run: {exc}") from None
+        if done.returncode == SSH_FAILED:
+            down.add(session.home)
         if done.returncode:
             said = (done.stderr or done.stdout or "").strip().splitlines()
             why = said[-1] if said else f"exit {done.returncode}"
             raise Refused(f"{session.label} on {session.home}: {clean(why)[:300]}")
 
     return deliver
+
+
+def is_envelope(text: str) -> bool:
+    r"""Whether ``text`` is one message in crowsnest's wrapper, as :func:`envelope` makes
+    it: the tag's opening line, a sender line, a body whose lines never hold the tag
+    (unless marked quoted), the closing line.
+
+    >>> is_envelope(envelope('Rebase on main.', sender='cn'))
+    True
+    >>> is_envelope('Rebase on main.'), is_envelope(envelope('a', sender='b') + '\nmore')
+    (False, False)
+    """
+    lines = (text or "").split("\n")
+    if len(lines) < 3 or lines[-1] != f"</{TAG}>":
+        return False
+    if not re.fullmatch(rf'<{TAG} from-name="[^"<>\n]*">', lines[0]):
+        return False
+    if not (lines[1].startswith("From ") and lines[1].endswith(HEAD)):
+        return False
+    return all(
+        _TAG_LETTERS not in "".join(c for c in line.casefold() if c.isalpha())
+        or line.startswith(_FORGED)
+        for line in lines[1:-1]
+    )
 
 
 def post_here(
@@ -601,6 +643,11 @@ def post_here(
         raise Refused("a message needs some text")
     if len(text) > MAX_POSTED:
         raise Refused(f"a posted message is at most {MAX_POSTED} characters")
+    if not is_envelope(text):
+        raise Refused(
+            "only a message in crowsnest's own wrapper is posted (switchboard.envelope): "
+            "it says who sent it, so it never reads as the session's person typing"
+        )
     if sessions is None:
 
         def sessions() -> list[LiveSession]:
@@ -619,9 +666,6 @@ def post_here(
         raise Refused(
             f'{session.label}\'s home does not set crossSessionInbound = "accept"'
         )
-    why = deliverable(session)
-    if why:
-        raise Refused(why)
     now = datetime.now(timezone.utc) if now is None else now
     if posted_path is None:
         from crowsnest.paths import data_dir
@@ -640,18 +684,28 @@ def post_here(
             when = datetime.fromisoformat(str(at))
         except ValueError:
             continue
-        if when.tzinfo is not None and timedelta(0) <= now - when < POSTED_TTL:
+        if (
+            when.tzinfo is not None and now - when < POSTED_TTL
+        ):  # a clock step back keeps it
             fresh[k] = at
+    # Before the status: right after a post the session is busy, and a retry of that post
+    # must read as done, not as refused.
     if key in fresh:
         return {"to": session.label, "posted": False}
+    why = deliverable(session)
+    if why:
+        raise Refused(why)
     (socket_post if deliver is None else deliver)(session, text)
     fresh[key] = now.isoformat(timespec="seconds")
     kept = dict(sorted(fresh.items(), key=lambda kv: kv[1])[-POSTED_KEPT:])
     try:
         posted_path.parent.mkdir(parents=True, exist_ok=True)
-        part = posted_path.with_name(posted_path.name + ".part")
+        part = posted_path.with_name(f"{posted_path.name}.{os.getpid()}.part")
         part.write_text(json.dumps(kept), encoding="utf-8")
         part.replace(posted_path)
+    except Exception as exc:  # noqa: BLE001 -- posted is posted: never report a failure
+        log_failure(f"switchboard: posted to {session.label}; not remembered: {exc}")
+    try:
         append_event(
             {
                 "event": "message",
@@ -661,7 +715,8 @@ def post_here(
                 "project": session.project,
                 "home": session.home,
                 "from": RELAYED_BY,
-                "by": RELAYED_BY,
+                # who really ran this: an ssh login (the courier's hop), else the caller
+                "by": RELAYED_BY if os.environ.get("SSH_CONNECTION") else _caller(),
                 "detail": " ".join(clean(text).split())[:200],
             },
             events_path=events_path,
