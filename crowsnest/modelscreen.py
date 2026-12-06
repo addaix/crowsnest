@@ -56,13 +56,14 @@ def fenced(text: str, nonce: str) -> str:
 
 
 def label_of(answer: object) -> str:
-    """``ok`` only when the answer is exactly that word (case and surrounding space and
-    full stops aside); every other answer is ``hold``.
+    """``ok`` only when the answer is exactly that word (case, and surrounding space, full
+    stops and the backticks or stars the prompt's own `ok` invites, aside); every other
+    answer is ``hold``.
 
-    >>> [label_of(a) for a in ('ok', ' OK. ', 'ok, but', '', None, 'hold')]
-    ['ok', 'ok', 'hold', 'hold', 'hold', 'hold']
+    >>> [label_of(a) for a in ('ok', ' OK. ', 'ok, but', '', None, 'hold', '`ok`', '**ok**')]
+    ['ok', 'ok', 'hold', 'hold', 'hold', 'hold', 'ok', 'ok']
     """
-    word = str(answer or "").strip().strip(".").strip().lower()
+    word = str(answer or "").strip().strip(".`* ").lower()
     return OK if word == OK else HOLD
 
 
@@ -137,6 +138,12 @@ def model_screen(
                 budget.check()
             label = label_of(asker(screened_text(str(doc.get("text") or ""))))
         except Exception as exc:  # noqa: BLE001 -- a screen that fails holds
+            from crowsnest.hook import log_failure
+
+            # the type only: an error's text can carry the command line, so the message
+            log_failure(
+                f"courier: the model screen could not run, held: {type(exc).__name__}"
+            )
             if budget is not None and isinstance(
                 exc, (FileNotFoundError, PermissionError)
             ):

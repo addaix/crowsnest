@@ -838,22 +838,14 @@ def tick(
     applied: list[str] = list(state.get("applied") or [])[-POSTED_KEPT:]
     released: dict[str, list[str]] = {}
     for src, stamps in (state.get("released") or {}).items():
-        kept = [
-            t
-            for t in stamps or ()
-            if (m := _moment(t)) is not None and now - m < _intents.RATE_WINDOW
-        ]
+        kept = _recent(stamps, now, _intents.RATE_WINDOW)
         if kept:
             released[str(src)] = kept
     # The burst limit (#290): when each source's messages last went out (released, or
     # delivered after waiting for a busy session), the last minute's only.
     bursts: dict[str, list[str]] = {}
     for src, stamps in (state.get("bursts") or {}).items():
-        kept = [
-            t
-            for t in stamps or ()
-            if (m := _moment(t)) is not None and now - m < _intents.BURST_WINDOW
-        ]
+        kept = _recent(stamps, now, _intents.BURST_WINDOW)
         if kept:
             bursts[str(src)] = kept
     # The per-session rule's record (#435), kept only while a rule is given (or the state
@@ -862,11 +854,7 @@ def tick(
     targets: dict[str, dict[str, list[str]]] = {}
     for src, by in (state.get("targets") or {}).items():
         for target, stamps in (by or {}).items() if isinstance(by, dict) else ():
-            kept = [
-                t
-                for t in stamps or ()
-                if (m := _moment(t)) is not None and now - m < TARGET_WINDOW
-            ]
+            kept = _recent(stamps, now, TARGET_WINDOW)
             if kept:
                 targets.setdefault(str(src), {})[str(target)] = kept
     known: dict[str, dict[str, str]] = {}
@@ -880,11 +868,7 @@ def tick(
             known[str(src)] = {target: at for at, target in kept}
     introduced: dict[str, list[str]] = {}
     for src, stamps in (state.get("introduced") or {}).items():
-        kept = [
-            t
-            for t in stamps or ()
-            if (m := _moment(t)) is not None and now - m < _intents.BURST_WINDOW
-        ]
+        kept = _recent(stamps, now, _intents.BURST_WINDOW)
         if kept:
             introduced[str(src)] = kept
 
@@ -1774,7 +1758,7 @@ def tick(
             },
             # So a sender can say how fast messages go out (``budget_line``).
             **(
-                {"bursts": {k: v for k, v in sorted(burst_table.items()) if v}}
+                {"bursts": dict(sorted(burst_table.items()))}  # a 0 entry too (#454)
                 if any(burst_table.values())
                 else {}
             ),
@@ -2120,7 +2104,10 @@ def _held_back(
                 line = "a limit gave an answer this courier does not know; it waits"
             if rule is not rate_rule:  # ours is plain; another rule's is made safe
                 line = publishable(line, limit=ANSWER_LIMIT)
-            held[intent] = line if QUEUE_MARK in line else f"{QUEUE_MARK}: {line}"
+            # starts with the mark, as ``intent queued`` reads it (#454)
+            held[intent] = (
+                line if line.startswith(QUEUE_MARK) else f"{QUEUE_MARK}: {line}"
+            )
     return held
 
 
@@ -2473,6 +2460,22 @@ def _needs_a_tap(kind: str, session: str, doc: Mapping) -> bool:
     if kind == "ask" and not str(doc.get("text") or "").strip():
         return not NAME_SHAPED.match(f"{session}@{doc.get('home') or ''}".rstrip("@"))
     return True
+
+
+def _recent(stamps, now: datetime, window: timedelta) -> list[str]:
+    """The ``stamps`` within ``window`` before ``now``, one dated after ``now`` (the clock
+    stepped back) read as ``now``, so a step back never holds a source for its size (#454).
+
+    >>> now = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+    >>> _recent(['2026-01-01T11:59:30Z', '2026-01-01T12:10:00Z', 'x'], now, timedelta(minutes=1))
+    ['2026-01-01T11:59:30Z', '2026-01-01T12:00:00Z']
+    """
+    out = []
+    for t in stamps or ():
+        m = _moment(t)
+        if m is not None and now - m < window:
+            out.append(t if m <= now else _iso(now))
+    return out
 
 
 def _moment(value) -> datetime | None:

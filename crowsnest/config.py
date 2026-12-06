@@ -1145,12 +1145,21 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
             via_hosts(got.deliver_hosts, command=got.deliver_command)
         except ValueError as exc:
             raise ValueError(f"{config_path(path)}: [{COURIER_KEY}] {exc}") from None
-        remote = {h.name for h in homes(path=path) if h.remote}
+        every = homes(path=path)
+        remote = {h.name for h in every if h.remote}
         stray = sorted(set(got.deliver_hosts) - remote)
         if stray:
             raise ValueError(
                 f"{config_path(path)}: [{COURIER_KEY}] deliver_hosts names {stray}, not "
                 "a [[homes]] entry with remote = true (a synced copy of another machine)"
+            )
+        # A name is matched by name, and a local home may share it (#452): its sessions
+        # would then be sent over ssh, past their own inbound check.
+        shared = sorted(set(got.deliver_hosts) & {h.name for h in every if not h.remote})
+        if shared:
+            raise ValueError(
+                f"{config_path(path)}: [{COURIER_KEY}] deliver_hosts names {shared}, "
+                "which a local home is also called: give the remote home its own name"
             )
     else:
         from crowsnest.switchboard import FAR_COMMAND
