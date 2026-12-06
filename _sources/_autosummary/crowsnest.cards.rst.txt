@@ -1,0 +1,31 @@
+crowsnest.cards
+===============
+
+.. automodule:: crowsnest.cards
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_LIMIT
+      TRUSTED_AUTHORS
+      BODY_LIMIT
+      WHAT_WORDS
+      NAMESPACE
+      PROMPT_VERSION
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      brief_of
+      card_for
+      code_in
+      copied
+      dflt_store
+      kept
+      key_of
+      refresh
+      rev_of
+   

@@ -46,6 +46,7 @@
    blocked
    cadence
    canary
+   cards
    claims
    config
    conflictwarn

@@ -75,6 +75,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.cadence.html">crowsnest.cadence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cards.html">crowsnest.cards</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
@@ -357,8 +358,8 @@ anything else.</p>
 <span class="sig-prename descclassname"><span class="pre">crowsnest.digest.</span></span><span class="sig-name descname"><span class="pre">clean</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/digest.html#clean"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.digest.clean" title="Link to this definition">#</a></dt>
 <dd><p>One string, safe to publish in Markdown: the page’s sanitiser, then any link to
 something other than <code class="docutils literal notranslate"><span class="pre">http(s)</span></code> defused.</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">clean</span><span class="p">(</span><span class="s1">'a &lt;b&gt; [x](javascript:alert(1)) [y](https://e.org)'</span><span class="p">)</span>
-</span><span data-line="2"><span class="go">'a &amp;lt;b&amp;gt; [x]\\(javascript:alert(1)) [y](https://e.org)'</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">clean</span><span class="p">(</span><span class="s1">'a "q" &lt;b&gt; [x](javascript:alert(1)) [y](https://e.org)'</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">'a "q" &amp;lt;b&amp;gt; [x]\\(javascript:alert(1)) [y](https://e.org)'</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -437,8 +438,11 @@ cards; any other group’s blocked row is in section 1 only.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.digest.render">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.digest.</span></span><span class="sig-name descname"><span class="pre">render</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">finished</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">made_at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'What</span> <span class="pre">waits</span> <span class="pre">for</span> <span class="pre">you'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/digest.html#render"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.digest.render" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.digest.</span></span><span class="sig-name descname"><span class="pre">render</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">finished</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">made_at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'What</span> <span class="pre">waits</span> <span class="pre">for</span> <span class="pre">you'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">card_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/digest.html#render"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.digest.render" title="Link to this definition">#</a></dt>
 <dd><p>The digest as Markdown, one line per paragraph.</p>
+<p><code class="docutils literal notranslate"><span class="pre">card_of(url)</span></code> is a card’s stored synthesis (<a class="reference internal" href="crowsnest.cards.html#crowsnest.cards.card_for" title="crowsnest.cards.card_for"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.cards.card_for()</span></code></a>); when
+given, each issue’s card opens with what to do, the recommendation, the command and
+the browser steps it holds. <code class="docutils literal notranslate"><span class="pre">None</span></code> (the default) shows the asks alone.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -488,7 +492,7 @@ cards; any other group’s blocked row is in section 1 only.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f2e537df"></script>
+      <script src="../_static/documentation_options.js?v=c51dbdb5"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

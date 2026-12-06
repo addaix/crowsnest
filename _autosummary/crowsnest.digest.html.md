@@ -108,8 +108,8 @@ One string, safe to publish in Markdown: the page’s sanitiser, then any link t
 something other than `http(s)` defused.
 
 ```pycon
->>> clean('a <b> [x](javascript:alert(1)) [y](https://e.org)')
-'a &lt;b&gt; [x]\\(javascript:alert(1)) [y](https://e.org)'
+>>> clean('a "q" <b> [x](javascript:alert(1)) [y](https://e.org)')
+'a "q" &lt;b&gt; [x]\\(javascript:alert(1)) [y](https://e.org)'
 ```
 
 * **Return type:**
@@ -165,9 +165,13 @@ The issue and pull request URLs `text` names, once each.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.digest.render(found, , finished=None, made_at='', title='What waits for you', notes=())
+### crowsnest.digest.render(found, , finished=None, made_at='', title='What waits for you', notes=(), card_of=None)
 
 The digest as Markdown, one line per paragraph.
+
+`card_of(url)` is a card’s stored synthesis ([`crowsnest.cards.card_for()`](crowsnest.cards.html.md#crowsnest.cards.card_for)); when
+given, each issue’s card opens with what to do, the recommendation, the command and
+the browser steps it holds. `None` (the default) shows the asks alone.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
