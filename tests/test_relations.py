@@ -971,7 +971,7 @@ def test_a_reply_clears_the_ask_when_the_askers_label_is_shared():
            "session_id": "w1", "expects_reply": True, "at": "2026-01-01T10:00:00Z"}  # fmt: skip
     back = {"event": "message", "from": "w1", "from_id": "w1", "name": "lookout",
             "session_id": "L-iq", "at": "2026-01-01T10:05:00Z"}  # fmt: skip
-    waits = lambda log: [  # noqa: E731
+    waits = lambda log: [
         (e["source"], e["target"])
         for e in from_events(log)(rows)
         if e["type"] == "waits_on"

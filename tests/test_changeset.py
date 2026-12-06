@@ -312,7 +312,7 @@ def test_a_carried_lower_changes_head_is_in_the_plan_key():
     one = _collect("o/app#7", _stack_prs(), who={})
     moved = {**_stack_prs(), "o/lib#2": _pr(head="l2-new", body="adds g")}
     two = _collect("o/app#7", moved, who={})
-    gate = lambda r: "gate"  # noqa: E731
+    gate = lambda r: "gate"
     a, b = changeset.plan(one, gate_of=gate), changeset.plan(two, gate_of=gate)
     assert a["carries"] == [
         {"tip": "o/lib#3", "ref": "o/lib#2", "head": "l2", "fetch": 2}
@@ -348,9 +348,9 @@ def test_two_merged_changes_pin_the_default_branch_commit_in_the_key(tmp_path):
     """#407.3: a cached pass must not outlive later commits to the default branch."""
     store, run = {}, Runner()
     kw = {"workspace": tmp_path, "run": run, "gate_of": lambda r: "gate"}
-    found = lambda: _collect("o/app#7", _two_merged(), who={})  # noqa: E731
+    found = lambda: _collect("o/app#7", _two_merged(), who={})
     at = {"sha": "s1"}
-    head_of = lambda repo, url: at["sha"]  # noqa: E731
+    head_of = lambda repo, url: at["sha"]
     first = changeset.validated(found(), store=store, head_of=head_of, **kw)
     assert first["verdict"] == "pass"
     assert any("checkout --quiet --detach s1" in s[0] for s in run.steps)
