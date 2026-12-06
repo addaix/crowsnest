@@ -3449,12 +3449,22 @@ def _transcript_cwd(path: Path) -> str:
     return ""
 
 
-#: How long after a recorded close its registry ``exited`` line may come and still be
-#: that close's.
-KILLED_CLOSE_WINDOW_S = 600.0
-
 #: How far back ``reaped.jsonl`` is read to tell a deliberate close from a kill.
 KILLED_REAPED_HOURS = 24.0 * 30
+
+
+def _epoch_of(text) -> float:
+    from crowsnest import eventlog
+
+    at = eventlog.since_of(text) if text else None
+    return at.timestamp() if at else 0.0
+
+
+def _event_epoch(event) -> float | None:
+    from crowsnest import eventlog
+
+    at = eventlog._at(event)
+    return at.timestamp() if at else None
 
 
 def _killed_from_events(
@@ -3482,16 +3492,23 @@ def _killed_from_events(
         if str(e.get("result") or "").startswith(("closed", "signalled")):
             at = guard._epoch(str(e.get("at") or ""))
             ended.setdefault(str(e.get("session_id")), []).append(at)
+    # a close before the log's window cannot be told from a resume it hides: not counted
+    floor = _epoch_of(since)
     found = []
     for k in eventlog.killed_by_batch(records, statuses=statuses):
         if k["session_id"] in running_ids or (k["name"] and k["name"] in running_names):
             continue
         exit_at = eventlog._at(k)
         exit_at = exit_at.timestamp() if exit_at else 0.0
-        # only the exit that followed that close: a session closed, resumed and killed
-        # later is a kill (resume keeps the session id)
+        # An exit is the close's when it follows it with no line of that session between
+        # (however late the sweep wrote it); a session closed, resumed and killed later
+        # wrote lines after the close, so that exit is a kill (#420).
+        mine = [
+            at for e in records if e.get("session_id") == k["session_id"]
+            if (at := _event_epoch(e)) is not None
+        ]  # fmt: skip
         if any(
-            t <= exit_at <= t + KILLED_CLOSE_WINDOW_S
+            floor <= t <= exit_at and not any(t < at < exit_at for at in mine)
             for t in ended.get(k["session_id"], ())
         ):
             continue

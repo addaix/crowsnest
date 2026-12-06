@@ -290,3 +290,24 @@ def test_the_finished_figure_counts_only_what_its_command_closes():
         },
     )
     assert "2 finished, by the reaper's own checks" in text
+
+
+def test_a_short_order_after_none_is_an_ask_whatever_its_verb():
+    """#422: the verb need not be one `_ASKING` lists."""
+    from crowsnest.digest import asks_nothing
+
+    for text in ("N/A - Grant me access", "None. Deploy prod.", "Nothing: token pls",
+                 "none: ship it", "none (provide the token)"):  # fmt: skip
+        assert not asks_nothing(text), text
+    for text in ("none (all landed)", "none: waiting on CI", "n/a: done"):
+        assert asks_nothing(text), text
+
+
+def test_a_reason_with_a_name_or_an_unlisted_verb_is_an_ask():
+    """#422, review: one done-word is not enough."""
+    from crowsnest.digest import asks_nothing
+
+    for text in ("None. Deploy prod once CI is green.", "None: the PR is green, merge it",
+                 "None. Done, ship it", "none: merged; Thor to deploy",
+                 "None (waiting for Thor to sign)", "none: pending Thor"):  # fmt: skip
+        assert not asks_nothing(text), text

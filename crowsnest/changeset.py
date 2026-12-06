@@ -175,21 +175,34 @@ def gh_read(ref) -> dict:
     }
 
 
+#: How many search hits one query asks for; a full page is an error of the set (#423).
+SEARCH_LIMIT = 50
+
+
 def gh_dependents(ref) -> list[str]:
     """The default ``dependents``: open pull requests whose body names ``ref`` (as
     ``owner/name#N`` or its URL). Only candidates: :func:`collect` keeps one only when
     it declares ``ref`` itself. A pull request in the same repository may say ``#N``,
     which a search cannot tell from any other, so it is not looked for."""
     found = []
+    limit = SEARCH_LIMIT
     for words in (f'"{ref}"', f'"github.com/{ref.repo}/pull/{ref.number}"'):
         done = subprocess.run(
             ["gh", "search", "prs", words, "--match", "body", "--state", "open",
-             "--json", "repository,number", "--limit", "50"],
+             "--json", "repository,number", "--limit", str(limit)],
             capture_output=True, text=True, check=False, timeout=60,
         )  # fmt: skip
         if done.returncode:
             raise OSError((done.stderr or "gh search failed").strip()[:200])
-        for hit in json.loads(done.stdout or "[]"):
+        hits = json.loads(done.stdout or "[]")
+        if len(hits) >= limit:
+            # a full page may have pushed the real consumer out (an outsider can open
+            # that many): the set cannot be trusted, so it is an error, not a short list
+            raise OSError(
+                f"{limit} or more open pull requests mention {ref}: "
+                "the consumers cannot all be found"
+            )
+        for hit in hits:
             name = (hit.get("repository") or {}).get("nameWithOwner") or ""
             if name and hit.get("number"):
                 found.append(f"{name.lower()}#{hit['number']}")
