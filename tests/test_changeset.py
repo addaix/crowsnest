@@ -412,3 +412,24 @@ def test_a_head_that_is_not_a_commit_id_is_not_pinned(monkeypatch):
     assert changeset._dflt_head_of("o/lib", lambda r: "u") == ""
     monkeypatch.setattr(sp, "run", ran("a" * 40 + "\tHEAD\n"))
     assert changeset._dflt_head_of("o/lib", lambda r: "u") == "a" * 40
+
+
+def test_a_full_search_page_is_an_error_of_the_set(monkeypatch):
+    """#423: 50 hits may have crowded the real consumer out; say so."""
+    import json
+    import subprocess
+
+    hits = [
+        {"repository": {"nameWithOwner": f"x/y{i}"}, "number": i} for i in range(1, 51)
+    ]
+
+    def fake(cmd, **kw):
+        n = cmd[cmd.index("--limit") + 1]
+        return subprocess.CompletedProcess(cmd, 0, json.dumps(hits[: int(n)]), "")
+
+    monkeypatch.setattr(changeset.subprocess, "run", fake)
+    ref = changeset.parse("o/lib#1")
+    with pytest.raises(OSError, match="cannot all be found"):
+        changeset.gh_dependents(ref)
+    monkeypatch.setattr(changeset, "SEARCH_LIMIT", 51)
+    assert len(changeset.gh_dependents(ref)) == 50

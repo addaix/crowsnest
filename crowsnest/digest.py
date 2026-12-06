@@ -55,10 +55,122 @@ REASON_WORDS = 6
 #: ``None. Pay the invoice.``, ``none; should I squash``).
 _ASKING = re.compile(
     r"(?i)\?|\b(you|your|please|need|needs|must|but|except|until|still|yet|can|could"
-    r"|should|would|may|i|we)\b|^\W*(send|give|run|pay|approve|rotate|delete|merge"
+    r"|should|would|may|i|we|me|my|us|our)\b|^\W*(send|give|run|pay|approve|rotate|delete|merge"
     r"|attach|review|decide|check|confirm|sign|install|push|close|restart|set|add|remove"
     r"|buy|renew|reply|answer|read|open|look|tell|let|make|do)\b"
 )
+
+
+#: Every word of a "nothing" reason must be one of these (or a number): a name, a verb
+#: nobody listed or any other word means there is something in it to read (#422).
+_QUIET = frozenset(
+    [
+        "a",
+        "an",
+        "the",
+        "all",
+        "and",
+        "or",
+        "but",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "been",
+        "being",
+        "has",
+        "have",
+        "had",
+        "it",
+        "its",
+        "this",
+        "that",
+        "to",
+        "of",
+        "on",
+        "in",
+        "for",
+        "with",
+        "by",
+        "at",
+        "as",
+        "no",
+        "not",
+        "nothing",
+        "none",
+        "left",
+        "more",
+        "else",
+        "further",
+        "other",
+        "pr",
+        "prs",
+        "pull",
+        "request",
+        "requests",
+        "issue",
+        "issues",
+        "ci",
+        "tests",
+        "checks",
+        "builds",
+        "branch",
+        "branches",
+        "work",
+        "worktree",
+        "worktrees",
+        "change",
+        "changes",
+        "released",
+        "main",
+        "done",
+        "landed",
+        "merged",
+        "closed",
+        "complete",
+        "completed",
+        "finished",
+        "resolved",
+        "shipped",
+        "green",
+        "passing",
+        "passes",
+        "passed",
+        "fine",
+        "ok",
+        "okay",
+        "set",
+        "up",
+        "date",
+        "current",
+        "clean",
+        "ready",
+        "waiting",
+        "working",
+        "progress",
+        "pending",
+        "queued",
+        "flight",
+        "running",
+        "now",
+        "yet",
+        "again",
+        "here",
+        "there",
+        "so",
+        "far",
+        "lander",
+        "cadence",
+        "runs",
+        "deployed",
+    ]
+)
+
+
+def _only_quiet_words(reason: str) -> bool:
+    words = re.findall(r"[a-z']+|\d+", reason.lower())
+    return bool(words) and all(w in _QUIET or w.isdigit() for w in words)
 
 
 def asks_nothing(line: str) -> bool:
@@ -70,6 +182,9 @@ def asks_nothing(line: str) -> bool:
     >>> [asks_nothing(t) for t in ('Nothing: send me the token', 'None. Pay the invoice.',
     ...                            'none; should I squash?', 'nothing works without you')]
     [False, False, False, False]
+    >>> [asks_nothing(t) for t in ("N/A - Grant me access", "None. Deploy prod.",
+    ...                            "Nothing: token pls", "none: ship it")]
+    [False, False, False, False]
     """
     found = NO_ASK.match(line)
     if not found:
@@ -78,9 +193,11 @@ def asks_nothing(line: str) -> bool:
     reason = rest.lstrip(".:;,—- ").strip()
     if rest.startswith("(") and rest.rstrip(".").endswith(")"):
         reason = rest.rstrip(".")[1:-1]
-        return not _ASKING.search(reason)
+        return _only_quiet_words(reason) and not _ASKING.search(reason)
     return not reason or (
-        len(reason.split()) <= REASON_WORDS and not _ASKING.search(reason)
+        len(reason.split()) <= REASON_WORDS
+        and _only_quiet_words(reason)
+        and not _ASKING.search(reason)
     )
 
 

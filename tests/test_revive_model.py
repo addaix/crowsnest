@@ -394,3 +394,48 @@ def test_sessions_the_reaper_or_close_ended_are_not_revived_as_killed(tmp_path):
         json.dumps({"at": old, "session_id": "s0", "result": "closed"}) + "\n"
     )
     assert "s0" in {k["session_id"] for k in ask()}
+
+
+def test_a_close_explains_an_exit_the_registry_sweep_wrote_late(tmp_path):
+    """#420: a courier tick 12 minutes late must not turn five closes into a kill."""
+    home = tmp_path / "home"
+    (home / "sessions").mkdir(parents=True)
+    log = tmp_path / "events.jsonl"
+    rows = [
+        _exit_line(f"s{i}", f"w{i}", f"2026-12-06T03:12:{i:02d}+00:00", status="idle")
+        for i in range(5)
+    ]
+    log.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    for i in range(5):
+        _transcript(home, f"s{i}", {"type": "user", "cwd": CWD}, _request("m", "high"))
+    from crowsnest.paths import data_dir
+
+    reaped = data_dir() / "guard" / "reaped.jsonl"
+    reaped.parent.mkdir(parents=True, exist_ok=True)
+    reaped.write_text(
+        "".join(
+            json.dumps(
+                {"at": "2026-12-06T03:00:00Z", "session_id": f"s{i}", "result": "closed"}
+            )
+            + "\n"
+            for i in range(5)
+        )
+    )
+    ask = lambda: tools.killed_sessions(
+        home=home, config=tmp_path / "none.toml", events_path=log,
+        events_since="2026-12-01T00:00:00Z", statuses=("idle",),
+    )  # fmt: skip
+    assert ask() == []
+    # s0 was resumed after the close (it wrote a line), so its later exit is a kill
+    rows.insert(
+        0, {"event": "stop", "session_id": "s0", "at": "2026-12-06T03:05:00+00:00"}
+    )
+    log.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    assert [k["session_id"] for k in ask()] == ["s0"]
+
+
+def test_the_default_relative_window_still_floors_a_close(tmp_path):
+    """#420, review: events_since='3d' is a span, not an ISO time."""
+    from crowsnest.tools import _epoch_of
+
+    assert _epoch_of("3d") > 1.7e9 and _epoch_of(None) == 0.0
