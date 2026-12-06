@@ -14,6 +14,7 @@ crowsnest.cards
       WHAT_WORDS
       NAMESPACE
       PROMPT_VERSION
+      BACKOFF_HOURS
    
    .. rubric:: Functions
 

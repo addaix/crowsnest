@@ -31,13 +31,14 @@ Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association}`
 
 ### Module Attributes
 
-| [`DFLT_LIMIT`](#crowsnest.cards.DFLT_LIMIT)      | Cards looked at per refresh (each one fetch, and a model call when out of date), the ones with the most sessions waiting first.   |
-|------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
-| [`TRUSTED_AUTHORS`](#crowsnest.cards.TRUSTED_AUTHORS) | The issue authors whose body may supply a command or browser steps.                                                               |
-| [`BODY_LIMIT`](#crowsnest.cards.BODY_LIMIT)      | How much of the issue body and of each ask the model is shown.                                                                    |
-| [`WHAT_WORDS`](#crowsnest.cards.WHAT_WORDS)      | Word limits on what is kept.                                                                                                      |
-| [`NAMESPACE`](#crowsnest.cards.NAMESPACE)       | The namespace of a card's store key (`uuid5` of the issue's identity).                                                            |
-| [`PROMPT_VERSION`](#crowsnest.cards.PROMPT_VERSION)  | Bumped when the prompt or the kept fields change, so every card is remade once.                                                   |
+| [`DFLT_LIMIT`](#crowsnest.cards.DFLT_LIMIT)      | Cards looked at per refresh (each one fetch, and a model call when out of date), the ones with the most sessions waiting first.                                                                                                                            |
+|------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`TRUSTED_AUTHORS`](#crowsnest.cards.TRUSTED_AUTHORS) | The issue authors whose body may supply a command or browser steps.                                                                                                                                                                                        |
+| [`BODY_LIMIT`](#crowsnest.cards.BODY_LIMIT)      | How much of the issue body and of each ask the model is shown.                                                                                                                                                                                             |
+| [`WHAT_WORDS`](#crowsnest.cards.WHAT_WORDS)      | Word limits on what is kept.                                                                                                                                                                                                                               |
+| [`NAMESPACE`](#crowsnest.cards.NAMESPACE)       | The namespace of a card's store key (`uuid5` of the issue's identity).                                                                                                                                                                                     |
+| [`PROMPT_VERSION`](#crowsnest.cards.PROMPT_VERSION)  | Bumped when the prompt or the kept fields change, so every card is remade once.                                                                                                                                                                            |
+| [`BACKOFF_HOURS`](#crowsnest.cards.BACKOFF_HOURS)   | A card whose fetch failed (a 404, a private repository) is not fetched again for this many hours, doubling with each further failure up to `BACKOFF_MAX_HOURS`; it takes no slot of `limit` meanwhile, so one dead link cannot starve the cards behind it. |
 
 ### Functions
 
@@ -50,7 +51,13 @@ Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association}`
 | [`kept`](#crowsnest.cards.kept)(answer, brief)                           | The part of a synthesiser's answer that is kept (see the module docstring).                                                                                                                    |
 | [`key_of`](#crowsnest.cards.key_of)(url)                                   | A card's store key: the same for `/issues/N` and `/pull/N`.                                                                                                                                    |
 | [`refresh`](#crowsnest.cards.refresh)(found, \*[, fetch, synthesiser, ...]) | Make the card of each of the first `limit` cards in `found["by_ref"]` (the digest's order: most sessions first) whose stored card is for another revision.                                     |
-| [`rev_of`](#crowsnest.cards.rev_of)(issue, asks)                           | What a card is made from: the issue's last update and the asks quoted on it.                                                                                                                   |
+| [`rev_of`](#crowsnest.cards.rev_of)(issue, asks)                           | What a card is made from: the issue's text and the asks quoted on it.                                                                                                                          |
+
+### crowsnest.cards.BACKOFF_HOURS *= 6.0*
+
+A card whose fetch failed (a 404, a private repository) is not fetched again for this
+many hours, doubling with each further failure up to `BACKOFF_MAX_HOURS`; it takes no
+slot of `limit` meanwhile, so one dead link cannot starve the cards behind it.
 
 ### crowsnest.cards.BODY_LIMIT *= 6000*
 
@@ -66,7 +73,7 @@ or made in that run.
 
 The namespace of a card’s store key (`uuid5` of the issue’s identity).
 
-### crowsnest.cards.PROMPT_VERSION *= '2'*
+### crowsnest.cards.PROMPT_VERSION *= '3'*
 
 Bumped when the prompt or the kept fields change, so every card is remade once.
 
@@ -167,8 +174,10 @@ True
 Make the card of each of the first `limit` cards in `found["by_ref"]` (the
 digest’s order: most sessions first) whose stored card is for another revision.
 
-One `fetch` per card considered; a fetch or a synthesiser that fails leaves the
-store as it was. Returns `{"made", "failed", "current"}` counts and `fresh`, the
+One `fetch` per card considered; a synthesiser that fails leaves the store as it was,
+and a fetch that fails writes only a back-off note ([`BACKOFF_HOURS`](#crowsnest.cards.BACKOFF_HOURS)): the card is
+skipped, without using a slot of `limit`, until it is over. Returns `{"made",
+"failed", "current", "backed_off"}` counts and `fresh`, the
 store keys made or confirmed current in this run: the only cards a page should show,
 since any other may describe an issue that has changed since.
 
@@ -177,7 +186,18 @@ since any other may describe an issue that has changed since.
 
 ### crowsnest.cards.rev_of(issue, asks)
 
-What a card is made from: the issue’s last update and the asks quoted on it.
+What a card is made from: the issue’s text and the asks quoted on it.
+
+The issue’s `updated_at` is not in it: a comment, a label or a reaction moves that
+and changes nothing the model is shown, so it would spend a call for no new input.
+
+```pycon
+>>> a = rev_of({'title': 't', 'body': 'b', 'updated_at': '1'}, ['x'])
+>>> a == rev_of({'title': 't', 'body': 'b', 'updated_at': '2'}, ['x'])
+True
+>>> a == rev_of({'title': 't', 'body': 'c'}, ['x'])
+False
+```
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

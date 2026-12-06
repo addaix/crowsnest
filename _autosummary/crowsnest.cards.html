@@ -152,6 +152,7 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.cards.BACKOFF_HOURS"><code class="docutils literal notranslate"><span class="pre">BACKOFF_HOURS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.BODY_LIMIT"><code class="docutils literal notranslate"><span class="pre">BODY_LIMIT</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.DFLT_LIMIT"><code class="docutils literal notranslate"><span class="pre">DFLT_LIMIT</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.NAMESPACE"><code class="docutils literal notranslate"><span class="pre">NAMESPACE</span></code></a></li>
@@ -253,6 +254,9 @@ it would not run as shown.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.cards.PROMPT_VERSION" title="crowsnest.cards.PROMPT_VERSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROMPT_VERSION</span></code></a></p></td>
 <td><p>Bumped when the prompt or the kept fields change, so every card is remade once.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cards.BACKOFF_HOURS" title="crowsnest.cards.BACKOFF_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BACKOFF_HOURS</span></code></a></p></td>
+<td><p>A card whose fetch failed (a 404, a private repository) is not fetched again for this many hours, doubling with each further failure up to <code class="docutils literal notranslate"><span class="pre">BACKOFF_MAX_HOURS</span></code>; it takes no slot of <code class="docutils literal notranslate"><span class="pre">limit</span></code> meanwhile, so one dead link cannot starve the cards behind it.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -285,11 +289,19 @@ it would not run as shown.</p>
 <td><p>Make the card of each of the first <code class="docutils literal notranslate"><span class="pre">limit</span></code> cards in <code class="docutils literal notranslate"><span class="pre">found[&quot;by_ref&quot;]</span></code> (the digest's order: most sessions first) whose stored card is for another revision.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cards.rev_of" title="crowsnest.cards.rev_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rev_of</span></code></a>(issue, asks)</p></td>
-<td><p>What a card is made from: the issue's last update and the asks quoted on it.</p></td>
+<td><p>What a card is made from: the issue's text and the asks quoted on it.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.cards.BACKOFF_HOURS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">BACKOFF_HOURS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">6.0</span></span><a class="headerlink" href="#crowsnest.cards.BACKOFF_HOURS" title="Link to this definition">#</a></dt>
+<dd><p>A card whose fetch failed (a 404, a private repository) is not fetched again for this
+many hours, doubling with each further failure up to <code class="docutils literal notranslate"><span class="pre">BACKOFF_MAX_HOURS</span></code>; it takes no
+slot of <code class="docutils literal notranslate"><span class="pre">limit</span></code> meanwhile, so one dead link cannot starve the cards behind it.</p>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.cards.BODY_LIMIT">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">BODY_LIMIT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">6000</span></span><a class="headerlink" href="#crowsnest.cards.BODY_LIMIT" title="Link to this definition">#</a></dt>
@@ -312,7 +324,7 @@ or made in that run.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.cards.PROMPT_VERSION">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">PROMPT_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'2'</span></span><a class="headerlink" href="#crowsnest.cards.PROMPT_VERSION" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">PROMPT_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'3'</span></span><a class="headerlink" href="#crowsnest.cards.PROMPT_VERSION" title="Link to this definition">#</a></dt>
 <dd><p>Bumped when the prompt or the kept fields change, so every card is remade once.</p>
 </dd></dl>
 
@@ -441,8 +453,10 @@ consecutive lines of one fenced block, in order (see <a class="reference interna
 <span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">refresh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_dflt_fetch&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">synthesiser</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/cards.html#refresh"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.cards.refresh" title="Link to this definition">#</a></dt>
 <dd><p>Make the card of each of the first <code class="docutils literal notranslate"><span class="pre">limit</span></code> cards in <code class="docutils literal notranslate"><span class="pre">found[&quot;by_ref&quot;]</span></code> (the
 digest’s order: most sessions first) whose stored card is for another revision.</p>
-<p>One <code class="docutils literal notranslate"><span class="pre">fetch</span></code> per card considered; a fetch or a synthesiser that fails leaves the
-store as it was. Returns <code class="docutils literal notranslate"><span class="pre">{&quot;made&quot;,</span> <span class="pre">&quot;failed&quot;,</span> <span class="pre">&quot;current&quot;}</span></code> counts and <code class="docutils literal notranslate"><span class="pre">fresh</span></code>, the
+<p>One <code class="docutils literal notranslate"><span class="pre">fetch</span></code> per card considered; a synthesiser that fails leaves the store as it was,
+and a fetch that fails writes only a back-off note (<a class="reference internal" href="#crowsnest.cards.BACKOFF_HOURS" title="crowsnest.cards.BACKOFF_HOURS"><code class="xref py py-data docutils literal notranslate"><span class="pre">BACKOFF_HOURS</span></code></a>): the card is
+skipped, without using a slot of <code class="docutils literal notranslate"><span class="pre">limit</span></code>, until it is over. Returns <code class="docutils literal notranslate"><span class="pre">{&quot;made&quot;,</span>
+<span class="pre">&quot;failed&quot;,</span> <span class="pre">&quot;current&quot;,</span> <span class="pre">&quot;backed_off&quot;}</span></code> counts and <code class="docutils literal notranslate"><span class="pre">fresh</span></code>, the
 store keys made or confirmed current in this run: the only cards a page should show,
 since any other may describe an issue that has changed since.</p>
 <dl class="field-list simple">
@@ -455,7 +469,16 @@ since any other may describe an issue that has changed since.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.cards.rev_of">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">rev_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">issue</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">asks</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/cards.html#rev_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.cards.rev_of" title="Link to this definition">#</a></dt>
-<dd><p>What a card is made from: the issue’s last update and the asks quoted on it.</p>
+<dd><p>What a card is made from: the issue’s text and the asks quoted on it.</p>
+<p>The issue’s <code class="docutils literal notranslate"><span class="pre">updated_at</span></code> is not in it: a comment, a label or a reaction moves that
+and changes nothing the model is shown, so it would spend a call for no new input.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">rev_of</span><span class="p">({</span><span class="s1">'title'</span><span class="p">:</span> <span class="s1">'t'</span><span class="p">,</span> <span class="s1">'body'</span><span class="p">:</span> <span class="s1">'b'</span><span class="p">,</span> <span class="s1">'updated_at'</span><span class="p">:</span> <span class="s1">'1'</span><span class="p">},</span> <span class="p">[</span><span class="s1">'x'</span><span class="p">])</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">==</span> <span class="n">rev_of</span><span class="p">({</span><span class="s1">'title'</span><span class="p">:</span> <span class="s1">'t'</span><span class="p">,</span> <span class="s1">'body'</span><span class="p">:</span> <span class="s1">'b'</span><span class="p">,</span> <span class="s1">'updated_at'</span><span class="p">:</span> <span class="s1">'2'</span><span class="p">},</span> <span class="p">[</span><span class="s1">'x'</span><span class="p">])</span>
+</span><span data-line="3"><span class="go">True</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">==</span> <span class="n">rev_of</span><span class="p">({</span><span class="s1">'title'</span><span class="p">:</span> <span class="s1">'t'</span><span class="p">,</span> <span class="s1">'body'</span><span class="p">:</span> <span class="s1">'c'</span><span class="p">},</span> <span class="p">[</span><span class="s1">'x'</span><span class="p">])</span>
+</span><span data-line="5"><span class="go">False</span>
+</span></pre></div>
+</div>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -505,7 +528,7 @@ since any other may describe an issue that has changed since.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=aaeca961"></script>
+      <script src="../_static/documentation_options.js?v=0e942d78"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
