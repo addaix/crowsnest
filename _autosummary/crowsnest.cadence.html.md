@@ -51,6 +51,7 @@ output is kept under `data_dir()/cadence/<name>/runs/`. Seams: `runner=`
 
 | [`command_for`](#crowsnest.cadence.command_for)(items, settings)                   | The command lines one run executes for `items`.                      |
 |-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|
+| `end_group`(proc)                                                                               |                                                                      |
 | [`is_on`](#crowsnest.cadence.is_on)(name, \*[, state_dir])                   | Whether cadence `name` is switched on (no switch file: off).         |
 | [`pending`](#crowsnest.cadence.pending)(name, \*[, state_dir])                 | The requests not yet covered by a successful run, oldest first.      |
 | [`request`](#crowsnest.cadence.request)(name, items, \*[, by, state_dir, ...]) | Ask cadence `name` to run for `items`; `{"accepted", "why", "due"}`. |

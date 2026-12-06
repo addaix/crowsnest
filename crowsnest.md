@@ -1,4 +1,4 @@
-> built 2026-12-06 13:48 UTC from 11e069e (main) · crowsnest 0.0.212. Details: build_info.json
+> built 2026-12-06 14:06 UTC from 9965afe (main) · crowsnest 0.0.213. Details: build_info.json
 
 # index.html.md
 
@@ -1965,6 +1965,7 @@ output is kept under `data_dir()/cadence/<name>/runs/`. Seams: `runner=`
 
 | [`command_for`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.command_for)(items, settings)                   | The command lines one run executes for `items`.                      |
 |-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|
+| `end_group`(proc)                                                                               |                                                                      |
 | [`is_on`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.is_on)(name, \*[, state_dir])                   | Whether cadence `name` is switched on (no switch file: off).         |
 | [`pending`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.pending)(name, \*[, state_dir])                 | The requests not yet covered by a successful run, oldest first.      |
 | [`request`](_autosummary/crowsnest.cadence.html.md#crowsnest.cadence.request)(name, items, \*[, by, state_dir, ...]) | Ask cadence `name` to run for `items`; `{"accepted", "why", "due"}`. |
@@ -2334,6 +2335,271 @@ What a card is made from: the issue’s last update and the asks quoted on it.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
+# _autosummary/crowsnest.changeset.html.md
+
+# crowsnest.changeset
+
+Cross-repository change sets: validate the set together before any of it lands (#314).
+
+A change that needs a change in another repository says so (`Depends-On:`, mergeset’s
+`mergeset.depends`), and the merge hook ([`crowsnest.dependsguard`](_autosummary/crowsnest.dependsguard.html.md#module-crowsnest.dependsguard)) refuses to
+land it before what it needs. That fixes the *order*. It does not prove the *set*: the
+library change can land and release, and the consumer still fail against it. This module
+proves it first.
+
+The set
+: [`collect()`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.collect) walks from one change to every change it needs (its `Depends-On`
+  lines, transitively) and every open change that needs it (`dependents=`: by
+  default a GitHub search for the change in open pull request bodies, kept only when
+  the hit itself declares the change), and orders them with
+  `mergeset.depends.landing_order()`, which refuses a cycle.
+
+Trust
+: It runs the code it reaches, so it reaches only so far. A change must live under a
+  **trusted owner** (the asking change’s owner, the owners of the config file’s
+  `[lander."owner/name"]` repositories, and `[changeset] owners`), and an open one
+  must be by the repository’s owner, a member or a collaborator. A search hit outside
+  is ignored; a declared dependency outside, an outside author, a change closed without
+  landing, an unreadable change or line, a cycle, two open changes of one repository
+  that do not stack: each is an **error of the set**, and a set with errors is never
+  run, nor answered from the store.
+
+The run
+: [`validate()`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.validate) installs one tree per repository into one fresh `uv` environment,
+  editable, so each consumer imports the others’ heads, not their releases: an open
+  change’s head (`refs/pull/N/head`; of a stack in one repository, its tip), else a
+  merged change’s merge commit (several merged: the default branch). Each consumer also
+  gets its test extras and groups ([`TEST_EXTRAS`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.TEST_EXTRAS)) and `pytest`. Then the gate of
+  every change that needs another runs in its own tree, in that environment, with a
+  `HOME` of its own: `[changeset.gates] "owner/name"` when the config file names
+  one, else `python -m pytest -q`. A step past its time ends with its whole process
+  group. A clone or a fetch that fails is `environment`, on the set: nobody’s change.
+  An install the resolver refuses (the trees do not fit together) is `fail`: that is
+  what a set is checked for.
+
+The verdict
+: Kept per *plan* ([`plan()`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.plan): what is installed at which commit, and each consumer’s
+  gate) under `data_dir()/changesets/`, so the same plan is not run twice
+  (`again=True` runs anyway). `environment` is never kept.
+
+Nothing here merges, and nothing calls it on its own: `crowsnest changeset show` and
+`crowsnest changeset validate` do, and a lander may. Python repositories only in this
+slice. Seams: `read=` (mergeset’s `StateOf` shape: a `ChangeRef` in, a mapping
+out), `dependents=`, `owners=`, `run=`, `gate_of=`, `clone_url=`, `store=`.
+
+### Module Attributes
+
+| [`PASS`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.PASS)            | per consumer `pass`/`fail`; for the set also `environment` (the workspace could not be made, nobody's change) and `nothing` (no change needs another).   |
+|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`FAIL`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.FAIL)            | per consumer `pass`/`fail`; for the set also `environment` (the workspace could not be made, nobody's change) and `nothing` (no change needs another).   |
+| [`ENVIRONMENT`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.ENVIRONMENT)     | per consumer `pass`/`fail`; for the set also `environment` (the workspace could not be made, nobody's change) and `nothing` (no change needs another).   |
+| [`NOTHING`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.NOTHING)         | per consumer `pass`/`fail`; for the set also `environment` (the workspace could not be made, nobody's change) and `nothing` (no change needs another).   |
+| [`TRUSTED_AUTHORS`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.TRUSTED_AUTHORS) | The authors whose open change may be run.                                                                                                                |
+| [`TEST_EXTRAS`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.TEST_EXTRAS)     | The extras and dependency groups a consumer's tests are installed with, when it has them.                                                                |
+| [`STEP_TIMEOUT_S`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.STEP_TIMEOUT_S)  | Seconds one clone, fetch or install may take, and one gate.                                                                                              |
+| [`MAX_CHANGES`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.MAX_CHANGES)     | How many changes a set may hold before [`collect()`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.collect) stops walking.                                         |
+| [`DFLT_GATE`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.DFLT_GATE)       | The gate when the config file names none.                                                                                                                |
+| [`TAIL_CHARS`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.TAIL_CHARS)      | How much of a failing step's output is kept.                                                                                                             |
+
+### Functions
+
+| [`collect`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.collect)(ref, \*[, read, dependents, owners, ...])   | Every change reachable from `ref` through `Depends-On` lines, both ways, with its landing order; `dependents=None` walks one way only.                                                                                                                      |
+|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`dflt_gate_of`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.dflt_gate_of)(repo, \*[, path])                      | `[changeset.gates] "<repo>"` from the config file, else [`DFLT_GATE`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.DFLT_GATE).                                                                                                                                         |
+| [`dflt_store`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.dflt_store)([root])                                  | One JSON file per plan under `root` (default `<data dir>/changesets`).                                                                                                                                                                                      |
+| [`gh_dependents`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.gh_dependents)(ref)                                  | The default `dependents`: open pull requests whose body names `ref` (as `owner/name#N` or its URL).                                                                                                                                                         |
+| [`gh_read`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.gh_read)(ref)                                        | The default `read`: a pull request's state (`OPEN`, `MERGED`, `CLOSED`), head, merge commit, title, body and author association, in one REST call.                                                                                                          |
+| [`parse`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.parse)(text)                                         | One change reference (a pull request URL or `owner/name#N`) as a mergeset `ChangeRef`; `ValueError` for anything else, or a repository name GitHub would not accept (mergeset is an optional dependency, so the examples are in `tests/test_changeset.py`). |
+| [`plan`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.plan)(found, \*[, gate_of])                          | What a run installs and gates, without running anything.                                                                                                                                                                                                    |
+| [`requirements_of`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.requirements_of)(tree)                               | `tree`'s editable install argument with its test extras, then the requirements of its test dependency groups, then `pytest`.                                                                                                                                |
+| [`trusted_owners`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.trusted_owners)(repo, \*[, path])                    | The owners whose repositories a set may reach from a change in `repo`: its own owner, the owners of `[lander."owner/name"]` repositories, `[changeset] owners`.                                                                                             |
+| [`validate`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.validate)(found, \*[, workspace, run, ...])          | Install the set's trees into one environment and run each consumer's gate in it (see the module docstring).                                                                                                                                                 |
+| [`validated`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.validated)(found, \*[, store, again, now, gate_of])  | [`validate()`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.validate), unless this plan already has a verdict (`again` runs it anyway).                                                                                                                               |
+
+### Classes
+
+| [`Change`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.Change)(repo, number[, state, head, title, ...])   | One change of a set: where it is, and what it needs.   |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------------|
+| [`ChangeSet`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.ChangeSet)([changes, order, errors, carried])      |                                                        |
+
+### *class* crowsnest.changeset.Change(repo, number, state='', head='', title='', needs=(), author='', merge_commit='')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One change of a set: where it is, and what it needs.
+
+### *class* crowsnest.changeset.ChangeSet(changes=dict(), order=(), errors=list(), carried=dict())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+#### carried *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+`{lower: tip}`.
+
+* **Type:**
+  An open change carried by the tip of its repository’s stack
+
+### crowsnest.changeset.DFLT_GATE *= 'python -m pytest -q'*
+
+The gate when the config file names none.
+
+### crowsnest.changeset.ENVIRONMENT *= 'environment'*
+
+per consumer `pass`/`fail`; for the set also `environment` (the
+workspace could not be made, nobody’s change) and `nothing` (no change needs another).
+
+* **Type:**
+  Verdicts
+
+### crowsnest.changeset.FAIL *= 'fail'*
+
+per consumer `pass`/`fail`; for the set also `environment` (the
+workspace could not be made, nobody’s change) and `nothing` (no change needs another).
+
+* **Type:**
+  Verdicts
+
+### crowsnest.changeset.MAX_CHANGES *= 20*
+
+How many changes a set may hold before [`collect()`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.collect) stops walking.
+
+### crowsnest.changeset.NOTHING *= 'nothing'*
+
+per consumer `pass`/`fail`; for the set also `environment` (the
+workspace could not be made, nobody’s change) and `nothing` (no change needs another).
+
+* **Type:**
+  Verdicts
+
+### crowsnest.changeset.PASS *= 'pass'*
+
+per consumer `pass`/`fail`; for the set also `environment` (the
+workspace could not be made, nobody’s change) and `nothing` (no change needs another).
+
+* **Type:**
+  Verdicts
+
+### crowsnest.changeset.STEP_TIMEOUT_S *= 600*
+
+Seconds one clone, fetch or install may take, and one gate.
+
+### crowsnest.changeset.TAIL_CHARS *= 4000*
+
+How much of a failing step’s output is kept.
+
+### crowsnest.changeset.TEST_EXTRAS *= ('test', 'tests', 'testing', 'dev')*
+
+The extras and dependency groups a consumer’s tests are installed with, when it has them.
+
+### crowsnest.changeset.TRUSTED_AUTHORS *= frozenset({'COLLABORATOR', 'MEMBER', 'OWNER'})*
+
+The authors whose open change may be run.
+
+### crowsnest.changeset.collect(ref, \*, read=<function gh_read>, dependents=<function gh_dependents>, owners=None, max_changes=20)
+
+Every change reachable from `ref` through `Depends-On` lines, both ways, with
+its landing order; `dependents=None` walks one way only. `owners` defaults to
+[`trusted_owners()`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.trusted_owners). See the module docstring for what is an error of the set.
+
+* **Return type:**
+  [`ChangeSet`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.ChangeSet)
+
+### crowsnest.changeset.dflt_gate_of(repo, , path=None)
+
+`[changeset.gates] "<repo>"` from the config file, else [`DFLT_GATE`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.DFLT_GATE).
+
+Not the lander’s `validate`: that is written for its own checkout, and may build
+its own environment against the releases (`uv run`), which would test nothing here.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.changeset.dflt_store(root=None)
+
+One JSON file per plan under `root` (default `<data dir>/changesets`).
+
+* **Return type:**
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.changeset.gh_dependents(ref)
+
+The default `dependents`: open pull requests whose body names `ref` (as
+`owner/name#N` or its URL). Only candidates: [`collect()`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.collect) keeps one only when
+it declares `ref` itself. A pull request in the same repository may say `#N`,
+which a search cannot tell from any other, so it is not looked for.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.changeset.gh_read(ref)
+
+The default `read`: a pull request’s state (`OPEN`, `MERGED`, `CLOSED`),
+head, merge commit, title, body and author association, in one REST call.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.changeset.parse(text)
+
+One change reference (a pull request URL or `owner/name#N`) as a mergeset
+`ChangeRef`; `ValueError` for anything else, or a repository name GitHub would
+not accept (mergeset is an optional dependency, so the examples are in
+`tests/test_changeset.py`).
+
+### crowsnest.changeset.plan(found, \*, gate_of=<function dflt_gate_of>)
+
+What a run installs and gates, without running anything.
+
+`installs`: one `{repo, ref, commit, fetch}` per repository (`commit` `''` is
+its default branch, with the merge commits it must hold under `merged`; `fetch`
+the pull request to fetch first, or `0`). `consumers`: `{ref, repo, gate,
+needs}` for each installed open change that needs another (itself or a change it
+carries). `key`: the plan’s store key.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.changeset.requirements_of(tree)
+
+`tree`’s editable install argument with its test extras, then the requirements
+of its test dependency groups, then `pytest`.
+
+```pycon
+>>> requirements_of(Path('/no/such/tree'))[-1]
+'pytest'
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.changeset.trusted_owners(repo, , path=None)
+
+The owners whose repositories a set may reach from a change in `repo`: its own
+owner, the owners of `[lander."owner/name"]` repositories, `[changeset] owners`.
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.changeset.validate(found, \*, workspace=None, run=<function \_dflt_run>, gate_of=<function dflt_gate_of>, clone_url=<function <lambda>>)
+
+Install the set’s trees into one environment and run each consumer’s gate in it
+(see the module docstring). Returns `{"verdict", "key", "installs", "consumers":
+{ref: {"verdict", "gate", "needs", "tail"}}, "install": tail | None,
+"environment": {"step", "tail"} | None}`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.changeset.validated(found, \*, store=None, again=False, now=None, gate_of=<function dflt_gate_of>, \*\*validate_kw)
+
+[`validate()`](_autosummary/crowsnest.changeset.html.md#crowsnest.changeset.validate), unless this plan already has a verdict (`again` runs it
+anyway). A set with errors is never answered from the store, and an `environment`
+verdict is never kept: it is no verdict on the changes.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 
 # _autosummary/crowsnest.claims.html.md
@@ -3425,7 +3691,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_9486a9ba-a6fe-4d3d-a01a-f8c0fee9de19', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '955', 'RUNNER_NAME': 'GitHub Actions 1000007333', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_9486a9ba-a6fe-4d3d-a01a-f8c0fee9de19', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1961', 'GITHUB_SHA': '11e069eafff6865a42ca7ab5ce0269de1a6c3791', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_72df4b90-6fb0-4dfc-b18b-c588c43f0edb', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_9486a9ba-a6fe-4d3d-a01a-f8c0fee9de19', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_9486a9ba-a6fe-4d3d-a01a-f8c0fee9de19', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '5dd6a4cf5eaa43b7a9da88a78c400af3', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47656884479', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_9486a9ba-a6fe-4d3d-a01a-f8c0fee9de19', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'cf7917bd-9f86-82f3-82bf-d1ee6d015f4f.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_9486a9ba-a6fe-4d3d-a01a-f8c0fee9de19', 'GITHUB_WORKFLOW_SHA': '11e069eafff6865a42ca7ab5ce0269de1a6c3791', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:14553', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_9486a9ba-a6fe-4d3d-a01a-f8c0fee9de19', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-06T13:48:37Z", "package": {"name": "crowsnest", "version": "0.0.212", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "11e069eafff6865a42ca7ab5ce0269de1a6c3791", "short_commit": "11e069e", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/11e069eafff6865a42ca7ab5ce0269de1a6c3791", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "11e069eafff6865a42ca7ab5ce0269de1a6c3791", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47656884479", "run_url": "https://github.com/addaix/crowsnest/actions/runs/47656884479", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.212", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 11e069eafff6865a42ca7ab5ce0269de1a6c3791\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_f58dbc36-fe25-41ea-a29a-e7ea43b3e702', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '962', 'RUNNER_NAME': 'GitHub Actions 1000007412', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_f58dbc36-fe25-41ea-a29a-e7ea43b3e702', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2128', 'GITHUB_SHA': '9965afec69662a2dcd8d828287e624b2468d0ffe', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_93107750-cb1f-4c4c-9be0-e84272cc279f', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_f58dbc36-fe25-41ea-a29a-e7ea43b3e702', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_f58dbc36-fe25-41ea-a29a-e7ea43b3e702', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'dc8e8e99f39a43a0bb76948363023fe3', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47658521155', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_f58dbc36-fe25-41ea-a29a-e7ea43b3e702', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '422cc197-c147-839c-8a48-623dcdefd924.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_f58dbc36-fe25-41ea-a29a-e7ea43b3e702', 'GITHUB_WORKFLOW_SHA': '9965afec69662a2dcd8d828287e624b2468d0ffe', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:18300', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'aws', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_f58dbc36-fe25-41ea-a29a-e7ea43b3e702', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-06T14:06:03Z", "package": {"name": "crowsnest", "version": "0.0.213", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "9965afec69662a2dcd8d828287e624b2468d0ffe", "short_commit": "9965afe", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/9965afec69662a2dcd8d828287e624b2468d0ffe", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "9965afec69662a2dcd8d828287e624b2468d0ffe", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47658521155", "run_url": "https://github.com/addaix/crowsnest/actions/runs/47658521155", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.213", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 9965afec69662a2dcd8d828287e624b2468d0ffe\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -5674,6 +5940,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`cadence`](_autosummary/crowsnest.cadence.html.md#module-crowsnest.cadence)               | A cadence: requests gathered, then one command run for all of them at most once a window.                                                                                       |
 | [`canary`](_autosummary/crowsnest.canary.html.md#module-crowsnest.canary)                 | The canary: one synthetic message, end to end, through the gate a connector uses.                                                                                               |
 | [`cards`](_autosummary/crowsnest.cards.html.md#module-crowsnest.cards)                   | A card per issue in the digest: what to do, the recommendation, the command (#379).                                                                                             |
+| [`changeset`](_autosummary/crowsnest.changeset.html.md#module-crowsnest.changeset)           | Cross-repository change sets: validate the set together before any of it lands (#314).                                                                                          |
 | [`claims`](_autosummary/crowsnest.claims.html.md#module-crowsnest.claims)                 | A session's own "I can be archived" signal, kept by session id (#303).                                                                                                          |
 | [`config`](_autosummary/crowsnest.config.html.md#module-crowsnest.config)                 | The homes a roster covers, and the `claude` a spawn starts -- what a config file says.                                                                                          |
 | [`conflictwarn`](_autosummary/crowsnest.conflictwarn.html.md#module-crowsnest.conflictwarn)     | Early conflict warning: when a change opens as a PR, say what it will collide with (#305).                                                                                      |
@@ -14680,7 +14947,7 @@ How many wait in `place`, as a notification title or a heading says it.
 
 # About this build
 
-This documentation was built on **2026-12-06 13:48 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/11e069eafff6865a42ca7ab5ce0269de1a6c3791"><code>11e069e</code></a> on branch <code>main</code>, for **crowsnest 0.0.212** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 14:06 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/9965afec69662a2dcd8d828287e624b2468d0ffe"><code>9965afe</code></a> on branch <code>main</code>, for **crowsnest 0.0.213** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -14689,7 +14956,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/crowsnest/commit/11e069eafff6865a42ca7ab5ce0269de1a6c3791"><code>11e069eafff6865a42ca7ab5ce0269de1a6c3791</code></a> |
+| Commit              | <a href="https://github.com/addaix/crowsnest/commit/9965afec69662a2dcd8d828287e624b2468d0ffe"><code>9965afec69662a2dcd8d828287e624b2468d0ffe</code></a> |
 | Branch              | <code>main</code>                                                                                                                                       |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -14700,9 +14967,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/crowsnest</code>                                                              |
-| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/47656884479">47656884479</a>     |
+| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/47658521155">47658521155</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>11e069eafff6865a42ca7ab5ce0269de1a6c3791</code> (in the history of the built commit) |
+| Event commit | <code>9965afec69662a2dcd8d828287e624b2468d0ffe</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -14727,13 +14994,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.212/">0.0.212</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.213/">0.0.213</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 11e069eafff6865a42ca7ab5ce0269de1a6c3791
+git checkout 9965afec69662a2dcd8d828287e624b2468d0ffe
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

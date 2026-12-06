@@ -16,6 +16,7 @@
 - [crowsnest.cadence](crowsnest.cadence.html.md): A cadence: requests gathered, then one command run for all of them at most once a window.
 - [crowsnest.canary](crowsnest.canary.html.md): The canary: one synthetic message, end to end, through the gate a connector uses.
 - [crowsnest.cards](crowsnest.cards.html.md): A card per issue in the digest: what to do, the recommendation, the command (#379).
+- [crowsnest.changeset](crowsnest.changeset.html.md): Cross-repository change sets: validate the set together before any of it lands (#314).
 - [crowsnest.claims](crowsnest.claims.html.md): A session’s own “I can be archived” signal, kept by session id (#303).
 - [crowsnest.config](crowsnest.config.html.md): The homes a roster covers, and the &#96;claude&#96; a spawn starts – what a config file says.
 - [crowsnest.conflictwarn](crowsnest.conflictwarn.html.md): Early conflict warning: when a change opens as a PR, say what it will collide with (#305).

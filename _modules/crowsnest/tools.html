@@ -73,6 +73,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cadence.html">crowsnest.cadence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.canary.html">crowsnest.canary</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cards.html">crowsnest.cards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.changeset.html">crowsnest.changeset</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.claims.html">crowsnest.claims</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.config.html">crowsnest.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
@@ -4267,6 +4268,55 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="3991">        <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">c</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="o">==</span> <span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)]</span>
 </span><span data-line="3992">    <span class="n">found</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="ow">not</span> <span class="n">c</span><span class="p">[</span><span class="s2">"live"</span><span class="p">])</span>
 </span><span data-line="3993">    <span class="k">return</span> <span class="p">{</span><span class="s2">"claims"</span><span class="p">:</span> <span class="n">found</span><span class="p">}</span>
+</span><span data-line="3994">
+</span><span data-line="3995">
+</span><span data-line="3996"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="3997"><span class="c1"># Cross-repository change sets (#314)</span>
+</span><span data-line="3998">
+</span><span data-line="3999">
+</span><span data-line="4000"><span class="k">def</span><span class="w"> </span><span class="nf">changeset_show</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">read</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dependents</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="4001"><span class="w">    </span><span class="sd">"""The set of changes reachable from ``ref`` (a PR URL or ``owner/name#N``) through</span>
+</span><span data-line="4002"><span class="sd">    ``Depends-On`` lines both ways, its landing order and its errors</span>
+</span><span data-line="4003"><span class="sd">    (:mod:`crowsnest.changeset`). ``ValueError`` for a ``ref`` that names no change."""</span>
+</span><span data-line="4004">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">changeset</span>
+</span><span data-line="4005">
+</span><span data-line="4006">    <span class="k">return</span> <span class="n">changeset</span><span class="o">.</span><span class="n">collect</span><span class="p">(</span>
+</span><span data-line="4007">        <span class="n">ref</span><span class="p">,</span> <span class="o">**</span><span class="n">_given</span><span class="p">(</span><span class="n">read</span><span class="o">=</span><span class="n">read</span><span class="p">,</span> <span class="n">dependents</span><span class="o">=</span><span class="n">dependents</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">)</span>
+</span><span data-line="4008">    <span class="p">)</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span>
+</span><span data-line="4009">
+</span><span data-line="4010">
+</span><span data-line="4011"><span class="k">def</span><span class="w"> </span><span class="nf">changeset_validate</span><span class="p">(</span>
+</span><span data-line="4012">    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="4013">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="4014">    <span class="n">again</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="4015">    <span class="n">read</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="4016">    <span class="n">dependents</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="4017">    <span class="n">owners</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="4018">    <span class="n">store</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="4019">    <span class="n">run</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="4020">    <span class="n">gate_of</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="4021">    <span class="n">workspace</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="4022">    <span class="n">clone_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="4023"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="4024"><span class="w">    </span><span class="sd">"""Install every tree of ``ref``'s set into one environment, run each consumer's</span>
+</span><span data-line="4025"><span class="sd">    gate, and keep the verdict per plan (:mod:`crowsnest.changeset`)."""</span>
+</span><span data-line="4026">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">changeset</span>
+</span><span data-line="4027">
+</span><span data-line="4028">    <span class="n">found</span> <span class="o">=</span> <span class="n">changeset</span><span class="o">.</span><span class="n">collect</span><span class="p">(</span>
+</span><span data-line="4029">        <span class="n">ref</span><span class="p">,</span> <span class="o">**</span><span class="n">_given</span><span class="p">(</span><span class="n">read</span><span class="o">=</span><span class="n">read</span><span class="p">,</span> <span class="n">dependents</span><span class="o">=</span><span class="n">dependents</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">)</span>
+</span><span data-line="4030">    <span class="p">)</span>
+</span><span data-line="4031">    <span class="n">out</span> <span class="o">=</span> <span class="n">changeset</span><span class="o">.</span><span class="n">validated</span><span class="p">(</span>
+</span><span data-line="4032">        <span class="n">found</span><span class="p">,</span>
+</span><span data-line="4033">        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
+</span><span data-line="4034">        <span class="n">again</span><span class="o">=</span><span class="n">again</span><span class="p">,</span>
+</span><span data-line="4035">        <span class="o">**</span><span class="n">_given</span><span class="p">(</span><span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">gate_of</span><span class="o">=</span><span class="n">gate_of</span><span class="p">,</span> <span class="n">workspace</span><span class="o">=</span><span class="n">workspace</span><span class="p">,</span> <span class="n">clone_url</span><span class="o">=</span><span class="n">clone_url</span><span class="p">),</span>
+</span><span data-line="4036">    <span class="p">)</span>
+</span><span data-line="4037">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"set"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()}</span>
+</span><span data-line="4038">
+</span><span data-line="4039">
+</span><span data-line="4040"><span class="k">def</span><span class="w"> </span><span class="nf">_given</span><span class="p">(</span><span class="o">**</span><span class="n">kw</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="4041"><span class="w">    </span><span class="sd">"""The keyword arguments a caller gave: ``None`` leaves the callee's default."""</span>
+</span><span data-line="4042">    <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kw</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -4294,7 +4344,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=c51dbdb5"></script>
+      <script src="../../_static/documentation_options.js?v=616539ac"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

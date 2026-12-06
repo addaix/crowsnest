@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.changeset - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.claims" href="crowsnest.claims.html" /><link rel="prev" title="crowsnest.cards" href="crowsnest.cards.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.changeset"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.changeset.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.agents.html">crowsnest.agents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cards.html">crowsnest.cards</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.changeset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.digest.html">crowsnest.digest</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pace.html">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pressure.html">crowsnest.pressure</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.prompt.html">crowsnest.prompt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.records.html">crowsnest.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.schedule.html">crowsnest.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.standing.html">crowsnest.standing</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.changeset.Change"><code class="docutils literal notranslate"><span class="pre">Change</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.ChangeSet"><code class="docutils literal notranslate"><span class="pre">ChangeSet</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.changeset.ChangeSet.carried"><code class="docutils literal notranslate"><span class="pre">ChangeSet.carried</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#crowsnest.changeset.DFLT_GATE"><code class="docutils literal notranslate"><span class="pre">DFLT_GATE</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.ENVIRONMENT"><code class="docutils literal notranslate"><span class="pre">ENVIRONMENT</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.FAIL"><code class="docutils literal notranslate"><span class="pre">FAIL</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.MAX_CHANGES"><code class="docutils literal notranslate"><span class="pre">MAX_CHANGES</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.NOTHING"><code class="docutils literal notranslate"><span class="pre">NOTHING</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.PASS"><code class="docutils literal notranslate"><span class="pre">PASS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.STEP_TIMEOUT_S"><code class="docutils literal notranslate"><span class="pre">STEP_TIMEOUT_S</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.TAIL_CHARS"><code class="docutils literal notranslate"><span class="pre">TAIL_CHARS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.TEST_EXTRAS"><code class="docutils literal notranslate"><span class="pre">TEST_EXTRAS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.TRUSTED_AUTHORS"><code class="docutils literal notranslate"><span class="pre">TRUSTED_AUTHORS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.collect"><code class="docutils literal notranslate"><span class="pre">collect()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.dflt_gate_of"><code class="docutils literal notranslate"><span class="pre">dflt_gate_of()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.dflt_store"><code class="docutils literal notranslate"><span class="pre">dflt_store()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.gh_dependents"><code class="docutils literal notranslate"><span class="pre">gh_dependents()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.gh_read"><code class="docutils literal notranslate"><span class="pre">gh_read()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.parse"><code class="docutils literal notranslate"><span class="pre">parse()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.plan"><code class="docutils literal notranslate"><span class="pre">plan()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.requirements_of"><code class="docutils literal notranslate"><span class="pre">requirements_of()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.trusted_owners"><code class="docutils literal notranslate"><span class="pre">trusted_owners()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.validate"><code class="docutils literal notranslate"><span class="pre">validate()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.validated"><code class="docutils literal notranslate"><span class="pre">validated()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.changeset</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.changeset">
+<span id="crowsnest-changeset"></span><h1>crowsnest.changeset<a class="headerlink" href="#module-crowsnest.changeset" title="Link to this heading">#</a></h1>
+<p>Cross-repository change sets: validate the set together before any of it lands (#314).</p>
+<p>A change that needs a change in another repository says so (<code class="docutils literal notranslate"><span class="pre">Depends-On:</span></code>, mergeset’s
+<code class="xref py py-mod docutils literal notranslate"><span class="pre">mergeset.depends</span></code>), and the merge hook (<a class="reference internal" href="crowsnest.dependsguard.html#module-crowsnest.dependsguard" title="crowsnest.dependsguard"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.dependsguard</span></code></a>) refuses to
+land it before what it needs. That fixes the <em>order</em>. It does not prove the <em>set</em>: the
+library change can land and release, and the consumer still fail against it. This module
+proves it first.</p>
+<dl class="simple">
+<dt>The set</dt><dd><p><a class="reference internal" href="#crowsnest.changeset.collect" title="crowsnest.changeset.collect"><code class="xref py py-func docutils literal notranslate"><span class="pre">collect()</span></code></a> walks from one change to every change it needs (its <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code>
+lines, transitively) and every open change that needs it (<code class="docutils literal notranslate"><span class="pre">dependents=</span></code>: by
+default a GitHub search for the change in open pull request bodies, kept only when
+the hit itself declares the change), and orders them with
+<code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.depends.landing_order()</span></code>, which refuses a cycle.</p>
+</dd>
+<dt>Trust</dt><dd><p>It runs the code it reaches, so it reaches only so far. A change must live under a
+<strong>trusted owner</strong> (the asking change’s owner, the owners of the config file’s
+<code class="docutils literal notranslate"><span class="pre">[lander.&quot;owner/name&quot;]</span></code> repositories, and <code class="docutils literal notranslate"><span class="pre">[changeset]</span> <span class="pre">owners</span></code>), and an open one
+must be by the repository’s owner, a member or a collaborator. A search hit outside
+is ignored; a declared dependency outside, an outside author, a change closed without
+landing, an unreadable change or line, a cycle, two open changes of one repository
+that do not stack: each is an <strong>error of the set</strong>, and a set with errors is never
+run, nor answered from the store.</p>
+</dd>
+<dt>The run</dt><dd><p><a class="reference internal" href="#crowsnest.changeset.validate" title="crowsnest.changeset.validate"><code class="xref py py-func docutils literal notranslate"><span class="pre">validate()</span></code></a> installs one tree per repository into one fresh <code class="docutils literal notranslate"><span class="pre">uv</span></code> environment,
+editable, so each consumer imports the others’ heads, not their releases: an open
+change’s head (<code class="docutils literal notranslate"><span class="pre">refs/pull/N/head</span></code>; of a stack in one repository, its tip), else a
+merged change’s merge commit (several merged: the default branch). Each consumer also
+gets its test extras and groups (<a class="reference internal" href="#crowsnest.changeset.TEST_EXTRAS" title="crowsnest.changeset.TEST_EXTRAS"><code class="xref py py-data docutils literal notranslate"><span class="pre">TEST_EXTRAS</span></code></a>) and <code class="docutils literal notranslate"><span class="pre">pytest</span></code>. Then the gate of
+every change that needs another runs in its own tree, in that environment, with a
+<code class="docutils literal notranslate"><span class="pre">HOME</span></code> of its own: <code class="docutils literal notranslate"><span class="pre">[changeset.gates]</span> <span class="pre">&quot;owner/name&quot;</span></code> when the config file names
+one, else <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-q</span></code>. A step past its time ends with its whole process
+group. A clone or a fetch that fails is <code class="docutils literal notranslate"><span class="pre">environment</span></code>, on the set: nobody’s change.
+An install the resolver refuses (the trees do not fit together) is <code class="docutils literal notranslate"><span class="pre">fail</span></code>: that is
+what a set is checked for.</p>
+</dd>
+<dt>The verdict</dt><dd><p>Kept per <em>plan</em> (<a class="reference internal" href="#crowsnest.changeset.plan" title="crowsnest.changeset.plan"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan()</span></code></a>: what is installed at which commit, and each consumer’s
+gate) under <code class="docutils literal notranslate"><span class="pre">data_dir()/changesets/</span></code>, so the same plan is not run twice
+(<code class="docutils literal notranslate"><span class="pre">again=True</span></code> runs anyway). <code class="docutils literal notranslate"><span class="pre">environment</span></code> is never kept.</p>
+</dd>
+</dl>
+<p>Nothing here merges, and nothing calls it on its own: <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">changeset</span> <span class="pre">show</span></code> and
+<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">changeset</span> <span class="pre">validate</span></code> do, and a lander may. Python repositories only in this
+slice. Seams: <code class="docutils literal notranslate"><span class="pre">read=</span></code> (mergeset’s <code class="docutils literal notranslate"><span class="pre">StateOf</span></code> shape: a <code class="docutils literal notranslate"><span class="pre">ChangeRef</span></code> in, a mapping
+out), <code class="docutils literal notranslate"><span class="pre">dependents=</span></code>, <code class="docutils literal notranslate"><span class="pre">owners=</span></code>, <code class="docutils literal notranslate"><span class="pre">run=</span></code>, <code class="docutils literal notranslate"><span class="pre">gate_of=</span></code>, <code class="docutils literal notranslate"><span class="pre">clone_url=</span></code>, <code class="docutils literal notranslate"><span class="pre">store=</span></code>.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.PASS" title="crowsnest.changeset.PASS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PASS</span></code></a></p></td>
+<td><p>per consumer <code class="docutils literal notranslate"><span class="pre">pass</span></code>/<code class="docutils literal notranslate"><span class="pre">fail</span></code>; for the set also <code class="docutils literal notranslate"><span class="pre">environment</span></code> (the workspace could not be made, nobody's change) and <code class="docutils literal notranslate"><span class="pre">nothing</span></code> (no change needs another).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.FAIL" title="crowsnest.changeset.FAIL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FAIL</span></code></a></p></td>
+<td><p>per consumer <code class="docutils literal notranslate"><span class="pre">pass</span></code>/<code class="docutils literal notranslate"><span class="pre">fail</span></code>; for the set also <code class="docutils literal notranslate"><span class="pre">environment</span></code> (the workspace could not be made, nobody's change) and <code class="docutils literal notranslate"><span class="pre">nothing</span></code> (no change needs another).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.ENVIRONMENT" title="crowsnest.changeset.ENVIRONMENT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ENVIRONMENT</span></code></a></p></td>
+<td><p>per consumer <code class="docutils literal notranslate"><span class="pre">pass</span></code>/<code class="docutils literal notranslate"><span class="pre">fail</span></code>; for the set also <code class="docutils literal notranslate"><span class="pre">environment</span></code> (the workspace could not be made, nobody's change) and <code class="docutils literal notranslate"><span class="pre">nothing</span></code> (no change needs another).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.NOTHING" title="crowsnest.changeset.NOTHING"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOTHING</span></code></a></p></td>
+<td><p>per consumer <code class="docutils literal notranslate"><span class="pre">pass</span></code>/<code class="docutils literal notranslate"><span class="pre">fail</span></code>; for the set also <code class="docutils literal notranslate"><span class="pre">environment</span></code> (the workspace could not be made, nobody's change) and <code class="docutils literal notranslate"><span class="pre">nothing</span></code> (no change needs another).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.TRUSTED_AUTHORS" title="crowsnest.changeset.TRUSTED_AUTHORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TRUSTED_AUTHORS</span></code></a></p></td>
+<td><p>The authors whose open change may be run.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.TEST_EXTRAS" title="crowsnest.changeset.TEST_EXTRAS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TEST_EXTRAS</span></code></a></p></td>
+<td><p>The extras and dependency groups a consumer's tests are installed with, when it has them.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.STEP_TIMEOUT_S" title="crowsnest.changeset.STEP_TIMEOUT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STEP_TIMEOUT_S</span></code></a></p></td>
+<td><p>Seconds one clone, fetch or install may take, and one gate.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.MAX_CHANGES" title="crowsnest.changeset.MAX_CHANGES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_CHANGES</span></code></a></p></td>
+<td><p>How many changes a set may hold before <a class="reference internal" href="#crowsnest.changeset.collect" title="crowsnest.changeset.collect"><code class="xref py py-func docutils literal notranslate"><span class="pre">collect()</span></code></a> stops walking.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.DFLT_GATE" title="crowsnest.changeset.DFLT_GATE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_GATE</span></code></a></p></td>
+<td><p>The gate when the config file names none.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.TAIL_CHARS" title="crowsnest.changeset.TAIL_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TAIL_CHARS</span></code></a></p></td>
+<td><p>How much of a failing step's output is kept.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.collect" title="crowsnest.changeset.collect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">collect</span></code></a>(ref, *[, read, dependents, owners, ...])</p></td>
+<td><p>Every change reachable from <code class="docutils literal notranslate"><span class="pre">ref</span></code> through <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> lines, both ways, with its landing order; <code class="docutils literal notranslate"><span class="pre">dependents=None</span></code> walks one way only.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.dflt_gate_of" title="crowsnest.changeset.dflt_gate_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_gate_of</span></code></a>(repo, *[, path])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[changeset.gates]</span> <span class="pre">&quot;&lt;repo&gt;&quot;</span></code> from the config file, else <a class="reference internal" href="#crowsnest.changeset.DFLT_GATE" title="crowsnest.changeset.DFLT_GATE"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_GATE</span></code></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.dflt_store" title="crowsnest.changeset.dflt_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_store</span></code></a>([root])</p></td>
+<td><p>One JSON file per plan under <code class="docutils literal notranslate"><span class="pre">root</span></code> (default <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/changesets</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.gh_dependents" title="crowsnest.changeset.gh_dependents"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_dependents</span></code></a>(ref)</p></td>
+<td><p>The default <code class="docutils literal notranslate"><span class="pre">dependents</span></code>: open pull requests whose body names <code class="docutils literal notranslate"><span class="pre">ref</span></code> (as <code class="docutils literal notranslate"><span class="pre">owner/name#N</span></code> or its URL).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.gh_read" title="crowsnest.changeset.gh_read"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_read</span></code></a>(ref)</p></td>
+<td><p>The default <code class="docutils literal notranslate"><span class="pre">read</span></code>: a pull request's state (<code class="docutils literal notranslate"><span class="pre">OPEN</span></code>, <code class="docutils literal notranslate"><span class="pre">MERGED</span></code>, <code class="docutils literal notranslate"><span class="pre">CLOSED</span></code>), head, merge commit, title, body and author association, in one REST call.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.parse" title="crowsnest.changeset.parse"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse</span></code></a>(text)</p></td>
+<td><p>One change reference (a pull request URL or <code class="docutils literal notranslate"><span class="pre">owner/name#N</span></code>) as a mergeset <code class="docutils literal notranslate"><span class="pre">ChangeRef</span></code>; <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for anything else, or a repository name GitHub would not accept (mergeset is an optional dependency, so the examples are in <code class="docutils literal notranslate"><span class="pre">tests/test_changeset.py</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.plan" title="crowsnest.changeset.plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan</span></code></a>(found, *[, gate_of])</p></td>
+<td><p>What a run installs and gates, without running anything.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.requirements_of" title="crowsnest.changeset.requirements_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">requirements_of</span></code></a>(tree)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tree</span></code>'s editable install argument with its test extras, then the requirements of its test dependency groups, then <code class="docutils literal notranslate"><span class="pre">pytest</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.trusted_owners" title="crowsnest.changeset.trusted_owners"><code class="xref py py-obj docutils literal notranslate"><span class="pre">trusted_owners</span></code></a>(repo, *[, path])</p></td>
+<td><p>The owners whose repositories a set may reach from a change in <code class="docutils literal notranslate"><span class="pre">repo</span></code>: its own owner, the owners of <code class="docutils literal notranslate"><span class="pre">[lander.&quot;owner/name&quot;]</span></code> repositories, <code class="docutils literal notranslate"><span class="pre">[changeset]</span> <span class="pre">owners</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.validate" title="crowsnest.changeset.validate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate</span></code></a>(found, *[, workspace, run, ...])</p></td>
+<td><p>Install the set's trees into one environment and run each consumer's gate in it (see the module docstring).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.validated" title="crowsnest.changeset.validated"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validated</span></code></a>(found, *[, store, again, now, gate_of])</p></td>
+<td><p><a class="reference internal" href="#crowsnest.changeset.validate" title="crowsnest.changeset.validate"><code class="xref py py-func docutils literal notranslate"><span class="pre">validate()</span></code></a>, unless this plan already has a verdict (<code class="docutils literal notranslate"><span class="pre">again</span></code> runs it anyway).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Classes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.Change" title="crowsnest.changeset.Change"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Change</span></code></a>(repo, number[, state, head, title, ...])</p></td>
+<td><p>One change of a set: where it is, and what it needs.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.ChangeSet" title="crowsnest.changeset.ChangeSet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ChangeSet</span></code></a>([changes, order, errors, carried])</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py class">
+<dt class="sig sig-object py" id="crowsnest.changeset.Change">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">Change</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">number</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">head</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">needs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">author</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_commit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#Change"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.Change" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>One change of a set: where it is, and what it needs.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="crowsnest.changeset.ChangeSet">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">ChangeSet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">changes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">errors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">carried</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#ChangeSet"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.ChangeSet" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<dl class="field-list simple">
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="crowsnest.changeset.ChangeSet.carried">
+<span class="sig-name descname"><span class="pre">carried</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#crowsnest.changeset.ChangeSet.carried" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{lower:</span> <span class="pre">tip}</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>An open change carried by the tip of its repository’s stack</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.changeset.DFLT_GATE">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">DFLT_GATE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-q'</span></span><a class="headerlink" href="#crowsnest.changeset.DFLT_GATE" title="Link to this definition">#</a></dt>
+<dd><p>The gate when the config file names none.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.changeset.ENVIRONMENT">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">ENVIRONMENT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'environment'</span></span><a class="headerlink" href="#crowsnest.changeset.ENVIRONMENT" title="Link to this definition">#</a></dt>
+<dd><p>per consumer <code class="docutils literal notranslate"><span class="pre">pass</span></code>/<code class="docutils literal notranslate"><span class="pre">fail</span></code>; for the set also <code class="docutils literal notranslate"><span class="pre">environment</span></code> (the
+workspace could not be made, nobody’s change) and <code class="docutils literal notranslate"><span class="pre">nothing</span></code> (no change needs another).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Verdicts</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.changeset.FAIL">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">FAIL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'fail'</span></span><a class="headerlink" href="#crowsnest.changeset.FAIL" title="Link to this definition">#</a></dt>
+<dd><p>per consumer <code class="docutils literal notranslate"><span class="pre">pass</span></code>/<code class="docutils literal notranslate"><span class="pre">fail</span></code>; for the set also <code class="docutils literal notranslate"><span class="pre">environment</span></code> (the
+workspace could not be made, nobody’s change) and <code class="docutils literal notranslate"><span class="pre">nothing</span></code> (no change needs another).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Verdicts</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.changeset.MAX_CHANGES">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">MAX_CHANGES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">20</span></span><a class="headerlink" href="#crowsnest.changeset.MAX_CHANGES" title="Link to this definition">#</a></dt>
+<dd><p>How many changes a set may hold before <a class="reference internal" href="#crowsnest.changeset.collect" title="crowsnest.changeset.collect"><code class="xref py py-func docutils literal notranslate"><span class="pre">collect()</span></code></a> stops walking.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.changeset.NOTHING">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">NOTHING</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'nothing'</span></span><a class="headerlink" href="#crowsnest.changeset.NOTHING" title="Link to this definition">#</a></dt>
+<dd><p>per consumer <code class="docutils literal notranslate"><span class="pre">pass</span></code>/<code class="docutils literal notranslate"><span class="pre">fail</span></code>; for the set also <code class="docutils literal notranslate"><span class="pre">environment</span></code> (the
+workspace could not be made, nobody’s change) and <code class="docutils literal notranslate"><span class="pre">nothing</span></code> (no change needs another).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Verdicts</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.changeset.PASS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">PASS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'pass'</span></span><a class="headerlink" href="#crowsnest.changeset.PASS" title="Link to this definition">#</a></dt>
+<dd><p>per consumer <code class="docutils literal notranslate"><span class="pre">pass</span></code>/<code class="docutils literal notranslate"><span class="pre">fail</span></code>; for the set also <code class="docutils literal notranslate"><span class="pre">environment</span></code> (the
+workspace could not be made, nobody’s change) and <code class="docutils literal notranslate"><span class="pre">nothing</span></code> (no change needs another).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Verdicts</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.changeset.STEP_TIMEOUT_S">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">STEP_TIMEOUT_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">600</span></span><a class="headerlink" href="#crowsnest.changeset.STEP_TIMEOUT_S" title="Link to this definition">#</a></dt>
+<dd><p>Seconds one clone, fetch or install may take, and one gate.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.changeset.TAIL_CHARS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">TAIL_CHARS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4000</span></span><a class="headerlink" href="#crowsnest.changeset.TAIL_CHARS" title="Link to this definition">#</a></dt>
+<dd><p>How much of a failing step’s output is kept.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.changeset.TEST_EXTRAS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">TEST_EXTRAS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('test',</span> <span class="pre">'tests',</span> <span class="pre">'testing',</span> <span class="pre">'dev')</span></span><a class="headerlink" href="#crowsnest.changeset.TEST_EXTRAS" title="Link to this definition">#</a></dt>
+<dd><p>The extras and dependency groups a consumer’s tests are installed with, when it has them.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.changeset.TRUSTED_AUTHORS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">TRUSTED_AUTHORS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'COLLABORATOR',</span> <span class="pre">'MEMBER',</span> <span class="pre">'OWNER'})</span></span><a class="headerlink" href="#crowsnest.changeset.TRUSTED_AUTHORS" title="Link to this definition">#</a></dt>
+<dd><p>The authors whose open change may be run.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.changeset.collect">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">collect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">read</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_read&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dependents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_dependents&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">owners</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_changes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#collect"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.collect" title="Link to this definition">#</a></dt>
+<dd><p>Every change reachable from <code class="docutils literal notranslate"><span class="pre">ref</span></code> through <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> lines, both ways, with
+its landing order; <code class="docutils literal notranslate"><span class="pre">dependents=None</span></code> walks one way only. <code class="docutils literal notranslate"><span class="pre">owners</span></code> defaults to
+<a class="reference internal" href="#crowsnest.changeset.trusted_owners" title="crowsnest.changeset.trusted_owners"><code class="xref py py-func docutils literal notranslate"><span class="pre">trusted_owners()</span></code></a>. See the module docstring for what is an error of the set.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#crowsnest.changeset.ChangeSet" title="crowsnest.changeset.ChangeSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChangeSet</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.changeset.dflt_gate_of">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">dflt_gate_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#dflt_gate_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.dflt_gate_of" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">[changeset.gates]</span> <span class="pre">&quot;&lt;repo&gt;&quot;</span></code> from the config file, else <a class="reference internal" href="#crowsnest.changeset.DFLT_GATE" title="crowsnest.changeset.DFLT_GATE"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_GATE</span></code></a>.</p>
+<p>Not the lander’s <code class="docutils literal notranslate"><span class="pre">validate</span></code>: that is written for its own checkout, and may build
+its own environment against the releases (<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span></code>), which would test nothing here.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.changeset.dflt_store">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">dflt_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#dflt_store"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.dflt_store" title="Link to this definition">#</a></dt>
+<dd><p>One JSON file per plan under <code class="docutils literal notranslate"><span class="pre">root</span></code> (default <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/changesets</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.changeset.gh_dependents">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">gh_dependents</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#gh_dependents"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.gh_dependents" title="Link to this definition">#</a></dt>
+<dd><p>The default <code class="docutils literal notranslate"><span class="pre">dependents</span></code>: open pull requests whose body names <code class="docutils literal notranslate"><span class="pre">ref</span></code> (as
+<code class="docutils literal notranslate"><span class="pre">owner/name#N</span></code> or its URL). Only candidates: <a class="reference internal" href="#crowsnest.changeset.collect" title="crowsnest.changeset.collect"><code class="xref py py-func docutils literal notranslate"><span class="pre">collect()</span></code></a> keeps one only when
+it declares <code class="docutils literal notranslate"><span class="pre">ref</span></code> itself. A pull request in the same repository may say <code class="docutils literal notranslate"><span class="pre">#N</span></code>,
+which a search cannot tell from any other, so it is not looked for.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.changeset.gh_read">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">gh_read</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#gh_read"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.gh_read" title="Link to this definition">#</a></dt>
+<dd><p>The default <code class="docutils literal notranslate"><span class="pre">read</span></code>: a pull request’s state (<code class="docutils literal notranslate"><span class="pre">OPEN</span></code>, <code class="docutils literal notranslate"><span class="pre">MERGED</span></code>, <code class="docutils literal notranslate"><span class="pre">CLOSED</span></code>),
+head, merge commit, title, body and author association, in one REST call.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.changeset.parse">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">parse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#parse"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.parse" title="Link to this definition">#</a></dt>
+<dd><p>One change reference (a pull request URL or <code class="docutils literal notranslate"><span class="pre">owner/name#N</span></code>) as a mergeset
+<code class="docutils literal notranslate"><span class="pre">ChangeRef</span></code>; <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for anything else, or a repository name GitHub would
+not accept (mergeset is an optional dependency, so the examples are in
+<code class="docutils literal notranslate"><span class="pre">tests/test_changeset.py</span></code>).</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.changeset.plan">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">plan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gate_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_gate_of&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#plan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.plan" title="Link to this definition">#</a></dt>
+<dd><p>What a run installs and gates, without running anything.</p>
+<p><code class="docutils literal notranslate"><span class="pre">installs</span></code>: one <code class="docutils literal notranslate"><span class="pre">{repo,</span> <span class="pre">ref,</span> <span class="pre">commit,</span> <span class="pre">fetch}</span></code> per repository (<code class="docutils literal notranslate"><span class="pre">commit</span></code> <code class="docutils literal notranslate"><span class="pre">''</span></code> is
+its default branch, with the merge commits it must hold under <code class="docutils literal notranslate"><span class="pre">merged</span></code>; <code class="docutils literal notranslate"><span class="pre">fetch</span></code>
+the pull request to fetch first, or <code class="docutils literal notranslate"><span class="pre">0</span></code>). <code class="docutils literal notranslate"><span class="pre">consumers</span></code>: <code class="docutils literal notranslate"><span class="pre">{ref,</span> <span class="pre">repo,</span> <span class="pre">gate,</span>
+<span class="pre">needs}</span></code> for each installed open change that needs another (itself or a change it
+carries). <code class="docutils literal notranslate"><span class="pre">key</span></code>: the plan’s store key.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.changeset.requirements_of">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">requirements_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tree</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#requirements_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.requirements_of" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">tree</span></code>’s editable install argument with its test extras, then the requirements
+of its test dependency groups, then <code class="docutils literal notranslate"><span class="pre">pytest</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">requirements_of</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s1">'/no/such/tree'</span><span class="p">))[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+</span><span data-line="2"><span class="go">'pytest'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.changeset.trusted_owners">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">trusted_owners</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#trusted_owners"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.trusted_owners" title="Link to this definition">#</a></dt>
+<dd><p>The owners whose repositories a set may reach from a change in <code class="docutils literal notranslate"><span class="pre">repo</span></code>: its own
+owner, the owners of <code class="docutils literal notranslate"><span class="pre">[lander.&quot;owner/name&quot;]</span></code> repositories, <code class="docutils literal notranslate"><span class="pre">[changeset]</span> <span class="pre">owners</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.changeset.validate">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">validate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workspace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_dflt_run&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gate_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_gate_of&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">clone_url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#validate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.validate" title="Link to this definition">#</a></dt>
+<dd><p>Install the set’s trees into one environment and run each consumer’s gate in it
+(see the module docstring). Returns <code class="docutils literal notranslate"><span class="pre">{&quot;verdict&quot;,</span> <span class="pre">&quot;key&quot;,</span> <span class="pre">&quot;installs&quot;,</span> <span class="pre">&quot;consumers&quot;:</span>
+<span class="pre">{ref:</span> <span class="pre">{&quot;verdict&quot;,</span> <span class="pre">&quot;gate&quot;,</span> <span class="pre">&quot;needs&quot;,</span> <span class="pre">&quot;tail&quot;}},</span> <span class="pre">&quot;install&quot;:</span> <span class="pre">tail</span> <span class="pre">|</span> <span class="pre">None,</span>
+<span class="pre">&quot;environment&quot;:</span> <span class="pre">{&quot;step&quot;,</span> <span class="pre">&quot;tail&quot;}</span> <span class="pre">|</span> <span class="pre">None}</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.changeset.validated">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">validated</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">again</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gate_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_gate_of&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">**validate_kw</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#validated"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.validated" title="Link to this definition">#</a></dt>
+<dd><p><a class="reference internal" href="#crowsnest.changeset.validate" title="crowsnest.changeset.validate"><code class="xref py py-func docutils literal notranslate"><span class="pre">validate()</span></code></a>, unless this plan already has a verdict (<code class="docutils literal notranslate"><span class="pre">again</span></code> runs it
+anyway). A set with errors is never answered from the store, and an <code class="docutils literal notranslate"><span class="pre">environment</span></code>
+verdict is never kept: it is no verdict on the changes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.cards.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.cards</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.claims.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.claims</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=616539ac"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

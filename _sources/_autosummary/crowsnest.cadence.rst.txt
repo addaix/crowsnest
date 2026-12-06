@@ -17,6 +17,7 @@ crowsnest.cadence
    .. autosummary::
    
       command_for
+      end_group
       is_on
       pending
       request

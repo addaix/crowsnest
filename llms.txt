@@ -18,6 +18,7 @@
 - [crowsnest.cadence](_autosummary/crowsnest.cadence.html.md): A cadence: requests gathered, then one command run for all of them at most once a window.
 - [crowsnest.canary](_autosummary/crowsnest.canary.html.md): The canary: one synthetic message, end to end, through the gate a connector uses.
 - [crowsnest.cards](_autosummary/crowsnest.cards.html.md): A card per issue in the digest: what to do, the recommendation, the command (#379).
+- [crowsnest.changeset](_autosummary/crowsnest.changeset.html.md): Cross-repository change sets: validate the set together before any of it lands (#314).
 - [crowsnest.claims](_autosummary/crowsnest.claims.html.md): A session’s own “I can be archived” signal, kept by session id (#303).
 - [crowsnest.config](_autosummary/crowsnest.config.html.md): The homes a roster covers, and the &#96;claude&#96; a spawn starts – what a config file says.
 - [crowsnest.conflictwarn](_autosummary/crowsnest.conflictwarn.html.md): Early conflict warning: when a change opens as a PR, say what it will collide with (#305).
@@ -77,7 +78,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): &#96;crowsnest&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 13:48 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 14:06 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

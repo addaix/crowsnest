@@ -47,6 +47,7 @@
    cadence
    canary
    cards
+   changeset
    claims
    config
    conflictwarn

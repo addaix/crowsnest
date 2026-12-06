@@ -1,0 +1,44 @@
+crowsnest.changeset
+===================
+
+.. automodule:: crowsnest.changeset
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PASS
+      FAIL
+      ENVIRONMENT
+      NOTHING
+      TRUSTED_AUTHORS
+      TEST_EXTRAS
+      STEP_TIMEOUT_S
+      MAX_CHANGES
+      DFLT_GATE
+      TAIL_CHARS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      collect
+      dflt_gate_of
+      dflt_store
+      gh_dependents
+      gh_read
+      parse
+      plan
+      requirements_of
+      trusted_owners
+      validate
+      validated
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Change
+      ChangeSet
+   

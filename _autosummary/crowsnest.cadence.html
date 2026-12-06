@@ -76,6 +76,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.cadence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.cards.html">crowsnest.cards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.changeset.html">crowsnest.changeset</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
@@ -258,19 +259,22 @@ output is kept under <code class="docutils literal notranslate"><span class="pre
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cadence.command_for" title="crowsnest.cadence.command_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_for</span></code></a>(items, settings)</p></td>
 <td><p>The command lines one run executes for <code class="docutils literal notranslate"><span class="pre">items</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.cadence.is_on" title="crowsnest.cadence.is_on"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_on</span></code></a>(name, *[, state_dir])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">end_group</span></code>(proc)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cadence.is_on" title="crowsnest.cadence.is_on"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_on</span></code></a>(name, *[, state_dir])</p></td>
 <td><p>Whether cadence <code class="docutils literal notranslate"><span class="pre">name</span></code> is switched on (no switch file: off).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cadence.pending" title="crowsnest.cadence.pending"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pending</span></code></a>(name, *[, state_dir])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.cadence.pending" title="crowsnest.cadence.pending"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pending</span></code></a>(name, *[, state_dir])</p></td>
 <td><p>The requests not yet covered by a successful run, oldest first.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.cadence.request" title="crowsnest.cadence.request"><code class="xref py py-obj docutils literal notranslate"><span class="pre">request</span></code></a>(name, items, *[, by, state_dir, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cadence.request" title="crowsnest.cadence.request"><code class="xref py py-obj docutils literal notranslate"><span class="pre">request</span></code></a>(name, items, *[, by, state_dir, ...])</p></td>
 <td><p>Ask cadence <code class="docutils literal notranslate"><span class="pre">name</span></code> to run for <code class="docutils literal notranslate"><span class="pre">items</span></code>; <code class="docutils literal notranslate"><span class="pre">{&quot;accepted&quot;,</span> <span class="pre">&quot;why&quot;,</span> <span class="pre">&quot;due&quot;}</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cadence.switch" title="crowsnest.cadence.switch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">switch</span></code></a>(name, on, *[, state_dir])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.cadence.switch" title="crowsnest.cadence.switch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">switch</span></code></a>(name, on, *[, state_dir])</p></td>
 <td><p>Switch cadence <code class="docutils literal notranslate"><span class="pre">name</span></code> on or off.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.cadence.tick" title="crowsnest.cadence.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(name, *[, now_please, settings, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cadence.tick" title="crowsnest.cadence.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(name, *[, now_please, settings, ...])</p></td>
 <td><p>Run cadence <code class="docutils literal notranslate"><span class="pre">name</span></code> once if it is due; what it did, JSON-able.</p></td>
 </tr>
 </tbody>
@@ -421,7 +425,7 @@ and says how many: their owners deploy themselves from now on.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=c51dbdb5"></script>
+      <script src="../_static/documentation_options.js?v=616539ac"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
