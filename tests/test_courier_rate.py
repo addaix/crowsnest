@@ -722,6 +722,37 @@ def test_messages_held_for_a_busy_session_are_delivered_at_the_burst_rate_too(
     assert sent == [f"b{i}" for i in range(9)]
 
 
+def test_a_message_held_for_a_busy_session_is_not_overtaken_by_a_newer_one(
+    remote, tmp_path
+):
+    # #446: released new messages used to take the minute's burst room before the
+    # messages held for their (now free) session were retried.
+    def tick(at, status):
+        find, delivered, deliver = _board({"fixer": _session("fixer", status=status)})
+        courier.tick(
+            str(remote),
+            mirror=tmp_path / "mirror",
+            copy=courier.dir_copy,
+            recap=fake_recap,
+            live=fake_live,
+            events_path=tmp_path / "events.jsonl",
+            now=at,
+            find=find,
+            deliver=deliver,
+            announce=lambda *a, **k: True,
+            burst=1,
+            **OWNER,
+        )
+        return _texts(delivered)
+
+    _msg(remote, "m0", "2026-02-01T11:59:00Z", per_hour=30)
+    assert tick(NOW, "busy") == []  # released, and held for the busy session
+    _msg(remote, "m1", "2026-02-01T11:59:30Z", per_hour=30)
+    # the session is free again: the older message goes first, the newer one waits
+    assert tick(NOW + timedelta(seconds=20), "idle") == ["m0"]
+    assert tick(NOW + timedelta(seconds=81), "idle") == ["m1"]
+
+
 def test_the_burst_limit_never_holds_the_pages_own_messages(remote, tmp_path):
     for i in range(3):
         put(

@@ -1529,6 +1529,48 @@ def tick(
             introduced=frozen(introduced),
         )
 
+    def retry_held(intent: str, doc: Mapping, path: Path) -> None:
+        # A message held for its own session (or the watcher) is tried again: it goes
+        # out when its source's burst has room, and then takes that room.
+        source = source_of(doc)
+        bursting = burst_of(source) and limited(doc)
+        if bursting and not snapshot().burst_room(source):
+            return  # its source's burst is spent: it waits for its session still
+        routed = route(intent, doc, path)
+        if bursting and routed["counted"] in WENT_OUT:
+            bursts.setdefault(source, []).append(stamp)
+            remember()
+
+    # #446: with a burst limit, a message held for a session that is free again goes
+    # before any new message is released, so a newer one never takes its room. (Only
+    # the plain retry: a hold for a tap or a screen is left to the loop below.)
+    retried: set[str] = set()
+    for intent, doc, path in sorted(index, key=lambda t: _order(t[0], t[1])):
+        held_kind = str(doc.get("kind") or "")
+        if (
+            intent in routed_now
+            or intent in posted
+            or doc.get("status", "queued") != "handed"
+            or doc.get("delivery") != PENDING
+            or not (
+                held_kind in DELIVERED
+                or (held_kind in HANDED and doc.get("to") == WATCHER)
+            )
+            or not (burst_of(source_of(doc)) and limited(doc))
+            or (
+                held_kind in HANDED
+                and source_of(doc) in approve_sources
+                and not (
+                    f"{intent}:{_digest(doc)}" in approved
+                    and (doc.get("approval") or {}).get("state") == "approved"
+                )
+            )
+            or (source_of(doc) in owner_sources and intent not in screened)
+        ):
+            continue
+        retried.add(intent)
+        retry_held(intent, doc, path)
+
     for source, items in queues.items():
         items.sort()
         released.setdefault(source, [])
@@ -1551,7 +1593,7 @@ def tick(
     # Intents: answer what disk can answer, hand the rest to a session, in the order they
     # were queued (so the messages one source may release go oldest first).
     for intent, doc, path in sorted(index, key=lambda t: _order(t[0], t[1])):
-        if intent in routed_now:
+        if intent in routed_now or intent in retried:
             continue
         if intent in waiting:
             if doc.get("answer") != waiting[intent]:
@@ -1611,14 +1653,7 @@ def tick(
             ):
                 hold_for_approval(intent, doc, path)  # never screened here: a tap decides
             elif again and intent not in posted:
-                source = source_of(doc)
-                bursting = burst_of(source) and limited(doc)
-                if bursting and not snapshot().burst_room(source):
-                    continue  # its source's burst is spent: it waits for its session still
-                routed = route(intent, doc, path)
-                if bursting and routed["counted"] in WENT_OUT:
-                    bursts.setdefault(source, []).append(stamp)
-                    remember()
+                retry_held(intent, doc, path)
             continue
         if doc.get("status", "queued") != "queued":
             continue
