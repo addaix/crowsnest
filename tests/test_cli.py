@@ -208,7 +208,8 @@ def test_shell_sorts_with_busy_and_bg_rows_are_not_blank(tmp_path, monkeypatch, 
     lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.strip()]
     order = [ln.split()[0] for ln in lines[:-1]]
     assert order == ["waiting", "busy", "shell", "idle", "idle"]
-    assert "sheller" in lines[2] and "in a shell" in lines[2]
+    assert "sheller" in lines[2] and "running a command" in lines[2]
+    assert "in a shell" not in lines[2]  # reads as "claude exited to its terminal" (#188)
     assert any("worker" in ln and "(background session)" in ln for ln in lines)
     assert "1 shell" in lines[-1]
 

@@ -121,7 +121,9 @@ def _row_detail(row: dict, limit: int) -> str:
         if running:
             return _one_line("→ " + running, limit)
         if status == "shell":
-            return "in a shell"
+            # Not "in a shell": a reader took that to mean claude had exited to its
+            # terminal (#188). The session is alive and a command of its own is running.
+            return "running a command"
         return _one_line("asked: " + act.get("last_user_prompt", ""), limit)
     said = act.get("last_assistant_text", "")
     if not said and row.get("kind") == "bg":
