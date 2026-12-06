@@ -1930,13 +1930,32 @@ def oom_pass(
     return {"set": written, "errors": errors}
 
 
+def _pressure(settings: GuardSettings, *, home, config) -> dict:
+    """The tick's memory-pressure check (:mod:`crowsnest.pressure`), with this module's
+    ``finished`` and ``notify``; the push goes to ``[guard] notify``, if set."""
+    from crowsnest import pressure
+
+    def push(title: str, body: str) -> bool:
+        return notify(settings.notify, title, body) if settings.notify else False
+
+    return pressure.check(
+        below_percent=settings.pressure_below_percent,
+        every_hours=settings.pressure_every_hours,
+        finished=lambda: finished(home=home, config=config, settings=settings),
+        notify=push,
+        state_path=data_dir() / "guard" / "pressure.json",
+    )
+
+
 def tick(
     *,
     home: str | Path | None = None,
     config: str | Path | None = None,
     settings: GuardSettings | None = None,
 ) -> dict:
-    """What the timer runs: the OOM pass, then the reaper in ``[guard] reap``'s mode.
+    """What the timer runs: the OOM pass, the memory-pressure proposal when ``[guard]
+    pressure_below_percent`` is set (:mod:`crowsnest.pressure`), then the reaper in
+    ``[guard] reap``'s mode.
 
     ``"report"`` (the default) plans and closes nothing; ``"apply"`` closes; ``"off"``
     skips the reaper. The last result is kept at ``data_dir()/guard/last.json``.
@@ -1955,6 +1974,8 @@ def tick(
         "cap": session_cap(settings, meminfo()),
         "oom": oom_pass(settings=settings, sessions=sessions),
     }
+    if settings.pressure_below_percent > 0:
+        out["pressure"] = _pressure(settings, home=home, config=config)
     if settings.reap != "off":
         out["reap"] = reap(
             apply=settings.reap == "apply",
