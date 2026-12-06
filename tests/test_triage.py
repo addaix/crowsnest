@@ -571,6 +571,18 @@ def test_the_skills_own_state_example_is_safe_to_close():
     assert found["group"] == "safe_to_close"
 
 
+def test_a_done_state_is_dated_by_its_own_stamp_never_the_files_time():
+    """#312: the file's time moves every turn; an unstamped state is undated."""
+    stamped = _ledger(state="done — merged", state_at="2026-12-01T10:00:00+00:00")
+    stamped["updated_at"] = 1796688000  # a later turn rewrote the file
+    got = classify_row(_row(), ledger=stamped)
+    assert got["group"] == "safe_to_close"
+    assert got["said_at"] == "2026-12-01T10:00:00+00:00"
+    bare = _ledger(state="done — merged")
+    bare["updated_at"] = 1796688000
+    assert classify_row(_row(), ledger=bare)["said_at"] == ""
+
+
 @pytest.mark.parametrize(
     "state",
     [

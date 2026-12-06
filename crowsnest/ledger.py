@@ -62,6 +62,7 @@ import os
 import re
 import time
 from collections.abc import Sequence
+from datetime import datetime, timezone
 from pathlib import Path
 
 from crowsnest.paths import data_dir
@@ -97,6 +98,7 @@ LEDGER_DIRNAME = "ledger"
 #: ``renamed_to`` link the ledgers one session wrote under two names (crowsnest#42).
 FIELDS = (
     "state",
+    "state_at",
     "last_asked",
     "last_said",
     "open_questions",
@@ -111,7 +113,7 @@ FIELDS = (
 
 #: The fields a new ledger is created with. The rename links are added only when a
 #: rename happens, so an ordinary ledger does not carry two empty lines about one.
-_TEMPLATE_FIELDS = FIELDS[:6]
+_TEMPLATE_FIELDS = tuple(f for f in FIELDS[:7] if f != "state_at")
 
 #: Everything from the first heading at this level down is the human's, and is never
 #: rewritten. A new ledger is created with this one heading and nothing under it.
@@ -260,6 +262,12 @@ def _render(label: str, value: str | Sequence[str] | None) -> list[str]:
     return [f"{label}:", *parts]
 
 
+def _flat(value) -> str:
+    """A field value as one comparable string."""
+    parts = [value] if isinstance(value, str) else list(value or [])
+    return " ".join(" ".join(str(part).split()) for part in parts)
+
+
 def _template(name: str) -> str:
     body = "\n".join(f"{field.replace('_', ' ')}:" for field in _TEMPLATE_FIELDS)
     return f"# {name}\n\n{body}\n\n{FREE_HEADING}\n"
@@ -333,6 +341,13 @@ def update_ledger(name: str, *, ledger_dir: str | Path | None = None, **fields) 
     except OSError:
         text = _template(name)
     preamble, parsed, free = _split(text)
+    if "state" in wanted and "state_at" not in wanted:
+        # The Stop hook rewrites the file every turn, so its mtime dates nothing: the
+        # words of ``state`` carry the time they were written (#312). A rewrite of the
+        # same words keeps its stamp.
+        before = next((_value_of(raw) for key, raw in parsed if key == "state"), None)
+        if before is None or _flat(before) != _flat(wanted["state"]):
+            wanted["state_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     lines = list(preamble)
     for key, raw in parsed:
         lines += _render(key.replace("_", " "), wanted[key]) if key in wanted else raw

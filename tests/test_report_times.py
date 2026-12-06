@@ -237,12 +237,19 @@ def test_an_all_clear_takes_its_last_sections_date_and_the_fields_take_the_last_
     verdict = classify_row(row(), ledger=dated)
     assert (verdict["group"], verdict["said_at"]) == ("safe_to_close", "2026-02-05")
 
-    for fields in (
-        {"state": "done, nothing outstanding"},
-        {"open_questions": "- squash?"},
-    ):
-        verdict = classify_row(row(), ledger=ledger(**fields))
-        assert verdict["said_at_basis"] == "ledger written", fields
+    verdict = classify_row(row(), ledger=ledger(open_questions="- squash?"))
+    assert verdict["said_at_basis"] == "ledger written"
+    # a `state` is dated by its own stamp, and undated without one (#312): the file's time
+    # is the last turn's, whatever day the state was written
+    bare = classify_row(row(), ledger=ledger(state="done, nothing outstanding"))
+    assert (bare["group"], bare["said_at"]) == ("safe_to_close", "")
+    stamped = classify_row(
+        row(),
+        ledger=ledger(
+            state="done, nothing outstanding", state_at="2026-02-01T09:00:00+00:00"
+        ),
+    )
+    assert stamped["said_at"] == "2026-02-01T09:00:00+00:00"
 
 
 def test_a_waiting_session_is_dated_from_when_it_began_waiting():

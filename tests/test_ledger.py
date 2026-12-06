@@ -21,7 +21,25 @@ def test_a_new_ledger_has_every_field_and_a_notes_section(tmp_path):
     for label in ("last asked:", "last said:", "open questions:", "decisions:"):
         assert f"\n{label}" in text
     assert text.rstrip().endswith("## Notes")
-    assert page["fields"] == {**dict.fromkeys(FIELDS, ""), "state": "working"}
+    stamp = page["fields"].pop("state_at")  # written with the state (#312)
+    assert stamp.endswith("+00:00")
+    assert page["fields"] == {
+        **{k: "" for k in FIELDS if k != "state_at"},
+        "state": "working",
+    }
+
+
+def test_state_is_stamped_when_its_words_change_and_not_when_a_turn_rewrites_the_file(
+    tmp_path,
+):
+    """#312: the Stop hook rewrites the file every turn; only a new state moves the stamp."""
+    first = update_ledger("w", state="working", ledger_dir=tmp_path)["fields"]
+    again = update_ledger("w", state="working", last_said="x", ledger_dir=tmp_path)["fields"]
+    assert again["state_at"] == first["state_at"] != ""
+    kept = update_ledger("w", state="done — merged", state_at="2026-01-01T00:00:00+00:00", ledger_dir=tmp_path)
+    assert kept["fields"]["state_at"] == "2026-01-01T00:00:00+00:00"
+    moved = update_ledger("w", state="working — more", ledger_dir=tmp_path)["fields"]
+    assert moved["state_at"] > "2026-01-01"
 
 
 def test_reading_a_ledger_that_does_not_exist_is_shaped_and_empty(tmp_path):
