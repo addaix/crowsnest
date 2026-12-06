@@ -3428,6 +3428,10 @@ def _transcript_cwd(path: Path) -> str:
     return ""
 
 
+#: How far back ``reaped.jsonl`` is read to tell a deliberate close from a kill.
+KILLED_REAPED_HOURS = 24.0 * 30
+
+
 def _killed_from_events(
     roots, statuses, events_path, since, running_ids, running_names
 ) -> list[dict]:
@@ -3437,7 +3441,7 @@ def _killed_from_events(
     searched for in every root; one with no transcript left cannot be resumed and is left
     out, as is one running again under its id or name.
     """
-    from crowsnest import eventlog
+    from crowsnest import eventlog, guard
     from crowsnest.registry import transcript_path
     from crowsnest.spawn import original_record
 
@@ -3445,9 +3449,19 @@ def _killed_from_events(
         records = list(eventlog.read(since=since, events_path=events_path))
     except (OSError, ValueError):
         return []
+    # What the reaper or `crowsnest close` ended on purpose is no kill, however many it
+    # ended at once: they leave no later event line, only a line in reaped.jsonl (#398).
+    reaped = guard.reaped(hours=KILLED_REAPED_HOURS)
+    ended = {
+        str(e.get("session_id"))
+        for e in (*reaped["closed"], *reaped["not_closed"])
+        if str(e.get("result") or "").startswith(("closed", "signalled"))
+    }
     found = []
     for k in eventlog.killed_by_batch(records, statuses=statuses):
         if k["session_id"] in running_ids or (k["name"] and k["name"] in running_names):
+            continue
+        if k["session_id"] in ended:
             continue
         for root in roots:
             path = transcript_path("", k["session_id"], home=root)
