@@ -233,7 +233,7 @@ document or the answer, so the sender never learns what the screen thought.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">text</span></code> between two fence lines that carry <code class="docutils literal notranslate"><span class="pre">nonce</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.modelscreen.label_of" title="crowsnest.modelscreen.label_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">label_of</span></code></a>(answer)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ok</span></code> only when the answer is exactly that word (case and surrounding space and full stops aside); every other answer is <code class="docutils literal notranslate"><span class="pre">hold</span></code>.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ok</span></code> only when the answer is exactly that word (case, and surrounding space, full stops and the backticks or stars the prompt's own <code class="code docutils literal notranslate"><span class="pre">ok</span></code> invites, aside); every other answer is <code class="docutils literal notranslate"><span class="pre">hold</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.modelscreen.model_screen" title="crowsnest.modelscreen.model_screen"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_screen</span></code></a>(inner, *[, ask, record, budget])</p></td>
 <td><p>A screen that runs <code class="docutils literal notranslate"><span class="pre">inner</span></code> first and only then asks the model.</p></td>
@@ -278,10 +278,11 @@ folder and crowsnest’s hooks quiet (so it wakes no watcher).</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.modelscreen.label_of">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.modelscreen.</span></span><span class="sig-name descname"><span class="pre">label_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">answer</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/modelscreen.html#label_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.modelscreen.label_of" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">ok</span></code> only when the answer is exactly that word (case and surrounding space and
-full stops aside); every other answer is <code class="docutils literal notranslate"><span class="pre">hold</span></code>.</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">label_of</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'ok'</span><span class="p">,</span> <span class="s1">' OK. '</span><span class="p">,</span> <span class="s1">'ok, but'</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s1">'hold'</span><span class="p">)]</span>
-</span><span data-line="2"><span class="go">['ok', 'ok', 'hold', 'hold', 'hold', 'hold']</span>
+<dd><p><code class="docutils literal notranslate"><span class="pre">ok</span></code> only when the answer is exactly that word (case, and surrounding space, full
+stops and the backticks or stars the prompt’s own <code class="code docutils literal notranslate"><span class="pre">ok</span></code> invites, aside); every other
+answer is <code class="docutils literal notranslate"><span class="pre">hold</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">label_of</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'ok'</span><span class="p">,</span> <span class="s1">' OK. '</span><span class="p">,</span> <span class="s1">'ok, but'</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s1">'hold'</span><span class="p">,</span> <span class="s1">'`ok`'</span><span class="p">,</span> <span class="s1">'**ok**'</span><span class="p">)]</span>
+</span><span data-line="2"><span class="go">['ok', 'ok', 'hold', 'hold', 'hold', 'hold', 'ok', 'ok']</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -355,7 +356,7 @@ full stops aside); every other answer is <code class="docutils literal notransla
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=598f17dc"></script>
+      <script src="../_static/documentation_options.js?v=fdf793c5"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

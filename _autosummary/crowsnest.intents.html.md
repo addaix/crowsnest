@@ -174,8 +174,8 @@ True
 ### crowsnest.intents.bursts_in_force(store)
 
 The per-minute burst limits the courier last published (`{source or "*": n}`),
-`{}` when none. Display only; a value that is not a whole number from 1 to
-`MAX_LIMIT` is ignored.
+`{}` when none. Display only; a value that is not a whole number from 0 (that
+source has none, whatever `"*"` says) to `MAX_LIMIT` is ignored.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]

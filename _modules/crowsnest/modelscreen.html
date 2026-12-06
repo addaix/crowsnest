@@ -246,118 +246,125 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="label_of">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.modelscreen.html#crowsnest.modelscreen.label_of">[docs]</a>
 </span><span data-line="58"><span class="k">def</span><span class="w"> </span><span class="nf">label_of</span><span class="p">(</span><span class="n">answer</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="59"><span class="w">    </span><span class="sd">"""``ok`` only when the answer is exactly that word (case and surrounding space and</span>
-</span><span data-line="60"><span class="sd">    full stops aside); every other answer is ``hold``.</span>
-</span><span data-line="61">
-</span><span data-line="62"><span class="sd">    &gt;&gt;&gt; [label_of(a) for a in ('ok', ' OK. ', 'ok, but', '', None, 'hold')]</span>
-</span><span data-line="63"><span class="sd">    ['ok', 'ok', 'hold', 'hold', 'hold', 'hold']</span>
-</span><span data-line="64"><span class="sd">    """</span>
-</span><span data-line="65">    <span class="n">word</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">answer</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-</span><span data-line="66">    <span class="k">return</span> <span class="n">OK</span> <span class="k">if</span> <span class="n">word</span> <span class="o">==</span> <span class="n">OK</span> <span class="k">else</span> <span class="n">HOLD</span></div>
+</span><span data-line="59"><span class="w">    </span><span class="sd">"""``ok`` only when the answer is exactly that word (case, and surrounding space, full</span>
+</span><span data-line="60"><span class="sd">    stops and the backticks or stars the prompt's own `ok` invites, aside); every other</span>
+</span><span data-line="61"><span class="sd">    answer is ``hold``.</span>
+</span><span data-line="62">
+</span><span data-line="63"><span class="sd">    &gt;&gt;&gt; [label_of(a) for a in ('ok', ' OK. ', 'ok, but', '', None, 'hold', '`ok`', '**ok**')]</span>
+</span><span data-line="64"><span class="sd">    ['ok', 'ok', 'hold', 'hold', 'hold', 'hold', 'ok', 'ok']</span>
+</span><span data-line="65"><span class="sd">    """</span>
+</span><span data-line="66">    <span class="n">word</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">answer</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">".`* "</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="67">    <span class="k">return</span> <span class="n">OK</span> <span class="k">if</span> <span class="n">word</span> <span class="o">==</span> <span class="n">OK</span> <span class="k">else</span> <span class="n">HOLD</span></div>
 
-</span><span data-line="67">
 </span><span data-line="68">
+</span><span data-line="69">
 <div class="viewcode-block" id="claude_asker">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.modelscreen.html#crowsnest.modelscreen.claude_asker">[docs]</a>
-</span><span data-line="69"><span class="k">def</span><span class="w"> </span><span class="nf">claude_asker</span><span class="p">(</span>
-</span><span data-line="70">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="71">    <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="72">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"haiku"</span><span class="p">,</span>
-</span><span data-line="73">    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_TIMEOUT_S</span><span class="p">,</span>
-</span><span data-line="74">    <span class="n">runner</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
-</span><span data-line="75"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="76"><span class="w">    </span><span class="sd">"""An ``ask(text) -&gt; answer`` that runs one stateless ``claude -p``: no tools, no MCP,</span>
-</span><span data-line="77"><span class="sd">    no slash commands, no session kept, a fixed system prompt, an empty temporary</span>
-</span><span data-line="78"><span class="sd">    folder and crowsnest's hooks quiet (so it wakes no watcher)."""</span>
-</span><span data-line="79">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">QUIET_ENV_VAR</span>
-</span><span data-line="80">
-</span><span data-line="81">    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="82">        <span class="n">claude</span> <span class="o">=</span> <span class="n">binary</span>
-</span><span data-line="83">        <span class="k">if</span> <span class="n">claude</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="84">            <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.account</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_bin</span>
-</span><span data-line="85">
-</span><span data-line="86">            <span class="n">claude</span> <span class="o">=</span> <span class="n">claude_bin</span><span class="p">()</span>
-</span><span data-line="87">        <span class="n">nonce</span> <span class="o">=</span> <span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span>
-</span><span data-line="88">        <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="89">            <span class="n">claude</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"nonce: </span><span class="si">{</span><span class="n">nonce</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">fenced</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">nonce</span><span class="p">),</span> <span class="s2">"--model"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span>
-</span><span data-line="90">            <span class="s2">"--output-format"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"--tools"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="91">            <span class="s2">"--strict-mcp-config"</span><span class="p">,</span> <span class="s2">"--disable-slash-commands"</span><span class="p">,</span>
-</span><span data-line="92">            <span class="s2">"--no-session-persistence"</span><span class="p">,</span> <span class="s2">"--safe-mode"</span><span class="p">,</span> <span class="s2">"--system-prompt"</span><span class="p">,</span> <span class="n">SYSTEM_PROMPT</span><span class="p">,</span>
-</span><span data-line="93">        <span class="p">]</span>  <span class="c1"># fmt: skip</span>
-</span><span data-line="94">        <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="n">QUIET_ENV_VAR</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">}</span>
-</span><span data-line="95">        <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"crowsnest-screen-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">empty</span><span class="p">:</span>
-</span><span data-line="96">            <span class="n">done</span> <span class="o">=</span> <span class="n">runner</span><span class="p">(</span>
-</span><span data-line="97">                <span class="n">argv</span><span class="p">,</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
-</span><span data-line="98">                <span class="n">cwd</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
-</span><span data-line="99">            <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-</span><span data-line="100">        <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="p">:</span>
-</span><span data-line="101">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"claude -p exited </span><span class="si">{</span><span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="102">        <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span>
-</span><span data-line="103">
-</span><span data-line="104">    <span class="k">return</span> <span class="n">ask</span></div>
+</span><span data-line="70"><span class="k">def</span><span class="w"> </span><span class="nf">claude_asker</span><span class="p">(</span>
+</span><span data-line="71">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="72">    <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="73">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"haiku"</span><span class="p">,</span>
+</span><span data-line="74">    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_TIMEOUT_S</span><span class="p">,</span>
+</span><span data-line="75">    <span class="n">runner</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
+</span><span data-line="76"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="77"><span class="w">    </span><span class="sd">"""An ``ask(text) -&gt; answer`` that runs one stateless ``claude -p``: no tools, no MCP,</span>
+</span><span data-line="78"><span class="sd">    no slash commands, no session kept, a fixed system prompt, an empty temporary</span>
+</span><span data-line="79"><span class="sd">    folder and crowsnest's hooks quiet (so it wakes no watcher)."""</span>
+</span><span data-line="80">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">QUIET_ENV_VAR</span>
+</span><span data-line="81">
+</span><span data-line="82">    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="83">        <span class="n">claude</span> <span class="o">=</span> <span class="n">binary</span>
+</span><span data-line="84">        <span class="k">if</span> <span class="n">claude</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="85">            <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.account</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_bin</span>
+</span><span data-line="86">
+</span><span data-line="87">            <span class="n">claude</span> <span class="o">=</span> <span class="n">claude_bin</span><span class="p">()</span>
+</span><span data-line="88">        <span class="n">nonce</span> <span class="o">=</span> <span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span>
+</span><span data-line="89">        <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="90">            <span class="n">claude</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"nonce: </span><span class="si">{</span><span class="n">nonce</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">fenced</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">nonce</span><span class="p">),</span> <span class="s2">"--model"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span>
+</span><span data-line="91">            <span class="s2">"--output-format"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"--tools"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="92">            <span class="s2">"--strict-mcp-config"</span><span class="p">,</span> <span class="s2">"--disable-slash-commands"</span><span class="p">,</span>
+</span><span data-line="93">            <span class="s2">"--no-session-persistence"</span><span class="p">,</span> <span class="s2">"--safe-mode"</span><span class="p">,</span> <span class="s2">"--system-prompt"</span><span class="p">,</span> <span class="n">SYSTEM_PROMPT</span><span class="p">,</span>
+</span><span data-line="94">        <span class="p">]</span>  <span class="c1"># fmt: skip</span>
+</span><span data-line="95">        <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="n">QUIET_ENV_VAR</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">}</span>
+</span><span data-line="96">        <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"crowsnest-screen-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">empty</span><span class="p">:</span>
+</span><span data-line="97">            <span class="n">done</span> <span class="o">=</span> <span class="n">runner</span><span class="p">(</span>
+</span><span data-line="98">                <span class="n">argv</span><span class="p">,</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+</span><span data-line="99">                <span class="n">cwd</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
+</span><span data-line="100">            <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+</span><span data-line="101">        <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="p">:</span>
+</span><span data-line="102">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"claude -p exited </span><span class="si">{</span><span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="103">        <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span>
+</span><span data-line="104">
+</span><span data-line="105">    <span class="k">return</span> <span class="n">ask</span></div>
 
-</span><span data-line="105">
 </span><span data-line="106">
+</span><span data-line="107">
 <div class="viewcode-block" id="model_screen">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.modelscreen.html#crowsnest.modelscreen.model_screen">[docs]</a>
-</span><span data-line="107"><span class="k">def</span><span class="w"> </span><span class="nf">model_screen</span><span class="p">(</span>
-</span><span data-line="108">    <span class="n">inner</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
-</span><span data-line="109">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="110">    <span class="n">ask</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="111">    <span class="n">record</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="112">    <span class="n">budget</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="113"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="114"><span class="w">    </span><span class="sd">"""A screen that runs ``inner`` first and only then asks the model.</span>
-</span><span data-line="115">
-</span><span data-line="116"><span class="sd">    ``inner``'s ``refuse`` and ``hold`` stand as they are (the model is not asked, so an</span>
-</span><span data-line="117"><span class="sd">    ``ok`` can never override them). Otherwise the answer is ``deliver`` for the label</span>
-</span><span data-line="118"><span class="sd">    ``ok`` and ``hold`` for everything else, including an exception or a spent</span>
-</span><span data-line="119"><span class="sd">    ``budget``. It never answers ``refuse``.</span>
-</span><span data-line="120">
-</span><span data-line="121"><span class="sd">    &gt;&gt;&gt; screen = model_screen(lambda doc: 'deliver', ask=lambda text: 'ok')</span>
-</span><span data-line="122"><span class="sd">    &gt;&gt;&gt; screen({'text': 'status?'})</span>
-</span><span data-line="123"><span class="sd">    'deliver'</span>
-</span><span data-line="124"><span class="sd">    &gt;&gt;&gt; model_screen(lambda doc: 'hold', ask=lambda text: 'ok')({'text': 'x'})</span>
-</span><span data-line="125"><span class="sd">    'hold'</span>
-</span><span data-line="126"><span class="sd">    """</span>
-</span><span data-line="127">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.courier</span><span class="w"> </span><span class="kn">import</span> <span class="n">screened_text</span>
-</span><span data-line="128">
-</span><span data-line="129">    <span class="n">asker</span> <span class="o">=</span> <span class="n">ask</span> <span class="ow">or</span> <span class="n">claude_asker</span><span class="p">()</span>
-</span><span data-line="130">
-</span><span data-line="131">    <span class="k">def</span><span class="w"> </span><span class="nf">screen</span><span class="p">(</span><span class="n">doc</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="132">        <span class="n">verdict</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">inner</span><span class="p">(</span><span class="n">doc</span><span class="p">))</span>
-</span><span data-line="133">        <span class="k">if</span> <span class="n">verdict</span> <span class="o">!=</span> <span class="s2">"deliver"</span><span class="p">:</span>
-</span><span data-line="134">            <span class="k">return</span> <span class="n">verdict</span>
-</span><span data-line="135">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="136">            <span class="k">if</span> <span class="n">budget</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="137">                <span class="n">budget</span><span class="o">.</span><span class="n">check</span><span class="p">()</span>
-</span><span data-line="138">            <span class="n">label</span> <span class="o">=</span> <span class="n">label_of</span><span class="p">(</span><span class="n">asker</span><span class="p">(</span><span class="n">screened_text</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))))</span>
-</span><span data-line="139">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a screen that fails holds</span>
-</span><span data-line="140">            <span class="k">if</span> <span class="n">budget</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span>
-</span><span data-line="141">                <span class="n">exc</span><span class="p">,</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">PermissionError</span><span class="p">)</span>
-</span><span data-line="142">            <span class="p">):</span>
-</span><span data-line="143">                <span class="n">budget</span><span class="o">.</span><span class="n">mark_unavailable</span><span class="p">(</span><span class="sa">f</span><span class="s2">"claude cannot start: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="144">            <span class="n">label</span> <span class="o">=</span> <span class="n">HOLD</span>
-</span><span data-line="145">        <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="146">            <span class="k">try</span><span class="p">:</span>
-</span><span data-line="147">                <span class="n">record</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
-</span><span data-line="148">            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a note never changes the verdict</span>
-</span><span data-line="149">                <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
-</span><span data-line="150">
-</span><span data-line="151">                <span class="n">log_failure</span><span class="p">(</span><span class="sa">f</span><span class="s2">"courier: the model screen's record failed: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="152">        <span class="k">return</span> <span class="s2">"deliver"</span> <span class="k">if</span> <span class="n">label</span> <span class="o">==</span> <span class="n">OK</span> <span class="k">else</span> <span class="s2">"hold"</span>
-</span><span data-line="153">
-</span><span data-line="154">    <span class="k">return</span> <span class="n">screen</span></div>
+</span><span data-line="108"><span class="k">def</span><span class="w"> </span><span class="nf">model_screen</span><span class="p">(</span>
+</span><span data-line="109">    <span class="n">inner</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="110">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="111">    <span class="n">ask</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="112">    <span class="n">record</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="113">    <span class="n">budget</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="114"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="115"><span class="w">    </span><span class="sd">"""A screen that runs ``inner`` first and only then asks the model.</span>
+</span><span data-line="116">
+</span><span data-line="117"><span class="sd">    ``inner``'s ``refuse`` and ``hold`` stand as they are (the model is not asked, so an</span>
+</span><span data-line="118"><span class="sd">    ``ok`` can never override them). Otherwise the answer is ``deliver`` for the label</span>
+</span><span data-line="119"><span class="sd">    ``ok`` and ``hold`` for everything else, including an exception or a spent</span>
+</span><span data-line="120"><span class="sd">    ``budget``. It never answers ``refuse``.</span>
+</span><span data-line="121">
+</span><span data-line="122"><span class="sd">    &gt;&gt;&gt; screen = model_screen(lambda doc: 'deliver', ask=lambda text: 'ok')</span>
+</span><span data-line="123"><span class="sd">    &gt;&gt;&gt; screen({'text': 'status?'})</span>
+</span><span data-line="124"><span class="sd">    'deliver'</span>
+</span><span data-line="125"><span class="sd">    &gt;&gt;&gt; model_screen(lambda doc: 'hold', ask=lambda text: 'ok')({'text': 'x'})</span>
+</span><span data-line="126"><span class="sd">    'hold'</span>
+</span><span data-line="127"><span class="sd">    """</span>
+</span><span data-line="128">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.courier</span><span class="w"> </span><span class="kn">import</span> <span class="n">screened_text</span>
+</span><span data-line="129">
+</span><span data-line="130">    <span class="n">asker</span> <span class="o">=</span> <span class="n">ask</span> <span class="ow">or</span> <span class="n">claude_asker</span><span class="p">()</span>
+</span><span data-line="131">
+</span><span data-line="132">    <span class="k">def</span><span class="w"> </span><span class="nf">screen</span><span class="p">(</span><span class="n">doc</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="133">        <span class="n">verdict</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">inner</span><span class="p">(</span><span class="n">doc</span><span class="p">))</span>
+</span><span data-line="134">        <span class="k">if</span> <span class="n">verdict</span> <span class="o">!=</span> <span class="s2">"deliver"</span><span class="p">:</span>
+</span><span data-line="135">            <span class="k">return</span> <span class="n">verdict</span>
+</span><span data-line="136">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="137">            <span class="k">if</span> <span class="n">budget</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="138">                <span class="n">budget</span><span class="o">.</span><span class="n">check</span><span class="p">()</span>
+</span><span data-line="139">            <span class="n">label</span> <span class="o">=</span> <span class="n">label_of</span><span class="p">(</span><span class="n">asker</span><span class="p">(</span><span class="n">screened_text</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))))</span>
+</span><span data-line="140">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a screen that fails holds</span>
+</span><span data-line="141">            <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
+</span><span data-line="142">
+</span><span data-line="143">            <span class="c1"># the type only: an error's text can carry the command line, so the message</span>
+</span><span data-line="144">            <span class="n">log_failure</span><span class="p">(</span>
+</span><span data-line="145">                <span class="sa">f</span><span class="s2">"courier: the model screen could not run, held: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="146">            <span class="p">)</span>
+</span><span data-line="147">            <span class="k">if</span> <span class="n">budget</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span>
+</span><span data-line="148">                <span class="n">exc</span><span class="p">,</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">PermissionError</span><span class="p">)</span>
+</span><span data-line="149">            <span class="p">):</span>
+</span><span data-line="150">                <span class="n">budget</span><span class="o">.</span><span class="n">mark_unavailable</span><span class="p">(</span><span class="sa">f</span><span class="s2">"claude cannot start: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="151">            <span class="n">label</span> <span class="o">=</span> <span class="n">HOLD</span>
+</span><span data-line="152">        <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="153">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="154">                <span class="n">record</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
+</span><span data-line="155">            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a note never changes the verdict</span>
+</span><span data-line="156">                <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
+</span><span data-line="157">
+</span><span data-line="158">                <span class="n">log_failure</span><span class="p">(</span><span class="sa">f</span><span class="s2">"courier: the model screen's record failed: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="159">        <span class="k">return</span> <span class="s2">"deliver"</span> <span class="k">if</span> <span class="n">label</span> <span class="o">==</span> <span class="n">OK</span> <span class="k">else</span> <span class="s2">"hold"</span>
+</span><span data-line="160">
+</span><span data-line="161">    <span class="k">return</span> <span class="n">screen</span></div>
 
-</span><span data-line="155">
-</span><span data-line="156">
-</span><span data-line="157"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="158">    <span class="s2">"SYSTEM_PROMPT"</span><span class="p">,</span>
-</span><span data-line="159">    <span class="s2">"claude_asker"</span><span class="p">,</span>
-</span><span data-line="160">    <span class="s2">"fenced"</span><span class="p">,</span>
-</span><span data-line="161">    <span class="s2">"label_of"</span><span class="p">,</span>
-</span><span data-line="162">    <span class="s2">"model_screen"</span><span class="p">,</span>
-</span><span data-line="163"><span class="p">]</span>
+</span><span data-line="162">
+</span><span data-line="163">
+</span><span data-line="164"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="165">    <span class="s2">"SYSTEM_PROMPT"</span><span class="p">,</span>
+</span><span data-line="166">    <span class="s2">"claude_asker"</span><span class="p">,</span>
+</span><span data-line="167">    <span class="s2">"fenced"</span><span class="p">,</span>
+</span><span data-line="168">    <span class="s2">"label_of"</span><span class="p">,</span>
+</span><span data-line="169">    <span class="s2">"model_screen"</span><span class="p">,</span>
+</span><span data-line="170"><span class="p">]</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -385,7 +392,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=598f17dc"></script>
+      <script src="../../_static/documentation_options.js?v=fdf793c5"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

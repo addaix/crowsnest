@@ -650,8 +650,8 @@ data-aria-dark="Switch to auto color mode">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.intents.html#crowsnest.intents.bursts_in_force">[docs]</a>
 </span><span data-line="449"><span class="k">def</span><span class="w"> </span><span class="nf">bursts_in_force</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
 </span><span data-line="450"><span class="w">    </span><span class="sd">"""The per-minute burst limits the courier last published (``{source or "*": n}``),</span>
-</span><span data-line="451"><span class="sd">    ``{}`` when none. Display only; a value that is not a whole number from 1 to</span>
-</span><span data-line="452"><span class="sd">    :data:`MAX_LIMIT` is ignored."""</span>
+</span><span data-line="451"><span class="sd">    ``{}`` when none. Display only; a value that is not a whole number from 0 (that</span>
+</span><span data-line="452"><span class="sd">    source has none, whatever ``"*"`` says) to :data:`MAX_LIMIT` is ignored."""</span>
 </span><span data-line="453">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">store</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"console"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">LIMITS_DOC</span><span class="si">}</span><span class="s2">.json"</span>
 </span><span data-line="454">    <span class="n">doc</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
 </span><span data-line="455">    <span class="n">table</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bursts"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
@@ -660,7 +660,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="458">    <span class="k">return</span> <span class="p">{</span>
 </span><span data-line="459">        <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="n">v</span>
 </span><span data-line="460">        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span data-line="461">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">v</span> <span class="o">&lt;=</span> <span class="n">MAX_LIMIT</span>
+</span><span data-line="461">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">v</span> <span class="o">&lt;=</span> <span class="n">MAX_LIMIT</span>
 </span><span data-line="462">    <span class="p">}</span></div>
 
 </span><span data-line="463">
@@ -1126,7 +1126,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=598f17dc"></script>
+      <script src="../../_static/documentation_options.js?v=fdf793c5"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
