@@ -1233,7 +1233,7 @@ def _close_each(
     done = [c for c in closed if c["result"] == "closed"]
     if done:
         notify(
-            settings.notify,
+            notify_url(settings.notify),
             f"crowsnest {by} closed {len(done)} session(s)",
             "\n".join(f"{c['name']}: {c['resume']}" for c in done),
         )
@@ -1930,13 +1930,66 @@ def oom_pass(
     return {"set": written, "errors": errors}
 
 
+def _pressure(
+    settings: GuardSettings, *, home, config, reaped: Mapping | None = None
+) -> dict:
+    """The tick's memory-pressure check (:mod:`crowsnest.pressure`). Its sessions are the
+    ones this tick's reaper planned to close and did not (``reaped``), else, with the
+    reaper off, :func:`finished`'s; the push goes to ``[guard] notify``, if set."""
+    from crowsnest import pressure
+
+    url = notify_url(settings.notify)
+
+    def push(title: str, body: str) -> bool:
+        return notify(url, title, body)
+
+    def found() -> dict:
+        if reaped is None:  # the reaper is off: ask the selector itself
+            return finished(home=home, config=config, settings=settings)
+        return from_reap(reaped)
+
+    return pressure.check(
+        below_percent=settings.pressure_below_percent,
+        every_hours=settings.pressure_every_hours,
+        finished=found,
+        notify=push if url else None,
+        state_path=data_dir() / "guard" / "pressure.json",
+    )
+
+
+def from_reap(reaped: Mapping) -> dict:
+    """:func:`finished`'s shape from a :func:`reap` result: the sessions its plan would
+    close (the reaper's own checks, the ledger's included) that it did not close.
+
+    >>> from_reap({'plan': [{'session': {'session_id': 'a'}, 'close': True},
+    ...                     {'session': {'session_id': 'b'}, 'close': False},
+    ...                     {'session': {'session_id': 'c'}, 'close': True}],
+    ...            'closed': [{'session_id': 'c', 'result': 'closed'}]})['finished']
+    ['a']
+    """
+    gone = {
+        c.get("session_id")
+        for c in reaped.get("closed") or ()
+        if c.get("result") == "closed"
+    }
+    plan = list(reaped.get("plan") or ())
+    ids = [
+        r["session"]["session_id"]
+        for r in plan
+        if r.get("close") and r["session"]["session_id"] not in gone
+    ]
+    return {"finished": ids, "archivable": [], "plan": plan}
+
+
 def tick(
     *,
     home: str | Path | None = None,
     config: str | Path | None = None,
     settings: GuardSettings | None = None,
 ) -> dict:
-    """What the timer runs: the OOM pass, then the reaper in ``[guard] reap``'s mode.
+    """What the timer runs: the OOM pass, the reaper in ``[guard] reap``'s mode, then the
+    memory-pressure proposal when ``[guard] pressure_below_percent`` is set
+    (:mod:`crowsnest.pressure`), from the reaper's own plan.
 
     ``"report"`` (the default) plans and closes nothing; ``"apply"`` closes; ``"off"``
     skips the reaper. The last result is kept at ``data_dir()/guard/last.json``.
@@ -1962,6 +2015,10 @@ def tick(
             sessions=sessions,
             home=home,
             config=config,
+        )
+    if settings.pressure_below_percent > 0:
+        out["pressure"] = _pressure(
+            settings, home=home, config=config, reaped=out.get("reap")
         )
     last = data_dir() / "guard" / "last.json"
     try:

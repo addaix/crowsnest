@@ -1593,6 +1593,8 @@ class GuardSettings:
     max_closes: int = 3
     notify: str = ""
     drop_zones: tuple[str, ...] = ()
+    pressure_below_percent: float = 0.0
+    pressure_every_hours: float = 6.0
     oom: dict = field(default_factory=lambda: dict(DFLT_OOM_TIERS))
 
     def __post_init__(self) -> None:
@@ -1629,6 +1631,17 @@ class GuardSettings:
                 "archive_quiet_minutes must be a number of minutes, "
                 f"not {self.archive_quiet_minutes!r}"
             )
+        for key, low in (("pressure_below_percent", 0), ("pressure_every_hours", 0)):
+            value = getattr(self, key)
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value < low
+                or (key == "pressure_below_percent" and value > 100)
+            ):
+                top = " to 100" if key == "pressure_below_percent" else ""
+                raise ValueError(f"{key} must be a number from {low}{top}, not {value!r}")
         if not isinstance(self.require_done, bool):
             # ValueError: `crowsnest` reports bad config cleanly only as ValueError.
             raise ValueError(  # noqa: TRY004
@@ -1669,6 +1682,8 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         max_closes = 3             # at most this many closes per run
         notify = "https://ntfy.sh/<topic>"   # where closes and new lookout links are pushed
         drop_zones = ["~/deploys/site"]  # checkouts a deploy rewrites: their dirt is never a session's work (#321)
+        pressure_below_percent = 10  # tick proposes closing finished sessions below this; 0 (default) = off (#216)
+        pressure_every_hours = 6     # at most one such proposal this often
 
         [guard.oom]
         protected = -300
@@ -1702,6 +1717,8 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "max_closes",
         "notify",
         "drop_zones",
+        "pressure_below_percent",
+        "pressure_every_hours",
         "oom",
     }
     unknown = sorted(set(table) - known)

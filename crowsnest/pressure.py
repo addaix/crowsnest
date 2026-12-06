@@ -1,0 +1,254 @@
+"""Memory pressure: when the machine runs short, propose closing the finished sessions (#216).
+
+Each idle Claude Code session holds a few hundred megabytes. When the machine runs
+short, the sessions that are finished (:func:`crowsnest.guard.finished`: resting, idle,
+nothing unlanded, a ledger that says done) are the memory that costs nothing to free.
+This module notices the shortage and *proposes* the one ``crowsnest close -- <ids>``
+line, oldest idle first. It closes nothing: closing is the person's, or the reaper's in
+``apply`` mode.
+
+The reading
+    :func:`reading` asks ``ps.memory.system_memory()`` (the ``memory`` extra): on macOS
+    ``kern.memorystatus_level`` and the pressure level (1 normal, 2 warn, 4 critical), on
+    Linux ``MemAvailable / MemTotal``. Without ``ps`` it falls back to ``/proc/meminfo``
+    (:func:`crowsnest.guard.meminfo`), so Linux needs no extra. Swap in use is **not** a
+    signal: on macOS it stays high for hours after the pressure that filled it.
+Strained
+    :func:`strained`: available memory below ``[guard] pressure_below_percent``, or a
+    pressure level of warn or worse. ``0`` (the default) turns the whole check off, and
+    ``crowsnest guard tick`` is then what it was.
+The proposal
+    :func:`check` asks ``finished`` (in ``guard tick``: the reaper's own plan of the same
+    tick, so no second pass over git) and, when it finds sessions to close, pushes the
+    line through ``notify=`` (default the ``[guard] notify`` URL), at most once per
+    ``[guard] pressure_every_hours``. A strain with nothing to close, or a ``finished``
+    that fails, is recorded too and not asked again for :data:`RECHECK_HOURS`. State is
+    ``data_dir()/guard/pressure.json``, written atomically; a time in it that lies in the
+    future counts as expired.
+
+Seams: ``read=`` (``() -> mapping`` or a dataclass like ``ps.memory.SystemMemory``),
+``finished=`` (``() -> finished()'s dict``), ``notify=`` (``(title, body) -> bool``),
+``state_path=``.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import math
+import os
+import shlex
+import time
+from collections.abc import Callable, Mapping
+from pathlib import Path
+
+#: macOS pressure levels (``kern.memorystatus_vm_pressure_level``) that count as strain.
+STRAINED_LEVELS = frozenset({2, 4})
+
+#: The fields a reading carries.
+FIELDS = ("available_percent", "pressure", "swap_used", "total")
+
+#: Hours before a strain that found nothing to close (or failed to look) looks again.
+RECHECK_HOURS = 1.0
+
+
+def _from_meminfo(mem: Mapping[str, int]) -> dict:
+    """A reading from ``/proc/meminfo`` bytes.
+
+    >>> _from_meminfo({'MemTotal': 1000, 'MemAvailable': 250, 'SwapTotal': 10, 'SwapFree': 4})
+    {'available_percent': 25.0, 'pressure': None, 'swap_used': 6, 'total': 1000, 'source': 'meminfo'}
+    >>> _from_meminfo({})['available_percent'] is None
+    True
+    """
+    total, avail = mem.get("MemTotal"), mem.get("MemAvailable")
+    swap = (
+        mem["SwapTotal"] - mem["SwapFree"]
+        if "SwapTotal" in mem and "SwapFree" in mem
+        else None
+    )
+    return {
+        "available_percent": round(100 * avail / total, 1)
+        if total and avail is not None
+        else None,
+        "pressure": None,
+        "swap_used": swap,
+        "total": total,
+        "source": "meminfo",
+    }
+
+
+def dflt_read() -> dict:
+    """This machine's reading: ``ps.memory`` when it imports and reads, else
+    ``/proc/meminfo``; ``unavailable`` says why when neither gives a figure (a Mac
+    without the ``memory`` extra)."""
+    try:
+        from ps.memory import system_memory
+
+        m = system_memory()
+        return {**{f: getattr(m, f, None) for f in FIELDS}, "source": "ps.memory"}
+    except Exception:  # noqa: BLE001 -- any failure falls back to /proc/meminfo
+        from crowsnest.guard import meminfo
+
+        got = _from_meminfo(meminfo())
+    if got["available_percent"] is None:
+        got["unavailable"] = "no memory figure here: install crowsnest[memory]"
+    return got
+
+
+def _as_mapping(value) -> dict:
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return dataclasses.asdict(value)
+    return dict(value)
+
+
+def reading(*, read: Callable[[], object] | None = None) -> dict:
+    """One reading, never an exception: ``{"error": ...}`` when it cannot be read.
+
+    >>> reading(read=lambda: {'available_percent': 5.0})['available_percent']
+    5.0
+    >>> 'error' in reading(read=lambda: 1 / 0)
+    True
+    """
+    try:
+        return _as_mapping((read or dflt_read)())
+    except Exception as exc:  # noqa: BLE001 -- a reading never fails the tick
+        return {f: None for f in FIELDS} | {"error": f"{type(exc).__name__}: {exc}"}
+
+
+def _number(value) -> float | None:
+    """``value`` as a finite float, or ``None`` (a bool, a string, NaN are no figure)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if math.isfinite(value) else None
+
+
+def strained(got: Mapping, *, below_percent: float) -> str | None:
+    """Why the machine is short of memory, or ``None``. ``below_percent <= 0`` is off.
+
+    >>> strained({'available_percent': 8.0, 'pressure': 1}, below_percent=10)
+    'available memory 8.0% < 10%'
+    >>> strained({'available_percent': 60.0, 'pressure': 4}, below_percent=10)
+    'memory pressure level 4 (critical)'
+    >>> strained({'available_percent': 60.0, 'pressure': 1, 'swap_used': 9e10}, below_percent=10) is None
+    True
+    >>> strained({'available_percent': 1.0}, below_percent=0) is None
+    True
+    >>> strained({'available_percent': 7.446808, 'pressure': [2]}, below_percent=10)
+    'available memory 7.4% < 10%'
+    >>> strained({'available_percent': '5', 'pressure': '4'}, below_percent=10) is None
+    True
+    """
+    if below_percent <= 0:
+        return None
+    avail = _number(got.get("available_percent"))
+    if avail is not None and avail < below_percent:
+        return f"available memory {avail:.1f}% < {below_percent:g}%"
+    level = _number(got.get("pressure"))
+    if level in STRAINED_LEVELS:
+        return f"memory pressure level {level:g} ({'critical' if level == 4 else 'warn'})"
+    return None
+
+
+def close_line(found: Mapping) -> tuple[str, list[str]]:
+    """``finished()``'s finished, not archivable sessions as one close line, oldest idle first.
+
+    >>> plan = [{'session': {'session_id': 'a', 'idle_hours': 2}},
+    ...         {'session': {'session_id': 'b', 'idle_hours': 30}},
+    ...         {'session': {'session_id': 'c', 'idle_hours': 9}}]
+    >>> close_line({'finished': ['a', 'b', 'c'], 'archivable': ['c'], 'plan': plan})
+    ('crowsnest close -- b a', ['b', 'a'])
+    >>> close_line({'finished': [], 'plan': []})
+    ('', [])
+    """
+    skip = set(found.get("archivable") or ())
+    wanted = [i for i in found.get("finished") or () if i not in skip]
+    idle = {
+        r["session"]["session_id"]: r["session"].get("idle_hours") or 0
+        for r in found.get("plan") or ()
+    }
+    ids = sorted(wanted, key=lambda i: -idle.get(i, 0))
+    return ("crowsnest close -- " + " ".join(map(shlex.quote, ids)) if ids else "", ids)
+
+
+def _load(path: Path) -> dict:
+    """The state file, or ``{}`` when it is missing, unreadable or not an object."""
+    try:
+        got = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def _save(path: Path, state: Mapping) -> None:
+    """Write ``state`` atomically (a temporary file, then ``os.replace``); never raises."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(state))
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def _waiting(state: Mapping, now: float, every_hours: float) -> float | None:
+    """When the last look was, if it is recent enough to wait on; a future time is none."""
+    for key, hours in (("proposed_at", every_hours), ("checked_at", RECHECK_HOURS)):
+        last = _number(state.get(key))
+        if last is not None and last <= now and now - last < hours * 3600:
+            return last
+    return None
+
+
+def _names(found: Mapping, ids: list[str]) -> list[str]:
+    name = {
+        r["session"].get("session_id"): r["session"].get("name")
+        for r in found.get("plan") or ()
+        if isinstance(r.get("session"), Mapping)
+    }
+    return [f"{name.get(i) or i}" for i in ids]
+
+
+def check(
+    *,
+    below_percent: float,
+    every_hours: float,
+    read: Callable[[], Mapping] | None = None,
+    finished: Callable[[], Mapping],
+    notify: Callable[[str, str], bool] | None = None,
+    state_path: str | Path,
+    now: float | None = None,
+) -> dict:
+    """One pressure check, for ``guard tick``: the reading, the strain, and any proposal.
+
+    ``proposed`` is the close line when one was made this time (``notified`` says whether
+    the push went out); ``cooling`` when a proposal was made within ``every_hours``.
+    """
+    now = time.time() if now is None else now
+    got = reading(read=read)
+    try:
+        why = strained(got, below_percent=below_percent)
+    except Exception:  # noqa: BLE001 -- a reading it cannot judge is no strain
+        why = None
+    out: dict = {"reading": got, "strained": why}
+    if not why:
+        return out
+    path = Path(state_path)
+    last = _waiting(_load(path), now, every_hours)
+    if last is not None:
+        return {**out, "cooling": True, "last_looked_at": last}
+    try:
+        found = finished()
+        line, ids = close_line(found)
+    except Exception as exc:  # noqa: BLE001 -- the tick goes on without a proposal
+        _save(path, {"checked_at": now, "why": why})
+        return {**out, "error": f"finished: {type(exc).__name__}: {exc}"}
+    if not ids:
+        _save(path, {"checked_at": now, "why": why})
+        return {**out, "proposed": "", "sessions": []}
+    title = f"Memory is short: {len(ids)} finished session(s) can close"
+    body = f"{why}.\n" + ", ".join(_names(found, ids)) + f"\n{line}"
+    sent = bool(notify and notify(title, body))
+    # A push that did not go out is looked at again soon, not in `every_hours`.
+    key = "proposed_at" if sent or notify is None else "checked_at"
+    _save(path, {key: now, "line": line, "why": why})
+    return {**out, "proposed": line, "sessions": ids, "notified": sent}
