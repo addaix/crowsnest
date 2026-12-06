@@ -168,6 +168,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.guard.last_session"><code class="docutils literal notranslate"><span class="pre">last_session()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.guard.last_words"><code class="docutils literal notranslate"><span class="pre">last_words()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.guard.meminfo"><code class="docutils literal notranslate"><span class="pre">meminfo()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.guard.memory_now"><code class="docutils literal notranslate"><span class="pre">memory_now()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.guard.notify"><code class="docutils literal notranslate"><span class="pre">notify()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.guard.oom_pass"><code class="docutils literal notranslate"><span class="pre">oom_pass()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.guard.plan"><code class="docutils literal notranslate"><span class="pre">plan()</span></code></a></li>
@@ -253,8 +254,9 @@ takes an idle worker first and the lookout last.</p></li>
 </ul>
 <p><a class="reference internal" href="#crowsnest.guard.tick" title="crowsnest.guard.tick"><code class="xref py py-func docutils literal notranslate"><span class="pre">tick()</span></code></a> runs the OOM pass and then the reaper in the mode <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">reap</span></code> names; a
 systemd timer (<a class="reference internal" href="#crowsnest.guard.units" title="crowsnest.guard.units"><code class="xref py py-func docutils literal notranslate"><span class="pre">units()</span></code></a>) runs it every few minutes. Nothing here prints or exits.</p>
-<p>Where there is no <code class="docutils literal notranslate"><span class="pre">/proc</span></code> (macOS), the memory test and the OOM pass are no-ops and the
-cap applies only when <code class="docutils literal notranslate"><span class="pre">max_sessions</span></code> is configured.</p>
+<p>Where there is no <code class="docutils literal notranslate"><span class="pre">/proc</span></code> (macOS), the OOM pass is a no-op, and the memory test and the
+derived cap read <a class="reference internal" href="#crowsnest.guard.memory_now" title="crowsnest.guard.memory_now"><code class="xref py py-func docutils literal notranslate"><span class="pre">memory_now()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">ps.memory</span></code> (the <code class="docutils literal notranslate"><span class="pre">memory</span></code> extra) gives the total and
+the free percentage. Without the extra the cap applies only when <code class="docutils literal notranslate"><span class="pre">max_sessions</span></code> is set.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">meminfo</span><span class="p">(</span><span class="s1">'/nonexistent/meminfo'</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">{}</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">session_cap</span><span class="p">(</span><span class="n">GuardSettings</span><span class="p">(),</span> <span class="p">{})</span>
@@ -315,37 +317,40 @@ cap applies only when <code class="docutils literal notranslate"><span class="pr
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.meminfo" title="crowsnest.guard.meminfo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">meminfo</span></code></a>([path])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">/proc/meminfo</span></code> in bytes, <code class="docutils literal notranslate"><span class="pre">{}</span></code> where there is none (macOS, a test's path).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.notify" title="crowsnest.guard.notify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">notify</span></code></a>(url, title, body, *[, timeout, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.memory_now" title="crowsnest.guard.memory_now"><code class="xref py py-obj docutils literal notranslate"><span class="pre">memory_now</span></code></a>(*[, path, read])</p></td>
+<td><p>This machine's memory in the <a class="reference internal" href="#crowsnest.guard.meminfo" title="crowsnest.guard.meminfo"><code class="xref py py-func docutils literal notranslate"><span class="pre">meminfo()</span></code></a> shape: <code class="docutils literal notranslate"><span class="pre">MemTotal</span></code> and <code class="docutils literal notranslate"><span class="pre">MemAvailable</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.notify" title="crowsnest.guard.notify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">notify</span></code></a>(url, title, body, *[, timeout, ...])</p></td>
 <td><p>POST <code class="docutils literal notranslate"><span class="pre">body</span></code> to an ntfy-style URL; <code class="docutils literal notranslate"><span class="pre">False</span></code> (never an exception) when it fails.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.oom_pass" title="crowsnest.guard.oom_pass"><code class="xref py py-obj docutils literal notranslate"><span class="pre">oom_pass</span></code></a>(*[, home, config, settings, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.oom_pass" title="crowsnest.guard.oom_pass"><code class="xref py py-obj docutils literal notranslate"><span class="pre">oom_pass</span></code></a>(*[, home, config, settings, ...])</p></td>
 <td><p>Write each registered session's tier into its process and every descendant.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.plan" title="crowsnest.guard.plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan</span></code></a>(*[, home, config, settings, sessions, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.plan" title="crowsnest.guard.plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan</span></code></a>(*[, home, config, settings, sessions, ...])</p></td>
 <td><p>Every live session, each <code class="docutils literal notranslate"><span class="pre">{&quot;session&quot;:</span> <span class="pre">row,</span> <span class="pre">&quot;close&quot;:</span> <span class="pre">bool,</span> <span class="pre">&quot;keep_because&quot;:</span> <span class="pre">[...]}</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.reap" title="crowsnest.guard.reap"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reap</span></code></a>(*[, apply, home, config, settings, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.reap" title="crowsnest.guard.reap"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reap</span></code></a>(*[, apply, home, config, settings, ...])</p></td>
 <td><p>The plan, and -- only with <code class="docutils literal notranslate"><span class="pre">apply=True</span></code> -- the closes, at most <code class="docutils literal notranslate"><span class="pre">max_closes</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.resume_line" title="crowsnest.guard.resume_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume_line</span></code></a>(session, *[, settings])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.resume_line" title="crowsnest.guard.resume_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume_line</span></code></a>(session, *[, settings])</p></td>
 <td><p>The shell line that brings a closed session back, in its own account and on its own model.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.scoped_home" title="crowsnest.guard.scoped_home"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scoped_home</span></code></a>(home, *[, config])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.scoped_home" title="crowsnest.guard.scoped_home"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scoped_home</span></code></a>(home, *[, config])</p></td>
 <td><p>The one home <code class="docutils literal notranslate"><span class="pre">home</span></code> names, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for &quot;this machine's homes&quot;.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.session_cap" title="crowsnest.guard.session_cap"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_cap</span></code></a>(settings, mem)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.session_cap" title="crowsnest.guard.session_cap"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_cap</span></code></a>(settings, mem)</p></td>
 <td><p>How many sessions this machine may run: <code class="docutils literal notranslate"><span class="pre">max_sessions</span></code>, else derived from memory.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.tick" title="crowsnest.guard.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(*[, home, config, settings])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.tick" title="crowsnest.guard.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(*[, home, config, settings])</p></td>
 <td><p>What the timer runs: the OOM pass, the reaper in <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">reap</span></code>'s mode, then the memory-pressure proposal when <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">pressure_below_percent</span></code> is set (<a class="reference internal" href="crowsnest.pressure.html#module-crowsnest.pressure" title="crowsnest.pressure"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.pressure</span></code></a>), from the reaper's own plan.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.tier_of" title="crowsnest.guard.tier_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tier_of</span></code></a>(session, settings)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.tier_of" title="crowsnest.guard.tier_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tier_of</span></code></a>(session, settings)</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">oom_score_adj</span></code> a session's processes get, by what it is doing.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.units" title="crowsnest.guard.units"><code class="xref py py-obj docutils literal notranslate"><span class="pre">units</span></code></a>(*[, python, home, path])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.units" title="crowsnest.guard.units"><code class="xref py py-obj docutils literal notranslate"><span class="pre">units</span></code></a>(*[, python, home, path])</p></td>
 <td><p>The systemd units that run <a class="reference internal" href="#crowsnest.guard.tick" title="crowsnest.guard.tick"><code class="xref py py-func docutils literal notranslate"><span class="pre">tick()</span></code></a>, rendered for this machine.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.unlanded" title="crowsnest.guard.unlanded"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unlanded</span></code></a>(dirs, *, since[, is_landed])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.unlanded" title="crowsnest.guard.unlanded"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unlanded</span></code></a>(dirs, *, since[, is_landed])</p></td>
 <td><p>Why work in these directories is not landed; <code class="docutils literal notranslate"><span class="pre">[]</span></code> when all of it is.</p></td>
 </tr>
 </tbody>
@@ -607,6 +612,29 @@ whose transcript changed last wins.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.guard.memory_now">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.guard.</span></span><span class="sig-name descname"><span class="pre">memory_now</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">read</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/guard.html#memory_now"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.guard.memory_now" title="Link to this definition">#</a></dt>
+<dd><p>This machine’s memory in the <a class="reference internal" href="#crowsnest.guard.meminfo" title="crowsnest.guard.meminfo"><code class="xref py py-func docutils literal notranslate"><span class="pre">meminfo()</span></code></a> shape: <code class="docutils literal notranslate"><span class="pre">MemTotal</span></code> and <code class="docutils literal notranslate"><span class="pre">MemAvailable</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">/proc/meminfo</span></code> where there is one; else <a class="reference internal" href="crowsnest.pressure.html#crowsnest.pressure.reading" title="crowsnest.pressure.reading"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.pressure.reading()</span></code></a>
+(<code class="docutils literal notranslate"><span class="pre">ps.memory</span></code>, the <code class="docutils literal notranslate"><span class="pre">memory</span></code> extra), which on a Mac knows the free percentage and
+the total, so the gate and the cap work there too. <code class="docutils literal notranslate"><span class="pre">{}</span></code> when neither gives a figure.
+The Mac’s percentage is <code class="docutils literal notranslate"><span class="pre">kern.memorystatus_level</span></code>: memory that is neither wired nor
+held by the compressor, so it counts app memory macOS can compress as available and the
+floor trips later than on Linux’s stricter <code class="docutils literal notranslate"><span class="pre">MemAvailable</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">memory_now</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s1">'/nonexistent'</span><span class="p">,</span> <span class="n">read</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="p">{</span><span class="s1">'total'</span><span class="p">:</span> <span class="mi">4_000_000_000</span><span class="p">,</span> <span class="s1">'available_percent'</span><span class="p">:</span> <span class="mf">25.0</span><span class="p">})</span>
+</span><span data-line="2"><span class="go">{'MemTotal': 4000000000, 'MemAvailable': 1000000000}</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">memory_now</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s1">'/nonexistent'</span><span class="p">,</span> <span class="n">read</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="p">{</span><span class="s1">'error'</span><span class="p">:</span> <span class="s1">'x'</span><span class="p">})</span>
+</span><span data-line="4"><span class="go">{}</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.guard.notify">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.guard.</span></span><span class="sig-name descname"><span class="pre">notify</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">click</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">priority</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">actions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/guard.html#notify"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.guard.notify" title="Link to this definition">#</a></dt>
 <dd><p>POST <code class="docutils literal notranslate"><span class="pre">body</span></code> to an ntfy-style URL; <code class="docutils literal notranslate"><span class="pre">False</span></code> (never an exception) when it fails.</p>
@@ -842,7 +870,7 @@ session.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=0e942d78"></script>
+      <script src="../_static/documentation_options.js?v=396ca712"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

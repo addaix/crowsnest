@@ -47,6 +47,7 @@ Seams: `read=` (`() -> mapping` or a dataclass like `ps.memory.SystemMemory`),
 |-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`close_line`](#crowsnest.pressure.close_line)(found)                                    | `finished()`'s finished, not archivable sessions as one close line, oldest idle first.                                                                                      |
 | [`dflt_read`](#crowsnest.pressure.dflt_read)()                                          | This machine's reading: `ps.memory` when it imports and reads, else `/proc/meminfo`; `unavailable` says why when neither gives a figure (a Mac without the `memory` extra). |
+| [`number`](#crowsnest.pressure.number)(value)                                        | `value` as a finite float, or `None` (a bool, a string, NaN are no figure).                                                                                                 |
 | [`reading`](#crowsnest.pressure.reading)(\*[, read])                                  | One reading, never an exception: `{"error": ...}` when it cannot be read.                                                                                                   |
 | [`strained`](#crowsnest.pressure.strained)(got, \*, below_percent)                     | Why the machine is short of memory, or `None`.                                                                                                                              |
 
@@ -97,6 +98,13 @@ without the `memory` extra).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.pressure.number(value)
+
+`value` as a finite float, or `None` (a bool, a string, NaN are no figure).
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.pressure.reading(, read=None)
 

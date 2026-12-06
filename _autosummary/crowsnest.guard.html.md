@@ -33,8 +33,9 @@ Three mechanisms here, each answering one way that happened:
 [`tick()`](#crowsnest.guard.tick) runs the OOM pass and then the reaper in the mode `[guard] reap` names; a
 systemd timer ([`units()`](#crowsnest.guard.units)) runs it every few minutes. Nothing here prints or exits.
 
-Where there is no `/proc` (macOS), the memory test and the OOM pass are no-ops and the
-cap applies only when `max_sessions` is configured.
+Where there is no `/proc` (macOS), the OOM pass is a no-op, and the memory test and the
+derived cap read [`memory_now()`](#crowsnest.guard.memory_now): `ps.memory` (the `memory` extra) gives the total and
+the free percentage. Without the extra the cap applies only when `max_sessions` is set.
 
 ```pycon
 >>> meminfo('/nonexistent/meminfo')
@@ -65,6 +66,7 @@ cap applies only when `max_sessions` is configured.
 | [`last_session`](#crowsnest.guard.last_session)(name, \*[, home, names])              | The most recent session that went by `name`: `{session_id, cwd, transcript, active_at, bridge_session_id}`, or `None`.                                                                                                                                                              |
 | [`last_words`](#crowsnest.guard.last_words)(session)                                | The opening and the end of the session's last reply, on one line; `""` if none.                                                                                                                                                                                                     |
 | [`meminfo`](#crowsnest.guard.meminfo)([path])                                    | `/proc/meminfo` in bytes, `{}` where there is none (macOS, a test's path).                                                                                                                                                                                                          |
+| [`memory_now`](#crowsnest.guard.memory_now)(\*[, path, read])                       | This machine's memory in the [`meminfo()`](#crowsnest.guard.meminfo) shape: `MemTotal` and `MemAvailable`.                                                                                                                                                       |
 | [`notify`](#crowsnest.guard.notify)(url, title, body, \*[, timeout, ...])       | POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.                                                                                                                                                                                                       |
 | [`oom_pass`](#crowsnest.guard.oom_pass)(\*[, home, config, settings, ...])        | Write each registered session's tier into its process and every descendant.                                                                                                                                                                                                         |
 | [`plan`](#crowsnest.guard.plan)(\*[, home, config, settings, sessions, ...])  | Every live session, each `{"session": row, "close": bool, "keep_because": [...]}`.                                                                                                                                                                                                  |
@@ -275,6 +277,27 @@ The opening and the end of the session’s last reply, on one line; `""` if none
 ### crowsnest.guard.meminfo(path=None)
 
 `/proc/meminfo` in bytes, `{}` where there is none (macOS, a test’s path).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### crowsnest.guard.memory_now(, path=None, read=None)
+
+This machine’s memory in the [`meminfo()`](#crowsnest.guard.meminfo) shape: `MemTotal` and `MemAvailable`.
+
+`/proc/meminfo` where there is one; else [`crowsnest.pressure.reading()`](crowsnest.pressure.html.md#crowsnest.pressure.reading)
+(`ps.memory`, the `memory` extra), which on a Mac knows the free percentage and
+the total, so the gate and the cap work there too. `{}` when neither gives a figure.
+The Mac’s percentage is `kern.memorystatus_level`: memory that is neither wired nor
+held by the compressor, so it counts app memory macOS can compress as available and the
+floor trips later than on Linux’s stricter `MemAvailable`.
+
+```pycon
+>>> memory_now(path='/nonexistent', read=lambda: {'total': 4_000_000_000, 'available_percent': 25.0})
+{'MemTotal': 4000000000, 'MemAvailable': 1000000000}
+>>> memory_now(path='/nonexistent', read=lambda: {'error': 'x'})
+{}
+```
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]

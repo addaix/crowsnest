@@ -27,6 +27,7 @@ crowsnest.guard
       last_session
       last_words
       meminfo
+      memory_now
       notify
       oom_pass
       plan

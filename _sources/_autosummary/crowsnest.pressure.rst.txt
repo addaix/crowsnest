@@ -19,6 +19,7 @@ crowsnest.pressure
       check
       close_line
       dflt_read
+      number
       reading
       strained
    
