@@ -567,28 +567,32 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="342">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a standing watch needs the text to send at each tick"</span><span class="p">)</span>
 </span><span data-line="343">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_TEXT</span><span class="p">:</span>
 </span><span data-line="344">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the text is </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="si">}</span><span class="s2"> characters; a tick carries </span><span class="si">{</span><span class="n">MAX_TEXT</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="345">    <span class="n">name</span> <span class="o">=</span> <span class="n">job_name</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
-</span><span data-line="346">    <span class="n">sched</span> <span class="o">=</span> <span class="n">scheduler</span> <span class="ow">or</span> <span class="n">dflt_scheduler</span><span class="p">()</span>
-</span><span data-line="347">    <span class="n">out</span> <span class="o">=</span> <span class="n">sched</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
-</span><span data-line="348">        <span class="n">name</span><span class="p">,</span>
-</span><span data-line="349">        <span class="n">command</span><span class="o">=</span><span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">tell_argv</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="n">binary</span><span class="p">)),</span>
-</span><span data-line="350">        <span class="n">every</span><span class="o">=</span><span class="n">every</span><span class="p">,</span>
-</span><span data-line="351">        <span class="n">overlap</span><span class="o">=</span><span class="s2">"skip"</span><span class="p">,</span>
-</span><span data-line="352">        <span class="n">replace</span><span class="o">=</span><span class="n">replace</span><span class="p">,</span>
-</span><span data-line="353">        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
-</span><span data-line="354">    <span class="p">)</span>
-</span><span data-line="355">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"session"</span><span class="p">:</span> <span class="n">session</span><span class="p">}</span></div>
+</span><span data-line="345">    <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
+</span><span data-line="346">        <span class="c1"># a bare positional that starts with '-' is read as an option on every tick, and</span>
+</span><span data-line="347">        <span class="c1"># `target_of` could not read it back: the watch would fail, and be unlistable (#403)</span>
+</span><span data-line="348">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a session name cannot start with '-': </span><span class="si">{</span><span class="n">session</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="349">    <span class="n">name</span> <span class="o">=</span> <span class="n">job_name</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
+</span><span data-line="350">    <span class="n">sched</span> <span class="o">=</span> <span class="n">scheduler</span> <span class="ow">or</span> <span class="n">dflt_scheduler</span><span class="p">()</span>
+</span><span data-line="351">    <span class="n">out</span> <span class="o">=</span> <span class="n">sched</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
+</span><span data-line="352">        <span class="n">name</span><span class="p">,</span>
+</span><span data-line="353">        <span class="n">command</span><span class="o">=</span><span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">tell_argv</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="n">binary</span><span class="p">)),</span>
+</span><span data-line="354">        <span class="n">every</span><span class="o">=</span><span class="n">every</span><span class="p">,</span>
+</span><span data-line="355">        <span class="n">overlap</span><span class="o">=</span><span class="s2">"skip"</span><span class="p">,</span>
+</span><span data-line="356">        <span class="n">replace</span><span class="o">=</span><span class="n">replace</span><span class="p">,</span>
+</span><span data-line="357">        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+</span><span data-line="358">    <span class="p">)</span>
+</span><span data-line="359">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"session"</span><span class="p">:</span> <span class="n">session</span><span class="p">}</span></div>
 
-</span><span data-line="356">
-</span><span data-line="357">
+</span><span data-line="360">
+</span><span data-line="361">
 <div class="viewcode-block" id="remove">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.standing.html#crowsnest.standing.remove">[docs]</a>
-</span><span data-line="358"><span class="k">def</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="359"><span class="w">    </span><span class="sd">"""Stop a standing watch (whenthen keeps its definition aside)."""</span>
-</span><span data-line="360">    <span class="n">sched</span> <span class="o">=</span> <span class="n">scheduler</span> <span class="ow">or</span> <span class="n">dflt_scheduler</span><span class="p">()</span>
-</span><span data-line="361">    <span class="k">if</span> <span class="n">watch_of</span><span class="p">(</span><span class="n">sched</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">name</span><span class="p">))</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="362">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is a whenthen job but not a standing watch"</span><span class="p">)</span>
-</span><span data-line="363">    <span class="k">return</span> <span class="n">sched</span><span class="o">.</span><span class="n">rm</span><span class="p">(</span><span class="n">name</span><span class="p">)</span></div>
+</span><span data-line="362"><span class="k">def</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="363"><span class="w">    </span><span class="sd">"""Stop a standing watch (whenthen keeps its definition aside)."""</span>
+</span><span data-line="364">    <span class="n">sched</span> <span class="o">=</span> <span class="n">scheduler</span> <span class="ow">or</span> <span class="n">dflt_scheduler</span><span class="p">()</span>
+</span><span data-line="365">    <span class="k">if</span> <span class="n">watch_of</span><span class="p">(</span><span class="n">sched</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">name</span><span class="p">))</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="366">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is a whenthen job but not a standing watch"</span><span class="p">)</span>
+</span><span data-line="367">    <span class="k">return</span> <span class="n">sched</span><span class="o">.</span><span class="n">rm</span><span class="p">(</span><span class="n">name</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -617,7 +621,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=5fb54713"></script>
+      <script src="../../_static/documentation_options.js?v=684dcd79"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
