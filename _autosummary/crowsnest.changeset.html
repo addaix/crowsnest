@@ -163,6 +163,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.changeset.MAX_CHANGES"><code class="docutils literal notranslate"><span class="pre">MAX_CHANGES</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.NOTHING"><code class="docutils literal notranslate"><span class="pre">NOTHING</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.PASS"><code class="docutils literal notranslate"><span class="pre">PASS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.SEARCH_LIMIT"><code class="docutils literal notranslate"><span class="pre">SEARCH_LIMIT</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.STEP_TIMEOUT_S"><code class="docutils literal notranslate"><span class="pre">STEP_TIMEOUT_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.TAIL_CHARS"><code class="docutils literal notranslate"><span class="pre">TAIL_CHARS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.TEST_EXTRAS"><code class="docutils literal notranslate"><span class="pre">TEST_EXTRAS</span></code></a></li>
@@ -295,6 +296,9 @@ out), <code class="docutils literal notranslate"><span class="pre">dependents=</
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.TAIL_CHARS" title="crowsnest.changeset.TAIL_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TAIL_CHARS</span></code></a></p></td>
 <td><p>How much of a failing step's output is kept.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.SEARCH_LIMIT" title="crowsnest.changeset.SEARCH_LIMIT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SEARCH_LIMIT</span></code></a></p></td>
+<td><p>How many search hits one query asks for; a full page is an error of the set (#423).</p></td>
 </tr>
 </tbody>
 </table>
@@ -441,6 +445,12 @@ workspace could not be made, nobody’s change) and <code class="docutils litera
 <dd class="field-odd"><p>Verdicts</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.changeset.SEARCH_LIMIT">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">SEARCH_LIMIT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">50</span></span><a class="headerlink" href="#crowsnest.changeset.SEARCH_LIMIT" title="Link to this definition">#</a></dt>
+<dd><p>How many search hits one query asks for; a full page is an error of the set (#423).</p>
 </dd></dl>
 
 <dl class="py data">
@@ -670,7 +680,7 @@ verdict is never kept: it is no verdict on the changes.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=a3c45db4"></script>
+      <script src="../_static/documentation_options.js?v=943cd7de"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

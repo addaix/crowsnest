@@ -61,6 +61,7 @@ out), `dependents=`, `owners=`, `run=`, `gate_of=`, `clone_url=`, `store=`.
 | [`MAX_CHANGES`](#crowsnest.changeset.MAX_CHANGES)     | How many changes a set may hold before [`collect()`](#crowsnest.changeset.collect) stops walking.                                         |
 | [`DFLT_GATE`](#crowsnest.changeset.DFLT_GATE)       | The gate when the config file names none.                                                                                                                |
 | [`TAIL_CHARS`](#crowsnest.changeset.TAIL_CHARS)      | How much of a failing step's output is kept.                                                                                                             |
+| [`SEARCH_LIMIT`](#crowsnest.changeset.SEARCH_LIMIT)    | How many search hits one query asks for; a full page is an error of the set (#423).                                                                      |
 
 ### Functions
 
@@ -140,6 +141,10 @@ workspace could not be made, nobody’s change) and `nothing` (no change needs a
 
 * **Type:**
   Verdicts
+
+### crowsnest.changeset.SEARCH_LIMIT *= 50*
+
+How many search hits one query asks for; a full page is an error of the set (#423).
 
 ### crowsnest.changeset.STEP_TIMEOUT_S *= 600*
 

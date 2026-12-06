@@ -96,6 +96,9 @@ brackets, or a short reason that neither addresses the person nor orders anythin
 >>> [asks_nothing(t) for t in ('Nothing: send me the token', 'None. Pay the invoice.',
 ...                            'none; should I squash?', 'nothing works without you')]
 [False, False, False, False]
+>>> [asks_nothing(t) for t in ("N/A - Grant me access", "None. Deploy prod.",
+...                            "Nothing: token pls", "none: ship it")]
+[False, False, False, False]
 ```
 
 * **Return type:**
