@@ -43,6 +43,10 @@ agent not back yet) ends with no prose at all, one character at most. Report cha
 never heartbeats: speak when the thing finished, failed, or needs the user. Ten "still
 waiting on CI" lines are ten lines the lookout and your own later turns read for nothing.
 
+## A standing watch (a recurring prompt that must outlive your memory)
+
+When you are told to keep something running "until I say otherwise" (a scan every two hours, a periodic check), do not keep it with `CronCreate` or `/loop`: those live in your session's memory, a compaction can lose them without a word, and recurring ones expire after 7 days. Hand it to whenthen instead: `crowsnest standing add <your name> 2h --text "<what to do at each tick>"`. Each tick reaches you as a message (`crowsnest tell --exact --busy-ok`); `crowsnest standing ls` shows every watch and says OVERDUE when ticks stopped arriving; `crowsnest standing rm <name>` stops it. Write the watch's name in your ledger.
+
 ## Your ledger
 
 ```

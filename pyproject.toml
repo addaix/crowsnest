@@ -41,9 +41,11 @@ Issues = "https://github.com/addaix/crowsnest/issues"
 fast = ["orjson>=3.9.15"]
 # The early conflict warning (#305) runs mergeset's collision oracle.
 integrate = ["mergeset>=0.0.46"]
+# Standing watches (#245) are kept by whenthen, the fleet's durable scheduler.
+schedule = ["whenthen>=0.0.17"]
 # The page server (crowsnest.page_server.mk_app), run behind enlace on thorwhalen.com.
 server = ["fastapi>=0.110"]
-dev = ["pytest>=7.0", "ruff>=0.1.0", "orjson>=3.9.15", "fastapi>=0.110", "httpx>=0.27"]
+dev = ["pytest>=7.0", "ruff>=0.1.0", "orjson>=3.9.15", "fastapi>=0.110", "httpx>=0.27", "whenthen>=0.0.17"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["crowsnest"]
