@@ -617,7 +617,12 @@ def digest(
     ledger_dir: str | Path | None = None,
     with_finished: bool = False,
     refresh: bool = False,
+    cards: bool = False,
+    card_limit: int | None = None,
     ref_state=None,
+    card_store=None,
+    card_fetch=None,
+    synthesiser=None,
 ) -> dict:
     """What the person has to do (:mod:`crowsnest.digest`, #213): ``{"found", "markdown",
     "refresh", "made_at"}``. ``found`` is :func:`crowsnest.digest.collect`'s sections,
@@ -629,6 +634,11 @@ def digest(
     (:func:`crowsnest.refstate.refresh`, one listing each), and its result is ``refresh``.
     Without it the digest never fetches; an issue the store has not seen within
     ``state_of``'s window counts as open and says so.
+
+    ``cards`` makes (with ``gh`` and a local ``claude -p``) the synthesised card of the
+    first ``card_limit`` issues whose stored card is out of date, then shows every stored
+    card (:mod:`crowsnest.cards`, #379); its counts are ``cards``. Without it nothing is
+    asked and the page is as it was.
 
     ``with_finished`` adds the reaper's close line (:func:`finished`; it reads git, so it
     is slower). It covers this machine's local homes, or ``home`` alone, whatever the
@@ -651,13 +661,36 @@ def digest(
     done = finished(home=home, config=config) if with_finished else None
     kw = {"ref_state": ref_state} if ref_state is not None else {}
     found = _digest.collect(doc, **kw)
+    made, card_of = None, None
+    if cards:
+        from crowsnest import cards as _cards
+
+        store = _cards.dflt_store() if card_store is None else card_store
+        made = _cards.refresh(
+            found,
+            store=store,
+            synthesiser=synthesiser,
+            limit=_cards.DFLT_LIMIT if card_limit is None else card_limit,
+            **({"fetch": card_fetch} if card_fetch is not None else {}),
+        )
+        if made["failed"]:
+            notes.append(f"{made['failed']} cards could not be made this time")
+
+        def card_of(url):
+            return _cards.card_for(url, store=store)
+
     markdown = _digest.render(
-        found, finished=done, made_at=str(doc.get("made_at") or ""), notes=notes
+        found,
+        finished=done,
+        made_at=str(doc.get("made_at") or ""),
+        notes=notes,
+        card_of=card_of,
     )
     return {
         "found": found,
         "markdown": markdown,
         "refresh": refreshed,
+        "cards": made,
         "made_at": doc.get("made_at"),
     }
 
