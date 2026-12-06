@@ -608,6 +608,7 @@ def digest(
     all_homes: bool = False,
     finished: bool = False,
     refresh: bool = False,
+    cards: bool = False,
     out: str = "",
 ) -> str:
     """What you have to do, as Markdown: one card per ask, deduplicated by issue.
@@ -619,11 +620,18 @@ def digest(
     git), and (5), folded, the rows that ask for nothing or whose issues are all closed.
     Issue states come from the refs store `crowsnest publish --refs` fills; `--refresh`
     asks GitHub first about the repositories the asks name (one listing each), and
-    without it an issue whose state is unknown counts as open. `--out PATH` writes the
+    without it an issue whose state is unknown counts as open. `--cards` also makes, for
+    the issues with the most sessions waiting, what to do, the recommendation and the
+    command copied from the issue (`gh` and a local `claude -p`, cached until the issue
+    or the asks change). `--out PATH` writes the
     file, replacing it (then `annals publish PATH`, or any publisher).
     """
     text = tools.digest(
-        home=home, all_homes=all_homes, with_finished=finished, refresh=refresh
+        home=home,
+        all_homes=all_homes,
+        with_finished=finished,
+        refresh=refresh,
+        cards=cards,
     )["markdown"]
     if out:
         target = Path(out).expanduser().resolve()

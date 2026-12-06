@@ -222,12 +222,14 @@ def clean(text) -> str:
     """One string, safe to publish in Markdown: the page's sanitiser, then any link to
     something other than ``http(s)`` defused.
 
-    >>> clean('a <b> [x](javascript:alert(1)) [y](https://e.org)')
-    'a &lt;b&gt; [x]\\\\(javascript:alert(1)) [y](https://e.org)'
+    >>> clean('a "q" <b> [x](javascript:alert(1)) [y](https://e.org)')
+    'a "q" &lt;b&gt; [x]\\\\(javascript:alert(1)) [y](https://e.org)'
     """
     from crowsnest.egress import Sanitizer
 
-    return _UNSAFE_LINK.sub(r"]\\(", Sanitizer().text(text))
+    # Quotes are safe in Markdown and its HTML; only `<`, `>` and `&` stay escaped.
+    safe = Sanitizer().text(text).replace("&quot;", '"').replace("&#x27;", "'")
+    return _UNSAFE_LINK.sub(r"]\\(", safe)
 
 
 def _label(url: str) -> str:
@@ -273,6 +275,37 @@ def _open_hint(row: Mapping) -> str:
     return " — " + _code(clean(command))
 
 
+def _fenced(text: str, lang: str = "") -> list[str]:
+    """``text`` in a code block fenced longer than any backtick run inside it.
+
+    >>> _fenced('a ``` b', 'bash')
+    ['````bash', 'a ``` b', '````']
+    """
+    fence = "`" * max(3, max((len(m) for m in re.findall(r"`+", text)), default=0) + 1)
+    return [fence + lang, *text.splitlines(), fence]
+
+
+def _synthesis(made: Mapping | None) -> list[str]:
+    """A card's synthesised lines (:mod:`crowsnest.cards`), or nothing."""
+    from crowsnest.live import publishable
+
+    if not made:
+        return []
+    out = []
+    if made.get("what"):
+        stale = (
+            " *(the issue says this may already be done)*" if made.get("stale") else ""
+        )
+        out += [f"**Do:** {clean(made['what'])}{stale}", ""]
+    if made.get("recommendation"):
+        out += [f"**Recommended:** {clean(made['recommendation'])}", ""]
+    if made.get("command"):
+        out += [*_fenced(publishable(made["command"]), "bash"), ""]
+    if made.get("browser_steps"):
+        out += [f"**In the browser:** {clean(made['browser_steps'])}", ""]
+    return out
+
+
 def render(
     found: Mapping,
     *,
@@ -280,8 +313,14 @@ def render(
     made_at: str = "",
     title: str = "What waits for you",
     notes: tuple[str, ...] | list[str] = (),
+    card_of: Callable[[str], Mapping | None] | None = None,
 ) -> str:
-    """The digest as Markdown, one line per paragraph."""
+    """The digest as Markdown, one line per paragraph.
+
+    ``card_of(url)`` is a card's stored synthesis (:func:`crowsnest.cards.card_for`); when
+    given, each issue's card opens with what to do, the recommendation, the command and
+    the browser steps it holds. ``None`` (the default) shows the asks alone.
+    """
     lines = [f"# {title}", ""]
     n_cards = len(found["by_ref"]) + len(found["no_ref"])
     head = (
@@ -316,6 +355,7 @@ def render(
             f"### 2.{i} [{_label(card['url'])}]({card['url']}): {name}{unknown}",
             "",
         ]
+        lines += _synthesis(card_of(card["url"]) if card_of else None)
         for ask in card["asks"]:
             lines += [*_quote(ask), ""]
         lines += ["**Waiting on it:** " + ", ".join(_who(r) for r in card["rows"]), ""]
