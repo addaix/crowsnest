@@ -511,7 +511,7 @@ def cards_from_annals(*, run: Callable[[Sequence[str], float], str] | None = Non
     argv = ["annals", "ls", "--tag", CARD_TAG, "--json"]
 
     def default(argv: Sequence[str], timeout: float) -> str:
-        return subprocess.run(  # noqa: S603 -- a fixed argv
+        return subprocess.run(
             list(argv), capture_output=True, text=True, timeout=timeout, check=False
         ).stdout
 
