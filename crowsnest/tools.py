@@ -618,29 +618,48 @@ def digest(
     with_finished: bool = False,
     refresh: bool = False,
     ref_state=None,
-) -> str:
-    """What the person has to do, as Markdown: one card per open issue the asks name,
-    the sessions blocked on a prompt, the asks with no issue, and, folded, the rows that
-    are not actually waiting (:mod:`crowsnest.digest`, #213).
+) -> dict:
+    """What the person has to do (:mod:`crowsnest.digest`, #213): ``{"found", "markdown",
+    "refresh", "made_at"}``. ``found`` is :func:`crowsnest.digest.collect`'s sections,
+    ``markdown`` the page: one card per open issue the asks name, the sessions blocked on
+    a prompt, the asks with no issue, and, folded, the rows that are not waiting.
 
-    ``with_finished`` adds the reaper's close line for the finished sessions
-    (:func:`finished`; it reads git, so it is slower). Issue states come from the
-    refstate store; ``refresh`` first asks GitHub again about the repositories the asks
-    name that the store has not seen lately (:func:`crowsnest.refstate.refresh`, one
-    listing per repository). Without it the digest never fetches, and an issue whose
-    state is unknown counts as open.
+    Issue states come from the refstate store; ``refresh`` first asks GitHub again about
+    the repositories the asks name that the store has not seen lately
+    (:func:`crowsnest.refstate.refresh`, one listing each), and its result is ``refresh``.
+    Without it the digest never fetches; an issue the store has not seen within
+    ``state_of``'s window counts as open and says so.
+
+    ``with_finished`` adds the reaper's close line (:func:`finished`; it reads git, so it
+    is slower). It covers this machine's local homes, or ``home`` alone, whatever the
+    triage read: a remote home's sessions cannot be closed from here.
     """
     from crowsnest import digest as _digest
 
     doc = triage(home=home, all_homes=all_homes, config=config, ledger_dir=ledger_dir)
+    notes, refreshed = [], None
     if refresh:
         from crowsnest import refstate
 
         repos = _digest.named_repos(doc)
-        refstate.refresh(repos, limit=len(repos))
+        refreshed = refstate.refresh(repos, limit=len(repos)) if repos else None
+        if refreshed and refreshed.get("failed"):
+            notes.append(
+                f"{len(refreshed['failed'])} of {len(repos)} repositories could not be "
+                "listed; their issues read as not cached"
+            )
     done = finished(home=home, config=config) if with_finished else None
     kw = {"ref_state": ref_state} if ref_state is not None else {}
-    return _digest.digest(doc, finished=done, **kw)
+    found = _digest.collect(doc, **kw)
+    markdown = _digest.render(
+        found, finished=done, made_at=str(doc.get("made_at") or ""), notes=notes
+    )
+    return {
+        "found": found,
+        "markdown": markdown,
+        "refresh": refreshed,
+        "made_at": doc.get("made_at"),
+    }
 
 
 def _ledgers_for(labels, ledger_dir) -> dict:

@@ -620,15 +620,18 @@ def digest(
     Issue states come from the refs store `crowsnest publish --refs` fills; `--refresh`
     asks GitHub first about the repositories the asks name (one listing each), and
     without it an issue whose state is unknown counts as open. `--out PATH` writes the
-    file (then `annals publish PATH`, or any publisher).
+    file, replacing it (then `annals publish PATH`, or any publisher).
     """
     text = tools.digest(
         home=home, all_homes=all_homes, with_finished=finished, refresh=refresh
-    )
+    )["markdown"]
     if out:
-        target = Path(out).expanduser()
+        target = Path(out).expanduser().resolve()
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
-        return f"wrote {target} ({len(text.splitlines())} lines)"
+        return (
+            f"wrote {target} ({len(text.splitlines())} lines; replaces any earlier copy)"
+        )
     return text
 
 

@@ -87,18 +87,85 @@ def test_an_issue_whose_state_is_unknown_counts_as_open_and_says_so():
     assert "state not cached" in text
 
 
+def test_merged_and_closed_issues_are_done():
+    def state(url):
+        return {"state": "merged" if url.endswith("/6") else "open", "title": "t"}
+
+    found = digest.collect(_triage(_row("a", "land o/r#6")), ref_state=state)
+    assert not found["by_ref"]
+    assert found["not_waiting"][0]["why"] == "every issue it names is closed"
+
+
+def test_one_card_for_an_issue_named_as_issue_pull_fragment_or_other_case():
+    found = _found(
+        _row("a", "o/r#5"),
+        _row("b", f"{REPO}/pull/5/files"),
+        _row("c", f"{REPO}/issues/5#issuecomment-1"),
+        _row("d", "O/R#5"),
+    )
+    (card,) = found["by_ref"]
+    assert [r["label"] for r in card["rows"]] == ["a", "b", "c", "d"]
+
+
+def test_a_line_naming_many_issues_puts_every_one_on_a_card():
+    found = _found(_row("a", " ".join(f"o/r#{n}" for n in range(100, 140))))
+    assert len(found["by_ref"]) == 40
+
+
+def test_a_line_that_goes_on_to_ask_is_never_folded_away():
+    found = _found(
+        _row("a", "nothing works without your token"),
+        _row("b", "N/A for now but pay the invoice"),
+        _row("c", "none (all landed)"),
+    )
+    assert [i["row"]["label"] for i in found["no_ref"]] == ["a", "b"]
+    assert [i["row"]["label"] for i in found["not_waiting"]] == ["c"]
+
+
+def test_a_blocked_needs_you_row_still_waits_on_its_issues():
+    found = _found(_row("a", "o/r#3", status="waiting", waiting_for="permission"))
+    assert [r["label"] for r in found["blocked"]] == ["a"]
+    assert [r["label"] for r in found["by_ref"][0]["rows"]] == ["a"]
+
+
+def test_published_text_is_sanitised():
+    token = "ghp_" + "A" * 36
+    found = _found(
+        _row("a", f"use {token} please"),
+        _row("b", "edit /Users/someone/x.py </details><script>x</script>"),
+        _row("c", "click [here](javascript:alert(1)) about o/r#3"),
+    )
+    text = digest.render(found)
+    assert token not in text and "/Users/someone" not in text
+    assert "<script>" not in text and "</details><" not in text
+    assert "](javascript:" not in text
+
+
+def test_two_sessions_with_one_label_in_two_homes_are_both_listed():
+    found = _found(_row("a", "o/r#3", home="mac"), _row("a", "o/r#3", home="iq"))
+    assert len(found["by_ref"][0]["rows"]) == 2
+
+
+def test_the_cli_writes_the_file_whole_and_says_where(tmp_path, monkeypatch):
+    from crowsnest import __main__ as cli
+
+    monkeypatch.setattr(tools, "triage", lambda **k: _triage(_row("a", "o/r#3")))
+    target = tmp_path / "new" / "d.md"
+    said = cli.digest(out=str(target))
+    assert str(target.resolve()) in said and target.read_text().startswith("# What")
+
+
 def test_blocked_sessions_come_first_from_any_group():
     found = _found(
         _row("asker", "o/r#3", status="waiting", waiting_for="permission: Bash"),
         others=[_row("worker", status="waiting", waiting_for="a question")],
     )
     assert [r["label"] for r in found["blocked"]] == ["asker", "worker"]
-    assert not found["by_ref"]  # a blocked row is not also a card
     text = digest.render(found)
-    assert text.index("## 1.") < text.index("**permission: Bash**") < text.index("## 2.")
+    assert text.index("## 1.") < text.index("`permission: Bash`") < text.index("## 2.")
 
 
-def test_the_markdown_links_issues_and_sessions_and_never_hard_wraps():
+def test_the_markdown_links_issues_and_sessions():
     found = _found(
         _row(
             "a", "decide o/r#3", session_url="https://claude.ai/code/session_x", home="iq"
@@ -135,7 +202,7 @@ def test_the_digest_never_fetches_by_default(monkeypatch):
         refstate, "refresh", lambda *a, **k: (_ for _ in ()).throw(AssertionError)
     )
     monkeypatch.setattr(tools, "triage", lambda **k: _triage(_row("a", "o/r#3")))
-    text = tools.digest()
+    text = tools.digest()["markdown"]
     assert asked == [f"{REPO}/issues/3"] and "o/r#3" in text
 
 
