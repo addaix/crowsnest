@@ -45,7 +45,7 @@ from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from crowsnest.config import CONSOLE_SOURCE, DFLT_DELIVER_SOURCES, SOURCE
 from crowsnest.live import publishable
@@ -57,6 +57,9 @@ from crowsnest.publish import (
     ssh_command,
     try_lock,
 )
+
+if TYPE_CHECKING:
+    from crowsnest.registry import LiveSession
 
 __all__ = [
     "COLLECTIONS",
@@ -1541,7 +1544,7 @@ def tick(
             )
         )
 
-    def retry_held(intent: str, doc: Mapping, path: Path) -> None:
+    def retry_held(intent: str, doc: dict, path: Path) -> None:
         # A message held for its own session (or the watcher) is tried again: it goes
         # out when its source's burst has room, and then takes that room.
         source = source_of(doc)
@@ -2273,9 +2276,9 @@ def approval_link(page: str, intent: str) -> str:
 
 def _the_lookout(
     watcher: Iterable[str],
-    lookouts: Callable[..., Any],
+    lookouts: Callable[[], Iterable[LiveSession]] | None,
     find: Callable[..., Any],
-):
+) -> LiveSession | None:
     """The one session a message to "lookout" goes to: the first name in ``watcher`` that
     ``find`` resolves to a live session, else the first of ``lookouts()`` (sessions in a
     lookout's directory, by name so the choice is the same every tick); ``None`` if none.
