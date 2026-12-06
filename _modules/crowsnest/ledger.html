@@ -242,545 +242,593 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="58">
 </span><span data-line="59"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="60">
-</span><span data-line="61"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-</span><span data-line="62"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-</span><span data-line="63"><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-</span><span data-line="64"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
-</span><span data-line="65"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
-</span><span data-line="66"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span data-line="67">
-</span><span data-line="68"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.paths</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
-</span><span data-line="69">
-</span><span data-line="70"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="71">    <span class="s2">"FIELDS"</span><span class="p">,</span>
-</span><span data-line="72">    <span class="s2">"FREE_HEADING"</span><span class="p">,</span>
-</span><span data-line="73">    <span class="s2">"LEDGER_DIRNAME"</span><span class="p">,</span>
-</span><span data-line="74">    <span class="s2">"STAMP_SEP"</span><span class="p">,</span>
-</span><span data-line="75">    <span class="s2">"files_touched"</span><span class="p">,</span>
-</span><span data-line="76">    <span class="s2">"find_ledgers"</span><span class="p">,</span>
-</span><span data-line="77">    <span class="s2">"ledger_conflicts"</span><span class="p">,</span>
-</span><span data-line="78">    <span class="s2">"ledger_dir"</span><span class="p">,</span>
-</span><span data-line="79">    <span class="s2">"ledger_path"</span><span class="p">,</span>
-</span><span data-line="80">    <span class="s2">"list_ledgers"</span><span class="p">,</span>
-</span><span data-line="81">    <span class="s2">"read_ledger"</span><span class="p">,</span>
-</span><span data-line="82">    <span class="s2">"record_session"</span><span class="p">,</span>
-</span><span data-line="83">    <span class="s2">"safe_name"</span><span class="p">,</span>
-</span><span data-line="84">    <span class="s2">"session_entries"</span><span class="p">,</span>
-</span><span data-line="85">    <span class="s2">"split_stamp"</span><span class="p">,</span>
-</span><span data-line="86">    <span class="s2">"stamped"</span><span class="p">,</span>
-</span><span data-line="87">    <span class="s2">"update_ledger"</span><span class="p">,</span>
-</span><span data-line="88"><span class="p">]</span>
-</span><span data-line="89">
-</span><span data-line="90"><span class="c1">#: The subdirectory of the data directory that holds the ledgers.</span>
-</span><span data-line="91"><span class="n">LEDGER_DIRNAME</span> <span class="o">=</span> <span class="s2">"ledger"</span>
-</span><span data-line="92">
-</span><span data-line="93"><span class="c1">#: The fixed fields, in the order they are written. Two are mechanical (``last_asked``,</span>
-</span><span data-line="94"><span class="c1">#: ``last_said``: the hook writes them from the transcript) and three are judgements</span>
-</span><span data-line="95"><span class="c1">#: (``state``, ``open_questions``, ``decisions``: the session itself writes those). The</span>
-</span><span data-line="96"><span class="c1">#: last three are identity, also mechanical: ``sessions`` is the append-only list of</span>
-</span><span data-line="97"><span class="c1">#: every session that has written here (:func:`record_session`), and ``renamed_from`` /</span>
-</span><span data-line="98"><span class="c1">#: ``renamed_to`` link the ledgers one session wrote under two names (crowsnest#42).</span>
-</span><span data-line="99"><span class="n">FIELDS</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="100">    <span class="s2">"state"</span><span class="p">,</span>
-</span><span data-line="101">    <span class="s2">"state_at"</span><span class="p">,</span>
-</span><span data-line="102">    <span class="s2">"last_asked"</span><span class="p">,</span>
-</span><span data-line="103">    <span class="s2">"last_said"</span><span class="p">,</span>
-</span><span data-line="104">    <span class="s2">"open_questions"</span><span class="p">,</span>
-</span><span data-line="105">    <span class="s2">"decisions"</span><span class="p">,</span>
-</span><span data-line="106">    <span class="s2">"sessions"</span><span class="p">,</span>
-</span><span data-line="107">    <span class="s2">"renamed_from"</span><span class="p">,</span>
-</span><span data-line="108">    <span class="s2">"renamed_to"</span><span class="p">,</span>
-</span><span data-line="109">    <span class="s2">"files_touched"</span><span class="p">,</span>
-</span><span data-line="110">    <span class="s2">"not_run"</span><span class="p">,</span>
-</span><span data-line="111">    <span class="s2">"stale"</span><span class="p">,</span>
-</span><span data-line="112"><span class="p">)</span>
-</span><span data-line="113">
-</span><span data-line="114"><span class="c1">#: The fields a new ledger is created with. The rename links are added only when a</span>
-</span><span data-line="115"><span class="c1">#: rename happens, so an ordinary ledger does not carry two empty lines about one.</span>
-</span><span data-line="116"><span class="n">_TEMPLATE_FIELDS</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">FIELDS</span><span class="p">[:</span><span class="mi">7</span><span class="p">]</span> <span class="k">if</span> <span class="n">f</span> <span class="o">!=</span> <span class="s2">"state_at"</span><span class="p">)</span>
-</span><span data-line="117">
-</span><span data-line="118"><span class="c1">#: Everything from the first heading at this level down is the human's, and is never</span>
-</span><span data-line="119"><span class="c1">#: rewritten. A new ledger is created with this one heading and nothing under it.</span>
-</span><span data-line="120"><span class="n">FREE_HEADING</span> <span class="o">=</span> <span class="s2">"## Notes"</span>
-</span><span data-line="121">
-</span><span data-line="122"><span class="c1">#: What separates a field's timestamp from its text, in the fields that carry one.</span>
-</span><span data-line="123"><span class="n">STAMP_SEP</span> <span class="o">=</span> <span class="s2">" · "</span>
-</span><span data-line="124">
-</span><span data-line="125"><span class="n">_LABELS</span> <span class="o">=</span> <span class="p">{</span><span class="n">field</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">):</span> <span class="n">field</span> <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">FIELDS</span><span class="p">}</span>
-</span><span data-line="126"><span class="n">_FIELD_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^("</span> <span class="o">+</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_LABELS</span><span class="p">)</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"):[ \t]?(.*)$"</span><span class="p">)</span>
-</span><span data-line="127"><span class="n">_HEADING_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^#{2,}\s"</span><span class="p">)</span>
-</span><span data-line="128"><span class="n">_UNSAFE_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^A-Za-z0-9._-]+"</span><span class="p">)</span>
-</span><span data-line="129">
+</span><span data-line="61"><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+</span><span data-line="62"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+</span><span data-line="63"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+</span><span data-line="64"><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+</span><span data-line="65"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+</span><span data-line="66"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
+</span><span data-line="67"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="68">
+</span><span data-line="69"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.paths</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
+</span><span data-line="70">
+</span><span data-line="71"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="72">    <span class="s2">"FIELDS"</span><span class="p">,</span>
+</span><span data-line="73">    <span class="s2">"FREE_HEADING"</span><span class="p">,</span>
+</span><span data-line="74">    <span class="s2">"LEDGER_DIRNAME"</span><span class="p">,</span>
+</span><span data-line="75">    <span class="s2">"STAMP_SEP"</span><span class="p">,</span>
+</span><span data-line="76">    <span class="s2">"files_touched"</span><span class="p">,</span>
+</span><span data-line="77">    <span class="s2">"find_ledgers"</span><span class="p">,</span>
+</span><span data-line="78">    <span class="s2">"ledger_conflicts"</span><span class="p">,</span>
+</span><span data-line="79">    <span class="s2">"ledger_dir"</span><span class="p">,</span>
+</span><span data-line="80">    <span class="s2">"ledger_path"</span><span class="p">,</span>
+</span><span data-line="81">    <span class="s2">"list_ledgers"</span><span class="p">,</span>
+</span><span data-line="82">    <span class="s2">"read_ledger"</span><span class="p">,</span>
+</span><span data-line="83">    <span class="s2">"record_session"</span><span class="p">,</span>
+</span><span data-line="84">    <span class="s2">"safe_name"</span><span class="p">,</span>
+</span><span data-line="85">    <span class="s2">"session_entries"</span><span class="p">,</span>
+</span><span data-line="86">    <span class="s2">"split_stamp"</span><span class="p">,</span>
+</span><span data-line="87">    <span class="s2">"stamped"</span><span class="p">,</span>
+</span><span data-line="88">    <span class="s2">"update_ledger"</span><span class="p">,</span>
+</span><span data-line="89"><span class="p">]</span>
+</span><span data-line="90">
+</span><span data-line="91"><span class="c1">#: The subdirectory of the data directory that holds the ledgers.</span>
+</span><span data-line="92"><span class="n">LEDGER_DIRNAME</span> <span class="o">=</span> <span class="s2">"ledger"</span>
+</span><span data-line="93">
+</span><span data-line="94"><span class="c1">#: The fixed fields, in the order they are written. Two are mechanical (``last_asked``,</span>
+</span><span data-line="95"><span class="c1">#: ``last_said``: the hook writes them from the transcript) and three are judgements</span>
+</span><span data-line="96"><span class="c1">#: (``state``, ``open_questions``, ``decisions``: the session itself writes those). The</span>
+</span><span data-line="97"><span class="c1">#: last three are identity, also mechanical: ``sessions`` is the append-only list of</span>
+</span><span data-line="98"><span class="c1">#: every session that has written here (:func:`record_session`), and ``renamed_from`` /</span>
+</span><span data-line="99"><span class="c1">#: ``renamed_to`` link the ledgers one session wrote under two names (crowsnest#42).</span>
+</span><span data-line="100"><span class="n">FIELDS</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="101">    <span class="s2">"state"</span><span class="p">,</span>
+</span><span data-line="102">    <span class="s2">"state_at"</span><span class="p">,</span>
+</span><span data-line="103">    <span class="s2">"last_asked"</span><span class="p">,</span>
+</span><span data-line="104">    <span class="s2">"last_said"</span><span class="p">,</span>
+</span><span data-line="105">    <span class="s2">"open_questions"</span><span class="p">,</span>
+</span><span data-line="106">    <span class="s2">"decisions"</span><span class="p">,</span>
+</span><span data-line="107">    <span class="s2">"sessions"</span><span class="p">,</span>
+</span><span data-line="108">    <span class="s2">"renamed_from"</span><span class="p">,</span>
+</span><span data-line="109">    <span class="s2">"renamed_to"</span><span class="p">,</span>
+</span><span data-line="110">    <span class="s2">"files_touched"</span><span class="p">,</span>
+</span><span data-line="111">    <span class="s2">"not_run"</span><span class="p">,</span>
+</span><span data-line="112">    <span class="s2">"stale"</span><span class="p">,</span>
+</span><span data-line="113"><span class="p">)</span>
+</span><span data-line="114">
+</span><span data-line="115"><span class="c1">#: The fields a new ledger is created with. The rename links are added only when a</span>
+</span><span data-line="116"><span class="c1">#: rename happens, so an ordinary ledger does not carry two empty lines about one.</span>
+</span><span data-line="117"><span class="n">_TEMPLATE_FIELDS</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">FIELDS</span><span class="p">[:</span><span class="mi">7</span><span class="p">]</span> <span class="k">if</span> <span class="n">f</span> <span class="o">!=</span> <span class="s2">"state_at"</span><span class="p">)</span>
+</span><span data-line="118">
+</span><span data-line="119"><span class="c1">#: Everything from the first heading at this level down is the human's, and is never</span>
+</span><span data-line="120"><span class="c1">#: rewritten. A new ledger is created with this one heading and nothing under it.</span>
+</span><span data-line="121"><span class="n">FREE_HEADING</span> <span class="o">=</span> <span class="s2">"## Notes"</span>
+</span><span data-line="122">
+</span><span data-line="123"><span class="c1">#: What separates a field's timestamp from its text, in the fields that carry one.</span>
+</span><span data-line="124"><span class="n">STAMP_SEP</span> <span class="o">=</span> <span class="s2">" · "</span>
+</span><span data-line="125">
+</span><span data-line="126"><span class="n">_LABELS</span> <span class="o">=</span> <span class="p">{</span><span class="n">field</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">):</span> <span class="n">field</span> <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">FIELDS</span><span class="p">}</span>
+</span><span data-line="127"><span class="n">_FIELD_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^("</span> <span class="o">+</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_LABELS</span><span class="p">)</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"):[ \t]?(.*)$"</span><span class="p">)</span>
+</span><span data-line="128"><span class="n">_HEADING_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^#{2,}\s"</span><span class="p">)</span>
+</span><span data-line="129"><span class="n">_UNSAFE_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^A-Za-z0-9._-]+"</span><span class="p">)</span>
 </span><span data-line="130">
-</span><span data-line="131"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="132"><span class="c1"># Where</span>
-</span><span data-line="133">
+</span><span data-line="131">
+</span><span data-line="132"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="133"><span class="c1"># Where</span>
 </span><span data-line="134">
-</span><span data-line="135"><span class="k">def</span><span class="w"> </span><span class="nf">_dir</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="136">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">path</span> <span class="k">else</span> <span class="n">data_dir</span><span class="p">()</span> <span class="o">/</span> <span class="n">LEDGER_DIRNAME</span>
-</span><span data-line="137">
+</span><span data-line="135">
+</span><span data-line="136"><span class="k">def</span><span class="w"> </span><span class="nf">_dir</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="137">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">path</span> <span class="k">else</span> <span class="n">data_dir</span><span class="p">()</span> <span class="o">/</span> <span class="n">LEDGER_DIRNAME</span>
 </span><span data-line="138">
+</span><span data-line="139">
 <div class="viewcode-block" id="ledger_dir">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.ledger_dir">[docs]</a>
-</span><span data-line="139"><span class="k">def</span><span class="w"> </span><span class="nf">ledger_dir</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="140"><span class="w">    </span><span class="sd">"""Where ledgers live: ``path`` when given, else ``&lt;data dir&gt;/ledger``.</span>
-</span><span data-line="141">
-</span><span data-line="142"><span class="sd">    The directory is not created here; :func:`update_ledger` creates it when it writes.</span>
-</span><span data-line="143"><span class="sd">    """</span>
-</span><span data-line="144">    <span class="k">return</span> <span class="n">_dir</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></div>
+</span><span data-line="140"><span class="k">def</span><span class="w"> </span><span class="nf">ledger_dir</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="141"><span class="w">    </span><span class="sd">"""Where ledgers live: ``path`` when given, else ``&lt;data dir&gt;/ledger``.</span>
+</span><span data-line="142">
+</span><span data-line="143"><span class="sd">    The directory is not created here; :func:`update_ledger` creates it when it writes.</span>
+</span><span data-line="144"><span class="sd">    """</span>
+</span><span data-line="145">    <span class="k">return</span> <span class="n">_dir</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></div>
 
-</span><span data-line="145">
 </span><span data-line="146">
+</span><span data-line="147">
 <div class="viewcode-block" id="safe_name">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.safe_name">[docs]</a>
-</span><span data-line="147"><span class="k">def</span><span class="w"> </span><span class="nf">safe_name</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="148"><span class="w">    </span><span class="sd">"""A session name as a file stem: anything outside ``[A-Za-z0-9._-]`` becomes a dash.</span>
-</span><span data-line="149">
-</span><span data-line="150"><span class="sd">    Session names come from ``claude -n &lt;name&gt;`` and are not constrained to be filenames.</span>
-</span><span data-line="151">
-</span><span data-line="152"><span class="sd">    &gt;&gt;&gt; safe_name('cn/xa needs you')</span>
-</span><span data-line="153"><span class="sd">    'cn-xa-needs-you'</span>
-</span><span data-line="154"><span class="sd">    &gt;&gt;&gt; safe_name('  ')</span>
-</span><span data-line="155"><span class="sd">    'unnamed'</span>
-</span><span data-line="156"><span class="sd">    """</span>
-</span><span data-line="157">    <span class="k">return</span> <span class="n">_UNSAFE_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"-"</span><span class="p">,</span> <span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"-."</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"unnamed"</span></div>
+</span><span data-line="148"><span class="k">def</span><span class="w"> </span><span class="nf">safe_name</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="149"><span class="w">    </span><span class="sd">"""A session name as a file stem: anything outside ``[A-Za-z0-9._-]`` becomes a dash.</span>
+</span><span data-line="150">
+</span><span data-line="151"><span class="sd">    Session names come from ``claude -n &lt;name&gt;`` and are not constrained to be filenames.</span>
+</span><span data-line="152">
+</span><span data-line="153"><span class="sd">    &gt;&gt;&gt; safe_name('cn/xa needs you')</span>
+</span><span data-line="154"><span class="sd">    'cn-xa-needs-you'</span>
+</span><span data-line="155"><span class="sd">    &gt;&gt;&gt; safe_name('  ')</span>
+</span><span data-line="156"><span class="sd">    'unnamed'</span>
+</span><span data-line="157"><span class="sd">    """</span>
+</span><span data-line="158">    <span class="k">return</span> <span class="n">_UNSAFE_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"-"</span><span class="p">,</span> <span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"-."</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"unnamed"</span></div>
 
-</span><span data-line="158">
 </span><span data-line="159">
+</span><span data-line="160">
 <div class="viewcode-block" id="ledger_path">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.ledger_path">[docs]</a>
-</span><span data-line="160"><span class="k">def</span><span class="w"> </span><span class="nf">ledger_path</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="161"><span class="w">    </span><span class="sd">"""The file one session's ledger lives in, whether or not it exists yet.</span>
-</span><span data-line="162">
-</span><span data-line="163"><span class="sd">    &gt;&gt;&gt; ledger_path('lookout', ledger_dir='/x/y').as_posix()</span>
-</span><span data-line="164"><span class="sd">    '/x/y/lookout.md'</span>
-</span><span data-line="165"><span class="sd">    """</span>
-</span><span data-line="166">    <span class="k">return</span> <span class="n">_dir</span><span class="p">(</span><span class="n">ledger_dir</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">safe_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">.md"</span></div>
+</span><span data-line="161"><span class="k">def</span><span class="w"> </span><span class="nf">ledger_path</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="162"><span class="w">    </span><span class="sd">"""The file one session's ledger lives in, whether or not it exists yet.</span>
+</span><span data-line="163">
+</span><span data-line="164"><span class="sd">    &gt;&gt;&gt; ledger_path('lookout', ledger_dir='/x/y').as_posix()</span>
+</span><span data-line="165"><span class="sd">    '/x/y/lookout.md'</span>
+</span><span data-line="166"><span class="sd">    """</span>
+</span><span data-line="167">    <span class="k">return</span> <span class="n">_dir</span><span class="p">(</span><span class="n">ledger_dir</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">safe_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">.md"</span></div>
 
-</span><span data-line="167">
 </span><span data-line="168">
-</span><span data-line="169"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="170"><span class="c1"># Stamped values</span>
-</span><span data-line="171">
+</span><span data-line="169">
+</span><span data-line="170"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="171"><span class="c1"># Stamped values</span>
 </span><span data-line="172">
+</span><span data-line="173">
 <div class="viewcode-block" id="stamped">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.stamped">[docs]</a>
-</span><span data-line="173"><span class="k">def</span><span class="w"> </span><span class="nf">stamped</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="174"><span class="w">    </span><span class="sd">"""A one-line field value carrying its time: ``&lt;when&gt; · &lt;what&gt;``.</span>
-</span><span data-line="175">
-</span><span data-line="176"><span class="sd">    &gt;&gt;&gt; stamped('Fixed and merged.', '2026-09-06T18:14:22+00:00')</span>
-</span><span data-line="177"><span class="sd">    '2026-09-06T18:14:22+00:00 · Fixed and merged.'</span>
-</span><span data-line="178"><span class="sd">    &gt;&gt;&gt; stamped('two\\nlines')</span>
-</span><span data-line="179"><span class="sd">    'two lines'</span>
-</span><span data-line="180"><span class="sd">    """</span>
-</span><span data-line="181">    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">((</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-</span><span data-line="182">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">at</span><span class="si">}{</span><span class="n">STAMP_SEP</span><span class="si">}{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">at</span> <span class="k">else</span> <span class="n">text</span></div>
+</span><span data-line="174"><span class="k">def</span><span class="w"> </span><span class="nf">stamped</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="175"><span class="w">    </span><span class="sd">"""A one-line field value carrying its time: ``&lt;when&gt; · &lt;what&gt;``.</span>
+</span><span data-line="176">
+</span><span data-line="177"><span class="sd">    &gt;&gt;&gt; stamped('Fixed and merged.', '2026-09-06T18:14:22+00:00')</span>
+</span><span data-line="178"><span class="sd">    '2026-09-06T18:14:22+00:00 · Fixed and merged.'</span>
+</span><span data-line="179"><span class="sd">    &gt;&gt;&gt; stamped('two\\nlines')</span>
+</span><span data-line="180"><span class="sd">    'two lines'</span>
+</span><span data-line="181"><span class="sd">    """</span>
+</span><span data-line="182">    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">((</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+</span><span data-line="183">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">at</span><span class="si">}{</span><span class="n">STAMP_SEP</span><span class="si">}{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">at</span> <span class="k">else</span> <span class="n">text</span></div>
 
-</span><span data-line="183">
 </span><span data-line="184">
+</span><span data-line="185">
 <div class="viewcode-block" id="split_stamp">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.split_stamp">[docs]</a>
-</span><span data-line="185"><span class="k">def</span><span class="w"> </span><span class="nf">split_stamp</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="186"><span class="w">    </span><span class="sd">"""A stamped value back into ``(when, what)``; ``('', value)`` when it carries no time.</span>
-</span><span data-line="187">
-</span><span data-line="188"><span class="sd">    &gt;&gt;&gt; split_stamp('2026-09-06T18:14:22+00:00 · Fixed and merged.')</span>
-</span><span data-line="189"><span class="sd">    ('2026-09-06T18:14:22+00:00', 'Fixed and merged.')</span>
-</span><span data-line="190"><span class="sd">    &gt;&gt;&gt; split_stamp('just words')</span>
-</span><span data-line="191"><span class="sd">    ('', 'just words')</span>
-</span><span data-line="192"><span class="sd">    """</span>
-</span><span data-line="193">    <span class="n">when</span><span class="p">,</span> <span class="n">sep</span><span class="p">,</span> <span class="n">what</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="n">STAMP_SEP</span><span class="p">)</span>
-</span><span data-line="194">    <span class="k">return</span> <span class="p">(</span><span class="n">when</span><span class="p">,</span> <span class="n">what</span><span class="p">)</span> <span class="k">if</span> <span class="n">sep</span> <span class="k">else</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span></div>
+</span><span data-line="186"><span class="k">def</span><span class="w"> </span><span class="nf">split_stamp</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="187"><span class="w">    </span><span class="sd">"""A stamped value back into ``(when, what)``; ``('', value)`` when it carries no time.</span>
+</span><span data-line="188">
+</span><span data-line="189"><span class="sd">    &gt;&gt;&gt; split_stamp('2026-09-06T18:14:22+00:00 · Fixed and merged.')</span>
+</span><span data-line="190"><span class="sd">    ('2026-09-06T18:14:22+00:00', 'Fixed and merged.')</span>
+</span><span data-line="191"><span class="sd">    &gt;&gt;&gt; split_stamp('just words')</span>
+</span><span data-line="192"><span class="sd">    ('', 'just words')</span>
+</span><span data-line="193"><span class="sd">    """</span>
+</span><span data-line="194">    <span class="n">when</span><span class="p">,</span> <span class="n">sep</span><span class="p">,</span> <span class="n">what</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="n">STAMP_SEP</span><span class="p">)</span>
+</span><span data-line="195">    <span class="k">return</span> <span class="p">(</span><span class="n">when</span><span class="p">,</span> <span class="n">what</span><span class="p">)</span> <span class="k">if</span> <span class="n">sep</span> <span class="k">else</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span></div>
 
-</span><span data-line="195">
 </span><span data-line="196">
-</span><span data-line="197"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="198"><span class="c1"># The format</span>
-</span><span data-line="199">
+</span><span data-line="197">
+</span><span data-line="198"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="199"><span class="c1"># The format</span>
 </span><span data-line="200">
-</span><span data-line="201"><span class="k">def</span><span class="w"> </span><span class="nf">_split</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
-</span><span data-line="202"><span class="w">    </span><span class="sd">"""A ledger's three regions: the preamble, the fields with their raw lines, the free part.</span>
-</span><span data-line="203">
-</span><span data-line="204"><span class="sd">    A field's raw lines are kept exactly as they were read, so a field nobody asked to</span>
-</span><span data-line="205"><span class="sd">    change is written back byte for byte. Only a label in :data:`FIELDS` opens a field;</span>
-</span><span data-line="206"><span class="sd">    any other line joins whatever came before it.</span>
-</span><span data-line="207"><span class="sd">    """</span>
-</span><span data-line="208">    <span class="n">preamble</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="209">    <span class="n">fields</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="210">    <span class="n">free</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="211">    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()):</span>
-</span><span data-line="212">        <span class="k">if</span> <span class="n">_HEADING_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
-</span><span data-line="213">            <span class="n">free</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="n">index</span><span class="p">:]</span>
-</span><span data-line="214">            <span class="k">break</span>
-</span><span data-line="215">        <span class="n">match</span> <span class="o">=</span> <span class="n">_FIELD_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-</span><span data-line="216">        <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
-</span><span data-line="217">            <span class="n">fields</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">_LABELS</span><span class="p">[</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)],</span> <span class="p">[</span><span class="n">line</span><span class="p">]))</span>
-</span><span data-line="218">        <span class="k">elif</span> <span class="n">fields</span><span class="p">:</span>
-</span><span data-line="219">            <span class="n">fields</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-</span><span data-line="220">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="221">            <span class="n">preamble</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-</span><span data-line="222">    <span class="k">if</span> <span class="n">fields</span><span class="p">:</span>  <span class="c1"># the blank line before the free part is the free part's, not a field's</span>
-</span><span data-line="223">        <span class="n">last</span> <span class="o">=</span> <span class="n">fields</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span>
-</span><span data-line="224">        <span class="n">moved</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="225">        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">last</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">last</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="226">            <span class="n">moved</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">last</span><span class="o">.</span><span class="n">pop</span><span class="p">())</span>
-</span><span data-line="227">        <span class="n">free</span> <span class="o">=</span> <span class="n">moved</span> <span class="o">+</span> <span class="n">free</span>
-</span><span data-line="228">    <span class="k">return</span> <span class="n">preamble</span><span class="p">,</span> <span class="n">fields</span><span class="p">,</span> <span class="n">free</span>
-</span><span data-line="229">
+</span><span data-line="201">
+</span><span data-line="202"><span class="k">def</span><span class="w"> </span><span class="nf">_split</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+</span><span data-line="203"><span class="w">    </span><span class="sd">"""A ledger's three regions: the preamble, the fields with their raw lines, the free part.</span>
+</span><span data-line="204">
+</span><span data-line="205"><span class="sd">    A field's raw lines are kept exactly as they were read, so a field nobody asked to</span>
+</span><span data-line="206"><span class="sd">    change is written back byte for byte. Only a label in :data:`FIELDS` opens a field;</span>
+</span><span data-line="207"><span class="sd">    any other line joins whatever came before it.</span>
+</span><span data-line="208"><span class="sd">    """</span>
+</span><span data-line="209">    <span class="n">preamble</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="210">    <span class="n">fields</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="211">    <span class="n">free</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="212">    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()):</span>
+</span><span data-line="213">        <span class="k">if</span> <span class="n">_HEADING_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+</span><span data-line="214">            <span class="n">free</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="n">index</span><span class="p">:]</span>
+</span><span data-line="215">            <span class="k">break</span>
+</span><span data-line="216">        <span class="n">match</span> <span class="o">=</span> <span class="n">_FIELD_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="217">        <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
+</span><span data-line="218">            <span class="n">fields</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">_LABELS</span><span class="p">[</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)],</span> <span class="p">[</span><span class="n">line</span><span class="p">]))</span>
+</span><span data-line="219">        <span class="k">elif</span> <span class="n">fields</span><span class="p">:</span>
+</span><span data-line="220">            <span class="n">fields</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="221">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="222">            <span class="n">preamble</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="223">    <span class="k">if</span> <span class="n">fields</span><span class="p">:</span>  <span class="c1"># the blank line before the free part is the free part's, not a field's</span>
+</span><span data-line="224">        <span class="n">last</span> <span class="o">=</span> <span class="n">fields</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span>
+</span><span data-line="225">        <span class="n">moved</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="226">        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">last</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">last</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="227">            <span class="n">moved</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">last</span><span class="o">.</span><span class="n">pop</span><span class="p">())</span>
+</span><span data-line="228">        <span class="n">free</span> <span class="o">=</span> <span class="n">moved</span> <span class="o">+</span> <span class="n">free</span>
+</span><span data-line="229">    <span class="k">return</span> <span class="n">preamble</span><span class="p">,</span> <span class="n">fields</span><span class="p">,</span> <span class="n">free</span>
 </span><span data-line="230">
-</span><span data-line="231"><span class="k">def</span><span class="w"> </span><span class="nf">_value_of</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="232"><span class="w">    </span><span class="sd">"""The value a field's raw lines carry, without its label and without trailing blanks."""</span>
-</span><span data-line="233">    <span class="n">head</span> <span class="o">=</span> <span class="n">_FIELD_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">raw</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>  <span class="c1"># raw[0] is how the field was found</span>
-</span><span data-line="234">    <span class="n">rest</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">[</span><span class="mi">1</span><span class="p">:]]</span>
-</span><span data-line="235">    <span class="k">while</span> <span class="n">rest</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">rest</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="236">        <span class="n">rest</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
-</span><span data-line="237">    <span class="k">if</span> <span class="ow">not</span> <span class="n">rest</span><span class="p">:</span>
-</span><span data-line="238">        <span class="k">return</span> <span class="n">head</span>
-</span><span data-line="239">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(([</span><span class="n">head</span><span class="p">]</span> <span class="k">if</span> <span class="n">head</span> <span class="k">else</span> <span class="p">[])</span> <span class="o">+</span> <span class="n">rest</span><span class="p">)</span>
-</span><span data-line="240">
+</span><span data-line="231">
+</span><span data-line="232"><span class="k">def</span><span class="w"> </span><span class="nf">_value_of</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="233"><span class="w">    </span><span class="sd">"""The value a field's raw lines carry, without its label and without trailing blanks."""</span>
+</span><span data-line="234">    <span class="n">head</span> <span class="o">=</span> <span class="n">_FIELD_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">raw</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>  <span class="c1"># raw[0] is how the field was found</span>
+</span><span data-line="235">    <span class="n">rest</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">[</span><span class="mi">1</span><span class="p">:]]</span>
+</span><span data-line="236">    <span class="k">while</span> <span class="n">rest</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">rest</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="237">        <span class="n">rest</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+</span><span data-line="238">    <span class="k">if</span> <span class="ow">not</span> <span class="n">rest</span><span class="p">:</span>
+</span><span data-line="239">        <span class="k">return</span> <span class="n">head</span>
+</span><span data-line="240">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(([</span><span class="n">head</span><span class="p">]</span> <span class="k">if</span> <span class="n">head</span> <span class="k">else</span> <span class="p">[])</span> <span class="o">+</span> <span class="n">rest</span><span class="p">)</span>
 </span><span data-line="241">
-</span><span data-line="242"><span class="k">def</span><span class="w"> </span><span class="nf">_render</span><span class="p">(</span><span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="243"><span class="w">    </span><span class="sd">"""The lines one field occupies. A sequence becomes bullets; one plain line stays inline.</span>
-</span><span data-line="244">
-</span><span data-line="245"><span class="sd">    &gt;&gt;&gt; _render('state', 'working')</span>
-</span><span data-line="246"><span class="sd">    ['state: working']</span>
-</span><span data-line="247"><span class="sd">    &gt;&gt;&gt; _render('decisions', ['ship on green', 'squash'])</span>
-</span><span data-line="248"><span class="sd">    ['decisions:', '- ship on green', '- squash']</span>
-</span><span data-line="249"><span class="sd">    &gt;&gt;&gt; _render('open questions', '')</span>
-</span><span data-line="250"><span class="sd">    ['open questions:']</span>
-</span><span data-line="251"><span class="sd">    """</span>
-</span><span data-line="252">    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span data-line="253">        <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()]</span>
-</span><span data-line="254">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="255">        <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"- </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">value</span><span class="p">]</span>
-</span><span data-line="256">    <span class="k">while</span> <span class="n">parts</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="257">        <span class="n">parts</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
-</span><span data-line="258">    <span class="k">if</span> <span class="ow">not</span> <span class="n">parts</span><span class="p">:</span>
-</span><span data-line="259">        <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">:"</span><span class="p">]</span>
-</span><span data-line="260">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
-</span><span data-line="261">        <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
-</span><span data-line="262">    <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">:"</span><span class="p">,</span> <span class="o">*</span><span class="n">parts</span><span class="p">]</span>
-</span><span data-line="263">
+</span><span data-line="242">
+</span><span data-line="243"><span class="k">def</span><span class="w"> </span><span class="nf">_render</span><span class="p">(</span><span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="244"><span class="w">    </span><span class="sd">"""The lines one field occupies. A sequence becomes bullets; one plain line stays inline.</span>
+</span><span data-line="245">
+</span><span data-line="246"><span class="sd">    &gt;&gt;&gt; _render('state', 'working')</span>
+</span><span data-line="247"><span class="sd">    ['state: working']</span>
+</span><span data-line="248"><span class="sd">    &gt;&gt;&gt; _render('decisions', ['ship on green', 'squash'])</span>
+</span><span data-line="249"><span class="sd">    ['decisions:', '- ship on green', '- squash']</span>
+</span><span data-line="250"><span class="sd">    &gt;&gt;&gt; _render('open questions', '')</span>
+</span><span data-line="251"><span class="sd">    ['open questions:']</span>
+</span><span data-line="252"><span class="sd">    """</span>
+</span><span data-line="253">    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span data-line="254">        <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()]</span>
+</span><span data-line="255">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="256">        <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"- </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">value</span><span class="p">]</span>
+</span><span data-line="257">    <span class="k">while</span> <span class="n">parts</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="258">        <span class="n">parts</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+</span><span data-line="259">    <span class="k">if</span> <span class="ow">not</span> <span class="n">parts</span><span class="p">:</span>
+</span><span data-line="260">        <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">:"</span><span class="p">]</span>
+</span><span data-line="261">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
+</span><span data-line="262">        <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
+</span><span data-line="263">    <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">:"</span><span class="p">,</span> <span class="o">*</span><span class="n">parts</span><span class="p">]</span>
 </span><span data-line="264">
-</span><span data-line="265"><span class="k">def</span><span class="w"> </span><span class="nf">_flat</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="266"><span class="w">    </span><span class="sd">"""A field value as one comparable string."""</span>
-</span><span data-line="267">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">value</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="p">[])</span>
-</span><span data-line="268">    <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">part</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">)</span>
-</span><span data-line="269">
+</span><span data-line="265">
+</span><span data-line="266"><span class="k">def</span><span class="w"> </span><span class="nf">_flat</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="267"><span class="w">    </span><span class="sd">"""A field value as one comparable string."""</span>
+</span><span data-line="268">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">value</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="p">[])</span>
+</span><span data-line="269">    <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">part</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">)</span>
 </span><span data-line="270">
-</span><span data-line="271"><span class="k">def</span><span class="w"> </span><span class="nf">_template</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="272">    <span class="n">body</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">field</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'_'</span><span class="p">,</span><span class="w"> </span><span class="s1">' '</span><span class="p">)</span><span class="si">}</span><span class="s2">:"</span> <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">_TEMPLATE_FIELDS</span><span class="p">)</span>
-</span><span data-line="273">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"# </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">FREE_HEADING</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
-</span><span data-line="274">
+</span><span data-line="271">
+</span><span data-line="272"><span class="k">def</span><span class="w"> </span><span class="nf">_template</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="273">    <span class="n">body</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">field</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'_'</span><span class="p">,</span><span class="w"> </span><span class="s1">' '</span><span class="p">)</span><span class="si">}</span><span class="s2">:"</span> <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">_TEMPLATE_FIELDS</span><span class="p">)</span>
+</span><span data-line="274">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"# </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">FREE_HEADING</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
 </span><span data-line="275">
-</span><span data-line="276"><span class="k">def</span><span class="w"> </span><span class="nf">_write</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="277"><span class="w">    </span><span class="sd">"""Replace the file in one step, so a hook killed mid-write leaves the old one intact."""</span>
-</span><span data-line="278">    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="279">    <span class="n">tmp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.tmp"</span><span class="p">)</span>  <span class="c1"># hidden: readers and mirrors skip it</span>
-</span><span data-line="280">    <span class="n">tmp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-</span><span data-line="281">    <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
-</span><span data-line="282">
+</span><span data-line="276">
+</span><span data-line="277"><span class="k">def</span><span class="w"> </span><span class="nf">_write</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="278"><span class="w">    </span><span class="sd">"""Replace the file in one step, so a hook killed mid-write leaves the old one intact."""</span>
+</span><span data-line="279">    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="280">    <span class="n">tmp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.tmp"</span><span class="p">)</span>  <span class="c1"># hidden: readers and mirrors skip it</span>
+</span><span data-line="281">    <span class="n">tmp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</span><span data-line="282">    <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
 </span><span data-line="283">
-</span><span data-line="284"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="285"><span class="c1"># Read, write, list</span>
-</span><span data-line="286">
+</span><span data-line="284">
+</span><span data-line="285"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="286"><span class="c1"># Read, write, list</span>
 </span><span data-line="287">
+</span><span data-line="288">
 <div class="viewcode-block" id="read_ledger">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.read_ledger">[docs]</a>
-</span><span data-line="288"><span class="k">def</span><span class="w"> </span><span class="nf">read_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="289"><span class="w">    </span><span class="sd">"""One session's ledger as a JSON-able dict; a shaped empty one when there is none.</span>
-</span><span data-line="290">
-</span><span data-line="291"><span class="sd">    ``fields`` always carries all of :data:`FIELDS`, missing ones as ``''``, so a caller</span>
-</span><span data-line="292"><span class="sd">    never has to test for a key. ``free`` is the part below the first heading, and</span>
-</span><span data-line="293"><span class="sd">    ``text`` is the file exactly as it is on disk.</span>
-</span><span data-line="294"><span class="sd">    """</span>
-</span><span data-line="295">    <span class="n">path</span> <span class="o">=</span> <span class="n">ledger_path</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
-</span><span data-line="296">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="297">        <span class="c1"># `errors="replace"`, not strict: a ledger is a file a human edits, and one byte</span>
-</span><span data-line="298">        <span class="c1"># that is not UTF-8 in one of two hundred of them must not raise out of a reader</span>
-</span><span data-line="299">        <span class="c1"># that a roster calls in a loop. A replacement character is a visible, harmless</span>
-</span><span data-line="300">        <span class="c1"># answer; `UnicodeDecodeError` is a `ValueError`, so it would also slip past every</span>
-</span><span data-line="301">        <span class="c1"># `except OSError` written around this.</span>
-</span><span data-line="302">        <span class="n">text</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span>
-</span><span data-line="303">        <span class="n">updated_at</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span>
-</span><span data-line="304">        <span class="n">exists</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="305">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="306">        <span class="n">text</span><span class="p">,</span> <span class="n">updated_at</span><span class="p">,</span> <span class="n">exists</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">False</span>
-</span><span data-line="307">    <span class="n">_</span><span class="p">,</span> <span class="n">fields</span><span class="p">,</span> <span class="n">free</span> <span class="o">=</span> <span class="n">_split</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="308">    <span class="n">values</span> <span class="o">=</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">FIELDS</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="309">    <span class="n">values</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">key</span><span class="p">:</span> <span class="n">_value_of</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">})</span>
-</span><span data-line="310">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="311">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="312">        <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">),</span>
-</span><span data-line="313">        <span class="s2">"exists"</span><span class="p">:</span> <span class="n">exists</span><span class="p">,</span>
-</span><span data-line="314">        <span class="s2">"updated_at"</span><span class="p">:</span> <span class="n">updated_at</span><span class="p">,</span>
-</span><span data-line="315">        <span class="s2">"fields"</span><span class="p">:</span> <span class="n">values</span><span class="p">,</span>
-</span><span data-line="316">        <span class="s2">"free"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">free</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">),</span>
-</span><span data-line="317">        <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">,</span>
-</span><span data-line="318">    <span class="p">}</span></div>
+</span><span data-line="289"><span class="k">def</span><span class="w"> </span><span class="nf">read_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="290"><span class="w">    </span><span class="sd">"""One session's ledger as a JSON-able dict; a shaped empty one when there is none.</span>
+</span><span data-line="291">
+</span><span data-line="292"><span class="sd">    ``fields`` always carries all of :data:`FIELDS`, missing ones as ``''``, so a caller</span>
+</span><span data-line="293"><span class="sd">    never has to test for a key. ``free`` is the part below the first heading, and</span>
+</span><span data-line="294"><span class="sd">    ``text`` is the file exactly as it is on disk.</span>
+</span><span data-line="295"><span class="sd">    """</span>
+</span><span data-line="296">    <span class="n">path</span> <span class="o">=</span> <span class="n">ledger_path</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
+</span><span data-line="297">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="298">        <span class="c1"># `errors="replace"`, not strict: a ledger is a file a human edits, and one byte</span>
+</span><span data-line="299">        <span class="c1"># that is not UTF-8 in one of two hundred of them must not raise out of a reader</span>
+</span><span data-line="300">        <span class="c1"># that a roster calls in a loop. A replacement character is a visible, harmless</span>
+</span><span data-line="301">        <span class="c1"># answer; `UnicodeDecodeError` is a `ValueError`, so it would also slip past every</span>
+</span><span data-line="302">        <span class="c1"># `except OSError` written around this.</span>
+</span><span data-line="303">        <span class="n">text</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span>
+</span><span data-line="304">        <span class="n">updated_at</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span>
+</span><span data-line="305">        <span class="n">exists</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="306">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="307">        <span class="n">text</span><span class="p">,</span> <span class="n">updated_at</span><span class="p">,</span> <span class="n">exists</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">False</span>
+</span><span data-line="308">    <span class="n">_</span><span class="p">,</span> <span class="n">fields</span><span class="p">,</span> <span class="n">free</span> <span class="o">=</span> <span class="n">_split</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="309">    <span class="n">values</span> <span class="o">=</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">FIELDS</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="310">    <span class="n">values</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">key</span><span class="p">:</span> <span class="n">_value_of</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">})</span>
+</span><span data-line="311">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="312">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="313">        <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">),</span>
+</span><span data-line="314">        <span class="s2">"exists"</span><span class="p">:</span> <span class="n">exists</span><span class="p">,</span>
+</span><span data-line="315">        <span class="s2">"updated_at"</span><span class="p">:</span> <span class="n">updated_at</span><span class="p">,</span>
+</span><span data-line="316">        <span class="s2">"fields"</span><span class="p">:</span> <span class="n">values</span><span class="p">,</span>
+</span><span data-line="317">        <span class="s2">"free"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">free</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">),</span>
+</span><span data-line="318">        <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">,</span>
+</span><span data-line="319">    <span class="p">}</span></div>
 
-</span><span data-line="319">
 </span><span data-line="320">
+</span><span data-line="321">
+</span><span data-line="322"><span class="k">def</span><span class="w"> </span><span class="nf">_stamp</span><span class="p">(</span><span class="n">state</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="323"><span class="w">    </span><span class="sd">"""The ``state at`` value for these words: the time and a short hash of the words.</span>
+</span><span data-line="324">
+</span><span data-line="325"><span class="sd">    The hash is what lets a reader tell a stamp that still belongs to the words from one a</span>
+</span><span data-line="326"><span class="sd">    hand edit left behind (:func:`state_stamp`, #393).</span>
+</span><span data-line="327"><span class="sd">    """</span>
+</span><span data-line="328">    <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
+</span><span data-line="329">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">now</span><span class="si">}</span><span class="s2"> #</span><span class="si">{</span><span class="n">_digest</span><span class="p">(</span><span class="n">state</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="330">
+</span><span data-line="331">
+</span><span data-line="332"><span class="k">def</span><span class="w"> </span><span class="nf">_digest</span><span class="p">(</span><span class="n">state</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="333"><span class="w">    </span><span class="sd">"""A short hash of the words of ``state`` as they read back: a list written as bullets</span>
+</span><span data-line="334"><span class="sd">    and the same words read from the file hash alike."""</span>
+</span><span data-line="335">    <span class="n">text</span> <span class="o">=</span> <span class="n">state</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">state</span> <span class="ow">or</span> <span class="p">[])</span>
+</span><span data-line="336">    <span class="n">words</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*[-*]\s+"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">ln</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
+</span><span data-line="337">    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">words</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">8</span><span class="p">]</span>
+</span><span data-line="338">
+</span><span data-line="339">
+</span><span data-line="340"><span class="k">def</span><span class="w"> </span><span class="nf">state_stamp</span><span class="p">(</span><span class="n">fields</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="341"><span class="w">    </span><span class="sd">"""The time of the ``state`` words, or ``''`` when the stamp is for other words.</span>
+</span><span data-line="342">
+</span><span data-line="343"><span class="sd">    &gt;&gt;&gt; s = _stamp('done — merged')</span>
+</span><span data-line="344"><span class="sd">    &gt;&gt;&gt; state_stamp({'state': 'done — merged', 'state_at': s}) == s.split(' #')[0]</span>
+</span><span data-line="345"><span class="sd">    True</span>
+</span><span data-line="346"><span class="sd">    &gt;&gt;&gt; state_stamp({'state': 'done — merged by hand', 'state_at': s})</span>
+</span><span data-line="347"><span class="sd">    ''</span>
+</span><span data-line="348"><span class="sd">    &gt;&gt;&gt; state_stamp({'state': 'x', 'state_at': '2026-12-01T10:00:00+00:00'})  # no hash: older ledger</span>
+</span><span data-line="349"><span class="sd">    '2026-12-01T10:00:00+00:00'</span>
+</span><span data-line="350"><span class="sd">    """</span>
+</span><span data-line="351">    <span class="n">stamp</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="352">    <span class="n">when</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">digest</span> <span class="o">=</span> <span class="n">stamp</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">" #"</span><span class="p">)</span>
+</span><span data-line="353">    <span class="k">if</span> <span class="n">digest</span> <span class="ow">and</span> <span class="n">digest</span> <span class="o">!=</span> <span class="n">_digest</span><span class="p">(</span><span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+</span><span data-line="354">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="355">    <span class="k">return</span> <span class="n">when</span>
+</span><span data-line="356">
+</span><span data-line="357">
 <div class="viewcode-block" id="update_ledger">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.update_ledger">[docs]</a>
-</span><span data-line="321"><span class="k">def</span><span class="w"> </span><span class="nf">update_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">fields</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="322"><span class="w">    </span><span class="sd">"""Rewrite the named fields of one ledger and leave every other byte of it alone.</span>
-</span><span data-line="323">
-</span><span data-line="324"><span class="sd">    Each value is a string (one line, or several) or a sequence of strings (rendered as</span>
-</span><span data-line="325"><span class="sd">    bullets); ``None`` means *do not touch this field*, and ``''`` means *empty it*. A</span>
-</span><span data-line="326"><span class="sd">    field the file does not yet have is appended after the ones it does, above the free</span>
-</span><span data-line="327"><span class="sd">    part. The file is created from a template when it is missing.</span>
-</span><span data-line="328">
-</span><span data-line="329"><span class="sd">    Raises ``ValueError`` on a name that is not one of :data:`FIELDS` -- a typo that</span>
-</span><span data-line="330"><span class="sd">    silently wrote nothing would be worse than a stack trace.</span>
-</span><span data-line="331"><span class="sd">    """</span>
-</span><span data-line="332">    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">fields</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">FIELDS</span><span class="p">))</span>
-</span><span data-line="333">    <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
-</span><span data-line="334">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="335">            <span class="sa">f</span><span class="s2">"not a ledger field: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">; known: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">FIELDS</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="336">        <span class="p">)</span>
-</span><span data-line="337">    <span class="n">wanted</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">fields</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span>
-</span><span data-line="338">    <span class="n">path</span> <span class="o">=</span> <span class="n">ledger_path</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
-</span><span data-line="339">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="340">        <span class="n">text</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-</span><span data-line="341">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="342">        <span class="n">text</span> <span class="o">=</span> <span class="n">_template</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="343">    <span class="n">preamble</span><span class="p">,</span> <span class="n">parsed</span><span class="p">,</span> <span class="n">free</span> <span class="o">=</span> <span class="n">_split</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="344">    <span class="k">if</span> <span class="s2">"state"</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="ow">and</span> <span class="s2">"state_at"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">:</span>
-</span><span data-line="345">        <span class="c1"># The Stop hook rewrites the file every turn, so its mtime dates nothing: the</span>
-</span><span data-line="346">        <span class="c1"># words of ``state`` carry the time they were written (#312). A rewrite of the</span>
-</span><span data-line="347">        <span class="c1"># same words keeps its stamp.</span>
-</span><span data-line="348">        <span class="n">before</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">_value_of</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">parsed</span> <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"state"</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="349">        <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">_flat</span><span class="p">(</span><span class="n">before</span><span class="p">)</span> <span class="o">!=</span> <span class="n">_flat</span><span class="p">(</span><span class="n">wanted</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]):</span>
-</span><span data-line="350">            <span class="n">wanted</span><span class="p">[</span><span class="s2">"state_at"</span><span class="p">]</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
-</span><span data-line="351">    <span class="n">lines</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">preamble</span><span class="p">)</span>
-</span><span data-line="352">    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">parsed</span><span class="p">:</span>
-</span><span data-line="353">        <span class="n">lines</span> <span class="o">+=</span> <span class="n">_render</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">),</span> <span class="n">wanted</span><span class="p">[</span><span class="n">key</span><span class="p">])</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="k">else</span> <span class="n">raw</span>
-</span><span data-line="354">    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">FIELDS</span><span class="p">:</span>
-</span><span data-line="355">        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">parsed</span><span class="p">}:</span>
-</span><span data-line="356">            <span class="n">lines</span> <span class="o">+=</span> <span class="n">_render</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">),</span> <span class="n">wanted</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
-</span><span data-line="357">    <span class="n">lines</span> <span class="o">+=</span> <span class="n">free</span>
-</span><span data-line="358">    <span class="n">_write</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="359">    <span class="k">return</span> <span class="n">read_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span></div>
+</span><span data-line="358"><span class="k">def</span><span class="w"> </span><span class="nf">update_ledger</span><span class="p">(</span>
+</span><span data-line="359">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="360">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="361">    <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="362">    <span class="n">restamp</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="363">    <span class="o">**</span><span class="n">fields</span><span class="p">,</span>
+</span><span data-line="364"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="365"><span class="w">    </span><span class="sd">"""Rewrite the named fields of one ledger and leave every other byte of it alone.</span>
+</span><span data-line="366">
+</span><span data-line="367"><span class="sd">    Each value is a string (one line, or several) or a sequence of strings (rendered as</span>
+</span><span data-line="368"><span class="sd">    bullets); ``None`` means *do not touch this field*, and ``''`` means *empty it*. A</span>
+</span><span data-line="369"><span class="sd">    field the file does not yet have is appended after the ones it does, above the free</span>
+</span><span data-line="370"><span class="sd">    part. The file is created from a template when it is missing.</span>
+</span><span data-line="371">
+</span><span data-line="372"><span class="sd">    ``restamp`` dates ``state`` now even when its words are unchanged (``archivable``: the</span>
+</span><span data-line="373"><span class="sd">    session just vouched for them, #393).</span>
+</span><span data-line="374">
+</span><span data-line="375"><span class="sd">    Raises ``ValueError`` on a name that is not one of :data:`FIELDS` -- a typo that</span>
+</span><span data-line="376"><span class="sd">    silently wrote nothing would be worse than a stack trace.</span>
+</span><span data-line="377"><span class="sd">    """</span>
+</span><span data-line="378">    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">fields</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">FIELDS</span><span class="p">))</span>
+</span><span data-line="379">    <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+</span><span data-line="380">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="381">            <span class="sa">f</span><span class="s2">"not a ledger field: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">; known: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">FIELDS</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="382">        <span class="p">)</span>
+</span><span data-line="383">    <span class="n">wanted</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">fields</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span>
+</span><span data-line="384">    <span class="n">path</span> <span class="o">=</span> <span class="n">ledger_path</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
+</span><span data-line="385">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="386">        <span class="n">text</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</span><span data-line="387">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="388">        <span class="n">text</span> <span class="o">=</span> <span class="n">_template</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="389">    <span class="n">preamble</span><span class="p">,</span> <span class="n">parsed</span><span class="p">,</span> <span class="n">free</span> <span class="o">=</span> <span class="n">_split</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="390">    <span class="k">if</span> <span class="s2">"state"</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="ow">and</span> <span class="s2">"state_at"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">:</span>
+</span><span data-line="391">        <span class="c1"># The Stop hook rewrites the file every turn, so its mtime dates nothing: the</span>
+</span><span data-line="392">        <span class="c1"># words of ``state`` carry the time they were written (#312). A rewrite of the</span>
+</span><span data-line="393">        <span class="c1"># same words keeps its stamp.</span>
+</span><span data-line="394">        <span class="n">before</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">_value_of</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">parsed</span> <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"state"</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="395">        <span class="n">stamp</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">_value_of</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">parsed</span> <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"state_at"</span><span class="p">),</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="396">        <span class="n">stale</span> <span class="o">=</span> <span class="n">state_stamp</span><span class="p">({</span><span class="s2">"state"</span><span class="p">:</span> <span class="n">before</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"state_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">})</span> <span class="o">==</span> <span class="s2">""</span>
+</span><span data-line="397">        <span class="k">if</span> <span class="n">restamp</span> <span class="ow">or</span> <span class="n">before</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">stale</span> <span class="ow">or</span> <span class="n">_flat</span><span class="p">(</span><span class="n">before</span><span class="p">)</span> <span class="o">!=</span> <span class="n">_flat</span><span class="p">(</span><span class="n">wanted</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]):</span>
+</span><span data-line="398">            <span class="n">wanted</span><span class="p">[</span><span class="s2">"state_at"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">wanted</span><span class="p">[</span><span class="s2">"state"</span><span class="p">])</span>
+</span><span data-line="399">    <span class="n">lines</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">preamble</span><span class="p">)</span>
+</span><span data-line="400">    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">parsed</span><span class="p">:</span>
+</span><span data-line="401">        <span class="n">lines</span> <span class="o">+=</span> <span class="n">_render</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">),</span> <span class="n">wanted</span><span class="p">[</span><span class="n">key</span><span class="p">])</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="k">else</span> <span class="n">raw</span>
+</span><span data-line="402">    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">FIELDS</span><span class="p">:</span>
+</span><span data-line="403">        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">parsed</span><span class="p">}:</span>
+</span><span data-line="404">            <span class="n">lines</span> <span class="o">+=</span> <span class="n">_render</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">),</span> <span class="n">wanted</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
+</span><span data-line="405">    <span class="n">lines</span> <span class="o">+=</span> <span class="n">free</span>
+</span><span data-line="406">    <span class="n">_write</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="407">    <span class="k">return</span> <span class="n">read_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span></div>
 
-</span><span data-line="360">
-</span><span data-line="361">
+</span><span data-line="408">
+</span><span data-line="409">
 <div class="viewcode-block" id="list_ledgers">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.list_ledgers">[docs]</a>
-</span><span data-line="362"><span class="k">def</span><span class="w"> </span><span class="nf">list_ledgers</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="363"><span class="w">    </span><span class="sd">"""Every ledger, most recently written first: name, path, state, and how old it is.</span>
-</span><span data-line="364">
-</span><span data-line="365"><span class="sd">    The cheap sweep. A watcher runs this to see which sessions have said anything lately</span>
-</span><span data-line="366"><span class="sd">    and reads only the ledgers that matter.</span>
-</span><span data-line="367"><span class="sd">    """</span>
-</span><span data-line="368">    <span class="n">directory</span> <span class="o">=</span> <span class="n">_dir</span><span class="p">(</span><span class="n">ledger_dir</span><span class="p">)</span>
-</span><span data-line="369">    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
-</span><span data-line="370">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="371">        <span class="n">paths</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">directory</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.md"</span><span class="p">))</span>
-</span><span data-line="372">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="373">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="374">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="375">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">paths</span><span class="p">:</span>
-</span><span data-line="376">        <span class="n">page</span> <span class="o">=</span> <span class="n">read_ledger</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">directory</span><span class="p">)</span>
-</span><span data-line="377">        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="378">            <span class="p">{</span>
-</span><span data-line="379">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
-</span><span data-line="380">                <span class="s2">"path"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="s2">"path"</span><span class="p">],</span>
-</span><span data-line="381">                <span class="s2">"state"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"state"</span><span class="p">],</span>
-</span><span data-line="382">                <span class="s2">"last_said"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"last_said"</span><span class="p">],</span>
-</span><span data-line="383">                <span class="s2">"sessions"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"sessions"</span><span class="p">],</span>
-</span><span data-line="384">                <span class="s2">"updated_at"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="s2">"updated_at"</span><span class="p">],</span>
-</span><span data-line="385">                <span class="s2">"age_seconds"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">now</span> <span class="o">-</span> <span class="n">page</span><span class="p">[</span><span class="s2">"updated_at"</span><span class="p">]),</span>
-</span><span data-line="386">            <span class="p">}</span>
-</span><span data-line="387">        <span class="p">)</span>
-</span><span data-line="388">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="o">-</span><span class="n">row</span><span class="p">[</span><span class="s2">"updated_at"</span><span class="p">])</span></div>
+</span><span data-line="410"><span class="k">def</span><span class="w"> </span><span class="nf">list_ledgers</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="411"><span class="w">    </span><span class="sd">"""Every ledger, most recently written first: name, path, state, and how old it is.</span>
+</span><span data-line="412">
+</span><span data-line="413"><span class="sd">    The cheap sweep. A watcher runs this to see which sessions have said anything lately</span>
+</span><span data-line="414"><span class="sd">    and reads only the ledgers that matter.</span>
+</span><span data-line="415"><span class="sd">    """</span>
+</span><span data-line="416">    <span class="n">directory</span> <span class="o">=</span> <span class="n">_dir</span><span class="p">(</span><span class="n">ledger_dir</span><span class="p">)</span>
+</span><span data-line="417">    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+</span><span data-line="418">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="419">        <span class="n">paths</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">directory</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.md"</span><span class="p">))</span>
+</span><span data-line="420">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="421">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="422">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="423">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">paths</span><span class="p">:</span>
+</span><span data-line="424">        <span class="n">page</span> <span class="o">=</span> <span class="n">read_ledger</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">directory</span><span class="p">)</span>
+</span><span data-line="425">        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="426">            <span class="p">{</span>
+</span><span data-line="427">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
+</span><span data-line="428">                <span class="s2">"path"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="s2">"path"</span><span class="p">],</span>
+</span><span data-line="429">                <span class="s2">"state"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"state"</span><span class="p">],</span>
+</span><span data-line="430">                <span class="s2">"last_said"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"last_said"</span><span class="p">],</span>
+</span><span data-line="431">                <span class="s2">"sessions"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"sessions"</span><span class="p">],</span>
+</span><span data-line="432">                <span class="s2">"updated_at"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="s2">"updated_at"</span><span class="p">],</span>
+</span><span data-line="433">                <span class="s2">"age_seconds"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">now</span> <span class="o">-</span> <span class="n">page</span><span class="p">[</span><span class="s2">"updated_at"</span><span class="p">]),</span>
+</span><span data-line="434">            <span class="p">}</span>
+</span><span data-line="435">        <span class="p">)</span>
+</span><span data-line="436">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="o">-</span><span class="n">row</span><span class="p">[</span><span class="s2">"updated_at"</span><span class="p">])</span></div>
 
-</span><span data-line="389">
-</span><span data-line="390">
-</span><span data-line="391"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="392"><span class="c1"># Who has been writing (crowsnest#42)</span>
-</span><span data-line="393"><span class="c1">#</span>
-</span><span data-line="394"><span class="c1"># The ledger is keyed by *name* on purpose: it is a corpus's memory, and a ``/clear``, a</span>
-</span><span data-line="395"><span class="c1"># restart or ``claude -n &lt;same name&gt;`` tomorrow all bring a new session id that must land</span>
-</span><span data-line="396"><span class="c1"># in the same file. What the name alone cannot say is *who* wrote it -- so two live</span>
-</span><span data-line="397"><span class="c1"># sessions sharing a name, two names that :func:`safe_name` maps to one stem, and a</span>
-</span><span data-line="398"><span class="c1"># rename all used to land silently. Identity therefore lives *inside* the file.</span>
-</span><span data-line="399">
-</span><span data-line="400"><span class="c1">#: One ``sessions`` entry: ``&lt;session id&gt;@&lt;home&gt; as &lt;name&gt; · first seen &lt;when&gt;``.</span>
-</span><span data-line="401"><span class="n">_SESSION_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-</span><span data-line="402">    <span class="sa">r</span><span class="s2">"^-?\s*(?P&lt;id&gt;[0-9A-Za-z-]+)@(?P&lt;home&gt;\S*)\s+as\s+(?P&lt;name&gt;.*?)"</span>
-</span><span data-line="403">    <span class="o">+</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">STAMP_SEP</span><span class="p">)</span>
-</span><span data-line="404">    <span class="o">+</span> <span class="sa">r</span><span class="s2">"first seen\s*(?P&lt;at&gt;\S*)\s*$"</span>
-</span><span data-line="405"><span class="p">)</span>
-</span><span data-line="406">
-</span><span data-line="407">
+</span><span data-line="437">
+</span><span data-line="438">
+</span><span data-line="439"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="440"><span class="c1"># Who has been writing (crowsnest#42)</span>
+</span><span data-line="441"><span class="c1">#</span>
+</span><span data-line="442"><span class="c1"># The ledger is keyed by *name* on purpose: it is a corpus's memory, and a ``/clear``, a</span>
+</span><span data-line="443"><span class="c1"># restart or ``claude -n &lt;same name&gt;`` tomorrow all bring a new session id that must land</span>
+</span><span data-line="444"><span class="c1"># in the same file. What the name alone cannot say is *who* wrote it -- so two live</span>
+</span><span data-line="445"><span class="c1"># sessions sharing a name, two names that :func:`safe_name` maps to one stem, and a</span>
+</span><span data-line="446"><span class="c1"># rename all used to land silently. Identity therefore lives *inside* the file.</span>
+</span><span data-line="447">
+</span><span data-line="448"><span class="c1">#: One ``sessions`` entry: ``&lt;session id&gt;@&lt;home&gt; as &lt;name&gt; · first seen &lt;when&gt;``.</span>
+</span><span data-line="449"><span class="n">_SESSION_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="450">    <span class="sa">r</span><span class="s2">"^-?\s*(?P&lt;id&gt;[0-9A-Za-z-]+)@(?P&lt;home&gt;\S*)\s+as\s+(?P&lt;name&gt;.*?)"</span>
+</span><span data-line="451">    <span class="o">+</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">STAMP_SEP</span><span class="p">)</span>
+</span><span data-line="452">    <span class="o">+</span> <span class="sa">r</span><span class="s2">"first seen\s*(?P&lt;at&gt;\S*)\s*$"</span>
+</span><span data-line="453"><span class="p">)</span>
+</span><span data-line="454">
+</span><span data-line="455">
 <div class="viewcode-block" id="session_entries">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.session_entries">[docs]</a>
-</span><span data-line="408"><span class="k">def</span><span class="w"> </span><span class="nf">session_entries</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="409"><span class="w">    </span><span class="sd">"""The ``sessions`` field's entries as ``{id, home, name, first_seen}`` dicts.</span>
-</span><span data-line="410">
-</span><span data-line="411"><span class="sd">    A line that is not an entry (a human's note in the list) is skipped, not an error.</span>
-</span><span data-line="412">
-</span><span data-line="413"><span class="sd">    &gt;&gt;&gt; session_entries('- 5ef2882a@main as cn-proj · first seen 2026-09-09T08:12Z')</span>
-</span><span data-line="414"><span class="sd">    [{'id': '5ef2882a', 'home': 'main', 'name': 'cn-proj', 'first_seen': '2026-09-09T08:12Z'}]</span>
-</span><span data-line="415"><span class="sd">    """</span>
-</span><span data-line="416">    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="417">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
-</span><span data-line="418">        <span class="n">match</span> <span class="o">=</span> <span class="n">_SESSION_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
-</span><span data-line="419">        <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
-</span><span data-line="420">            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="421">                <span class="p">{</span>
-</span><span data-line="422">                    <span class="s2">"id"</span><span class="p">:</span> <span class="n">match</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span>
-</span><span data-line="423">                    <span class="s2">"home"</span><span class="p">:</span> <span class="n">match</span><span class="p">[</span><span class="s2">"home"</span><span class="p">],</span>
-</span><span data-line="424">                    <span class="s2">"name"</span><span class="p">:</span> <span class="n">match</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
-</span><span data-line="425">                    <span class="s2">"first_seen"</span><span class="p">:</span> <span class="n">match</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span>
-</span><span data-line="426">                <span class="p">}</span>
-</span><span data-line="427">            <span class="p">)</span>
-</span><span data-line="428">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span data-line="456"><span class="k">def</span><span class="w"> </span><span class="nf">session_entries</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="457"><span class="w">    </span><span class="sd">"""The ``sessions`` field's entries as ``{id, home, name, first_seen}`` dicts.</span>
+</span><span data-line="458">
+</span><span data-line="459"><span class="sd">    A line that is not an entry (a human's note in the list) is skipped, not an error.</span>
+</span><span data-line="460">
+</span><span data-line="461"><span class="sd">    &gt;&gt;&gt; session_entries('- 5ef2882a@main as cn-proj · first seen 2026-09-09T08:12Z')</span>
+</span><span data-line="462"><span class="sd">    [{'id': '5ef2882a', 'home': 'main', 'name': 'cn-proj', 'first_seen': '2026-09-09T08:12Z'}]</span>
+</span><span data-line="463"><span class="sd">    """</span>
+</span><span data-line="464">    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="465">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+</span><span data-line="466">        <span class="n">match</span> <span class="o">=</span> <span class="n">_SESSION_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+</span><span data-line="467">        <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
+</span><span data-line="468">            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="469">                <span class="p">{</span>
+</span><span data-line="470">                    <span class="s2">"id"</span><span class="p">:</span> <span class="n">match</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span>
+</span><span data-line="471">                    <span class="s2">"home"</span><span class="p">:</span> <span class="n">match</span><span class="p">[</span><span class="s2">"home"</span><span class="p">],</span>
+</span><span data-line="472">                    <span class="s2">"name"</span><span class="p">:</span> <span class="n">match</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
+</span><span data-line="473">                    <span class="s2">"first_seen"</span><span class="p">:</span> <span class="n">match</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span>
+</span><span data-line="474">                <span class="p">}</span>
+</span><span data-line="475">            <span class="p">)</span>
+</span><span data-line="476">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span data-line="429">
-</span><span data-line="430">
+</span><span data-line="477">
+</span><span data-line="478">
 <div class="viewcode-block" id="files_touched">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.files_touched">[docs]</a>
-</span><span data-line="431"><span class="k">def</span><span class="w"> </span><span class="nf">files_touched</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="432"><span class="w">    </span><span class="sd">"""The ``files touched`` field as rows ``{"path", "shared_with"}``: the reply contract's</span>
-</span><span data-line="433"><span class="sd">    machine-readable form (the overlap check and mergeset's disjoint-files oracle read it).</span>
-</span><span data-line="434">
-</span><span data-line="435"><span class="sd">    One path per bullet; ``path  [also: name, name]`` says another session touches it too.</span>
-</span><span data-line="436"><span class="sd">    A path is repo-relative, or ``repo:path`` across repositories; a glob is allowed.</span>
-</span><span data-line="437">
-</span><span data-line="438"><span class="sd">    &gt;&gt;&gt; files_touched('- a/b.py\\n- c.py  [also: other, third]')</span>
-</span><span data-line="439"><span class="sd">    [{'path': 'a/b.py', 'shared_with': []}, {'path': 'c.py', 'shared_with': ['other', 'third']}]</span>
-</span><span data-line="440"><span class="sd">    &gt;&gt;&gt; files_touched('none')</span>
-</span><span data-line="441"><span class="sd">    []</span>
-</span><span data-line="442"><span class="sd">    """</span>
-</span><span data-line="443">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="444">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
-</span><span data-line="445">        <span class="n">item</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="446">        <span class="k">if</span> <span class="ow">not</span> <span class="n">item</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"none"</span><span class="p">:</span>
-</span><span data-line="447">            <span class="k">continue</span>
-</span><span data-line="448">        <span class="n">match</span> <span class="o">=</span> <span class="n">_ALSO_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
-</span><span data-line="449">        <span class="n">path</span> <span class="o">=</span> <span class="n">item</span><span class="p">[:</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">()]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">match</span> <span class="k">else</span> <span class="n">item</span>
-</span><span data-line="450">        <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)]</span> <span class="k">if</span> <span class="n">match</span> <span class="k">else</span> <span class="p">[]</span>
-</span><span data-line="451">        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"path"</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span> <span class="s2">"shared_with"</span><span class="p">:</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">n</span><span class="p">]})</span>
-</span><span data-line="452">    <span class="k">return</span> <span class="n">rows</span></div>
+</span><span data-line="479"><span class="k">def</span><span class="w"> </span><span class="nf">files_touched</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="480"><span class="w">    </span><span class="sd">"""The ``files touched`` field as rows ``{"path", "shared_with"}``: the reply contract's</span>
+</span><span data-line="481"><span class="sd">    machine-readable form (the overlap check and mergeset's disjoint-files oracle read it).</span>
+</span><span data-line="482">
+</span><span data-line="483"><span class="sd">    One path per bullet; ``path  [also: name, name]`` says another session touches it too.</span>
+</span><span data-line="484"><span class="sd">    A path is repo-relative, or ``repo:path`` across repositories; a glob is allowed.</span>
+</span><span data-line="485">
+</span><span data-line="486"><span class="sd">    &gt;&gt;&gt; files_touched('- a/b.py\\n- c.py  [also: other, third]')</span>
+</span><span data-line="487"><span class="sd">    [{'path': 'a/b.py', 'shared_with': []}, {'path': 'c.py', 'shared_with': ['other', 'third']}]</span>
+</span><span data-line="488"><span class="sd">    &gt;&gt;&gt; files_touched('none')</span>
+</span><span data-line="489"><span class="sd">    []</span>
+</span><span data-line="490"><span class="sd">    """</span>
+</span><span data-line="491">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="492">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+</span><span data-line="493">        <span class="n">item</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="494">        <span class="k">if</span> <span class="ow">not</span> <span class="n">item</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"none"</span><span class="p">:</span>
+</span><span data-line="495">            <span class="k">continue</span>
+</span><span data-line="496">        <span class="n">match</span> <span class="o">=</span> <span class="n">_ALSO_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+</span><span data-line="497">        <span class="n">path</span> <span class="o">=</span> <span class="n">item</span><span class="p">[:</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">()]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">match</span> <span class="k">else</span> <span class="n">item</span>
+</span><span data-line="498">        <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)]</span> <span class="k">if</span> <span class="n">match</span> <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="499">        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"path"</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span> <span class="s2">"shared_with"</span><span class="p">:</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">n</span><span class="p">]})</span>
+</span><span data-line="500">    <span class="k">return</span> <span class="n">rows</span></div>
 
-</span><span data-line="453">
-</span><span data-line="454">
-</span><span data-line="455"><span class="n">_ALSO_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s*\[also:\s*([^\]]*)\]\s*$"</span><span class="p">)</span>
-</span><span data-line="456">
-</span><span data-line="457">
-</span><span data-line="458"><span class="k">def</span><span class="w"> </span><span class="nf">_bullets</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="459">    <span class="k">return</span> <span class="p">[</span>
-</span><span data-line="460">        <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"- "</span><span class="p">)</span>
-</span><span data-line="461">        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
-</span><span data-line="462">        <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="463">    <span class="p">]</span>
-</span><span data-line="464">
-</span><span data-line="465">
-</span><span data-line="466"><span class="k">def</span><span class="w"> </span><span class="nf">_one_or_list</span><span class="p">(</span><span class="n">items</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="467"><span class="w">    </span><span class="sd">"""One item inline (``renamed from: old``), several as bullets."""</span>
-</span><span data-line="468">    <span class="k">return</span> <span class="n">items</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">items</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">items</span>
-</span><span data-line="469">
-</span><span data-line="470">
+</span><span data-line="501">
+</span><span data-line="502">
+</span><span data-line="503"><span class="n">_ALSO_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s*\[also:\s*([^\]]*)\]\s*$"</span><span class="p">)</span>
+</span><span data-line="504">
+</span><span data-line="505">
+</span><span data-line="506"><span class="k">def</span><span class="w"> </span><span class="nf">_bullets</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="507">    <span class="k">return</span> <span class="p">[</span>
+</span><span data-line="508">        <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"- "</span><span class="p">)</span>
+</span><span data-line="509">        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+</span><span data-line="510">        <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="511">    <span class="p">]</span>
+</span><span data-line="512">
+</span><span data-line="513">
+</span><span data-line="514"><span class="k">def</span><span class="w"> </span><span class="nf">_one_or_list</span><span class="p">(</span><span class="n">items</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="515"><span class="w">    </span><span class="sd">"""One item inline (``renamed from: old``), several as bullets."""</span>
+</span><span data-line="516">    <span class="k">return</span> <span class="n">items</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">items</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">items</span>
+</span><span data-line="517">
+</span><span data-line="518">
 <div class="viewcode-block" id="find_ledgers">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.find_ledgers">[docs]</a>
-</span><span data-line="471"><span class="k">def</span><span class="w"> </span><span class="nf">find_ledgers</span><span class="p">(</span><span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="472"><span class="w">    </span><span class="sd">"""The names of the ledgers a session has written to; ``session_id`` may be a prefix.</span>
-</span><span data-line="473">
-</span><span data-line="474"><span class="sd">    The search the issue wanted the id in the filename for, without the per-process</span>
-</span><span data-line="475"><span class="sd">    shards that would cost: grep the ``sessions`` fields.</span>
-</span><span data-line="476"><span class="sd">    """</span>
-</span><span data-line="477">    <span class="n">wanted</span> <span class="o">=</span> <span class="p">(</span><span class="n">session_id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-</span><span data-line="478">    <span class="k">if</span> <span class="ow">not</span> <span class="n">wanted</span><span class="p">:</span>
-</span><span data-line="479">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="480">    <span class="k">return</span> <span class="p">[</span>
-</span><span data-line="481">        <span class="n">row</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
-</span><span data-line="482">        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">list_ledgers</span><span class="p">(</span><span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
-</span><span data-line="483">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
-</span><span data-line="484">            <span class="n">e</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">wanted</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">session_entries</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"sessions"</span><span class="p">])</span>
-</span><span data-line="485">        <span class="p">)</span>
-</span><span data-line="486">    <span class="p">]</span></div>
-
-</span><span data-line="487">
-</span><span data-line="488">
-<div class="viewcode-block" id="record_session">
-<a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.record_session">[docs]</a>
-</span><span data-line="489"><span class="k">def</span><span class="w"> </span><span class="nf">record_session</span><span class="p">(</span>
-</span><span data-line="490">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="491">    <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="492">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="493">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="494">    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="495">    <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="496"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="497"><span class="w">    </span><span class="sd">"""Append ``session_id`` to the ledger's ``sessions`` unless it is already there.</span>
-</span><span data-line="498">
-</span><span data-line="499"><span class="sd">    Returns the updated page, or ``None`` when nothing was written (the session was</span>
-</span><span data-line="500"><span class="sd">    already recorded) -- the common case, every turn after a session's first.</span>
-</span><span data-line="501">
-</span><span data-line="502"><span class="sd">    When the session is new *here* but already recorded in another ledger, it has been</span>
-</span><span data-line="503"><span class="sd">    renamed: each ledger's ``renamed_from`` / ``renamed_to`` names the other, so the old</span>
-</span><span data-line="504"><span class="sd">    one no longer reads like the ledger of a session that simply ended.</span>
-</span><span data-line="505"><span class="sd">    """</span>
-</span><span data-line="506">    <span class="k">if</span> <span class="ow">not</span> <span class="n">session_id</span><span class="p">:</span>
-</span><span data-line="507">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="508">    <span class="n">home</span> <span class="o">=</span> <span class="s2">"-"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">home</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>  <span class="c1"># one token, or the entry would never parse</span>
-</span><span data-line="509">    <span class="n">page</span> <span class="o">=</span> <span class="n">read_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
-</span><span data-line="510">    <span class="n">entries</span> <span class="o">=</span> <span class="n">session_entries</span><span class="p">(</span><span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"sessions"</span><span class="p">])</span>
-</span><span data-line="511">    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="o">==</span> <span class="n">session_id</span> <span class="ow">and</span> <span class="n">e</span><span class="p">[</span><span class="s2">"home"</span><span class="p">]</span> <span class="o">==</span> <span class="n">home</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">):</span>
-</span><span data-line="512">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="513">    <span class="n">lines</span> <span class="o">=</span> <span class="n">_bullets</span><span class="p">(</span><span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"sessions"</span><span class="p">])</span>
-</span><span data-line="514">    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">home</span><span class="si">}</span><span class="s2"> as </span><span class="si">{</span><span class="n">name</span><span class="si">}{</span><span class="n">STAMP_SEP</span><span class="si">}</span><span class="s2">first seen </span><span class="si">{</span><span class="n">at</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">rstrip</span><span class="p">())</span>
-</span><span data-line="515">    <span class="n">earlier</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="516">        <span class="n">other</span>
-</span><span data-line="517">        <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">find_ledgers</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
-</span><span data-line="518">        <span class="k">if</span> <span class="n">safe_name</span><span class="p">(</span><span class="n">other</span><span class="p">)</span> <span class="o">!=</span> <span class="n">safe_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="519">    <span class="p">]</span>
-</span><span data-line="520">    <span class="n">fields</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"sessions"</span><span class="p">:</span> <span class="n">lines</span><span class="p">}</span>
-</span><span data-line="521">    <span class="k">if</span> <span class="n">earlier</span><span class="p">:</span>
-</span><span data-line="522">        <span class="n">froms</span> <span class="o">=</span> <span class="n">_bullets</span><span class="p">(</span><span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"renamed_from"</span><span class="p">])</span>
-</span><span data-line="523">        <span class="n">fields</span><span class="p">[</span><span class="s2">"renamed_from"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_one_or_list</span><span class="p">(</span>
-</span><span data-line="524">            <span class="n">froms</span> <span class="o">+</span> <span class="p">[</span><span class="n">o</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">earlier</span> <span class="k">if</span> <span class="n">o</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">froms</span><span class="p">]</span>
-</span><span data-line="525">        <span class="p">)</span>
-</span><span data-line="526">        <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">earlier</span><span class="p">:</span>
-</span><span data-line="527">            <span class="n">tos</span> <span class="o">=</span> <span class="n">_bullets</span><span class="p">(</span>
-</span><span data-line="528">                <span class="n">read_ledger</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"renamed_to"</span><span class="p">]</span>
-</span><span data-line="529">            <span class="p">)</span>
-</span><span data-line="530">            <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tos</span><span class="p">:</span>
-</span><span data-line="531">                <span class="n">update_ledger</span><span class="p">(</span>
-</span><span data-line="532">                    <span class="n">other</span><span class="p">,</span> <span class="n">renamed_to</span><span class="o">=</span><span class="n">_one_or_list</span><span class="p">(</span><span class="n">tos</span> <span class="o">+</span> <span class="p">[</span><span class="n">name</span><span class="p">]),</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span>
-</span><span data-line="533">                <span class="p">)</span>
-</span><span data-line="534">    <span class="k">return</span> <span class="n">update_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">,</span> <span class="o">**</span><span class="n">fields</span><span class="p">)</span></div>
+</span><span data-line="519"><span class="k">def</span><span class="w"> </span><span class="nf">find_ledgers</span><span class="p">(</span><span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="520"><span class="w">    </span><span class="sd">"""The names of the ledgers a session has written to; ``session_id`` may be a prefix.</span>
+</span><span data-line="521">
+</span><span data-line="522"><span class="sd">    The search the issue wanted the id in the filename for, without the per-process</span>
+</span><span data-line="523"><span class="sd">    shards that would cost: grep the ``sessions`` fields.</span>
+</span><span data-line="524"><span class="sd">    """</span>
+</span><span data-line="525">    <span class="n">wanted</span> <span class="o">=</span> <span class="p">(</span><span class="n">session_id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="526">    <span class="k">if</span> <span class="ow">not</span> <span class="n">wanted</span><span class="p">:</span>
+</span><span data-line="527">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="528">    <span class="k">return</span> <span class="p">[</span>
+</span><span data-line="529">        <span class="n">row</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
+</span><span data-line="530">        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">list_ledgers</span><span class="p">(</span><span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
+</span><span data-line="531">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+</span><span data-line="532">            <span class="n">e</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">wanted</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">session_entries</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"sessions"</span><span class="p">])</span>
+</span><span data-line="533">        <span class="p">)</span>
+</span><span data-line="534">    <span class="p">]</span></div>
 
 </span><span data-line="535">
 </span><span data-line="536">
+<div class="viewcode-block" id="record_session">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.record_session">[docs]</a>
+</span><span data-line="537"><span class="k">def</span><span class="w"> </span><span class="nf">record_session</span><span class="p">(</span>
+</span><span data-line="538">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="539">    <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="540">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="541">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="542">    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="543">    <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="544"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="545"><span class="w">    </span><span class="sd">"""Append ``session_id`` to the ledger's ``sessions`` unless it is already there.</span>
+</span><span data-line="546">
+</span><span data-line="547"><span class="sd">    Returns the updated page, or ``None`` when nothing was written (the session was</span>
+</span><span data-line="548"><span class="sd">    already recorded) -- the common case, every turn after a session's first.</span>
+</span><span data-line="549">
+</span><span data-line="550"><span class="sd">    When the session is new *here* but already recorded in another ledger, it has been</span>
+</span><span data-line="551"><span class="sd">    renamed: each ledger's ``renamed_from`` / ``renamed_to`` names the other, so the old</span>
+</span><span data-line="552"><span class="sd">    one no longer reads like the ledger of a session that simply ended.</span>
+</span><span data-line="553"><span class="sd">    """</span>
+</span><span data-line="554">    <span class="k">if</span> <span class="ow">not</span> <span class="n">session_id</span><span class="p">:</span>
+</span><span data-line="555">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="556">    <span class="n">home</span> <span class="o">=</span> <span class="s2">"-"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">home</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>  <span class="c1"># one token, or the entry would never parse</span>
+</span><span data-line="557">    <span class="n">page</span> <span class="o">=</span> <span class="n">read_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
+</span><span data-line="558">    <span class="n">entries</span> <span class="o">=</span> <span class="n">session_entries</span><span class="p">(</span><span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"sessions"</span><span class="p">])</span>
+</span><span data-line="559">    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="o">==</span> <span class="n">session_id</span> <span class="ow">and</span> <span class="n">e</span><span class="p">[</span><span class="s2">"home"</span><span class="p">]</span> <span class="o">==</span> <span class="n">home</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">):</span>
+</span><span data-line="560">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="561">    <span class="n">lines</span> <span class="o">=</span> <span class="n">_bullets</span><span class="p">(</span><span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"sessions"</span><span class="p">])</span>
+</span><span data-line="562">    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">home</span><span class="si">}</span><span class="s2"> as </span><span class="si">{</span><span class="n">name</span><span class="si">}{</span><span class="n">STAMP_SEP</span><span class="si">}</span><span class="s2">first seen </span><span class="si">{</span><span class="n">at</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">rstrip</span><span class="p">())</span>
+</span><span data-line="563">    <span class="n">earlier</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="564">        <span class="n">other</span>
+</span><span data-line="565">        <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">find_ledgers</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
+</span><span data-line="566">        <span class="k">if</span> <span class="n">safe_name</span><span class="p">(</span><span class="n">other</span><span class="p">)</span> <span class="o">!=</span> <span class="n">safe_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="567">    <span class="p">]</span>
+</span><span data-line="568">    <span class="n">fields</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"sessions"</span><span class="p">:</span> <span class="n">lines</span><span class="p">}</span>
+</span><span data-line="569">    <span class="k">if</span> <span class="n">earlier</span><span class="p">:</span>
+</span><span data-line="570">        <span class="n">froms</span> <span class="o">=</span> <span class="n">_bullets</span><span class="p">(</span><span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"renamed_from"</span><span class="p">])</span>
+</span><span data-line="571">        <span class="n">fields</span><span class="p">[</span><span class="s2">"renamed_from"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_one_or_list</span><span class="p">(</span>
+</span><span data-line="572">            <span class="n">froms</span> <span class="o">+</span> <span class="p">[</span><span class="n">o</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">earlier</span> <span class="k">if</span> <span class="n">o</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">froms</span><span class="p">]</span>
+</span><span data-line="573">        <span class="p">)</span>
+</span><span data-line="574">        <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">earlier</span><span class="p">:</span>
+</span><span data-line="575">            <span class="n">tos</span> <span class="o">=</span> <span class="n">_bullets</span><span class="p">(</span>
+</span><span data-line="576">                <span class="n">read_ledger</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"renamed_to"</span><span class="p">]</span>
+</span><span data-line="577">            <span class="p">)</span>
+</span><span data-line="578">            <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tos</span><span class="p">:</span>
+</span><span data-line="579">                <span class="n">update_ledger</span><span class="p">(</span>
+</span><span data-line="580">                    <span class="n">other</span><span class="p">,</span> <span class="n">renamed_to</span><span class="o">=</span><span class="n">_one_or_list</span><span class="p">(</span><span class="n">tos</span> <span class="o">+</span> <span class="p">[</span><span class="n">name</span><span class="p">]),</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span>
+</span><span data-line="581">                <span class="p">)</span>
+</span><span data-line="582">    <span class="k">return</span> <span class="n">update_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">,</span> <span class="o">**</span><span class="n">fields</span><span class="p">)</span></div>
+
+</span><span data-line="583">
+</span><span data-line="584">
 <div class="viewcode-block" id="ledger_conflicts">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ledger.html#crowsnest.ledger_conflicts">[docs]</a>
-</span><span data-line="537"><span class="k">def</span><span class="w"> </span><span class="nf">ledger_conflicts</span><span class="p">(</span>
-</span><span data-line="538">    <span class="n">page</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">live_ids</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span data-line="539"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="540"><span class="w">    </span><span class="sd">"""What is wrong with who writes this ledger, one sentence each; ``[]`` when nothing.</span>
-</span><span data-line="541">
-</span><span data-line="542"><span class="sd">    Two conditions, both of which used to be silent: distinct session *names* writing</span>
-</span><span data-line="543"><span class="sd">    one file (:func:`safe_name` maps them to one stem), and more than one of</span>
-</span><span data-line="544"><span class="sd">    ``live_ids`` -- the sessions running now -- writing it (two live sessions sharing a</span>
-</span><span data-line="545"><span class="sd">    name). A ``/clear`` is neither: the old id is no longer live.</span>
-</span><span data-line="546">
-</span><span data-line="547"><span class="sd">    &gt;&gt;&gt; page = {'fields': {'sessions': '- a1@main as cn/xa · first seen t\\n- b2@main as cn:xa · first seen t'}}</span>
-</span><span data-line="548"><span class="sd">    &gt;&gt;&gt; for problem in ledger_conflicts(page, live_ids={'a1', 'b2'}):</span>
-</span><span data-line="549"><span class="sd">    ...     print(problem)</span>
-</span><span data-line="550"><span class="sd">    names cn/xa, cn:xa all map to this one file</span>
-</span><span data-line="551"><span class="sd">    2 live sessions write here: a1@main, b2@main</span>
-</span><span data-line="552"><span class="sd">    """</span>
-</span><span data-line="553">    <span class="n">entries</span> <span class="o">=</span> <span class="n">session_entries</span><span class="p">(</span><span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"sessions"</span><span class="p">])</span>
-</span><span data-line="554">    <span class="n">problems</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="555">    <span class="n">names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">e</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">})</span>
-</span><span data-line="556">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span data-line="557">        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"names </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">names</span><span class="p">)</span><span class="si">}</span><span class="s2"> all map to this one file"</span><span class="p">)</span>
-</span><span data-line="558">    <span class="n">live</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">e</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">e</span><span class="p">[</span><span class="s1">'home'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span> <span class="k">if</span> <span class="n">e</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">live_ids</span><span class="p">]</span>
-</span><span data-line="559">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">live</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span data-line="560">        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">live</span><span class="p">)</span><span class="si">}</span><span class="s2"> live sessions write here: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">live</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="561">    <span class="k">return</span> <span class="n">problems</span></div>
+</span><span data-line="585"><span class="k">def</span><span class="w"> </span><span class="nf">ledger_conflicts</span><span class="p">(</span>
+</span><span data-line="586">    <span class="n">page</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">live_ids</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span data-line="587"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="588"><span class="w">    </span><span class="sd">"""What is wrong with who writes this ledger, one sentence each; ``[]`` when nothing.</span>
+</span><span data-line="589">
+</span><span data-line="590"><span class="sd">    Two conditions, both of which used to be silent: distinct session *names* writing</span>
+</span><span data-line="591"><span class="sd">    one file (:func:`safe_name` maps them to one stem), and more than one of</span>
+</span><span data-line="592"><span class="sd">    ``live_ids`` -- the sessions running now -- writing it (two live sessions sharing a</span>
+</span><span data-line="593"><span class="sd">    name). A ``/clear`` is neither: the old id is no longer live.</span>
+</span><span data-line="594">
+</span><span data-line="595"><span class="sd">    &gt;&gt;&gt; page = {'fields': {'sessions': '- a1@main as cn/xa · first seen t\\n- b2@main as cn:xa · first seen t'}}</span>
+</span><span data-line="596"><span class="sd">    &gt;&gt;&gt; for problem in ledger_conflicts(page, live_ids={'a1', 'b2'}):</span>
+</span><span data-line="597"><span class="sd">    ...     print(problem)</span>
+</span><span data-line="598"><span class="sd">    names cn/xa, cn:xa all map to this one file</span>
+</span><span data-line="599"><span class="sd">    2 live sessions write here: a1@main, b2@main</span>
+</span><span data-line="600"><span class="sd">    """</span>
+</span><span data-line="601">    <span class="n">entries</span> <span class="o">=</span> <span class="n">session_entries</span><span class="p">(</span><span class="n">page</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"sessions"</span><span class="p">])</span>
+</span><span data-line="602">    <span class="n">problems</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="603">    <span class="n">names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">e</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">})</span>
+</span><span data-line="604">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span data-line="605">        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"names </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">names</span><span class="p">)</span><span class="si">}</span><span class="s2"> all map to this one file"</span><span class="p">)</span>
+</span><span data-line="606">    <span class="n">live</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">e</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">e</span><span class="p">[</span><span class="s1">'home'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span> <span class="k">if</span> <span class="n">e</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">live_ids</span><span class="p">]</span>
+</span><span data-line="607">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">live</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span data-line="608">        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">live</span><span class="p">)</span><span class="si">}</span><span class="s2"> live sessions write here: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">live</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="609">    <span class="k">return</span> <span class="n">problems</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -809,7 +857,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=750e80c9"></script>
+      <script src="../../_static/documentation_options.js?v=d17604d0"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

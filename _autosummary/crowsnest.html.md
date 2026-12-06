@@ -87,7 +87,7 @@ machine is out of room.
 | [`show`](#crowsnest.show)(session, \*[, home, all_homes, config, ...])  | One session in full: its registry record, its activity unclipped, and its links.                 |
 | [`spawn`](#crowsnest.spawn)(name, \*, cwd[, prompt, model, effort, ...]) | Start a session named `name` in `cwd`, and wait for the registry to see it.                      |
 | [`turns`](#crowsnest.turns)(session, \*[, last, before, home, ...])      | The last `last` turns of a session, oldest first; `before=N` pages back from turn N.             |
-| [`update_ledger`](#crowsnest.update_ledger)(name, \*[, ledger_dir])              | Rewrite the named fields of one ledger and leave every other byte of it alone.                   |
+| [`update_ledger`](#crowsnest.update_ledger)(name, \*[, ledger_dir, restamp])     | Rewrite the named fields of one ledger and leave every other byte of it alone.                   |
 
 ### Classes
 
@@ -457,7 +457,7 @@ The last `last` turns of a session, oldest first; `before=N` pages back from tur
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.update_ledger(name, , ledger_dir=None, \*\*fields)
+### crowsnest.update_ledger(name, , ledger_dir=None, restamp=False, \*\*fields)
 
 Rewrite the named fields of one ledger and leave every other byte of it alone.
 
@@ -465,6 +465,9 @@ Each value is a string (one line, or several) or a sequence of strings (rendered
 bullets); `None` means *do not touch this field*, and `''` means *empty it*. A
 field the file does not yet have is appended after the ones it does, above the free
 part. The file is created from a template when it is missing.
+
+`restamp` dates `state` now even when its words are unchanged (`archivable`: the
+session just vouched for them, #393).
 
 Raises `ValueError` on a name that is not one of `FIELDS` – a typo that
 silently wrote nothing would be worse than a stack trace.

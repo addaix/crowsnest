@@ -319,7 +319,7 @@ somewhere else.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.stamped" title="crowsnest.ledger.stamped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stamped</span></code></a>(text[, at])</p></td>
 <td><p>A one-line field value carrying its time: <code class="docutils literal notranslate"><span class="pre">&lt;when&gt;</span> <span class="pre">·</span> <span class="pre">&lt;what&gt;</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.update_ledger" title="crowsnest.ledger.update_ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_ledger</span></code></a>(name, *[, ledger_dir])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.update_ledger" title="crowsnest.ledger.update_ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_ledger</span></code></a>(name, *[, ledger_dir, restamp])</p></td>
 <td><p>Rewrite the named fields of one ledger and leave every other byte of it alone.</p></td>
 </tr>
 </tbody>
@@ -550,12 +550,14 @@ one no longer reads like the ledger of a session that simply ended.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.ledger.update_ledger">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.ledger.</span></span><span class="sig-name descname"><span class="pre">update_ledger</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">ledger_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">fields</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ledger.html#update_ledger"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ledger.update_ledger" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ledger.</span></span><span class="sig-name descname"><span class="pre">update_ledger</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">ledger_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">restamp</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">fields</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ledger.html#update_ledger"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ledger.update_ledger" title="Link to this definition">#</a></dt>
 <dd><p>Rewrite the named fields of one ledger and leave every other byte of it alone.</p>
 <p>Each value is a string (one line, or several) or a sequence of strings (rendered as
 bullets); <code class="docutils literal notranslate"><span class="pre">None</span></code> means <em>do not touch this field</em>, and <code class="docutils literal notranslate"><span class="pre">''</span></code> means <em>empty it</em>. A
 field the file does not yet have is appended after the ones it does, above the free
 part. The file is created from a template when it is missing.</p>
+<p><code class="docutils literal notranslate"><span class="pre">restamp</span></code> dates <code class="docutils literal notranslate"><span class="pre">state</span></code> now even when its words are unchanged (<code class="docutils literal notranslate"><span class="pre">archivable</span></code>: the
+session just vouched for them, #393).</p>
 <p>Raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> on a name that is not one of <a class="reference internal" href="#crowsnest.ledger.FIELDS" title="crowsnest.ledger.FIELDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">FIELDS</span></code></a> – a typo that
 silently wrote nothing would be worse than a stack trace.</p>
 <dl class="field-list simple">
@@ -607,7 +609,7 @@ silently wrote nothing would be worse than a stack trace.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=750e80c9"></script>
+      <script src="../_static/documentation_options.js?v=d17604d0"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

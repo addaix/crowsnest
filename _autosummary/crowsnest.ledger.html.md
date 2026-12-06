@@ -84,7 +84,7 @@ somewhere else.
 | [`session_entries`](#crowsnest.ledger.session_entries)(value)                            | The `sessions` field's entries as `{id, home, name, first_seen}` dicts.                                                                                                     |
 | [`split_stamp`](#crowsnest.ledger.split_stamp)(value)                                | A stamped value back into `(when, what)`; `('', value)` when it carries no time.                                                                                            |
 | [`stamped`](#crowsnest.ledger.stamped)(text[, at])                               | A one-line field value carrying its time: `<when> · <what>`.                                                                                                                |
-| [`update_ledger`](#crowsnest.ledger.update_ledger)(name, \*[, ledger_dir])             | Rewrite the named fields of one ledger and leave every other byte of it alone.                                                                                              |
+| [`update_ledger`](#crowsnest.ledger.update_ledger)(name, \*[, ledger_dir, restamp])    | Rewrite the named fields of one ledger and leave every other byte of it alone.                                                                                              |
 
 ### crowsnest.ledger.FIELDS *= ('state', 'state_at', 'last_asked', 'last_said', 'open_questions', 'decisions', 'sessions', 'renamed_from', 'renamed_to', 'files_touched', 'not_run', 'stale')*
 
@@ -270,7 +270,7 @@ A one-line field value carrying its time: `<when> · <what>`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.ledger.update_ledger(name, , ledger_dir=None, \*\*fields)
+### crowsnest.ledger.update_ledger(name, , ledger_dir=None, restamp=False, \*\*fields)
 
 Rewrite the named fields of one ledger and leave every other byte of it alone.
 
@@ -278,6 +278,9 @@ Each value is a string (one line, or several) or a sequence of strings (rendered
 bullets); `None` means *do not touch this field*, and `''` means *empty it*. A
 field the file does not yet have is appended after the ones it does, above the free
 part. The file is created from a template when it is missing.
+
+`restamp` dates `state` now even when its words are unchanged (`archivable`: the
+session just vouched for them, #393).
 
 Raises `ValueError` on a name that is not one of [`FIELDS`](#crowsnest.ledger.FIELDS) – a typo that
 silently wrote nothing would be worse than a stack trace.
