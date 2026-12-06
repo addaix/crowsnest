@@ -3991,3 +3991,32 @@ def claims(
         found = [c for c in found if c["session_id"] == me.get("session_id")]
     found.sort(key=lambda c: not c["live"])
     return {"claims": found}
+
+
+# --------------------------------------------------------------------------------------
+# Cross-repository change sets (#314)
+
+
+def changeset_show(ref: str, *, read=None, dependents=None) -> dict:
+    """The set of changes reachable from ``ref`` (``owner/name#N``) through
+    ``Depends-On`` lines both ways, and its landing order (:mod:`crowsnest.changeset`)."""
+    from crowsnest import changeset
+
+    kw = {k: v for k, v in (("read", read), ("dependents", dependents)) if v is not None}
+    return changeset.collect(ref, **kw).to_jdict()
+
+
+def changeset_validate(
+    ref: str, *, again: bool = False, read=None, dependents=None, store=None, run=None
+) -> dict:
+    """Check out every open change of ``ref``'s set, install them together, run each
+    consumer's gate, and keep the verdict per set of heads (:mod:`crowsnest.changeset`).
+    """
+    from crowsnest import changeset
+
+    kw = {k: v for k, v in (("read", read), ("dependents", dependents)) if v is not None}
+    found = changeset.collect(ref, **kw)
+    out = changeset.validated(
+        found, store=store, again=again, **({"run": run} if run is not None else {})
+    )
+    return {**out, "set": found.to_jdict()}
