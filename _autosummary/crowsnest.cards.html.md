@@ -46,13 +46,19 @@ Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association}`
 | [`brief_of`](#crowsnest.cards.brief_of)(card, issue)                         | What the model is shown: the card's asks and the issue, sanitised, line by line, and cut at a whole line (so a fenced block keeps its lines and no command is cut).                            |
 |------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`card_for`](#crowsnest.cards.card_for)(url, \*[, store])                    | The stored card for `url`, whatever its revision, or `None`.                                                                                                                                   |
-| [`code_in`](#crowsnest.cards.code_in)(source)                               | The code `source` holds: its whole code spans (not one the line says not to run) and its fenced blocks, as lists of stripped lines.                                                            |
+| [`code_in`](#crowsnest.cards.code_in)(source)                               | The code `source` holds that nothing takes back: its whole code spans and its fenced blocks, as lists of stripped lines.                                                                       |
 | [`copied`](#crowsnest.cards.copied)(text, source)                          | Whether `text` is a piece of code in `source`: one whole code span, or whole consecutive lines of one fenced block, in order (see [`code_in()`](#crowsnest.cards.code_in)). |
 | [`dflt_store`](#crowsnest.cards.dflt_store)([root])                            | One JSON file per card under `root` (default `<data dir>/digest/cards`).                                                                                                                       |
 | [`kept`](#crowsnest.cards.kept)(answer, brief)                           | The part of a synthesiser's answer that is kept (see the module docstring).                                                                                                                    |
 | [`key_of`](#crowsnest.cards.key_of)(url)                                   | A card's store key: the same for `/issues/N` and `/pull/N`.                                                                                                                                    |
 | [`refresh`](#crowsnest.cards.refresh)(found, \*[, fetch, synthesiser, ...]) | Make the card of each of the first `limit` cards in `found["by_ref"]` (the digest's order: most sessions first) whose stored card is for another revision.                                     |
 | [`rev_of`](#crowsnest.cards.rev_of)(issue, asks)                           | What a card is made from: the issue's text and the asks quoted on it.                                                                                                                          |
+
+### Exceptions
+
+| [`FetchOutage`](#crowsnest.cards.FetchOutage)   | `gh` cannot answer for any card (logged out, offline, rate limited, a server error): the run stops, and nothing is noted against any card (#409).       |
+|----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`IssueGone`](#crowsnest.cards.IssueGone)     | The issue itself cannot be read (not found, not visible, an answer `gh` gives for this one issue): the card's own failure, which earns a back-off note. |
 
 ### crowsnest.cards.BACKOFF_HOURS *= 6.0*
 
@@ -69,6 +75,20 @@ How much of the issue body and of each ask the model is shown.
 Cards looked at per refresh (each one fetch, and a model call when out of date), the
 ones with the most sessions waiting first. The page shows only the cards confirmed
 or made in that run.
+
+### *exception* crowsnest.cards.FetchOutage
+
+Bases: [`OSError`](https://docs.python.org/3/builtins/exceptions.html#OSError)
+
+`gh` cannot answer for any card (logged out, offline, rate limited, a server
+error): the run stops, and nothing is noted against any card (#409).
+
+### *exception* crowsnest.cards.IssueGone
+
+Bases: [`OSError`](https://docs.python.org/3/builtins/exceptions.html#OSError)
+
+The issue itself cannot be read (not found, not visible, an answer `gh` gives for
+this one issue): the card’s own failure, which earns a back-off note.
 
 ### crowsnest.cards.NAMESPACE *= UUID('6b1d1c56-9f3b-4f43-8a3e-6c4a8f0d2f79')*
 
@@ -104,13 +124,19 @@ shows a card only when [`refresh()`](#crowsnest.cards.refresh) returned its key 
 
 ### crowsnest.cards.code_in(source)
 
-The code `source` holds: its whole code spans (not one the line says not to
-run) and its fenced blocks, as lists of stripped lines.
+The code `source` holds that nothing takes back: its whole code spans and its
+fenced blocks, as lists of stripped lines.
+
+A span is left out when a warning word (`_WARNING`) comes before it in its
+paragraph or ends the paragraph before; a block when one is in the paragraph before
+it, inside it, or in the first line after it (#406).
 
 ```pycon
->>> spans, blocks = code_in('Run `make all`. Do not run `rm -rf x`.\n```\na\nb\n```')
+>>> spans, blocks = code_in('Run `make all`.\n\nDo not run `rm -rf x`.\n```\na\nb\n```')
 >>> sorted(spans), blocks
-(['make all'], [['a', 'b']])
+(['make all'], [])
+>>> code_in('Run this:\n```\na\nb\n```')[1]
+[['a', 'b']]
 ```
 
 * **Return type:**
@@ -119,7 +145,10 @@ run) and its fenced blocks, as lists of stripped lines.
 ### crowsnest.cards.copied(text, source)
 
 Whether `text` is a piece of code in `source`: one whole code span, or whole
-consecutive lines of one fenced block, in order (see [`code_in()`](#crowsnest.cards.code_in)).
+consecutive lines of one fenced block, in order (see [`code_in()`](#crowsnest.cards.code_in)). A run that starts
+after a line that continues (`\`, `&&`, `||`, `|`) or ends on one, or that cuts
+into an `if ... fi` or loop, is the middle of a command and is never copied (#406: it
+would drop a guard such as `DRY_RUN=1`).
 
 ```pycon
 >>> copied('gh pr merge 3 --squash', 'run `gh pr merge 3 --squash`')
@@ -177,8 +206,11 @@ digest’s order: most sessions first) whose stored card is for another revision
 
 One `fetch` per card considered; a synthesiser that fails leaves the store as it was,
 and a fetch that fails writes only a back-off note ([`BACKOFF_HOURS`](#crowsnest.cards.BACKOFF_HOURS)): the card is
-skipped, without using a slot of `limit`, until it is over. Returns `{"made",
-"failed", "current", "backed_off"}` counts and `fresh`, the
+skipped, without using a slot of `limit`, until it is over, but only when the issue
+itself cannot be read ([`IssueGone`](#crowsnest.cards.IssueGone), or an answer that is not JSON). An outage
+([`FetchOutage`](#crowsnest.cards.FetchOutage), no `gh`, a timeout, any other `OSError`) stops the run and
+notes nothing (`outage` says why): it must not back off every card (#409).
+Returns `{"made", "failed", "current", "backed_off", "outage"}` and `fresh`, the
 store keys made or confirmed current in this run: the only cards a page should show,
 since any other may describe an issue that has changed since.
 

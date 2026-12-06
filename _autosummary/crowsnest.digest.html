@@ -409,7 +409,8 @@ something other than <code class="docutils literal notranslate"><span class="pre
 <span class="sig-prename descclassname"><span class="pre">crowsnest.digest.</span></span><span class="sig-name descname"><span class="pre">collect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">triage</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref_state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_dflt_ref_state&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resolve</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_dflt_resolve&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/digest.html#collect"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.digest.collect" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">triage</span></code>’s rows sorted into the digest’s sections (see the module docstring).</p>
 <p>A <em>needs you</em> row blocked on a prompt is in section 1 and its asks still go on their
-cards; any other group’s blocked row is in section 1 only.</p>
+cards, or, when they name no open issue, in section 3 (#404); any other group’s blocked
+row is in section 1 only.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -527,7 +528,7 @@ the browser steps it holds. <code class="docutils literal notranslate"><span cla
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=fbcdc30a"></script>
+      <script src="../_static/documentation_options.js?v=5fb54713"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

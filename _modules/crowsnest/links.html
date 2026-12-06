@@ -698,16 +698,16 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="482">
 </span><span data-line="483">
-</span><span data-line="484"><span class="c1">#: The resolvers :func:`resolve` uses when the caller names none, best first. Order is</span>
-</span><span data-line="485"><span class="c1">#: precedence: the first resolver to claim a URL is the one whose label it keeps, which is</span>
-</span><span data-line="486"><span class="c1">#: why the markdown one -- the only source where a human named the link -- comes first.</span>
-</span><span data-line="487"><span class="c1">#: The annals tag a published primitive card carries, and the ``source.item`` prefix that</span>
-</span><span data-line="488"><span class="c1">#: names the primitive: ``card:&lt;name&gt;``.</span>
-</span><span data-line="489"><span class="n">CARD_TAG</span> <span class="o">=</span> <span class="s2">"primitive-card"</span>
-</span><span data-line="490"><span class="n">CARD_ITEM_PREFIX</span> <span class="o">=</span> <span class="s2">"card:"</span>
+</span><span data-line="484"><span class="c1">#: The annals tag a published primitive card carries, and the ``source.item`` prefix that</span>
+</span><span data-line="485"><span class="c1">#: names the primitive: ``card:&lt;name&gt;``.</span>
+</span><span data-line="486"><span class="n">CARD_TAG</span> <span class="o">=</span> <span class="s2">"primitive-card"</span>
+</span><span data-line="487"><span class="n">CARD_ITEM_PREFIX</span> <span class="o">=</span> <span class="s2">"card:"</span>
+</span><span data-line="488">
+</span><span data-line="489"><span class="c1">#: Seconds the one ``annals ls`` call may take before no card is known.</span>
+</span><span data-line="490"><span class="n">CARDS_TIMEOUT_S</span> <span class="o">=</span> <span class="mf">20.0</span>
 </span><span data-line="491">
-</span><span data-line="492"><span class="c1">#: Seconds the one ``annals ls`` call may take before no card is known.</span>
-</span><span data-line="493"><span class="n">CARDS_TIMEOUT_S</span> <span class="o">=</span> <span class="mf">20.0</span>
+</span><span data-line="492"><span class="c1">#: ``annals ls`` returns at most 50 documents unless told otherwise; the cards are many more.</span>
+</span><span data-line="493"><span class="n">CARDS_LIMIT</span> <span class="o">=</span> <span class="mi">1000</span>
 </span><span data-line="494">
 </span><span data-line="495">
 <div class="viewcode-block" id="cards_from_annals">
@@ -729,23 +729,23 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="510">    <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 </span><span data-line="511">    <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 </span><span data-line="512">
-</span><span data-line="513">    <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"annals"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"--tag"</span><span class="p">,</span> <span class="n">CARD_TAG</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">]</span>
+</span><span data-line="513">    <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"annals"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"--tag"</span><span class="p">,</span> <span class="n">CARD_TAG</span><span class="p">,</span> <span class="s2">"--limit"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">CARDS_LIMIT</span><span class="p">),</span> <span class="s2">"--json"</span><span class="p">]</span>
 </span><span data-line="514">
 </span><span data-line="515">    <span class="k">def</span><span class="w"> </span><span class="nf">default</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 </span><span data-line="516">        <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
 </span><span data-line="517">            <span class="nb">list</span><span class="p">(</span><span class="n">argv</span><span class="p">),</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span>
 </span><span data-line="518">        <span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
 </span><span data-line="519">
-</span><span data-line="520">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="521">        <span class="n">docs</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">((</span><span class="n">run</span> <span class="ow">or</span> <span class="n">default</span><span class="p">)(</span><span class="n">argv</span><span class="p">,</span> <span class="n">CARDS_TIMEOUT_S</span><span class="p">))</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"docs"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
-</span><span data-line="522">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
-</span><span data-line="523">        <span class="k">return</span> <span class="p">{}</span>
-</span><span data-line="524">    <span class="n">cards</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="525">    <span class="k">for</span> <span class="n">doc</span> <span class="ow">in</span> <span class="n">docs</span><span class="p">:</span>
-</span><span data-line="526">        <span class="n">item</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(((</span><span class="n">doc</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"item"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="527">        <span class="n">url</span> <span class="o">=</span> <span class="nb">str</span><span class="p">((</span><span class="n">doc</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="528">        <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">CARD_ITEM_PREFIX</span><span class="p">)</span> <span class="ow">and</span> <span class="n">url</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">_SCHEMES</span><span class="p">):</span>
-</span><span data-line="529">            <span class="n">cards</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">CARD_ITEM_PREFIX</span><span class="p">)</span> <span class="p">:],</span> <span class="n">url</span><span class="p">)</span>
+</span><span data-line="520">    <span class="n">cards</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="521">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="522">        <span class="n">docs</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">((</span><span class="n">run</span> <span class="ow">or</span> <span class="n">default</span><span class="p">)(</span><span class="n">argv</span><span class="p">,</span> <span class="n">CARDS_TIMEOUT_S</span><span class="p">))</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"docs"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+</span><span data-line="523">        <span class="k">for</span> <span class="n">doc</span> <span class="ow">in</span> <span class="n">docs</span><span class="p">:</span>
+</span><span data-line="524">            <span class="n">item</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(((</span><span class="n">doc</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"item"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="525">            <span class="n">url</span> <span class="o">=</span> <span class="nb">str</span><span class="p">((</span><span class="n">doc</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="526">            <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">CARD_ITEM_PREFIX</span><span class="p">)</span> <span class="ow">and</span> <span class="n">url</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">_SCHEMES</span><span class="p">):</span>
+</span><span data-line="527">                <span class="n">cards</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">CARD_ITEM_PREFIX</span><span class="p">)</span> <span class="p">:],</span> <span class="n">url</span><span class="p">)</span>
+</span><span data-line="528">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+</span><span data-line="529">        <span class="k">return</span> <span class="p">{}</span>  <span class="c1"># odd output is no cards, never an error (so the empty map is cached)</span>
 </span><span data-line="530">    <span class="k">return</span> <span class="n">cards</span></div>
 
 </span><span data-line="531">
@@ -801,141 +801,144 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="579">
 </span><span data-line="580">
-</span><span data-line="581"><span class="n">DFLT_RESOLVERS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Link</span><span class="p">]],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="582">    <span class="n">from_markdown_links</span><span class="p">,</span>
-</span><span data-line="583">    <span class="n">from_urls</span><span class="p">,</span>
-</span><span data-line="584">    <span class="n">from_repo_refs</span><span class="p">,</span>
-</span><span data-line="585">    <span class="n">from_issue_refs</span><span class="p">,</span>
-</span><span data-line="586">    <span class="n">from_commits</span><span class="p">,</span>
-</span><span data-line="587"><span class="p">)</span>
-</span><span data-line="588">
-</span><span data-line="589">
-</span><span data-line="590"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="591"><span class="c1"># The one entry point</span>
+</span><span data-line="581"><span class="c1">#: The resolvers :func:`resolve` uses when the caller names none, best first. Order is</span>
+</span><span data-line="582"><span class="c1">#: precedence: the first resolver to claim a URL is the one whose label it keeps, which is</span>
+</span><span data-line="583"><span class="c1">#: why the markdown one -- the only source where a human named the link -- comes first.</span>
+</span><span data-line="584"><span class="n">DFLT_RESOLVERS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Link</span><span class="p">]],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="585">    <span class="n">from_markdown_links</span><span class="p">,</span>
+</span><span data-line="586">    <span class="n">from_urls</span><span class="p">,</span>
+</span><span data-line="587">    <span class="n">from_repo_refs</span><span class="p">,</span>
+</span><span data-line="588">    <span class="n">from_issue_refs</span><span class="p">,</span>
+</span><span data-line="589">    <span class="n">from_commits</span><span class="p">,</span>
+</span><span data-line="590"><span class="p">)</span>
+</span><span data-line="591">
 </span><span data-line="592">
-</span><span data-line="593">
+</span><span data-line="593"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="594"><span class="c1"># The one entry point</span>
+</span><span data-line="595">
+</span><span data-line="596">
 <div class="viewcode-block" id="resolve">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.links.html#crowsnest.links.resolve">[docs]</a>
-</span><span data-line="594"><span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span>
-</span><span data-line="595">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="596">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="597">    <span class="n">context</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="598">    <span class="n">resolvers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Link</span><span class="p">]]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="599">    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">MAX_LINKS</span><span class="p">,</span>
-</span><span data-line="600"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="601"><span class="w">    </span><span class="sd">"""Every reference in ``text``, as JSON-able links, best first and de-duplicated.</span>
-</span><span data-line="602">
-</span><span data-line="603"><span class="sd">    ``context`` is what the text cannot say for itself -- today just ``repo_url``, the</span>
-</span><span data-line="604"><span class="sd">    repository the session writing it works in, which is what makes a bare ``#17``</span>
-</span><span data-line="605"><span class="sd">    resolvable. ``resolvers`` is the seam (see the module docstring); they run in order</span>
-</span><span data-line="606"><span class="sd">    and the first to claim a URL keeps its label, so a resolver placed first overrides</span>
-</span><span data-line="607"><span class="sd">    those after it.</span>
-</span><span data-line="608">
-</span><span data-line="609"><span class="sd">    The same reference appears many times in a session's text, so a URL is kept once, at</span>
-</span><span data-line="610"><span class="sd">    the position it was first seen. Results come in **resolver order, not text order** --</span>
-</span><span data-line="611"><span class="sd">    the markdown links a session wrote out in full first, the shas it happened to mention</span>
-</span><span data-line="612"><span class="sd">    last -- because a page shows the first few and those should be the best few.</span>
-</span><span data-line="613"><span class="sd">    ``limit`` bounds the result because this feeds a page meant to be read.</span>
-</span><span data-line="614">
-</span><span data-line="615"><span class="sd">    &gt;&gt;&gt; [l['text'] for l in resolve('see #1 and o/r#2', context={'repo_url': 'https://github.com/o/r'})]</span>
-</span><span data-line="616"><span class="sd">    ['r#2', 'r#1']</span>
-</span><span data-line="617"><span class="sd">    """</span>
-</span><span data-line="618">    <span class="n">context</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">context</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">context</span>
-</span><span data-line="619">    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Link</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="620">    <span class="k">for</span> <span class="n">resolver</span> <span class="ow">in</span> <span class="n">DFLT_RESOLVERS</span> <span class="k">if</span> <span class="n">resolvers</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">resolvers</span><span class="p">:</span>
-</span><span data-line="621">        <span class="k">for</span> <span class="n">link</span> <span class="ow">in</span> <span class="n">_whatever_it_found</span><span class="p">(</span><span class="n">resolver</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
-</span><span data-line="622">            <span class="k">if</span> <span class="n">link</span><span class="o">.</span><span class="n">url</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">looks_like_a_secret</span><span class="p">(</span><span class="n">link</span><span class="o">.</span><span class="n">url</span><span class="p">):</span>
-</span><span data-line="623">                <span class="n">found</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">identity</span><span class="p">(</span><span class="n">link</span><span class="o">.</span><span class="n">url</span><span class="p">),</span> <span class="n">link</span><span class="p">)</span>
-</span><span data-line="624">    <span class="k">return</span> <span class="p">[</span><span class="n">link</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">link</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">values</span><span class="p">())[:</span><span class="n">limit</span><span class="p">]]</span></div>
+</span><span data-line="597"><span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span>
+</span><span data-line="598">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="599">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="600">    <span class="n">context</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="601">    <span class="n">resolvers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Link</span><span class="p">]]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="602">    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">MAX_LINKS</span><span class="p">,</span>
+</span><span data-line="603"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="604"><span class="w">    </span><span class="sd">"""Every reference in ``text``, as JSON-able links, best first and de-duplicated.</span>
+</span><span data-line="605">
+</span><span data-line="606"><span class="sd">    ``context`` is what the text cannot say for itself -- today just ``repo_url``, the</span>
+</span><span data-line="607"><span class="sd">    repository the session writing it works in, which is what makes a bare ``#17``</span>
+</span><span data-line="608"><span class="sd">    resolvable. ``resolvers`` is the seam (see the module docstring); they run in order</span>
+</span><span data-line="609"><span class="sd">    and the first to claim a URL keeps its label, so a resolver placed first overrides</span>
+</span><span data-line="610"><span class="sd">    those after it.</span>
+</span><span data-line="611">
+</span><span data-line="612"><span class="sd">    The same reference appears many times in a session's text, so a URL is kept once, at</span>
+</span><span data-line="613"><span class="sd">    the position it was first seen. Results come in **resolver order, not text order** --</span>
+</span><span data-line="614"><span class="sd">    the markdown links a session wrote out in full first, the shas it happened to mention</span>
+</span><span data-line="615"><span class="sd">    last -- because a page shows the first few and those should be the best few.</span>
+</span><span data-line="616"><span class="sd">    ``limit`` bounds the result because this feeds a page meant to be read.</span>
+</span><span data-line="617">
+</span><span data-line="618"><span class="sd">    &gt;&gt;&gt; [l['text'] for l in resolve('see #1 and o/r#2', context={'repo_url': 'https://github.com/o/r'})]</span>
+</span><span data-line="619"><span class="sd">    ['r#2', 'r#1']</span>
+</span><span data-line="620"><span class="sd">    """</span>
+</span><span data-line="621">    <span class="n">context</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">context</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">context</span>
+</span><span data-line="622">    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Link</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="623">    <span class="k">for</span> <span class="n">resolver</span> <span class="ow">in</span> <span class="n">DFLT_RESOLVERS</span> <span class="k">if</span> <span class="n">resolvers</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">resolvers</span><span class="p">:</span>
+</span><span data-line="624">        <span class="k">for</span> <span class="n">link</span> <span class="ow">in</span> <span class="n">_whatever_it_found</span><span class="p">(</span><span class="n">resolver</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
+</span><span data-line="625">            <span class="k">if</span> <span class="n">link</span><span class="o">.</span><span class="n">url</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">looks_like_a_secret</span><span class="p">(</span><span class="n">link</span><span class="o">.</span><span class="n">url</span><span class="p">):</span>
+</span><span data-line="626">                <span class="n">found</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">identity</span><span class="p">(</span><span class="n">link</span><span class="o">.</span><span class="n">url</span><span class="p">),</span> <span class="n">link</span><span class="p">)</span>
+</span><span data-line="627">    <span class="k">return</span> <span class="p">[</span><span class="n">link</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">link</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">values</span><span class="p">())[:</span><span class="n">limit</span><span class="p">]]</span></div>
 
-</span><span data-line="625">
-</span><span data-line="626">
+</span><span data-line="628">
+</span><span data-line="629">
 <div class="viewcode-block" id="identity">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.links.html#crowsnest.links.identity">[docs]</a>
-</span><span data-line="627"><span class="k">def</span><span class="w"> </span><span class="nf">identity</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="628"><span class="w">    </span><span class="sd">"""What two links have in common when they are the same reference.</span>
-</span><span data-line="629">
-</span><span data-line="630"><span class="sd">    A bare ``#45`` resolves to ``.../issues/45`` and a session that wrote the link out in</span>
-</span><span data-line="631"><span class="sd">    full may have written ``.../pull/45`` -- **the same thing**, because GitHub redirects</span>
-</span><span data-line="632"><span class="sd">    an issue URL to the pull request when that is what the number is. Showing both is the</span>
-</span><span data-line="633"><span class="sd">    noise this feature exists to remove, so they collapse to one identity and the better</span>
-</span><span data-line="634"><span class="sd">    label wins. A discussion does *not* collapse into them: ``discussions/45`` is a</span>
-</span><span data-line="635"><span class="sd">    different object that happens to share a number.</span>
-</span><span data-line="636">
-</span><span data-line="637"><span class="sd">    Two spellings of one commit also collapse. A session writes ``eb0774d0a`` in one place</span>
-</span><span data-line="638"><span class="sd">    and the full forty characters in another, and both are the same commit; the longer</span>
-</span><span data-line="639"><span class="sd">    prefix wins on length, so they are compared on the shorter one's length.</span>
-</span><span data-line="640">
-</span><span data-line="641"><span class="sd">    &gt;&gt;&gt; identity('https://github.com/o/r/pull/45') == identity('https://github.com/o/r/issues/45')</span>
-</span><span data-line="642"><span class="sd">    True</span>
-</span><span data-line="643"><span class="sd">    &gt;&gt;&gt; identity('https://github.com/o/r/discussions/45') == identity('https://github.com/o/r/issues/45')</span>
-</span><span data-line="644"><span class="sd">    False</span>
-</span><span data-line="645"><span class="sd">    &gt;&gt;&gt; identity('https://WWW.github.com/O/R/issues/45') == identity('https://github.com/o/r/issues/45')</span>
-</span><span data-line="646"><span class="sd">    True</span>
-</span><span data-line="647"><span class="sd">    """</span>
-</span><span data-line="648">    <span class="n">kind</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">github_ref</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
-</span><span data-line="649">    <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-</span><span data-line="650">    <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"pr"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">number</span><span class="p">:</span>
-</span><span data-line="651">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"github:</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="652">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"commit"</span> <span class="ow">and</span> <span class="n">number</span><span class="p">:</span>
-</span><span data-line="653">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"github:</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">number</span><span class="p">[:</span><span class="n">_SHA_PREFIX</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="654">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">url</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span></div>
+</span><span data-line="630"><span class="k">def</span><span class="w"> </span><span class="nf">identity</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="631"><span class="w">    </span><span class="sd">"""What two links have in common when they are the same reference.</span>
+</span><span data-line="632">
+</span><span data-line="633"><span class="sd">    A bare ``#45`` resolves to ``.../issues/45`` and a session that wrote the link out in</span>
+</span><span data-line="634"><span class="sd">    full may have written ``.../pull/45`` -- **the same thing**, because GitHub redirects</span>
+</span><span data-line="635"><span class="sd">    an issue URL to the pull request when that is what the number is. Showing both is the</span>
+</span><span data-line="636"><span class="sd">    noise this feature exists to remove, so they collapse to one identity and the better</span>
+</span><span data-line="637"><span class="sd">    label wins. A discussion does *not* collapse into them: ``discussions/45`` is a</span>
+</span><span data-line="638"><span class="sd">    different object that happens to share a number.</span>
+</span><span data-line="639">
+</span><span data-line="640"><span class="sd">    Two spellings of one commit also collapse. A session writes ``eb0774d0a`` in one place</span>
+</span><span data-line="641"><span class="sd">    and the full forty characters in another, and both are the same commit; the longer</span>
+</span><span data-line="642"><span class="sd">    prefix wins on length, so they are compared on the shorter one's length.</span>
+</span><span data-line="643">
+</span><span data-line="644"><span class="sd">    &gt;&gt;&gt; identity('https://github.com/o/r/pull/45') == identity('https://github.com/o/r/issues/45')</span>
+</span><span data-line="645"><span class="sd">    True</span>
+</span><span data-line="646"><span class="sd">    &gt;&gt;&gt; identity('https://github.com/o/r/discussions/45') == identity('https://github.com/o/r/issues/45')</span>
+</span><span data-line="647"><span class="sd">    False</span>
+</span><span data-line="648"><span class="sd">    &gt;&gt;&gt; identity('https://WWW.github.com/O/R/issues/45') == identity('https://github.com/o/r/issues/45')</span>
+</span><span data-line="649"><span class="sd">    True</span>
+</span><span data-line="650"><span class="sd">    """</span>
+</span><span data-line="651">    <span class="n">kind</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">github_ref</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+</span><span data-line="652">    <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="653">    <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"pr"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">number</span><span class="p">:</span>
+</span><span data-line="654">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"github:</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="655">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"commit"</span> <span class="ow">and</span> <span class="n">number</span><span class="p">:</span>
+</span><span data-line="656">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"github:</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">number</span><span class="p">[:</span><span class="n">_SHA_PREFIX</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="657">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">url</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span></div>
 
-</span><span data-line="655">
-</span><span data-line="656">
-</span><span data-line="657"><span class="c1">#: How much of a commit sha two spellings must share to be the same commit. Git's own</span>
-</span><span data-line="658"><span class="c1">#: abbreviation floor is seven; a shared seven-character prefix between two *different*</span>
-</span><span data-line="659"><span class="c1">#: commits of one repository is the collision git itself tolerates.</span>
-</span><span data-line="660"><span class="n">_SHA_PREFIX</span> <span class="o">=</span> <span class="mi">7</span>
-</span><span data-line="661">
-</span><span data-line="662">
+</span><span data-line="658">
+</span><span data-line="659">
+</span><span data-line="660"><span class="c1">#: How much of a commit sha two spellings must share to be the same commit. Git's own</span>
+</span><span data-line="661"><span class="c1">#: abbreviation floor is seven; a shared seven-character prefix between two *different*</span>
+</span><span data-line="662"><span class="c1">#: commits of one repository is the collision git itself tolerates.</span>
+</span><span data-line="663"><span class="n">_SHA_PREFIX</span> <span class="o">=</span> <span class="mi">7</span>
+</span><span data-line="664">
+</span><span data-line="665">
 <div class="viewcode-block" id="label_for">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.links.html#crowsnest.links.label_for">[docs]</a>
-</span><span data-line="663"><span class="k">def</span><span class="w"> </span><span class="nf">label_for</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="664"><span class="w">    </span><span class="sd">"""``text`` when it says something, else a name derived from the URL.</span>
-</span><span data-line="665">
-</span><span data-line="666"><span class="sd">    The report calls this for references that reached it without a label -- openloops'</span>
-</span><span data-line="667"><span class="sd">    own locators carry a URL and nothing else -- so that nothing renders as a bare,</span>
-</span><span data-line="668"><span class="sd">    unclickable-looking blank.</span>
-</span><span data-line="669">
-</span><span data-line="670"><span class="sd">    &gt;&gt;&gt; label_for('https://github.com/o/r/pull/27')</span>
-</span><span data-line="671"><span class="sd">    'r#27'</span>
-</span><span data-line="672"><span class="sd">    &gt;&gt;&gt; label_for('https://github.com/o/r/pull/27', 'the release PR')</span>
-</span><span data-line="673"><span class="sd">    'the release PR'</span>
-</span><span data-line="674"><span class="sd">    """</span>
-</span><span data-line="675">    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-</span><span data-line="676">    <span class="k">return</span> <span class="n">text</span> <span class="ow">or</span> <span class="n">_label</span><span class="p">(</span><span class="n">url</span><span class="p">)</span></div>
+</span><span data-line="666"><span class="k">def</span><span class="w"> </span><span class="nf">label_for</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="667"><span class="w">    </span><span class="sd">"""``text`` when it says something, else a name derived from the URL.</span>
+</span><span data-line="668">
+</span><span data-line="669"><span class="sd">    The report calls this for references that reached it without a label -- openloops'</span>
+</span><span data-line="670"><span class="sd">    own locators carry a URL and nothing else -- so that nothing renders as a bare,</span>
+</span><span data-line="671"><span class="sd">    unclickable-looking blank.</span>
+</span><span data-line="672">
+</span><span data-line="673"><span class="sd">    &gt;&gt;&gt; label_for('https://github.com/o/r/pull/27')</span>
+</span><span data-line="674"><span class="sd">    'r#27'</span>
+</span><span data-line="675"><span class="sd">    &gt;&gt;&gt; label_for('https://github.com/o/r/pull/27', 'the release PR')</span>
+</span><span data-line="676"><span class="sd">    'the release PR'</span>
+</span><span data-line="677"><span class="sd">    """</span>
+</span><span data-line="678">    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+</span><span data-line="679">    <span class="k">return</span> <span class="n">text</span> <span class="ow">or</span> <span class="n">_label</span><span class="p">(</span><span class="n">url</span><span class="p">)</span></div>
 
-</span><span data-line="677">
-</span><span data-line="678">
-</span><span data-line="679"><span class="k">def</span><span class="w"> </span><span class="nf">_whatever_it_found</span><span class="p">(</span>
-</span><span data-line="680">    <span class="n">resolver</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Link</span><span class="p">]],</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="n">Mapping</span>
-</span><span data-line="681"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Link</span><span class="p">]:</span>
-</span><span data-line="682"><span class="w">    </span><span class="sd">"""One resolver's links, or none: a resolver that raises may not lose the others.</span>
-</span><span data-line="683">
-</span><span data-line="684"><span class="sd">    A resolver may return :class:`Link` objects or the plain mappings every other</span>
-</span><span data-line="685"><span class="sd">    crowsnest boundary speaks in -- ``resolve`` itself returns dicts, so a caller writing</span>
-</span><span data-line="686"><span class="sd">    one against this seam will reasonably return dicts too, and crashing on the natural</span>
-</span><span data-line="687"><span class="sd">    guess is not a seam anyone can use.</span>
-</span><span data-line="688">
-</span><span data-line="689"><span class="sd">    Swallowed rather than raised because this runs once per session per render of a page</span>
-</span><span data-line="690"><span class="sd">    whose job is to be readable; a custom resolver with a bad pattern should cost its own</span>
-</span><span data-line="691"><span class="sd">    links and nothing else.</span>
-</span><span data-line="692"><span class="sd">    """</span>
-</span><span data-line="693">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="694">        <span class="k">return</span> <span class="p">[</span><span class="n">_as_link</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">resolver</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">context</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()]</span>
-</span><span data-line="695">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- any resolver, any failure; the others still count</span>
-</span><span data-line="696">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="697">
-</span><span data-line="698">
-</span><span data-line="699"><span class="k">def</span><span class="w"> </span><span class="nf">_as_link</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Link</span><span class="p">:</span>
-</span><span data-line="700"><span class="w">    </span><span class="sd">"""A resolver's result as a :class:`Link`, whichever of the two shapes it used."""</span>
-</span><span data-line="701">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">Link</span><span class="p">):</span>
-</span><span data-line="702">        <span class="k">return</span> <span class="n">found</span>
-</span><span data-line="703">    <span class="n">fields</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="704">        <span class="n">k</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"type"</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">)</span>
-</span><span data-line="705">    <span class="p">}</span>
-</span><span data-line="706">    <span class="k">return</span> <span class="n">Link</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"link"</span><span class="p">,</span> <span class="o">**</span><span class="n">fields</span><span class="p">})</span>
+</span><span data-line="680">
+</span><span data-line="681">
+</span><span data-line="682"><span class="k">def</span><span class="w"> </span><span class="nf">_whatever_it_found</span><span class="p">(</span>
+</span><span data-line="683">    <span class="n">resolver</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Link</span><span class="p">]],</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="n">Mapping</span>
+</span><span data-line="684"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Link</span><span class="p">]:</span>
+</span><span data-line="685"><span class="w">    </span><span class="sd">"""One resolver's links, or none: a resolver that raises may not lose the others.</span>
+</span><span data-line="686">
+</span><span data-line="687"><span class="sd">    A resolver may return :class:`Link` objects or the plain mappings every other</span>
+</span><span data-line="688"><span class="sd">    crowsnest boundary speaks in -- ``resolve`` itself returns dicts, so a caller writing</span>
+</span><span data-line="689"><span class="sd">    one against this seam will reasonably return dicts too, and crashing on the natural</span>
+</span><span data-line="690"><span class="sd">    guess is not a seam anyone can use.</span>
+</span><span data-line="691">
+</span><span data-line="692"><span class="sd">    Swallowed rather than raised because this runs once per session per render of a page</span>
+</span><span data-line="693"><span class="sd">    whose job is to be readable; a custom resolver with a bad pattern should cost its own</span>
+</span><span data-line="694"><span class="sd">    links and nothing else.</span>
+</span><span data-line="695"><span class="sd">    """</span>
+</span><span data-line="696">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="697">        <span class="k">return</span> <span class="p">[</span><span class="n">_as_link</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">resolver</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">context</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()]</span>
+</span><span data-line="698">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- any resolver, any failure; the others still count</span>
+</span><span data-line="699">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="700">
+</span><span data-line="701">
+</span><span data-line="702"><span class="k">def</span><span class="w"> </span><span class="nf">_as_link</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Link</span><span class="p">:</span>
+</span><span data-line="703"><span class="w">    </span><span class="sd">"""A resolver's result as a :class:`Link`, whichever of the two shapes it used."""</span>
+</span><span data-line="704">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">Link</span><span class="p">):</span>
+</span><span data-line="705">        <span class="k">return</span> <span class="n">found</span>
+</span><span data-line="706">    <span class="n">fields</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="707">        <span class="n">k</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"type"</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">)</span>
+</span><span data-line="708">    <span class="p">}</span>
+</span><span data-line="709">    <span class="k">return</span> <span class="n">Link</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"link"</span><span class="p">,</span> <span class="o">**</span><span class="n">fields</span><span class="p">})</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -963,7 +966,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=fbcdc30a"></script>
+      <script src="../../_static/documentation_options.js?v=5fb54713"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

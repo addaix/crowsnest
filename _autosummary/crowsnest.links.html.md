@@ -20,7 +20,7 @@ written could never do it.
 to\* are the same question, and splitting them into “find a token” and “map a token” makes
 the markdown-link case (which is not token-shaped) impossible to express. They run in
 order and the first link found for a given URL wins, so a better resolver put first
-overrides a worse one. `DFLT_RESOLVERS` is what a caller gets by leaving it out, in
+overrides a worse one. [`DFLT_RESOLVERS`](#crowsnest.links.DFLT_RESOLVERS) is what a caller gets by leaving it out, in
 the order they are worth:
 
 | resolver                                                               | what it reads                                                                                                         |
@@ -49,9 +49,10 @@ resolver that checked would turn a report into a few hundred network calls.
 
 ### Module Attributes
 
-| [`MAX_LINKS`](#crowsnest.links.MAX_LINKS)         | How many links one piece of text yields.                                              |
-|--------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`SECRET_URL_SHAPES`](#crowsnest.links.SECRET_URL_SHAPES) | holding it is the whole of the permission, so printing it on a page is disclosing it. |
+| [`MAX_LINKS`](#crowsnest.links.MAX_LINKS)         | How many links one piece of text yields.                                                                              |
+|--------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| [`SECRET_URL_SHAPES`](#crowsnest.links.SECRET_URL_SHAPES) | holding it is the whole of the permission, so printing it on a page is disclosing it.                                 |
+| [`DFLT_RESOLVERS`](#crowsnest.links.DFLT_RESOLVERS)    | The resolvers [`resolve()`](#crowsnest.links.resolve) uses when the caller names none, best first. |
 
 ### Functions
 
@@ -75,6 +76,12 @@ resolver that checked would turn a report into a few hundred network calls.
 
 | [`Link`](#crowsnest.links.Link)(type, url[, text])   | One reference, resolved: what kind it is, where it goes, what to call it.   |
 |----------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+
+### crowsnest.links.DFLT_RESOLVERS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [Iterable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[Link](#crowsnest.links.Link)]], ...]* *= (<function from_markdown_links>, <function from_urls>, <function from_repo_refs>, <function from_issue_refs>, <function from_commits>)*
+
+The resolvers [`resolve()`](#crowsnest.links.resolve) uses when the caller names none, best first. Order is
+precedence: the first resolver to claim a URL is the one whose label it keeps, which is
+why the markdown one – the only source where a human named the link – comes first.
 
 ### *class* crowsnest.links.Link(type, url, text='')
 
@@ -128,7 +135,7 @@ A resolver for `resolvers=` that links a skill or agent name to its card (#325).
 [`cards_from_annals()`](#crowsnest.links.cards_from_annals)), called once, on the first text read, and kept for the life
 of this resolver: build one per page. A name is matched as a whole word, hyphens
 included (`crowsnest-dispatch` does not match inside `crowsnest-dispatcher`), and a
-name with no card stays plain text. Not in `DFLT_RESOLVERS`: it asks `annals`,
+name with no card stays plain text. Not in [`DFLT_RESOLVERS`](#crowsnest.links.DFLT_RESOLVERS): it asks `annals`,
 which the other resolvers never do.
 
 ```pycon

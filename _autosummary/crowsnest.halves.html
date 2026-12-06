@@ -415,7 +415,9 @@ something longer.</p>
 <code class="docutils literal notranslate"><span class="pre">limit</span></code>, <code class="docutils literal notranslate"><span class="pre">workers</span></code> at a time. A reply the model fails on is asked again next time;
 one it condensed badly is stored empty, so it falls back to <a class="reference internal" href="#crowsnest.halves.cut" title="crowsnest.halves.cut"><code class="xref py py-func docutils literal notranslate"><span class="pre">cut()</span></code></a> and is not asked
 again until the reply changes. A failure is stored too, with the moment and a count, and
-asked again after an hour, then two, up to a day. Returns <code class="docutils literal notranslate"><span class="pre">{&quot;made&quot;,</span> <span class="pre">&quot;failed&quot;,</span> <span class="pre">&quot;current&quot;,</span> <span class="pre">&quot;waiting&quot;}</span></code>.</p>
+asked again after an hour, then two, up to a day. A reply skipped for the run’s time
+budget (<code class="xref py py-class docutils literal notranslate"><span class="pre">GenerationSkipped</span></code>) is neither stored nor counted as
+a failure: it is <code class="docutils literal notranslate"><span class="pre">waiting</span></code> and the next run asks it at once (#401). Returns <code class="docutils literal notranslate"><span class="pre">{&quot;made&quot;,</span> <span class="pre">&quot;failed&quot;,</span> <span class="pre">&quot;current&quot;,</span> <span class="pre">&quot;waiting&quot;}</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -476,7 +478,7 @@ asked again after an hour, then two, up to a day. Returns <code class="docutils 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=fbcdc30a"></script>
+      <script src="../_static/documentation_options.js?v=5fb54713"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -10,6 +10,7 @@ crowsnest.links
    
       MAX_LINKS
       SECRET_URL_SHAPES
+      DFLT_RESOLVERS
    
    .. rubric:: Functions
 

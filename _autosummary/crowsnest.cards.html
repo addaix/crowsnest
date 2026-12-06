@@ -155,6 +155,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.cards.BACKOFF_HOURS"><code class="docutils literal notranslate"><span class="pre">BACKOFF_HOURS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.BODY_LIMIT"><code class="docutils literal notranslate"><span class="pre">BODY_LIMIT</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.DFLT_LIMIT"><code class="docutils literal notranslate"><span class="pre">DFLT_LIMIT</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.cards.FetchOutage"><code class="docutils literal notranslate"><span class="pre">FetchOutage</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.cards.IssueGone"><code class="docutils literal notranslate"><span class="pre">IssueGone</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.NAMESPACE"><code class="docutils literal notranslate"><span class="pre">NAMESPACE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.PROMPT_VERSION"><code class="docutils literal notranslate"><span class="pre">PROMPT_VERSION</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.TRUSTED_AUTHORS"><code class="docutils literal notranslate"><span class="pre">TRUSTED_AUTHORS</span></code></a></li>
@@ -272,7 +274,7 @@ it would not run as shown.</p>
 <td><p>The stored card for <code class="docutils literal notranslate"><span class="pre">url</span></code>, whatever its revision, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cards.code_in" title="crowsnest.cards.code_in"><code class="xref py py-obj docutils literal notranslate"><span class="pre">code_in</span></code></a>(source)</p></td>
-<td><p>The code <code class="docutils literal notranslate"><span class="pre">source</span></code> holds: its whole code spans (not one the line says not to run) and its fenced blocks, as lists of stripped lines.</p></td>
+<td><p>The code <code class="docutils literal notranslate"><span class="pre">source</span></code> holds that nothing takes back: its whole code spans and its fenced blocks, as lists of stripped lines.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.cards.copied" title="crowsnest.cards.copied"><code class="xref py py-obj docutils literal notranslate"><span class="pre">copied</span></code></a>(text, source)</p></td>
 <td><p>Whether <code class="docutils literal notranslate"><span class="pre">text</span></code> is a piece of code in <code class="docutils literal notranslate"><span class="pre">source</span></code>: one whole code span, or whole consecutive lines of one fenced block, in order (see <a class="reference internal" href="#crowsnest.cards.code_in" title="crowsnest.cards.code_in"><code class="xref py py-func docutils literal notranslate"><span class="pre">code_in()</span></code></a>).</p></td>
@@ -291,6 +293,19 @@ it would not run as shown.</p>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cards.rev_of" title="crowsnest.cards.rev_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rev_of</span></code></a>(issue, asks)</p></td>
 <td><p>What a card is made from: the issue's text and the asks quoted on it.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Exceptions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cards.FetchOutage" title="crowsnest.cards.FetchOutage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FetchOutage</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">gh</span></code> cannot answer for any card (logged out, offline, rate limited, a server error): the run stops, and nothing is noted against any card (#409).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.cards.IssueGone" title="crowsnest.cards.IssueGone"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IssueGone</span></code></a></p></td>
+<td><p>The issue itself cannot be read (not found, not visible, an answer <code class="docutils literal notranslate"><span class="pre">gh</span></code> gives for this one issue): the card's own failure, which earns a back-off note.</p></td>
 </tr>
 </tbody>
 </table>
@@ -315,6 +330,22 @@ slot of <code class="docutils literal notranslate"><span class="pre">limit</span
 <dd><p>Cards looked at per refresh (each one fetch, and a model call when out of date), the
 ones with the most sessions waiting first. The page shows only the cards confirmed
 or made in that run.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="crowsnest.cards.FetchOutage">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">FetchOutage</span></span><a class="reference internal" href="../_modules/crowsnest/cards.html#FetchOutage"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.cards.FetchOutage" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#OSError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">OSError</span></code></a></p>
+<p><code class="docutils literal notranslate"><span class="pre">gh</span></code> cannot answer for any card (logged out, offline, rate limited, a server
+error): the run stops, and nothing is noted against any card (#409).</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="crowsnest.cards.IssueGone">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">IssueGone</span></span><a class="reference internal" href="../_modules/crowsnest/cards.html#IssueGone"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.cards.IssueGone" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#OSError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">OSError</span></code></a></p>
+<p>The issue itself cannot be read (not found, not visible, an answer <code class="docutils literal notranslate"><span class="pre">gh</span></code> gives for
+this one issue): the card’s own failure, which earns a back-off note.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -368,11 +399,16 @@ shows a card only when <a class="reference internal" href="#crowsnest.cards.refr
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.cards.code_in">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">code_in</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/cards.html#code_in"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.cards.code_in" title="Link to this definition">#</a></dt>
-<dd><p>The code <code class="docutils literal notranslate"><span class="pre">source</span></code> holds: its whole code spans (not one the line says not to
-run) and its fenced blocks, as lists of stripped lines.</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">spans</span><span class="p">,</span> <span class="n">blocks</span> <span class="o">=</span> <span class="n">code_in</span><span class="p">(</span><span class="s1">'Run `make all`. Do not run `rm -rf x`.</span><span class="se">\n</span><span class="s1">```</span><span class="se">\n</span><span class="s1">a</span><span class="se">\n</span><span class="s1">b</span><span class="se">\n</span><span class="s1">```'</span><span class="p">)</span>
+<dd><p>The code <code class="docutils literal notranslate"><span class="pre">source</span></code> holds that nothing takes back: its whole code spans and its
+fenced blocks, as lists of stripped lines.</p>
+<p>A span is left out when a warning word (<code class="xref py py-data docutils literal notranslate"><span class="pre">_WARNING</span></code>) comes before it in its
+paragraph or ends the paragraph before; a block when one is in the paragraph before
+it, inside it, or in the first line after it (#406).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">spans</span><span class="p">,</span> <span class="n">blocks</span> <span class="o">=</span> <span class="n">code_in</span><span class="p">(</span><span class="s1">'Run `make all`.</span><span class="se">\n\n</span><span class="s1">Do not run `rm -rf x`.</span><span class="se">\n</span><span class="s1">```</span><span class="se">\n</span><span class="s1">a</span><span class="se">\n</span><span class="s1">b</span><span class="se">\n</span><span class="s1">```'</span><span class="p">)</span>
 </span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">spans</span><span class="p">),</span> <span class="n">blocks</span>
-</span><span data-line="3"><span class="go">(['make all'], [['a', 'b']])</span>
+</span><span data-line="3"><span class="go">(['make all'], [])</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">code_in</span><span class="p">(</span><span class="s1">'Run this:</span><span class="se">\n</span><span class="s1">```</span><span class="se">\n</span><span class="s1">a</span><span class="se">\n</span><span class="s1">b</span><span class="se">\n</span><span class="s1">```'</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+</span><span data-line="5"><span class="go">[['a', 'b']]</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -386,7 +422,10 @@ run) and its fenced blocks, as lists of stripped lines.</p>
 <dt class="sig sig-object py" id="crowsnest.cards.copied">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">copied</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/cards.html#copied"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.cards.copied" title="Link to this definition">#</a></dt>
 <dd><p>Whether <code class="docutils literal notranslate"><span class="pre">text</span></code> is a piece of code in <code class="docutils literal notranslate"><span class="pre">source</span></code>: one whole code span, or whole
-consecutive lines of one fenced block, in order (see <a class="reference internal" href="#crowsnest.cards.code_in" title="crowsnest.cards.code_in"><code class="xref py py-func docutils literal notranslate"><span class="pre">code_in()</span></code></a>).</p>
+consecutive lines of one fenced block, in order (see <a class="reference internal" href="#crowsnest.cards.code_in" title="crowsnest.cards.code_in"><code class="xref py py-func docutils literal notranslate"><span class="pre">code_in()</span></code></a>). A run that starts
+after a line that continues (<code class="docutils literal notranslate"><span class="pre">\</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;&amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">||</span></code>, <code class="docutils literal notranslate"><span class="pre">|</span></code>) or ends on one, or that cuts
+into an <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">...</span> <span class="pre">fi</span></code> or loop, is the middle of a command and is never copied (#406: it
+would drop a guard such as <code class="docutils literal notranslate"><span class="pre">DRY_RUN=1</span></code>).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">copied</span><span class="p">(</span><span class="s1">'gh pr merge 3 --squash'</span><span class="p">,</span> <span class="s1">'run `gh pr merge 3 --squash`'</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">True</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">copied</span><span class="p">(</span><span class="s1">'gh pr merge 3'</span><span class="p">,</span> <span class="s1">'run `gh pr merge 3 --squash`'</span><span class="p">)</span>
@@ -456,8 +495,11 @@ consecutive lines of one fenced block, in order (see <a class="reference interna
 digest’s order: most sessions first) whose stored card is for another revision.</p>
 <p>One <code class="docutils literal notranslate"><span class="pre">fetch</span></code> per card considered; a synthesiser that fails leaves the store as it was,
 and a fetch that fails writes only a back-off note (<a class="reference internal" href="#crowsnest.cards.BACKOFF_HOURS" title="crowsnest.cards.BACKOFF_HOURS"><code class="xref py py-data docutils literal notranslate"><span class="pre">BACKOFF_HOURS</span></code></a>): the card is
-skipped, without using a slot of <code class="docutils literal notranslate"><span class="pre">limit</span></code>, until it is over. Returns <code class="docutils literal notranslate"><span class="pre">{&quot;made&quot;,</span>
-<span class="pre">&quot;failed&quot;,</span> <span class="pre">&quot;current&quot;,</span> <span class="pre">&quot;backed_off&quot;}</span></code> counts and <code class="docutils literal notranslate"><span class="pre">fresh</span></code>, the
+skipped, without using a slot of <code class="docutils literal notranslate"><span class="pre">limit</span></code>, until it is over, but only when the issue
+itself cannot be read (<a class="reference internal" href="#crowsnest.cards.IssueGone" title="crowsnest.cards.IssueGone"><code class="xref py py-class docutils literal notranslate"><span class="pre">IssueGone</span></code></a>, or an answer that is not JSON). An outage
+(<a class="reference internal" href="#crowsnest.cards.FetchOutage" title="crowsnest.cards.FetchOutage"><code class="xref py py-class docutils literal notranslate"><span class="pre">FetchOutage</span></code></a>, no <code class="docutils literal notranslate"><span class="pre">gh</span></code>, a timeout, any other <code class="docutils literal notranslate"><span class="pre">OSError</span></code>) stops the run and
+notes nothing (<code class="docutils literal notranslate"><span class="pre">outage</span></code> says why): it must not back off every card (#409).
+Returns <code class="docutils literal notranslate"><span class="pre">{&quot;made&quot;,</span> <span class="pre">&quot;failed&quot;,</span> <span class="pre">&quot;current&quot;,</span> <span class="pre">&quot;backed_off&quot;,</span> <span class="pre">&quot;outage&quot;}</span></code> and <code class="docutils literal notranslate"><span class="pre">fresh</span></code>, the
 store keys made or confirmed current in this run: the only cards a page should show,
 since any other may describe an issue that has changed since.</p>
 <dl class="field-list simple">
@@ -529,7 +571,7 @@ and changes nothing the model is shown, so it would spend a call for no new inpu
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=fbcdc30a"></script>
+      <script src="../_static/documentation_options.js?v=5fb54713"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

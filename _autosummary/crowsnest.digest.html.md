@@ -143,7 +143,8 @@ something other than `http(s)` defused.
 `triage`’s rows sorted into the digest’s sections (see the module docstring).
 
 A *needs you* row blocked on a prompt is in section 1 and its asks still go on their
-cards; any other group’s blocked row is in section 1 only.
+cards, or, when they name no open issue, in section 3 (#404); any other group’s blocked
+row is in section 1 only.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

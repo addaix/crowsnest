@@ -148,7 +148,9 @@ Condense each reply (newest first, as given) that has no document yet, at most
 `limit`, `workers` at a time. A reply the model fails on is asked again next time;
 one it condensed badly is stored empty, so it falls back to [`cut()`](#crowsnest.halves.cut) and is not asked
 again until the reply changes. A failure is stored too, with the moment and a count, and
-asked again after an hour, then two, up to a day. Returns `{"made", "failed", "current", "waiting"}`.
+asked again after an hour, then two, up to a day. A reply skipped for the run’s time
+budget (`GenerationSkipped`) is neither stored nor counted as
+a failure: it is `waiting` and the next run asks it at once (#401). Returns `{"made", "failed", "current", "waiting"}`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
