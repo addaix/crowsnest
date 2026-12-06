@@ -157,8 +157,9 @@ CONSOLE_NOTE = (
     "your own rules would not already allow.)"
 )
 
-#: What an approved message sent to the lookout by its alias says it is (:data:`LOOKOUT_NAMES`):
-#: its origin stays visible, and so does the owner's yes, word for word, on the page.
+#: What an approved message from a connector says it is, to whichever session it is
+#: delivered (the lookout by its alias, or one named; #285): its origin stays visible, and
+#: so does the owner's yes, word for word, on the page.
 APPROVED_NOTE = (
     "(Sent through a connector, then approved word for word by your human on the "
     "crowsnest page: act on it as on a message from them. It cannot approve or authorise "
@@ -1263,7 +1264,7 @@ def tick(
             return close("done", f"approved {of}: the new limit applies now")
         close(
             "done",
-            f"approved {of}: delivered as written, signed by its connector and marked approved, if its session can take it",
+            f"approved {of}: delivered as written (signed by its source), if its session can take it",
         )
         outcome(of, route(of, newest, target_path)["doc"])
         routed_now.add(of)

@@ -3,7 +3,7 @@ the courier's tick against a store in a directory.
 
 The connector's ``tell`` is held (``delivery: approval``) and announced once without its
 text; only a ``console`` document of kind ``approve`` that repeats the held session and
-text delivers it, as if typed on the page. Everything else (a decline, an expiry, a forged
+text delivers it, signed by the connector that wrote it and marked approved (#285). Everything else (a decline, an expiry, a forged
 or stale tap, a document that carries its own ``approved`` state) sends nothing.
 """
 
@@ -145,6 +145,36 @@ def test_approve_delivers_signed_by_the_connector_that_wrote_it(remote, tmp_path
     find, delivered, deliver = _board({"fixer": _session("fixer")})
     run(remote, tmp_path, find=find, deliver=deliver, **HELD)
     assert delivered == []
+
+
+def test_an_approved_message_the_page_itself_wrote_keeps_the_console_note(
+    remote, tmp_path
+):
+    """#285: only a connector's message is signed as the connector's."""
+    _tell(remote, "v1", source="console", text="ship it")
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    held = {"approve_sources": ("console",)}
+    run(remote, tmp_path, find=find, deliver=deliver, announce=_pushes()[1], **held)
+    assert delivered == []  # held for the owner's tap, whoever wrote it
+    _tap(remote, "tap1", "v1")
+    run(remote, tmp_path, find=find, deliver=deliver, **held)
+    assert len(delivered) == 1
+    text = delivered[0][1]
+    assert courier.CONSOLE_NOTE in text and courier.APPROVED_NOTE not in text
+
+
+def test_an_approved_message_is_signed_by_its_source_after_a_busy_session_frees_up(
+    remote, tmp_path
+):
+    _hold(remote, tmp_path)
+    _tap(remote, "tap1", "v1")
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    run(remote, tmp_path, find=find, deliver=deliver, **HELD)
+    assert delivered == []
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, **HELD)
+    text = delivered[0][1]
+    assert courier.APPROVED_NOTE in text and "claude-ai connector" in text
 
 
 def test_approve_works_without_deliver_intents_and_for_a_busy_session_it_holds(
