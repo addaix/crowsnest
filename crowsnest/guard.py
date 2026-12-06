@@ -31,8 +31,9 @@ Three mechanisms here, each answering one way that happened:
 :func:`tick` runs the OOM pass and then the reaper in the mode ``[guard] reap`` names; a
 systemd timer (:func:`units`) runs it every few minutes. Nothing here prints or exits.
 
-Where there is no ``/proc`` (macOS), the memory test and the OOM pass are no-ops and the
-cap applies only when ``max_sessions`` is configured.
+Where there is no ``/proc`` (macOS), the OOM pass is a no-op, and the memory test and the
+derived cap read :func:`memory_now`: ``ps.memory`` (the ``memory`` extra) gives the total and
+the free percentage. Without the extra the cap applies only when ``max_sessions`` is set.
 
 >>> meminfo('/nonexistent/meminfo')
 {}
@@ -74,6 +75,7 @@ __all__ = [
     "last_session",
     "last_words",
     "meminfo",
+    "memory_now",
     "notify",
     "oom_pass",
     "plan",
@@ -123,6 +125,36 @@ def meminfo(path: str | Path | None = None) -> dict[str, int]:
             factor = 1024 if parts[1:2] == ["kB"] else 1
             found[key.strip()] = int(parts[0]) * factor
     return found
+
+
+def memory_now(*, path: str | Path | None = None, read=None) -> dict[str, int]:
+    """This machine's memory in the :func:`meminfo` shape: ``MemTotal`` and ``MemAvailable``.
+
+    ``/proc/meminfo`` where there is one; else :func:`crowsnest.pressure.reading`
+    (``ps.memory``, the ``memory`` extra), which on a Mac knows the free percentage and
+    the total, so the gate and the cap work there too. ``{}`` when neither gives a figure.
+
+    >>> memory_now(path='/nonexistent', read=lambda: {'total': 1000, 'available_percent': 25.0})
+    {'MemTotal': 1000, 'MemAvailable': 250}
+    >>> memory_now(path='/nonexistent', read=lambda: {'error': 'x'})
+    {}
+    """
+    got = meminfo(path)
+    if got.get("MemTotal"):
+        return got
+    from crowsnest import pressure
+
+    seen = pressure.reading(read=read)
+    total, percent = _finite(seen.get("total")), _finite(seen.get("available_percent"))
+    if not total or total <= 0 or percent is None or not 0 <= percent <= 100:
+        return {}
+    return {"MemTotal": int(total), "MemAvailable": int(total * percent / 100)}
+
+
+def _finite(value) -> float | None:
+    """``value`` as a finite number, else ``None`` (a bool or string is no figure)."""
+    ok = isinstance(value, (int, float)) and not isinstance(value, bool)
+    return float(value) if ok and value == value and abs(value) != float("inf") else None
 
 
 def session_cap(settings: GuardSettings, mem: Mapping[str, int]) -> int | None:
@@ -262,7 +294,7 @@ def gate(
     the spawn that is turned away.
     """
     settings = guard_settings(path=config) if settings is None else settings
-    mem = meminfo() if mem is None else mem
+    mem = memory_now() if mem is None else mem
     sessions = _local_sessions(
         home=home, config=config, is_alive=is_alive or claude_alive
     )
@@ -2029,16 +2061,17 @@ def tick(
     """
     settings = guard_settings(path=config) if settings is None else settings
     sessions = _local_sessions(home=home, config=config, is_alive=claude_alive)
+    memory = memory_now()
     out: dict = {
         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "mode": settings.reap,
         "memory": {
             k: v // _MB
-            for k, v in meminfo().items()
+            for k, v in memory.items()
             if k in ("MemTotal", "MemAvailable", "SwapFree")
         },
         "sessions": len(sessions),
-        "cap": session_cap(settings, meminfo()),
+        "cap": session_cap(settings, memory),
         "oom": oom_pass(settings=settings, sessions=sessions),
     }
     if settings.reap != "off":

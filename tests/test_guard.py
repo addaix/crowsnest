@@ -148,6 +148,51 @@ def test_gate_refuses_below_the_memory_floor(tmp_path):
     )["gated"]
 
 
+def test_memory_now_reads_a_mac_from_the_pressure_reading(tmp_path):
+    none = tmp_path / "no-meminfo"
+    got = guard.memory_now(
+        path=none, read=lambda: {"total": 32 * 1024**3, "available_percent": 5.0}
+    )
+    assert got["MemTotal"] == 32 * 1024**3
+    assert got["MemAvailable"] == int(32 * 1024**3 * 0.05)
+    for bad in (
+        {"error": "x"},
+        {"total": None, "available_percent": 5.0},
+        {"total": 10, "available_percent": float("nan")},
+        {"total": 10, "available_percent": 140.0},
+        {"total": True, "available_percent": 5.0},
+    ):
+        assert guard.memory_now(path=none, read=lambda bad=bad: bad) == {}
+
+
+def test_memory_now_prefers_proc_meminfo(tmp_path):
+    mem = _meminfo(tmp_path, total_gb=8, available_gb=4)
+    got = guard.memory_now(path=tmp_path / "meminfo", read=lambda: 1 / 0)
+    assert got["MemTotal"] == mem["MemTotal"]
+
+
+def test_gate_on_a_mac_refuses_from_the_pressure_reading(tmp_path, monkeypatch):
+    from crowsnest import pressure
+
+    home = _homes(tmp_path, ["idle"])
+    monkeypatch.setattr(guard, "MEMINFO", tmp_path / "absent")
+    monkeypatch.setattr(
+        pressure,
+        "dflt_read",
+        lambda: {"total": 32 * 1024**3, "available_percent": 4.0},
+    )
+    with pytest.raises(SpawnRefused, match="floor"):
+        guard.gate("new", home=home, settings=GuardSettings(), is_alive=lambda p: True)
+    monkeypatch.setattr(
+        pressure,
+        "dflt_read",
+        lambda: {"total": 32 * 1024**3, "available_percent": 60.0},
+    )
+    assert guard.gate(
+        "new", home=home, settings=GuardSettings(), is_alive=lambda p: True
+    )["gated"]
+
+
 def test_gate_never_refuses_a_protected_name(tmp_path):
     home = _homes(tmp_path, ["idle"] * 5)
     mem = _meminfo(tmp_path, total_gb=4, available_gb=0.2)
