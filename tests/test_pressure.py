@@ -76,10 +76,107 @@ def test_high_swap_alone_is_not_strain(tmp_path):
     assert out["strained"] is None and "proposed" not in out and not sent
 
 
-def test_strain_with_nothing_finished_pushes_nothing_and_does_not_cool(tmp_path):
+def test_strain_with_nothing_finished_pushes_nothing_and_looks_again_in_an_hour(tmp_path):
     out, sent = _check(tmp_path, TIGHT, _found())
     assert out["proposed"] == "" and not sent
-    assert not (tmp_path / "pressure.json").exists()
+    # recorded: a sustained strain does not re-plan every five minutes
+    again, _ = _check(tmp_path, TIGHT, _found(("a", 3)), now=1_000_000.0 + 600)
+    assert again["cooling"]
+    later, sent = _check(
+        tmp_path, TIGHT, _found(("a", 3)), now=1_000_000.0 + pressure.RECHECK_HOURS * 3600
+    )
+    assert later["proposed"] == "crowsnest close -- a" and sent
+
+
+def test_a_failed_push_is_tried_again_soon_not_in_every_hours(tmp_path):
+    def run(now, ok):
+        return pressure.check(
+            below_percent=10, every_hours=6, read=lambda: TIGHT,
+            finished=lambda: _found(("a", 3)), notify=lambda t, b: ok,
+            state_path=tmp_path / "p.json", now=now,
+        )  # fmt: skip
+
+    assert run(0.0, False)["notified"] is False
+    assert run(pressure.RECHECK_HOURS * 3600, True)["notified"] is True
+
+
+def test_a_bad_state_file_or_a_future_time_never_blocks_or_fails(tmp_path):
+    path = tmp_path / "pressure.json"
+    for text in ("null", "[]", "1", '"x"', "{not json", '{"proposed_at": 1e20}'):
+        path.write_text(text)
+        out = pressure.check(
+            below_percent=10, every_hours=6, read=lambda: TIGHT,
+            finished=lambda: _found(("a", 3)), notify=lambda t, b: True,
+            state_path=path, now=1000.0,
+        )  # fmt: skip
+        assert out["proposed"] == "crowsnest close -- a", text
+
+
+def test_an_odd_reading_is_no_strain_and_never_raises(tmp_path):
+    for odd in ({"available_percent": "5", "pressure": [2]}, {"pressure": float("nan")}):
+        out, sent = _check(tmp_path, odd, _found(("a", 3)))
+        assert out["strained"] is None and not sent
+
+
+def test_a_dataclass_reading_is_read_like_a_mapping():
+    import dataclasses
+
+    @dataclasses.dataclass
+    class Mem:
+        available_percent: float = 4.0
+        pressure: int = 1
+
+    assert pressure.reading(read=Mem)["available_percent"] == 4.0
+
+
+def test_the_push_names_the_sessions(tmp_path):
+    found = _found(("a", 3))
+    found["plan"][0]["session"]["name"] = "shipper"
+    _, sent = _check(tmp_path, TIGHT, found)
+    assert "shipper" in sent[0][1]
+
+
+def test_from_reap_drops_what_the_reaper_closed_this_tick():
+    reaped = {
+        "plan": [
+            {"session": {"session_id": "a", "name": "a"}, "close": True},
+            {"session": {"session_id": "b", "name": "b"}, "close": True},
+            {"session": {"session_id": "c", "name": "c"}, "close": False},
+        ],
+        "closed": [
+            {"session_id": "a", "result": "closed"},
+            {"session_id": "b", "result": "not closed: gone"},
+        ],
+    }
+    assert guard.from_reap(reaped)["finished"] == ["b"]
+
+
+def test_the_tick_proposes_from_its_own_reap_plan_after_the_reaper(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    order = []
+    plan = [{"session": {"session_id": "s1", "name": "done-one", "idle_hours": 5},
+             "close": True}]  # fmt: skip
+
+    def fake_reap(**k):
+        order.append("reap")
+        return {"applied": False, "would_close": ["done-one"], "closed": [], "plan": plan}
+
+    monkeypatch.setattr(guard, "reap", fake_reap)
+    monkeypatch.setattr(
+        guard, "finished", lambda **k: pytest.fail("the reaper's plan is enough")
+    )
+    monkeypatch.setattr(pressure, "dflt_read", lambda: dict(TIGHT))
+    sent = []
+    monkeypatch.setattr(guard, "notify", lambda url, t, b, **k: sent.append(url) or True)
+    out = guard.tick(
+        settings=GuardSettings(
+            reap="report", pressure_below_percent=10, notify="https://ntfy.example/t"
+        )
+    )
+    assert order == ["reap"] and list(out)[-1] == "pressure"
+    assert out["pressure"]["proposed"] == "crowsnest close -- s1"
+    assert sent == ["https://ntfy.example/t"]
 
 
 def test_archivable_sessions_are_left_to_their_own_line(tmp_path):
@@ -111,7 +208,7 @@ def test_without_ps_linux_reads_proc_meminfo(monkeypatch):
     real = builtins.__import__
 
     def no_ps(name, *args, **kwargs):
-        if name == "ps.memory" or name.startswith("ps"):
+        if name == "ps" or name.startswith("ps."):
             raise ImportError(name)
         return real(name, *args, **kwargs)
 
@@ -121,6 +218,9 @@ def test_without_ps_linux_reads_proc_meminfo(monkeypatch):
     )
     got = pressure.dflt_read()
     assert got["source"] == "meminfo" and got["available_percent"] == 7.0
+    assert "unavailable" not in got
+    monkeypatch.setattr(guard, "meminfo", dict)  # a Mac: no /proc/meminfo
+    assert "crowsnest[memory]" in pressure.dflt_read()["unavailable"]
 
 
 def test_the_check_is_off_by_default_and_the_tick_is_unchanged(tmp_path, monkeypatch):

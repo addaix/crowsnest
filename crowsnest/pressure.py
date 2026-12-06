@@ -18,18 +18,25 @@ Strained
     pressure level of warn or worse. ``0`` (the default) turns the whole check off, and
     ``crowsnest guard tick`` is then what it was.
 The proposal
-    At most once per ``[guard] pressure_every_hours`` (state in
-    ``data_dir()/guard/pressure.json``), :func:`check` runs ``finished`` and, when it
-    finds sessions to close, pushes the line through ``notify=`` (default the ``[guard]
-    notify`` URL). A strain with nothing to close is recorded and pushes nothing.
+    :func:`check` asks ``finished`` (in ``guard tick``: the reaper's own plan of the same
+    tick, so no second pass over git) and, when it finds sessions to close, pushes the
+    line through ``notify=`` (default the ``[guard] notify`` URL), at most once per
+    ``[guard] pressure_every_hours``. A strain with nothing to close, or a ``finished``
+    that fails, is recorded too and not asked again for :data:`RECHECK_HOURS`. State is
+    ``data_dir()/guard/pressure.json``, written atomically; a time in it that lies in the
+    future counts as expired.
 
-Seams: ``read=`` (``() -> mapping`` like ``SystemMemory``), ``finished=``
-(``() -> finished()'s dict``), ``notify=`` (``(title, body) -> bool``), ``state_path=``.
+Seams: ``read=`` (``() -> mapping`` or a dataclass like ``ps.memory.SystemMemory``),
+``finished=`` (``() -> finished()'s dict``), ``notify=`` (``(title, body) -> bool``),
+``state_path=``.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import math
+import os
 import shlex
 import time
 from collections.abc import Callable, Mapping
@@ -40,6 +47,9 @@ STRAINED_LEVELS = frozenset({2, 4})
 
 #: The fields a reading carries.
 FIELDS = ("available_percent", "pressure", "swap_used", "total")
+
+#: Hours before a strain that found nothing to close (or failed to look) looks again.
+RECHECK_HOURS = 1.0
 
 
 def _from_meminfo(mem: Mapping[str, int]) -> dict:
@@ -68,23 +78,48 @@ def _from_meminfo(mem: Mapping[str, int]) -> dict:
 
 
 def dflt_read() -> dict:
-    """This machine's reading: ``ps.memory`` when installed, else ``/proc/meminfo``."""
+    """This machine's reading: ``ps.memory`` when it imports and reads, else
+    ``/proc/meminfo``; ``unavailable`` says why when neither gives a figure (a Mac
+    without the ``memory`` extra)."""
     try:
         from ps.memory import system_memory
-    except ImportError:
+
+        m = system_memory()
+        return {**{f: getattr(m, f, None) for f in FIELDS}, "source": "ps.memory"}
+    except Exception:  # noqa: BLE001 -- any failure falls back to /proc/meminfo
         from crowsnest.guard import meminfo
 
-        return _from_meminfo(meminfo())
-    m = system_memory()
-    return {**{f: getattr(m, f, None) for f in FIELDS}, "source": "ps.memory"}
+        got = _from_meminfo(meminfo())
+    if got["available_percent"] is None:
+        got["unavailable"] = "no memory figure here: install crowsnest[memory]"
+    return got
 
 
-def reading(*, read: Callable[[], Mapping] | None = None) -> dict:
-    """One reading, never an exception: ``{"error": ...}`` when it cannot be read."""
+def _as_mapping(value) -> dict:
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return dataclasses.asdict(value)
+    return dict(value)
+
+
+def reading(*, read: Callable[[], object] | None = None) -> dict:
+    """One reading, never an exception: ``{"error": ...}`` when it cannot be read.
+
+    >>> reading(read=lambda: {'available_percent': 5.0})['available_percent']
+    5.0
+    >>> 'error' in reading(read=lambda: 1 / 0)
+    True
+    """
     try:
-        return dict((read or dflt_read)())
+        return _as_mapping((read or dflt_read)())
     except Exception as exc:  # noqa: BLE001 -- a reading never fails the tick
         return {f: None for f in FIELDS} | {"error": f"{type(exc).__name__}: {exc}"}
+
+
+def _number(value) -> float | None:
+    """``value`` as a finite float, or ``None`` (a bool, a string, NaN are no figure)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if math.isfinite(value) else None
 
 
 def strained(got: Mapping, *, below_percent: float) -> str | None:
@@ -98,15 +133,19 @@ def strained(got: Mapping, *, below_percent: float) -> str | None:
     True
     >>> strained({'available_percent': 1.0}, below_percent=0) is None
     True
+    >>> strained({'available_percent': 7.446808, 'pressure': [2]}, below_percent=10)
+    'available memory 7.4% < 10%'
+    >>> strained({'available_percent': '5', 'pressure': '4'}, below_percent=10) is None
+    True
     """
     if below_percent <= 0:
         return None
-    avail = got.get("available_percent")
+    avail = _number(got.get("available_percent"))
     if avail is not None and avail < below_percent:
-        return f"available memory {avail}% < {below_percent:g}%"
-    level = got.get("pressure")
+        return f"available memory {avail:.1f}% < {below_percent:g}%"
+    level = _number(got.get("pressure"))
     if level in STRAINED_LEVELS:
-        return f"memory pressure level {level} ({'critical' if level == 4 else 'warn'})"
+        return f"memory pressure level {level:g} ({'critical' if level == 4 else 'warn'})"
     return None
 
 
@@ -132,10 +171,41 @@ def close_line(found: Mapping) -> tuple[str, list[str]]:
 
 
 def _load(path: Path) -> dict:
+    """The state file, or ``{}`` when it is missing, unreadable or not an object."""
     try:
-        return json.loads(path.read_text())
+        got = json.loads(path.read_text())
     except (OSError, ValueError):
         return {}
+    return got if isinstance(got, dict) else {}
+
+
+def _save(path: Path, state: Mapping) -> None:
+    """Write ``state`` atomically (a temporary file, then ``os.replace``); never raises."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(state))
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def _waiting(state: Mapping, now: float, every_hours: float) -> float | None:
+    """When the last look was, if it is recent enough to wait on; a future time is none."""
+    for key, hours in (("proposed_at", every_hours), ("checked_at", RECHECK_HOURS)):
+        last = _number(state.get(key))
+        if last is not None and last <= now and now - last < hours * 3600:
+            return last
+    return None
+
+
+def _names(found: Mapping, ids: list[str]) -> list[str]:
+    name = {
+        r["session"].get("session_id"): r["session"].get("name")
+        for r in found.get("plan") or ()
+        if isinstance(r.get("session"), Mapping)
+    }
+    return [f"{name.get(i) or i}" for i in ids]
 
 
 def check(
@@ -155,27 +225,30 @@ def check(
     """
     now = time.time() if now is None else now
     got = reading(read=read)
-    why = strained(got, below_percent=below_percent)
+    try:
+        why = strained(got, below_percent=below_percent)
+    except Exception:  # noqa: BLE001 -- a reading it cannot judge is no strain
+        why = None
     out: dict = {"reading": got, "strained": why}
     if not why:
         return out
     path = Path(state_path)
-    state = _load(path)
-    last = state.get("proposed_at")
-    if isinstance(last, (int, float)) and now - last < every_hours * 3600:
-        return {**out, "cooling": True, "last_proposed_at": last}
+    last = _waiting(_load(path), now, every_hours)
+    if last is not None:
+        return {**out, "cooling": True, "last_looked_at": last}
     try:
         found = finished()
+        line, ids = close_line(found)
     except Exception as exc:  # noqa: BLE001 -- the tick goes on without a proposal
+        _save(path, {"checked_at": now, "why": why})
         return {**out, "error": f"finished: {type(exc).__name__}: {exc}"}
-    line, ids = close_line(found)
     if not ids:
+        _save(path, {"checked_at": now, "why": why})
         return {**out, "proposed": "", "sessions": []}
     title = f"Memory is short: {len(ids)} finished session(s) can close"
-    sent = bool(notify and notify(title, f"{why}.\n{line}"))
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"proposed_at": now, "line": line, "why": why}))
-    except OSError:
-        pass
+    body = f"{why}.\n" + ", ".join(_names(found, ids)) + f"\n{line}"
+    sent = bool(notify and notify(title, body))
+    # A push that did not go out is looked at again soon, not in `every_hours`.
+    key = "proposed_at" if sent or notify is None else "checked_at"
+    _save(path, {key: now, "line": line, "why": why})
     return {**out, "proposed": line, "sessions": ids, "notified": sent}

@@ -1640,7 +1640,8 @@ class GuardSettings:
                 or value < low
                 or (key == "pressure_below_percent" and value > 100)
             ):
-                raise ValueError(f"{key} must be a number from {low}, not {value!r}")
+                top = " to 100" if key == "pressure_below_percent" else ""
+                raise ValueError(f"{key} must be a number from {low}{top}, not {value!r}")
         if not isinstance(self.require_done, bool):
             # ValueError: `crowsnest` reports bad config cleanly only as ValueError.
             raise ValueError(  # noqa: TRY004
