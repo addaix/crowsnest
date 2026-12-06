@@ -102,7 +102,7 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), screen=None, burst=0)
+### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), screen=None, burst=0, deliver_hosts=None, deliver_command='crowsnest')
 
 Carry the console store at `remote` both ways once; the summary of what moved.
 
@@ -185,6 +185,13 @@ unless the config file’s `[courier]` table turns them on (read by
   message held for a busy session is delivered later only while its source has
   burst room. `0` (the default) is off. It is this machine’s setting
   (`[courier] burst_per_minute`): no document changes it.
+- `deliver_hosts` (#284) maps a home’s name (a synced copy of another machine’s
+  sessions) to the ssh destination of that machine: a message for a session there is
+  delivered over ssh ([`crowsnest.switchboard.via_hosts()`](crowsnest.switchboard.html.md#crowsnest.switchboard.via_hosts), running
+  `deliver_command post`), whose far side makes every check again against its own
+  records. Empty (the default): a session on another machine is refused, as before,
+  and what was meant for it goes to the watching session. Only this machine’s
+  configuration names a host; no document can.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

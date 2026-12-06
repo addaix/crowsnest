@@ -56,10 +56,12 @@ shown whole, with the harness’s paragraph on peer messages under it, every tim
 | [`deliverable`](#crowsnest.switchboard.deliverable)(session, \*[, busy_ok])                | Why `session`'s status keeps a message from it now, or `''` when it can take one.                                                                                                                                                        |
 | [`envelope`](#crowsnest.switchboard.envelope)(text, \*, sender[, reply, note])          | The text as the receiving session reads it, in Claude Code's own wrapper (`TAG`, with the sender as `from-name`), so the Claude apps show it as one line, "Received message from <sender> via crowsnest", that opens to the whole of it. |
 | [`inbound_of`](#crowsnest.switchboard.inbound_of)(session)                                | The receiving home's user-level `crossSessionInbound` (`''` when unset or unreadable).                                                                                                                                                   |
+| [`post_here`](#crowsnest.switchboard.post_here)(session_id, text, \*[, sessions, ...])   | The far side of [`via_hosts()`](#crowsnest.switchboard.via_hosts): post `text`, exactly, to a session of this machine; `{"to", "posted"}`.                                                                                    |
 | [`same_process`](#crowsnest.switchboard.same_process)(session)                              | Is `session.pid` still the process that registered `session`?                                                                                                                                                                            |
 | [`sender_name`](#crowsnest.switchboard.sender_name)(sender)                                | `sender` and `ROUTE` as a `from-name` that Claude Code keeps unchanged: no quote or angle bracket, none of the characters it drops, trimmed, at most `_NAME_MAX` long.                                                                   |
 | [`socket_post`](#crowsnest.switchboard.socket_post)(session, text, \*[, timeout, confirm]) | Post `text` as one user message to `session`'s inbox socket on this machine.                                                                                                                                                             |
 | [`tell`](#crowsnest.switchboard.tell)(session, text, \*[, sender, reply, ...])      | Post `text` to `session`; `{"to", "status", "sender", "at", "inbound"}`.                                                                                                                                                                 |
+| [`via_hosts`](#crowsnest.switchboard.via_hosts)(hosts, \*[, local, command, run, ...])   | A transport that also reaches sessions on other machines: `(session, text)`.                                                                                                                                                             |
 
 ### Exceptions
 
@@ -146,6 +148,23 @@ unreadable). The home is where the registry put the session’s transcript,
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### crowsnest.switchboard.post_here(session_id, text, , sessions=None, deliver=None, posted_path=None, events_path=None, now=None)
+
+The far side of [`via_hosts()`](#crowsnest.switchboard.via_hosts): post `text`, exactly, to a session of this
+machine; `{"to", "posted"}`.
+
+Refuses ([`Refused`](#crowsnest.switchboard.Refused)) an id that is not one, a session that is not live \*on this
+machine\* (never one seen only through a synced home: there is no second hop), one whose
+home does not set `crossSessionInbound = "accept"`, one that is not idle, and empty
+or oversized text. A text already posted to that session within `POSTED_TTL`
+is not posted again (`posted: False`), so a retry is harmless. `sessions` lists
+this machine’s live sessions (default: every local home’s), `deliver` is
+[`socket_post()`](#crowsnest.switchboard.socket_post), `posted_path` the memory of what was posted (in crowsnest’s
+data directory). Each post is a `message` line in this machine’s event log.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### crowsnest.switchboard.same_process(session)
 
 Is `session.pid` still the process that registered `session`?
@@ -212,3 +231,22 @@ a failure would deliver the message again.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.switchboard.via_hosts(hosts, , local=None, command='crowsnest', run=None, timeout=15.0)
+
+A transport that also reaches sessions on other machines: `(session, text)`.
+
+`hosts` maps a home’s name (a `[[homes]]` entry: a synced copy of another
+machine’s sessions) to the ssh destination that reaches that machine. A session on
+this machine goes to `local` (default [`socket_post()`](#crowsnest.switchboard.socket_post)); one in a listed home is
+handed to `ssh -T -o BatchMode=yes -- DEST 'COMMAND post SESSION_ID'` with the text
+on stdin, where [`post_here()`](#crowsnest.switchboard.post_here) makes every check again against that machine’s own
+records; any other is refused, as [`socket_post()`](#crowsnest.switchboard.socket_post) refuses it. A refusal, a failed
+or timed-out hop all raise [`Refused`](#crowsnest.switchboard.Refused), so the caller holds the message and tries
+again: the far side posts a repeated text once.
+
+The command line is built from the configuration and the session id alone, both
+checked here, never from the text. `run` is `subprocess.run` (a seam for tests).
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]

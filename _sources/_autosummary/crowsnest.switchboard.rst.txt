@@ -18,10 +18,12 @@ crowsnest.switchboard
       deliverable
       envelope
       inbound_of
+      post_here
       same_process
       sender_name
       socket_post
       tell
+      via_hosts
    
    .. rubric:: Exceptions
 
