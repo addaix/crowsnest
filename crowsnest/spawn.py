@@ -1392,7 +1392,7 @@ def spawn(
     reads ``$CROWSNEST_PROFILE``); giving both is an error. ``binary`` is the ``claude``
     to run; left out, each local spawner runs the one this session runs.
 
-    Returns ``{"name", "pid", "session_id", "how", "home", "parent", "model"}``, ``model``
+    Returns ``{"name", "pid", "session_id", "session_url", "how", "home", "parent", "model"}``, ``model``
     being the one it was started on (:func:`pick_model`: ``''`` is the account's own) and ``home`` the
     account the session was started under (``""``: the spawning session's own). When the
     registry file never shows up within ``wait`` seconds, ``pid`` is ``0`` and ``how``
@@ -1624,6 +1624,7 @@ def spawn(
         "name": name,
         "pid": found.pid,
         "session_id": found.session_id,
+        "session_url": found.session_url,
         "how": how,
         "home": where,
         "parent": parent,

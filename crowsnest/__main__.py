@@ -137,8 +137,12 @@ def roster(
     brief: bool = False,
     width: int = 110,
     json: bool = False,
+    links: bool = False,
 ):
     """Who is alive, most urgent first: waiting on you, then busy, then idle.
+
+    `--links` puts each session's claude.ai (Remote Control) link under its row, for a
+    reader on a phone or in the desktop app, which have no search by name (#252).
 
     `--brief` answers from the registry alone, without reading any transcript.
     `--all-homes` reads every home in the config file (accounts, synced machines) and
@@ -185,6 +189,8 @@ def roster(
             quoted = _row_detail(row, room)
             detail = mark + (when + quoted if quoted else "")
         lines.append((head + detail).rstrip())
+        if links and row.get("session_url"):
+            lines.append(f"{'':<8}{row['session_url']}")
     if result.get("archive_error"):
         lines.append(
             f"!! archivable marks skipped: {_one_line(result['archive_error'], 100)}"
@@ -278,6 +284,21 @@ def _model_cell(row: dict) -> str:
     """
     model = row.get("model", "").removeprefix("claude-")[:12]
     return f"{model}*" if model and row.get("model_source") == "settings" else model
+
+
+def link(session: str, *, home: str | None = None, all_homes: bool = False) -> str:
+    """Print SESSION's claude.ai link and its account: `<name>  <home>  <url>`.
+
+    For finding a session by its crowsnest name from the Claude app, which has no search
+    by name. A session running with the bridge off has no link, and the line says so
+    (exit status 1).
+    """
+    got = tools.link(session, home=home, all_homes=all_homes)
+    where = f"  {got['home']}" if got["home"] else ""
+    if not got["url"]:
+        print(f"{got['name']}{where}  {got['note']}")
+        raise SystemExit(1)
+    return f"{got['name']}{where}  {got['url']}"
 
 
 def show(
@@ -2201,6 +2222,7 @@ def spawn(
         row = (
             f"{result['name']:<20}pid {result['pid']:<8}"
             f"session {result['session_id'][:8]}  {how}  ({result['how']}){where}"
+            + (f"\n{'':<20}{result['session_url']}" if result.get("session_url") else "")
         )
     text = "\n".join(filter(None, (row, advice)))
     if result.get("started") and not result["pid"]:
@@ -2932,6 +2954,7 @@ _commands = [
     usage,
     pace,
     show,
+    link,
     turns,
     brief,
     recap,

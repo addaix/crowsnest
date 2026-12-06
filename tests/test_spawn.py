@@ -374,6 +374,7 @@ def test_spawn_returns_pid_and_session_id_once_the_registry_sees_it(
         "name": "demo",
         "pid": 4242,
         "session_id": "sess-abcdef",
+        "session_url": "",
         "how": "custom",
         "home": str(home),
         # `spawn` records who asked for the session; the environment above is the caller.
@@ -970,7 +971,7 @@ def test_spawn_keeps_answering_dialogs_after_the_session_registers(tmp_path, mon
     monkeypatch.setattr(
         spawn_module,
         "_find_by_name",
-        lambda *a, **k: SimpleNamespace(pid=7, session_id="s7"),
+        lambda *a, **k: SimpleNamespace(pid=7, session_id="s7", session_url=""),
     )
     pressed = []
     screens = [_imports_dialog(False), _imports_dialog(True)]
