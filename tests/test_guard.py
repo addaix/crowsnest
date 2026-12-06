@@ -556,7 +556,9 @@ def test_a_session_whose_checks_outlast_the_timeout_is_kept_not_closed():
         return None
 
     sessions = [_session(1), _session(2), _session(3)]
-    rows = guard.plan(sessions=sessions, ctx=_ctx(), checks=(stuck,), workers=3, timeout=0.2)
+    rows = guard.plan(
+        sessions=sessions, ctx=_ctx(), checks=(stuck,), workers=3, timeout=0.2
+    )
     assert [r["close"] for r in rows] == [True, False, True]
     assert rows[1]["keep_because"][0].startswith(guard.TIMED_OUT)
 
@@ -589,7 +591,9 @@ def test_a_stuck_session_does_not_stop_the_queue_behind_it():
 
     sessions = [_session(pid) for pid in range(1, 6)]
     began = _time.monotonic()
-    rows = guard.plan(sessions=sessions, ctx=_ctx(), checks=(check,), workers=2, timeout=0.2)
+    rows = guard.plan(
+        sessions=sessions, ctx=_ctx(), checks=(check,), workers=2, timeout=0.2
+    )
     hold.set()
     assert _time.monotonic() - began < 3
     assert [r["close"] for r in rows] == [False, False, True, True, True]
