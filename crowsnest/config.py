@@ -958,7 +958,7 @@ class CourierSettings:
     #: the rest wait in the hourly limit's queue, oldest first. ``0``: off. A message held
     #: back waits rather than asking for a tap, so it protects a voice setup too, and it
     #: is what makes a high hourly limit (``crowsnest intent limit``) safe.
-    burst_per_minute: int = 0
+    burst_per_minute: int | dict = 0
     #: Ask a model to look at each owner-source message the deterministic screen let
     #: through (#434), and hold it for the owner's tap unless the model says ``ok``. It can
     #: only tighten, and is useful only where a hold can be tapped, so it is ignored with
@@ -1043,7 +1043,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         approve_reveal = false   # the push names the target and the text's start
         owner_sources = []       # e.g. ["claude-ai"]: its messages are the owner's words
         owner_screen = true      # false: their card is the only yes, nothing held
-        burst_per_minute = 0     # e.g. 3: past it, a limited source's messages wait (#290)
+        burst_per_minute = 0     # e.g. 3, or {claude-ai = 3}: past it, a limited source waits (#290)
         model_screen = false     # true: a model also looks at owner-source text; holds unless ok (#434)
         every = 10               # seconds: run `crowsnest courier` as one long job (#328)
 
@@ -1089,10 +1089,16 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         )
     from crowsnest.intents import MAX_LIMIT
 
-    if not 0 <= got.burst_per_minute <= MAX_LIMIT:
+    burst = got.burst_per_minute
+    entries = burst.values() if isinstance(burst, dict) else (burst,)
+    if not all(
+        isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= MAX_LIMIT
+        for n in entries
+    ) or (isinstance(burst, dict) and not all(isinstance(k, str) for k in burst)):
         raise ValueError(
             f"{config_path(path)}: [{COURIER_KEY}] burst_per_minute is 0 (off) to "
-            f"{MAX_LIMIT}, not {got.burst_per_minute}"
+            f"{MAX_LIMIT}, or a table of source = that (``*`` for the others), "
+            f"not {burst}"
         )
     blank = [w for w in got.watcher if not w.strip()]
     if blank:
@@ -1106,6 +1112,10 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         approve_url=got.approve_url.strip(),
         approve_notify=got.approve_notify.strip(),
     )
+
+
+#: Fields that take a whole number or a table of them (``burst_per_minute``, #435).
+TABLE_TOO = frozenset({"burst_per_minute"})
 
 
 def _typed_table(path, key: str, cls):
@@ -1130,6 +1140,8 @@ def _typed_values(file, key: str, table, cls):
     values = {}
     for name, value in table.items():
         wanted = type(getattr(cls(), name))
+        if name in TABLE_TOO and isinstance(value, dict):
+            wanted = dict  # a whole number, or a ``{source = n}`` table
         if wanted is float and _is_int(value):
             value = float(value)
         if wanted is tuple and isinstance(value, list):
