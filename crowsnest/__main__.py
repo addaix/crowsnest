@@ -1675,8 +1675,9 @@ def watch(
     The session that runs `watch` never hears about itself: a line about the watcher
     wakes it, and answering ends a turn that emits the next line, an endless loop of
     paid empty turns (#348). `--include-self` undoes that. `--exclude-lookouts` also drops
-    every session named in the config file's `[courier] watcher` or `[guard] protect`
-    (the lookouts of every account).
+    every line *about* a session named in the config file's `[courier] watcher` or
+    `[guard] protect` (the lookouts of every account), but never an intent or ask addressed
+    to one.
 
     Built for Claude Code's `Monitor` tool: each line becomes a notification in the
     watching session. Stop with Ctrl-C.
@@ -1688,10 +1689,11 @@ def watch(
     muted = (
         table.mute if mute is None else {m.strip() for m in mute.split(",") if m.strip()}
     )
+    lookouts: set[str] = set()
     if exclude_lookouts:
         from crowsnest.config import courier_settings, guard_settings
 
-        muted = muted | set(courier_settings().watcher) | set(guard_settings().protect)
+        lookouts = set(courier_settings().watcher) | set(guard_settings().protect)
     from crowsnest import lineage as _lineage
 
     own = "" if include_self else _lineage.current_session(home=home)["session_id"]
@@ -1702,7 +1704,9 @@ def watch(
         row_context=_row_context(ledger_dir),
     )
     try:
-        for event in _watch.selected(stream, kinds=picked, mute=muted, skip_ids=[own]):
+        for event in _watch.selected(
+            stream, kinds=picked, mute=muted, skip_ids=[own], mute_lookouts=lookouts
+        ):
             line = _json.dumps(event) if json else _watch.line(event, plain=plain)
             print(line, flush=True)
     except KeyboardInterrupt:

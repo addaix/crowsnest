@@ -226,10 +226,16 @@ def profiles(*, usage_dir_: str | Path | None = None) -> list[str]:
 
 
 def default_profile(
-    *, usage_dir_: str | Path | None = None, config: str | Path | None = None
+    *,
+    usage_dir_: str | Path | None = None,
+    config: str | Path | None = None,
+    strict: bool = False,
 ) -> str:
     """The current account's profile: ``$CLAUDE_PROFILE``, else the ``[[homes]]`` name of the
     running home, else the only log there is. ``ValueError`` names the choices when none fits.
+
+    ``strict`` leaves out the last step, the guess: a probe measures the account this
+    process runs as, so it may only take the name the process itself states (#396).
     """
     named = os.environ.get("CLAUDE_PROFILE")
     if named:
@@ -245,7 +251,7 @@ def default_profile(
     except Exception:  # noqa: BLE001, S110 -- an unreadable config just narrows the guess
         pass
     have = profiles(usage_dir_=usage_dir_)
-    if len(have) == 1:
+    if len(have) == 1 and not strict:
         return have[0]
     raise ValueError(
         f"which account? pass --profile (logged here: {', '.join(have) or 'none'})"

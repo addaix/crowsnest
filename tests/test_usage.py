@@ -198,3 +198,38 @@ def test_tools_usage_probe_reports_a_failure_per_profile(tmp_path, monkeypatch):
     )
     assert ok["errors"] == {}, ok
     assert ok["readings"][0]["pct"] == 60.0 and ok["readings"][0]["source"] == "probe"
+
+
+def test_a_probe_never_writes_into_a_log_it_only_guessed_at(tmp_path, monkeypatch):
+    """#396: with no CLAUDE_PROFILE and an unconfigured home, "the only log there is" is a
+    guess; measuring this account into another account's log would corrupt its pace."""
+    monkeypatch.delenv("CLAUDE_PROFILE", raising=False)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "account-b"))
+    monkeypatch.setenv("PATH", "")  # no claude-profile to resolve a name
+    log = tmp_path / "usage"
+    log.mkdir()
+    (log / "tw.jsonl").write_text(
+        json.dumps({"used_percentage": 66.0, "resets_at": NOW.timestamp() + 86400}) + "\n"
+    )
+    before = (log / "tw.jsonl").read_text()
+    ran = []
+
+    def runner(argv, env, timeout):
+        ran.append(argv)
+        return _stream(0.05)
+
+    got = tools.usage(
+        None,
+        usage_dir=log,
+        probe=True,
+        runner=runner,
+        now=NOW,
+        config=tmp_path / "x.toml",
+    )
+    assert ran == [] and got["readings"] == []
+    assert "which account?" in got["errors"]["tw"]
+    assert (log / "tw.jsonl").read_text() == before
+    # the name the process itself states is still probed in place
+    monkeypatch.setenv("CLAUDE_PROFILE", "tw")
+    ok = tools.usage(None, usage_dir=log, probe=True, runner=runner, now=NOW)
+    assert ok["errors"] == {} and len(ran) == 1

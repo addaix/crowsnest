@@ -289,3 +289,20 @@ def test_a_needs_you_first_suppresses_the_registry_waiting_of_the_same_episode(t
 
     got = list(events(home=home, is_alive=alive, ticks=1, sleep=sleep, events_path=log))
     assert [e["kind"] for e in got] == ["needs-you"]
+
+
+def test_two_rotations_between_reads_lose_no_middle_file(tmp_path):
+    """#399: remember a position, one line, rotate, one line, rotate, one line: all three."""
+    from crowsnest import hook
+
+    log = tmp_path / "events.jsonl"
+    hook.append_event({"n": 0}, events_path=log)
+    position = tail_position(log)
+    hook.append_event({"n": 1}, events_path=log)
+    assert hook.rotate(log, max_bytes=1) is not None
+    hook.append_event({"n": 2}, events_path=log)
+    assert hook.rotate(log, max_bytes=1) is not None
+    hook.append_event({"n": 3}, events_path=log)
+    records, position = tail_events(log, position)
+    assert records == [{"n": 1}, {"n": 2}, {"n": 3}]
+    assert tail_events(log, position)[0] == []
