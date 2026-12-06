@@ -602,6 +602,39 @@ def _triage_line(row: dict, *, group: str, why: str) -> str:
     return f"**{when}** {name} ({row['project']}, {age}): {reason}"
 
 
+def digest(
+    *,
+    home: str | None = None,
+    all_homes: bool = False,
+    finished: bool = False,
+    refresh: bool = False,
+    out: str = "",
+) -> str:
+    """What you have to do, as Markdown: one card per ask, deduplicated by issue.
+
+    The sessions `triage` marks *needs you*, regrouped by what they ask: (1) the ones
+    blocked on an open prompt, (2) one card per open issue or pull request their asks
+    name, with every session waiting on it, (3) asks that name no open issue, (4) with
+    `--finished`, the reaper's close line for the finished sessions (slower: it reads
+    git), and (5), folded, the rows that ask for nothing or whose issues are all closed.
+    Issue states come from the refs store `crowsnest publish --refs` fills; `--refresh`
+    asks GitHub first about the repositories the asks name (one listing each), and
+    without it an issue whose state is unknown counts as open. `--out PATH` writes the
+    file, replacing it (then `annals publish PATH`, or any publisher).
+    """
+    text = tools.digest(
+        home=home, all_homes=all_homes, with_finished=finished, refresh=refresh
+    )["markdown"]
+    if out:
+        target = Path(out).expanduser().resolve()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        return (
+            f"wrote {target} ({len(text.splitlines())} lines; replaces any earlier copy)"
+        )
+    return text
+
+
 def triage(
     *,
     home: str | None = None,
@@ -3189,6 +3222,7 @@ _commands = [
     lineage,
     relations,
     triage,
+    digest,
     groups,
     synopsis,
     handoff,

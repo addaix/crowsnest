@@ -73,6 +73,7 @@ crowsnest turns <session> -l 5          # the last five turns, oldest first
 crowsnest turns <session> -l 5 --before 12   # page further back
 crowsnest log --since 2h      # the event log: every stop, ask, message (and registry change), one line each
 crowsnest triage              # what needs the user, one verdict per session, with its source's time
+crowsnest digest --refresh    # what the user has to do, as Markdown: one card per open issue the asks name, the blocked, the rest folded (--out FILE, then annals publish)
 crowsnest questions --all-homes   # the user's own questions and what each got back (--unanswered, --json)
 ```
 
