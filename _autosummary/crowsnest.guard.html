@@ -106,6 +106,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.pace.html">crowsnest.pace</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.page_server.html">crowsnest.page_server</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pressure.html">crowsnest.pressure</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
@@ -332,7 +333,7 @@ cap applies only when <code class="docutils literal notranslate"><span class="pr
 <td><p>How many sessions this machine may run: <code class="docutils literal notranslate"><span class="pre">max_sessions</span></code>, else derived from memory.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.guard.tick" title="crowsnest.guard.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(*[, home, config, settings])</p></td>
-<td><p>What the timer runs: the OOM pass, then the reaper in <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">reap</span></code>'s mode.</p></td>
+<td><p>What the timer runs: the OOM pass, the reaper in <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">reap</span></code>'s mode, then the memory-pressure proposal when <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">pressure_below_percent</span></code> is set (<a class="reference internal" href="crowsnest.pressure.html#module-crowsnest.pressure" title="crowsnest.pressure"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.pressure</span></code></a>), from the reaper's own plan.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.guard.tier_of" title="crowsnest.guard.tier_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tier_of</span></code></a>(session, settings)</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">oom_score_adj</span></code> a session's processes get, by what it is doing.</p></td>
@@ -730,7 +731,9 @@ left for sessions after everything else and the headroom a tool call’s spike n
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.guard.tick">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.guard.</span></span><span class="sig-name descname"><span class="pre">tick</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/guard.html#tick"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.guard.tick" title="Link to this definition">#</a></dt>
-<dd><p>What the timer runs: the OOM pass, then the reaper in <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">reap</span></code>’s mode.</p>
+<dd><p>What the timer runs: the OOM pass, the reaper in <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">reap</span></code>’s mode, then the
+memory-pressure proposal when <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">pressure_below_percent</span></code> is set
+(<a class="reference internal" href="crowsnest.pressure.html#module-crowsnest.pressure" title="crowsnest.pressure"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.pressure</span></code></a>), from the reaper’s own plan.</p>
 <p><code class="docutils literal notranslate"><span class="pre">&quot;report&quot;</span></code> (the default) plans and closes nothing; <code class="docutils literal notranslate"><span class="pre">&quot;apply&quot;</span></code> closes; <code class="docutils literal notranslate"><span class="pre">&quot;off&quot;</span></code>
 skips the reaper. The last result is kept at <code class="docutils literal notranslate"><span class="pre">data_dir()/guard/last.json</span></code>.</p>
 <dl class="field-list simple">
@@ -833,7 +836,7 @@ session.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=11c1508d"></script>
+      <script src="../_static/documentation_options.js?v=b5b9d494"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

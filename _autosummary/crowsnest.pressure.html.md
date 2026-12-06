@@ -1,0 +1,135 @@
+# crowsnest.pressure
+
+Memory pressure: when the machine runs short, propose closing the finished sessions (#216).
+
+Each idle Claude Code session holds a few hundred megabytes. When the machine runs
+short, the sessions that are finished ([`crowsnest.guard.finished()`](crowsnest.guard.html.md#crowsnest.guard.finished): resting, idle,
+nothing unlanded, a ledger that says done) are the memory that costs nothing to free.
+This module notices the shortage and *proposes* the one `crowsnest close -- <ids>`
+line, oldest idle first. It closes nothing: closing is the person’s, or the reaper’s in
+`apply` mode.
+
+The reading
+: [`reading()`](#crowsnest.pressure.reading) asks `ps.memory.system_memory()` (the `memory` extra): on macOS
+  `kern.memorystatus_level` and the pressure level (1 normal, 2 warn, 4 critical), on
+  Linux `MemAvailable / MemTotal`. Without `ps` it falls back to `/proc/meminfo`
+  ([`crowsnest.guard.meminfo()`](crowsnest.guard.html.md#crowsnest.guard.meminfo)), so Linux needs no extra. Swap in use is **not** a
+  signal: on macOS it stays high for hours after the pressure that filled it.
+
+Strained
+: [`strained()`](#crowsnest.pressure.strained): available memory below `[guard] pressure_below_percent`, or a
+  pressure level of warn or worse. `0` (the default) turns the whole check off, and
+  `crowsnest guard tick` is then what it was.
+
+The proposal
+: [`check()`](#crowsnest.pressure.check) asks `finished` (in `guard tick`: the reaper’s own plan of the same
+  tick, so no second pass over git) and, when it finds sessions to close, pushes the
+  line through `notify=` (default the `[guard] notify` URL), at most once per
+  `[guard] pressure_every_hours`. A strain with nothing to close, or a `finished`
+  that fails, is recorded too and not asked again for [`RECHECK_HOURS`](#crowsnest.pressure.RECHECK_HOURS). State is
+  `data_dir()/guard/pressure.json`, written atomically; a time in it that lies in the
+  future counts as expired.
+
+Seams: `read=` (`() -> mapping` or a dataclass like `ps.memory.SystemMemory`),
+`finished=` (`() -> finished()'s dict`), `notify=` (`(title, body) -> bool`),
+`state_path=`.
+
+### Module Attributes
+
+| [`STRAINED_LEVELS`](#crowsnest.pressure.STRAINED_LEVELS)   | macOS pressure levels (`kern.memorystatus_vm_pressure_level`) that count as strain.   |
+|--------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`FIELDS`](#crowsnest.pressure.FIELDS)            | The fields a reading carries.                                                         |
+| [`RECHECK_HOURS`](#crowsnest.pressure.RECHECK_HOURS)     | Hours before a strain that found nothing to close (or failed to look) looks again.    |
+
+### Functions
+
+| [`check`](#crowsnest.pressure.check)(\*, below_percent, every_hours[, read, ...])   | One pressure check, for `guard tick`: the reading, the strain, and any proposal.                                                                                            |
+|-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`close_line`](#crowsnest.pressure.close_line)(found)                                    | `finished()`'s finished, not archivable sessions as one close line, oldest idle first.                                                                                      |
+| [`dflt_read`](#crowsnest.pressure.dflt_read)()                                          | This machine's reading: `ps.memory` when it imports and reads, else `/proc/meminfo`; `unavailable` says why when neither gives a figure (a Mac without the `memory` extra). |
+| [`reading`](#crowsnest.pressure.reading)(\*[, read])                                  | One reading, never an exception: `{"error": ...}` when it cannot be read.                                                                                                   |
+| [`strained`](#crowsnest.pressure.strained)(got, \*, below_percent)                     | Why the machine is short of memory, or `None`.                                                                                                                              |
+
+### crowsnest.pressure.FIELDS *= ('available_percent', 'pressure', 'swap_used', 'total')*
+
+The fields a reading carries.
+
+### crowsnest.pressure.RECHECK_HOURS *= 1.0*
+
+Hours before a strain that found nothing to close (or failed to look) looks again.
+
+### crowsnest.pressure.STRAINED_LEVELS *= frozenset({2, 4})*
+
+macOS pressure levels (`kern.memorystatus_vm_pressure_level`) that count as strain.
+
+### crowsnest.pressure.check(, below_percent, every_hours, read=None, finished, notify=None, state_path, now=None)
+
+One pressure check, for `guard tick`: the reading, the strain, and any proposal.
+
+`proposed` is the close line when one was made this time (`notified` says whether
+the push went out); `cooling` when a proposal was made within `every_hours`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.pressure.close_line(found)
+
+`finished()`’s finished, not archivable sessions as one close line, oldest idle first.
+
+```pycon
+>>> plan = [{'session': {'session_id': 'a', 'idle_hours': 2}},
+...         {'session': {'session_id': 'b', 'idle_hours': 30}},
+...         {'session': {'session_id': 'c', 'idle_hours': 9}}]
+>>> close_line({'finished': ['a', 'b', 'c'], 'archivable': ['c'], 'plan': plan})
+('crowsnest close -- b a', ['b', 'a'])
+>>> close_line({'finished': [], 'plan': []})
+('', [])
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### crowsnest.pressure.dflt_read()
+
+This machine’s reading: `ps.memory` when it imports and reads, else
+`/proc/meminfo`; `unavailable` says why when neither gives a figure (a Mac
+without the `memory` extra).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.pressure.reading(, read=None)
+
+One reading, never an exception: `{"error": ...}` when it cannot be read.
+
+```pycon
+>>> reading(read=lambda: {'available_percent': 5.0})['available_percent']
+5.0
+>>> 'error' in reading(read=lambda: 1 / 0)
+True
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.pressure.strained(got, , below_percent)
+
+Why the machine is short of memory, or `None`. `below_percent <= 0` is off.
+
+```pycon
+>>> strained({'available_percent': 8.0, 'pressure': 1}, below_percent=10)
+'available memory 8.0% < 10%'
+>>> strained({'available_percent': 60.0, 'pressure': 4}, below_percent=10)
+'memory pressure level 4 (critical)'
+>>> strained({'available_percent': 60.0, 'pressure': 1, 'swap_used': 9e10}, below_percent=10) is None
+True
+>>> strained({'available_percent': 1.0}, below_percent=0) is None
+True
+>>> strained({'available_percent': 7.446808, 'pressure': [2]}, below_percent=10)
+'available memory 7.4% < 10%'
+>>> strained({'available_percent': '5', 'pressure': '4'}, below_percent=10) is None
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

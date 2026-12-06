@@ -46,6 +46,7 @@
 - [crowsnest.pace](crowsnest.pace.html.md): Hold the weekly usage to an even line, pausing and resuming lanes (#249).
 - [crowsnest.page_server](crowsnest.page_server.html.md): The crow’s nest page server: the pages each machine pushes, and the page’s document store.
 - [crowsnest.paths](crowsnest.paths.html.md): Where crowsnest keeps what is not code: the data directory, and nothing else.
+- [crowsnest.pressure](crowsnest.pressure.html.md): Memory pressure: when the machine runs short, propose closing the finished sessions (#216).
 - [crowsnest.publish](crowsnest.publish.html.md): Deliver the report page to a place its owner can open from anywhere – by their route, not ours.
 - [crowsnest.question_pages](crowsnest.question_pages.html.md): Read-only pages of the sessions that hold an answer you have not read (#235).
 - [crowsnest.questions](crowsnest.questions.html.md): Your questions: what the person asked their sessions, and what each answered (#129).

@@ -48,6 +48,7 @@
 - [crowsnest.pace](_autosummary/crowsnest.pace.html.md): Hold the weekly usage to an even line, pausing and resuming lanes (#249).
 - [crowsnest.page_server](_autosummary/crowsnest.page_server.html.md): The crow’s nest page server: the pages each machine pushes, and the page’s document store.
 - [crowsnest.paths](_autosummary/crowsnest.paths.html.md): Where crowsnest keeps what is not code: the data directory, and nothing else.
+- [crowsnest.pressure](_autosummary/crowsnest.pressure.html.md): Memory pressure: when the machine runs short, propose closing the finished sessions (#216).
 - [crowsnest.publish](_autosummary/crowsnest.publish.html.md): Deliver the report page to a place its owner can open from anywhere – by their route, not ours.
 - [crowsnest.question_pages](_autosummary/crowsnest.question_pages.html.md): Read-only pages of the sessions that hold an answer you have not read (#235).
 - [crowsnest.questions](_autosummary/crowsnest.questions.html.md): Your questions: what the person asked their sessions, and what each answered (#129).
@@ -73,7 +74,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): &#96;crowsnest&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 12:33 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 12:45 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

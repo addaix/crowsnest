@@ -1,0 +1,24 @@
+crowsnest.pressure
+==================
+
+.. automodule:: crowsnest.pressure
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      STRAINED_LEVELS
+      FIELDS
+      RECHECK_HOURS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check
+      close_line
+      dflt_read
+      reading
+      strained
+   
