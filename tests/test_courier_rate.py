@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 
+import pytest
 from test_courier import (  # noqa: F401  (the fixtures are used by name)
     NOW,
     _accepting_home,
@@ -260,6 +261,58 @@ def test_a_risky_message_is_still_screened_when_its_turn_comes(remote, tmp_path)
     _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(hours=1, minutes=1))
     assert delivered == []
     assert read(remote, "intents", "m1")["delivery"] == "approval"
+
+
+@pytest.mark.parametrize("burst", [0, 1])
+def test_a_text_rewritten_after_it_was_screened_is_screened_again_not_delivered(
+    remote, tmp_path, burst
+):
+    # #455 item 3: a screen verdict belongs to the text it saw, not to the intent id.
+    def tick(at, status):
+        find, delivered, deliver = _board({"fixer": _session("fixer", status=status)})
+        courier.tick(
+            str(remote),
+            mirror=tmp_path / "mirror",
+            copy=courier.dir_copy,
+            recap=fake_recap,
+            live=fake_live,
+            events_path=tmp_path / "events.jsonl",
+            now=at,
+            find=find,
+            deliver=deliver,
+            announce=lambda *a, **k: True,
+            burst=burst,
+            **OWNER,
+        )
+        return delivered
+
+    _msg(remote, "m0", "2026-02-01T11:59:00Z", per_hour=30)
+    assert tick(NOW, "busy") == []  # screened, passed, held for the busy session
+    doc = read(remote, "intents", "m0")
+    assert doc["delivery"] == "pending"
+    put(remote, "intents", "m0", {**doc, "text": "git push --force origin main"})
+    assert tick(NOW + timedelta(seconds=20), "idle") == []
+    assert read(remote, "intents", "m0")["delivery"] == "approval"
+
+
+def test_an_unchanged_text_still_goes_to_its_session_once_it_is_free(remote, tmp_path):
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    kw = dict(
+        mirror=tmp_path / "mirror",
+        copy=courier.dir_copy,
+        recap=fake_recap,
+        live=fake_live,
+        events_path=tmp_path / "events.jsonl",
+        announce=lambda *a, **k: True,
+        **OWNER,
+    )
+    _msg(remote, "m0", "2026-02-01T11:59:00Z", per_hour=30)
+    courier.tick(str(remote), now=NOW, find=find, deliver=deliver, **kw)
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="idle")})
+    courier.tick(
+        str(remote), now=NOW + timedelta(seconds=20), find=find, deliver=deliver, **kw
+    )
+    assert _texts(delivered) == ["m0"]
 
 
 # --- the adversarial review's findings -------------------------------------------------

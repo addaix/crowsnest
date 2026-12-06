@@ -1232,3 +1232,33 @@ def test_a_screen_answer_the_courier_does_not_know_never_delivers(remote, tmp_pa
     find, delivered, deliver = _board({"fixer": _session("fixer")})
     run(remote, tmp_path, find=find, deliver=deliver, screen=lambda doc: "HOLD", **OWNER)
     assert delivered == [] and read(remote, "intents", "v1")["delivery"] == "approval"
+
+
+def test_an_approved_message_of_an_owner_source_is_not_held_again_while_its_session_is_busy(
+    remote, tmp_path
+):
+    # #455's review: a screen digest must not send an approved message back to a tap.
+    # (A message written into the store as already pending was never screened here.)
+    both = {
+        **HELD,
+        "deliver_intents": True,
+        "deliver_sources": ("claude-ai",),
+        "owner_sources": ("claude-ai",),
+    }
+    _tell(
+        remote,
+        "v1",
+        source="claude-ai",
+        status="handed",
+        delivery="pending",
+        held_since="2026-02-01T11:59:00Z",
+    )
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, **both)  # held for the tap
+    assert read(remote, "intents", "v1")["delivery"] == "approval"
+    _tap(remote, "tap1", "v1", text="go")
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    run(remote, tmp_path, find=find, deliver=deliver, **both)
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, **both)
+    assert len(delivered) == 1 and "go" in delivered[0][1]

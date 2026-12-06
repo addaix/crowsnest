@@ -831,9 +831,20 @@ def tick(
     # Intents the owner approved on the page, and those already announced: kept here as
     # well, so an approval is never a field a document can carry in.
     approved: list[str] = list(state.get("approved") or [])[-POSTED_KEPT:]
-    # Owner-source intents this courier screened: one it did not (written into the store
-    # as already handed) is held for a tap instead of routed.
+    # Owner-source intents this courier screened, each with the digest of what it saw
+    # (``intent:digest``, as approvals are kept): one it did not (written into the store as
+    # already handed), or whose text was rewritten since, is held for a tap instead of
+    # routed (#455). An entry from before the digest (a bare id) matches nothing.
     screened: list[str] = list(state.get("screened") or [])[-POSTED_KEPT:]
+
+    def was_screened(intent: str, doc: Mapping) -> bool:
+        # The screen saw this text, or the owner approved it (a tap on a card that shows
+        # the text covers it, so a busy session never sends it back to the owner).
+        key = f"{intent}:{_digest(doc)}"
+        return key in screened or (
+            key in approved and (doc.get("approval") or {}).get("state") == "approved"
+        )
+
     notified: list[str] = list(state.get("notified") or [])[-POSTED_KEPT:]
     # The hourly limit (#288): the owner's limit per source, the limit documents already
     # applied, and when each source's messages were released, all kept here, so no
@@ -1581,7 +1592,7 @@ def tick(
             )
             or not (burst_of(source_of(doc)) and limited(doc))
             or needs_approval(intent, doc, held_kind)
-            or (source_of(doc) in owner_sources and intent not in screened)
+            or (source_of(doc) in owner_sources and not was_screened(intent, doc))
         ):
             continue
         retried.add(intent)
@@ -1658,7 +1669,7 @@ def tick(
                 again
                 and intent not in posted
                 and source_of(doc) in owner_sources
-                and intent not in screened
+                and not was_screened(intent, doc)
             ):
                 hold_for_approval(intent, doc, path)  # never screened here: a tap decides
             elif again and intent not in posted:
@@ -1676,7 +1687,7 @@ def tick(
             if text != doc.get("text"):
                 doc = {**doc, "text": text}
                 save(path, doc)
-            screened.append(intent)
+            screened.append(f"{intent}:{_digest(doc)}")
             remember()
             try:
                 verdict = str(screen(doc))
