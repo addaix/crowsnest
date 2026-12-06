@@ -1644,7 +1644,9 @@ def test_archivable_accepts_a_failure_handed_to_an_issue_and_names_the_word(tmp_
     )
     assert got["state"].startswith("done")
     with pytest.raises(ValueError, match="it says 'red'"):
-        tools.archivable("landed; red, will file an issue", ledger_dir=tmp_path, store={}, session=me)
+        tools.archivable(
+            "landed; red, will file an issue", ledger_dir=tmp_path, store={}, session=me
+        )
 
 
 def test_input_after_a_claim_withdraws_it(repo, tmp_path):

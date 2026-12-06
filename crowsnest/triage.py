@@ -606,9 +606,7 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
     if not found:
         return None, ""
     evidence = _paragraph(text[found.end() :])
-    evidence = _HANDED_OFF.sub(
-        " ", _ANSWERED.sub(" ", _ANSWERED_LIST.sub(" ", evidence))
-    )
+    evidence = _HANDED_OFF.sub(" ", _ANSWERED.sub(" ", _ANSWERED_LIST.sub(" ", evidence)))
     hit = _UNSAID.search(evidence) or _ONLY_PARTLY.search(evidence)
     return found, hit.group(0).strip() if hit else ""
 
