@@ -555,6 +555,8 @@ The page's own messages (`console`) are never limited. Until you set one, a sour
 
 **A burst limit (#290)** spreads a rapid series out: with `burst_per_minute = 3` in the `[courier]` table, at most 3 of a limited source's messages are released in any minute, and the rest wait in the same queue, oldest first (`waiting for the hourly limit (10 an hour and 3 a minute from claude-ai): next in line; room from about 18:06 UTC`). It holds nothing for a tap, so it protects a voice setup (`owner_screen = false`) too, and with it on, the hourly limit can be raised to a high ceiling with `intent limit`. It is off (`0`) by default, never applies to the page's own messages, and is set only in the config file, never by a document.
 
+**A model screen (#434)** can look at an owner source's text after the deterministic screen let it through: `model_screen = true` in the `[courier]` table (off by default; ignored with `owner_screen = false`, since a hold must be tappable). A fresh, stateless `claude -p` (no tools, no MCP, no session kept, a fixed system prompt, an empty folder, hooks quiet) reads the normalised text fenced as data and answers one label, `ok` or `hold`. Only `ok` lets the message through; another answer, a timeout, a failure or a spent time budget holds it for the page's Approve. It can only tighten: it is not asked when the deterministic screen already holds, a guess never refuses, and the label is kept in `data_dir()/courier/model_screen.jsonl` beside a hash of the text, never in the document or the answer the sender reads.
+
 ## One walk, end to end
 
 A morning with a fleet, from the lookout session. Everything in italics is something you say; everything else it does.

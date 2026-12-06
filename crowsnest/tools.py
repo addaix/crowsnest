@@ -1636,6 +1636,39 @@ def push_ledgers(
     )
 
 
+def _courier_screen(settings):
+    """The courier's screen: ``None`` (the default), ``no_screen`` with ``owner_screen``
+    off, and with ``model_screen`` on a model's second look chained behind the default
+    (it can only tighten, and a hold needs a tap, so it needs ``owner_screen``)."""
+    from crowsnest import courier as _courier
+
+    if not settings.owner_screen:
+        return _courier.no_screen
+    if not settings.model_screen:
+        return None
+    from crowsnest import actions, modelscreen
+    from crowsnest.paths import data_dir
+
+    def record(doc, label):
+        # Kept here, in the courier's own state: never in the document or the answer.
+        import hashlib
+        import json
+        import time
+
+        digest = hashlib.sha256(str(doc.get("text") or "").encode()).hexdigest()[:16]
+        folder = data_dir() / "courier"
+        folder.mkdir(parents=True, exist_ok=True)
+        line = {"at": time.time(), "text_sha": digest, "label": label}
+        with open(folder / "model_screen.jsonl", "a", encoding="utf-8") as out:
+            out.write(json.dumps(line) + "\n")
+
+    return modelscreen.model_screen(
+        _courier.default_screen,
+        record=record,
+        budget=actions.Budget(modelscreen.DFLT_BUDGET_S),
+    )
+
+
 def courier(
     *,
     remote: str | None = None,
@@ -1735,7 +1768,7 @@ def courier(
         ),
         approve_reveal=settings.approve_reveal,
         owner_sources=settings.owner_sources,
-        screen=None if settings.owner_screen else _courier.no_screen,
+        screen=_courier_screen(settings),
         burst=settings.burst_per_minute,
     )
     # The tick runs on its own schedule, so it is what can say that the publisher is
