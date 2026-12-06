@@ -1216,7 +1216,7 @@ CONSOLE_SCRIPT = r"""
     const READ = [A.SEEN, A.LATER, A.DONE];
     // `data-by-reply`: the person typed after the answer, or none came (#233); the page's
     // register counts answers not read, as report._answers_unread does.
-    const unread = (li) => !li.classList.contains("qrow--pending") && !li.hasAttribute("data-by-reply") && !READ.includes(li.dataset.live || li.dataset.shown);
+    const unread = (li) => !li.classList.contains("qrow--pending") && !li.hasAttribute("data-by-reply") && !li.hasAttribute("data-uncounted") && !READ.includes(li.dataset.live || li.dataset.shown);
     function recount(block) {
       if (!block) return;
       const count = block.id === "questions"
@@ -4055,6 +4055,11 @@ def _question_row(
         and (noted or not row["probably_unread"])
     ):
         answer_attr += " data-by-reply"
+    # What the register's figure leaves out however the person marks it: a question the
+    # model doubts, or one they said is not (:func:`_is_unread`). The scripts' `recount`
+    # skips these rows, so the live figure and the rendered one use one rule (#255).
+    if _interactive.get() and (row.get("unsure") or noted == "question"):
+        answer_attr += " data-uncounted"
     ident = (
         attended.item
         if attended
@@ -4496,7 +4501,8 @@ DECK_SCRIPT = r"""
   const noun = reading ? "unread" : "need you";
   const READ = ["seen", "later", "done"];
   const unread = (li) => !li.hidden && !li.classList.contains("qrow--pending")
-    && !li.hasAttribute("data-by-reply") && !READ.includes(li.dataset.live || li.dataset.shown);
+    && !li.hasAttribute("data-by-reply") && !li.hasAttribute("data-uncounted")
+    && !READ.includes(li.dataset.live || li.dataset.shown);
   const MOVES_ON = ["seen", "later", "done"];
   const MAX_DOTS = 40;
   let cards = [], at = 0, on = false;

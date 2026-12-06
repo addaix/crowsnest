@@ -344,3 +344,17 @@ def test_questions_without_the_unread_flag_lists_every_question(tmp_path):
     assert everything["counts"]["probably_unread"] == 1
     only = tools.questions(home=tmp_path, config=config, unread=True)
     assert [q["question"] for q in only["questions"]] == ["Why is CI slow?"]
+
+
+def test_a_row_the_figure_leaves_out_is_marked_for_the_live_recount(tmp_path):
+    """#255: `recount` skips what the rendered rule (`_is_unread`) never counted."""
+    from crowsnest.report import CONSOLE_SCRIPT, DECK_SCRIPT
+
+    unsure = [{**r, "unsure": True} for r in two_sessions(tmp_path)[:1]]
+    live = page(unsure, interactive=True)
+    assert live.count(" data-uncounted") == 1
+    assert " data-uncounted" not in page(unsure)  # a static page has no script to read it
+    assert 'hasAttribute("data-uncounted")' in CONSOLE_SCRIPT
+    assert 'hasAttribute("data-uncounted")' in DECK_SCRIPT
+    sure = page(two_sessions(tmp_path / "s"), interactive=True)
+    assert " data-uncounted" not in sure
