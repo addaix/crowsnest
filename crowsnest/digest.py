@@ -14,7 +14,7 @@ by what is asked:
 4. **Finished sessions** (when ``finished=`` is given: :func:`crowsnest.guard.finished`)
    and the one command that closes them.
 5. **Not actually waiting**, folded: a session all of whose lines say they ask for
-   nothing (:data:`NO_ASK`, the whole line) or name only closed or merged issues.
+   nothing (:func:`asks_nothing`, the whole line) or name only closed or merged issues.
 
 Each *line* of an ask is placed on its own, because a ledger writes one item per line.
 The references are read with :func:`crowsnest.links.resolve` (markdown links, URLs,
@@ -39,12 +39,50 @@ from collections.abc import Callable, Mapping
 
 #: A line that asks for nothing: one of these words, then nothing or only a reason
 #: (``none (all landed)``, ``Nothing.``, ``n/a: done``). Never a line that goes on to ask
-#: (``nothing works without your token``): hiding a real ask is the expensive error.
+#: (``nothing works without your token``): hiding a real ask is the expensive error. The
+#: reason (``rest``) is judged by :func:`asks_nothing`.
 NO_ASK = re.compile(
     r"^\W*(none|nothing|no longer needs (you|anything)|not a question|n/a"
-    r"|no open questions?|no manual[- ]task( needed)?)\s*([.:;,(—-].*)?$",
+    r"|no open questions?|no manual[- ]task( needed)?)\s*(?P<rest>[.:;,(—-].*)?$",
     re.IGNORECASE,
 )
+
+#: A reason longer than this many words is read as an ask, unless it is in brackets.
+REASON_WORDS = 6
+
+#: Words that make a reason a request: a person addressed, a need, a remainder, a
+#: question, or a verb that starts an order (``Nothing: send me the token``,
+#: ``None. Pay the invoice.``, ``none; should I squash``).
+_ASKING = re.compile(
+    r"(?i)\?|\b(you|your|please|need|needs|must|but|except|until|still|yet|can|could"
+    r"|should|would|may|i|we)\b|^\W*(send|give|run|pay|approve|rotate|delete|merge"
+    r"|attach|review|decide|check|confirm|sign|install|push|close|restart|set|add|remove"
+    r"|buy|renew|reply|answer|read|open|look|tell|let|make|do)\b"
+)
+
+
+def asks_nothing(line: str) -> bool:
+    """Whether ``line`` asks for nothing: a :data:`NO_ASK` word, then nothing, a reason in
+    brackets, or a short reason that neither addresses the person nor orders anything.
+
+    >>> [asks_nothing(t) for t in ('none (all landed)', 'Nothing.', 'n/a: done')]
+    [True, True, True]
+    >>> [asks_nothing(t) for t in ('Nothing: send me the token', 'None. Pay the invoice.',
+    ...                            'none; should I squash?', 'nothing works without you')]
+    [False, False, False, False]
+    """
+    found = NO_ASK.match(line)
+    if not found:
+        return False
+    rest = (found.group("rest") or "").strip()
+    reason = rest.lstrip(".:;,—- ").strip()
+    if rest.startswith("(") and rest.rstrip(".").endswith(")"):
+        reason = rest.rstrip(".")[1:-1]
+        return not _ASKING.search(reason)
+    return not reason or (
+        len(reason.split()) <= REASON_WORDS and not _ASKING.search(reason)
+    )
+
 
 #: Issue states that mean done.
 DONE = frozenset({"closed", "merged"})
@@ -191,7 +229,7 @@ def collect(
                         card["asks"].append(line)
             elif refs:
                 closed = True
-            elif not NO_ASK.match(line):
+            elif not asks_nothing(line):
                 leftovers.append(line)
         if row.get("status") == "waiting":
             continue  # section 1 says what it waits for; its cards carry the rest

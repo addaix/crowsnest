@@ -117,9 +117,17 @@ def test_a_line_that_goes_on_to_ask_is_never_folded_away():
         _row("a", "nothing works without your token"),
         _row("b", "N/A for now but pay the invoice"),
         _row("c", "none (all landed)"),
+        _row("d", "Nothing: please send me the PyPI token"),
+        _row("e", "none - but you must rotate the key today"),
+        _row("f", "n/a; I need your OK to delete the bucket"),
+        _row("g", "n/a: done"),
+        _row("h", "None. Pay the invoice."),
+        _row("i", "Nothing. Can I delete the bucket?"),
+        _row("j", "none — run `tw-edit-secret KEY`"),
+        _row("k", "none — all PRs merged, CI green"),
     )
-    assert [i["row"]["label"] for i in found["no_ref"]] == ["a", "b"]
-    assert [i["row"]["label"] for i in found["not_waiting"]] == ["c"]
+    assert [i["row"]["label"] for i in found["no_ref"]] == list("abdefhij")
+    assert [i["row"]["label"] for i in found["not_waiting"]] == ["c", "g", "k"]
 
 
 def test_a_blocked_needs_you_row_still_waits_on_its_issues():

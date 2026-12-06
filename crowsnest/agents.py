@@ -20,6 +20,7 @@ stands for the command, so tests and another host's reader replace it.
 from __future__ import annotations
 
 import json
+import shlex
 import subprocess
 from collections.abc import Callable, Iterable, Mapping
 
@@ -48,11 +49,11 @@ def read(
     timeout: float = DFLT_TIMEOUT,
 ) -> list[dict] | None:
     """The entries of ``claude agents --json``, or ``None`` when they cannot be read."""
-    if binary is None:
-        from crowsnest.account import claude_bin
-
-        binary = claude_bin()
     try:
+        if binary is None:
+            from crowsnest.account import claude_bin
+
+            binary = claude_bin()  # a stated launcher that cannot run raises ValueError
         got = json.loads(runner([binary, "agents", "--json"], timeout))
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
@@ -86,7 +87,7 @@ def blocked(entries: Iterable[Mapping]) -> list[dict]:
                 "started_at": (
                     started / 1000 if isinstance(started, (int, float)) else None
                 ),
-                "attach": f"claude attach {name or sid[:8]}",
+                "attach": f"claude attach {shlex.quote(name or sid[:8])}",
             }
         )
     return sorted(out, key=lambda r: r["started_at"] or 0)

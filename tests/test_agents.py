@@ -75,3 +75,14 @@ def test_the_command_line_is_agents_json():
 
     got = agents.blocked_background(binary="/bin/claude", runner=runner)
     assert seen == [["/bin/claude", "agents", "--json"]] and len(got) == 2
+
+
+def test_a_stated_launcher_that_cannot_run_leaves_the_list_out(monkeypatch):
+    # $CROWSNEST_CLAUDE_BIN naming nothing must not take the roster down with it
+    monkeypatch.setenv("CROWSNEST_CLAUDE_BIN", "/no/such/claude")
+    assert agents.read(runner=lambda a, t: "[]") is None
+
+
+def test_the_attach_command_is_quoted_for_pasting():
+    entry = {**ENTRIES[0], "name": "my job; rm -rf ~"}
+    assert agents.blocked([entry])[0]["attach"] == "claude attach 'my job; rm -rf ~'"
