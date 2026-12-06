@@ -86,7 +86,7 @@ somewhere else.
 | [`stamped`](#crowsnest.ledger.stamped)(text[, at])                               | A one-line field value carrying its time: `<when> · <what>`.                                                                                                                |
 | [`update_ledger`](#crowsnest.ledger.update_ledger)(name, \*[, ledger_dir])             | Rewrite the named fields of one ledger and leave every other byte of it alone.                                                                                              |
 
-### crowsnest.ledger.FIELDS *= ('state', 'last_asked', 'last_said', 'open_questions', 'decisions', 'sessions', 'renamed_from', 'renamed_to', 'files_touched', 'not_run', 'stale')*
+### crowsnest.ledger.FIELDS *= ('state', 'state_at', 'last_asked', 'last_said', 'open_questions', 'decisions', 'sessions', 'renamed_from', 'renamed_to', 'files_touched', 'not_run', 'stale')*
 
 The fixed fields, in the order they are written. Two are mechanical (`last_asked`,
 `last_said`: the hook writes them from the transcript) and three are judgements
