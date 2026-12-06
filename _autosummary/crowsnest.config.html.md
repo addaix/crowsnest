@@ -157,7 +157,7 @@ How recently a remote home’s registry record must have changed to count as liv
 
 The config table bounding how many sessions a machine runs, and how it sheds them (#171).
 
-### *class* crowsnest.config.GuardSettings(protect=frozenset({}), max_sessions=None, min_available_mb=1536, session_mb=330, reserve_mb=2048, idle_hours=24.0, archive_quiet_minutes=15.0, require_done=True, reap='report', max_closes=3, notify='', oom=<factory>)
+### *class* crowsnest.config.GuardSettings(protect=frozenset({}), max_sessions=None, min_available_mb=1536, session_mb=330, reserve_mb=2048, idle_hours=24.0, archive_quiet_minutes=15.0, require_done=True, reap='report', max_closes=3, notify='', drop_zones=(), oom=<factory>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -315,6 +315,7 @@ require_done = true        # the reaper closes only a session whose ledger says 
 reap = "report"            # what `crowsnest guard tick` does: off, report, apply
 max_closes = 3             # at most this many closes per run
 notify = "https://ntfy.sh/<topic>"   # where closes and new lookout links are pushed
+drop_zones = ["~/deploys/site"]  # checkouts a deploy rewrites: their dirt is never a session's work (#321)
 
 [guard.oom]
 protected = -300
