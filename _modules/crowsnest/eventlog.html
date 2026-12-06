@@ -560,6 +560,82 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="367">    <span class="n">_save_snapshot</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">after</span><span class="p">)</span>
 </span><span data-line="368">    <span class="k">return</span> <span class="n">written</span></div>
 
+</span><span data-line="369">
+</span><span data-line="370">
+</span><span data-line="371"><span class="c1">#: How many registry ``exited`` lines close together make a kill (a reboot, an OOM sweep)</span>
+</span><span data-line="372"><span class="c1">#: and not a person quitting sessions one at a time (#347).</span>
+</span><span data-line="373"><span class="n">KILL_BATCH_MIN</span> <span class="o">=</span> <span class="mi">5</span>
+</span><span data-line="374">
+</span><span data-line="375"><span class="c1">#: The longest pause, in seconds, between two ``exited`` lines of one batch: the sweep that</span>
+</span><span data-line="376"><span class="c1">#: notices the dead after a boot writes them in a single tick.</span>
+</span><span data-line="377"><span class="n">KILL_BATCH_GAP_S</span> <span class="o">=</span> <span class="mf">180.0</span>
+</span><span data-line="378">
+</span><span data-line="379">
+</span><span data-line="380"><span class="k">def</span><span class="w"> </span><span class="nf">killed_by_batch</span><span class="p">(</span>
+</span><span data-line="381">    <span class="n">records</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
+</span><span data-line="382">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="383">    <span class="n">statuses</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">),</span>
+</span><span data-line="384">    <span class="n">min_batch</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">KILL_BATCH_MIN</span><span class="p">,</span>
+</span><span data-line="385">    <span class="n">gap_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">KILL_BATCH_GAP_S</span><span class="p">,</span>
+</span><span data-line="386"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="387"><span class="w">    </span><span class="sd">"""The sessions a kill left behind, read from the log: ``{session_id, name, project,</span>
+</span><span data-line="388"><span class="sd">    home, status, at}``, newest batch first (#347).</span>
+</span><span data-line="389">
+</span><span data-line="390"><span class="sd">    The registry directory of a rebooted machine holds only the new sessions' files, so</span>
+</span><span data-line="391"><span class="sd">    ``killed_sessions`` finds nothing; the log still has the registry sweep's ``exited``</span>
+</span><span data-line="392"><span class="sd">    lines (``[courier] record_registry``), one per dead session, in a single batch right</span>
+</span><span data-line="393"><span class="sd">    after boot, each carrying the ``status`` it died in. A batch is ``min_batch`` or more</span>
+</span><span data-line="394"><span class="sd">    ``exited`` lines whose neighbours are at most ``gap_s`` apart; one or two exits are a</span>
+</span><span data-line="395"><span class="sd">    person closing sessions and never count. A session that wrote any later line (a ``stop``</span>
+</span><span data-line="396"><span class="sd">    after it was resumed) was not killed after all and is left out, as is one whose status</span>
+</span><span data-line="397"><span class="sd">    is not in ``statuses``. One entry per session id.</span>
+</span><span data-line="398">
+</span><span data-line="399"><span class="sd">    &gt;&gt;&gt; rec = lambda i, s, at: {'event': 'exited', 'source': 'registry', 'session_id': i,</span>
+</span><span data-line="400"><span class="sd">    ...                         'status': s, 'at': at}</span>
+</span><span data-line="401"><span class="sd">    &gt;&gt;&gt; log = [rec(str(i), 'busy', f'2026-12-05T10:00:{i:02d}+00:00') for i in range(5)]</span>
+</span><span data-line="402"><span class="sd">    &gt;&gt;&gt; [k['session_id'] for k in killed_by_batch(log)][:2]</span>
+</span><span data-line="403"><span class="sd">    ['4', '3']</span>
+</span><span data-line="404"><span class="sd">    &gt;&gt;&gt; killed_by_batch(log[:2])</span>
+</span><span data-line="405"><span class="sd">    []</span>
+</span><span data-line="406"><span class="sd">    """</span>
+</span><span data-line="407">    <span class="n">wanted</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">statuses</span><span class="p">)</span>
+</span><span data-line="408">    <span class="n">exits</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="409">    <span class="n">last_seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="410">    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+</span><span data-line="411">        <span class="n">moment</span> <span class="o">=</span> <span class="n">_at</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+</span><span data-line="412">        <span class="n">sid</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span>
+</span><span data-line="413">        <span class="k">if</span> <span class="n">moment</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">sid</span><span class="p">:</span>
+</span><span data-line="414">            <span class="k">continue</span>
+</span><span data-line="415">        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"exited"</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"registry"</span><span class="p">:</span>
+</span><span data-line="416">            <span class="n">exits</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">moment</span><span class="p">,</span> <span class="n">record</span><span class="p">))</span>
+</span><span data-line="417">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="418">            <span class="n">last_seen</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="n">moment</span>
+</span><span data-line="419">    <span class="n">exits</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</span><span data-line="420">    <span class="n">batches</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="421">    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">exits</span><span class="p">:</span>
+</span><span data-line="422">        <span class="k">if</span> <span class="n">batches</span> <span class="ow">and</span> <span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">batches</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">&lt;=</span> <span class="n">gap_s</span><span class="p">:</span>
+</span><span data-line="423">            <span class="n">batches</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+</span><span data-line="424">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="425">            <span class="n">batches</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">item</span><span class="p">])</span>
+</span><span data-line="426">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="427">    <span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">batches</span><span class="p">):</span>
+</span><span data-line="428">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">min_batch</span><span class="p">:</span>
+</span><span data-line="429">            <span class="k">continue</span>
+</span><span data-line="430">        <span class="k">for</span> <span class="n">moment</span><span class="p">,</span> <span class="n">record</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">batch</span><span class="p">):</span>
+</span><span data-line="431">            <span class="n">sid</span> <span class="o">=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span>
+</span><span data-line="432">            <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">out</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">:</span>
+</span><span data-line="433">                <span class="k">continue</span>
+</span><span data-line="434">            <span class="k">if</span> <span class="n">last_seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">moment</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">moment</span><span class="p">:</span>
+</span><span data-line="435">                <span class="k">continue</span>
+</span><span data-line="436">            <span class="n">out</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="437">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
+</span><span data-line="438">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="439">                <span class="s2">"project"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"project"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="440">                <span class="s2">"home"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"home"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="441">                <span class="s2">"status"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="442">                <span class="s2">"at"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="443">            <span class="p">}</span>
+</span><span data-line="444">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -587,7 +663,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=b75a84dd"></script>
+      <script src="../../_static/documentation_options.js?v=547ee38f"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
