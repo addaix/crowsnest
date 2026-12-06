@@ -1946,6 +1946,20 @@ def intent_held(
     return intents.held(store=_console_root(store, config), page=page)
 
 
+def intent_queued(
+    *,
+    source: str | None = None,
+    store: str | Path | None = None,
+    config: str | Path | None = None,
+) -> list[dict]:
+    """The messages waiting behind a rate limit, each ``{id, short, kind, session, source,
+    asked_at, answer}`` (:func:`crowsnest.intents.queued`): what to withdraw when a
+    sender has lost an id."""
+    from crowsnest import intents
+
+    return intents.queued(store=_console_root(store, config), source=source)
+
+
 def intent_limit(
     source: str,
     per_hour: int,

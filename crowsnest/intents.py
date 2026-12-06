@@ -85,6 +85,7 @@ __all__ = [
     "limits_in_force",
     "page_base",
     "put",
+    "queued",
     "short_id",
     "status",
     "withdraw",
@@ -646,6 +647,45 @@ def held(*, store: str | Path, page: str = "") -> list[dict]:
         for row in approvals(store=store, page=page)
         if row["state"] == "pending" and row["delivery"] == "approval"
     ]
+
+
+def queued(*, store: str | Path, source: str | None = None) -> list[dict]:
+    """The messages waiting behind their source's hourly or burst limit, oldest first
+    (#435): what :func:`held` is for the ones waiting for a tap, so a sender that lost an
+    id can find it and :func:`withdraw` it.
+
+    Each is ``{id, short, kind, session, source, asked_at, answer}`` (``answer`` is the
+    courier's status line, which says its place in the queue). ``source`` limits the list
+    to one source, as :func:`withdraw` does. A document counts when it is still
+    ``queued`` and its answer starts with :data:`QUEUE_MARK`; the text is left out, since
+    whoever withdraws needs the id and the place, not the words.
+    """
+    out = []
+    for path in sorted(_intents(store).glob("*.json")):
+        doc = _read(path)
+        if (
+            not doc
+            or doc.get("status", "queued") != "queued"
+            or doc.get("kind") not in KINDS
+        ):
+            continue
+        said = str(doc.get("answer") or "")
+        if not said.startswith(QUEUE_MARK):
+            continue
+        if source is not None and source_of(doc) != source:
+            continue
+        out.append(
+            {
+                "id": path.stem,
+                "short": short_id(path.stem),
+                "kind": str(doc.get("kind") or ""),
+                "session": _printable(str(doc.get("session") or "")),
+                "source": source_of(doc),
+                "asked_at": str(doc.get("at") or ""),
+                "answer": _printable(said),
+            }
+        )
+    return sorted(out, key=lambda r: (r["asked_at"], r["id"]))
 
 
 def approvals(*, store: str | Path, page: str = "") -> list[dict]:

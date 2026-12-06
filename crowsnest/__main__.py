@@ -1601,6 +1601,29 @@ def intent_held(*, store: str | None = None, json: bool = False):
     )
 
 
+def intent_queued(
+    *, source: str | None = None, store: str | None = None, json: bool = False
+):
+    """The messages waiting behind a rate limit (the hourly one, or the burst), oldest
+    first, one line each: `ID  HH:MM UTC  to SESSION  (KIND, from SOURCE): STATUS LINE`.
+
+    `intent held` lists only what waits for a tap; this lists what waits its turn, so a
+    sender that lost an id can find it and `crowsnest intent withdraw ID`. `--source`
+    limits it to one source. `--json` prints the list, each `{id, short, kind, session,
+    source, asked_at, answer}`. Nothing is sent or changed.
+    """
+    rows = tools.intent_queued(source=source, store=store)
+    if json:
+        return _json.dumps(rows, ensure_ascii=False)
+    if not rows:
+        return "no messages waiting for a limit"
+    return "\n".join(
+        f"{r['id']}  {r['asked_at'][11:16]} UTC  to {r['session']}  "
+        f"({r['kind']}, from {r['source'] or 'unknown'}): {r['answer']}"
+        for r in rows
+    )
+
+
 def intent_limit(
     source: str, per_hour: int, *, store: str | None = None, by: str | None = None
 ):
@@ -3358,6 +3381,7 @@ _groups = {
         "answer": intent_answer,
         "held": intent_held,
         "approvals": intent_held,
+        "queued": intent_queued,
         "limit": intent_limit,
         "put": intent_put,
         "status": intent_status,
