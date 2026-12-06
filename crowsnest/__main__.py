@@ -1676,6 +1676,7 @@ def tell(
     sender: str | None = None,
     home: str | None = None,
     all_homes: bool = False,
+    exact: bool = False,
 ):
     """Message a live session through its inbox socket, from any session or script.
 
@@ -1686,7 +1687,8 @@ def tell(
     Refused, with the reason and exit 2: a session waiting on its person; a busy one
     unless `--busy-ok` (it then reads the message between two tool calls); one on another
     machine. Each message sent is a `message` line in the event log (`crowsnest log`).
-    Whether the session accepts it is its own `crossSessionInbound` setting.
+    Whether the session accepts it is its own `crossSessionInbound` setting. `--exact`
+    takes only a whole name or id, never a prefix: for a script nobody watches.
     """
     from crowsnest.switchboard import MAX_TEXT
 
@@ -1699,6 +1701,7 @@ def tell(
         sender=sender,
         home=home,
         all_homes=all_homes,
+        exact=exact,
     )
     said = f"told {sent['to']} ({sent['status']}), as {sent['sender']}"
     if sent["inbound"] != "accept":
@@ -3007,6 +3010,62 @@ def cadence_off(name: str) -> str:
     return f"{name}: the cadence is off ({out['pending']} requests were pending; run `crowsnest cadence tick {name} --now` first to cover them)"
 
 
+def standing_add(
+    session: str,
+    *,
+    every: str,
+    text: str = "",
+    text_file: str = "",
+    label: str = "",
+    replace: bool = False,
+    dry_run: bool = False,
+    json: bool = False,
+) -> str:
+    """Keep a standing watch: whenthen tells SESSION the text every EVERY (30m, 2h, 1d).
+
+    Use it instead of a session-only CronCreate job for anything that must outlive the
+    session's memory (a compaction loses those, and recurring ones expire after 7 days).
+    The text is `--text`, `--text-file`, or stdin. Each tick is `crowsnest tell SESSION
+    --exact --busy-ok`; `crowsnest standing ls` says when one is overdue.
+    """
+    from pathlib import Path
+
+    if text_file:
+        text = Path(text_file).expanduser().read_text()
+    elif not text and sys.stdin is not None and not sys.stdin.isatty():
+        text = sys.stdin.read()
+    out = tools.standing_add(
+        session, text, every=every, label=label, replace=replace, dry_run=dry_run
+    )
+    if json:
+        return _json.dumps(out, indent=2, default=str)
+    return ("(dry run) " if dry_run else "") + str(out.get("echo") or out["name"])
+
+
+def standing_ls(*, session: str = "", json: bool = False) -> str:
+    """Standing watches on this machine: target, period, last good tick, OVERDUE first."""
+    rows = tools.standing_ls(session=session or None)
+    if json:
+        return _json.dumps(rows, indent=2)
+    if not rows:
+        return "no standing watches"
+
+    def line(r):
+        flag = f"OVERDUE by {r['overdue_s'] // 60}m" if r["overdue"] else r["state"]
+        return (
+            f"{flag:>18}  {r['name']}  -> {r['session']}  ({r['when']}); "
+            f"last {r['last_status'] or 'never'}, last ok {r['last_ok_at'] or 'never'}"
+        )
+
+    return "\n".join(line(r) for r in rows)
+
+
+def standing_rm(name: str) -> str:
+    """Stop standing watch NAME (as `standing ls` lists it); whenthen keeps it aside."""
+    out = tools.standing_rm(name)
+    return f"stopped {name}; its definition is kept at {out.get('kept_at')}"
+
+
 _commands = [
     roster,
     usage,
@@ -3073,6 +3132,7 @@ _groups = {
     },
     "guard": {"tick": guard_tick, "units": guard_units},
     "lander": {"tick": lander_tick, "on": lander_on, "off": lander_off},
+    "standing": {"add": standing_add, "ls": standing_ls, "rm": standing_rm},
     "cadence": {
         "request": cadence_request,
         "tick": cadence_tick,

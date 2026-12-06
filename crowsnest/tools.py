@@ -1668,10 +1668,12 @@ def tell(
     config: str | Path | None = None,
     deliver=None,
     events_path: str | Path | None = None,
+    exact: bool = False,
 ) -> dict:
     """Message a live session through its inbox socket, from any session or process.
 
-    ``session`` is resolved as :func:`resolve` does. A ``waiting`` session is refused, a
+    ``session`` is resolved as :func:`resolve` does (``exact``: a whole name or id only,
+    for a sender nobody watches, such as a standing watch). A ``waiting`` session is refused, a
     busy one unless ``busy_ok``, and one with no inbox here always
     (:func:`crowsnest.switchboard.tell`, which also writes the ``message`` event line).
     ``deliver`` is the transport seam, ``(session, text) -> None``.
@@ -1680,7 +1682,7 @@ def tell(
 
     if not session.strip():
         raise switchboard.Refused("name the session to tell")
-    target = resolve(session, home=home, all_homes=all_homes, config=config)
+    target = resolve(session, home=home, all_homes=all_homes, config=config, exact=exact)
     return switchboard.tell(
         target,
         text,
@@ -3607,6 +3609,57 @@ def cadence_switch(name: str, on: bool) -> dict:
     from crowsnest import cadence as _cadence
 
     return _cadence.switch(name, on)
+
+
+# --------------------------------------------------------------------------------------
+# Standing watches (#245): a session's recurring prompt, kept by whenthen
+
+
+def standing_add(
+    session: str,
+    text: str,
+    *,
+    every: str,
+    label: str = "",
+    replace: bool = False,
+    dry_run: bool = False,
+    home: str | Path | None = None,
+    all_homes: bool = False,
+    config: str | Path | None = None,
+    scheduler=None,
+) -> dict:
+    """Keep a standing watch: whenthen tells ``session`` ``text`` every ``every``.
+
+    The session must be live now and is named whole (:func:`resolve` with ``exact``), so
+    a typo fails here rather than at every tick. The watch follows its name afterwards
+    (:mod:`crowsnest.standing`).
+    """
+    from crowsnest import standing
+
+    target = resolve(session, home=home, all_homes=all_homes, config=config, exact=True)
+    return standing.add(
+        target.label,
+        text,
+        every=every,
+        label=label,
+        replace=replace,
+        dry_run=dry_run,
+        scheduler=scheduler,
+    )
+
+
+def standing_ls(*, session: str | None = None, scheduler=None) -> list[dict]:
+    """Every standing watch on this machine, overdue first (:func:`crowsnest.standing.watches`)."""
+    from crowsnest import standing
+
+    return standing.watches(session=session, scheduler=scheduler)
+
+
+def standing_rm(name: str, *, scheduler=None) -> dict:
+    """Stop the standing watch ``name`` (a whenthen job name, as ``standing ls`` lists)."""
+    from crowsnest import standing
+
+    return standing.remove(name, scheduler=scheduler)
 
 
 # --------------------------------------------------------------------------------------
