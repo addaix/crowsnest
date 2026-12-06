@@ -1537,323 +1537,334 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="1353"><span class="sd">    two. Never raises."""</span>
 </span><span data-line="1354">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">live_sessions</span>
 </span><span data-line="1355">
-</span><span data-line="1356">    <span class="n">label</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="1356">    <span class="n">label</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">in_home</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)</span>
 </span><span data-line="1357">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="1358">        <span class="k">for</span> <span class="n">where</span> <span class="ow">in</span> <span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
-</span><span data-line="1359">            <span class="n">ids</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">session_id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">where</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">label</span> <span class="o">==</span> <span class="n">label</span><span class="p">}</span>
-</span><span data-line="1360">            <span class="k">if</span> <span class="n">ids</span><span class="p">:</span>
-</span><span data-line="1361">                <span class="k">return</span> <span class="n">ids</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="1362">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a lost id may not cost a session</span>
-</span><span data-line="1363">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="1364">    <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="1365">
-</span><span data-line="1366">
+</span><span data-line="1358">        <span class="k">if</span> <span class="n">in_home</span><span class="p">:</span>
+</span><span data-line="1359">            <span class="c1"># `label@home` names one home among several: read them all and keep that one,</span>
+</span><span data-line="1360">            <span class="c1"># as `tools.resolve` does, never the label alone (#410)</span>
+</span><span data-line="1361">            <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
+</span><span data-line="1362">
+</span><span data-line="1363">            <span class="k">return</span> <span class="n">tools</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">all_homes</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exact</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">session_id</span>
+</span><span data-line="1364">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span data-line="1365">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="1366">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a lost id may not cost a session</span>
+</span><span data-line="1367">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="1368">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="1369">        <span class="k">for</span> <span class="n">where</span> <span class="ow">in</span> <span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+</span><span data-line="1370">            <span class="n">ids</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">session_id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">where</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">label</span> <span class="o">==</span> <span class="n">label</span><span class="p">}</span>
+</span><span data-line="1371">            <span class="k">if</span> <span class="n">ids</span><span class="p">:</span>
+</span><span data-line="1372">                <span class="k">return</span> <span class="n">ids</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="1373">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a lost id may not cost a session</span>
+</span><span data-line="1374">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="1375">    <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="1376">
+</span><span data-line="1377">
 <div class="viewcode-block" id="spawn">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.html#crowsnest.spawn">[docs]</a>
-</span><span data-line="1367"><span class="k">def</span><span class="w"> </span><span class="nf">spawn</span><span class="p">(</span>
-</span><span data-line="1368">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="1369">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="1370">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="1371">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1372">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1373">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1374">    <span class="n">remote_control</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="1375">    <span class="n">spawner</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1376">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1377">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1378">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1379">    <span class="n">wait</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_WAIT</span><span class="p">,</span>
-</span><span data-line="1380">    <span class="n">add_dirs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span data-line="1381">    <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1382">    <span class="n">lineage_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1383">    <span class="n">trust</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="1384">    <span class="n">peek</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1385">    <span class="n">permission_mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1386">    <span class="n">press</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1387">    <span class="n">close</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1388">    <span class="n">resume</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1389">    <span class="n">gate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1390">    <span class="n">reports_to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1391"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="1392"><span class="w">    </span><span class="sd">"""Start a session named ``name`` in ``cwd``, and wait for the registry to see it.</span>
-</span><span data-line="1393">
-</span><span data-line="1394"><span class="sd">    ``add_dirs`` are further directories the session is allowed to work in (a fleet</span>
-</span><span data-line="1395"><span class="sd">    manager gets every repository of its fleet this way).</span>
-</span><span data-line="1396">
-</span><span data-line="1397"><span class="sd">    ``spawner`` is the seam: a callable ``(argv, *, cwd, name, home)`` that starts the</span>
-</span><span data-line="1398"><span class="sd">    built ``claude`` command line somewhere a person can find it -- ``argv[0]`` is the</span>
-</span><span data-line="1399"><span class="sd">    bare name unless the caller chose one, so a spawner resolves it for its own target</span>
-</span><span data-line="1400"><span class="sd">    (:func:`local_argv` does that for this machine) -- under the account</span>
-</span><span data-line="1401"><span class="sd">    ``home`` (``None``: the spawner's own) -- the default is :func:`default_spawner`'s</span>
-</span><span data-line="1402"><span class="sd">    pick, and :func:`child_env` and :func:`env_prefix` are what a spawner derives its</span>
-</span><span data-line="1403"><span class="sd">    environment with. ``xa spawn`` is the pointed replacement, adding hosts and a phone</span>
-</span><span data-line="1404"><span class="sd">    web UI; it gets the account as one path to translate, not a local environment.</span>
-</span><span data-line="1405">
-</span><span data-line="1406"><span class="sd">    ``home`` is both the home whose registry is watched for the new session and the</span>
-</span><span data-line="1407"><span class="sd">    account it is started under; left out, both are the spawning session's own, so a</span>
-</span><span data-line="1408"><span class="sd">    crowsnest session on one account creates sessions on that account. ``profile`` names</span>
-</span><span data-line="1409"><span class="sd">    a home instead of spelling it (:func:`crowsnest.account.account_home`, which also</span>
-</span><span data-line="1410"><span class="sd">    reads ``$CROWSNEST_PROFILE``); giving both is an error. ``binary`` is the ``claude``</span>
-</span><span data-line="1411"><span class="sd">    to run; left out, each local spawner runs the one this session runs.</span>
-</span><span data-line="1412">
-</span><span data-line="1413"><span class="sd">    ``reports_to`` names the session the new one reports to, when that is not the one</span>
-</span><span data-line="1414"><span class="sd">    spawning it; the ``spawn`` line keeps it, with where the session was started to work</span>
-</span><span data-line="1415"><span class="sd">    (``cwd``, ``add_dirs``, the permission mode), for ``crowsnest relations`` (#219).</span>
+</span><span data-line="1378"><span class="k">def</span><span class="w"> </span><span class="nf">spawn</span><span class="p">(</span>
+</span><span data-line="1379">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="1380">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="1381">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="1382">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1383">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1384">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1385">    <span class="n">remote_control</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="1386">    <span class="n">spawner</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1387">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1388">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1389">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1390">    <span class="n">wait</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_WAIT</span><span class="p">,</span>
+</span><span data-line="1391">    <span class="n">add_dirs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="1392">    <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1393">    <span class="n">lineage_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1394">    <span class="n">trust</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="1395">    <span class="n">peek</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1396">    <span class="n">permission_mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1397">    <span class="n">press</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1398">    <span class="n">close</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1399">    <span class="n">resume</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1400">    <span class="n">gate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1401">    <span class="n">reports_to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1402"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="1403"><span class="w">    </span><span class="sd">"""Start a session named ``name`` in ``cwd``, and wait for the registry to see it.</span>
+</span><span data-line="1404">
+</span><span data-line="1405"><span class="sd">    ``add_dirs`` are further directories the session is allowed to work in (a fleet</span>
+</span><span data-line="1406"><span class="sd">    manager gets every repository of its fleet this way).</span>
+</span><span data-line="1407">
+</span><span data-line="1408"><span class="sd">    ``spawner`` is the seam: a callable ``(argv, *, cwd, name, home)`` that starts the</span>
+</span><span data-line="1409"><span class="sd">    built ``claude`` command line somewhere a person can find it -- ``argv[0]`` is the</span>
+</span><span data-line="1410"><span class="sd">    bare name unless the caller chose one, so a spawner resolves it for its own target</span>
+</span><span data-line="1411"><span class="sd">    (:func:`local_argv` does that for this machine) -- under the account</span>
+</span><span data-line="1412"><span class="sd">    ``home`` (``None``: the spawner's own) -- the default is :func:`default_spawner`'s</span>
+</span><span data-line="1413"><span class="sd">    pick, and :func:`child_env` and :func:`env_prefix` are what a spawner derives its</span>
+</span><span data-line="1414"><span class="sd">    environment with. ``xa spawn`` is the pointed replacement, adding hosts and a phone</span>
+</span><span data-line="1415"><span class="sd">    web UI; it gets the account as one path to translate, not a local environment.</span>
 </span><span data-line="1416">
-</span><span data-line="1417"><span class="sd">    Returns ``{"name", "pid", "session_id", "session_url", "how", "home", "parent", "model"}``, ``model``</span>
-</span><span data-line="1418"><span class="sd">    being the one it was started on (:func:`pick_model`: ``''`` is the account's own) and ``home`` the</span>
-</span><span data-line="1419"><span class="sd">    account the session was started under (``""``: the spawning session's own). When the</span>
-</span><span data-line="1420"><span class="sd">    registry file never shows up within ``wait`` seconds, ``pid`` is ``0`` and ``how``</span>
-</span><span data-line="1421"><span class="sd">    says so -- the session may still be starting, or may have failed before it could</span>
-</span><span data-line="1422"><span class="sd">    register.</span>
+</span><span data-line="1417"><span class="sd">    ``home`` is both the home whose registry is watched for the new session and the</span>
+</span><span data-line="1418"><span class="sd">    account it is started under; left out, both are the spawning session's own, so a</span>
+</span><span data-line="1419"><span class="sd">    crowsnest session on one account creates sessions on that account. ``profile`` names</span>
+</span><span data-line="1420"><span class="sd">    a home instead of spelling it (:func:`crowsnest.account.account_home`, which also</span>
+</span><span data-line="1421"><span class="sd">    reads ``$CROWSNEST_PROFILE``); giving both is an error. ``binary`` is the ``claude``</span>
+</span><span data-line="1422"><span class="sd">    to run; left out, each local spawner runs the one this session runs.</span>
 </span><span data-line="1423">
-</span><span data-line="1424"><span class="sd">    ``parent`` is the session that asked for this one, and the reason it is here is that</span>
-</span><span data-line="1425"><span class="sd">    **this is the only moment anyone knows it for free**. Everything downstream -- the</span>
-</span><span data-line="1426"><span class="sd">    spawn graph on the report, ``crowsnest lineage``, "whose children are these six" --</span>
-</span><span data-line="1427"><span class="sd">    is recovery work if it is not written down now, so one ``spawn`` line goes into</span>
-</span><span data-line="1428"><span class="sd">    ``lineage.jsonl`` (:func:`crowsnest.lineage.record_spawn`; ``lineage_path`` is where,</span>
-</span><span data-line="1429"><span class="sd">    a test's ``tmp_path`` being why it is an argument), keeping the head of ``prompt``</span>
-</span><span data-line="1430"><span class="sd">    and the URLs and paths it names (:func:`crowsnest.lineage.brief_of`, #141). Its ``name`` is empty when this</span>
-</span><span data-line="1431"><span class="sd">    command was not run from inside a session -- the honest answer for a person at a shell</span>
-</span><span data-line="1432"><span class="sd">    prompt -- and the whole dict is ``{}`` only when the record could not be written.</span>
-</span><span data-line="1433">
-</span><span data-line="1434"><span class="sd">    **Model.** ``model=None`` (the default) is ``spawn_model`` from the config file, else</span>
-</span><span data-line="1435"><span class="sd">    :data:`DFLT_SPAWN_MODEL`; ``''`` passes no ``--model``, so the account's settings</span>
-</span><span data-line="1436"><span class="sd">    decide, as every spawn did before #160.</span>
-</span><span data-line="1437">
-</span><span data-line="1438"><span class="sd">    **Permissions.** ``permission_mode`` picks the new session's permission mode;</span>
-</span><span data-line="1439"><span class="sd">    ``None`` (the default) means the spawning session's own mode, else -- from outside</span>
-</span><span data-line="1440"><span class="sd">    any session -- the config file's ``spawn_permission_mode``, else claude's default</span>
-</span><span data-line="1441"><span class="sd">    (:func:`pick_permission_mode`). A</span>
-</span><span data-line="1442"><span class="sd">    session spawned by one running with ``--dangerously-skip-permissions`` therefore</span>
-</span><span data-line="1443"><span class="sd">    starts that way too, exactly as before this was a choice; ``'bypass'`` asks for it</span>
-</span><span data-line="1444"><span class="sd">    outright.</span>
-</span><span data-line="1445">
-</span><span data-line="1446"><span class="sd">    **Trust.** A folder the account has never opened stops the new session at Claude</span>
-</span><span data-line="1447"><span class="sd">    Code's workspace trust dialog, where it never registers. With one of this module's</span>
-</span><span data-line="1448"><span class="sd">    own spawners, ``cwd`` and every ``add_dirs`` entry are checked first</span>
-</span><span data-line="1449"><span class="sd">    (:func:`trusted`) and an untrusted one raises :class:`UntrustedFolder` naming it and</span>
-</span><span data-line="1450"><span class="sd">    the one-time fix. ``trust=True`` -- only ever a person's explicit flag -- records the</span>
-</span><span data-line="1451"><span class="sd">    folders as trusted instead. A caller's ``spawner`` is not checked: it may run</span>
-</span><span data-line="1452"><span class="sd">    elsewhere, where this machine's record says nothing. When the registry never sees the</span>
-</span><span data-line="1453"><span class="sd">    session, ``peek`` (``(name) -&gt; str``; tmux's pane by default) says what it displays,</span>
-</span><span data-line="1454"><span class="sd">    and ``how`` carries that.</span>
-</span><span data-line="1455">
-</span><span data-line="1456"><span class="sd">    A name that a live session already carries is refused (``ValueError``): the name is</span>
-</span><span data-line="1457"><span class="sd">    the address for everything after -- ``show``, ``open``, a message -- and two sessions</span>
-</span><span data-line="1458"><span class="sd">    behind one name make all of them ambiguous, and write one ledger. Every configured</span>
-</span><span data-line="1459"><span class="sd">    home is checked, not only the one the session starts in (crowsnest#42). So is a name</span>
-</span><span data-line="1460"><span class="sd">    whose ledger file already belongs to a *different* name (``cn/xa`` and ``cn:xa``</span>
-</span><span data-line="1461"><span class="sd">    share ``cn-xa.md``). Pick another, a suffix will do.</span>
-</span><span data-line="1462">
-</span><span data-line="1463"><span class="sd">    **Memory.** ``gate`` (``(name, *, home, config)``) runs before anything starts and</span>
-</span><span data-line="1464"><span class="sd">    raises to refuse; the default, with one of this module's own spawners, is</span>
-</span><span data-line="1465"><span class="sd">    :func:`crowsnest.guard.gate` (a session cap and a ``MemAvailable`` floor, from the</span>
-</span><span data-line="1466"><span class="sd">    config file's ``[guard]``). A caller's ``spawner`` is gated only by a ``gate`` it</span>
-</span><span data-line="1467"><span class="sd">    passes. Once the session registers, its process gets its OOM tier at once</span>
-</span><span data-line="1468"><span class="sd">    (:func:`crowsnest.guard.tier_of`) rather than at the guard's next tick.</span>
-</span><span data-line="1469">
-</span><span data-line="1470"><span class="sd">    ``resume`` continues that session id instead of starting a new one: same transcript,</span>
-</span><span data-line="1471"><span class="sd">    same Remote Control link (measured, #171), ``prompt`` its next message.</span>
-</span><span data-line="1472"><span class="sd">    """</span>
-</span><span data-line="1473">    <span class="n">home</span> <span class="o">=</span> <span class="n">account_home</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">profile</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="1474">    <span class="n">_refuse_taken_name</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="1475">    <span class="k">if</span> <span class="n">gate</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">spawner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="1476">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">gate</span>
-</span><span data-line="1477">    <span class="k">if</span> <span class="n">gate</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="1478">        <span class="n">gate</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="1479">    <span class="n">how</span> <span class="o">=</span> <span class="s2">"custom"</span>
-</span><span data-line="1480">    <span class="n">builtin</span> <span class="o">=</span> <span class="n">spawner</span> <span class="ow">is</span> <span class="kc">None</span>
-</span><span data-line="1481">    <span class="k">if</span> <span class="n">spawner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="1482">        <span class="n">spawner</span><span class="p">,</span> <span class="n">how</span> <span class="o">=</span> <span class="n">default_spawner</span><span class="p">()</span>
-</span><span data-line="1483">        <span class="k">if</span> <span class="n">spawner</span> <span class="ow">in</span> <span class="n">_BUILTIN_SPAWNERS</span><span class="p">:</span>
-</span><span data-line="1484">            <span class="c1"># Ours alone are told which config file names the launcher. The seam's</span>
-</span><span data-line="1485">            <span class="c1"># signature stays `(argv, *, cwd, name, home)`, so nothing else -- a</span>
-</span><span data-line="1486">            <span class="c1"># caller's spawner, a replaced `default_spawner` -- is handed a keyword it</span>
-</span><span data-line="1487">            <span class="c1"># never asked for. Anything else resolves its own binary for its own target.</span>
-</span><span data-line="1488">            <span class="n">spawner</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">spawner</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="1489">    <span class="k">if</span> <span class="n">builtin</span><span class="p">:</span>
-</span><span data-line="1490">        <span class="k">for</span> <span class="n">folder</span> <span class="ow">in</span> <span class="p">(</span><span class="n">cwd</span><span class="p">,</span> <span class="o">*</span><span class="n">add_dirs</span><span class="p">):</span>
-</span><span data-line="1491">            <span class="k">if</span> <span class="n">trusted</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
-</span><span data-line="1492">                <span class="k">if</span> <span class="n">trust</span><span class="p">:</span>
-</span><span data-line="1493">                    <span class="n">_accept_trust</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="1494">                    <span class="k">continue</span>
-</span><span data-line="1495">                <span class="k">raise</span> <span class="n">UntrustedFolder</span><span class="p">(</span>
-</span><span data-line="1496">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2"> is not trusted for this account, so the session would "</span>
-</span><span data-line="1497">                    <span class="s2">"stop at Claude Code's trust dialog and never register. Open it "</span>
-</span><span data-line="1498">                    <span class="sa">f</span><span class="s2">"once by hand (`cd </span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2"> &amp;&amp; claude`, accept the dialog), or "</span>
-</span><span data-line="1499">                    <span class="s2">"pass --trust to record it as trusted."</span>
-</span><span data-line="1500">                <span class="p">)</span>
-</span><span data-line="1501">    <span class="k">if</span> <span class="n">builtin</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">resume</span><span class="p">:</span>
-</span><span data-line="1502">        <span class="n">pending</span> <span class="o">=</span> <span class="n">unapproved_mcp_servers</span><span class="p">(</span><span class="n">cwd</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="1503">        <span class="k">if</span> <span class="n">pending</span><span class="p">:</span>
-</span><span data-line="1504">            <span class="k">raise</span> <span class="n">McpServerPrompt</span><span class="p">(</span>
-</span><span data-line="1505">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2"> holds project MCP server(s) this account has not decided on "</span>
-</span><span data-line="1506">                <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pending</span><span class="p">)</span><span class="si">}</span><span class="s2">), so the session would stop at Claude Code's "</span>
-</span><span data-line="1507">                <span class="s2">"new-MCP-server dialog and never register. A spawn never approves an MCP "</span>
-</span><span data-line="1508">                <span class="sa">f</span><span class="s2">"server: open the folder once by hand (`cd </span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2"> &amp;&amp; claude`) and answer "</span>
-</span><span data-line="1509">                <span class="s2">"it, or remove the project's .mcp.json."</span>
-</span><span data-line="1510">            <span class="p">)</span>
-</span><span data-line="1511">    <span class="n">model_source</span> <span class="o">=</span> <span class="s2">"explicit"</span> <span class="k">if</span> <span class="n">model</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"default"</span>
-</span><span data-line="1512">    <span class="n">effort_source</span> <span class="o">=</span> <span class="s2">"explicit"</span> <span class="k">if</span> <span class="n">effort</span> <span class="k">else</span> <span class="s2">"default"</span>
-</span><span data-line="1513">    <span class="k">if</span> <span class="n">resume</span><span class="p">:</span>
-</span><span data-line="1514">        <span class="c1"># A resumed session keeps what it ran on; unknown means omit, never ours.</span>
-</span><span data-line="1515">        <span class="n">was</span> <span class="o">=</span> <span class="n">original_record</span><span class="p">(</span><span class="n">resume</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">cwd</span><span class="p">),</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">lineage_path</span><span class="o">=</span><span class="n">lineage_path</span><span class="p">)</span>
-</span><span data-line="1516">        <span class="k">if</span> <span class="n">model</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="1517">            <span class="n">model</span><span class="p">,</span> <span class="n">model_source</span> <span class="o">=</span> <span class="n">was</span><span class="p">[</span><span class="s2">"model"</span><span class="p">],</span> <span class="n">was</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"none"</span>
-</span><span data-line="1518">        <span class="k">if</span> <span class="ow">not</span> <span class="n">effort</span><span class="p">:</span>
-</span><span data-line="1519">            <span class="n">effort</span> <span class="o">=</span> <span class="n">was</span><span class="p">[</span><span class="s2">"effort"</span><span class="p">]</span>
-</span><span data-line="1520">            <span class="n">effort_source</span> <span class="o">=</span> <span class="n">was</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]</span> <span class="k">if</span> <span class="n">effort</span> <span class="k">else</span> <span class="s2">"none"</span>
-</span><span data-line="1521">    <span class="n">argv</span> <span class="o">=</span> <span class="n">claude_argv</span><span class="p">(</span>
-</span><span data-line="1522">        <span class="n">name</span><span class="p">,</span>
-</span><span data-line="1523">        <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
-</span><span data-line="1524">        <span class="n">model</span><span class="o">=</span><span class="p">(</span><span class="n">model</span> <span class="o">:=</span> <span class="n">pick_model</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)),</span>
-</span><span data-line="1525">        <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
-</span><span data-line="1526">        <span class="n">remote_control</span><span class="o">=</span><span class="n">remote_control</span><span class="p">,</span>
-</span><span data-line="1527">        <span class="n">add_dirs</span><span class="o">=</span><span class="n">add_dirs</span><span class="p">,</span>
-</span><span data-line="1528">        <span class="n">binary</span><span class="o">=</span><span class="n">binary</span><span class="p">,</span>
-</span><span data-line="1529">        <span class="n">permission_mode</span><span class="o">=</span><span class="p">(</span><span class="n">mode</span> <span class="o">:=</span> <span class="n">pick_permission_mode</span><span class="p">(</span><span class="n">permission_mode</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)),</span>
-</span><span data-line="1530">        <span class="n">resume</span><span class="o">=</span><span class="n">resume</span><span class="p">,</span>
-</span><span data-line="1531">    <span class="p">)</span>
-</span><span data-line="1532">    <span class="k">if</span> <span class="n">how</span> <span class="o">==</span> <span class="s2">"tmux"</span> <span class="ow">and</span> <span class="n">builtin</span> <span class="ow">and</span> <span class="n">tmux_session_exists</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
-</span><span data-line="1533">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1534">            <span class="sa">f</span><span class="s2">"a tmux session named </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> already exists: a slow earlier start may "</span>
-</span><span data-line="1535">            <span class="s2">"still be registering (look with `crowsnest sessions`, or `tmux attach -t "</span>
-</span><span data-line="1536">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">`), so starting another would make two. Pick another name, or close "</span>
-</span><span data-line="1537">            <span class="s2">"that tmux session first."</span>
-</span><span data-line="1538">        <span class="p">)</span>
-</span><span data-line="1539">    <span class="n">spawner</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="1540">    <span class="n">where</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">home</span><span class="p">)</span> <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="1541">    <span class="n">reader</span> <span class="o">=</span> <span class="n">peek</span> <span class="ow">or</span> <span class="p">(</span><span class="n">_tmux_peek</span> <span class="k">if</span> <span class="n">how</span> <span class="o">==</span> <span class="s2">"tmux"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="1542">    <span class="n">press</span> <span class="o">=</span> <span class="n">press</span> <span class="ow">or</span> <span class="p">(</span><span class="n">_tmux_press</span> <span class="k">if</span> <span class="n">how</span> <span class="o">==</span> <span class="s2">"tmux"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="1543">    <span class="n">close</span> <span class="o">=</span> <span class="n">close</span> <span class="ow">or</span> <span class="p">(</span><span class="n">_tmux_close</span> <span class="k">if</span> <span class="n">how</span> <span class="o">==</span> <span class="s2">"tmux"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="1544">    <span class="n">keys_sent</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="1545">
-</span><span data-line="1546">    <span class="k">def</span><span class="w"> </span><span class="nf">answer_dialog</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="1547"><span class="w">        </span><span class="sd">"""Send the next key to a dialog the pane shows; whether one is showing."""</span>
-</span><span data-line="1548">        <span class="n">pane</span> <span class="o">=</span> <span class="n">reader</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="1549">        <span class="k">if</span> <span class="n">mcp_prompt</span><span class="p">(</span><span class="n">pane</span><span class="p">):</span>
-</span><span data-line="1550">            <span class="k">if</span> <span class="n">close</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="1551">                <span class="n">close</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="1552">            <span class="k">raise</span> <span class="n">McpServerPrompt</span><span class="p">(</span>
-</span><span data-line="1553">                <span class="sa">f</span><span class="s2">"session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> stopped at Claude Code's new-MCP-server dialog for "</span>
-</span><span data-line="1554">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="1555">                <span class="o">+</span> <span class="p">(</span><span class="s2">" and was closed"</span> <span class="k">if</span> <span class="n">close</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">", where it still waits"</span><span class="p">)</span>
-</span><span data-line="1556">                <span class="o">+</span> <span class="s2">". A spawn never approves an MCP server: open the folder once by hand "</span>
-</span><span data-line="1557">                <span class="sa">f</span><span class="s2">"(`cd </span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2"> &amp;&amp; claude`) and answer it, or remove the project's .mcp.json."</span>
-</span><span data-line="1558">            <span class="p">)</span>
-</span><span data-line="1559">        <span class="n">shown</span> <span class="o">=</span> <span class="n">startup_dialog</span><span class="p">(</span><span class="n">pane</span><span class="p">)</span>
-</span><span data-line="1560">        <span class="k">if</span> <span class="n">shown</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="1561">            <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="1562">        <span class="n">dialog</span><span class="p">,</span> <span class="n">key</span> <span class="o">=</span> <span class="n">shown</span>
-</span><span data-line="1563">        <span class="k">if</span> <span class="ow">not</span> <span class="n">trust</span><span class="p">:</span>
-</span><span data-line="1564">            <span class="k">if</span> <span class="n">close</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="1565">                <span class="n">close</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="1566">            <span class="k">raise</span> <span class="n">UntrustedFolder</span><span class="p">(</span>
-</span><span data-line="1567">                <span class="sa">f</span><span class="s2">"session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> stopped at Claude Code's </span><span class="si">{</span><span class="n">dialog</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> dialog for "</span>
-</span><span data-line="1568">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="1569">                <span class="o">+</span> <span class="p">(</span><span class="s2">" and was closed"</span> <span class="k">if</span> <span class="n">close</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">", where it still waits"</span><span class="p">)</span>
-</span><span data-line="1570">                <span class="o">+</span> <span class="sa">f</span><span class="s2">". Open it once by hand (`cd </span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2"> &amp;&amp; claude`, </span><span class="si">{</span><span class="n">dialog</span><span class="o">.</span><span class="n">fix</span><span class="si">}</span><span class="s2">), "</span>
-</span><span data-line="1571">                <span class="s2">"or spawn again with --trust."</span>
-</span><span data-line="1572">            <span class="p">)</span>
-</span><span data-line="1573">        <span class="k">if</span> <span class="n">keys_sent</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">dialog</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">_MAX_DIALOG_KEYS</span><span class="p">:</span>
-</span><span data-line="1574">            <span class="n">keys_sent</span><span class="p">[</span><span class="n">dialog</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">keys_sent</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">dialog</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
-</span><span data-line="1575">            <span class="n">press</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
-</span><span data-line="1576">        <span class="k">return</span> <span class="kc">True</span>
-</span><span data-line="1577">
-</span><span data-line="1578">    <span class="n">watch</span> <span class="o">=</span> <span class="n">builtin</span> <span class="ow">and</span> <span class="n">reader</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">press</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span data-line="1579">    <span class="n">deadline</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">wait</span>
-</span><span data-line="1580">    <span class="n">found</span> <span class="o">=</span> <span class="n">_find_by_name</span><span class="p">(</span>
-</span><span data-line="1581">        <span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">wait</span><span class="o">=</span><span class="n">wait</span><span class="p">,</span> <span class="n">on_poll</span><span class="o">=</span><span class="n">answer_dialog</span> <span class="k">if</span> <span class="n">watch</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="1582">    <span class="p">)</span>
-</span><span data-line="1583">    <span class="c1"># Registered is not settled: a dialog can follow the one that held registration up</span>
-</span><span data-line="1584">    <span class="c1"># (trust, then external imports), so the pane is watched until it shows none.</span>
-</span><span data-line="1585">    <span class="k">while</span> <span class="n">watch</span> <span class="ow">and</span> <span class="n">found</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">answer_dialog</span><span class="p">():</span>
-</span><span data-line="1586">        <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">deadline</span><span class="p">:</span>
-</span><span data-line="1587">            <span class="k">break</span>
-</span><span data-line="1588">        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">_POLL_INTERVAL</span><span class="p">)</span>
-</span><span data-line="1589">    <span class="c1"># Recorded whether or not the registry saw it: a session that started slowly still</span>
-</span><span data-line="1590">    <span class="c1"># has a parent, and the name is the key the edge is kept under either way.</span>
-</span><span data-line="1591">    <span class="c1"># `home` is the *new* session's account; the caller is registered in its own, so</span>
-</span><span data-line="1592">    <span class="c1"># `record_spawn` is deliberately not told one. Passing the target's would make</span>
-</span><span data-line="1593">    <span class="c1"># `--profile` record an 8-character session-id prefix as the parent.</span>
-</span><span data-line="1594">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">record_spawn</span>
-</span><span data-line="1595">
-</span><span data-line="1596">    <span class="n">record</span> <span class="o">=</span> <span class="n">record_spawn</span><span class="p">(</span>
-</span><span data-line="1597">        <span class="n">name</span><span class="p">,</span>
-</span><span data-line="1598">        <span class="n">child_session_id</span><span class="o">=</span><span class="n">found</span><span class="o">.</span><span class="n">session_id</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1599">        <span class="n">project</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="n">cwd</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1600">        <span class="n">lineage_path</span><span class="o">=</span><span class="n">lineage_path</span><span class="p">,</span>
-</span><span data-line="1601">        <span class="n">brief</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
-</span><span data-line="1602">        <span class="c1"># Only what is known: a '' (account default) must not read as a deliberate</span>
-</span><span data-line="1603">        <span class="c1"># choice to the next resume (see lineage.unrecorded_since).</span>
-</span><span data-line="1604">        <span class="n">model</span><span class="o">=</span><span class="n">model</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1605">        <span class="n">effort</span><span class="o">=</span><span class="n">effort</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1606">        <span class="c1"># Where it was started to work and whom it reports to (#219): the relations</span>
-</span><span data-line="1607">        <span class="c1"># graph keeps a session's folders after it exits, and draws `reports_to`.</span>
-</span><span data-line="1608">        <span class="c1"># A custom spawner may start it on another host: its paths are kept as given.</span>
-</span><span data-line="1609">        <span class="n">work</span><span class="o">=</span><span class="p">{</span>
-</span><span data-line="1610">            <span class="s2">"cwd"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="s2">"cwd"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="n">cwd</span><span class="p">),</span>
-</span><span data-line="1611">            <span class="s2">"add_dirs"</span><span class="p">:</span> <span class="p">[</span>
-</span><span data-line="1612">                <span class="nb">str</span><span class="p">((</span><span class="n">Path</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span> <span class="o">/</span> <span class="n">d</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span> <span class="k">if</span> <span class="n">builtin</span> <span class="ow">and</span> <span class="n">cwd</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
-</span><span data-line="1613">                <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">add_dirs</span>
-</span><span data-line="1614">            <span class="p">],</span>
-</span><span data-line="1615">            <span class="s2">"permission_mode"</span><span class="p">:</span> <span class="n">mode</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1616">        <span class="p">},</span>
-</span><span data-line="1617">        <span class="n">reports_to</span><span class="o">=</span><span class="n">reports_to</span><span class="p">,</span>
-</span><span data-line="1618">        <span class="n">reports_to_id</span><span class="o">=</span><span class="n">_session_id_named</span><span class="p">(</span><span class="n">reports_to</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span> <span class="k">if</span> <span class="n">reports_to</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1619">    <span class="p">)</span>
-</span><span data-line="1620">    <span class="n">parent</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"parent"</span><span class="p">,</span> <span class="p">{})</span> <span class="k">if</span> <span class="n">record</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="1621">    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">builtin</span><span class="p">:</span>
-</span><span data-line="1622">        <span class="n">_set_tier</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="1623">    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="1624">        <span class="n">shown</span> <span class="o">=</span> <span class="n">pane_state</span><span class="p">(</span><span class="n">reader</span><span class="p">(</span><span class="n">name</span><span class="p">))</span> <span class="k">if</span> <span class="n">reader</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="1625">        <span class="c1"># The tmux session outlives a slow registration: say so, so a caller waits or</span>
-</span><span data-line="1626">        <span class="c1"># looks instead of retrying under the same name (#227).</span>
-</span><span data-line="1627">        <span class="n">started</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">how</span> <span class="o">==</span> <span class="s2">"tmux"</span> <span class="ow">and</span> <span class="n">builtin</span> <span class="ow">and</span> <span class="n">tmux_session_exists</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
-</span><span data-line="1628">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="1629">            <span class="s2">"started"</span><span class="p">:</span> <span class="n">started</span><span class="p">,</span>
-</span><span data-line="1630">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="1631">            <span class="s2">"pid"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-</span><span data-line="1632">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1633">            <span class="s2">"how"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">how</span><span class="si">}</span><span class="s2">: no registry file for </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> within </span><span class="si">{</span><span class="n">wait</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">s"</span>
-</span><span data-line="1634">            <span class="o">+</span> <span class="p">(</span>
-</span><span data-line="1635">                <span class="sa">f</span><span class="s2">"; started in tmux session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, not registered yet: do not retry, "</span>
-</span><span data-line="1636">                <span class="s2">"it may still register"</span>
-</span><span data-line="1637">                <span class="k">if</span> <span class="n">started</span>
-</span><span data-line="1638">                <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="1639">            <span class="p">)</span>
-</span><span data-line="1640">            <span class="o">+</span> <span class="p">(</span>
-</span><span data-line="1641">                <span class="sa">f</span><span class="s2">"; the session is showing </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="1642">                <span class="k">if</span> <span class="n">shown</span>
-</span><span data-line="1643">                <span class="k">else</span> <span class="s2">"; nothing is showing"</span>
-</span><span data-line="1644">                <span class="o">+</span> <span class="p">(</span>
-</span><span data-line="1645">                    <span class="s2">" (the tmux session is gone: claude likely exited at startup -- "</span>
-</span><span data-line="1646">                    <span class="sa">f</span><span class="s2">"run `</span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">argv</span><span class="p">[:</span><span class="w"> </span><span class="o">-</span><span class="mi">2</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">prompt</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="kc">None</span><span class="p">])</span><span class="si">}</span><span class="s2">` by hand to see why)"</span>
-</span><span data-line="1647">                    <span class="k">if</span> <span class="n">how</span> <span class="o">==</span> <span class="s2">"tmux"</span> <span class="ow">and</span> <span class="n">reader</span>
-</span><span data-line="1648">                    <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="1649">                <span class="p">)</span>
-</span><span data-line="1650">            <span class="p">),</span>
-</span><span data-line="1651">            <span class="s2">"home"</span><span class="p">:</span> <span class="n">where</span><span class="p">,</span>
-</span><span data-line="1652">            <span class="s2">"parent"</span><span class="p">:</span> <span class="n">parent</span><span class="p">,</span>
-</span><span data-line="1653">            <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span>
-</span><span data-line="1654">            <span class="s2">"effort"</span><span class="p">:</span> <span class="n">effort</span><span class="p">,</span>
-</span><span data-line="1655">            <span class="s2">"model_source"</span><span class="p">:</span> <span class="n">model_source</span><span class="p">,</span>
-</span><span data-line="1656">            <span class="s2">"effort_source"</span><span class="p">:</span> <span class="n">effort_source</span><span class="p">,</span>
-</span><span data-line="1657">        <span class="p">}</span>
-</span><span data-line="1658">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="1659">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="1660">        <span class="s2">"pid"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span>
-</span><span data-line="1661">        <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="1662">        <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">session_url</span><span class="p">,</span>
-</span><span data-line="1663">        <span class="s2">"how"</span><span class="p">:</span> <span class="n">how</span><span class="p">,</span>
-</span><span data-line="1664">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">where</span><span class="p">,</span>
-</span><span data-line="1665">        <span class="s2">"parent"</span><span class="p">:</span> <span class="n">parent</span><span class="p">,</span>
-</span><span data-line="1666">        <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span>
-</span><span data-line="1667">        <span class="s2">"effort"</span><span class="p">:</span> <span class="n">effort</span><span class="p">,</span>
-</span><span data-line="1668">        <span class="s2">"model_source"</span><span class="p">:</span> <span class="n">model_source</span><span class="p">,</span>
-</span><span data-line="1669">        <span class="s2">"effort_source"</span><span class="p">:</span> <span class="n">effort_source</span><span class="p">,</span>
-</span><span data-line="1670">    <span class="p">}</span></div>
+</span><span data-line="1424"><span class="sd">    ``reports_to`` names the session the new one reports to, when that is not the one</span>
+</span><span data-line="1425"><span class="sd">    spawning it; the ``spawn`` line keeps it, with where the session was started to work</span>
+</span><span data-line="1426"><span class="sd">    (``cwd``, ``add_dirs``, the permission mode), for ``crowsnest relations`` (#219).</span>
+</span><span data-line="1427">
+</span><span data-line="1428"><span class="sd">    Returns ``{"name", "pid", "session_id", "session_url", "how", "home", "parent", "model"}``, ``model``</span>
+</span><span data-line="1429"><span class="sd">    being the one it was started on (:func:`pick_model`: ``''`` is the account's own) and ``home`` the</span>
+</span><span data-line="1430"><span class="sd">    account the session was started under (``""``: the spawning session's own). When the</span>
+</span><span data-line="1431"><span class="sd">    registry file never shows up within ``wait`` seconds, ``pid`` is ``0`` and ``how``</span>
+</span><span data-line="1432"><span class="sd">    says so -- the session may still be starting, or may have failed before it could</span>
+</span><span data-line="1433"><span class="sd">    register.</span>
+</span><span data-line="1434">
+</span><span data-line="1435"><span class="sd">    ``parent`` is the session that asked for this one, and the reason it is here is that</span>
+</span><span data-line="1436"><span class="sd">    **this is the only moment anyone knows it for free**. Everything downstream -- the</span>
+</span><span data-line="1437"><span class="sd">    spawn graph on the report, ``crowsnest lineage``, "whose children are these six" --</span>
+</span><span data-line="1438"><span class="sd">    is recovery work if it is not written down now, so one ``spawn`` line goes into</span>
+</span><span data-line="1439"><span class="sd">    ``lineage.jsonl`` (:func:`crowsnest.lineage.record_spawn`; ``lineage_path`` is where,</span>
+</span><span data-line="1440"><span class="sd">    a test's ``tmp_path`` being why it is an argument), keeping the head of ``prompt``</span>
+</span><span data-line="1441"><span class="sd">    and the URLs and paths it names (:func:`crowsnest.lineage.brief_of`, #141). Its ``name`` is empty when this</span>
+</span><span data-line="1442"><span class="sd">    command was not run from inside a session -- the honest answer for a person at a shell</span>
+</span><span data-line="1443"><span class="sd">    prompt -- and the whole dict is ``{}`` only when the record could not be written.</span>
+</span><span data-line="1444">
+</span><span data-line="1445"><span class="sd">    **Model.** ``model=None`` (the default) is ``spawn_model`` from the config file, else</span>
+</span><span data-line="1446"><span class="sd">    :data:`DFLT_SPAWN_MODEL`; ``''`` passes no ``--model``, so the account's settings</span>
+</span><span data-line="1447"><span class="sd">    decide, as every spawn did before #160.</span>
+</span><span data-line="1448">
+</span><span data-line="1449"><span class="sd">    **Permissions.** ``permission_mode`` picks the new session's permission mode;</span>
+</span><span data-line="1450"><span class="sd">    ``None`` (the default) means the spawning session's own mode, else -- from outside</span>
+</span><span data-line="1451"><span class="sd">    any session -- the config file's ``spawn_permission_mode``, else claude's default</span>
+</span><span data-line="1452"><span class="sd">    (:func:`pick_permission_mode`). A</span>
+</span><span data-line="1453"><span class="sd">    session spawned by one running with ``--dangerously-skip-permissions`` therefore</span>
+</span><span data-line="1454"><span class="sd">    starts that way too, exactly as before this was a choice; ``'bypass'`` asks for it</span>
+</span><span data-line="1455"><span class="sd">    outright.</span>
+</span><span data-line="1456">
+</span><span data-line="1457"><span class="sd">    **Trust.** A folder the account has never opened stops the new session at Claude</span>
+</span><span data-line="1458"><span class="sd">    Code's workspace trust dialog, where it never registers. With one of this module's</span>
+</span><span data-line="1459"><span class="sd">    own spawners, ``cwd`` and every ``add_dirs`` entry are checked first</span>
+</span><span data-line="1460"><span class="sd">    (:func:`trusted`) and an untrusted one raises :class:`UntrustedFolder` naming it and</span>
+</span><span data-line="1461"><span class="sd">    the one-time fix. ``trust=True`` -- only ever a person's explicit flag -- records the</span>
+</span><span data-line="1462"><span class="sd">    folders as trusted instead. A caller's ``spawner`` is not checked: it may run</span>
+</span><span data-line="1463"><span class="sd">    elsewhere, where this machine's record says nothing. When the registry never sees the</span>
+</span><span data-line="1464"><span class="sd">    session, ``peek`` (``(name) -&gt; str``; tmux's pane by default) says what it displays,</span>
+</span><span data-line="1465"><span class="sd">    and ``how`` carries that.</span>
+</span><span data-line="1466">
+</span><span data-line="1467"><span class="sd">    A name that a live session already carries is refused (``ValueError``): the name is</span>
+</span><span data-line="1468"><span class="sd">    the address for everything after -- ``show``, ``open``, a message -- and two sessions</span>
+</span><span data-line="1469"><span class="sd">    behind one name make all of them ambiguous, and write one ledger. Every configured</span>
+</span><span data-line="1470"><span class="sd">    home is checked, not only the one the session starts in (crowsnest#42). So is a name</span>
+</span><span data-line="1471"><span class="sd">    whose ledger file already belongs to a *different* name (``cn/xa`` and ``cn:xa``</span>
+</span><span data-line="1472"><span class="sd">    share ``cn-xa.md``). Pick another, a suffix will do.</span>
+</span><span data-line="1473">
+</span><span data-line="1474"><span class="sd">    **Memory.** ``gate`` (``(name, *, home, config)``) runs before anything starts and</span>
+</span><span data-line="1475"><span class="sd">    raises to refuse; the default, with one of this module's own spawners, is</span>
+</span><span data-line="1476"><span class="sd">    :func:`crowsnest.guard.gate` (a session cap and a ``MemAvailable`` floor, from the</span>
+</span><span data-line="1477"><span class="sd">    config file's ``[guard]``). A caller's ``spawner`` is gated only by a ``gate`` it</span>
+</span><span data-line="1478"><span class="sd">    passes. Once the session registers, its process gets its OOM tier at once</span>
+</span><span data-line="1479"><span class="sd">    (:func:`crowsnest.guard.tier_of`) rather than at the guard's next tick.</span>
+</span><span data-line="1480">
+</span><span data-line="1481"><span class="sd">    ``resume`` continues that session id instead of starting a new one: same transcript,</span>
+</span><span data-line="1482"><span class="sd">    same Remote Control link (measured, #171), ``prompt`` its next message.</span>
+</span><span data-line="1483"><span class="sd">    """</span>
+</span><span data-line="1484">    <span class="n">home</span> <span class="o">=</span> <span class="n">account_home</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">profile</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="1485">    <span class="n">_refuse_taken_name</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="1486">    <span class="k">if</span> <span class="n">gate</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">spawner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1487">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">gate</span>
+</span><span data-line="1488">    <span class="k">if</span> <span class="n">gate</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1489">        <span class="n">gate</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="1490">    <span class="n">how</span> <span class="o">=</span> <span class="s2">"custom"</span>
+</span><span data-line="1491">    <span class="n">builtin</span> <span class="o">=</span> <span class="n">spawner</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span data-line="1492">    <span class="k">if</span> <span class="n">spawner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1493">        <span class="n">spawner</span><span class="p">,</span> <span class="n">how</span> <span class="o">=</span> <span class="n">default_spawner</span><span class="p">()</span>
+</span><span data-line="1494">        <span class="k">if</span> <span class="n">spawner</span> <span class="ow">in</span> <span class="n">_BUILTIN_SPAWNERS</span><span class="p">:</span>
+</span><span data-line="1495">            <span class="c1"># Ours alone are told which config file names the launcher. The seam's</span>
+</span><span data-line="1496">            <span class="c1"># signature stays `(argv, *, cwd, name, home)`, so nothing else -- a</span>
+</span><span data-line="1497">            <span class="c1"># caller's spawner, a replaced `default_spawner` -- is handed a keyword it</span>
+</span><span data-line="1498">            <span class="c1"># never asked for. Anything else resolves its own binary for its own target.</span>
+</span><span data-line="1499">            <span class="n">spawner</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">spawner</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="1500">    <span class="k">if</span> <span class="n">builtin</span><span class="p">:</span>
+</span><span data-line="1501">        <span class="k">for</span> <span class="n">folder</span> <span class="ow">in</span> <span class="p">(</span><span class="n">cwd</span><span class="p">,</span> <span class="o">*</span><span class="n">add_dirs</span><span class="p">):</span>
+</span><span data-line="1502">            <span class="k">if</span> <span class="n">trusted</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+</span><span data-line="1503">                <span class="k">if</span> <span class="n">trust</span><span class="p">:</span>
+</span><span data-line="1504">                    <span class="n">_accept_trust</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="1505">                    <span class="k">continue</span>
+</span><span data-line="1506">                <span class="k">raise</span> <span class="n">UntrustedFolder</span><span class="p">(</span>
+</span><span data-line="1507">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2"> is not trusted for this account, so the session would "</span>
+</span><span data-line="1508">                    <span class="s2">"stop at Claude Code's trust dialog and never register. Open it "</span>
+</span><span data-line="1509">                    <span class="sa">f</span><span class="s2">"once by hand (`cd </span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2"> &amp;&amp; claude`, accept the dialog), or "</span>
+</span><span data-line="1510">                    <span class="s2">"pass --trust to record it as trusted."</span>
+</span><span data-line="1511">                <span class="p">)</span>
+</span><span data-line="1512">    <span class="k">if</span> <span class="n">builtin</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">resume</span><span class="p">:</span>
+</span><span data-line="1513">        <span class="n">pending</span> <span class="o">=</span> <span class="n">unapproved_mcp_servers</span><span class="p">(</span><span class="n">cwd</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="1514">        <span class="k">if</span> <span class="n">pending</span><span class="p">:</span>
+</span><span data-line="1515">            <span class="k">raise</span> <span class="n">McpServerPrompt</span><span class="p">(</span>
+</span><span data-line="1516">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2"> holds project MCP server(s) this account has not decided on "</span>
+</span><span data-line="1517">                <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pending</span><span class="p">)</span><span class="si">}</span><span class="s2">), so the session would stop at Claude Code's "</span>
+</span><span data-line="1518">                <span class="s2">"new-MCP-server dialog and never register. A spawn never approves an MCP "</span>
+</span><span data-line="1519">                <span class="sa">f</span><span class="s2">"server: open the folder once by hand (`cd </span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2"> &amp;&amp; claude`) and answer "</span>
+</span><span data-line="1520">                <span class="s2">"it, or remove the project's .mcp.json."</span>
+</span><span data-line="1521">            <span class="p">)</span>
+</span><span data-line="1522">    <span class="n">model_source</span> <span class="o">=</span> <span class="s2">"explicit"</span> <span class="k">if</span> <span class="n">model</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"default"</span>
+</span><span data-line="1523">    <span class="n">effort_source</span> <span class="o">=</span> <span class="s2">"explicit"</span> <span class="k">if</span> <span class="n">effort</span> <span class="k">else</span> <span class="s2">"default"</span>
+</span><span data-line="1524">    <span class="k">if</span> <span class="n">resume</span><span class="p">:</span>
+</span><span data-line="1525">        <span class="c1"># A resumed session keeps what it ran on; unknown means omit, never ours.</span>
+</span><span data-line="1526">        <span class="n">was</span> <span class="o">=</span> <span class="n">original_record</span><span class="p">(</span><span class="n">resume</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">cwd</span><span class="p">),</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">lineage_path</span><span class="o">=</span><span class="n">lineage_path</span><span class="p">)</span>
+</span><span data-line="1527">        <span class="k">if</span> <span class="n">model</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1528">            <span class="n">model</span><span class="p">,</span> <span class="n">model_source</span> <span class="o">=</span> <span class="n">was</span><span class="p">[</span><span class="s2">"model"</span><span class="p">],</span> <span class="n">was</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"none"</span>
+</span><span data-line="1529">        <span class="k">if</span> <span class="ow">not</span> <span class="n">effort</span><span class="p">:</span>
+</span><span data-line="1530">            <span class="n">effort</span> <span class="o">=</span> <span class="n">was</span><span class="p">[</span><span class="s2">"effort"</span><span class="p">]</span>
+</span><span data-line="1531">            <span class="n">effort_source</span> <span class="o">=</span> <span class="n">was</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]</span> <span class="k">if</span> <span class="n">effort</span> <span class="k">else</span> <span class="s2">"none"</span>
+</span><span data-line="1532">    <span class="n">argv</span> <span class="o">=</span> <span class="n">claude_argv</span><span class="p">(</span>
+</span><span data-line="1533">        <span class="n">name</span><span class="p">,</span>
+</span><span data-line="1534">        <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
+</span><span data-line="1535">        <span class="n">model</span><span class="o">=</span><span class="p">(</span><span class="n">model</span> <span class="o">:=</span> <span class="n">pick_model</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)),</span>
+</span><span data-line="1536">        <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
+</span><span data-line="1537">        <span class="n">remote_control</span><span class="o">=</span><span class="n">remote_control</span><span class="p">,</span>
+</span><span data-line="1538">        <span class="n">add_dirs</span><span class="o">=</span><span class="n">add_dirs</span><span class="p">,</span>
+</span><span data-line="1539">        <span class="n">binary</span><span class="o">=</span><span class="n">binary</span><span class="p">,</span>
+</span><span data-line="1540">        <span class="n">permission_mode</span><span class="o">=</span><span class="p">(</span><span class="n">mode</span> <span class="o">:=</span> <span class="n">pick_permission_mode</span><span class="p">(</span><span class="n">permission_mode</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)),</span>
+</span><span data-line="1541">        <span class="n">resume</span><span class="o">=</span><span class="n">resume</span><span class="p">,</span>
+</span><span data-line="1542">    <span class="p">)</span>
+</span><span data-line="1543">    <span class="k">if</span> <span class="n">how</span> <span class="o">==</span> <span class="s2">"tmux"</span> <span class="ow">and</span> <span class="n">builtin</span> <span class="ow">and</span> <span class="n">tmux_session_exists</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+</span><span data-line="1544">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1545">            <span class="sa">f</span><span class="s2">"a tmux session named </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> already exists: a slow earlier start may "</span>
+</span><span data-line="1546">            <span class="s2">"still be registering (look with `crowsnest sessions`, or `tmux attach -t "</span>
+</span><span data-line="1547">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">`), so starting another would make two. Pick another name, or close "</span>
+</span><span data-line="1548">            <span class="s2">"that tmux session first."</span>
+</span><span data-line="1549">        <span class="p">)</span>
+</span><span data-line="1550">    <span class="n">spawner</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="1551">    <span class="n">where</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">home</span><span class="p">)</span> <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="1552">    <span class="n">reader</span> <span class="o">=</span> <span class="n">peek</span> <span class="ow">or</span> <span class="p">(</span><span class="n">_tmux_peek</span> <span class="k">if</span> <span class="n">how</span> <span class="o">==</span> <span class="s2">"tmux"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="1553">    <span class="n">press</span> <span class="o">=</span> <span class="n">press</span> <span class="ow">or</span> <span class="p">(</span><span class="n">_tmux_press</span> <span class="k">if</span> <span class="n">how</span> <span class="o">==</span> <span class="s2">"tmux"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="1554">    <span class="n">close</span> <span class="o">=</span> <span class="n">close</span> <span class="ow">or</span> <span class="p">(</span><span class="n">_tmux_close</span> <span class="k">if</span> <span class="n">how</span> <span class="o">==</span> <span class="s2">"tmux"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="1555">    <span class="n">keys_sent</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="1556">
+</span><span data-line="1557">    <span class="k">def</span><span class="w"> </span><span class="nf">answer_dialog</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="1558"><span class="w">        </span><span class="sd">"""Send the next key to a dialog the pane shows; whether one is showing."""</span>
+</span><span data-line="1559">        <span class="n">pane</span> <span class="o">=</span> <span class="n">reader</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="1560">        <span class="k">if</span> <span class="n">mcp_prompt</span><span class="p">(</span><span class="n">pane</span><span class="p">):</span>
+</span><span data-line="1561">            <span class="k">if</span> <span class="n">close</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1562">                <span class="n">close</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="1563">            <span class="k">raise</span> <span class="n">McpServerPrompt</span><span class="p">(</span>
+</span><span data-line="1564">                <span class="sa">f</span><span class="s2">"session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> stopped at Claude Code's new-MCP-server dialog for "</span>
+</span><span data-line="1565">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="1566">                <span class="o">+</span> <span class="p">(</span><span class="s2">" and was closed"</span> <span class="k">if</span> <span class="n">close</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">", where it still waits"</span><span class="p">)</span>
+</span><span data-line="1567">                <span class="o">+</span> <span class="s2">". A spawn never approves an MCP server: open the folder once by hand "</span>
+</span><span data-line="1568">                <span class="sa">f</span><span class="s2">"(`cd </span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2"> &amp;&amp; claude`) and answer it, or remove the project's .mcp.json."</span>
+</span><span data-line="1569">            <span class="p">)</span>
+</span><span data-line="1570">        <span class="n">shown</span> <span class="o">=</span> <span class="n">startup_dialog</span><span class="p">(</span><span class="n">pane</span><span class="p">)</span>
+</span><span data-line="1571">        <span class="k">if</span> <span class="n">shown</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1572">            <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="1573">        <span class="n">dialog</span><span class="p">,</span> <span class="n">key</span> <span class="o">=</span> <span class="n">shown</span>
+</span><span data-line="1574">        <span class="k">if</span> <span class="ow">not</span> <span class="n">trust</span><span class="p">:</span>
+</span><span data-line="1575">            <span class="k">if</span> <span class="n">close</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1576">                <span class="n">close</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="1577">            <span class="k">raise</span> <span class="n">UntrustedFolder</span><span class="p">(</span>
+</span><span data-line="1578">                <span class="sa">f</span><span class="s2">"session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> stopped at Claude Code's </span><span class="si">{</span><span class="n">dialog</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> dialog for "</span>
+</span><span data-line="1579">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="1580">                <span class="o">+</span> <span class="p">(</span><span class="s2">" and was closed"</span> <span class="k">if</span> <span class="n">close</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">", where it still waits"</span><span class="p">)</span>
+</span><span data-line="1581">                <span class="o">+</span> <span class="sa">f</span><span class="s2">". Open it once by hand (`cd </span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2"> &amp;&amp; claude`, </span><span class="si">{</span><span class="n">dialog</span><span class="o">.</span><span class="n">fix</span><span class="si">}</span><span class="s2">), "</span>
+</span><span data-line="1582">                <span class="s2">"or spawn again with --trust."</span>
+</span><span data-line="1583">            <span class="p">)</span>
+</span><span data-line="1584">        <span class="k">if</span> <span class="n">keys_sent</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">dialog</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">_MAX_DIALOG_KEYS</span><span class="p">:</span>
+</span><span data-line="1585">            <span class="n">keys_sent</span><span class="p">[</span><span class="n">dialog</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">keys_sent</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">dialog</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+</span><span data-line="1586">            <span class="n">press</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+</span><span data-line="1587">        <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="1588">
+</span><span data-line="1589">    <span class="n">watch</span> <span class="o">=</span> <span class="n">builtin</span> <span class="ow">and</span> <span class="n">reader</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">press</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span data-line="1590">    <span class="n">deadline</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">wait</span>
+</span><span data-line="1591">    <span class="n">found</span> <span class="o">=</span> <span class="n">_find_by_name</span><span class="p">(</span>
+</span><span data-line="1592">        <span class="n">name</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">wait</span><span class="o">=</span><span class="n">wait</span><span class="p">,</span> <span class="n">on_poll</span><span class="o">=</span><span class="n">answer_dialog</span> <span class="k">if</span> <span class="n">watch</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="1593">    <span class="p">)</span>
+</span><span data-line="1594">    <span class="c1"># Registered is not settled: a dialog can follow the one that held registration up</span>
+</span><span data-line="1595">    <span class="c1"># (trust, then external imports), so the pane is watched until it shows none.</span>
+</span><span data-line="1596">    <span class="k">while</span> <span class="n">watch</span> <span class="ow">and</span> <span class="n">found</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">answer_dialog</span><span class="p">():</span>
+</span><span data-line="1597">        <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">deadline</span><span class="p">:</span>
+</span><span data-line="1598">            <span class="k">break</span>
+</span><span data-line="1599">        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">_POLL_INTERVAL</span><span class="p">)</span>
+</span><span data-line="1600">    <span class="c1"># Recorded whether or not the registry saw it: a session that started slowly still</span>
+</span><span data-line="1601">    <span class="c1"># has a parent, and the name is the key the edge is kept under either way.</span>
+</span><span data-line="1602">    <span class="c1"># `home` is the *new* session's account; the caller is registered in its own, so</span>
+</span><span data-line="1603">    <span class="c1"># `record_spawn` is deliberately not told one. Passing the target's would make</span>
+</span><span data-line="1604">    <span class="c1"># `--profile` record an 8-character session-id prefix as the parent.</span>
+</span><span data-line="1605">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">record_spawn</span>
+</span><span data-line="1606">
+</span><span data-line="1607">    <span class="n">record</span> <span class="o">=</span> <span class="n">record_spawn</span><span class="p">(</span>
+</span><span data-line="1608">        <span class="n">name</span><span class="p">,</span>
+</span><span data-line="1609">        <span class="n">child_session_id</span><span class="o">=</span><span class="n">found</span><span class="o">.</span><span class="n">session_id</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1610">        <span class="n">project</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="n">cwd</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1611">        <span class="n">lineage_path</span><span class="o">=</span><span class="n">lineage_path</span><span class="p">,</span>
+</span><span data-line="1612">        <span class="n">brief</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
+</span><span data-line="1613">        <span class="c1"># Only what is known: a '' (account default) must not read as a deliberate</span>
+</span><span data-line="1614">        <span class="c1"># choice to the next resume (see lineage.unrecorded_since).</span>
+</span><span data-line="1615">        <span class="n">model</span><span class="o">=</span><span class="n">model</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1616">        <span class="n">effort</span><span class="o">=</span><span class="n">effort</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1617">        <span class="c1"># Where it was started to work and whom it reports to (#219): the relations</span>
+</span><span data-line="1618">        <span class="c1"># graph keeps a session's folders after it exits, and draws `reports_to`.</span>
+</span><span data-line="1619">        <span class="c1"># A custom spawner may start it on another host: its paths are kept as given.</span>
+</span><span data-line="1620">        <span class="n">work</span><span class="o">=</span><span class="p">{</span>
+</span><span data-line="1621">            <span class="s2">"cwd"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="s2">"cwd"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="n">cwd</span><span class="p">),</span>
+</span><span data-line="1622">            <span class="s2">"add_dirs"</span><span class="p">:</span> <span class="p">[</span>
+</span><span data-line="1623">                <span class="nb">str</span><span class="p">((</span><span class="n">Path</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span> <span class="o">/</span> <span class="n">d</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span> <span class="k">if</span> <span class="n">builtin</span> <span class="ow">and</span> <span class="n">cwd</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
+</span><span data-line="1624">                <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">add_dirs</span>
+</span><span data-line="1625">            <span class="p">],</span>
+</span><span data-line="1626">            <span class="s2">"permission_mode"</span><span class="p">:</span> <span class="n">mode</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1627">        <span class="p">},</span>
+</span><span data-line="1628">        <span class="n">reports_to</span><span class="o">=</span><span class="n">reports_to</span><span class="p">,</span>
+</span><span data-line="1629">        <span class="n">reports_to_id</span><span class="o">=</span><span class="n">_session_id_named</span><span class="p">(</span><span class="n">reports_to</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span> <span class="k">if</span> <span class="n">reports_to</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1630">    <span class="p">)</span>
+</span><span data-line="1631">    <span class="n">parent</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"parent"</span><span class="p">,</span> <span class="p">{})</span> <span class="k">if</span> <span class="n">record</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="1632">    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">builtin</span><span class="p">:</span>
+</span><span data-line="1633">        <span class="n">_set_tier</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="1634">    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1635">        <span class="n">shown</span> <span class="o">=</span> <span class="n">pane_state</span><span class="p">(</span><span class="n">reader</span><span class="p">(</span><span class="n">name</span><span class="p">))</span> <span class="k">if</span> <span class="n">reader</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="1636">        <span class="c1"># The tmux session outlives a slow registration: say so, so a caller waits or</span>
+</span><span data-line="1637">        <span class="c1"># looks instead of retrying under the same name (#227).</span>
+</span><span data-line="1638">        <span class="n">started</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">how</span> <span class="o">==</span> <span class="s2">"tmux"</span> <span class="ow">and</span> <span class="n">builtin</span> <span class="ow">and</span> <span class="n">tmux_session_exists</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
+</span><span data-line="1639">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="1640">            <span class="s2">"started"</span><span class="p">:</span> <span class="n">started</span><span class="p">,</span>
+</span><span data-line="1641">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="1642">            <span class="s2">"pid"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+</span><span data-line="1643">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1644">            <span class="s2">"how"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">how</span><span class="si">}</span><span class="s2">: no registry file for </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> within </span><span class="si">{</span><span class="n">wait</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">s"</span>
+</span><span data-line="1645">            <span class="o">+</span> <span class="p">(</span>
+</span><span data-line="1646">                <span class="sa">f</span><span class="s2">"; started in tmux session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, not registered yet: do not retry, "</span>
+</span><span data-line="1647">                <span class="s2">"it may still register"</span>
+</span><span data-line="1648">                <span class="k">if</span> <span class="n">started</span>
+</span><span data-line="1649">                <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="1650">            <span class="p">)</span>
+</span><span data-line="1651">            <span class="o">+</span> <span class="p">(</span>
+</span><span data-line="1652">                <span class="sa">f</span><span class="s2">"; the session is showing </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="1653">                <span class="k">if</span> <span class="n">shown</span>
+</span><span data-line="1654">                <span class="k">else</span> <span class="s2">"; nothing is showing"</span>
+</span><span data-line="1655">                <span class="o">+</span> <span class="p">(</span>
+</span><span data-line="1656">                    <span class="s2">" (the tmux session is gone: claude likely exited at startup -- "</span>
+</span><span data-line="1657">                    <span class="sa">f</span><span class="s2">"run `</span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">argv</span><span class="p">[:</span><span class="w"> </span><span class="o">-</span><span class="mi">2</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">prompt</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="kc">None</span><span class="p">])</span><span class="si">}</span><span class="s2">` by hand to see why)"</span>
+</span><span data-line="1658">                    <span class="k">if</span> <span class="n">how</span> <span class="o">==</span> <span class="s2">"tmux"</span> <span class="ow">and</span> <span class="n">reader</span>
+</span><span data-line="1659">                    <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="1660">                <span class="p">)</span>
+</span><span data-line="1661">            <span class="p">),</span>
+</span><span data-line="1662">            <span class="s2">"home"</span><span class="p">:</span> <span class="n">where</span><span class="p">,</span>
+</span><span data-line="1663">            <span class="s2">"parent"</span><span class="p">:</span> <span class="n">parent</span><span class="p">,</span>
+</span><span data-line="1664">            <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span>
+</span><span data-line="1665">            <span class="s2">"effort"</span><span class="p">:</span> <span class="n">effort</span><span class="p">,</span>
+</span><span data-line="1666">            <span class="s2">"model_source"</span><span class="p">:</span> <span class="n">model_source</span><span class="p">,</span>
+</span><span data-line="1667">            <span class="s2">"effort_source"</span><span class="p">:</span> <span class="n">effort_source</span><span class="p">,</span>
+</span><span data-line="1668">        <span class="p">}</span>
+</span><span data-line="1669">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="1670">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="1671">        <span class="s2">"pid"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span>
+</span><span data-line="1672">        <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="1673">        <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">session_url</span><span class="p">,</span>
+</span><span data-line="1674">        <span class="s2">"how"</span><span class="p">:</span> <span class="n">how</span><span class="p">,</span>
+</span><span data-line="1675">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">where</span><span class="p">,</span>
+</span><span data-line="1676">        <span class="s2">"parent"</span><span class="p">:</span> <span class="n">parent</span><span class="p">,</span>
+</span><span data-line="1677">        <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span>
+</span><span data-line="1678">        <span class="s2">"effort"</span><span class="p">:</span> <span class="n">effort</span><span class="p">,</span>
+</span><span data-line="1679">        <span class="s2">"model_source"</span><span class="p">:</span> <span class="n">model_source</span><span class="p">,</span>
+</span><span data-line="1680">        <span class="s2">"effort_source"</span><span class="p">:</span> <span class="n">effort_source</span><span class="p">,</span>
+</span><span data-line="1681">    <span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -1882,7 +1893,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=cc354960"></script>
+      <script src="../../_static/documentation_options.js?v=07bcd9ad"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

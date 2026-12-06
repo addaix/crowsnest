@@ -626,42 +626,48 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="416">        <span class="k">raise</span> <span class="n">Refused</span><span class="p">(</span><span class="n">why</span><span class="p">)</span>
 </span><span data-line="417">    <span class="n">caller</span> <span class="o">=</span> <span class="n">_caller</span><span class="p">()</span>
 </span><span data-line="418">    <span class="n">sender</span> <span class="o">=</span> <span class="n">sender</span> <span class="ow">or</span> <span class="n">caller</span>
-</span><span data-line="419">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="420">        <span class="n">deliver</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">envelope</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">sender</span><span class="o">=</span><span class="n">sender</span><span class="p">,</span> <span class="n">reply</span><span class="o">=</span><span class="n">reply</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">))</span>
-</span><span data-line="421">    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="422">        <span class="k">raise</span> <span class="n">Refused</span><span class="p">(</span>
-</span><span data-line="423">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">'s inbox did not take the message: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="424">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span data-line="425">    <span class="n">at</span> <span class="o">=</span> <span class="n">_now</span><span class="p">()</span>
-</span><span data-line="426">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="427">        <span class="n">append_event</span><span class="p">(</span>
-</span><span data-line="428">            <span class="p">{</span>
-</span><span data-line="429">                <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"message"</span><span class="p">,</span>
-</span><span data-line="430">                <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span>
-</span><span data-line="431">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="432">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
-</span><span data-line="433">                <span class="s2">"project"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">project</span><span class="p">,</span>
-</span><span data-line="434">                <span class="s2">"home"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">home</span><span class="p">,</span>
-</span><span data-line="435">                <span class="s2">"from"</span><span class="p">:</span> <span class="n">clean</span><span class="p">(</span><span class="n">sender</span><span class="p">),</span>
-</span><span data-line="436">                <span class="s2">"by"</span><span class="p">:</span> <span class="n">caller</span><span class="p">,</span>
-</span><span data-line="437">                <span class="s2">"detail"</span><span class="p">:</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">clean</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())[:</span><span class="mi">200</span><span class="p">],</span>
-</span><span data-line="438">                <span class="o">**</span><span class="p">({</span><span class="s2">"expects_reply"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="k">if</span> <span class="n">expects_reply</span> <span class="k">else</span> <span class="p">{}),</span>
-</span><span data-line="439">                <span class="o">**</span><span class="p">(</span><span class="n">extra</span> <span class="ow">or</span> <span class="p">{}),</span>
-</span><span data-line="440">            <span class="p">},</span>
-</span><span data-line="441">            <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
-</span><span data-line="442">        <span class="p">)</span>
-</span><span data-line="443">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- delivered is delivered; see the docstring</span>
-</span><span data-line="444">        <span class="n">log_failure</span><span class="p">(</span>
-</span><span data-line="445">            <span class="sa">f</span><span class="s2">"switchboard: delivered to </span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2"> but could not log it: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="446">        <span class="p">)</span>
-</span><span data-line="447">    <span class="n">tag</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">home</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">home</span> <span class="k">else</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span>
-</span><span data-line="448">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="449">        <span class="s2">"to"</span><span class="p">:</span> <span class="n">tag</span><span class="p">,</span>
-</span><span data-line="450">        <span class="s2">"status"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-</span><span data-line="451">        <span class="s2">"sender"</span><span class="p">:</span> <span class="n">sender</span><span class="p">,</span>
-</span><span data-line="452">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span>
-</span><span data-line="453">        <span class="s2">"inbound"</span><span class="p">:</span> <span class="n">inbound_of</span><span class="p">(</span><span class="n">session</span><span class="p">),</span>
-</span><span data-line="454">    <span class="p">}</span></div>
+</span><span data-line="419">    <span class="n">caller_id</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="420">        <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CODE_SESSION_ID"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="n">caller</span> <span class="o">!=</span> <span class="n">ANONYMOUS</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="421">    <span class="p">)</span>
+</span><span data-line="422">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="423">        <span class="n">deliver</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">envelope</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">sender</span><span class="o">=</span><span class="n">sender</span><span class="p">,</span> <span class="n">reply</span><span class="o">=</span><span class="n">reply</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">))</span>
+</span><span data-line="424">    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="425">        <span class="k">raise</span> <span class="n">Refused</span><span class="p">(</span>
+</span><span data-line="426">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">'s inbox did not take the message: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="427">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="428">    <span class="n">at</span> <span class="o">=</span> <span class="n">_now</span><span class="p">()</span>
+</span><span data-line="429">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="430">        <span class="n">append_event</span><span class="p">(</span>
+</span><span data-line="431">            <span class="p">{</span>
+</span><span data-line="432">                <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"message"</span><span class="p">,</span>
+</span><span data-line="433">                <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span>
+</span><span data-line="434">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="435">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
+</span><span data-line="436">                <span class="s2">"project"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">project</span><span class="p">,</span>
+</span><span data-line="437">                <span class="s2">"home"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">home</span><span class="p">,</span>
+</span><span data-line="438">                <span class="s2">"from"</span><span class="p">:</span> <span class="n">clean</span><span class="p">(</span><span class="n">sender</span><span class="p">),</span>
+</span><span data-line="439">                <span class="c1"># the real caller's id, only when it is the one named: a claimed sender</span>
+</span><span data-line="440">                <span class="c1"># is a label that may belong to two sessions (#410)</span>
+</span><span data-line="441">                <span class="o">**</span><span class="p">({</span><span class="s2">"from_id"</span><span class="p">:</span> <span class="n">caller_id</span><span class="p">}</span> <span class="k">if</span> <span class="n">caller_id</span> <span class="ow">and</span> <span class="n">sender</span> <span class="o">==</span> <span class="n">caller</span> <span class="k">else</span> <span class="p">{}),</span>
+</span><span data-line="442">                <span class="s2">"by"</span><span class="p">:</span> <span class="n">caller</span><span class="p">,</span>
+</span><span data-line="443">                <span class="s2">"detail"</span><span class="p">:</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">clean</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())[:</span><span class="mi">200</span><span class="p">],</span>
+</span><span data-line="444">                <span class="o">**</span><span class="p">({</span><span class="s2">"expects_reply"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="k">if</span> <span class="n">expects_reply</span> <span class="k">else</span> <span class="p">{}),</span>
+</span><span data-line="445">                <span class="o">**</span><span class="p">(</span><span class="n">extra</span> <span class="ow">or</span> <span class="p">{}),</span>
+</span><span data-line="446">            <span class="p">},</span>
+</span><span data-line="447">            <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
+</span><span data-line="448">        <span class="p">)</span>
+</span><span data-line="449">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- delivered is delivered; see the docstring</span>
+</span><span data-line="450">        <span class="n">log_failure</span><span class="p">(</span>
+</span><span data-line="451">            <span class="sa">f</span><span class="s2">"switchboard: delivered to </span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2"> but could not log it: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="452">        <span class="p">)</span>
+</span><span data-line="453">    <span class="n">tag</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">home</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">home</span> <span class="k">else</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span>
+</span><span data-line="454">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="455">        <span class="s2">"to"</span><span class="p">:</span> <span class="n">tag</span><span class="p">,</span>
+</span><span data-line="456">        <span class="s2">"status"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+</span><span data-line="457">        <span class="s2">"sender"</span><span class="p">:</span> <span class="n">sender</span><span class="p">,</span>
+</span><span data-line="458">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span>
+</span><span data-line="459">        <span class="s2">"inbound"</span><span class="p">:</span> <span class="n">inbound_of</span><span class="p">(</span><span class="n">session</span><span class="p">),</span>
+</span><span data-line="460">    <span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -690,7 +696,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=cc354960"></script>
+      <script src="../../_static/documentation_options.js?v=07bcd9ad"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

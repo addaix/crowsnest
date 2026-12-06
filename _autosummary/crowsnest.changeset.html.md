@@ -70,12 +70,13 @@ out), `dependents=`, `owners=`, `run=`, `gate_of=`, `clone_url=`, `store=`.
 | [`dflt_store`](#crowsnest.changeset.dflt_store)([root])                                  | One JSON file per plan under `root` (default `<data dir>/changesets`).                                                                                                                                                                                      |
 | [`gh_dependents`](#crowsnest.changeset.gh_dependents)(ref)                                  | The default `dependents`: open pull requests whose body names `ref` (as `owner/name#N` or its URL).                                                                                                                                                         |
 | [`gh_read`](#crowsnest.changeset.gh_read)(ref)                                        | The default `read`: a pull request's state (`OPEN`, `MERGED`, `CLOSED`), head, merge commit, title, body and author association, in one REST call.                                                                                                          |
+| [`heads_of`](#crowsnest.changeset.heads_of)(found, \*[, head_of, clone_url])           | The default-branch commit of each repository the set installs from its default branch (two or more merged changes and no open one); a repository it cannot read is left out.                                                                                |
 | [`parse`](#crowsnest.changeset.parse)(text)                                         | One change reference (a pull request URL or `owner/name#N`) as a mergeset `ChangeRef`; `ValueError` for anything else, or a repository name GitHub would not accept (mergeset is an optional dependency, so the examples are in `tests/test_changeset.py`). |
-| [`plan`](#crowsnest.changeset.plan)(found, \*[, gate_of])                          | What a run installs and gates, without running anything.                                                                                                                                                                                                    |
+| [`plan`](#crowsnest.changeset.plan)(found, \*[, gate_of, heads])                   | What a run installs and gates, without running anything.                                                                                                                                                                                                    |
 | [`requirements_of`](#crowsnest.changeset.requirements_of)(tree)                               | `tree`'s editable install argument with its test extras, then the requirements of its test dependency groups, then `pytest`.                                                                                                                                |
 | [`trusted_owners`](#crowsnest.changeset.trusted_owners)(repo, \*[, path])                    | The owners whose repositories a set may reach from a change in `repo`: its own owner, the owners of `[lander."owner/name"]` repositories, `[changeset] owners`.                                                                                             |
 | [`validate`](#crowsnest.changeset.validate)(found, \*[, workspace, run, ...])          | Install the set's trees into one environment and run each consumer's gate in it (see the module docstring).                                                                                                                                                 |
-| [`validated`](#crowsnest.changeset.validated)(found, \*[, store, again, now, gate_of])  | [`validate()`](#crowsnest.changeset.validate), unless this plan already has a verdict (`again` runs it anyway).                                                                                                                               |
+| [`validated`](#crowsnest.changeset.validated)(found, \*[, store, again, now, ...])      | [`validate()`](#crowsnest.changeset.validate), unless this plan already has a verdict (`again` runs it anyway).                                                                                                                               |
 
 ### Classes
 
@@ -200,6 +201,15 @@ head, merge commit, title, body and author association, in one REST call.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### crowsnest.changeset.heads_of(found, \*, head_of=<function \_dflt_head_of>, clone_url=<function <lambda>>)
+
+The default-branch commit of each repository the set installs from its default
+branch (two or more merged changes and no open one); a repository it cannot read is
+left out.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### crowsnest.changeset.parse(text)
 
 One change reference (a pull request URL or `owner/name#N`) as a mergeset
@@ -207,7 +217,7 @@ One change reference (a pull request URL or `owner/name#N`) as a mergeset
 not accept (mergeset is an optional dependency, so the examples are in
 `tests/test_changeset.py`).
 
-### crowsnest.changeset.plan(found, \*, gate_of=<function dflt_gate_of>)
+### crowsnest.changeset.plan(found, \*, gate_of=<function dflt_gate_of>, heads=None)
 
 What a run installs and gates, without running anything.
 
@@ -215,7 +225,10 @@ What a run installs and gates, without running anything.
 its default branch, with the merge commits it must hold under `merged`; `fetch`
 the pull request to fetch first, or `0`). `consumers`: `{ref, repo, gate,
 needs}` for each installed open change that needs another (itself or a change it
-carries). `key`: the plan’s store key.
+carries). `carries`: `{tip, ref, head, fetch}` for each lower change a tip must
+contain. `heads`: the commit each default-branch install is pinned to (`heads_of`);
+`key`: the plan’s store key, which holds the carried heads and those commits, so
+code that was not tested never answers for the set (#407).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -241,7 +254,7 @@ owner, the owners of `[lander."owner/name"]` repositories, `[changeset] owners`.
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.changeset.validate(found, \*, workspace=None, run=<function \_dflt_run>, gate_of=<function dflt_gate_of>, clone_url=<function <lambda>>)
+### crowsnest.changeset.validate(found, \*, workspace=None, run=<function \_dflt_run>, gate_of=<function dflt_gate_of>, clone_url=<function <lambda>>, heads=None)
 
 Install the set’s trees into one environment and run each consumer’s gate in it
 (see the module docstring). Returns `{"verdict", "key", "installs", "consumers":
@@ -251,7 +264,7 @@ Install the set’s trees into one environment and run each consumer’s gate in
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.changeset.validated(found, \*, store=None, again=False, now=None, gate_of=<function dflt_gate_of>, \*\*validate_kw)
+### crowsnest.changeset.validated(found, \*, store=None, again=False, now=None, gate_of=<function dflt_gate_of>, head_of=<function \_dflt_head_of>, \*\*validate_kw)
 
 [`validate()`](#crowsnest.changeset.validate), unless this plan already has a verdict (`again` runs it
 anyway). A set with errors is never answered from the store, and an `environment`

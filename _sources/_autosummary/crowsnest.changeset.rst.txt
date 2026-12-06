@@ -28,6 +28,7 @@ crowsnest.changeset
       dflt_store
       gh_dependents
       gh_read
+      heads_of
       parse
       plan
       requirements_of

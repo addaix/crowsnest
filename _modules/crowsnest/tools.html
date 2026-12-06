@@ -4368,26 +4368,33 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="4091">    <span class="n">gate_of</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
 </span><span data-line="4092">    <span class="n">workspace</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
 </span><span data-line="4093">    <span class="n">clone_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="4094"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="4095"><span class="w">    </span><span class="sd">"""Install every tree of ``ref``'s set into one environment, run each consumer's</span>
-</span><span data-line="4096"><span class="sd">    gate, and keep the verdict per plan (:mod:`crowsnest.changeset`)."""</span>
-</span><span data-line="4097">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">changeset</span>
-</span><span data-line="4098">
-</span><span data-line="4099">    <span class="n">found</span> <span class="o">=</span> <span class="n">changeset</span><span class="o">.</span><span class="n">collect</span><span class="p">(</span>
-</span><span data-line="4100">        <span class="n">ref</span><span class="p">,</span> <span class="o">**</span><span class="n">_given</span><span class="p">(</span><span class="n">read</span><span class="o">=</span><span class="n">read</span><span class="p">,</span> <span class="n">dependents</span><span class="o">=</span><span class="n">dependents</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">)</span>
-</span><span data-line="4101">    <span class="p">)</span>
-</span><span data-line="4102">    <span class="n">out</span> <span class="o">=</span> <span class="n">changeset</span><span class="o">.</span><span class="n">validated</span><span class="p">(</span>
-</span><span data-line="4103">        <span class="n">found</span><span class="p">,</span>
-</span><span data-line="4104">        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
-</span><span data-line="4105">        <span class="n">again</span><span class="o">=</span><span class="n">again</span><span class="p">,</span>
-</span><span data-line="4106">        <span class="o">**</span><span class="n">_given</span><span class="p">(</span><span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">gate_of</span><span class="o">=</span><span class="n">gate_of</span><span class="p">,</span> <span class="n">workspace</span><span class="o">=</span><span class="n">workspace</span><span class="p">,</span> <span class="n">clone_url</span><span class="o">=</span><span class="n">clone_url</span><span class="p">),</span>
-</span><span data-line="4107">    <span class="p">)</span>
-</span><span data-line="4108">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"set"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()}</span>
-</span><span data-line="4109">
-</span><span data-line="4110">
-</span><span data-line="4111"><span class="k">def</span><span class="w"> </span><span class="nf">_given</span><span class="p">(</span><span class="o">**</span><span class="n">kw</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="4112"><span class="w">    </span><span class="sd">"""The keyword arguments a caller gave: ``None`` leaves the callee's default."""</span>
-</span><span data-line="4113">    <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kw</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span>
+</span><span data-line="4094">    <span class="n">head_of</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="4095"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="4096"><span class="w">    </span><span class="sd">"""Install every tree of ``ref``'s set into one environment, run each consumer's</span>
+</span><span data-line="4097"><span class="sd">    gate, and keep the verdict per plan (:mod:`crowsnest.changeset`)."""</span>
+</span><span data-line="4098">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">changeset</span>
+</span><span data-line="4099">
+</span><span data-line="4100">    <span class="n">found</span> <span class="o">=</span> <span class="n">changeset</span><span class="o">.</span><span class="n">collect</span><span class="p">(</span>
+</span><span data-line="4101">        <span class="n">ref</span><span class="p">,</span> <span class="o">**</span><span class="n">_given</span><span class="p">(</span><span class="n">read</span><span class="o">=</span><span class="n">read</span><span class="p">,</span> <span class="n">dependents</span><span class="o">=</span><span class="n">dependents</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">)</span>
+</span><span data-line="4102">    <span class="p">)</span>
+</span><span data-line="4103">    <span class="n">out</span> <span class="o">=</span> <span class="n">changeset</span><span class="o">.</span><span class="n">validated</span><span class="p">(</span>
+</span><span data-line="4104">        <span class="n">found</span><span class="p">,</span>
+</span><span data-line="4105">        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
+</span><span data-line="4106">        <span class="n">again</span><span class="o">=</span><span class="n">again</span><span class="p">,</span>
+</span><span data-line="4107">        <span class="o">**</span><span class="n">_given</span><span class="p">(</span>
+</span><span data-line="4108">            <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span>
+</span><span data-line="4109">            <span class="n">gate_of</span><span class="o">=</span><span class="n">gate_of</span><span class="p">,</span>
+</span><span data-line="4110">            <span class="n">workspace</span><span class="o">=</span><span class="n">workspace</span><span class="p">,</span>
+</span><span data-line="4111">            <span class="n">clone_url</span><span class="o">=</span><span class="n">clone_url</span><span class="p">,</span>
+</span><span data-line="4112">            <span class="n">head_of</span><span class="o">=</span><span class="n">head_of</span><span class="p">,</span>
+</span><span data-line="4113">        <span class="p">),</span>
+</span><span data-line="4114">    <span class="p">)</span>
+</span><span data-line="4115">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"set"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()}</span>
+</span><span data-line="4116">
+</span><span data-line="4117">
+</span><span data-line="4118"><span class="k">def</span><span class="w"> </span><span class="nf">_given</span><span class="p">(</span><span class="o">**</span><span class="n">kw</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="4119"><span class="w">    </span><span class="sd">"""The keyword arguments a caller gave: ``None`` leaves the callee's default."""</span>
+</span><span data-line="4120">    <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kw</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -4415,7 +4422,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=cc354960"></script>
+      <script src="../../_static/documentation_options.js?v=07bcd9ad"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
