@@ -1271,8 +1271,10 @@ def usage(
                 except (KeyError, ValueError):
                     # Only the current account may be probed without a home of its own:
                     # another name that resolves nowhere would measure the wrong account.
+                    # (strict: a name guessed from "the only log there is" may be another
+                    # account's, and the reading would land in its log, #396)
                     if name != _usage.default_profile(
-                        usage_dir_=usage_dir, config=config
+                        usage_dir_=usage_dir, config=config, strict=True
                     ):
                         raise
                     home = None

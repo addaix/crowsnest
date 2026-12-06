@@ -121,6 +121,10 @@ KINDS = frozenset(
     | set(HOOK_KINDS.values())
 )
 
+#: The kinds whose ``name`` is the session they are addressed *to*, not one that did
+#: something: muting a lookout never drops these.
+ADDRESSED_KINDS = frozenset({"intent", "ask"})
+
 #: The names a kind selection may use for a set of kinds. ``all`` selects nothing out.
 KIND_GROUPS = {"loud": LOUD_KINDS, "all": KINDS}
 
@@ -163,6 +167,7 @@ def selected(
     kinds: frozenset[str] | None = None,
     mute: Iterable[str] = (),
     skip_ids: Iterable[str] = (),
+    mute_lookouts: Iterable[str] = (),
 ) -> Iterator[Mapping[str, Any]]:
     """The events of ``stream`` whose kind is in ``kinds`` (``None``: all) and whose
     session is not muted.
@@ -170,6 +175,11 @@ def selected(
     ``skip_ids`` are session ids whose events never pass: the watcher's own, since a line
     about the session that reads the stream wakes it, and answering ends a turn that emits
     the next line (#348).
+
+    ``mute_lookouts`` are names muted the way ``mute`` mutes, except for the kinds that
+    are addressed *to* a session (:data:`ADDRESSED_KINDS`): an intent or ask for a lookout
+    names the lookout as its target, and dropping it would drop the very message the
+    lookout reads the stream for (#397).
 
     A session is muted by its name, or by ``name@home`` for one home only. This is the
     watcher's filter kept as configuration rather than in a session's context, where a
@@ -180,6 +190,7 @@ def selected(
     ['b']
     """
     muted = frozenset(mute)
+    lookouts = frozenset(mute_lookouts)
     skipped = frozenset(i for i in skip_ids if i)
     for event in stream:
         if kinds is not None and event.get("kind") not in kinds:
@@ -188,6 +199,10 @@ def selected(
             continue
         name, home = event.get("name", ""), event.get("home", "")
         if name in muted or (home and f"{name}@{home}" in muted):
+            continue
+        if event.get("kind") not in ADDRESSED_KINDS and (
+            name in lookouts or (home and f"{name}@{home}" in lookouts)
+        ):
             continue
         yield event
 
@@ -386,7 +401,8 @@ def tail_events(path: str | Path, position: Position) -> tuple[list[dict], Posit
     A truncated or new file is read from its beginning. A rotated one first finishes the
     file that was rotated away -- found among the retired files by its inode -- from the
     remembered offset to its end (#202: a line written between the last read and the
-    rename must not be lost), then reads the new file from its beginning, so no line is
+    rename must not be lost), then every retired file after it (#399), then reads the
+    new file from its beginning, so no line is
     skipped and none is replayed. When the old file cannot be found (pruned), the new one
     is read from its beginning as before. A trailing fragment -- a line the writer has not
     finished -- is left for the next read, except in a retired file, which no one writes.
@@ -401,12 +417,20 @@ def tail_events(path: str | Path, position: Position) -> tuple[list[dict], Posit
     if stat.st_ino != inode:
         old = _retired_with_inode(path, inode)
         if old is not None:
-            try:
-                with old.open("rb") as stream:
-                    stream.seek(offset)
-                    carried = _json_lines(stream.read())
-            except OSError:
-                carried = []
+            from crowsnest import eventlog
+
+            ordered = eventlog.files(path)
+            # the file that was rotated away from the remembered offset, then every
+            # retired file that came after it (two rotations between reads, #399), whole
+            after = ordered[ordered.index(old) :] if old in ordered else [old]
+            for n, retired in enumerate(f for f in after if f != path):
+                try:
+                    with retired.open("rb") as stream:
+                        if n == 0:
+                            stream.seek(offset)
+                        carried += _json_lines(stream.read())
+                except OSError:
+                    continue
         offset = 0
     elif stat.st_size < offset:
         offset = 0

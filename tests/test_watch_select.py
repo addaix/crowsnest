@@ -109,3 +109,27 @@ def test_selected_never_passes_the_watchers_own_events():
     stream = [_event("stopped", "me"), _event("stopped", "other")]
     assert [e["name"] for e in selected(stream, skip_ids=["me"])] == ["other"]
     assert [e["name"] for e in selected(stream, skip_ids=[""])] == ["me", "other"]
+
+
+def test_exclude_lookouts_mutes_what_a_lookout_does_but_not_what_is_addressed_to_it(
+    monkeypatch, capsys, tmp_path
+):
+    """#397.1: an intent names its target; dropping it drops the lookout's own mail."""
+    cfg = tmp_path / "config.toml"
+    cfg.write_text('[courier]\nwatcher = ["cn"]\n')
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(cfg))
+    stream = [_event("stopped", "cn"), _event("intent", "cn"), _event("stopped", "other")]
+    out = _run_watch(monkeypatch, capsys, stream, "--plain", "--exclude-lookouts")
+    assert len(out) == 2 and any("intent" in ln for ln in out)
+    assert not any("cn" in ln and "stopped" in ln for ln in out)
+
+
+def test_watch_never_emits_the_session_it_runs_in(monkeypatch, capsys):
+    """#397.2: the CLI passes its own session id, not an empty one."""
+    from crowsnest import lineage
+
+    monkeypatch.setattr(lineage, "current_session", lambda **kw: {"session_id": "me"})
+    stream = [_event("stopped", "me"), _event("stopped", "other")]
+    out = _run_watch(monkeypatch, capsys, stream, "--plain")
+    assert len(out) == 1 and "other" in out[0]
+    assert len(_run_watch(monkeypatch, capsys, stream, "--plain", "--include-self")) == 2

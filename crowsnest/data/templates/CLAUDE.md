@@ -134,8 +134,8 @@ ol owed --no-verify             # manual tasks the user owes
 ol blocked                      # work blocked on another, and what became free
 ```
 
-(the `openloops-sweep` agent runs the three `ol` lines in a fresh context and returns a
-synthesis, so the raw output stays out of this one)
+(the `openloops-sweep` agent runs bare `ol`, `ol owed` and `ol blocked` in a fresh context
+and returns a synthesis, so the raw output stays out of this one; `ol review` is run here)
 
 ```bash
 crowsnest report --out FILE     # one readable page, for a phone
