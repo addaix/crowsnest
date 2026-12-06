@@ -61,6 +61,7 @@
 - [crowsnest.rows](_autosummary/crowsnest.rows.html.md): How an item’s row is built and hashed: one value, taken whole by every surface that pins it.
 - [crowsnest.said](_autosummary/crowsnest.said.html.md): When the thing an item quotes was said: its own time, taken from its own source.
 - [crowsnest.skills](_autosummary/crowsnest.skills.html.md): The agent-facing surface: the skills, the subagent, and the command that installs them.
+- [crowsnest.standing](_autosummary/crowsnest.standing.html.md): Standing watches: a session’s recurring prompt, kept by whenthen instead of the session.
 - [crowsnest.switchboard](_autosummary/crowsnest.switchboard.html.md): The switchboard: any session or plain process messages a live session, with no model turn.
 - [crowsnest.synopsis](_autosummary/crowsnest.synopsis.html.md): A group’s synopsis: a few lines on what needs the person, what is working, what finished.
 - [crowsnest.themes](_autosummary/crowsnest.themes.html.md): Which theme each session belongs to: the person’s &#96;&#91;themes&#93;&#96; table first, then what
@@ -71,7 +72,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): &#96;crowsnest&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 11:45 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 12:12 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

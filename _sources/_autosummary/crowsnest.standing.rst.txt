@@ -1,0 +1,33 @@
+crowsnest.standing
+==================
+
+.. automodule:: crowsnest.standing
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PREFIX
+      SENDER
+      MIN_GRACE
+      GRACE_SHARE
+      RUNS_READ
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      add
+      dflt_scheduler
+      grace_of
+      job_name
+      last_ok
+      overdue
+      period_of
+      remove
+      target_of
+      tell_argv
+      watch_of
+      watches
+   
