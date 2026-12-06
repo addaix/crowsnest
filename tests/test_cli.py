@@ -531,7 +531,7 @@ def test_link_names_the_home_asked_about_even_without_all_homes(home, tmp_path):
     got = tools.link("shipper", home=str(home))
     assert got["home"] == str(home) and got["account"] == ""
     cfg = tmp_path / "config.toml"
-    cfg.write_text(f'[[homes]]\nname = "tw"\npath = "{home}"\naccount = "twc"\n')
+    cfg.write_text(f'[[homes]]\nname = "tw"\npath = \'{home}\'\naccount = "twc"\n')
     named = tools.link("shipper", home=str(home), config=cfg)
     assert named["home"] == "tw" and named["account"] == "twc"
 

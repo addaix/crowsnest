@@ -308,6 +308,7 @@ def test_a_bypass_that_only_this_environment_allows_is_refused_at_add(
         SPAWN, "pick_permission_mode", lambda *a, **k: real(*a, euid=0, **k)
     )
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Path.home() on Windows
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     cfg = tmp_path / ".config" / "crowsnest" / "config.toml"  # where a run finds it
     sched = FakeScheduler()
