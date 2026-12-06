@@ -954,6 +954,11 @@ class CourierSettings:
     #: session's own permission rules still apply). The owner's choice for voice, where a
     #: second tap on a page cannot be made.
     owner_screen: bool = True
+    #: At most this many of a limited source's messages released in any minute (#290):
+    #: the rest wait in the hourly limit's queue, oldest first. ``0``: off. A message held
+    #: back waits rather than asking for a tap, so it protects a voice setup too, and it
+    #: is what makes a high hourly limit (``crowsnest intent limit``) safe.
+    burst_per_minute: int = 0
     #: Seconds between the checks of a long-running ``crowsnest courier`` (#328): it ticks
     #: when the store holds something new, else about once a minute. ``0``: off, one tick
     #: per call, as a scheduler runs it.
@@ -1033,6 +1038,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         approve_reveal = false   # the push names the target and the text's start
         owner_sources = []       # e.g. ["claude-ai"]: its messages are the owner's words
         owner_screen = true      # false: their card is the only yes, nothing held
+        burst_per_minute = 0     # e.g. 3: past it, a limited source's messages wait (#290)
         every = 10               # seconds: run `crowsnest courier` as one long job (#328)
 
     Delivery and recording are off by default, so a table that says only ``remote``
@@ -1074,6 +1080,13 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         raise ValueError(
             f"{config_path(path)}: [{COURIER_KEY}] approve_sources has "
             f"{', '.join(map(repr, bad))}, not a source name"
+        )
+    from crowsnest.intents import MAX_LIMIT
+
+    if not 0 <= got.burst_per_minute <= MAX_LIMIT:
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}] burst_per_minute is 0 (off) to "
+            f"{MAX_LIMIT}, not {got.burst_per_minute}"
         )
     blank = [w for w in got.watcher if not w.strip()]
     if blank:

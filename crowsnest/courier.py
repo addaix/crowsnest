@@ -619,6 +619,7 @@ def tick(
     approve_reveal: bool = False,
     owner_sources: Iterable[str] = (),
     screen: Callable[[Mapping], str] | None = None,
+    burst: int = 0,
 ) -> dict:
     """Carry the console store at ``remote`` both ways once; the summary of what moved.
 
@@ -692,6 +693,11 @@ def tick(
       changes a source's limit, kept in this machine's state: a lower limit, or ``0``
       (pause), applies at once; a higher one is held for the page's Approve like a held
       message, and applies only on that tap. Every change is pushed (``announce``).
+    - ``burst`` (#290), when above 0, also holds each of those sources to at most
+      ``burst`` released in any minute (:data:`crowsnest.intents.BURST_WINDOW`), counted
+      from the same release times: the rest wait in the same queue, oldest first, and
+      their status line names both limits. ``0`` (the default) is off. It is this
+      machine's setting (``[courier] burst_per_minute``): no document changes it.
     """
     from crowsnest import intents as _intents
     from crowsnest import tools
@@ -706,6 +712,15 @@ def tick(
     if isinstance(owner_sources, str):
         raise TypeError("owner_sources is a collection of source names, not one string")
     owner_sources = tuple(owner_sources)
+    if (
+        not isinstance(burst, int)
+        or isinstance(burst, bool)
+        or not 0 <= burst <= _intents.MAX_LIMIT
+    ):
+        raise ValueError(
+            f"burst is a whole number of messages a minute, 0 (off) to "
+            f"{_intents.MAX_LIMIT}, not {burst!r}"
+        )
     screen = default_screen if screen is None else screen
     deliver_sources = tuple(deliver_sources)
     approve_sources = tuple(approve_sources)
@@ -1350,10 +1365,17 @@ def tick(
         cap = 0 if cap is None else cap
         gone = released.setdefault(source, [])
         room = max(0, cap - len(gone))
+        if burst:  # and at most ``burst`` in any minute (#290)
+            recent = sum(
+                1
+                for t in gone
+                if (m := _moment(t)) is not None and now - m < _intents.BURST_WINDOW
+            )
+            room = min(room, max(0, burst - recent))
         for _ in items[:room]:
             gone.append(stamp)
         for ahead, (_, intent) in enumerate(items[room:]):
-            waiting[intent] = rate_line(source, cap, ahead, gone)
+            waiting[intent] = rate_line(source, cap, ahead, gone, burst=burst)
     if any(released.values()):
         remember()
 
@@ -1560,11 +1582,14 @@ def tick(
     return summary
 
 
-def rate_line(source: str, cap: int, ahead: int, released: Iterable[str]) -> str:
+def rate_line(
+    source: str, cap: int, ahead: int, released: Iterable[str], *, burst: int = 0
+) -> str:
     """The status line of a message waiting behind its source's hourly limit.
 
     ``released`` is when the source's messages of the last hour were released, so the
-    next room opens an hour after the oldest of them.
+    next room opens an hour after the oldest of them. With a ``burst`` limit (at most that
+    many in any minute, #290) the line names it too, and the room opens when both have it.
 
     >>> rate_line('claude-ai', 1, 0, ['2026-12-02T17:05:00Z'])
     'waiting for the hourly limit (1 an hour from claude-ai): next in line; room from about 18:05 UTC'
@@ -1572,8 +1597,10 @@ def rate_line(source: str, cap: int, ahead: int, released: Iterable[str]) -> str
     'waiting for the hourly limit: claude-ai is paused (limit 0); 2 ahead of it'
     >>> rate_line('claude-ai', 2, 2, ['2026-12-02T12:00:00Z'] * 2)[-20:]
     'from about 14:00 UTC'
+    >>> rate_line('claude-ai', 10, 0, ['2026-12-02T17:05:00Z'] * 3, burst=3)
+    'waiting for the hourly limit (10 an hour and 3 a minute from claude-ai): next in line; room from about 17:06 UTC'
     """
-    from crowsnest.intents import QUEUE_MARK, RATE_WINDOW
+    from crowsnest.intents import BURST_WINDOW, QUEUE_MARK, RATE_WINDOW
 
     place = "next in line" if ahead == 0 else f"{ahead} ahead of it"
     if cap <= 0:
@@ -1581,13 +1608,17 @@ def rate_line(source: str, cap: int, ahead: int, released: Iterable[str]) -> str
     times = sorted(m for t in released if (m := _moment(t)) is not None)
     opens = None
     for _ in range(ahead + 1):  # each one ahead takes the next room as it opens
-        if len(times) < cap:
+        hourly = times[-cap] + RATE_WINDOW if len(times) >= cap else None
+        brief = times[-burst] + BURST_WINDOW if 0 < burst <= len(times) else None
+        if hourly is None and brief is None:
             opens = None
             break
-        opens = times[len(times) - cap] + RATE_WINDOW
+        # The later of the two (and never before the one ahead of it took its room).
+        opens = max(t for t in (hourly, brief, opens) if t is not None)
         times.append(opens)
     when = f"; room from about {opens:%H:%M} UTC" if opens else ""
-    return f"{QUEUE_MARK} ({cap} an hour from {source}): {place}{when}"
+    rates = f"{cap} an hour and {burst} a minute" if burst else f"{cap} an hour"
+    return f"{QUEUE_MARK} ({rates} from {source}): {place}{when}"
 
 
 #: What an ``ask`` with no text of its own asks: the status request the watcher used to
