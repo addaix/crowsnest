@@ -221,9 +221,16 @@ instruction.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.publish(, to=None, command=None, publisher=None, home=None, all_homes=False, config=None, tz=None, plain=False, row_context=None, page_path=None, console=None, refs=None, actions=None, owed=None, blocked=None, questions=None, pages_root=None)
+### crowsnest.tools.publish(, to=None, command=None, publisher=None, home=None, all_homes=False, config=None, tz=None, plain=False, row_context=None, page_path=None, console=None, refs=None, actions=None, owed=None, blocked=None, questions=None, pages_root=None, generation_budget=None)
 
 Render the report as a whole page and deliver it where its owner reads it.
+
+`generation_budget` is how many seconds the run may spend generating lines (actions,
+gists, half pages, pairings; default `crowsnest.actions.DFLT_BUDGET_S`, `0` for
+no bound): past it, the lines not yet made are skipped for this run, the page is
+rendered without them and still delivered, and `result["generation_budget"]` says
+how many were skipped (#221). A `claude` that cannot start is not tried again in the
+run.
 
 The destination is `to` (a local path, or `[user@]host:path` sent by rsync over
 ssh) or `command` (argv with `{page}` for the rendered file); without either, the
