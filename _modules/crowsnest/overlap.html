@@ -516,453 +516,459 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="303">
 </span><span data-line="304">    <span class="nd">@property</span>
 </span><span data-line="305">    <span class="k">def</span><span class="w"> </span><span class="nf">repo_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="306">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">repo_spec</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-</span><span data-line="307">
-</span><span data-line="308">    <span class="nd">@property</span>
-</span><span data-line="309">    <span class="k">def</span><span class="w"> </span><span class="nf">markers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
-</span><span data-line="310">        <span class="k">return</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">repo_name</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="p">))</span>
-</span><span data-line="311">
+</span><span data-line="306"><span class="w">        </span><span class="sd">"""The repository's name without its owner."""</span>
+</span><span data-line="307">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">repo_spec</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+</span><span data-line="308">
+</span><span data-line="309">    <span class="nd">@property</span>
+</span><span data-line="310">    <span class="k">def</span><span class="w"> </span><span class="nf">markers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+</span><span data-line="311"><span class="w">        </span><span class="sd">"""The words a brief uses for this repository: its name and its folder's name."""</span>
+</span><span data-line="312">        <span class="k">return</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">repo_name</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="p">))</span>
+</span><span data-line="313">
 <div class="viewcode-block" id="Context.here">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.overlap.html#crowsnest.overlap.Context.here">[docs]</a>
-</span><span data-line="312">    <span class="k">def</span><span class="w"> </span><span class="nf">here</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="313"><span class="w">        </span><span class="sd">"""Whether ``session`` works in a checkout of this repository."""</span>
-</span><span data-line="314">        <span class="n">spec</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">checkouts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="315">        <span class="k">return</span> <span class="n">spec</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">repo_spec</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span></div>
+</span><span data-line="314">    <span class="k">def</span><span class="w"> </span><span class="nf">here</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="315"><span class="w">        </span><span class="sd">"""Whether ``session`` works in a checkout of this repository."""</span>
+</span><span data-line="316">        <span class="n">spec</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">checkouts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="317">        <span class="k">return</span> <span class="n">spec</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">repo_spec</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span></div>
 
-</span><span data-line="316">
-</span><span data-line="317">    <span class="k">def</span><span class="w"> </span><span class="nf">branch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="318">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">checkouts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">))[</span><span class="mi">1</span><span class="p">]</span></div>
+</span><span data-line="318">
+<div class="viewcode-block" id="Context.branch">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.overlap.html#crowsnest.overlap.Context.branch">[docs]</a>
+</span><span data-line="319">    <span class="k">def</span><span class="w"> </span><span class="nf">branch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="320"><span class="w">        </span><span class="sd">"""The branch ``session``'s checkout is on, or ``""``."""</span>
+</span><span data-line="321">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">checkouts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">))[</span><span class="mi">1</span><span class="p">]</span></div>
+</div>
 
-</span><span data-line="319">
-</span><span data-line="320">
-</span><span data-line="321"><span class="c1"># --------------------------------------------------------------------------- touches</span>
 </span><span data-line="322">
 </span><span data-line="323">
+</span><span data-line="324"><span class="c1"># --------------------------------------------------------------------------- touches</span>
+</span><span data-line="325">
+</span><span data-line="326">
 <div class="viewcode-block" id="from_brief">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.overlap.html#crowsnest.overlap.from_brief">[docs]</a>
-</span><span data-line="324"><span class="k">def</span><span class="w"> </span><span class="nf">from_brief</span><span class="p">(</span><span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="325"><span class="w">    </span><span class="sd">"""The tracked files the brief names (:func:`files_named`)."""</span>
-</span><span data-line="326">    <span class="k">return</span> <span class="n">files_named</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">tracked</span><span class="p">,</span> <span class="n">markers</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">markers</span><span class="p">)</span></div>
+</span><span data-line="327"><span class="k">def</span><span class="w"> </span><span class="nf">from_brief</span><span class="p">(</span><span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="328"><span class="w">    </span><span class="sd">"""The tracked files the brief names (:func:`files_named`)."""</span>
+</span><span data-line="329">    <span class="k">return</span> <span class="n">files_named</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">tracked</span><span class="p">,</span> <span class="n">markers</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">markers</span><span class="p">)</span></div>
 
-</span><span data-line="327">
-</span><span data-line="328">
-</span><span data-line="329"><span class="c1">#: The default ``touches=``: what the work touches, besides ``--touches``.</span>
-</span><span data-line="330"><span class="n">DFLT_TOUCHES</span> <span class="o">=</span> <span class="p">(</span><span class="n">from_brief</span><span class="p">,)</span>
+</span><span data-line="330">
 </span><span data-line="331">
-</span><span data-line="332">
-</span><span data-line="333"><span class="c1"># --------------------------------------------------------------------------- sources</span>
+</span><span data-line="332"><span class="c1">#: The default ``touches=``: what the work touches, besides ``--touches``.</span>
+</span><span data-line="333"><span class="n">DFLT_TOUCHES</span> <span class="o">=</span> <span class="p">(</span><span class="n">from_brief</span><span class="p">,)</span>
 </span><span data-line="334">
 </span><span data-line="335">
-</span><span data-line="336"><span class="k">def</span><span class="w"> </span><span class="nf">_open_changes</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">fetch</span><span class="p">:</span> <span class="nb">bool</span><span class="p">):</span>
-</span><span data-line="337">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">CapabilityError</span>
-</span><span data-line="338">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.collide</span><span class="w"> </span><span class="kn">import</span> <span class="n">open_changes</span>
-</span><span data-line="339">
-</span><span data-line="340">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="341">        <span class="k">return</span> <span class="n">open_changes</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">fetch</span><span class="o">=</span><span class="n">fetch</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">CALL_TIMEOUT</span><span class="p">)</span>
-</span><span data-line="342">    <span class="k">except</span> <span class="n">CapabilityError</span><span class="p">:</span>
-</span><span data-line="343">        <span class="k">if</span> <span class="ow">not</span> <span class="n">fetch</span><span class="p">:</span>
-</span><span data-line="344">            <span class="k">raise</span>
-</span><span data-line="345">        <span class="c1"># The fetch failed (offline, a locked ref): compare the heads already here.</span>
-</span><span data-line="346">        <span class="k">return</span> <span class="n">open_changes</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">fetch</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">CALL_TIMEOUT</span><span class="p">)</span>
-</span><span data-line="347">
-</span><span data-line="348">
-</span><span data-line="349"><span class="k">def</span><span class="w"> </span><span class="nf">_overlaps_of</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">files</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">changes</span><span class="p">):</span>
-</span><span data-line="350">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.collide</span><span class="w"> </span><span class="kn">import</span> <span class="n">declared_overlaps</span>
+</span><span data-line="336"><span class="c1"># --------------------------------------------------------------------------- sources</span>
+</span><span data-line="337">
+</span><span data-line="338">
+</span><span data-line="339"><span class="k">def</span><span class="w"> </span><span class="nf">_open_changes</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">fetch</span><span class="p">:</span> <span class="nb">bool</span><span class="p">):</span>
+</span><span data-line="340">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">CapabilityError</span>
+</span><span data-line="341">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.collide</span><span class="w"> </span><span class="kn">import</span> <span class="n">open_changes</span>
+</span><span data-line="342">
+</span><span data-line="343">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="344">        <span class="k">return</span> <span class="n">open_changes</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">fetch</span><span class="o">=</span><span class="n">fetch</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">CALL_TIMEOUT</span><span class="p">)</span>
+</span><span data-line="345">    <span class="k">except</span> <span class="n">CapabilityError</span><span class="p">:</span>
+</span><span data-line="346">        <span class="k">if</span> <span class="ow">not</span> <span class="n">fetch</span><span class="p">:</span>
+</span><span data-line="347">            <span class="k">raise</span>
+</span><span data-line="348">        <span class="c1"># The fetch failed (offline, a locked ref): compare the heads already here.</span>
+</span><span data-line="349">        <span class="k">return</span> <span class="n">open_changes</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">fetch</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">CALL_TIMEOUT</span><span class="p">)</span>
+</span><span data-line="350">
 </span><span data-line="351">
-</span><span data-line="352">    <span class="k">return</span> <span class="n">declared_overlaps</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">files</span><span class="p">,</span> <span class="n">changes</span><span class="p">)</span>
-</span><span data-line="353">
+</span><span data-line="352"><span class="k">def</span><span class="w"> </span><span class="nf">_overlaps_of</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">files</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">changes</span><span class="p">):</span>
+</span><span data-line="353">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.collide</span><span class="w"> </span><span class="kn">import</span> <span class="n">declared_overlaps</span>
 </span><span data-line="354">
+</span><span data-line="355">    <span class="k">return</span> <span class="n">declared_overlaps</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">files</span><span class="p">,</span> <span class="n">changes</span><span class="p">)</span>
+</span><span data-line="356">
+</span><span data-line="357">
 <div class="viewcode-block" id="from_open_changes">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.overlap.html#crowsnest.overlap.from_open_changes">[docs]</a>
-</span><span data-line="355"><span class="k">def</span><span class="w"> </span><span class="nf">from_open_changes</span><span class="p">(</span>
-</span><span data-line="356">    <span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">,</span>
-</span><span data-line="357">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="358">    <span class="n">changes_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">]</span> <span class="o">=</span> <span class="n">_open_changes</span><span class="p">,</span>
-</span><span data-line="359">    <span class="n">overlaps_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">]</span> <span class="o">=</span> <span class="n">_overlaps_of</span><span class="p">,</span>
-</span><span data-line="360"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="361"><span class="w">    </span><span class="sd">"""The open changes that share files with the work, or that the brief links to; each</span>
-</span><span data-line="362"><span class="sd">    with the live sessions whose checkout is on its branch."""</span>
-</span><span data-line="363">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="364">        <span class="n">changes</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">changes_of</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="n">fetch</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">fetch</span><span class="p">))</span>
-</span><span data-line="365">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- gh missing, offline, mergeset absent</span>
-</span><span data-line="366">        <span class="n">ctx</span><span class="o">.</span><span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"open changes not read: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="367">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="368">    <span class="n">found</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="369">        <span class="p">{</span><span class="n">c</span><span class="o">.</span><span class="n">other</span><span class="p">:</span> <span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">overlaps_of</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span><span class="p">),</span> <span class="n">changes</span><span class="p">)}</span>
-</span><span data-line="370">        <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span>
-</span><span data-line="371">        <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="372">    <span class="p">)</span>
-</span><span data-line="373">    <span class="n">items</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="374">    <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">changes</span><span class="p">:</span>
-</span><span data-line="375">        <span class="n">meta</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">meta</span><span class="p">)</span>
-</span><span data-line="376">        <span class="n">hit</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
-</span><span data-line="377">        <span class="k">if</span> <span class="ow">not</span> <span class="n">hit</span> <span class="ow">and</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">named</span><span class="p">:</span>
-</span><span data-line="378">            <span class="k">continue</span>
-</span><span data-line="379">        <span class="n">branch</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span data-line="380">        <span class="n">fork</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cross_repository"</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">branch</span>
-</span><span data-line="381">        <span class="n">fork</span> <span class="o">=</span> <span class="n">fork</span> <span class="ow">or</span> <span class="n">branch</span> <span class="o">==</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_ref"</span><span class="p">)</span>
-</span><span data-line="382">        <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="383">            <span class="p">{</span>
-</span><span data-line="384">                <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"change"</span><span class="p">,</span>
-</span><span data-line="385">                <span class="s2">"label"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">fork</span> <span class="k">else</span> <span class="n">branch</span><span class="p">,</span>
-</span><span data-line="386">                <span class="s2">"fork"</span><span class="p">:</span> <span class="n">fork</span><span class="p">,</span>
-</span><span data-line="387">                <span class="s2">"branch"</span><span class="p">:</span> <span class="n">branch</span><span class="p">,</span>
-</span><span data-line="388">                <span class="s2">"why"</span><span class="p">:</span> <span class="n">SHARES</span> <span class="k">if</span> <span class="n">hit</span> <span class="k">else</span> <span class="n">NAMED</span><span class="p">,</span>
-</span><span data-line="389">                <span class="s2">"shared"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">hit</span><span class="o">.</span><span class="n">shared</span><span class="p">)</span> <span class="k">if</span> <span class="n">hit</span> <span class="k">else</span> <span class="p">[],</span>
-</span><span data-line="390">                <span class="s2">"number"</span><span class="p">:</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">),</span>
-</span><span data-line="391">                <span class="s2">"url"</span><span class="p">:</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">),</span>
-</span><span data-line="392">                <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">(</span>
-</span><span data-line="393">                    <span class="p">[]</span>
-</span><span data-line="394">                    <span class="k">if</span> <span class="n">fork</span>
-</span><span data-line="395">                    <span class="k">else</span> <span class="p">[</span>
-</span><span data-line="396">                        <span class="n">s</span><span class="o">.</span><span class="n">label</span>
-</span><span data-line="397">                        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">sessions</span>
-</span><span data-line="398">                        <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">here</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="ow">and</span> <span class="n">ctx</span><span class="o">.</span><span class="n">branch</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="o">==</span> <span class="n">branch</span>
-</span><span data-line="399">                    <span class="p">]</span>
-</span><span data-line="400">                <span class="p">),</span>
-</span><span data-line="401">            <span class="p">}</span>
-</span><span data-line="402">        <span class="p">)</span>
-</span><span data-line="403">    <span class="k">return</span> <span class="n">items</span></div>
+</span><span data-line="358"><span class="k">def</span><span class="w"> </span><span class="nf">from_open_changes</span><span class="p">(</span>
+</span><span data-line="359">    <span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">,</span>
+</span><span data-line="360">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="361">    <span class="n">changes_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">]</span> <span class="o">=</span> <span class="n">_open_changes</span><span class="p">,</span>
+</span><span data-line="362">    <span class="n">overlaps_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">]</span> <span class="o">=</span> <span class="n">_overlaps_of</span><span class="p">,</span>
+</span><span data-line="363"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="364"><span class="w">    </span><span class="sd">"""The open changes that share files with the work, or that the brief links to; each</span>
+</span><span data-line="365"><span class="sd">    with the live sessions whose checkout is on its branch."""</span>
+</span><span data-line="366">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="367">        <span class="n">changes</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">changes_of</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="n">fetch</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">fetch</span><span class="p">))</span>
+</span><span data-line="368">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- gh missing, offline, mergeset absent</span>
+</span><span data-line="369">        <span class="n">ctx</span><span class="o">.</span><span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"open changes not read: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="370">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="371">    <span class="n">found</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="372">        <span class="p">{</span><span class="n">c</span><span class="o">.</span><span class="n">other</span><span class="p">:</span> <span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">overlaps_of</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span><span class="p">),</span> <span class="n">changes</span><span class="p">)}</span>
+</span><span data-line="373">        <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span>
+</span><span data-line="374">        <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="375">    <span class="p">)</span>
+</span><span data-line="376">    <span class="n">items</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="377">    <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">changes</span><span class="p">:</span>
+</span><span data-line="378">        <span class="n">meta</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">meta</span><span class="p">)</span>
+</span><span data-line="379">        <span class="n">hit</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+</span><span data-line="380">        <span class="k">if</span> <span class="ow">not</span> <span class="n">hit</span> <span class="ow">and</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">named</span><span class="p">:</span>
+</span><span data-line="381">            <span class="k">continue</span>
+</span><span data-line="382">        <span class="n">branch</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span data-line="383">        <span class="n">fork</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cross_repository"</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">branch</span>
+</span><span data-line="384">        <span class="n">fork</span> <span class="o">=</span> <span class="n">fork</span> <span class="ow">or</span> <span class="n">branch</span> <span class="o">==</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_ref"</span><span class="p">)</span>
+</span><span data-line="385">        <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="386">            <span class="p">{</span>
+</span><span data-line="387">                <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"change"</span><span class="p">,</span>
+</span><span data-line="388">                <span class="s2">"label"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">fork</span> <span class="k">else</span> <span class="n">branch</span><span class="p">,</span>
+</span><span data-line="389">                <span class="s2">"fork"</span><span class="p">:</span> <span class="n">fork</span><span class="p">,</span>
+</span><span data-line="390">                <span class="s2">"branch"</span><span class="p">:</span> <span class="n">branch</span><span class="p">,</span>
+</span><span data-line="391">                <span class="s2">"why"</span><span class="p">:</span> <span class="n">SHARES</span> <span class="k">if</span> <span class="n">hit</span> <span class="k">else</span> <span class="n">NAMED</span><span class="p">,</span>
+</span><span data-line="392">                <span class="s2">"shared"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">hit</span><span class="o">.</span><span class="n">shared</span><span class="p">)</span> <span class="k">if</span> <span class="n">hit</span> <span class="k">else</span> <span class="p">[],</span>
+</span><span data-line="393">                <span class="s2">"number"</span><span class="p">:</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">),</span>
+</span><span data-line="394">                <span class="s2">"url"</span><span class="p">:</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">),</span>
+</span><span data-line="395">                <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">(</span>
+</span><span data-line="396">                    <span class="p">[]</span>
+</span><span data-line="397">                    <span class="k">if</span> <span class="n">fork</span>
+</span><span data-line="398">                    <span class="k">else</span> <span class="p">[</span>
+</span><span data-line="399">                        <span class="n">s</span><span class="o">.</span><span class="n">label</span>
+</span><span data-line="400">                        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">sessions</span>
+</span><span data-line="401">                        <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">here</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="ow">and</span> <span class="n">ctx</span><span class="o">.</span><span class="n">branch</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="o">==</span> <span class="n">branch</span>
+</span><span data-line="402">                    <span class="p">]</span>
+</span><span data-line="403">                <span class="p">),</span>
+</span><span data-line="404">            <span class="p">}</span>
+</span><span data-line="405">        <span class="p">)</span>
+</span><span data-line="406">    <span class="k">return</span> <span class="n">items</span></div>
 
-</span><span data-line="404">
-</span><span data-line="405">
+</span><span data-line="407">
+</span><span data-line="408">
 <div class="viewcode-block" id="from_checkouts">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.overlap.html#crowsnest.overlap.from_checkouts">[docs]</a>
-</span><span data-line="406"><span class="k">def</span><span class="w"> </span><span class="nf">from_checkouts</span><span class="p">(</span>
-</span><span data-line="407">    <span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">session_files</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">session_changed_files</span>
-</span><span data-line="408"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="409"><span class="w">    </span><span class="sd">"""Each live checkout of the repository that changes the work's files, once however</span>
-</span><span data-line="410"><span class="sd">    many sessions share it: its branch against the default branch, and its working tree."""</span>
-</span><span data-line="411">    <span class="n">by_cwd</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="412">    <span class="k">for</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">sessions</span><span class="p">:</span>
-</span><span data-line="413">        <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">here</span><span class="p">(</span><span class="n">session</span><span class="p">):</span>
-</span><span data-line="414">            <span class="n">by_cwd</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">session</span><span class="p">)</span>
-</span><span data-line="415">    <span class="n">items</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="416">    <span class="k">for</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">sessions</span> <span class="ow">in</span> <span class="n">by_cwd</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span data-line="417">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="418">            <span class="n">common</span> <span class="o">=</span> <span class="n">shared</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span><span class="p">,</span> <span class="n">session_files</span><span class="p">(</span><span class="n">cwd</span><span class="p">))</span>
-</span><span data-line="419">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- one unreadable checkout is a note</span>
-</span><span data-line="420">            <span class="n">ctx</span><span class="o">.</span><span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2">: checkout not read"</span><span class="p">)</span>
-</span><span data-line="421">            <span class="k">continue</span>
-</span><span data-line="422">        <span class="k">if</span> <span class="ow">not</span> <span class="n">common</span><span class="p">:</span>
-</span><span data-line="423">            <span class="k">continue</span>
-</span><span data-line="424">        <span class="n">labels</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">label</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sessions</span><span class="p">]</span>
-</span><span data-line="425">        <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="426">            <span class="p">{</span>
-</span><span data-line="427">                <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"session"</span><span class="p">,</span>
-</span><span data-line="428">                <span class="s2">"label"</span><span class="p">:</span> <span class="n">labels</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="429">                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span>
-</span><span data-line="430">                <span class="k">else</span> <span class="sa">f</span><span class="s2">"the checkout </span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
-</span><span data-line="431">                <span class="s2">"sessions"</span><span class="p">:</span> <span class="n">labels</span><span class="p">,</span>
-</span><span data-line="432">                <span class="s2">"branch"</span><span class="p">:</span> <span class="n">ctx</span><span class="o">.</span><span class="n">branch</span><span class="p">(</span><span class="n">sessions</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
-</span><span data-line="433">                <span class="s2">"why"</span><span class="p">:</span> <span class="n">SHARES</span><span class="p">,</span>
-</span><span data-line="434">                <span class="s2">"shared"</span><span class="p">:</span> <span class="n">common</span><span class="p">,</span>
-</span><span data-line="435">            <span class="p">}</span>
-</span><span data-line="436">        <span class="p">)</span>
-</span><span data-line="437">    <span class="k">return</span> <span class="n">items</span></div>
+</span><span data-line="409"><span class="k">def</span><span class="w"> </span><span class="nf">from_checkouts</span><span class="p">(</span>
+</span><span data-line="410">    <span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">session_files</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">session_changed_files</span>
+</span><span data-line="411"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="412"><span class="w">    </span><span class="sd">"""Each live checkout of the repository that changes the work's files, once however</span>
+</span><span data-line="413"><span class="sd">    many sessions share it: its branch against the default branch, and its working tree."""</span>
+</span><span data-line="414">    <span class="n">by_cwd</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="415">    <span class="k">for</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">sessions</span><span class="p">:</span>
+</span><span data-line="416">        <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">here</span><span class="p">(</span><span class="n">session</span><span class="p">):</span>
+</span><span data-line="417">            <span class="n">by_cwd</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">session</span><span class="p">)</span>
+</span><span data-line="418">    <span class="n">items</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="419">    <span class="k">for</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">sessions</span> <span class="ow">in</span> <span class="n">by_cwd</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="420">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="421">            <span class="n">common</span> <span class="o">=</span> <span class="n">shared</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span><span class="p">,</span> <span class="n">session_files</span><span class="p">(</span><span class="n">cwd</span><span class="p">))</span>
+</span><span data-line="422">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- one unreadable checkout is a note</span>
+</span><span data-line="423">            <span class="n">ctx</span><span class="o">.</span><span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2">: checkout not read"</span><span class="p">)</span>
+</span><span data-line="424">            <span class="k">continue</span>
+</span><span data-line="425">        <span class="k">if</span> <span class="ow">not</span> <span class="n">common</span><span class="p">:</span>
+</span><span data-line="426">            <span class="k">continue</span>
+</span><span data-line="427">        <span class="n">labels</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">label</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sessions</span><span class="p">]</span>
+</span><span data-line="428">        <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="429">            <span class="p">{</span>
+</span><span data-line="430">                <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"session"</span><span class="p">,</span>
+</span><span data-line="431">                <span class="s2">"label"</span><span class="p">:</span> <span class="n">labels</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="432">                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span>
+</span><span data-line="433">                <span class="k">else</span> <span class="sa">f</span><span class="s2">"the checkout </span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+</span><span data-line="434">                <span class="s2">"sessions"</span><span class="p">:</span> <span class="n">labels</span><span class="p">,</span>
+</span><span data-line="435">                <span class="s2">"branch"</span><span class="p">:</span> <span class="n">ctx</span><span class="o">.</span><span class="n">branch</span><span class="p">(</span><span class="n">sessions</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+</span><span data-line="436">                <span class="s2">"why"</span><span class="p">:</span> <span class="n">SHARES</span><span class="p">,</span>
+</span><span data-line="437">                <span class="s2">"shared"</span><span class="p">:</span> <span class="n">common</span><span class="p">,</span>
+</span><span data-line="438">            <span class="p">}</span>
+</span><span data-line="439">        <span class="p">)</span>
+</span><span data-line="440">    <span class="k">return</span> <span class="n">items</span></div>
 
-</span><span data-line="438">
-</span><span data-line="439">
-</span><span data-line="440"><span class="k">def</span><span class="w"> </span><span class="nf">_ledger_field</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="441">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.ledger</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_ledger</span>
+</span><span data-line="441">
 </span><span data-line="442">
-</span><span data-line="443">    <span class="k">return</span> <span class="n">read_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">)[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"files_touched"</span><span class="p">]</span>
-</span><span data-line="444">
+</span><span data-line="443"><span class="k">def</span><span class="w"> </span><span class="nf">_ledger_field</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="444">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.ledger</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_ledger</span>
 </span><span data-line="445">
+</span><span data-line="446">    <span class="k">return</span> <span class="n">read_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">)[</span><span class="s2">"fields"</span><span class="p">][</span><span class="s2">"files_touched"</span><span class="p">]</span>
+</span><span data-line="447">
+</span><span data-line="448">
 <div class="viewcode-block" id="from_ledgers">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.overlap.html#crowsnest.overlap.from_ledgers">[docs]</a>
-</span><span data-line="446"><span class="k">def</span><span class="w"> </span><span class="nf">from_ledgers</span><span class="p">(</span>
-</span><span data-line="447">    <span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ledger_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">_ledger_field</span>
-</span><span data-line="448"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="449"><span class="w">    </span><span class="sd">"""Each live session whose ledger says it touches the work's files. A plain row counts</span>
-</span><span data-line="450"><span class="sd">    for a session in a checkout of this repository; ``repo:path`` from any checkout."""</span>
-</span><span data-line="451">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.ledger</span><span class="w"> </span><span class="kn">import</span> <span class="n">files_touched</span>
-</span><span data-line="452">
-</span><span data-line="453">    <span class="n">items</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="454">    <span class="k">for</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">sessions</span><span class="p">:</span>
-</span><span data-line="455">        <span class="k">if</span> <span class="ow">not</span> <span class="n">session</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
-</span><span data-line="456">            <span class="k">continue</span>
-</span><span data-line="457">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="458">            <span class="n">rows</span> <span class="o">=</span> <span class="n">files_touched</span><span class="p">(</span><span class="n">ledger_of</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
-</span><span data-line="459">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- one unreadable ledger is a note</span>
-</span><span data-line="460">            <span class="n">ctx</span><span class="o">.</span><span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">: ledger not read"</span><span class="p">)</span>
-</span><span data-line="461">            <span class="k">continue</span>
-</span><span data-line="462">        <span class="n">theirs</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="463">        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
-</span><span data-line="464">            <span class="n">named</span><span class="p">,</span> <span class="n">path</span> <span class="o">=</span> <span class="n">ledger_path</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"path"</span><span class="p">],</span> <span class="n">ctx</span><span class="o">.</span><span class="n">repo_spec</span><span class="p">)</span>
-</span><span data-line="465">            <span class="k">if</span> <span class="n">path</span> <span class="ow">and</span> <span class="p">(</span><span class="n">named</span> <span class="ow">or</span> <span class="n">ctx</span><span class="o">.</span><span class="n">here</span><span class="p">(</span><span class="n">session</span><span class="p">)):</span>
-</span><span data-line="466">                <span class="n">theirs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="467">                    <span class="n">path</span>
-</span><span data-line="468">                    <span class="k">if</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">tracked</span> <span class="ow">or</span> <span class="n">_is_glob</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="469">                    <span class="k">else</span> <span class="n">tracked_tail</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">tracked</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">markers</span><span class="p">)</span> <span class="ow">or</span> <span class="n">path</span>
-</span><span data-line="470">                <span class="p">)</span>
-</span><span data-line="471">        <span class="n">common</span> <span class="o">=</span> <span class="n">shared</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span><span class="p">,</span> <span class="n">theirs</span><span class="p">)</span>
-</span><span data-line="472">        <span class="k">if</span> <span class="n">common</span><span class="p">:</span>
-</span><span data-line="473">            <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="474">                <span class="p">{</span>
-</span><span data-line="475">                    <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"session"</span><span class="p">,</span>
-</span><span data-line="476">                    <span class="s2">"label"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
-</span><span data-line="477">                    <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">[</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">],</span>
-</span><span data-line="478">                    <span class="s2">"branch"</span><span class="p">:</span> <span class="n">ctx</span><span class="o">.</span><span class="n">branch</span><span class="p">(</span><span class="n">session</span><span class="p">),</span>
-</span><span data-line="479">                    <span class="s2">"why"</span><span class="p">:</span> <span class="n">SHARES</span><span class="p">,</span>
-</span><span data-line="480">                    <span class="s2">"shared"</span><span class="p">:</span> <span class="n">common</span><span class="p">,</span>
-</span><span data-line="481">                <span class="p">}</span>
-</span><span data-line="482">            <span class="p">)</span>
-</span><span data-line="483">    <span class="k">return</span> <span class="n">items</span></div>
+</span><span data-line="449"><span class="k">def</span><span class="w"> </span><span class="nf">from_ledgers</span><span class="p">(</span>
+</span><span data-line="450">    <span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ledger_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">_ledger_field</span>
+</span><span data-line="451"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="452"><span class="w">    </span><span class="sd">"""Each live session whose ledger says it touches the work's files. A plain row counts</span>
+</span><span data-line="453"><span class="sd">    for a session in a checkout of this repository; ``repo:path`` from any checkout."""</span>
+</span><span data-line="454">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.ledger</span><span class="w"> </span><span class="kn">import</span> <span class="n">files_touched</span>
+</span><span data-line="455">
+</span><span data-line="456">    <span class="n">items</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="457">    <span class="k">for</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">sessions</span><span class="p">:</span>
+</span><span data-line="458">        <span class="k">if</span> <span class="ow">not</span> <span class="n">session</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
+</span><span data-line="459">            <span class="k">continue</span>
+</span><span data-line="460">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="461">            <span class="n">rows</span> <span class="o">=</span> <span class="n">files_touched</span><span class="p">(</span><span class="n">ledger_of</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
+</span><span data-line="462">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- one unreadable ledger is a note</span>
+</span><span data-line="463">            <span class="n">ctx</span><span class="o">.</span><span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">: ledger not read"</span><span class="p">)</span>
+</span><span data-line="464">            <span class="k">continue</span>
+</span><span data-line="465">        <span class="n">theirs</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="466">        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="467">            <span class="n">named</span><span class="p">,</span> <span class="n">path</span> <span class="o">=</span> <span class="n">ledger_path</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"path"</span><span class="p">],</span> <span class="n">ctx</span><span class="o">.</span><span class="n">repo_spec</span><span class="p">)</span>
+</span><span data-line="468">            <span class="k">if</span> <span class="n">path</span> <span class="ow">and</span> <span class="p">(</span><span class="n">named</span> <span class="ow">or</span> <span class="n">ctx</span><span class="o">.</span><span class="n">here</span><span class="p">(</span><span class="n">session</span><span class="p">)):</span>
+</span><span data-line="469">                <span class="n">theirs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="470">                    <span class="n">path</span>
+</span><span data-line="471">                    <span class="k">if</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">tracked</span> <span class="ow">or</span> <span class="n">_is_glob</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="472">                    <span class="k">else</span> <span class="n">tracked_tail</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">tracked</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">markers</span><span class="p">)</span> <span class="ow">or</span> <span class="n">path</span>
+</span><span data-line="473">                <span class="p">)</span>
+</span><span data-line="474">        <span class="n">common</span> <span class="o">=</span> <span class="n">shared</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span><span class="p">,</span> <span class="n">theirs</span><span class="p">)</span>
+</span><span data-line="475">        <span class="k">if</span> <span class="n">common</span><span class="p">:</span>
+</span><span data-line="476">            <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="477">                <span class="p">{</span>
+</span><span data-line="478">                    <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"session"</span><span class="p">,</span>
+</span><span data-line="479">                    <span class="s2">"label"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
+</span><span data-line="480">                    <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">[</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">],</span>
+</span><span data-line="481">                    <span class="s2">"branch"</span><span class="p">:</span> <span class="n">ctx</span><span class="o">.</span><span class="n">branch</span><span class="p">(</span><span class="n">session</span><span class="p">),</span>
+</span><span data-line="482">                    <span class="s2">"why"</span><span class="p">:</span> <span class="n">SHARES</span><span class="p">,</span>
+</span><span data-line="483">                    <span class="s2">"shared"</span><span class="p">:</span> <span class="n">common</span><span class="p">,</span>
+</span><span data-line="484">                <span class="p">}</span>
+</span><span data-line="485">            <span class="p">)</span>
+</span><span data-line="486">    <span class="k">return</span> <span class="n">items</span></div>
 
-</span><span data-line="484">
-</span><span data-line="485">
-</span><span data-line="486"><span class="c1">#: The default ``sources=``: what is in flight, read in this order.</span>
-</span><span data-line="487"><span class="n">DFLT_SOURCES</span> <span class="o">=</span> <span class="p">(</span><span class="n">from_open_changes</span><span class="p">,</span> <span class="n">from_checkouts</span><span class="p">,</span> <span class="n">from_ledgers</span><span class="p">)</span>
+</span><span data-line="487">
 </span><span data-line="488">
-</span><span data-line="489">
+</span><span data-line="489"><span class="c1">#: The default ``sources=``: what is in flight, read in this order.</span>
+</span><span data-line="490"><span class="n">DFLT_SOURCES</span> <span class="o">=</span> <span class="p">(</span><span class="n">from_open_changes</span><span class="p">,</span> <span class="n">from_checkouts</span><span class="p">,</span> <span class="n">from_ledgers</span><span class="p">)</span>
+</span><span data-line="491">
+</span><span data-line="492">
 <div class="viewcode-block" id="join">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.overlap.html#crowsnest.overlap.join">[docs]</a>
-</span><span data-line="490"><span class="k">def</span><span class="w"> </span><span class="nf">join</span><span class="p">(</span><span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="491"><span class="w">    </span><span class="sd">"""One item per thing in flight: a session item whose sessions all own one change on</span>
-</span><span data-line="492"><span class="sd">    the list goes into that change; two items with one label become one.</span>
-</span><span data-line="493">
-</span><span data-line="494"><span class="sd">    &gt;&gt;&gt; join([{'kind': 'change', 'label': 'x', 'sessions': ['a'], 'shared': ['p']},</span>
-</span><span data-line="495"><span class="sd">    ...       {'kind': 'session', 'label': 'a', 'sessions': ['a'], 'shared': ['q']},</span>
-</span><span data-line="496"><span class="sd">    ...       {'kind': 'session', 'label': 'b', 'sessions': ['b'], 'shared': ['p']},</span>
-</span><span data-line="497"><span class="sd">    ...       {'kind': 'session', 'label': 'b', 'sessions': ['b'], 'shared': ['q']}])</span>
-</span><span data-line="498"><span class="sd">    [{'kind': 'change', 'label': 'x', 'sessions': ['a'], 'shared': ['p', 'q']}, {'kind': 'session', 'label': 'b', 'sessions': ['b'], 'shared': ['p', 'q']}]</span>
-</span><span data-line="499"><span class="sd">    """</span>
-</span><span data-line="500">    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="501">    <span class="n">by_label</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="502">    <span class="n">owner</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="503">    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span><span class="p">:</span>
-</span><span data-line="504">        <span class="n">item</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
-</span><span data-line="505">        <span class="n">target</span> <span class="o">=</span> <span class="n">by_label</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">"label"</span><span class="p">])</span>
-</span><span data-line="506">        <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">item</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"session"</span><span class="p">:</span>
-</span><span data-line="507">            <span class="n">sessions</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessions"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
-</span><span data-line="508">            <span class="n">owners</span> <span class="o">=</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">owner</span><span class="p">[</span><span class="n">s</span><span class="p">])</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sessions</span> <span class="k">if</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">owner</span><span class="p">}</span>
-</span><span data-line="509">            <span class="k">if</span> <span class="n">sessions</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">owners</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">s</span> <span class="ow">in</span> <span class="n">owner</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sessions</span><span class="p">):</span>
-</span><span data-line="510">                <span class="n">target</span> <span class="o">=</span> <span class="n">owner</span><span class="p">[</span><span class="n">sessions</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
-</span><span data-line="511">        <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="512">            <span class="n">target</span><span class="p">[</span><span class="s2">"shared"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">([</span><span class="o">*</span><span class="n">target</span><span class="p">[</span><span class="s2">"shared"</span><span class="p">],</span> <span class="o">*</span><span class="n">item</span><span class="p">[</span><span class="s2">"shared"</span><span class="p">]]))</span>
-</span><span data-line="513">            <span class="k">continue</span>
-</span><span data-line="514">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
-</span><span data-line="515">        <span class="n">by_label</span><span class="p">[</span><span class="n">item</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">item</span>
-</span><span data-line="516">        <span class="k">if</span> <span class="n">item</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"change"</span><span class="p">:</span>
-</span><span data-line="517">            <span class="k">for</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessions"</span><span class="p">,</span> <span class="p">()):</span>
-</span><span data-line="518">                <span class="n">owner</span><span class="p">[</span><span class="n">session</span><span class="p">]</span> <span class="o">=</span> <span class="n">item</span>
-</span><span data-line="519">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span data-line="493"><span class="k">def</span><span class="w"> </span><span class="nf">join</span><span class="p">(</span><span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="494"><span class="w">    </span><span class="sd">"""One item per thing in flight: a session item whose sessions all own one change on</span>
+</span><span data-line="495"><span class="sd">    the list goes into that change; two items with one label become one.</span>
+</span><span data-line="496">
+</span><span data-line="497"><span class="sd">    &gt;&gt;&gt; join([{'kind': 'change', 'label': 'x', 'sessions': ['a'], 'shared': ['p']},</span>
+</span><span data-line="498"><span class="sd">    ...       {'kind': 'session', 'label': 'a', 'sessions': ['a'], 'shared': ['q']},</span>
+</span><span data-line="499"><span class="sd">    ...       {'kind': 'session', 'label': 'b', 'sessions': ['b'], 'shared': ['p']},</span>
+</span><span data-line="500"><span class="sd">    ...       {'kind': 'session', 'label': 'b', 'sessions': ['b'], 'shared': ['q']}])</span>
+</span><span data-line="501"><span class="sd">    [{'kind': 'change', 'label': 'x', 'sessions': ['a'], 'shared': ['p', 'q']}, {'kind': 'session', 'label': 'b', 'sessions': ['b'], 'shared': ['p', 'q']}]</span>
+</span><span data-line="502"><span class="sd">    """</span>
+</span><span data-line="503">    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="504">    <span class="n">by_label</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="505">    <span class="n">owner</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="506">    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span><span class="p">:</span>
+</span><span data-line="507">        <span class="n">item</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+</span><span data-line="508">        <span class="n">target</span> <span class="o">=</span> <span class="n">by_label</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">"label"</span><span class="p">])</span>
+</span><span data-line="509">        <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">item</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"session"</span><span class="p">:</span>
+</span><span data-line="510">            <span class="n">sessions</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessions"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+</span><span data-line="511">            <span class="n">owners</span> <span class="o">=</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">owner</span><span class="p">[</span><span class="n">s</span><span class="p">])</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sessions</span> <span class="k">if</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">owner</span><span class="p">}</span>
+</span><span data-line="512">            <span class="k">if</span> <span class="n">sessions</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">owners</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">s</span> <span class="ow">in</span> <span class="n">owner</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sessions</span><span class="p">):</span>
+</span><span data-line="513">                <span class="n">target</span> <span class="o">=</span> <span class="n">owner</span><span class="p">[</span><span class="n">sessions</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+</span><span data-line="514">        <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="515">            <span class="n">target</span><span class="p">[</span><span class="s2">"shared"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">([</span><span class="o">*</span><span class="n">target</span><span class="p">[</span><span class="s2">"shared"</span><span class="p">],</span> <span class="o">*</span><span class="n">item</span><span class="p">[</span><span class="s2">"shared"</span><span class="p">]]))</span>
+</span><span data-line="516">            <span class="k">continue</span>
+</span><span data-line="517">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+</span><span data-line="518">        <span class="n">by_label</span><span class="p">[</span><span class="n">item</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">item</span>
+</span><span data-line="519">        <span class="k">if</span> <span class="n">item</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"change"</span><span class="p">:</span>
+</span><span data-line="520">            <span class="k">for</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessions"</span><span class="p">,</span> <span class="p">()):</span>
+</span><span data-line="521">                <span class="n">owner</span><span class="p">[</span><span class="n">session</span><span class="p">]</span> <span class="o">=</span> <span class="n">item</span>
+</span><span data-line="522">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span data-line="520">
-</span><span data-line="521">
-</span><span data-line="522"><span class="c1"># --------------------------------------------------------------------------- advice</span>
 </span><span data-line="523">
 </span><span data-line="524">
+</span><span data-line="525"><span class="c1"># --------------------------------------------------------------------------- advice</span>
+</span><span data-line="526">
+</span><span data-line="527">
 <div class="viewcode-block" id="advise">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.overlap.html#crowsnest.overlap.advise">[docs]</a>
-</span><span data-line="525"><span class="k">def</span><span class="w"> </span><span class="nf">advise</span><span class="p">(</span><span class="n">items</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="526"><span class="w">    </span><span class="sd">"""The dispatch line's advice for the overlapping ``items`` (see the module).</span>
-</span><span data-line="527">
-</span><span data-line="528"><span class="sd">    &gt;&gt;&gt; advise([])</span>
-</span><span data-line="529"><span class="sd">    ''</span>
-</span><span data-line="530"><span class="sd">    &gt;&gt;&gt; advise([{'kind': 'change', 'label': 'feat-x'}])</span>
-</span><span data-line="531"><span class="sd">    'stack on feat-x'</span>
-</span><span data-line="532"><span class="sd">    &gt;&gt;&gt; advise([{'kind': 'change', 'label': '#4', 'fork': True}])</span>
-</span><span data-line="533"><span class="sd">    'wait for #4'</span>
-</span><span data-line="534"><span class="sd">    &gt;&gt;&gt; advise([{'kind': 'session', 'label': 'parser'}])</span>
-</span><span data-line="535"><span class="sd">    'wait for parser'</span>
-</span><span data-line="536"><span class="sd">    &gt;&gt;&gt; advise([{'kind': 'change', 'label': 'feat-x'}, {'kind': 'session', 'label': 'parser'}])</span>
-</span><span data-line="537"><span class="sd">    'batch with feat-x, parser'</span>
-</span><span data-line="538"><span class="sd">    """</span>
-</span><span data-line="539">    <span class="k">if</span> <span class="ow">not</span> <span class="n">items</span><span class="p">:</span>
-</span><span data-line="540">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="541">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">items</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span data-line="542">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">BATCH</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">i</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">items</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="543">    <span class="n">item</span> <span class="o">=</span> <span class="n">items</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="544">    <span class="n">stacks</span> <span class="o">=</span> <span class="n">item</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"change"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fork"</span><span class="p">)</span>
-</span><span data-line="545">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">STACK</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">stacks</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">WAIT</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">item</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span></div>
+</span><span data-line="528"><span class="k">def</span><span class="w"> </span><span class="nf">advise</span><span class="p">(</span><span class="n">items</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="529"><span class="w">    </span><span class="sd">"""The dispatch line's advice for the overlapping ``items`` (see the module).</span>
+</span><span data-line="530">
+</span><span data-line="531"><span class="sd">    &gt;&gt;&gt; advise([])</span>
+</span><span data-line="532"><span class="sd">    ''</span>
+</span><span data-line="533"><span class="sd">    &gt;&gt;&gt; advise([{'kind': 'change', 'label': 'feat-x'}])</span>
+</span><span data-line="534"><span class="sd">    'stack on feat-x'</span>
+</span><span data-line="535"><span class="sd">    &gt;&gt;&gt; advise([{'kind': 'change', 'label': '#4', 'fork': True}])</span>
+</span><span data-line="536"><span class="sd">    'wait for #4'</span>
+</span><span data-line="537"><span class="sd">    &gt;&gt;&gt; advise([{'kind': 'session', 'label': 'parser'}])</span>
+</span><span data-line="538"><span class="sd">    'wait for parser'</span>
+</span><span data-line="539"><span class="sd">    &gt;&gt;&gt; advise([{'kind': 'change', 'label': 'feat-x'}, {'kind': 'session', 'label': 'parser'}])</span>
+</span><span data-line="540"><span class="sd">    'batch with feat-x, parser'</span>
+</span><span data-line="541"><span class="sd">    """</span>
+</span><span data-line="542">    <span class="k">if</span> <span class="ow">not</span> <span class="n">items</span><span class="p">:</span>
+</span><span data-line="543">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="544">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">items</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span data-line="545">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">BATCH</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">i</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">items</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="546">    <span class="n">item</span> <span class="o">=</span> <span class="n">items</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="547">    <span class="n">stacks</span> <span class="o">=</span> <span class="n">item</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"change"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fork"</span><span class="p">)</span>
+</span><span data-line="548">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">STACK</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">stacks</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">WAIT</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">item</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span></div>
 
-</span><span data-line="546">
-</span><span data-line="547">
-</span><span data-line="548"><span class="k">def</span><span class="w"> </span><span class="nf">_caller</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="549">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">current_session</span>
+</span><span data-line="549">
 </span><span data-line="550">
-</span><span data-line="551">    <span class="k">return</span> <span class="n">current_session</span><span class="p">()</span>
-</span><span data-line="552">
+</span><span data-line="551"><span class="k">def</span><span class="w"> </span><span class="nf">_caller</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="552">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">current_session</span>
 </span><span data-line="553">
-</span><span data-line="554"><span class="k">def</span><span class="w"> </span><span class="nf">_live_sessions</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]:</span>
-</span><span data-line="555">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">_local_sessions</span>
-</span><span data-line="556">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">pid_alive</span>
-</span><span data-line="557">
-</span><span data-line="558">    <span class="k">return</span> <span class="n">_local_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">pid_alive</span><span class="p">)</span>
-</span><span data-line="559">
+</span><span data-line="554">    <span class="k">return</span> <span class="n">current_session</span><span class="p">()</span>
+</span><span data-line="555">
+</span><span data-line="556">
+</span><span data-line="557"><span class="k">def</span><span class="w"> </span><span class="nf">_live_sessions</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]:</span>
+</span><span data-line="558">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">_local_sessions</span>
+</span><span data-line="559">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">pid_alive</span>
 </span><span data-line="560">
-</span><span data-line="561"><span class="k">def</span><span class="w"> </span><span class="nf">_pr_numbers_named</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
-</span><span data-line="562"><span class="w">    </span><span class="sd">"""The PRs of ``repo_spec`` that ``text`` links to by URL.</span>
+</span><span data-line="561">    <span class="k">return</span> <span class="n">_local_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">pid_alive</span><span class="p">)</span>
+</span><span data-line="562">
 </span><span data-line="563">
-</span><span data-line="564"><span class="sd">    &gt;&gt;&gt; _pr_numbers_named('after https://github.com/o/r/pull/12 and o/x/pull/3', 'o/r')</span>
-</span><span data-line="565"><span class="sd">    [12]</span>
-</span><span data-line="566"><span class="sd">    """</span>
-</span><span data-line="567">    <span class="n">pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-</span><span data-line="568">        <span class="sa">r</span><span class="s2">"github\.com/"</span> <span class="o">+</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">)</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"/pull/(\d+)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
-</span><span data-line="569">    <span class="p">)</span>
-</span><span data-line="570">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)))</span>
-</span><span data-line="571">
-</span><span data-line="572">
+</span><span data-line="564"><span class="k">def</span><span class="w"> </span><span class="nf">_pr_numbers_named</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+</span><span data-line="565"><span class="w">    </span><span class="sd">"""The PRs of ``repo_spec`` that ``text`` links to by URL.</span>
+</span><span data-line="566">
+</span><span data-line="567"><span class="sd">    &gt;&gt;&gt; _pr_numbers_named('after https://github.com/o/r/pull/12 and o/x/pull/3', 'o/r')</span>
+</span><span data-line="568"><span class="sd">    [12]</span>
+</span><span data-line="569"><span class="sd">    """</span>
+</span><span data-line="570">    <span class="n">pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="571">        <span class="sa">r</span><span class="s2">"github\.com/"</span> <span class="o">+</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">)</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"/pull/(\d+)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+</span><span data-line="572">    <span class="p">)</span>
+</span><span data-line="573">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)))</span>
+</span><span data-line="574">
+</span><span data-line="575">
 <div class="viewcode-block" id="check">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.overlap.html#crowsnest.overlap.check">[docs]</a>
-</span><span data-line="573"><span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span>
-</span><span data-line="574">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="575">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="576">    <span class="n">files</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span data-line="577">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="578">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="579">    <span class="n">fetch</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="580">    <span class="n">budget</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">BUDGET</span><span class="p">,</span>
-</span><span data-line="581">    <span class="n">touches</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Context</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">DFLT_TOUCHES</span><span class="p">,</span>
-</span><span data-line="582">    <span class="n">sources</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Context</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">DFLT_SOURCES</span><span class="p">,</span>
-</span><span data-line="583">    <span class="n">sessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="584">    <span class="n">caller</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="585">    <span class="n">repo_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">_repo_spec_at</span><span class="p">,</span>
-</span><span data-line="586">    <span class="n">branch_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">_branch_at</span><span class="p">,</span>
-</span><span data-line="587">    <span class="n">root_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">repo_root</span><span class="p">,</span>
-</span><span data-line="588">    <span class="n">tracked_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">tracked_files</span><span class="p">,</span>
-</span><span data-line="589"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="590"><span class="w">    </span><span class="sd">"""What the work to be dispatched in ``cwd`` overlaps; JSON-able, never raises.</span>
-</span><span data-line="591">
-</span><span data-line="592"><span class="sd">    ``files`` are declared paths (``--touches``, globs allowed), ``prompt`` the brief,</span>
-</span><span data-line="593"><span class="sd">    ``name`` the session to be started; ``caller`` (default: the session running this,</span>
-</span><span data-line="594"><span class="sd">    :func:`crowsnest.lineage.current_session`) is not compared either. ``touches`` and</span>
-</span><span data-line="595"><span class="sd">    ``sources`` are the ordered readers the module describes. Past ``budget`` seconds the</span>
-</span><span data-line="596"><span class="sd">    check is abandoned (its thread runs on as a daemon) and ``skipped`` says so.</span>
-</span><span data-line="597">
-</span><span data-line="598"><span class="sd">    The result: ``advice`` (:func:`advise`), ``items`` (each with ``kind``, ``label``,</span>
-</span><span data-line="599"><span class="sd">    ``why``, ``shared``, ``sessions``; a change's ``number``/``url``/``fork``),</span>
-</span><span data-line="600"><span class="sd">    ``files`` (what was compared), ``skipped`` (why nothing was) and ``notes`` (what could</span>
-</span><span data-line="601"><span class="sd">    not be read).</span>
-</span><span data-line="602"><span class="sd">    """</span>
-</span><span data-line="603">    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="604">        <span class="s2">"repo"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="605">        <span class="s2">"files"</span><span class="p">:</span> <span class="p">[],</span>
-</span><span data-line="606">        <span class="s2">"advice"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="607">        <span class="s2">"items"</span><span class="p">:</span> <span class="p">[],</span>
-</span><span data-line="608">        <span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="609">        <span class="s2">"notes"</span><span class="p">:</span> <span class="p">[],</span>
-</span><span data-line="610">    <span class="p">}</span>
-</span><span data-line="611">
-</span><span data-line="612">    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">():</span>
-</span><span data-line="613">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="614">            <span class="n">_check</span><span class="p">(</span>
-</span><span data-line="615">                <span class="n">result</span><span class="p">,</span>
-</span><span data-line="616">                <span class="n">cwd</span><span class="p">,</span>
-</span><span data-line="617">                <span class="n">files</span><span class="o">=</span><span class="n">files</span><span class="p">,</span>
-</span><span data-line="618">                <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
-</span><span data-line="619">                <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
-</span><span data-line="620">                <span class="n">fetch</span><span class="o">=</span><span class="n">fetch</span><span class="p">,</span>
-</span><span data-line="621">                <span class="n">touches</span><span class="o">=</span><span class="n">touches</span><span class="p">,</span>
-</span><span data-line="622">                <span class="n">sources</span><span class="o">=</span><span class="n">sources</span><span class="p">,</span>
-</span><span data-line="623">                <span class="n">sessions</span><span class="o">=</span><span class="n">sessions</span><span class="p">,</span>
-</span><span data-line="624">                <span class="n">caller</span><span class="o">=</span><span class="n">caller</span><span class="p">,</span>
-</span><span data-line="625">                <span class="n">repo_of</span><span class="o">=</span><span class="n">repo_of</span><span class="p">,</span>
-</span><span data-line="626">                <span class="n">branch_of</span><span class="o">=</span><span class="n">branch_of</span><span class="p">,</span>
-</span><span data-line="627">                <span class="n">root_of</span><span class="o">=</span><span class="n">root_of</span><span class="p">,</span>
-</span><span data-line="628">                <span class="n">tracked_of</span><span class="o">=</span><span class="n">tracked_of</span><span class="p">,</span>
-</span><span data-line="629">            <span class="p">)</span>
-</span><span data-line="630">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- advice must never stop a dispatch</span>
-</span><span data-line="631">            <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">advice</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="n">items</span><span class="o">=</span><span class="p">[],</span> <span class="n">skipped</span><span class="o">=</span><span class="sa">f</span><span class="s2">"check failed: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="632">
-</span><span data-line="633">    <span class="n">worker</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"crowsnest-overlap"</span><span class="p">,</span> <span class="n">daemon</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="634">    <span class="n">worker</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-</span><span data-line="635">    <span class="n">worker</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">budget</span><span class="p">)</span>
-</span><span data-line="636">    <span class="k">if</span> <span class="n">worker</span><span class="o">.</span><span class="n">is_alive</span><span class="p">():</span>
-</span><span data-line="637">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="638">            <span class="o">**</span><span class="n">result</span><span class="p">,</span>
-</span><span data-line="639">            <span class="s2">"advice"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="640">            <span class="s2">"items"</span><span class="p">:</span> <span class="p">[],</span>
-</span><span data-line="641">            <span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"out of time (</span><span class="si">{</span><span class="n">budget</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">s)"</span><span class="p">,</span>
-</span><span data-line="642">        <span class="p">}</span>
-</span><span data-line="643">    <span class="k">return</span> <span class="n">result</span></div>
+</span><span data-line="576"><span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span>
+</span><span data-line="577">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="578">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="579">    <span class="n">files</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="580">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="581">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="582">    <span class="n">fetch</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="583">    <span class="n">budget</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">BUDGET</span><span class="p">,</span>
+</span><span data-line="584">    <span class="n">touches</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Context</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">DFLT_TOUCHES</span><span class="p">,</span>
+</span><span data-line="585">    <span class="n">sources</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Context</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">DFLT_SOURCES</span><span class="p">,</span>
+</span><span data-line="586">    <span class="n">sessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="587">    <span class="n">caller</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="588">    <span class="n">repo_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">_repo_spec_at</span><span class="p">,</span>
+</span><span data-line="589">    <span class="n">branch_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">_branch_at</span><span class="p">,</span>
+</span><span data-line="590">    <span class="n">root_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">repo_root</span><span class="p">,</span>
+</span><span data-line="591">    <span class="n">tracked_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">tracked_files</span><span class="p">,</span>
+</span><span data-line="592"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="593"><span class="w">    </span><span class="sd">"""What the work to be dispatched in ``cwd`` overlaps; JSON-able, never raises.</span>
+</span><span data-line="594">
+</span><span data-line="595"><span class="sd">    ``files`` are declared paths (``--touches``, globs allowed), ``prompt`` the brief,</span>
+</span><span data-line="596"><span class="sd">    ``name`` the session to be started; ``caller`` (default: the session running this,</span>
+</span><span data-line="597"><span class="sd">    :func:`crowsnest.lineage.current_session`) is not compared either. ``touches`` and</span>
+</span><span data-line="598"><span class="sd">    ``sources`` are the ordered readers the module describes. Past ``budget`` seconds the</span>
+</span><span data-line="599"><span class="sd">    check is abandoned (its thread runs on as a daemon) and ``skipped`` says so.</span>
+</span><span data-line="600">
+</span><span data-line="601"><span class="sd">    The result: ``advice`` (:func:`advise`), ``items`` (each with ``kind``, ``label``,</span>
+</span><span data-line="602"><span class="sd">    ``why``, ``shared``, ``sessions``; a change's ``number``/``url``/``fork``),</span>
+</span><span data-line="603"><span class="sd">    ``files`` (what was compared), ``skipped`` (why nothing was) and ``notes`` (what could</span>
+</span><span data-line="604"><span class="sd">    not be read).</span>
+</span><span data-line="605"><span class="sd">    """</span>
+</span><span data-line="606">    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="607">        <span class="s2">"repo"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="608">        <span class="s2">"files"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span data-line="609">        <span class="s2">"advice"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="610">        <span class="s2">"items"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span data-line="611">        <span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="612">        <span class="s2">"notes"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span data-line="613">    <span class="p">}</span>
+</span><span data-line="614">
+</span><span data-line="615">    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">():</span>
+</span><span data-line="616">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="617">            <span class="n">_check</span><span class="p">(</span>
+</span><span data-line="618">                <span class="n">result</span><span class="p">,</span>
+</span><span data-line="619">                <span class="n">cwd</span><span class="p">,</span>
+</span><span data-line="620">                <span class="n">files</span><span class="o">=</span><span class="n">files</span><span class="p">,</span>
+</span><span data-line="621">                <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
+</span><span data-line="622">                <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+</span><span data-line="623">                <span class="n">fetch</span><span class="o">=</span><span class="n">fetch</span><span class="p">,</span>
+</span><span data-line="624">                <span class="n">touches</span><span class="o">=</span><span class="n">touches</span><span class="p">,</span>
+</span><span data-line="625">                <span class="n">sources</span><span class="o">=</span><span class="n">sources</span><span class="p">,</span>
+</span><span data-line="626">                <span class="n">sessions</span><span class="o">=</span><span class="n">sessions</span><span class="p">,</span>
+</span><span data-line="627">                <span class="n">caller</span><span class="o">=</span><span class="n">caller</span><span class="p">,</span>
+</span><span data-line="628">                <span class="n">repo_of</span><span class="o">=</span><span class="n">repo_of</span><span class="p">,</span>
+</span><span data-line="629">                <span class="n">branch_of</span><span class="o">=</span><span class="n">branch_of</span><span class="p">,</span>
+</span><span data-line="630">                <span class="n">root_of</span><span class="o">=</span><span class="n">root_of</span><span class="p">,</span>
+</span><span data-line="631">                <span class="n">tracked_of</span><span class="o">=</span><span class="n">tracked_of</span><span class="p">,</span>
+</span><span data-line="632">            <span class="p">)</span>
+</span><span data-line="633">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- advice must never stop a dispatch</span>
+</span><span data-line="634">            <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">advice</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="n">items</span><span class="o">=</span><span class="p">[],</span> <span class="n">skipped</span><span class="o">=</span><span class="sa">f</span><span class="s2">"check failed: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="635">
+</span><span data-line="636">    <span class="n">worker</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"crowsnest-overlap"</span><span class="p">,</span> <span class="n">daemon</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="637">    <span class="n">worker</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</span><span data-line="638">    <span class="n">worker</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">budget</span><span class="p">)</span>
+</span><span data-line="639">    <span class="k">if</span> <span class="n">worker</span><span class="o">.</span><span class="n">is_alive</span><span class="p">():</span>
+</span><span data-line="640">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="641">            <span class="o">**</span><span class="n">result</span><span class="p">,</span>
+</span><span data-line="642">            <span class="s2">"advice"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="643">            <span class="s2">"items"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span data-line="644">            <span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"out of time (</span><span class="si">{</span><span class="n">budget</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">s)"</span><span class="p">,</span>
+</span><span data-line="645">        <span class="p">}</span>
+</span><span data-line="646">    <span class="k">return</span> <span class="n">result</span></div>
 
-</span><span data-line="644">
-</span><span data-line="645">
-</span><span data-line="646"><span class="k">def</span><span class="w"> </span><span class="nf">_check</span><span class="p">(</span>
-</span><span data-line="647">    <span class="n">result</span><span class="p">,</span>
-</span><span data-line="648">    <span class="n">cwd</span><span class="p">,</span>
-</span><span data-line="649">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="650">    <span class="n">files</span><span class="p">,</span>
-</span><span data-line="651">    <span class="n">prompt</span><span class="p">,</span>
-</span><span data-line="652">    <span class="n">name</span><span class="p">,</span>
-</span><span data-line="653">    <span class="n">fetch</span><span class="p">,</span>
-</span><span data-line="654">    <span class="n">touches</span><span class="p">,</span>
-</span><span data-line="655">    <span class="n">sources</span><span class="p">,</span>
-</span><span data-line="656">    <span class="n">sessions</span><span class="p">,</span>
-</span><span data-line="657">    <span class="n">caller</span><span class="p">,</span>
-</span><span data-line="658">    <span class="n">repo_of</span><span class="p">,</span>
-</span><span data-line="659">    <span class="n">branch_of</span><span class="p">,</span>
-</span><span data-line="660">    <span class="n">root_of</span><span class="p">,</span>
-</span><span data-line="661">    <span class="n">tracked_of</span><span class="p">,</span>
-</span><span data-line="662"><span class="p">):</span>
-</span><span data-line="663">    <span class="n">root</span> <span class="o">=</span> <span class="n">root_of</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span> <span class="k">if</span> <span class="n">cwd</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="664">    <span class="k">if</span> <span class="ow">not</span> <span class="n">root</span><span class="p">:</span>
-</span><span data-line="665">        <span class="n">result</span><span class="p">[</span><span class="s2">"skipped"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"not a git checkout"</span>
-</span><span data-line="666">        <span class="k">return</span>
-</span><span data-line="667">    <span class="n">repo_spec</span> <span class="o">=</span> <span class="n">repo_of</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
-</span><span data-line="668">    <span class="k">if</span> <span class="ow">not</span> <span class="n">repo_spec</span><span class="p">:</span>
-</span><span data-line="669">        <span class="n">result</span><span class="p">[</span><span class="s2">"skipped"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"no GitHub origin"</span>
-</span><span data-line="670">        <span class="k">return</span>
-</span><span data-line="671">    <span class="n">result</span><span class="p">[</span><span class="s2">"repo"</span><span class="p">]</span> <span class="o">=</span> <span class="n">repo_spec</span>
-</span><span data-line="672">    <span class="n">ctx</span> <span class="o">=</span> <span class="n">Context</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">repo_spec</span><span class="o">=</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">tracked</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">tracked_of</span><span class="p">(</span><span class="n">root</span><span class="p">)))</span>
-</span><span data-line="673">    <span class="n">wanted</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">files</span><span class="p">)</span>
-</span><span data-line="674">    <span class="k">for</span> <span class="n">reader</span> <span class="ow">in</span> <span class="n">touches</span><span class="p">:</span>
-</span><span data-line="675">        <span class="n">wanted</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">reader</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">ctx</span><span class="p">))</span>
-</span><span data-line="676">    <span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">expand</span><span class="p">(</span><span class="n">wanted</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">tracked</span><span class="p">))</span>
-</span><span data-line="677">    <span class="n">ctx</span><span class="o">.</span><span class="n">named</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_pr_numbers_named</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">repo_spec</span><span class="p">))</span>
-</span><span data-line="678">    <span class="n">result</span><span class="p">[</span><span class="s2">"files"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span><span class="p">)</span>
-</span><span data-line="679">    <span class="k">if</span> <span class="ow">not</span> <span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">ctx</span><span class="o">.</span><span class="n">named</span><span class="p">:</span>
-</span><span data-line="680">        <span class="n">result</span><span class="p">[</span><span class="s2">"skipped"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"the brief names no file"</span>
-</span><span data-line="681">        <span class="k">return</span>
-</span><span data-line="682">
-</span><span data-line="683">    <span class="n">me</span> <span class="o">=</span> <span class="n">_caller</span><span class="p">()</span> <span class="k">if</span> <span class="n">caller</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">caller</span>
-</span><span data-line="684">    <span class="n">left_out_ids</span> <span class="o">=</span> <span class="p">{</span><span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)}</span> <span class="o">-</span> <span class="p">{</span><span class="s2">""</span><span class="p">,</span> <span class="kc">None</span><span class="p">}</span>
-</span><span data-line="685">    <span class="n">left_out_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">,</span> <span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)}</span> <span class="o">-</span> <span class="p">{</span><span class="s2">""</span><span class="p">,</span> <span class="kc">None</span><span class="p">}</span>
-</span><span data-line="686">    <span class="n">ctx</span><span class="o">.</span><span class="n">fetch</span> <span class="o">=</span> <span class="n">fetch</span>
-</span><span data-line="687">    <span class="n">ctx</span><span class="o">.</span><span class="n">notes</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="s2">"notes"</span><span class="p">]</span>
-</span><span data-line="688">    <span class="n">ctx</span><span class="o">.</span><span class="n">sessions</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
-</span><span data-line="689">        <span class="n">s</span>
-</span><span data-line="690">        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_live_sessions</span><span class="p">()</span> <span class="k">if</span> <span class="n">sessions</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sessions</span><span class="p">)</span>
-</span><span data-line="691">        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">left_out_ids</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">left_out_names</span>
-</span><span data-line="692">    <span class="p">)</span>
-</span><span data-line="693">    <span class="k">for</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">sessions</span><span class="p">:</span>
-</span><span data-line="694">        <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">cwd</span> <span class="ow">and</span> <span class="n">session</span><span class="o">.</span><span class="n">cwd</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">checkouts</span><span class="p">:</span>
-</span><span data-line="695">            <span class="n">spec</span> <span class="o">=</span> <span class="n">repo_of</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-</span><span data-line="696">            <span class="n">ctx</span><span class="o">.</span><span class="n">checkouts</span><span class="p">[</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="697">                <span class="n">spec</span><span class="p">,</span>
-</span><span data-line="698">                <span class="n">branch_of</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">)</span> <span class="k">if</span> <span class="n">spec</span> <span class="o">==</span> <span class="n">repo_spec</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="699">            <span class="p">)</span>
-</span><span data-line="700">    <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Mapping</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="701">    <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">sources</span><span class="p">:</span>
-</span><span data-line="702">        <span class="n">found</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">source</span><span class="p">(</span><span class="n">ctx</span><span class="p">))</span>
-</span><span data-line="703">    <span class="n">result</span><span class="p">[</span><span class="s2">"items"</span><span class="p">]</span> <span class="o">=</span> <span class="n">join</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
-</span><span data-line="704">    <span class="n">result</span><span class="p">[</span><span class="s2">"advice"</span><span class="p">]</span> <span class="o">=</span> <span class="n">advise</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"items"</span><span class="p">])</span>
-</span><span data-line="705">
-</span><span data-line="706">
+</span><span data-line="647">
+</span><span data-line="648">
+</span><span data-line="649"><span class="k">def</span><span class="w"> </span><span class="nf">_check</span><span class="p">(</span>
+</span><span data-line="650">    <span class="n">result</span><span class="p">,</span>
+</span><span data-line="651">    <span class="n">cwd</span><span class="p">,</span>
+</span><span data-line="652">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="653">    <span class="n">files</span><span class="p">,</span>
+</span><span data-line="654">    <span class="n">prompt</span><span class="p">,</span>
+</span><span data-line="655">    <span class="n">name</span><span class="p">,</span>
+</span><span data-line="656">    <span class="n">fetch</span><span class="p">,</span>
+</span><span data-line="657">    <span class="n">touches</span><span class="p">,</span>
+</span><span data-line="658">    <span class="n">sources</span><span class="p">,</span>
+</span><span data-line="659">    <span class="n">sessions</span><span class="p">,</span>
+</span><span data-line="660">    <span class="n">caller</span><span class="p">,</span>
+</span><span data-line="661">    <span class="n">repo_of</span><span class="p">,</span>
+</span><span data-line="662">    <span class="n">branch_of</span><span class="p">,</span>
+</span><span data-line="663">    <span class="n">root_of</span><span class="p">,</span>
+</span><span data-line="664">    <span class="n">tracked_of</span><span class="p">,</span>
+</span><span data-line="665"><span class="p">):</span>
+</span><span data-line="666">    <span class="n">root</span> <span class="o">=</span> <span class="n">root_of</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span> <span class="k">if</span> <span class="n">cwd</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="667">    <span class="k">if</span> <span class="ow">not</span> <span class="n">root</span><span class="p">:</span>
+</span><span data-line="668">        <span class="n">result</span><span class="p">[</span><span class="s2">"skipped"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"not a git checkout"</span>
+</span><span data-line="669">        <span class="k">return</span>
+</span><span data-line="670">    <span class="n">repo_spec</span> <span class="o">=</span> <span class="n">repo_of</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
+</span><span data-line="671">    <span class="k">if</span> <span class="ow">not</span> <span class="n">repo_spec</span><span class="p">:</span>
+</span><span data-line="672">        <span class="n">result</span><span class="p">[</span><span class="s2">"skipped"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"no GitHub origin"</span>
+</span><span data-line="673">        <span class="k">return</span>
+</span><span data-line="674">    <span class="n">result</span><span class="p">[</span><span class="s2">"repo"</span><span class="p">]</span> <span class="o">=</span> <span class="n">repo_spec</span>
+</span><span data-line="675">    <span class="n">ctx</span> <span class="o">=</span> <span class="n">Context</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">repo_spec</span><span class="o">=</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">tracked</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">tracked_of</span><span class="p">(</span><span class="n">root</span><span class="p">)))</span>
+</span><span data-line="676">    <span class="n">wanted</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">files</span><span class="p">)</span>
+</span><span data-line="677">    <span class="k">for</span> <span class="n">reader</span> <span class="ow">in</span> <span class="n">touches</span><span class="p">:</span>
+</span><span data-line="678">        <span class="n">wanted</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">reader</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">ctx</span><span class="p">))</span>
+</span><span data-line="679">    <span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">expand</span><span class="p">(</span><span class="n">wanted</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">tracked</span><span class="p">))</span>
+</span><span data-line="680">    <span class="n">ctx</span><span class="o">.</span><span class="n">named</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_pr_numbers_named</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">repo_spec</span><span class="p">))</span>
+</span><span data-line="681">    <span class="n">result</span><span class="p">[</span><span class="s2">"files"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span><span class="p">)</span>
+</span><span data-line="682">    <span class="k">if</span> <span class="ow">not</span> <span class="n">ctx</span><span class="o">.</span><span class="n">wanted</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">ctx</span><span class="o">.</span><span class="n">named</span><span class="p">:</span>
+</span><span data-line="683">        <span class="n">result</span><span class="p">[</span><span class="s2">"skipped"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"the brief names no file"</span>
+</span><span data-line="684">        <span class="k">return</span>
+</span><span data-line="685">
+</span><span data-line="686">    <span class="n">me</span> <span class="o">=</span> <span class="n">_caller</span><span class="p">()</span> <span class="k">if</span> <span class="n">caller</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">caller</span>
+</span><span data-line="687">    <span class="n">left_out_ids</span> <span class="o">=</span> <span class="p">{</span><span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)}</span> <span class="o">-</span> <span class="p">{</span><span class="s2">""</span><span class="p">,</span> <span class="kc">None</span><span class="p">}</span>
+</span><span data-line="688">    <span class="n">left_out_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">,</span> <span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)}</span> <span class="o">-</span> <span class="p">{</span><span class="s2">""</span><span class="p">,</span> <span class="kc">None</span><span class="p">}</span>
+</span><span data-line="689">    <span class="n">ctx</span><span class="o">.</span><span class="n">fetch</span> <span class="o">=</span> <span class="n">fetch</span>
+</span><span data-line="690">    <span class="n">ctx</span><span class="o">.</span><span class="n">notes</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="s2">"notes"</span><span class="p">]</span>
+</span><span data-line="691">    <span class="n">ctx</span><span class="o">.</span><span class="n">sessions</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+</span><span data-line="692">        <span class="n">s</span>
+</span><span data-line="693">        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_live_sessions</span><span class="p">()</span> <span class="k">if</span> <span class="n">sessions</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sessions</span><span class="p">)</span>
+</span><span data-line="694">        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">left_out_ids</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">left_out_names</span>
+</span><span data-line="695">    <span class="p">)</span>
+</span><span data-line="696">    <span class="k">for</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">sessions</span><span class="p">:</span>
+</span><span data-line="697">        <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">cwd</span> <span class="ow">and</span> <span class="n">session</span><span class="o">.</span><span class="n">cwd</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">checkouts</span><span class="p">:</span>
+</span><span data-line="698">            <span class="n">spec</span> <span class="o">=</span> <span class="n">repo_of</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="699">            <span class="n">ctx</span><span class="o">.</span><span class="n">checkouts</span><span class="p">[</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="700">                <span class="n">spec</span><span class="p">,</span>
+</span><span data-line="701">                <span class="n">branch_of</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">)</span> <span class="k">if</span> <span class="n">spec</span> <span class="o">==</span> <span class="n">repo_spec</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="702">            <span class="p">)</span>
+</span><span data-line="703">    <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Mapping</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="704">    <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">sources</span><span class="p">:</span>
+</span><span data-line="705">        <span class="n">found</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">source</span><span class="p">(</span><span class="n">ctx</span><span class="p">))</span>
+</span><span data-line="706">    <span class="n">result</span><span class="p">[</span><span class="s2">"items"</span><span class="p">]</span> <span class="o">=</span> <span class="n">join</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
+</span><span data-line="707">    <span class="n">result</span><span class="p">[</span><span class="s2">"advice"</span><span class="p">]</span> <span class="o">=</span> <span class="n">advise</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"items"</span><span class="p">])</span>
+</span><span data-line="708">
+</span><span data-line="709">
 <div class="viewcode-block" id="line">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.overlap.html#crowsnest.overlap.line">[docs]</a>
-</span><span data-line="707"><span class="k">def</span><span class="w"> </span><span class="nf">line</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="708"><span class="w">    </span><span class="sd">"""The dispatch line's text for ``result``: ``''`` when there is nothing to say.</span>
-</span><span data-line="709">
-</span><span data-line="710"><span class="sd">    &gt;&gt;&gt; line({'advice': 'stack on feat-x', 'items': [{'kind': 'change', 'label': 'feat-x',</span>
-</span><span data-line="711"><span class="sd">    ...     'why': 'shares files', 'shared': ['a.py'], 'number': 3, 'sessions': ['w1']}]})</span>
-</span><span data-line="712"><span class="sd">    'overlap: stack on feat-x  (#3 feat-x, worked by w1: a.py)'</span>
-</span><span data-line="713"><span class="sd">    """</span>
-</span><span data-line="714">    <span class="k">if</span> <span class="ow">not</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"advice"</span><span class="p">):</span>
-</span><span data-line="715">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="716">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="717">    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"items"</span><span class="p">,</span> <span class="p">()):</span>
-</span><span data-line="718">        <span class="n">head</span> <span class="o">=</span> <span class="n">item</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span>
-</span><span data-line="719">        <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fork"</span><span class="p">):</span>
-</span><span data-line="720">            <span class="n">head</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">item</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="721">        <span class="k">if</span> <span class="n">item</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"change"</span> <span class="ow">and</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessions"</span><span class="p">):</span>
-</span><span data-line="722">            <span class="n">head</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">", worked by </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s1">'sessions'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="723">        <span class="n">what</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"shared"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"why"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="724">        <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="725">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"overlap: </span><span class="si">{</span><span class="n">result</span><span class="p">[</span><span class="s1">'advice'</span><span class="p">]</span><span class="si">}</span><span class="s2">  (</span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span></div>
+</span><span data-line="710"><span class="k">def</span><span class="w"> </span><span class="nf">line</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="711"><span class="w">    </span><span class="sd">"""The dispatch line's text for ``result``: ``''`` when there is nothing to say.</span>
+</span><span data-line="712">
+</span><span data-line="713"><span class="sd">    &gt;&gt;&gt; line({'advice': 'stack on feat-x', 'items': [{'kind': 'change', 'label': 'feat-x',</span>
+</span><span data-line="714"><span class="sd">    ...     'why': 'shares files', 'shared': ['a.py'], 'number': 3, 'sessions': ['w1']}]})</span>
+</span><span data-line="715"><span class="sd">    'overlap: stack on feat-x  (#3 feat-x, worked by w1: a.py)'</span>
+</span><span data-line="716"><span class="sd">    """</span>
+</span><span data-line="717">    <span class="k">if</span> <span class="ow">not</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"advice"</span><span class="p">):</span>
+</span><span data-line="718">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="719">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="720">    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"items"</span><span class="p">,</span> <span class="p">()):</span>
+</span><span data-line="721">        <span class="n">head</span> <span class="o">=</span> <span class="n">item</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span>
+</span><span data-line="722">        <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fork"</span><span class="p">):</span>
+</span><span data-line="723">            <span class="n">head</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">item</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="724">        <span class="k">if</span> <span class="n">item</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"change"</span> <span class="ow">and</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessions"</span><span class="p">):</span>
+</span><span data-line="725">            <span class="n">head</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">", worked by </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s1">'sessions'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="726">        <span class="n">what</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"shared"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"why"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="727">        <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="728">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"overlap: </span><span class="si">{</span><span class="n">result</span><span class="p">[</span><span class="s1">'advice'</span><span class="p">]</span><span class="si">}</span><span class="s2">  (</span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -991,7 +997,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=637309e9"></script>
+      <script src="../../_static/documentation_options.js?v=c70b8df0"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

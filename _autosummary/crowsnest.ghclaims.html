@@ -152,11 +152,18 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#crowsnest.ghclaims.Claim"><code class="docutils literal notranslate"><span class="pre">Claim</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ghclaims.Claim"><code class="docutils literal notranslate"><span class="pre">Claim</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.ghclaims.Claim.as_dict"><code class="docutils literal notranslate"><span class="pre">Claim.as_dict()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ghclaims.Claim.live"><code class="docutils literal notranslate"><span class="pre">Claim.live()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#crowsnest.ghclaims.ClaimHeld"><code class="docutils literal notranslate"><span class="pre">ClaimHeld</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ghclaims.ForgeError"><code class="docutils literal notranslate"><span class="pre">ForgeError</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ghclaims.Target"><code class="docutils literal notranslate"><span class="pre">Target</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.ghclaims.Target.key"><code class="docutils literal notranslate"><span class="pre">Target.key</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ghclaims.Target.ref"><code class="docutils literal notranslate"><span class="pre">Target.ref</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ghclaims.Target.repo"><code class="docutils literal notranslate"><span class="pre">Target.repo</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ghclaims.Target.url"><code class="docutils literal notranslate"><span class="pre">Target.url</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#crowsnest.ghclaims.claim"><code class="docutils literal notranslate"><span class="pre">claim()</span></code></a></li>
@@ -340,6 +347,28 @@ transcript’s content.</p>
 <p>One session’s claim, as its comment says it.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.ghclaims.Claim.as_dict">
+<span class="sig-name descname"><span class="pre">as_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ghclaims.html#Claim.as_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ghclaims.Claim.as_dict" title="Link to this definition">#</a></dt>
+<dd><p>The claim as plain data.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.ghclaims.Claim.live">
+<span class="sig-name descname"><span class="pre">live</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">now</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ghclaims.html#Claim.live"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ghclaims.Claim.live" title="Link to this definition">#</a></dt>
+<dd><p>Whether the claim is still held at <code class="docutils literal notranslate"><span class="pre">now</span></code> (claimed, and not lapsed).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py exception">
@@ -379,6 +408,24 @@ numbers, and GitHub names are case-insensitive.</p>
 <dd class="field-odd"><p>The one name this machine’s record files it under</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.ghclaims.Target.ref">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ref</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.ghclaims.Target.ref" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">owner/name#N</span></code>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.ghclaims.Target.repo">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">repo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.ghclaims.Target.repo" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">owner/name</span></code>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.ghclaims.Target.url">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">url</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.ghclaims.Target.url" title="Link to this definition">#</a></dt>
+<dd><p>The target’s GitHub URL.</p>
 </dd></dl>
 
 </dd></dl>
@@ -674,7 +721,7 @@ registry must not call this, or every claim here is released.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=637309e9"></script>
+      <script src="../_static/documentation_options.js?v=c70b8df0"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

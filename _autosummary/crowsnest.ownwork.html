@@ -154,7 +154,10 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork"><code class="docutils literal notranslate"><span class="pre">OwnWork</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.committed_in"><code class="docutils literal notranslate"><span class="pre">OwnWork.committed_in()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.names_branch"><code class="docutils literal notranslate"><span class="pre">OwnWork.names_branch()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.ran_in"><code class="docutils literal notranslate"><span class="pre">OwnWork.ran_in()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.stashed"><code class="docutils literal notranslate"><span class="pre">OwnWork.stashed()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.text"><code class="docutils literal notranslate"><span class="pre">OwnWork.text</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.wrote"><code class="docutils literal notranslate"><span class="pre">OwnWork.wrote()</span></code></a></li>
 </ul>
 </li>
@@ -312,6 +315,17 @@ the branch names it named without a command (<code class="docutils literal notra
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.names_branch">
+<span class="sig-name descname"><span class="pre">names_branch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">branch</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.names_branch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.names_branch" title="Link to this definition">#</a></dt>
+<dd><p>Whether a command or name mentions <code class="docutils literal notranslate"><span class="pre">branch</span></code> as a whole word.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.ran_in">
 <span class="sig-name descname"><span class="pre">ran_in</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">worktree</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.ran_in"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.ran_in" title="Link to this definition">#</a></dt>
 <dd><p>Did the session run in, edit in, or name this worktree?</p>
@@ -320,6 +334,23 @@ the branch names it named without a command (<code class="docutils literal notra
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.stashed">
+<span class="sig-name descname"><span class="pre">stashed</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.stashed"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.stashed" title="Link to this definition">#</a></dt>
+<dd><p>Whether the session pushed a stash.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.text">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">text</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.ownwork.OwnWork.text" title="Link to this definition">#</a></dt>
+<dd><p>Every command the session ran in the checkout, and the names it used, as one text.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -479,7 +510,7 @@ branch never reached main (the rule priv#443 uses too).</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=637309e9"></script>
+      <script src="../_static/documentation_options.js?v=c70b8df0"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

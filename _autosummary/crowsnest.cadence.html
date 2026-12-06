@@ -156,6 +156,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.cadence.GRACE_S"><code class="docutils literal notranslate"><span class="pre">GRACE_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cadence.RETRIES"><code class="docutils literal notranslate"><span class="pre">RETRIES</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cadence.command_for"><code class="docutils literal notranslate"><span class="pre">command_for()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.cadence.end_group"><code class="docutils literal notranslate"><span class="pre">end_group()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cadence.is_on"><code class="docutils literal notranslate"><span class="pre">is_on()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cadence.pending"><code class="docutils literal notranslate"><span class="pre">pending()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cadence.request"><code class="docutils literal notranslate"><span class="pre">request()</span></code></a></li>
@@ -259,8 +260,8 @@ output is kept under <code class="docutils literal notranslate"><span class="pre
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cadence.command_for" title="crowsnest.cadence.command_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_for</span></code></a>(items, settings)</p></td>
 <td><p>The command lines one run executes for <code class="docutils literal notranslate"><span class="pre">items</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">end_group</span></code>(proc)</p></td>
-<td><p></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.cadence.end_group" title="crowsnest.cadence.end_group"><code class="xref py py-obj docutils literal notranslate"><span class="pre">end_group</span></code></a>(proc)</p></td>
+<td><p>End a run's whole process group: SIGTERM, then SIGKILL after a grace period (the shell alone where there are no process groups).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cadence.is_on" title="crowsnest.cadence.is_on"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_on</span></code></a>(name, *[, state_dir])</p></td>
 <td><p>Whether cadence <code class="docutils literal notranslate"><span class="pre">name</span></code> is switched on (no switch file: off).</p></td>
@@ -319,6 +320,18 @@ output is kept under <code class="docutils literal notranslate"><span class="pre
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.cadence.end_group">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.cadence.</span></span><span class="sig-name descname"><span class="pre">end_group</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">proc</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/cadence.html#end_group"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.cadence.end_group" title="Link to this definition">#</a></dt>
+<dd><p>End a run’s whole process group: SIGTERM, then SIGKILL after a grace period
+(the shell alone where there are no process groups).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -425,7 +438,7 @@ and says how many: their owners deploy themselves from now on.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=637309e9"></script>
+      <script src="../_static/documentation_options.js?v=c70b8df0"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

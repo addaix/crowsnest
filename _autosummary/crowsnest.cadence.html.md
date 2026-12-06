@@ -49,14 +49,14 @@ output is kept under `data_dir()/cadence/<name>/runs/`. Seams: `runner=`
 
 ### Functions
 
-| [`command_for`](#crowsnest.cadence.command_for)(items, settings)                   | The command lines one run executes for `items`.                      |
-|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|
-| `end_group`(proc)                                                                               |                                                                      |
-| [`is_on`](#crowsnest.cadence.is_on)(name, \*[, state_dir])                   | Whether cadence `name` is switched on (no switch file: off).         |
-| [`pending`](#crowsnest.cadence.pending)(name, \*[, state_dir])                 | The requests not yet covered by a successful run, oldest first.      |
-| [`request`](#crowsnest.cadence.request)(name, items, \*[, by, state_dir, ...]) | Ask cadence `name` to run for `items`; `{"accepted", "why", "due"}`. |
-| [`switch`](#crowsnest.cadence.switch)(name, on, \*[, state_dir])              | Switch cadence `name` on or off.                                     |
-| [`tick`](#crowsnest.cadence.tick)(name, \*[, now_please, settings, ...])    | Run cadence `name` once if it is due; what it did, JSON-able.        |
+| [`command_for`](#crowsnest.cadence.command_for)(items, settings)                   | The command lines one run executes for `items`.                                                                                  |
+|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| [`end_group`](#crowsnest.cadence.end_group)(proc)                                | End a run's whole process group: SIGTERM, then SIGKILL after a grace period (the shell alone where there are no process groups). |
+| [`is_on`](#crowsnest.cadence.is_on)(name, \*[, state_dir])                   | Whether cadence `name` is switched on (no switch file: off).                                                                     |
+| [`pending`](#crowsnest.cadence.pending)(name, \*[, state_dir])                 | The requests not yet covered by a successful run, oldest first.                                                                  |
+| [`request`](#crowsnest.cadence.request)(name, items, \*[, by, state_dir, ...]) | Ask cadence `name` to run for `items`; `{"accepted", "why", "due"}`.                                                             |
+| [`switch`](#crowsnest.cadence.switch)(name, on, \*[, state_dir])              | Switch cadence `name` on or off.                                                                                                 |
+| [`tick`](#crowsnest.cadence.tick)(name, \*[, now_please, settings, ...])    | Run cadence `name` once if it is due; what it did, JSON-able.                                                                    |
 
 ### crowsnest.cadence.ALL *= '\*'*
 
@@ -90,6 +90,14 @@ One item and a `command`: that command for it. Several, or [`ALL`](#crowsnest.ca
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.cadence.end_group(proc)
+
+End a run’s whole process group: SIGTERM, then SIGKILL after a grace period
+(the shell alone where there are no process groups).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.cadence.is_on(name, , state_dir=None)
 

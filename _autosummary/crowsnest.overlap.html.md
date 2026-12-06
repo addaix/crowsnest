@@ -90,6 +90,13 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What one check knows: the repository, the work’s files, and the live sessions.
 
+#### branch(session)
+
+The branch `session`’s checkout is on, or `""`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 #### checkouts *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)*
 
 cwd -> (repo spec, branch), read once per directory.
@@ -100,6 +107,17 @@ Whether `session` works in a checkout of this repository.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### *property* markers *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)*
+
+its name and its folder’s name.
+
+* **Type:**
+  The words a brief uses for this repository
+
+#### *property* repo_name *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The repository’s name without its owner.
 
 #### sessions *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)* *= ()*
 

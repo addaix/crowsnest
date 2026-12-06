@@ -152,10 +152,17 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#crowsnest.changeset.Change"><code class="docutils literal notranslate"><span class="pre">Change</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.Change"><code class="docutils literal notranslate"><span class="pre">Change</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.changeset.Change.is_merged"><code class="docutils literal notranslate"><span class="pre">Change.is_merged</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.Change.is_open"><code class="docutils literal notranslate"><span class="pre">Change.is_open</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.Change.ref"><code class="docutils literal notranslate"><span class="pre">Change.ref</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#crowsnest.changeset.ChangeSet"><code class="docutils literal notranslate"><span class="pre">ChangeSet</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.changeset.ChangeSet.carried"><code class="docutils literal notranslate"><span class="pre">ChangeSet.carried</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.ChangeSet.skip"><code class="docutils literal notranslate"><span class="pre">ChangeSet.skip()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.ChangeSet.skipped"><code class="docutils literal notranslate"><span class="pre">ChangeSet.skipped</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.ChangeSet.to_jdict"><code class="docutils literal notranslate"><span class="pre">ChangeSet.to_jdict()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#crowsnest.changeset.DFLT_GATE"><code class="docutils literal notranslate"><span class="pre">DFLT_GATE</span></code></a></li>
@@ -359,7 +366,7 @@ out), <code class="docutils literal notranslate"><span class="pre">dependents=</
 <td><p>One change of a set: where it is, and what it needs.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.ChangeSet" title="crowsnest.changeset.ChangeSet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ChangeSet</span></code></a>([changes, order, errors, carried, ...])</p></td>
-<td><p></p></td>
+<td><p>The changes reachable from one change through <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> lines both ways.</p></td>
 </tr>
 </tbody>
 </table>
@@ -371,12 +378,35 @@ out), <code class="docutils literal notranslate"><span class="pre">dependents=</
 <p>One change of a set: where it is, and what it needs.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.changeset.Change.is_merged">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_merged</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><a class="headerlink" href="#crowsnest.changeset.Change.is_merged" title="Link to this definition">#</a></dt>
+<dd><p>Whether the change has landed (its merge commit is what is installed).</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.changeset.Change.is_open">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_open</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><a class="headerlink" href="#crowsnest.changeset.Change.is_open" title="Link to this definition">#</a></dt>
+<dd><p>Whether the change is still open (its head is what would land).</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.changeset.Change.ref">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ref</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.changeset.Change.ref" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">owner/name#N</span></code>, the key the change is known by in a set.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="crowsnest.changeset.ChangeSet">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">ChangeSet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">changes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">errors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">carried</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skipped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_skipped_n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#ChangeSet"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.ChangeSet" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>The changes reachable from one change through <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> lines both ways.</p>
+<p><code class="docutils literal notranslate"><span class="pre">changes</span></code> maps <code class="docutils literal notranslate"><span class="pre">owner/name#N</span></code> to its <a class="reference internal" href="#crowsnest.changeset.Change" title="crowsnest.changeset.Change"><code class="xref py py-class docutils literal notranslate"><span class="pre">Change</span></code></a>; <code class="docutils literal notranslate"><span class="pre">order</span></code> is the landing
+order; <code class="docutils literal notranslate"><span class="pre">errors</span></code> are what make the set untrustworthy (a set with any is never run
+nor answered from the store); <code class="docutils literal notranslate"><span class="pre">carried</span></code> and <code class="docutils literal notranslate"><span class="pre">skipped</span></code> are described below.
+<a class="reference internal" href="#crowsnest.changeset.ChangeSet.to_jdict" title="crowsnest.changeset.ChangeSet.to_jdict"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_jdict()</span></code></a> is the JSON form <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">changeset</span> <span class="pre">show</span></code> prints.</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py attribute">
@@ -390,6 +420,17 @@ out), <code class="docutils literal notranslate"><span class="pre">dependents=</
 </dl>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.changeset.ChangeSet.skip">
+<span class="sig-name descname"><span class="pre">skip</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#ChangeSet.skip"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.ChangeSet.skip" title="Link to this definition">#</a></dt>
+<dd><p>Record an ignored change; past <a class="reference internal" href="#crowsnest.changeset.MAX_SKIPPED" title="crowsnest.changeset.MAX_SKIPPED"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_SKIPPED</span></code></a> they are only counted.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="crowsnest.changeset.ChangeSet.skipped">
 <span class="sig-name descname"><span class="pre">skipped</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#crowsnest.changeset.ChangeSet.skipped" title="Link to this definition">#</a></dt>
@@ -397,6 +438,17 @@ out), <code class="docutils literal notranslate"><span class="pre">dependents=</
 author, or a repository outside the trusted owners), so a set cannot read as
 complete while one that needs it was left out (#407). At most
 <a class="reference internal" href="#crowsnest.changeset.MAX_SKIPPED" title="crowsnest.changeset.MAX_SKIPPED"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_SKIPPED</span></code></a> are named; the rest are counted in the last entry.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.changeset.ChangeSet.to_jdict">
+<span class="sig-name descname"><span class="pre">to_jdict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#ChangeSet.to_jdict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.ChangeSet.to_jdict" title="Link to this definition">#</a></dt>
+<dd><p>The set as plain JSON-able data: order, changes, errors and what was skipped.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 </dd></dl>
@@ -700,7 +752,7 @@ verdict is never kept: it is no verdict on the changes.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=637309e9"></script>
+      <script src="../_static/documentation_options.js?v=c70b8df0"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

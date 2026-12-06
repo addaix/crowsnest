@@ -86,6 +86,20 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One session’s claim, as its comment says it.
 
+#### as_dict()
+
+The claim as plain data.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### live(now)
+
+Whether the claim is still held at `now` (claimed, and not lapsed).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### *exception* crowsnest.ghclaims.ClaimHeld(message, holder)
 
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
@@ -116,6 +130,18 @@ True
 
 * **Type:**
   The one name this machine’s record files it under
+
+#### *property* ref *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+`owner/name#N`.
+
+#### *property* repo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+`owner/name`.
+
+#### *property* url *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The target’s GitHub URL.
 
 ### crowsnest.ghclaims.claim(target, me, \*, repos=(), never=(), hours=24.0, take_over=False, gh=<function gh_api>, store=None, now=None)
 

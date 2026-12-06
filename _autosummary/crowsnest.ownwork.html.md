@@ -76,12 +76,30 @@ Did a commit-making command run in or name this worktree?
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### names_branch(branch)
+
+Whether a command or name mentions `branch` as a whole word.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### ran_in(worktree)
 
 Did the session run in, edit in, or name this worktree?
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### stashed()
+
+Whether the session pushed a stash.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### *property* text *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Every command the session ran in the checkout, and the names it used, as one text.
 
 #### wrote(path, , root)
 

@@ -82,9 +82,9 @@ out), `dependents=`, `owners=`, `run=`, `gate_of=`, `clone_url=`, `store=`.
 
 ### Classes
 
-| [`Change`](#crowsnest.changeset.Change)(repo, number[, state, head, title, ...])   | One change of a set: where it is, and what it needs.   |
-|----------------------------------------------------------------------------------------------------|--------------------------------------------------------|
-| [`ChangeSet`](#crowsnest.changeset.ChangeSet)([changes, order, errors, carried, ...]) |                                                        |
+| [`Change`](#crowsnest.changeset.Change)(repo, number[, state, head, title, ...])   | One change of a set: where it is, and what it needs.                        |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`ChangeSet`](#crowsnest.changeset.ChangeSet)([changes, order, errors, carried, ...]) | The changes reachable from one change through `Depends-On` lines both ways. |
 
 ### *class* crowsnest.changeset.Change(repo, number, state='', head='', title='', needs=(), author='', merge_commit='')
 
@@ -92,9 +92,28 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One change of a set: where it is, and what it needs.
 
+#### *property* is_merged *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether the change has landed (its merge commit is what is installed).
+
+#### *property* is_open *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether the change is still open (its head is what would land).
+
+#### *property* ref *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+`owner/name#N`, the key the change is known by in a set.
+
 ### *class* crowsnest.changeset.ChangeSet(changes=dict(), order=(), errors=list(), carried=dict(), skipped=list(), \_skipped_n=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The changes reachable from one change through `Depends-On` lines both ways.
+
+`changes` maps `owner/name#N` to its [`Change`](#crowsnest.changeset.Change); `order` is the landing
+order; `errors` are what make the set untrustworthy (a set with any is never run
+nor answered from the store); `carried` and `skipped` are described below.
+[`to_jdict()`](#crowsnest.changeset.ChangeSet.to_jdict) is the JSON form `crowsnest changeset show` prints.
 
 #### carried *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
@@ -103,12 +122,26 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 * **Type:**
   An open change carried by the tip of its repository’s stack
 
+#### skip(text)
+
+Record an ignored change; past [`MAX_SKIPPED`](#crowsnest.changeset.MAX_SKIPPED) they are only counted.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 #### skipped *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
 Changes a search found mentioning one of the set and that were ignored (an outside
 author, or a repository outside the trusted owners), so a set cannot read as
 complete while one that needs it was left out (#407). At most
 [`MAX_SKIPPED`](#crowsnest.changeset.MAX_SKIPPED) are named; the rest are counted in the last entry.
+
+#### to_jdict()
+
+The set as plain JSON-able data: order, changes, errors and what was skipped.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### crowsnest.changeset.DFLT_GATE *= 'python -m pytest -q'*
 
