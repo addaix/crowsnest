@@ -425,3 +425,73 @@ def test_the_event_line_names_the_real_callers_id_only_for_its_own_name(
     own, claimed = events(log)
     assert own["from"] == "me" and own["from_id"] == "me-id"
     assert claimed["from"] == "someone-else" and "from_id" not in claimed
+
+
+@POSIX
+def test_the_peer_pid_of_a_unix_socket_is_this_process():
+    a, b = socket.socketpair()
+    try:
+        assert switchboard._peer_pid(a) in (os.getpid(), None)
+    finally:
+        a.close()
+        b.close()
+
+
+def test_the_peer_pid_is_none_when_the_os_will_not_say():
+    class Closed:
+        def getsockopt(self, *args):
+            raise OSError("no")
+
+    assert switchboard._peer_pid(Closed()) is None
+
+
+def test_the_darwin_start_time_is_ps_in_utc(monkeypatch):
+    seen = {}
+
+    def fake(cmd, **kw):
+        seen.update(cmd=cmd, env=kw["env"])
+        return type("R", (), {"stdout": " Mon  Jan  1 00:00:00 1990\n"})()
+
+    monkeypatch.setattr(switchboard.subprocess, "run", fake)
+    assert switchboard._started_darwin(7) == "Mon Jan 1 00:00:00 1990"
+    assert seen["env"]["TZ"] == "UTC" and seen["env"]["LC_ALL"] == "C"
+    assert seen["cmd"][-2:] == ["-p", "7"]
+
+
+def test_same_process_on_macos_compares_ps_and_fails_closed(monkeypatch):
+    monkeypatch.setattr(switchboard.sys, "platform", "darwin")
+    session = replace(IDLE, proc_start="Mon  Jan 1 00:00:00 1990")
+    monkeypatch.setattr(
+        switchboard, "_started_darwin", lambda pid: "Mon Jan 1 00:00:00 1990"
+    )
+    assert switchboard.same_process(session)
+    monkeypatch.setattr(
+        switchboard, "_started_darwin", lambda pid: "Tue Jan 2 00:00:00 1990"
+    )
+    assert not switchboard.same_process(session)
+
+    def boom(pid):
+        raise OSError("no ps")
+
+    monkeypatch.setattr(switchboard, "_started_darwin", boom)
+    assert not switchboard.same_process(session)
+
+
+def test_same_process_without_proc_fails_closed(monkeypatch, tmp_path):
+    from crowsnest import guard
+
+    monkeypatch.setattr(switchboard.sys, "platform", "linux")
+    monkeypatch.setattr(guard, "PROC", tmp_path / "no-proc")
+    assert not switchboard.same_process(replace(IDLE, proc_start="123"))
+
+
+def test_the_caller_is_the_label_of_the_session_running_this_process(monkeypatch):
+    from crowsnest import registry
+
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    assert switchboard._caller() == switchboard.ANONYMOUS
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s1")
+    monkeypatch.setattr(registry, "live_sessions", lambda home=None: [IDLE])
+    assert switchboard._caller() == "fixer"
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "other")
+    assert switchboard._caller() == switchboard.ANONYMOUS
