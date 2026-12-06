@@ -23,9 +23,15 @@ Two traps the reader handles, both seen in past burns:
 The log only advances while a session of that profile renders its status line, so a stale
 file looks like a flat curve: :attr:`Reading.age_min` says how old the newest line is.
 
+A headless run carries the number too (#350): ``probe`` runs a no-tools ``claude -p`` call
+and reads the ``rate_limit_event`` of its stream, so an unattended night need not wait for a
+status line to render. The reading is appended to the log in the log's own form, so
+``read_usage``, ``pace`` and a burn see it like any other line.
+
 Seams (keyword arguments): ``usage_dir`` (default ``$CLAUDE_USAGE_DIR`` or
 ``~/.local/state/claude-usage``), ``window``, ``max_age_h``, ``reset_drop``,
-``reset_confirm``, ``now``.
+``reset_confirm``, ``now``; for ``probe``: ``runner`` (``(argv, env) -> stdout``, default
+a subprocess), ``model``, ``binary``, ``timeout``.
 """
 
 # The log's ``t`` is the status line's local wall-clock time and the reader compares it with
@@ -35,6 +41,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import tempfile
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -91,6 +99,7 @@ class Reading:
     reset_suspected: bool = False
     five_hour: float | None = None
     lines: int = 0
+    source: str = "status_line"  # or "probe" (#350)
 
     def hours_to_reset(self, *, now: datetime | None = None) -> float | None:
         """Hours from ``now`` (default: now) to the weekly reset, ``None`` when unknown."""
@@ -356,3 +365,124 @@ def read_all(**kw) -> dict[str, Reading | str]:
         except (OSError, ValueError) as exc:
             out[name] = str(exc)
     return out
+
+
+#: The model a probe asks: the smallest, since only the stream's rate-limit event matters.
+DFLT_PROBE_MODEL = "haiku"
+
+#: Seconds a probe may take before it is given up on.
+DFLT_PROBE_TIMEOUT = 90.0
+
+
+def _subprocess_runner(argv: list[str], env: dict[str, str], timeout: float) -> str:
+    """Run ``argv`` in an empty temp dir (no project settings or hooks to load), return stdout."""
+    with tempfile.TemporaryDirectory() as cwd:
+        done = subprocess.run(
+            argv,
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    return done.stdout
+
+
+def parse_probe(stream: str) -> dict:
+    """``{pct, resets_at, status}`` from a ``--output-format stream-json`` stream.
+
+    ``pct`` is in points (the event's ``utilization`` is 0 to 1), ``resets_at`` epoch seconds.
+    The newest ``rate_limit_event`` that carries a ``seven_day`` window wins.
+    ``ValueError`` when the stream holds none.
+
+    >>> ev = {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"seven_day":
+    ...       {"utilization": 0.59, "resetsAt": 5, "status": "allowed"}}}}
+    >>> parse_probe(json.dumps(ev))
+    {'pct': 59.0, 'resets_at': 5, 'status': 'allowed'}
+    """
+    found = None
+    for line in stream.splitlines():
+        if "rate_limit_event" not in line:
+            continue
+        try:
+            week = json.loads(line)["rate_limit_info"]["unifiedWindows"]["seven_day"]
+            found = {
+                "pct": round(float(week["utilization"]) * 100, 2),
+                "resets_at": week.get("resetsAt"),
+                "status": week.get("status"),
+            }
+        except (ValueError, KeyError, TypeError):
+            continue
+    if found is None:
+        raise ValueError("the probe's stream held no seven_day rate_limit_event")
+    return found
+
+
+def probe(
+    profile: str,
+    *,
+    home: str | Path | None = None,
+    usage_dir_: str | Path | None = None,
+    model: str = DFLT_PROBE_MODEL,
+    binary: str | None = None,
+    timeout: float = DFLT_PROBE_TIMEOUT,
+    runner=None,
+    now: datetime | None = None,
+    record: bool = True,
+) -> Reading:
+    """Measure the weekly usage with a headless call, and (``record``) append it to the log (#350).
+
+    Runs ``claude -p`` with no tools and no session file under the account ``home`` selects
+    (default: this process's own), reads the stream's ``rate_limit_event`` and returns it as a
+    :class:`Reading` of age 0. A few hundred tokens a call. The utilization counts the whole
+    point, so a small run reads as an upper bound: no change means under one point.
+    """
+    from crowsnest.account import claude_bin
+    from crowsnest.spawn import child_env
+
+    argv = [
+        binary or claude_bin(),
+        "-p",
+        "Reply OK.",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--model",
+        model,
+        "--no-session-persistence",
+        "--tools",
+        "",
+    ]
+    env = child_env(home=home)
+    env["CROWSNEST_QUIET_HOOKS"] = "1"  # the probe's own hooks wake no watcher
+    run = runner or _subprocess_runner
+    got = parse_probe(run(argv, env, timeout))
+    now = now or datetime.now()
+    if record:
+        folder = usage_dir(usage_dir_)
+        folder.mkdir(parents=True, exist_ok=True)
+        line = json.dumps(
+            {
+                "t": now.strftime("%Y-%m-%d %H:%M:%S"),
+                "rate_limits": {
+                    "seven_day": {
+                        "used_percentage": got["pct"],
+                        "resets_at": got["resets_at"],
+                    }
+                },
+                "source": "probe",
+            }
+        )
+        (folder / f"{profile}.json").write_text(line + "\n")
+        with open(folder / f"{profile}.jsonl", "a") as fh:
+            fh.write(line + "\n")
+    return Reading(
+        profile=profile,
+        pct=got["pct"],
+        resets_at=datetime.fromtimestamp(got["resets_at"]) if got["resets_at"] else None,
+        t=now,
+        age_min=0.0,
+        lines=1,
+        source="probe",
+    )
