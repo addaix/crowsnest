@@ -3228,10 +3228,8 @@ def changeset_validate(ref: str, *, again: bool = False, json: bool = False) -> 
     if json:
         text = _json.dumps(got, indent=2)
     else:
-        lines = [
-            f"{got['verdict']}{' (cached)' if got.get('cached') else ''}: "
-            f"{len(got.get('installs') or ())} trees"
-        ]
+        cached = " (cached)" if got.get("cached") else ""
+        lines = [f"{got['verdict']}{cached}: {len(got.get('installs') or ())} trees"]
         for k, c in got["consumers"].items():
             lines.append(f"  {c['verdict']:<5} {k}  ({c['gate']})")
             lines += [f"      {t}" for t in c["tail"].strip().splitlines()[-15:]]
