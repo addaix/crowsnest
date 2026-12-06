@@ -1141,10 +1141,18 @@ def unseen(
     )
 
 
+def _one_preset(words: tuple) -> str:
+    """The preset word of ``later``, which a CLI takes as zero or one positional (so that
+    ``--until`` can stand in for it): an optional positional would be read as a flag."""
+    if len(words) > 1:
+        raise ValueError(f"later takes one preset, not {len(words)}: {' '.join(words)}")
+    return words[0] if words else ""
+
+
 def later(
     session: str,
-    preset: str,
-    *,
+    *preset: str,
+    until: str = "",
     plan: str = "",
     ignore_changes: bool = False,
     home: str | None = None,
@@ -1156,12 +1164,15 @@ def later(
     It comes back at that time, or sooner if what it asks for changes -- unless
     `--ignore-changes`. `--plan "after the deploy"` records the next step, shown when it
     comes back. The hours are `[attention]` in the config file. Prints the stored record.
-    `--ledger-dir` overrides `[report] ledger_dir`, as for `seen`.
+    `--until <ISO time>` takes an absolute wake time in place of a preset, stored as given
+    (one already past is due at once). `--ledger-dir` overrides `[report] ledger_dir`, as
+    for `seen`.
     """
     return _doc(
         tools.later(
             session,
-            preset,
+            _one_preset(preset),
+            until=until or None,
             plan=plan,
             on_change=not ignore_changes,
             home=home,

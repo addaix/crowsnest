@@ -103,6 +103,31 @@ def test_later_1h_writes_one_document_and_prints_it(home, capsys):
     )
 
 
+def test_later_until_stores_the_given_time_unchanged(home, capsys):
+    """#183: a caller that carries an earlier tap says when it wakes."""
+    main(["later", "shipper", "--until", "2031-05-06T22:30:00Z", "--home", str(home)])
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["state"] == "later"
+    assert attention.instant(printed["later"]["until"]) == datetime(
+        2031, 5, 6, 22, 30, tzinfo=timezone.utc
+    )
+
+
+def test_later_until_in_the_past_is_due_at_once_and_bad_input_is_refused(home, capsys):
+    main(["later", "shipper", "--until", "2001-01-01T00:00:00+00:00", "--home", str(home)])
+    past = json.loads(capsys.readouterr().out)
+    assert attention.instant(past["later"]["until"]) < datetime.now(timezone.utc)
+    from crowsnest import tools
+
+    for args in (
+        {"preset": "1h", "until": "2031-01-01T00:00:00Z"},
+        {},
+        {"until": "tomorrow-ish"},
+    ):
+        with pytest.raises(ValueError):
+            tools.later("shipper", home=str(home), **args)
+
+
 def test_the_acceptance_later_export_undo(home, capsys):
     main(["later", "shipper", "1h", "--plan", "after the deploy", "--home", str(home)])
     capsys.readouterr()

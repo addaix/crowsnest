@@ -2456,8 +2456,9 @@ def unseen(
 
 def later(
     session: str,
-    preset: str,
+    preset: str = "",
     *,
+    until: str | datetime | None = None,
     plan: str = "",
     on_change: bool = True,
     home: str | Path | None = None,
@@ -2472,12 +2473,29 @@ def later(
     ``tomorrow``, ``change`` -- with the hours from the config file's ``[attention]``
     table. ``plan`` is the optional one-line next step; ``on_change=False`` keeps it asleep
     through changes, which ``change`` (no time at all) refuses.
+
+    ``until`` is an absolute wake time instead of a preset (an ISO 8601 time, or a
+    ``datetime``; a naive one is local): for a caller that carries a tap made earlier, who
+    computes the time itself (#183). It is stored as given; one already past is due at
+    once. Give a preset or ``until``, not both.
     """
     from crowsnest.attention import later as _later
     from crowsnest.attention import later_until
     from crowsnest.config import attention_settings
 
-    until = later_until(preset, config=attention_settings(path=config))
+    if until is not None and preset:
+        raise ValueError("give a preset or until, not both")
+    if until is None and not preset:
+        raise ValueError("give a preset (1h, evening, tomorrow, change) or until")
+    if until is not None:
+        if isinstance(until, str):
+            try:
+                until = datetime.fromisoformat(until.strip().replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError(f"until is not an ISO 8601 time: {until!r}") from None
+        until = until if until.tzinfo else until.astimezone()
+    else:
+        until = later_until(preset, config=attention_settings(path=config))
     return _attend(
         session,
         lambda record, rev, was: _later(
