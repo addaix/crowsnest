@@ -18,6 +18,7 @@ crowsnest.changeset
       MAX_CHANGES
       DFLT_GATE
       TAIL_CHARS
+      MAX_SKIPPED
       SEARCH_LIMIT
    
    .. rubric:: Functions

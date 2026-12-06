@@ -155,12 +155,14 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.changeset.Change"><code class="docutils literal notranslate"><span class="pre">Change</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.ChangeSet"><code class="docutils literal notranslate"><span class="pre">ChangeSet</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.changeset.ChangeSet.carried"><code class="docutils literal notranslate"><span class="pre">ChangeSet.carried</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.ChangeSet.skipped"><code class="docutils literal notranslate"><span class="pre">ChangeSet.skipped</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#crowsnest.changeset.DFLT_GATE"><code class="docutils literal notranslate"><span class="pre">DFLT_GATE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.ENVIRONMENT"><code class="docutils literal notranslate"><span class="pre">ENVIRONMENT</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.FAIL"><code class="docutils literal notranslate"><span class="pre">FAIL</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.MAX_CHANGES"><code class="docutils literal notranslate"><span class="pre">MAX_CHANGES</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.changeset.MAX_SKIPPED"><code class="docutils literal notranslate"><span class="pre">MAX_SKIPPED</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.NOTHING"><code class="docutils literal notranslate"><span class="pre">NOTHING</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.PASS"><code class="docutils literal notranslate"><span class="pre">PASS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.changeset.SEARCH_LIMIT"><code class="docutils literal notranslate"><span class="pre">SEARCH_LIMIT</span></code></a></li>
@@ -297,7 +299,10 @@ out), <code class="docutils literal notranslate"><span class="pre">dependents=</
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.TAIL_CHARS" title="crowsnest.changeset.TAIL_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TAIL_CHARS</span></code></a></p></td>
 <td><p>How much of a failing step's output is kept.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.SEARCH_LIMIT" title="crowsnest.changeset.SEARCH_LIMIT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SEARCH_LIMIT</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.MAX_SKIPPED" title="crowsnest.changeset.MAX_SKIPPED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_SKIPPED</span></code></a></p></td>
+<td><p>How many ignored hits a set names one by one (#407).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.SEARCH_LIMIT" title="crowsnest.changeset.SEARCH_LIMIT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SEARCH_LIMIT</span></code></a></p></td>
 <td><p>How many search hits one query asks for; a full page is an error of the set (#423).</p></td>
 </tr>
 </tbody>
@@ -353,7 +358,7 @@ out), <code class="docutils literal notranslate"><span class="pre">dependents=</
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.changeset.Change" title="crowsnest.changeset.Change"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Change</span></code></a>(repo, number[, state, head, title, ...])</p></td>
 <td><p>One change of a set: where it is, and what it needs.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.ChangeSet" title="crowsnest.changeset.ChangeSet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ChangeSet</span></code></a>([changes, order, errors, carried])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.changeset.ChangeSet" title="crowsnest.changeset.ChangeSet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ChangeSet</span></code></a>([changes, order, errors, carried, ...])</p></td>
 <td><p></p></td>
 </tr>
 </tbody>
@@ -370,7 +375,7 @@ out), <code class="docutils literal notranslate"><span class="pre">dependents=</
 
 <dl class="py class">
 <dt class="sig sig-object py" id="crowsnest.changeset.ChangeSet">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">ChangeSet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">changes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">errors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">carried</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#ChangeSet"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.ChangeSet" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">ChangeSet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">changes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">errors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">carried</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skipped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_skipped_n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/changeset.html#ChangeSet"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.changeset.ChangeSet" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <dl class="field-list simple">
 </dl>
@@ -383,6 +388,15 @@ out), <code class="docutils literal notranslate"><span class="pre">dependents=</
 <dd class="field-odd"><p>An open change carried by the tip of its repository’s stack</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="crowsnest.changeset.ChangeSet.skipped">
+<span class="sig-name descname"><span class="pre">skipped</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#crowsnest.changeset.ChangeSet.skipped" title="Link to this definition">#</a></dt>
+<dd><p>Changes a search found mentioning one of the set and that were ignored (an outside
+author, or a repository outside the trusted owners), so a set cannot read as
+complete while one that needs it was left out (#407). At most
+<a class="reference internal" href="#crowsnest.changeset.MAX_SKIPPED" title="crowsnest.changeset.MAX_SKIPPED"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_SKIPPED</span></code></a> are named; the rest are counted in the last entry.</p>
 </dd></dl>
 
 </dd></dl>
@@ -421,6 +435,12 @@ workspace could not be made, nobody’s change) and <code class="docutils litera
 <dt class="sig sig-object py" id="crowsnest.changeset.MAX_CHANGES">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">MAX_CHANGES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">20</span></span><a class="headerlink" href="#crowsnest.changeset.MAX_CHANGES" title="Link to this definition">#</a></dt>
 <dd><p>How many changes a set may hold before <a class="reference internal" href="#crowsnest.changeset.collect" title="crowsnest.changeset.collect"><code class="xref py py-func docutils literal notranslate"><span class="pre">collect()</span></code></a> stops walking.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.changeset.MAX_SKIPPED">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.changeset.</span></span><span class="sig-name descname"><span class="pre">MAX_SKIPPED</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">20</span></span><a class="headerlink" href="#crowsnest.changeset.MAX_SKIPPED" title="Link to this definition">#</a></dt>
+<dd><p>How many ignored hits a set names one by one (#407).</p>
 </dd></dl>
 
 <dl class="py data">
@@ -680,7 +700,7 @@ verdict is never kept: it is no verdict on the changes.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=a8fa9924"></script>
+      <script src="../_static/documentation_options.js?v=637309e9"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

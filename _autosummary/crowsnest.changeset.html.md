@@ -61,6 +61,7 @@ out), `dependents=`, `owners=`, `run=`, `gate_of=`, `clone_url=`, `store=`.
 | [`MAX_CHANGES`](#crowsnest.changeset.MAX_CHANGES)     | How many changes a set may hold before [`collect()`](#crowsnest.changeset.collect) stops walking.                                         |
 | [`DFLT_GATE`](#crowsnest.changeset.DFLT_GATE)       | The gate when the config file names none.                                                                                                                |
 | [`TAIL_CHARS`](#crowsnest.changeset.TAIL_CHARS)      | How much of a failing step's output is kept.                                                                                                             |
+| [`MAX_SKIPPED`](#crowsnest.changeset.MAX_SKIPPED)     | How many ignored hits a set names one by one (#407).                                                                                                     |
 | [`SEARCH_LIMIT`](#crowsnest.changeset.SEARCH_LIMIT)    | How many search hits one query asks for; a full page is an error of the set (#423).                                                                      |
 
 ### Functions
@@ -83,7 +84,7 @@ out), `dependents=`, `owners=`, `run=`, `gate_of=`, `clone_url=`, `store=`.
 
 | [`Change`](#crowsnest.changeset.Change)(repo, number[, state, head, title, ...])   | One change of a set: where it is, and what it needs.   |
 |----------------------------------------------------------------------------------------------------|--------------------------------------------------------|
-| [`ChangeSet`](#crowsnest.changeset.ChangeSet)([changes, order, errors, carried])      |                                                        |
+| [`ChangeSet`](#crowsnest.changeset.ChangeSet)([changes, order, errors, carried, ...]) |                                                        |
 
 ### *class* crowsnest.changeset.Change(repo, number, state='', head='', title='', needs=(), author='', merge_commit='')
 
@@ -91,7 +92,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One change of a set: where it is, and what it needs.
 
-### *class* crowsnest.changeset.ChangeSet(changes=dict(), order=(), errors=list(), carried=dict())
+### *class* crowsnest.changeset.ChangeSet(changes=dict(), order=(), errors=list(), carried=dict(), skipped=list(), \_skipped_n=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -101,6 +102,13 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 * **Type:**
   An open change carried by the tip of its repository’s stack
+
+#### skipped *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+Changes a search found mentioning one of the set and that were ignored (an outside
+author, or a repository outside the trusted owners), so a set cannot read as
+complete while one that needs it was left out (#407). At most
+[`MAX_SKIPPED`](#crowsnest.changeset.MAX_SKIPPED) are named; the rest are counted in the last entry.
 
 ### crowsnest.changeset.DFLT_GATE *= 'python -m pytest -q'*
 
@@ -125,6 +133,10 @@ workspace could not be made, nobody’s change) and `nothing` (no change needs a
 ### crowsnest.changeset.MAX_CHANGES *= 20*
 
 How many changes a set may hold before [`collect()`](#crowsnest.changeset.collect) stops walking.
+
+### crowsnest.changeset.MAX_SKIPPED *= 20*
+
+How many ignored hits a set names one by one (#407).
 
 ### crowsnest.changeset.NOTHING *= 'nothing'*
 
