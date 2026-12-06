@@ -22,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/crowsnest</code>                                                              |
-| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/47698089524">47698089524</a>     |
+| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/47698109470">47698109470</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>129e34c64d58593b92a232846b7dacd61ac35c2d</code> (in the history of the built commit) |
+| Event commit | <code>1891ccdd39140fd11dcb48d2b4fdc810c3a191b0</code> (in the history of the built commit) |
 
 ## Tools
 
