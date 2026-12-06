@@ -1158,3 +1158,88 @@ def test_lookout_sessions_are_the_live_ones_in_a_directory_init_set_up(
     )
     monkeypatch.setattr(tools, "sessions", lambda **kw: [a, b, c])
     assert [s.name for s in courier.lookout_sessions()] == ["a"]
+
+
+# --- coverage lane: what the tick does when the roster or the push service fails ------
+
+
+def _queued(remote, doc_id="w1"):
+    put(
+        remote,
+        "intents",
+        doc_id,
+        {
+            "kind": "tell",
+            "session": "fixer",
+            "text": "hello",
+            "status": "queued",
+            "source": "console",
+        },
+    )
+
+
+def _logged(monkeypatch):
+    from crowsnest import hook
+
+    lines = []
+    monkeypatch.setattr(hook, "log_failure", lambda text: lines.append(text))
+    return lines
+
+
+def test_a_watcher_name_that_matches_several_is_said_so_and_a_broken_roster_is_logged(
+    remote, tmp_path, monkeypatch
+):
+    lines = _logged(monkeypatch)
+    _queued(remote, "a1")
+    _queued(remote, "a2")
+
+    def find(name):
+        if name == "twin":
+            raise KeyError("'twin' is ambiguous: twin@a, twin@b")
+        raise RuntimeError("registry on fire")
+
+    run(remote, tmp_path, deliver_intents=True, watcher=("twin", "other"), find=find)
+    # the intent's own target is looked up by the same find, so both docs are handed on
+    got = [read(remote, "intents", i) for i in ("a1", "a2")]
+    assert {g["delivery"] for g in got} == {"pending"}  # held, with the reasons said
+    assert all("'twin' is ambiguous" in g["answer"] for g in got)
+    assert all("roster could not be read for other" in g["answer"] for g in got)
+    assert any("watcher 'other'" in line and "registry on fire" in line for line in lines)
+
+
+def test_a_lookout_listing_that_fails_is_said_so_and_logged(
+    remote, tmp_path, monkeypatch
+):
+    lines = _logged(monkeypatch)
+    _queued(remote)
+
+    def no_lookouts():
+        raise OSError("cannot list")
+
+    def find(name):
+        raise KeyError(f"no live session matches {name!r}")
+
+    run(remote, tmp_path, deliver_intents=True, find=find, watcher=("gone",),
+        lookouts=no_lookouts)  # fmt: skip
+    got = read(remote, "intents", "w1")
+    assert got["delivery"] == "pending"
+    assert "roster could not be read for the lookout" in got["answer"]
+    assert any("finding the lookout" in line for line in lines)
+
+
+def test_a_push_service_that_raises_is_logged_and_the_hold_stands(
+    remote, tmp_path, monkeypatch
+):
+    from test_courier_approval import HELD
+
+    lines = _logged(monkeypatch)
+    _tell(remote, "v1", source="claude-ai", text="ship it")
+
+    def down(title, body, **kw):
+        raise ConnectionError("push service down")
+
+    run(remote, tmp_path, announce=down, **HELD)
+    assert read(remote, "intents", "v1")["delivery"] == "approval"  # held, not lost
+    assert any(
+        "the push failed" in line and "push service down" in line for line in lines
+    )
