@@ -177,12 +177,23 @@ def append_event(
     events_path: str | Path | None = None,
     max_bytes: int = MAX_EVENT_BYTES,
 ) -> Path:
-    """Append one JSON line to the event log, rotating it first if it has outgrown ``max_bytes``."""
+    """Append one JSON line to the event log, rotating it first if it has outgrown ``max_bytes``.
+
+    Through :class:`dol.atomic.LockedAppender` (#341): one ``O_APPEND`` write under the log's
+    lock, so concurrent writers never interleave; a line torn by a crash or a full disk is
+    completed with its line end before this one, so it cannot swallow it; and the rotation
+    rename is taken under the same lock, which the appender follows to the new file. The
+    format and every reader are unchanged.
+    """
+    from dol.atomic import LockedAppender
+
     path = _events(events_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    rotate(path, max_bytes=max_bytes)
-    with path.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+    data = (json.dumps(record, ensure_ascii=False) + "\n").encode("utf-8")
+    with LockedAppender(path, line_end=b"\n") as log:
+        with log.lock:
+            rotate(path, max_bytes=max_bytes)
+        log.append(data)
     return path
 
 
