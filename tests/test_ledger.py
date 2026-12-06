@@ -34,9 +34,16 @@ def test_state_is_stamped_when_its_words_change_and_not_when_a_turn_rewrites_the
 ):
     """#312: the Stop hook rewrites the file every turn; only a new state moves the stamp."""
     first = update_ledger("w", state="working", ledger_dir=tmp_path)["fields"]
-    again = update_ledger("w", state="working", last_said="x", ledger_dir=tmp_path)["fields"]
+    again = update_ledger("w", state="working", last_said="x", ledger_dir=tmp_path)[
+        "fields"
+    ]
     assert again["state_at"] == first["state_at"] != ""
-    kept = update_ledger("w", state="done — merged", state_at="2026-01-01T00:00:00+00:00", ledger_dir=tmp_path)
+    kept = update_ledger(
+        "w",
+        state="done — merged",
+        state_at="2026-01-01T00:00:00+00:00",
+        ledger_dir=tmp_path,
+    )
     assert kept["fields"]["state_at"] == "2026-01-01T00:00:00+00:00"
     moved = update_ledger("w", state="working — more", ledger_dir=tmp_path)["fields"]
     assert moved["state_at"] > "2026-01-01"
