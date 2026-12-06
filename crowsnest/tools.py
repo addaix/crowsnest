@@ -15,11 +15,12 @@ import os
 import re
 import subprocess
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import replace
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from openloops.tools import show as _openloops_digest
 
@@ -263,10 +264,10 @@ def roster(
     activity: bool = True,
     links: bool | None = None,
     ledger_dir: str | Path | None = None,
-    resolvers=None,
+    resolvers: Iterable[Callable[..., Any]] | None = None,
     text_limit: int = ROSTER_TEXT_LIMIT,
     archive: bool = False,
-    claims_store=None,
+    claims_store: MutableMapping[str, Any] | None = None,
     background=None,
     _pages: dict | None = None,
 ) -> dict:
@@ -372,7 +373,7 @@ def roster(
     return {"sessions": [with_said(r) for r in rows], "counts": _counts(rows), **out}
 
 
-def _held_claims(store=None) -> dict[str, list[str]]:
+def _held_claims(store: MutableMapping[str, Any] | None = None) -> dict[str, list[str]]:
     """Each session's live claims by this machine's record; ``{}`` when unreadable."""
     from crowsnest import ghclaims
 
@@ -386,7 +387,7 @@ def _held_claims(store=None) -> dict[str, list[str]]:
     return held
 
 
-def _archive_states(found, *, config) -> dict[str, dict]:
+def _archive_states(found, *, config: str | Path | None) -> dict[str, dict]:
     """:func:`crowsnest.guard.archivable` for this machine's sessions among ``found``.
 
     Every row of ``found``, other machines' included, tells who is a parent; only this
@@ -411,7 +412,9 @@ def _session_model(pid: int, *, home: str | Path | None = None) -> tuple[str, st
     return session_model(pid, home=home)
 
 
-def _model_row(s: LiveSession, *, home, all_homes: bool, config) -> tuple[str, str]:
+def _model_row(
+    s: LiveSession, *, home: str | Path | None, all_homes: bool, config: str | Path | None
+) -> tuple[str, str]:
     """``(model, source)`` for a roster row (#160); ``('', '')`` for another machine's.
 
     Read off the local process's command line, so a home marked ``remote`` -- whose pids
@@ -437,8 +440,8 @@ def _roster_row(
     *,
     activity: bool = True,
     links: bool = True,
-    ledger_dir=None,
-    resolvers=None,
+    ledger_dir: str | Path | None = None,
+    resolvers: Iterable[Callable[..., Any]] | None = None,
     text_limit: int = ROSTER_TEXT_LIMIT,
     page: dict | None = None,
     home_dir: Path | None = None,
@@ -490,8 +493,8 @@ _NEEDS_THE_REPO = ("from_issue_refs", "from_commits")
 def _links_of(
     row: dict,
     *,
-    ledger_dir=None,
-    resolvers=None,
+    ledger_dir: str | Path | None = None,
+    resolvers: Iterable[Callable[..., Any]] | None = None,
     limit: int | None = ROSTER_LINKS,
     page: dict | None = None,
 ) -> list[dict]:
@@ -558,7 +561,7 @@ def _links_of(
     return values if limit is None else values[:limit]
 
 
-def _ledger_page(name: str, ledger_dir) -> dict:
+def _ledger_page(name: str, ledger_dir: str | Path | None) -> dict:
     """One session's ledger, or an empty one -- never an exception.
 
     A ledger is a file a human edits, so it may be half-written, may hold a byte that is
@@ -580,7 +583,7 @@ def triage(
     all_homes: bool = False,
     config: str | Path | None = None,
     ledger_dir: str | Path | None = None,
-    verdicts=None,
+    verdicts: Sequence[Callable[..., Any]] | None = None,
     owner: str = "",
     activity: bool = True,
 ) -> dict:
@@ -622,10 +625,10 @@ def digest(
     refresh: bool = False,
     cards: bool = False,
     card_limit: int | None = None,
-    ref_state=None,
-    card_store=None,
-    card_fetch=None,
-    synthesiser=None,
+    ref_state: Callable[..., Any] | None = None,
+    card_store: MutableMapping[str, Any] | None = None,
+    card_fetch: Callable[..., Any] | None = None,
+    synthesiser: Callable[..., Any] | None = None,
 ) -> dict:
     """What the person has to do (:mod:`crowsnest.digest`, #213): ``{"found", "markdown",
     "refresh", "made_at"}``. ``found`` is :func:`crowsnest.digest.collect`'s sections,
@@ -665,6 +668,7 @@ def digest(
     kw = {"ref_state": ref_state} if ref_state is not None else {}
     found = _digest.collect(doc, **kw)
     made, card_of = None, None
+    fetch_kw: dict[str, Any] = {"fetch": card_fetch} if card_fetch is not None else {}
     if cards:
         from crowsnest import cards as _cards
 
@@ -677,7 +681,7 @@ def digest(
                 store=store,
                 synthesiser=synthesiser,
                 limit=_cards.DFLT_LIMIT if card_limit is None else card_limit,
-                **({"fetch": card_fetch} if card_fetch is not None else {}),
+                **fetch_kw,
             )
         if made["failed"]:
             notes.append(f"{made['failed']} cards could not be made this time")
@@ -711,14 +715,16 @@ def digest(
     }
 
 
-def _ledgers_for(labels, ledger_dir) -> dict:
+def _ledgers_for(labels, ledger_dir: str | Path | None) -> dict:
     """The ledger page of each named session, read once. A session with no ledger gets an
     empty page rather than no entry, so a caller can tell "read it, there was nothing"
     from "not read yet" and does not go back to disk to find out."""
     return {label: _ledger_page(label, ledger_dir) for label in labels if label}
 
 
-def _configured_ledgers(ledger_dir, *, config=None):
+def _configured_ledgers(
+    ledger_dir: str | Path | None, *, config: str | Path | None = None
+):
     """``ledger_dir``, or the config file's ``[report] ledger_dir`` when it is ``None``.
 
     Those are the ledgers the report, the verbs and the watcher read
@@ -858,7 +864,7 @@ def show(
     recent: int = RECENT_TOOLS,
     links: bool = True,
     ledger_dir: str | Path | None = None,
-    resolvers=None,
+    resolvers: Iterable[Callable[..., Any]] | None = None,
 ) -> dict:
     """One session in full: its registry record, its activity unclipped, and its links.
 
@@ -911,16 +917,16 @@ def report(
     with_lineage: bool = True,
     tz=None,
     stale_after=None,
-    store=None,
+    store: MutableMapping[str, Any] | None = None,
     plain: bool = False,
     row_context: RowContext | None = None,
     open_helper: bool = False,
     console=None,
     refs: bool = False,
-    ref_store=None,
+    ref_store: MutableMapping[str, Any] | None = None,
     actions: bool = False,
-    action_store=None,
-    synthesiser=None,
+    action_store: MutableMapping[str, Any] | None = None,
+    synthesiser: Callable[..., Any] | None = None,
     owed: bool = False,
     owed_path=None,
     blocked: bool = False,
@@ -1240,7 +1246,7 @@ def usage(
     config: str | Path | None = None,
     now=None,
     probe: bool = False,
-    runner=None,
+    runner: Callable[..., Any] | None = None,
 ) -> dict:
     """The weekly usage the status-line log holds (:mod:`crowsnest.usage`), JSON-able.
 
@@ -1315,7 +1321,7 @@ def publish(
     *,
     to: str | None = None,
     command: list[str] | None = None,
-    publisher=None,
+    publisher: Callable[..., Any] | None = None,
     home: str | Path | None = None,
     all_homes: bool = False,
     config: str | Path | None = None,
@@ -1613,7 +1619,7 @@ def push_ledgers(
     mirror: str | None = None,
     ledger_dir: str | Path | None = None,
     config: str | Path | None = None,
-    copy=None,
+    copy: Callable[..., Any] | None = None,
     stamp_path: str | Path | None = None,
 ) -> dict | None:
     """Push this machine's ledger folder to its mirror (:func:`crowsnest.ledger_mirror.push`).
@@ -1676,11 +1682,11 @@ def courier(
     all_homes: bool = False,
     config: str | Path | None = None,
     mirror: str | Path | None = None,
-    copy=None,
-    store=None,
+    copy: Callable[..., Any] | None = None,
+    store: MutableMapping[str, Any] | None = None,
     events_path: str | Path | None = None,
-    find=None,
-    deliver=None,
+    find: Callable[..., Any] | None = None,
+    deliver: Callable[..., Any] | None = None,
     lookouts=None,
 ) -> dict:
     """One courier tick for the page's own console store (:func:`crowsnest.courier.tick`).
@@ -1827,7 +1833,7 @@ def tell(
     home: str | Path | None = None,
     all_homes: bool = False,
     config: str | Path | None = None,
-    deliver=None,
+    deliver: Callable[..., Any] | None = None,
     events_path: str | Path | None = None,
     exact: bool = False,
     expects_reply: bool = False,
@@ -2000,7 +2006,12 @@ def intent_withdraw(
     return intents.withdraw(intent, store=_console_root(store, config), source=source)
 
 
-def _transcript_locator(*, home=None, all_homes: bool = False, config=None):
+def _transcript_locator(
+    *,
+    home: str | Path | None = None,
+    all_homes: bool = False,
+    config: str | Path | None = None,
+):
     """``row -> Path | None``: where the transcript of a question's session is, in the
     home the row was read from."""
     from crowsnest.registry import transcript_path
@@ -2030,12 +2041,12 @@ def questions_rows(
     cache_dir=None,
     now: float | None = None,
     generate: bool = False,
-    gist_store=None,
-    synthesiser=None,
+    gist_store: MutableMapping[str, Any] | None = None,
+    synthesiser: Callable[..., Any] | None = None,
     row_context: RowContext | None = None,
     counts: dict | None = None,
-    half_store=None,
-    half_synthesiser=None,
+    half_store: MutableMapping[str, Any] | None = None,
+    half_synthesiser: Callable[..., Any] | None = None,
 ) -> list[dict]:
     """The person's questions of the last two weeks, one row each (#129).
 
@@ -2614,11 +2625,11 @@ def _attend(
     session: str,
     step,
     *,
-    home=None,
+    home: str | Path | None = None,
     all_homes: bool = False,
-    config=None,
+    config: str | Path | None = None,
     row_context: RowContext | None = None,
-    store=None,
+    store: MutableMapping[str, Any] | None = None,
 ) -> dict:
     """Apply ``step(record, rev, seen_as)`` to ``session``'s attention record and store it.
 
@@ -2659,7 +2670,7 @@ def seen(
     all_homes: bool = False,
     config: str | Path | None = None,
     row_context: RowContext | None = None,
-    store=None,
+    store: MutableMapping[str, Any] | None = None,
 ) -> dict:
     """Mark ``session``'s item seen at its current revision: it dims until it changes."""
     from crowsnest.attention import seen as _seen
@@ -2682,7 +2693,7 @@ def unseen(
     all_homes: bool = False,
     config: str | Path | None = None,
     row_context: RowContext | None = None,
-    store=None,
+    store: MutableMapping[str, Any] | None = None,
 ) -> dict:
     """Mark ``session``'s item unread: it shows as new again."""
     from crowsnest.attention import unseen as _unseen
@@ -2709,7 +2720,7 @@ def later(
     all_homes: bool = False,
     config: str | Path | None = None,
     row_context: RowContext | None = None,
-    store=None,
+    store: MutableMapping[str, Any] | None = None,
 ) -> dict:
     """Put ``session``'s item off until a preset time, or until it changes, whichever first.
 
@@ -2760,7 +2771,7 @@ def done(
     all_homes: bool = False,
     config: str | Path | None = None,
     row_context: RowContext | None = None,
-    store=None,
+    store: MutableMapping[str, Any] | None = None,
 ) -> dict:
     """Mark ``session``'s item handled: hidden until what it asks for changes."""
     from crowsnest.attention import done as _done
@@ -2784,7 +2795,7 @@ def note(
     all_homes: bool = False,
     config: str | Path | None = None,
     row_context: RowContext | None = None,
-    store=None,
+    store: MutableMapping[str, Any] | None = None,
 ) -> dict:
     """Set the note on ``session``'s item; empty text removes it. Nothing reads a note as an
     instruction."""
@@ -2808,7 +2819,7 @@ def undo(
     all_homes: bool = False,
     config: str | Path | None = None,
     row_context: RowContext | None = None,
-    store=None,
+    store: MutableMapping[str, Any] | None = None,
 ) -> dict:
     """Restore ``session``'s attention record to before its last change. One level deep;
     raises ``ValueError`` when there is nothing to undo."""
@@ -2825,7 +2836,9 @@ def undo(
     )
 
 
-def attention_export(*, since: str | None = None, store=None) -> list[dict]:
+def attention_export(
+    *, since: str | None = None, store: MutableMapping[str, Any] | None = None
+) -> list[dict]:
     """Every attention record as its document, oldest change first; ``since`` (an ISO time
     or date) keeps only those changed after it. The shape :func:`attention_import` reads.
     """
@@ -2834,7 +2847,9 @@ def attention_export(*, since: str | None = None, store=None) -> list[dict]:
     return export_docs(since=since, store=store)
 
 
-def attention_import(docs: list[dict], *, store=None) -> dict:
+def attention_import(
+    docs: list[dict], *, store: MutableMapping[str, Any] | None = None
+) -> dict:
     """Take attention documents into the store, last write winning by ``updated_at``.
 
     All are checked before any is written. Returns ``{"written", "kept", "total"}``.
@@ -2884,7 +2899,7 @@ def recap(
     home: str | Path | None = None,
     all_homes: bool = False,
     config: str | Path | None = None,
-    digests_store=None,
+    digests_store: MutableMapping[str, Any] | None = None,
     text_limit: int | None = None,
 ) -> dict:
     """Five lines about one live session, read from disk: the answer to a ``recap`` intent.
@@ -2948,7 +2963,7 @@ def brief(
     home: str | Path | None = None,
     all_homes: bool = False,
     config: str | Path | None = None,
-    digests_store=None,
+    digests_store: MutableMapping[str, Any] | None = None,
 ) -> dict:
     """openloops' digest for one live session: what it has been doing, dated, in its words.
 
@@ -3022,7 +3037,7 @@ def rewatch(
     home: str | Path | None = None,
     config: str | Path | None = None,
     table: Sequence[tuple[int, int, str]] | None = None,
-    deliver=None,
+    deliver: Callable[..., Any] | None = None,
     now: float | None = None,
     state_path: str | Path | None = None,
     events_path: str | Path | None = None,
@@ -3151,10 +3166,10 @@ def archivable(
     evidence: str = "",
     *,
     ledger_dir: str | Path | None = None,
-    store=None,
+    store: MutableMapping[str, Any] | None = None,
     session: Mapping | None = None,
-    gh_claims_store=None,
-    gh=None,
+    gh_claims_store: MutableMapping[str, Any] | None = None,
+    gh: Callable[..., Any] | None = None,
 ) -> dict:
     """Say that the session running this can be archived (#303).
 
@@ -3214,7 +3229,7 @@ def finished(
     idle_hours: float | None = None,
     home: str | Path | None = None,
     config: str | Path | None = None,
-    progress=None,
+    progress: Callable[..., Any] | None = None,
 ) -> dict:
     """Which sessions look finished (ledger says done) and which to review (it says
     nothing), with the ``crowsnest close`` line for the finished. Closes nothing.
@@ -3280,7 +3295,7 @@ def revive(
     resume_prompt: str = DFLT_RESUME_PROMPT,
     home: str | Path | None = None,
     config: str | Path | None = None,
-    spawner=None,
+    spawner: Callable[..., Any] | None = None,
 ) -> dict:
     """Make sure a session named ``name`` runs -- the one it was, when that is possible.
 
@@ -3416,7 +3431,7 @@ def killed_sessions(
     home: str | Path | None = None,
     config: str | Path | None = None,
     statuses: Sequence[str] = UNFINISHED,
-    is_alive=None,
+    is_alive: Callable[..., Any] | None = None,
     from_events: bool = True,
     events_path: str | Path | None = None,
     events_since: str = "3d",
@@ -3606,8 +3621,8 @@ def revive_killed(
     model: str | None = None,
     effort: str = "",
     resume_prompt: str = DFLT_RESUME_PROMPT,
-    spawner=None,
-    is_alive=None,
+    spawner: Callable[..., Any] | None = None,
+    is_alive: Callable[..., Any] | None = None,
 ) -> dict:
     """Resume every unfinished session a reboot killed, each on its own model and effort.
 
@@ -3682,7 +3697,7 @@ def canary(
     wait: float | None = None,
     notify: str | None = None,
     config: str | Path | None = None,
-    runner=None,
+    runner: tuple[Callable[..., Any], Callable[..., Any]] | None = None,
 ) -> dict:
     """Send one canary message to ``session`` through ``hatchway gate`` (``profile``, on
     ``host`` over ssh) and follow it to its answer (:func:`crowsnest.canary.run_canary`).
@@ -3858,7 +3873,7 @@ def schedule_add(
     replace: bool = False,
     dry_run: bool = False,
     config: str | Path | None = None,
-    scheduler=None,
+    scheduler: Callable[..., Any] | None = None,
 ) -> dict:
     """Have whenthen start session ``name`` in ``cwd`` on a calendar (:mod:`crowsnest.schedule`).
 
@@ -3924,7 +3939,9 @@ def schedule_add(
     )
 
 
-def schedule_ls(*, scheduler=None, config: str | Path | None = None) -> list[dict]:
+def schedule_ls(
+    *, scheduler: Callable[..., Any] | None = None, config: str | Path | None = None
+) -> list[dict]:
     """Every scheduled session on this machine, with the open runs in the home it runs in."""
     from crowsnest import schedule
 
@@ -3933,7 +3950,7 @@ def schedule_ls(*, scheduler=None, config: str | Path | None = None) -> list[dic
     )
 
 
-def schedule_rm(name: str, *, scheduler=None) -> dict:
+def schedule_rm(name: str, *, scheduler: Callable[..., Any] | None = None) -> dict:
     """Stop schedule ``name`` (or its whenthen job, ``schedule-NAME``)."""
     from crowsnest import schedule
 
@@ -3955,7 +3972,7 @@ def standing_add(
     home: str | Path | None = None,
     all_homes: bool = False,
     config: str | Path | None = None,
-    scheduler=None,
+    scheduler: Callable[..., Any] | None = None,
 ) -> dict:
     """Keep a standing watch: whenthen tells ``session`` ``text`` every ``every``.
 
@@ -3984,14 +4001,16 @@ def standing_add(
     )
 
 
-def standing_ls(*, session: str | None = None, scheduler=None) -> list[dict]:
+def standing_ls(
+    *, session: str | None = None, scheduler: Callable[..., Any] | None = None
+) -> list[dict]:
     """Every standing watch on this machine, overdue first (:func:`crowsnest.standing.watches`)."""
     from crowsnest import standing
 
     return standing.watches(session=session, scheduler=scheduler)
 
 
-def standing_rm(name: str, *, scheduler=None) -> dict:
+def standing_rm(name: str, *, scheduler: Callable[..., Any] | None = None) -> dict:
     """Stop the standing watch ``name`` (a whenthen job name, as ``standing ls`` lists)."""
     from crowsnest import standing
 
@@ -4002,7 +4021,7 @@ def standing_rm(name: str, *, scheduler=None) -> dict:
 # Claims on GitHub (ADR 0002): which session is working on which issue
 
 
-def _claimer(session: Mapping | None = None, *, config=None) -> dict:
+def _claimer(session: Mapping | None = None, *, config: str | Path | None = None) -> dict:
     """The session running this, as a claim names it: id, name, account and link."""
     from crowsnest.config import homes as _homes
     from crowsnest.lineage import current_session
@@ -4040,8 +4059,8 @@ def claim(
     hours: float | None = None,
     session: Mapping | None = None,
     config: str | Path | None = None,
-    gh=None,
-    store=None,
+    gh: Callable[..., Any] | None = None,
+    store: MutableMapping[str, Any] | None = None,
 ) -> dict:
     """Claim an issue or PR for the session running this (ADR 0002).
 
@@ -4071,8 +4090,8 @@ def release(
     *,
     session: Mapping | None = None,
     config: str | Path | None = None,
-    gh=None,
-    store=None,
+    gh: Callable[..., Any] | None = None,
+    store: MutableMapping[str, Any] | None = None,
 ) -> list[dict]:
     """Release this session's claim on ``target``, or, with none, every claim it holds."""
     from crowsnest import ghclaims
@@ -4087,7 +4106,11 @@ def release(
 
 
 def claims_tick(
-    *, config: str | Path | None = None, gh=None, store=None, alive=None
+    *,
+    config: str | Path | None = None,
+    gh: Callable[..., Any] | None = None,
+    store: MutableMapping[str, Any] | None = None,
+    alive: Iterable[str] | None = None,
 ) -> dict:
     """What a timer runs (ADR 0002): renew the claims of this machine's live sessions
     before they lapse, and release those of sessions that ended. ``alive`` is the live
@@ -4119,8 +4142,8 @@ def claims(
     *,
     mine: bool = False,
     recover_id: str = "",
-    gh=None,
-    store=None,
+    gh: Callable[..., Any] | None = None,
+    store: MutableMapping[str, Any] | None = None,
     config: str | Path | None = None,
 ) -> dict:
     """Who holds what. With ``target``: GitHub's view of that issue (one read). With
@@ -4146,7 +4169,9 @@ def claims(
 # Cross-repository change sets (#314)
 
 
-def changeset_show(ref: str, *, read=None, dependents=None, owners=None) -> dict:
+def changeset_show(
+    ref: str, *, read: Callable[..., Any] | None = None, dependents=None, owners=None
+) -> dict:
     """The set of changes reachable from ``ref`` (a PR URL or ``owner/name#N``) through
     ``Depends-On`` lines both ways, its landing order and its errors
     (:mod:`crowsnest.changeset`). ``ValueError`` for a ``ref`` that names no change."""
@@ -4161,15 +4186,15 @@ def changeset_validate(
     ref: str,
     *,
     again: bool = False,
-    read=None,
+    read: Callable[..., Any] | None = None,
     dependents=None,
     owners=None,
-    store=None,
-    run=None,
-    gate_of=None,
+    store: MutableMapping[str, Any] | None = None,
+    run: Callable[..., Any] | None = None,
+    gate_of: Callable[..., Any] | None = None,
     workspace=None,
-    clone_url=None,
-    head_of=None,
+    clone_url: Callable[..., Any] | None = None,
+    head_of: Callable[..., Any] | None = None,
 ) -> dict:
     """Install every tree of ``ref``'s set into one environment, run each consumer's
     gate, and keep the verdict per plan (:mod:`crowsnest.changeset`)."""
