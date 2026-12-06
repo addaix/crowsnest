@@ -2216,22 +2216,28 @@ def spawn(
     config file turns it off.
 
     `--scheduled` makes this one run of schedule NAME (`crowsnest schedule add`, #225): the
-    session is named `NAME-YYYYMMDD-HHMM`, and nothing starts (exit 0, `skipped: ...`)
-    while an earlier run of NAME is still live in that account.
+    session is named `NAME-YYYYMMDD-HHMM`, and nothing starts (exit 79, `skipped: ...`)
+    while an earlier run of NAME in that account is still at work or waiting, or while
+    two runs of it are open at all.
     """
     if not cwd:
         raise ValueError("spawn requires --cwd <dir>")
     if scheduled:
         from crowsnest import schedule as _schedule
+        from crowsnest.account import account_home
 
         if resume:
             raise ValueError("--scheduled starts a new run; it cannot --resume")
         _schedule.check_name(name)
-        where = home or (_profile_home(profile) if profile else None)
-        alive = _schedule.live_run(name, tools.sessions(home=where))
-        if alive:
-            return f"skipped: {alive}, an earlier run of {name}, is still live"
+        # One home for the check and the spawn: the check must read where it starts.
+        where = account_home(home=home, profile=profile)
+        home, profile = (str(where) if where is not None else None), ""
+        why = _schedule.blocked(name, tools.sessions(home=home))
+        if why:
+            print(f"skipped: {why}")
+            raise SystemExit(_schedule.EX_SKIPPED)
         name = _schedule.run_name(name)
+        wait = max(wait, _schedule.SCHEDULED_WAIT)
     stray = unexpanded_vars(prompt)
     if stray:
         note = (
@@ -2293,13 +2299,6 @@ def spawn(
         print(text)
         raise SystemExit(EX_UNREGISTERED)
     return text
-
-
-def _profile_home(profile: str) -> str:
-    """The home a ``--profile`` name selects, as ``spawn`` will start the session in."""
-    from crowsnest.account import profile_home
-
-    return str(profile_home(profile))
 
 
 def _usage_note(account: str | None, resume: str = "") -> str:
@@ -3103,6 +3102,10 @@ def schedule_add(
     model: str | None = None,
     effort: str = "",
     add_dirs: str = "",
+    home: str | None = None,
+    profile: str = "",
+    permission_mode: str | None = None,
+    confirmed_by: str = "",
     replace: bool = False,
     dry_run: bool = False,
     json: bool = False,
@@ -3110,9 +3113,13 @@ def schedule_add(
     """Start session NAME in `--cwd` with the prompt on a calendar (`--every 1w`, `--cron`).
 
     whenthen runs `crowsnest spawn NAME --scheduled` at each time: the run is named
-    `NAME-YYYYMMDD-HHMM`, and none starts while an earlier run is still live. The account
-    is this one (pinned with `--home`); `--model` defaults as `spawn`'s does. The prompt
-    is `--prompt`, `--prompt-file`, or stdin. `crowsnest schedule ls` lists them.
+    `NAME-YYYYMMDD-HHMM`; none starts while an earlier run is at work or waiting, or while
+    two are open. What a run cannot inherit is decided now and written into it: the
+    account (`--home`/`--profile`, else this one) and the permission mode (else the one
+    `spawn` would pick here). `--model` defaults as `spawn`'s does. The prompt is
+    `--prompt`, `--prompt-file`, or stdin. A schedule starts an agent unattended:
+    `--confirmed-by WHO` says who asked for it (`-d` first to read the echo line).
+    `crowsnest schedule ls` lists them.
     """
     if not cwd:
         raise ValueError("schedule add requires --cwd <dir>")
@@ -3129,6 +3136,10 @@ def schedule_add(
         model=model,
         effort=effort,
         add_dirs=add_dirs,
+        home=home,
+        profile=profile,
+        permission_mode=permission_mode,
+        confirmed_by=confirmed_by,
         replace=replace,
         dry_run=dry_run,
     )
@@ -3149,15 +3160,20 @@ def schedule_ls(*, json: bool = False) -> str:
         return "no scheduled sessions"
     return "\n".join(
         f"{r['name']}  ({r['when']}; next {r['next']}); last {r['last_status'] or 'never'}"
-        + (f"; live: {r['live_run']}" if r["live_run"] else "")
+        + (
+            "; open: "
+            + ", ".join(f"{o['label']} ({o['status']})" for o in r["open_runs"])
+            if r["open_runs"]
+            else ""
+        )
         for r in rows
     )
 
 
-def schedule_rm(job: str) -> str:
-    """Stop schedule JOB (`schedule-NAME`, as `schedule ls --json` lists it)."""
-    out = tools.schedule_rm(job)
-    return f"stopped {job}; its definition is kept at {out.get('kept_at')}"
+def schedule_rm(name: str) -> str:
+    """Stop schedule NAME (or its whenthen job, `schedule-NAME`)."""
+    out = tools.schedule_rm(name)
+    return f"stopped {out.get('removed')}; its definition is kept at {out.get('kept_at')}"
 
 
 _commands = [

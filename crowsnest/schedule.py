@@ -7,14 +7,19 @@ command, which
 
 - names each run ``NAME-YYYYMMDD-HHMM`` (:func:`run_name`), so runs never collide and the
   roster shows which run is which;
-- starts nothing while an earlier run of the same schedule is still live
-  (:func:`live_run`), and says so in the run's log: one live run per schedule is the
-  cap, and the machine's own cap (``guard.gate``, exit 75) still applies on top;
-- pins the account (``--home``): a scheduled run has no ``CLAUDE_CONFIG_DIR``.
+- starts nothing (exit :data:`EX_SKIPPED`, so whenthen records the run as failed and it
+  shows) while an earlier run of the same schedule is still at work or waiting on its
+  person, or while :data:`MAX_LIVE` runs of it are open at all (:func:`blocked`). An
+  earlier run that finished and sits idle does not block the next: a Claude Code
+  session never exits on its own, and the schedule must not stop after its first run;
+- carries what was decided when the schedule was made: the account (``--home``) and the
+  permission mode, since a scheduled run has neither a ``CLAUDE_CONFIG_DIR`` nor a
+  spawning session to inherit them from. The machine's own cap (``guard.gate``, exit 75)
+  still applies on top.
 
 A run is found afterwards as a roster row named ``NAME-...``, by its whenthen run record
 (``whenthen runs schedule-NAME``, whose log holds the spawn's printed row), and by
-:func:`schedules`, which lists each schedule with its last run and its live run.
+:func:`schedules`, which lists each schedule with its last run and its open runs.
 
 Seam: ``scheduler=``, the same whenthen-shaped object as :mod:`crowsnest.standing`.
 """
@@ -23,11 +28,17 @@ from __future__ import annotations
 
 import re
 import shlex
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
-from pathlib import PurePath
 
-from crowsnest.standing import RUNS_READ, dflt_scheduler, last_ok, period_of
+from crowsnest.standing import (
+    crowsnest_args,
+    dflt_scheduler,
+    job_rows,
+    last_ok,
+    period_of,
+    slug,
+)
 
 #: The prefix of the whenthen jobs :func:`add` names.
 PREFIX = "schedule-"
@@ -35,9 +46,23 @@ PREFIX = "schedule-"
 #: How long a run's command may take: spawn waits for the session to register.
 TIMEOUT = "15m"
 
+#: How long a scheduled spawn waits for its session to register: a cold start from
+#: launchd (a new tmux server, MCP servers) takes longer than an interactive one.
+SCHEDULED_WAIT = 180.0
+
+#: Open runs of one schedule past which no new run starts, idle ones included.
+MAX_LIVE = 2
+
+#: The exit of a run that started nothing: non-zero, so whenthen records it as failed.
+EX_SKIPPED = 79
+
+#: Session statuses that are not "finished and waiting for its next instruction".
+_AT_WORK = frozenset({"busy", "shell", "waiting"})
+
 _STAMP = "%Y%m%d-%H%M"
 _RUN = re.compile(r"-\d{8}-\d{4}$")
-_UNSAFE = re.compile(r"[^a-z0-9._-]+")
+
+_SCHEDULERS = "scheduled sessions"
 
 
 def run_name(name: str, *, now: datetime | None = None) -> str:
@@ -66,25 +91,58 @@ def is_run_of(label: str, name: str) -> bool:
     return label.startswith(name) and bool(_RUN.fullmatch(label[len(name) :]))
 
 
-def live_run(name: str, sessions: Iterable) -> str | None:
-    """The label of a live session that is a run of ``name``, else ``None``."""
-    for session in sessions:
-        label = getattr(session, "label", None) or session.get("label", "")
-        if is_run_of(label, name):
-            return label
+def _field(session, key: str) -> str:
+    if isinstance(session, Mapping):
+        return str(session.get(key) or "")
+    return str(getattr(session, key, "") or "")
+
+
+def open_runs(name: str, sessions: Iterable) -> list[dict]:
+    """The live sessions that are runs of ``name``: ``[{label, status}]``."""
+    return [
+        {"label": _field(s, "label"), "status": _field(s, "status")}
+        for s in sessions
+        if is_run_of(_field(s, "label"), name)
+    ]
+
+
+def blocked(name: str, sessions: Iterable, *, max_live: int = MAX_LIVE) -> str | None:
+    """Why no new run of ``name`` should start now, or ``None``.
+
+    >>> s = lambda label, status: {'label': label, 'status': status}
+    >>> blocked('w', [s('w-20261130-0900', 'idle')]) is None
+    True
+    >>> blocked('w', [s('w-20261130-0900', 'waiting')])
+    'w-20261130-0900, an earlier run of w, is still waiting'
+    >>> blocked('w', [s('w-20261123-0900', 'idle'), s('w-20261130-0900', 'idle')])
+    '2 runs of w are still open (w-20261123-0900, w-20261130-0900); close the finished ones'
+    """
+    runs = open_runs(name, sessions)
+    for run in runs:
+        if run["status"] in _AT_WORK:
+            return f"{run['label']}, an earlier run of {name}, is still {run['status']}"
+    if len(runs) >= max_live:
+        labels = ", ".join(r["label"] for r in runs)
+        return f"{len(runs)} runs of {name} are still open ({labels}); close the finished ones"
     return None
 
 
 def job_name(name: str) -> str:
-    """The whenthen job of schedule ``name``.
+    """The whenthen job of schedule ``name``; an existing job name is kept as it is.
 
     >>> job_name('Weekly Review')
     'schedule-weekly-review'
+    >>> job_name('schedule-weekly-review')
+    'schedule-weekly-review'
     """
-    slug = _UNSAFE.sub("-", name.strip().lower()).strip("-._")
-    if not slug:
+    if name.startswith(PREFIX):
+        return name
+    key = slug(name)
+    if not key:
         raise ValueError(f"cannot make a job name from {name!r}")
-    return (PREFIX + slug)[:80].rstrip("-._")
+    if len(PREFIX + key) > 80:
+        raise ValueError(f"{name!r} is too long to name a schedule")
+    return PREFIX + key
 
 
 def check_name(name: str) -> str:
@@ -106,6 +164,7 @@ def spawn_argv(
     cwd: str,
     prompt: str,
     home: str = "",
+    permission_mode: str | None = None,
     model: str | None = None,
     effort: str = "",
     add_dirs: str = "",
@@ -113,14 +172,16 @@ def spawn_argv(
 ) -> list[str]:
     """The command one run executes. Values are joined to their flags.
 
-    >>> spawn_argv('weekly-review', cwd='/w', prompt='-review', home='/h')
-    ... # doctest: +NORMALIZE_WHITESPACE
+    >>> spawn_argv('weekly-review', cwd='/w', prompt='-review', home='/h',
+    ...            permission_mode='')  # doctest: +NORMALIZE_WHITESPACE
     ['crowsnest', 'spawn', 'weekly-review', '--scheduled', '--cwd=/w', '--home=/h',
-     '--prompt=-review']
+     '--permission-mode=', '--prompt=-review']
     """
     argv = [binary, "spawn", name, "--scheduled", f"--cwd={cwd}"]
     if home:
         argv.append(f"--home={home}")
+    if permission_mode is not None:
+        argv.append(f"--permission-mode={permission_mode}")
     if model is not None:
         argv.append(f"--model={model}")
     if effort:
@@ -128,6 +189,16 @@ def spawn_argv(
     if add_dirs:
         argv.append(f"--add-dirs={add_dirs}")
     return [*argv, f"--prompt={prompt}"]
+
+
+def _value(args: Sequence[str], flag: str) -> str | None:
+    """The value of ``--flag=value`` (or ``--flag value``) in ``args``, else ``None``."""
+    for i, arg in enumerate(args):
+        if arg.startswith(flag + "="):
+            return arg[len(flag) + 1 :]
+        if arg == flag and i + 1 < len(args):
+            return args[i + 1]
+    return None
 
 
 def target_of(argv: Sequence[str]) -> str | None:
@@ -138,14 +209,10 @@ def target_of(argv: Sequence[str]) -> str | None:
     >>> target_of(['/bin/crowsnest', 'spawn', 'w', '--cwd=/x']) is None
     True
     """
-    argv = [str(a) for a in argv]
-    if len(argv) > 2 and argv[1:3] == ["-m", "crowsnest"]:
-        argv = ["crowsnest", *argv[3:]]
-    if len(argv) < 3 or PurePath(argv[0]).stem.lower() != "crowsnest":
+    args = crowsnest_args(argv)
+    if not args or len(args) < 2 or args[0] != "spawn" or "--scheduled" not in args:
         return None
-    if argv[1] != "spawn" or "--scheduled" not in argv or argv[2].startswith("-"):
-        return None
-    return argv[2]
+    return None if args[1].startswith("-") else args[1]
 
 
 def add(
@@ -156,9 +223,11 @@ def add(
     every: str = "",
     cron: str = "",
     home: str = "",
+    permission_mode: str | None = None,
     model: str | None = None,
     effort: str = "",
     add_dirs: str = "",
+    confirmed_by: str = "",
     replace: bool = False,
     dry_run: bool = False,
     scheduler=None,
@@ -166,18 +235,26 @@ def add(
 ) -> dict:
     """Start session ``name`` in ``cwd`` with ``prompt`` every ``every`` (or on ``cron``).
 
-    Returns whenthen's answer (``echo``, ``warnings``) plus ``name`` and ``job``.
+    A schedule starts an agent unattended, so a real one (not ``dry_run``) needs
+    ``confirmed_by``: who asked for it. Returns whenthen's answer (``echo``,
+    ``warnings``) plus ``name`` and ``job``.
     """
     check_name(name)
     if bool(every) == bool(cron):
         raise ValueError("say when: exactly one of --every (1w, 1d) or --cron")
     if not prompt.strip():
         raise ValueError("a scheduled session needs its prompt")
+    if not dry_run and not confirmed_by.strip():
+        raise ValueError(
+            "a schedule starts an agent unattended: say who asked for it with "
+            "--confirmed-by <who> (try --dry-run first)"
+        )
     argv = spawn_argv(
         name,
         cwd=cwd,
         prompt=prompt,
         home=home,
+        permission_mode=permission_mode,
         model=model,
         effort=effort,
         add_dirs=add_dirs,
@@ -185,13 +262,15 @@ def add(
     )
     job = job_name(name)
     when = {"every": every} if every else {"cron": cron}
-    sched = scheduler or dflt_scheduler()
+    sched = scheduler or dflt_scheduler(_SCHEDULERS)
     out = sched.add(
         job,
         command=shlex.join(argv),
         **when,
         overlap="skip",
         timeout=TIMEOUT,
+        confirmed_by=confirmed_by.strip() or None,
+        source="crowsnest schedule add",
         replace=replace,
         dry_run=dry_run,
     )
@@ -199,14 +278,23 @@ def add(
 
 
 def schedule_of(
-    shown: Mapping, *, runs: Sequence[Mapping] | None = None, sessions: Iterable = ()
+    shown: Mapping,
+    *,
+    runs: Sequence[Mapping] | None = None,
+    sessions_of: Callable[[str | None], Iterable] = lambda home: (),
 ) -> dict | None:
-    """A schedule's row from whenthen's ``show`` of one job, or ``None`` if not one."""
+    """A schedule's row from whenthen's ``show`` of one job, or ``None`` if not one.
+
+    ``sessions_of(home)`` gives the live sessions of the home the schedule runs in
+    (``None``: the default one), for the row's ``open_runs``.
+    """
     job = shown.get("job") or {}
     task = job.get("task") or {}
-    name = target_of(task.get("argv") or []) if task.get("kind") == "command" else None
+    argv = task.get("argv") or [] if task.get("kind") == "command" else []
+    name = target_of(argv)
     if name is None:
         return None
+    home = _value(crowsnest_args(argv) or [], "--home")
     runs = list(shown.get("runs") or []) if runs is None else list(runs)
     newest = runs[0] if runs else {}
     ok_at = last_ok(runs)
@@ -214,6 +302,7 @@ def schedule_of(
     return {
         "name": name,
         "job": job.get("name") or shown.get("name"),
+        "home": home,
         "when": shown.get("when"),
         "period_s": int(period.total_seconds()) if period else None,
         "state": shown.get("state"),
@@ -221,37 +310,34 @@ def schedule_of(
         "last_status": newest.get("status"),
         "last_at": newest.get("started_at") or newest.get("scheduled_for"),
         "last_ok_at": ok_at.isoformat(timespec="seconds") if ok_at else None,
-        "live_run": live_run(name, sessions),
+        "open_runs": open_runs(name, sessions_of(home)),
     }
 
 
-def schedules(*, scheduler=None, sessions: Iterable = ()) -> list[dict]:
-    """Every scheduled session whenthen keeps on this machine, by name.
+def schedules(
+    *,
+    scheduler=None,
+    sessions_of: Callable[[str | None], Iterable] = lambda home: (),
+) -> list[dict]:
+    """Every scheduled session whenthen keeps on this machine, by name."""
+    seen: dict = {}
 
-    ``sessions`` (the live ones) fills each row's ``live_run``. A job that cannot be read
-    is skipped.
-    """
-    sched = scheduler or dflt_scheduler()
-    sessions = list(sessions)
-    rows = []
-    for summary in sched.ls():
-        job = summary.get("name")
-        if not job or "error" in summary:
-            continue
-        try:
-            shown = sched.show(job)
-            runs = sched.runs(job, limit=RUNS_READ) if hasattr(sched, "runs") else None
-        except (ValueError, KeyError, OSError):
-            continue
-        row = schedule_of(shown, runs=runs, sessions=sessions)
-        if row:
-            rows.append(row)
+    def cached(home):
+        if home not in seen:
+            seen[home] = list(sessions_of(home))
+        return seen[home]
+
+    rows = job_rows(
+        scheduler or dflt_scheduler(_SCHEDULERS),
+        lambda shown, runs: schedule_of(shown, runs=runs, sessions_of=cached),
+    )
     return sorted(rows, key=lambda r: r["name"])
 
 
-def remove(job: str, *, scheduler=None) -> dict:
-    """Stop a schedule (``job`` as :func:`schedules` lists it); whenthen keeps it aside."""
-    sched = scheduler or dflt_scheduler()
+def remove(name: str, *, scheduler=None) -> dict:
+    """Stop schedule ``name`` (or its job, ``schedule-NAME``); whenthen keeps it aside."""
+    sched = scheduler or dflt_scheduler(_SCHEDULERS)
+    job = job_name(name)
     if schedule_of(sched.show(job)) is None:
         raise ValueError(f"{job!r} is a whenthen job but not a scheduled session")
     return sched.rm(job)

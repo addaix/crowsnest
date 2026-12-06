@@ -3626,30 +3626,56 @@ def schedule_add(
     effort: str = "",
     add_dirs: str = "",
     home: str | Path | None = None,
+    profile: str = "",
+    permission_mode: str | None = None,
+    confirmed_by: str = "",
     replace: bool = False,
     dry_run: bool = False,
+    config: str | Path | None = None,
     scheduler=None,
 ) -> dict:
     """Have whenthen start session ``name`` in ``cwd`` on a calendar (:mod:`crowsnest.schedule`).
 
-    ``cwd`` must be a directory now; ``home`` (default: this process's) is pinned into
-    each run, since a scheduled run has no ``CLAUDE_CONFIG_DIR``.
+    What a scheduled run cannot inherit is decided here and written into its command:
+    the account (``home``/``profile``/``$CROWSNEST_PROFILE`` as ``spawn`` reads them,
+    else this process's) and the permission mode (``permission_mode``, else
+    :func:`crowsnest.spawn.pick_permission_mode` here and now). ``cwd`` and each of
+    ``add_dirs`` are made absolute; ``cwd`` must be a directory the account trusts, or
+    every run would stop at the trust dialog.
     """
     from crowsnest import schedule
+    from crowsnest.account import account_home
+    from crowsnest.spawn import pick_permission_mode, trusted
 
     folder = Path(cwd).expanduser()
     if not folder.is_dir():
         raise ValueError(f"--cwd {cwd} is not a directory")
+    where = Path(
+        claude_home(account_home(home=home, profile=profile, config=config))
+    ).expanduser()
+    if trusted(folder, home=where) is False:
+        raise ValueError(
+            f"{folder} is not a trusted folder for {where}: start one session there first "
+            "(`crowsnest spawn ... --trust`), or every run would wait at the trust dialog"
+        )
+    dirs = ",".join(
+        str(Path(d.strip()).expanduser().resolve())
+        for d in add_dirs.split(",")
+        if d.strip()
+    )
+    mode = pick_permission_mode(permission_mode, config=config)
     return schedule.add(
         name,
         cwd=str(folder.resolve()),
         prompt=prompt,
         every=every,
         cron=cron,
-        home=str(Path(claude_home(home)).expanduser().resolve()),
+        home=str(where.resolve()),
+        permission_mode=mode,
         model=model,
         effort=effort,
-        add_dirs=add_dirs,
+        add_dirs=dirs,
+        confirmed_by=confirmed_by,
         replace=replace,
         dry_run=dry_run,
         scheduler=scheduler,
@@ -3657,19 +3683,19 @@ def schedule_add(
 
 
 def schedule_ls(*, scheduler=None, config: str | Path | None = None) -> list[dict]:
-    """Every scheduled session on this machine, with its live run (every local home read)."""
+    """Every scheduled session on this machine, with the open runs in the home it runs in."""
     from crowsnest import schedule
 
     return schedule.schedules(
-        scheduler=scheduler, sessions=sessions(all_homes=True, config=config)
+        scheduler=scheduler, sessions_of=lambda home: sessions(home=home)
     )
 
 
-def schedule_rm(job: str, *, scheduler=None) -> dict:
-    """Stop the schedule whose whenthen job is ``job``."""
+def schedule_rm(name: str, *, scheduler=None) -> dict:
+    """Stop schedule ``name`` (or its whenthen job, ``schedule-NAME``)."""
     from crowsnest import schedule
 
-    return schedule.remove(job, scheduler=scheduler)
+    return schedule.remove(name, scheduler=scheduler)
 
 
 # --------------------------------------------------------------------------------------
