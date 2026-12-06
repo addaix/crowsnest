@@ -40,7 +40,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
@@ -816,6 +816,9 @@ def tick(
     posted: list[str] = list(state.get("posted") or [])[-POSTED_KEPT:]
     # Intents whose line is in the event log: written once, whatever the document says.
     logged: list[str] = list(state.get("logged") or [])[-POSTED_KEPT:]
+    # Intents whose hop to another machine failed or lost its answer (#452): hopped to
+    # again while held, whatever the synced copy says, since the far side may have posted.
+    hopped: list[str] = list(state.get("hopped") or [])[-POSTED_KEPT:]
 
     # Intents the owner approved on the page, and those already announced: kept here as
     # well, so an approval is never a field a document can carry in.
@@ -893,6 +896,11 @@ def tick(
             **(
                 {"tried": dict(list(tried.items())[-POSTED_KEPT:])}
                 if tried or "tried" in state
+                else {}
+            ),
+            **(
+                {"hopped": hopped[-POSTED_KEPT:]}
+                if hopped or "hopped" in state
                 else {}
             ),
             **(
@@ -997,6 +1005,7 @@ def tick(
                 watcher=watcher,
                 lookouts=lookouts,
                 logged=intent in logged,
+                rehop=intent in hopped,
                 approved=f"{intent}:{_digest(doc)}" in approved
                 and (doc.get("approval") or {}).get("state") == "approved",
             )
@@ -1015,6 +1024,12 @@ def tick(
             }
         summary[routed["counted"]] += 1
         spent(intent, routed["counted"])
+        if routed.get("hop_failed") != (intent in hopped):
+            if intent in hopped:
+                hopped.remove(intent)
+            else:
+                hopped.append(intent)
+            remember()
         if routed.get("logged") and intent not in logged:
             logged.append(intent)
         if routed["counted"] == "delivered" or routed.get("posted"):
@@ -2523,6 +2538,7 @@ def _route(
     approved: bool = False,
     owner_sources: tuple[str, ...] = (),
     far: frozenset[str] = frozenset(),
+    rehop: bool = False,
 ) -> dict:
     """Where an ``ask``, ``tell`` or ``start`` intent goes this tick: ``{"doc", "counted"}``,
     plus ``logged`` when the event log has its line now and ``posted`` when it was posted
@@ -2555,6 +2571,13 @@ def _route(
     for this intent (#137): it is then posted whatever its source, whether or not
     ``deliver_intents`` is on, signed by the source that wrote it and with
     :data:`APPROVED_NOTE` (#285); a message the page itself wrote keeps :data:`CONSOLE_NOTE`.
+
+    A session on another machine (``far``, #284) that refused the message, or whose hop
+    failed or timed out, holds it, and the answer carries ``hop_failed``. The caller
+    remembers that and passes ``rehop`` on the next tick: the hop is then tried again
+    whatever status the synced copy reads, since a hop whose answer was lost may have
+    posted, leaving the session busy. The far side answers a repeat as done before it
+    looks at the status, and judges anything else as it always does (#452).
     """
     from crowsnest import switchboard
     from crowsnest.hook import append_event
@@ -2756,6 +2779,9 @@ def _route(
     if not _accepts(target, far):
         return miss(f"{target.label} would hold a message for approval")
     why = switchboard.deliverable(target)
+    if why and rehop and _is_far(target, far):
+        # The copy is not the judge after a lost hop: the far side is (see the docstring).
+        target, why = replace(target, status=switchboard.TAKES[0]), ""
     if not why:
         # An approved message keeps the signature of whoever wrote it, with the owner's yes
         # beside it (#285): the connector wrote it, the page only approved it.
@@ -2796,6 +2822,7 @@ def _route(
             return {
                 "doc": answered(reply, delivery=PENDING, held_since=_iso(held_since)),
                 "counted": "held",
+                "hop_failed": True,
             }
         called = " (the lookout)" if alias else ""
         reply = (

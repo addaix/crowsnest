@@ -232,14 +232,14 @@ def test_the_far_side_posts_the_exact_text_to_an_idle_accepting_local_session(
     got, sent = _post(tmp_path, _here(tmp_path), text)
     assert sent == [text] and got["posted"] is True
     (line,) = _events(tmp_path)
-    assert line["event"] == "message" and line["by"] == switchboard.RELAYED_BY
+    assert line["event"] == "message" and line["via_ssh"] is True
 
 
 def test_the_far_side_records_who_really_ran_it(tmp_path, monkeypatch):
     monkeypatch.delenv("SSH_CONNECTION", raising=False)
     _post(tmp_path, _here(tmp_path))
     (line,) = _events(tmp_path)
-    assert line["by"] != switchboard.RELAYED_BY
+    assert line["by"] == switchboard.ANONYMOUS and "via_ssh" not in line
 
 
 def test_the_far_side_posts_a_repeat_once_so_a_retry_delivers_nothing_twice(tmp_path):
@@ -529,3 +529,176 @@ def test_every_envelope_is_one_and_a_control_character_is_not():
     assert not is_envelope(
         good.replace("ok done", f"From x, {HEAD[:-2]}\u200b{HEAD[-2:]}")
     )
+
+
+# --- #452: who ran a far post, a hop whose answer was lost, a busy far lookout -------------
+
+
+def test_the_far_side_logs_its_real_caller_even_under_an_ssh_login(tmp_path, monkeypatch):
+    # Every pane of a tmux server started from an ssh login has SSH_CONNECTION: it says
+    # how the process was reached, never who ran it.
+    monkeypatch.setenv("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22")
+    monkeypatch.setattr(switchboard, "_caller", lambda home=None: "some-pane")
+    _post(tmp_path, _here(tmp_path))
+    (line,) = _events(tmp_path)
+    assert line["by"] == "some-pane" and line["via_ssh"] is True
+    monkeypatch.delenv("SSH_CONNECTION")
+    _post(tmp_path, _here(tmp_path), _env("again"))
+    assert "via_ssh" not in _events(tmp_path)[-1]
+
+
+def test_the_far_side_names_the_wrappers_sender_as_from(tmp_path):
+    _post(tmp_path, _here(tmp_path), switchboard.envelope("hi", sender="claude-ai"))
+    (line,) = _events(tmp_path)
+    assert line["from"] == "claude-ai"  # claimed, as a local tell's is
+
+
+def _tick(remote, tmp_path, monkeypatch, sessions, run, now, **options):
+    from test_courier import _board, fake_live, fake_recap
+
+    monkeypatch.setattr(switchboard.subprocess, "run", run)
+    find, local, deliver = _board(sessions)
+    return courier.tick(
+        str(remote),
+        mirror=tmp_path / "mirror",
+        copy=courier.dir_copy,
+        recap=fake_recap,
+        live=fake_live,
+        events_path=tmp_path / "events.jsonl",
+        now=now,
+        find=find,
+        deliver=deliver,
+        deliver_intents=True,
+        deliver_hosts={"server": "box-a"},
+        **options,
+    )
+
+
+def test_a_hop_whose_answer_was_lost_is_tried_again_while_the_copy_reads_busy(
+    remote, tmp_path, monkeypatch
+):
+    from test_courier import NOW, read
+
+    _queue(remote)
+    lost = Runner(exc=subprocess.TimeoutExpired(["ssh"], 15))
+    _tick(remote, tmp_path, monkeypatch, {"far-fixer": REMOTE}, lost, NOW)
+    assert read(remote, "intents", "far1")["delivery"] == courier.PENDING
+    # The far side did post: its session is busy now, as the synced copy says. The hop
+    # is tried again, and the far side answers the repeat as done (exit 0).
+    busy = {"far-fixer": replace(REMOTE, status="busy")}
+    again = Runner()
+    moved = _tick(
+        remote, tmp_path, monkeypatch, busy, again, NOW + timedelta(minutes=1)
+    )
+    ((argv, kw),) = again.calls
+    assert "--busy-ok" not in argv[-1]  # a repeat is judged on the far side, idle or not
+    assert moved["delivered"] == 1
+    assert read(remote, "intents", "far1")["delivery"] == courier.POSTED
+    # once delivered, it is never hopped again
+    third = Runner()
+    _tick(remote, tmp_path, monkeypatch, busy, third, NOW + timedelta(minutes=2))
+    assert third.calls == []
+
+
+def test_a_far_session_that_reads_busy_is_not_hopped_to_before_any_hop_failed(
+    remote, tmp_path, monkeypatch
+):
+    from test_courier import NOW, read
+
+    _queue(remote)
+    run = Runner()
+    busy = {"far-fixer": replace(REMOTE, status="busy")}
+    _tick(remote, tmp_path, monkeypatch, busy, run, NOW)
+    assert run.calls == []
+    assert read(remote, "intents", "far1")["delivery"] == courier.PENDING
+
+
+def test_a_lost_hop_still_goes_to_the_watcher_once_the_hold_is_over(
+    remote, tmp_path, monkeypatch
+):
+    from test_courier import NOW, read
+
+    _queue(remote)
+    lost = Runner(exc=subprocess.TimeoutExpired(["ssh"], 15))
+    _tick(remote, tmp_path, monkeypatch, {"far-fixer": REMOTE}, lost, NOW)
+    busy = {"far-fixer": replace(REMOTE, status="busy")}
+    refused = Runner(code=2, err="crowsnest: far-fixer is busy")
+    later = NOW + timedelta(minutes=10)
+    _tick(remote, tmp_path, monkeypatch, busy, refused, later, hold=timedelta(minutes=5))
+    assert len(refused.calls) == 1  # tried once more before it is given up
+    assert read(remote, "intents", "far1")["delivery"] == courier.WATCHER
+
+
+def test_a_busy_session_reached_with_busy_ok_carries_it_across_the_hop():
+    run = Runner()
+    deliver, _ = _near(run)
+    switchboard.tell(
+        replace(REMOTE, status="busy"), "look", sender="cn", busy_ok=True, deliver=deliver
+    )
+    deliver(REMOTE, _env())
+    (busy_argv, _), (idle_argv, _) = run.calls
+    assert busy_argv[-1] == f"crowsnest post {REMOTE.session_id} --busy-ok"
+    assert idle_argv[-1] == f"crowsnest post {REMOTE.session_id}"
+
+
+def test_the_far_side_posts_to_a_busy_session_only_with_busy_ok(tmp_path):
+    busy = _here(tmp_path, status="busy")
+    with pytest.raises(switchboard.Refused, match="busy"):
+        _post(tmp_path, busy)
+    sent = []
+    got = switchboard.post_here(
+        REMOTE.session_id,
+        _env(),
+        sessions=lambda: [busy],
+        deliver=lambda s, t: sent.append(t),
+        posted_path=tmp_path / "posted.json",
+        events_path=tmp_path / "events.jsonl",
+        busy_ok=True,
+    )
+    assert got["posted"] is True and sent == [_env()]
+    waiting = _here(tmp_path, status="waiting")
+    with pytest.raises(switchboard.Refused, match="waiting"):
+        switchboard.post_here(
+            REMOTE.session_id,
+            _env("other"),
+            sessions=lambda: [waiting],
+            deliver=lambda s, t: None,
+            posted_path=tmp_path / "posted.json",
+            events_path=tmp_path / "events.jsonl",
+            busy_ok=True,
+        )
+
+
+def test_the_post_command_passes_busy_ok(monkeypatch):
+    import io
+
+    from crowsnest import __main__ as cli
+
+    seen = {}
+
+    def fake(session_id, text, **kw):
+        seen.update(kw)
+        return {"posted": True, "to": "far-fixer"}
+
+    monkeypatch.setattr(switchboard, "post_here", fake)
+    monkeypatch.setattr("sys.stdin", io.StringIO("hello"))
+    cli.main(["post", REMOTE.session_id, "--busy-ok"])
+    assert seen == {"busy_ok": True}
+
+
+def test_a_busy_far_lookout_takes_what_is_handed_to_it(remote, tmp_path, monkeypatch):
+    from test_courier import NOW, put, read
+
+    put(
+        remote,
+        "intents",
+        "s1",
+        {"kind": "start", "session": "new", "text": "go", "status": "queued",
+         "source": "console", "at": "2026-02-01T11:59:00Z"},
+    )  # fmt: skip
+    lookout = replace(REMOTE, name="cn", status="busy")
+    run = Runner()
+    _tick(remote, tmp_path, monkeypatch, {"cn": lookout}, run, NOW, watcher=("cn",))
+    ((argv, _),) = run.calls
+    assert argv[-1].endswith("--busy-ok")
+    assert read(remote, "intents", "s1")["delivery"] == courier.WATCHER
