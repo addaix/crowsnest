@@ -101,8 +101,10 @@ def test_the_fence_carries_a_nonce_the_text_cannot_guess():
         assert flag in cmd
     assert cmd[cmd.index("--tools") + 1] == ""
     assert cmd[cmd.index("--system-prompt") + 1] == modelscreen.SYSTEM_PROMPT
+    assert "--safe-mode" in cmd and argv["kw"]["stdin"] == subprocess.DEVNULL
     prompt = cmd[cmd.index("-p") + 1]
-    nonce = prompt.splitlines()[0].split()[-1]
+    assert prompt.splitlines()[0].startswith("nonce: ")
+    nonce = prompt.splitlines()[1].split()[-1]
     assert prompt.endswith(f"DATA {nonce}>>>") and len(nonce) == 16
     assert argv["kw"]["env"]["CROWSNEST_QUIET_HOOKS"] == "1"
 

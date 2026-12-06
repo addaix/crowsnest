@@ -1225,3 +1225,10 @@ def test_the_real_sender_sends_nothing_under_pytest_unless_a_test_opts_in(monkey
     monkeypatch.setenv("CROWSNEST_NOTIFY_ALLOW_UNDER_TEST", "1")
     guard.notify("https://ntfy.example/t", "T", "B")
     assert len(sent) == 1
+
+
+def test_a_screen_answer_the_courier_does_not_know_never_delivers(remote, tmp_path):
+    _tell(remote, "v1", source="claude-ai", text="please summarise today")
+    find, delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, screen=lambda doc: "HOLD", **OWNER)
+    assert delivered == [] and read(remote, "intents", "v1")["delivery"] == "approval"

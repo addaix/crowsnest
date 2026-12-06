@@ -1499,6 +1499,8 @@ def tick(
             remember()
             try:
                 verdict = str(screen(doc))
+                if verdict not in ("deliver", "hold", "refuse"):
+                    verdict = "hold"  # an answer it does not know never delivers
             except Exception as exc:  # noqa: BLE001 -- a screen that fails holds
                 from crowsnest.hook import log_failure
 
