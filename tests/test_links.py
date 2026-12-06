@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 
+from crowsnest import links
 from crowsnest.links import (
     Link,
     from_commits,
@@ -451,3 +452,44 @@ def test_a_withheld_or_rewritten_url_is_shown_as_text_not_as_a_link():
     }
     html = render_report(roster, made_at="2026-01-01T00:00:00Z")
     assert "javascript:" not in html and ">ref<" not in html
+
+
+def test_a_card_resolver_links_a_primitive_name_to_its_card_and_leaves_others():
+    """#325: whole words only; a name without a card stays text; the map is made once."""
+    made = []
+
+    def cards():
+        made.append(1)
+        return {"crowsnest-dispatch": "https://h/d/1", "annals-publish": "https://h/d/2"}
+
+    resolver = links.card_resolver(cards)
+    got = links.resolve(
+        "used crowsnest-dispatch and annals-publish, not crowsnest-dispatcher or deslop",
+        resolvers=[resolver],
+    )
+    assert [(g["type"], g["text"], g["url"]) for g in got] == [
+        ("card", "crowsnest-dispatch", "https://h/d/1"),
+        ("card", "annals-publish", "https://h/d/2"),
+    ]
+    links.resolve("crowsnest-dispatch again", resolvers=[resolver])
+    assert made == [1]
+
+
+def test_cards_come_from_one_annals_call_and_a_failure_is_no_cards():
+    import json
+
+    docs = {"docs": [{"url": "https://h/d/1", "source": {"item": "card:x-skill"}}, {"url": "javascript:1", "source": {"item": "card:bad"}}]}
+    calls = []
+
+    def run(argv, timeout):
+        calls.append(argv)
+        return json.dumps(docs)
+
+    assert links.cards_from_annals(run=run) == {"x-skill": "https://h/d/1"}
+    assert calls == [["annals", "ls", "--tag", "primitive-card", "--json"]]
+    assert links.cards_from_annals(run=lambda a, t: "not json") == {}
+
+    def boom(argv, timeout):
+        raise OSError("no annals")
+
+    assert links.cards_from_annals(run=boom) == {}
