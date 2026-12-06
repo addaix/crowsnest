@@ -124,13 +124,19 @@ def target_of(argv: Sequence[str]) -> str | None:
     'cn-mac'
     >>> target_of(['/v/bin/python', '-m', 'crowsnest', 'tell', '--text=hi', 'cn-mac'])
     'cn-mac'
+    >>> target_of(['C:/py/Scripts/crowsnest.exe', 'tell', '--text=hi', 'cn-mac'])
+    'cn-mac'
     >>> target_of(['crowsnest', 'roster']) is None
     True
     """
     argv = [str(a) for a in argv]
     if len(argv) > 2 and argv[1:3] == ["-m", "crowsnest"]:
         argv = ["crowsnest", *argv[3:]]
-    if len(argv) < 3 or PurePath(argv[0]).name != "crowsnest" or argv[1] != "tell":
+    if (
+        len(argv) < 3
+        or PurePath(argv[0]).stem.lower() != "crowsnest"
+        or argv[1] != "tell"
+    ):
         return None
     takes_value = {"--text", "-t", "--sender", "-s", "--home"}
     rest = iter(argv[2:])
