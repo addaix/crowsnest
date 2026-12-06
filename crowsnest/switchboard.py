@@ -348,13 +348,14 @@ def envelope(text: str, *, sender: str, reply: str = "", note: str = "") -> str:
     Rebase on main.
     </cross-session-message>
     """
-    body = "\n".join(
-        f"{_FORGED}{line}" if HEAD in line else line
-        for line in clean(text.strip()).splitlines()
+    head = f"From {' '.join(clean(sender).split())}, {HEAD}"
+    rest = "\n".join(
+        [*([note] if note else []), text.strip(), *([reply] if reply else [])]
     )
-    parts = [f"From {clean(sender)}, {HEAD}", *([note] if note else []), body]
-    lines = "\n".join([*parts, *([reply] if reply else [])]).splitlines()
-    inner = "\n".join(_defused(line) for line in lines)
+    # every line after the head is cleaned, and quoted when it names the switchboard,
+    # so :func:`is_envelope` can hold a far side to exactly this shape (#452)
+    after = [f"{_FORGED}{ln}" if HEAD in ln else ln for ln in clean(rest).splitlines()]
+    inner = "\n".join(_defused(line) for line in [head, *after])
     return f'<{TAG} from-name="{sender_name(sender)}">\n{inner}\n</{TAG}>'
 
 
@@ -601,8 +602,9 @@ def is_envelope(text: str) -> bool:
     >>> is_envelope('Rebase on main.'), is_envelope(envelope('a', sender='b') + '\nmore')
     (False, False)
 
-    The sender's name ends with :data:`ROUTE`, and a later line naming the switchboard
-    is marked quoted, as :func:`envelope` always makes them (#452):
+    The sender's name ends with :data:`ROUTE`, a later line naming the switchboard is
+    marked quoted, and no line holds a control or format character, as :func:`envelope`
+    always makes them (#452):
 
     >>> is_envelope(envelope('a', sender='b').replace(ROUTE, ''))
     False
@@ -611,6 +613,8 @@ def is_envelope(text: str) -> bool:
     """
     lines = (text or "").split("\n")
     if len(lines) < 3 or lines[-1] != f"</{TAG}>":
+        return False
+    if any(clean(line) != line for line in lines):  # envelope() cleans every line
         return False
     if not re.fullmatch(rf'<{TAG} from-name="[^"<>\n]*{ROUTE}">', lines[0]):
         return False
