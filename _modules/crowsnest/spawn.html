@@ -1570,7 +1570,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="1392"><span class="sd">    reads ``$CROWSNEST_PROFILE``); giving both is an error. ``binary`` is the ``claude``</span>
 </span><span data-line="1393"><span class="sd">    to run; left out, each local spawner runs the one this session runs.</span>
 </span><span data-line="1394">
-</span><span data-line="1395"><span class="sd">    Returns ``{"name", "pid", "session_id", "how", "home", "parent", "model"}``, ``model``</span>
+</span><span data-line="1395"><span class="sd">    Returns ``{"name", "pid", "session_id", "session_url", "how", "home", "parent", "model"}``, ``model``</span>
 </span><span data-line="1396"><span class="sd">    being the one it was started on (:func:`pick_model`: ``''`` is the account's own) and ``home`` the</span>
 </span><span data-line="1397"><span class="sd">    account the session was started under (``""``: the spawning session's own). When the</span>
 </span><span data-line="1398"><span class="sd">    registry file never shows up within ``wait`` seconds, ``pid`` is ``0`` and ``how``</span>
@@ -1802,14 +1802,15 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="1624">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
 </span><span data-line="1625">        <span class="s2">"pid"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span>
 </span><span data-line="1626">        <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="1627">        <span class="s2">"how"</span><span class="p">:</span> <span class="n">how</span><span class="p">,</span>
-</span><span data-line="1628">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">where</span><span class="p">,</span>
-</span><span data-line="1629">        <span class="s2">"parent"</span><span class="p">:</span> <span class="n">parent</span><span class="p">,</span>
-</span><span data-line="1630">        <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span>
-</span><span data-line="1631">        <span class="s2">"effort"</span><span class="p">:</span> <span class="n">effort</span><span class="p">,</span>
-</span><span data-line="1632">        <span class="s2">"model_source"</span><span class="p">:</span> <span class="n">model_source</span><span class="p">,</span>
-</span><span data-line="1633">        <span class="s2">"effort_source"</span><span class="p">:</span> <span class="n">effort_source</span><span class="p">,</span>
-</span><span data-line="1634">    <span class="p">}</span></div>
+</span><span data-line="1627">        <span class="s2">"session_url"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">session_url</span><span class="p">,</span>
+</span><span data-line="1628">        <span class="s2">"how"</span><span class="p">:</span> <span class="n">how</span><span class="p">,</span>
+</span><span data-line="1629">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">where</span><span class="p">,</span>
+</span><span data-line="1630">        <span class="s2">"parent"</span><span class="p">:</span> <span class="n">parent</span><span class="p">,</span>
+</span><span data-line="1631">        <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span>
+</span><span data-line="1632">        <span class="s2">"effort"</span><span class="p">:</span> <span class="n">effort</span><span class="p">,</span>
+</span><span data-line="1633">        <span class="s2">"model_source"</span><span class="p">:</span> <span class="n">model_source</span><span class="p">,</span>
+</span><span data-line="1634">        <span class="s2">"effort_source"</span><span class="p">:</span> <span class="n">effort_source</span><span class="p">,</span>
+</span><span data-line="1635">    <span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -1838,7 +1839,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=a1d26df1"></script>
+      <script src="../../_static/documentation_options.js?v=05aae9e8"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
