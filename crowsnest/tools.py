@@ -636,8 +636,8 @@ def digest(
     ``state_of``'s window counts as open and says so.
 
     ``cards`` makes (with ``gh`` and a local ``claude -p``) the synthesised card of the
-    first ``card_limit`` issues whose stored card is out of date, then shows every stored
-    card (:mod:`crowsnest.cards`, #379); its counts are ``cards``. Without it nothing is
+    first ``card_limit`` issues whose stored card is out of date, then shows the cards made or
+    confirmed in that run (:mod:`crowsnest.cards`, #379); its counts are ``cards``. Without it nothing is
     asked and the page is as it was.
 
     ``with_finished`` adds the reaper's close line (:func:`finished`; it reads git, so it
@@ -666,17 +666,24 @@ def digest(
         from crowsnest import cards as _cards
 
         store = _cards.dflt_store() if card_store is None else card_store
-        made = _cards.refresh(
-            found,
-            store=store,
-            synthesiser=synthesiser,
-            limit=_cards.DFLT_LIMIT if card_limit is None else card_limit,
-            **({"fetch": card_fetch} if card_fetch is not None else {}),
-        )
+        from crowsnest import actions as _actions
+
+        with _actions.generation_budget():
+            made = _cards.refresh(
+                found,
+                store=store,
+                synthesiser=synthesiser,
+                limit=_cards.DFLT_LIMIT if card_limit is None else card_limit,
+                **({"fetch": card_fetch} if card_fetch is not None else {}),
+            )
         if made["failed"]:
             notes.append(f"{made['failed']} cards could not be made this time")
+        fresh = set(made["fresh"])
 
         def card_of(url):
+            # only a card made or confirmed in this run: any other may be out of date
+            if _cards.key_of(url) not in fresh:
+                return None
             return _cards.card_for(url, store=store)
 
     markdown = _digest.render(
