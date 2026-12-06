@@ -1031,13 +1031,14 @@ def tick(
                 known.setdefault(source, {})[target] = got["before"]
         remember()
 
-    def route(intent: str, doc: dict, path: Path) -> dict:
+    def route(intent: str, doc: dict, path: Path, *, give_up: str = "") -> dict:
         # One intent at a time: a document that breaks routing fails alone, and the
         # tick still writes the heartbeat, the live roster and the push-back.
         try:
             routed = _route(
                 intent,
                 doc,
+                give_up=give_up,
                 deliver_intents=deliver_intents,
                 deliver_sources=deliver_sources,
                 owner_sources=owner_sources,
@@ -1620,14 +1621,28 @@ def tick(
         bursting = burst_of(source) and limited(doc)
         if bursting and not snapshot().burst_room(source):
             return  # its source's burst is spent: it waits for its session still
-        ruled = bool(limiter) and limited(doc) and doc.get("to") != WATCHER
+        # (A far hop that may have posted is tried again first: #452's retry, not a send.)
+        ruled = (
+            bool(limiter)
+            and limited(doc)
+            and doc.get("to") != WATCHER
+            and intent not in hopped
+        )
+        give_up = ""
         if ruled:
             w = Waiting(intent, MappingProxyType(dict(doc)), target_for(doc))
             if line := _held_back(source, [w], limiter, snapshot()).get(intent):
-                if doc.get("answer") != line:
-                    save(path, {**doc, "answer": line})
-                return  # it still waits for its session, and now for the rule too
-        routed = route(intent, doc, path)
+                if now - _since(doc.get("held_since"), now) < hold:
+                    line = _rule_held(str(doc.get("session") or ""), line)
+                    if doc.get("answer") != line:
+                        save(path, {**doc, "answer": line})
+                    summary["waiting"] = summary.get("waiting", 0) + 1
+                    return  # it waits for the rule now, as long as its hold lasts
+                # Its hold is over (time a rule held it counts, and so does a rule that
+                # cannot be checked): the watching session takes it, as it takes one
+                # that stayed busy, so nothing is delivered stale or strands.
+                give_up = "a limit kept it back past its hold"
+        routed = route(intent, doc, path, give_up=give_up)
         if routed["counted"] in WENT_OUT and (bursting or ruled):
             if bursting:
                 bursts.setdefault(source, []).append(stamp)
@@ -2101,7 +2116,33 @@ class Ledger:
 
 #: A limit rule: ``(source, its queue oldest first, ledger) -> {intent: line}`` for the
 #: messages that wait; a message it does not name may go, as far as it is concerned.
+#: A rule bounds deliveries (#453): it is asked at release about the source's queue, and
+#: again, one message at a time, before a message held for its busy session goes; so it
+#: must judge from the ledger (what reached each session), not from a message's place
+#: in the queue it is shown.
 Rule = Callable[[str, Sequence[Waiting], Ledger], Mapping[str, str]]
+
+
+def _rule_held(session: str, line: str) -> str:
+    """The answer of a message held for its session that a rule keeps back: what the rule
+    said, without the queue's mark, since it has left the queue (``intent queued`` and
+    ``withdraw`` take only queued messages) and passed the hourly limit.
+
+    >>> from crowsnest.intents import QUEUE_MARK
+    >>> _rule_held('fixer', f'{QUEUE_MARK} and the per-session limit (1 to one session '
+    ...     'in 10 minutes from claude-ai): room from about 13:01 UTC')
+    'held for fixer by the per-session limit (1 to one session in 10 minutes from claude-ai): room from about 13:01 UTC'
+    >>> _rule_held('fixer', f'{QUEUE_MARK}: a limit could not be checked; tried again')
+    'held for fixer: a limit could not be checked; tried again'
+    """
+    from crowsnest.intents import QUEUE_MARK
+
+    rest = line.removeprefix(QUEUE_MARK).removeprefix(" and ").removeprefix(": ")
+    said = f"by {rest}" if rest.startswith("the ") else f": {rest}"
+    return publishable(
+        f"held for {session or 'its session'} {said}".replace(" : ", ": "),
+        limit=ANSWER_LIMIT,
+    )
 
 
 def rate_rule(source: str, queue: Sequence[Waiting], ledger: Ledger) -> dict[str, str]:
@@ -2669,6 +2710,7 @@ def _route(
     owner_sources: tuple[str, ...] = (),
     far: frozenset[str] = frozenset(),
     rehop: str | None = None,
+    give_up: str = "",
 ) -> dict:
     """Where an ``ask``, ``tell`` or ``start`` intent goes this tick: ``{"doc", "counted"}``,
     plus ``logged`` when the event log has its line now and ``posted`` when it was posted
@@ -2874,6 +2916,8 @@ def _route(
         return {"doc": new, "counted": "answered"}
 
     miss = undelivered if approved else to_watcher
+    if give_up:  # the caller decided it is not delivered to its session (#453)
+        return miss(give_up)
     sent_by = source  # who wrote it, kept for an approved message sent by alias
     if approved:
         source = CONSOLE_SOURCE

@@ -629,3 +629,58 @@ def test_without_a_rule_a_freed_backlog_goes_as_before(remote, tmp_path):
     _tick(remote, tmp_path, status="busy")
     _, sent = _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
     assert sent == ["m0", "m1", "m2"]
+
+
+def test_a_held_message_a_rule_keeps_back_says_so_without_the_queues_mark(
+    remote, tmp_path
+):
+    # It has left the queue: `intent queued` and `withdraw` read only queued messages.
+    rule = courier.per_session(1, minutes=10)
+    _msg(remote, "m0", "2026-02-01T11:59:00Z")
+    _msg(remote, "m1", "2026-02-01T11:59:01Z")
+    for minute in range(2):  # each released in turn and held: fixer is busy
+        at = NOW + timedelta(minutes=minute)
+        _tick(remote, tmp_path, at=at, status="busy", limiter=(rule,))
+    assert read(remote, "intents", "m1")["delivery"] == courier.PENDING
+    moved, sent = _tick(remote, tmp_path, at=NOW + timedelta(minutes=2), limiter=(rule,))
+    assert sent == ["m0"] and moved["waiting"] == 1
+    line = read(remote, "intents", "m1")["answer"]
+    assert line.startswith("held for fixer by the per-session limit (1 to one session")
+
+
+def test_a_message_a_rule_keeps_back_past_its_hold_goes_to_the_watcher(remote, tmp_path):
+    # Time a rule held it counts against the hold: never delivered stale, never stranded.
+    rule = courier.per_session(1, minutes=60)
+    hold = timedelta(minutes=30)
+    _msg(remote, "m0", "2026-02-01T11:59:00Z")
+    _msg(remote, "m1", "2026-02-01T11:59:01Z")
+    for minute in range(2):
+        at = NOW + timedelta(minutes=minute)
+        _tick(remote, tmp_path, at=at, status="busy", limiter=(rule,), hold=hold)
+    assert read(remote, "intents", "m1")["delivery"] == courier.PENDING
+    _, sent = _tick(
+        remote, tmp_path, at=NOW + timedelta(minutes=5), limiter=(rule,), hold=hold
+    )
+    assert sent == ["m0"]
+    _, sent = _tick(
+        remote, tmp_path, at=NOW + timedelta(minutes=31), limiter=(rule,), hold=hold
+    )
+    assert sent == []
+    doc = read(remote, "intents", "m1")
+    assert doc["delivery"] == courier.WATCHER and "past its hold" in doc["answer"]
+
+
+def test_a_rule_that_fails_strands_no_held_message(remote, tmp_path):
+    def broken(source, queue, ledger):
+        raise RuntimeError("no ledger")
+
+    hold = timedelta(minutes=30)
+    _msg(remote, "m0", "2026-02-01T11:59:00Z")
+    _tick(remote, tmp_path, status="busy", hold=hold)  # held for its busy session
+    _, sent = _tick(
+        remote, tmp_path, at=NOW + timedelta(minutes=5), limiter=(broken,), hold=hold
+    )
+    assert sent == []  # fails closed
+    assert "could not be checked" in read(remote, "intents", "m0")["answer"]
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=31), limiter=(broken,), hold=hold)
+    assert read(remote, "intents", "m0")["delivery"] == courier.WATCHER
