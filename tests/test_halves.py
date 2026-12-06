@@ -291,3 +291,26 @@ def test_the_pairings_are_asked_only_when_nothing_else_was(tmp_path, monkeypatch
         counts={},
         now=NOW,
     )
+
+
+def test_a_reply_skipped_for_the_run_budget_is_not_stored_as_a_failure():
+    """#401: a spent budget says nothing about the reply; the next run must ask it."""
+    from datetime import datetime, timedelta, timezone
+
+    from crowsnest import actions
+
+    t0 = datetime(2026, 11, 30, 10, tzinfo=timezone.utc)
+    store, calls = {}, []
+
+    def spent(brief):
+        raise actions.GenerationSkipped("the run's time budget is spent")
+
+    got = halves.refresh([LONG], store=store, synthesiser=spent, now=t0)
+    assert store == {} and got["failed"] == 0 and got["waiting"] == 1
+    later = halves.refresh(
+        [LONG],
+        store=store,
+        synthesiser=lambda b: calls.append(b) or NOT_ASKED_AGAIN,
+        now=t0 + timedelta(minutes=10),
+    )
+    assert later["made"] == 1 and len(calls) == 1

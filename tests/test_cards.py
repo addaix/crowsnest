@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from crowsnest import cards, digest, tools
 
 URL = "https://github.com/o/r/issues/3"
@@ -128,7 +130,7 @@ def test_a_card_whose_fetch_keeps_failing_is_backed_off_and_frees_its_slot():
     def fetch(url):
         calls.append(url)
         if url == dead:
-            raise OSError("404")
+            raise cards.IssueGone("HTTP 404")
         return ISSUE
 
     store = {}
@@ -156,7 +158,7 @@ def test_a_fetch_that_works_again_clears_the_back_off():
 
     def fetch(url):
         if not up:
-            raise OSError("404")
+            raise cards.IssueGone("HTTP 404")
         return ISSUE
 
     run = lambda now: cards.refresh(
@@ -356,3 +358,88 @@ def test_the_page_shows_only_cards_made_or_confirmed_in_this_run(monkeypatch):
         cards=True, card_store=store, card_fetch=boom, synthesiser=Model(GOOD)
     )
     assert "**Do:**" not in out["markdown"] and "could not be made" in out["markdown"]
+
+
+def test_an_outage_stops_the_run_and_backs_off_no_card():
+    """#409: gh missing, logged out or offline fails every card alike; none is at fault."""
+    from datetime import datetime, timezone
+
+    t0 = datetime(2026, 12, 6, 12, tzinfo=timezone.utc)
+    found = {
+        "by_ref": [
+            {
+                "url": f"https://github.com/o/r/issues/{n}",
+                "state": {},
+                "rows": [],
+                "asks": ["a"],
+            }
+            for n in range(1, 26)
+        ]
+    }
+    calls, store = [], {}
+
+    def down(url):
+        calls.append(url)
+        raise FileNotFoundError("gh")
+
+    got = cards.refresh(
+        found, fetch=down, synthesiser=Model(GOOD), store=store, now=t0, limit=10
+    )
+    assert len(calls) == 1 and got["failed"] == 1 and "FileNotFoundError" in got["outage"]
+    assert store == {}  # no per-card note
+    got = cards.refresh(
+        found,
+        fetch=lambda u: ISSUE,
+        synthesiser=Model(GOOD),
+        store=store,
+        now=t0,
+        limit=3,
+    )
+    assert (got["made"], got["backed_off"], got["outage"]) == (3, 0, "")
+
+
+def test_only_a_missing_or_hidden_issue_is_the_cards_own_failure(monkeypatch):
+    import subprocess
+
+    def gh(said):
+        return lambda *a, **k: subprocess.CompletedProcess(a, 1, "", said)
+
+    for said, gone in (
+        ("gh: Not Found (HTTP 404)", True),
+        ("gh: Resource not accessible by integration (HTTP 403)", True),
+        ("HTTP 403: API rate limit exceeded", False),
+        ("error connecting to api.github.com", False),
+        ("To get started with GitHub CLI, please run:  gh auth login", False),
+    ):
+        monkeypatch.setattr(subprocess, "run", gh(said))
+        with pytest.raises(cards.IssueGone if gone else OSError) as e:
+            cards._dflt_fetch("https://github.com/o/r/issues/1")
+        assert isinstance(e.value, cards.IssueGone) is gone
+
+
+def test_a_warning_governs_every_span_of_its_clause():
+    """#406.2: "Do not run `a` or `b`" used to keep `b`, since a backtick came between."""
+    body = "Do not run `make clean` or `rm -rf data/`; run `make` instead."
+    assert _kept({"command": "make clean"}, body)["command"] is None
+    assert _kept({"command": "rm -rf data/"}, body)["command"] is None
+    assert _kept({"command": "make"}, body)["command"] == "make"
+    other = "Never use `a`, `b` or `c`. Use `d` and then `e`."
+    assert [_kept({"command": x}, other)["command"] for x in "abcde"] == [
+        None, None, None, "d", "e",
+    ]  # fmt: skip
+
+
+def test_a_fenced_block_after_a_warning_is_not_copied():
+    """#406.3a."""
+    body = "Never run this, it drops production:\n\n```\ndropdb prod\n```\n"
+    assert _kept({"command": "dropdb prod"}, body)["command"] is None
+    fine = "Run this to rotate the key:\n\n```\ntw-edit-secret KEY\n```\n"
+    assert _kept({"command": "tw-edit-secret KEY"}, fine)["command"]
+
+
+def test_a_run_of_lines_never_starts_or_ends_inside_a_continued_command():
+    """#406.3b: dropping `DRY_RUN=1 \\` would run the real deploy."""
+    body = "```\nDRY_RUN=1 \\\n./deploy.sh --prod\n```\n"
+    assert _kept({"command": "./deploy.sh --prod"}, body)["command"] is None
+    assert _kept({"command": "DRY_RUN=1 \\"}, body)["command"] is None
+    assert _kept({"command": "DRY_RUN=1 \\\n./deploy.sh --prod"}, body)["command"]

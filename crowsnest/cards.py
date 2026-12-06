@@ -91,10 +91,26 @@ _URL = re.compile(r"(?:https?://|www\.)[^\s)>\]`'\"]+")
 _SPAN = re.compile(r"(`+)(.+?)\1")
 _FENCE = re.compile(r"^\s*(```+|~~~+)")
 _LINK = re.compile(r"!?\[[^\]]*\]\(")
+#: A warning word, then the rest of its clause: code spans may come between ("do not run
+#: `make clean` or `rm -rf x`"), but not a clause end or a turn ("; run `make` instead").
 _NOT_TO_RUN = re.compile(
-    r"\b(?:do not|don't|never|not|avoid|instead of)\b[^`]*$", re.IGNORECASE
+    r"\b(?:do not|don't|never|not|avoid|instead of)\b"
+    r"(?:(?!\b(?:but|instead|otherwise)\b)[^.;!?])*$",
+    re.IGNORECASE,
 )
 _REWRITTEN = ("[withheld", "~other")
+
+
+class IssueGone(OSError):
+    """The issue itself cannot be read (not found, or not visible to this account).
+
+    The only fetch failure that is the card's own: it earns a back-off note. Any other
+    (``gh`` missing, logged out, offline, rate limited) is common to every card.
+    """
+
+
+#: What ``gh api`` says when it is this issue that cannot be read.
+_ISSUE_GONE = ("HTTP 404", "HTTP 403", "HTTP 410", "Not Found", "Resource not accessible")
 
 
 def _dflt_fetch(url: str) -> dict:
@@ -107,7 +123,10 @@ def _dflt_fetch(url: str) -> dict:
         capture_output=True, text=True, check=False, timeout=30,
     )  # fmt: skip
     if done.returncode:
-        raise OSError((done.stderr or "gh api failed").strip()[:200])
+        said = (done.stderr or "gh api failed").strip()[:200]
+        if "rate limit" not in said.lower() and any(m in said for m in _ISSUE_GONE):
+            raise IssueGone(said)
+        raise OSError(said)
     return json.loads(done.stdout)
 
 
@@ -244,22 +263,27 @@ def code_in(source: str) -> tuple[set[str], list[list[str]]]:
     spans: set[str] = set()
     blocks: list[list[str]] = []
     block: list[str] | None = None
+    warned, before = False, ""
     for line in source.splitlines():
         if _FENCE.match(line):
             if block is None:
                 block = []
+                warned = bool(_NOT_TO_RUN.search(before))  # "Never run this:" + a block
             else:
-                blocks.append(block)
+                if not warned:
+                    blocks.append(block)
                 block = None
             continue
         if block is not None:
             if line.strip():
                 block.append(line.strip())
             continue
+        if line.strip():
+            before = line
         for m in _SPAN.finditer(line):
             if not _NOT_TO_RUN.search(line[: m.start()]):
                 spans.add(m.group(2).strip())
-    if block:
+    if block and not warned:
         blocks.append(block)
     return spans, blocks
 
@@ -273,7 +297,9 @@ def _words(text, limit: int) -> str | None:
 
 def copied(text: str, source: str) -> bool:
     """Whether ``text`` is a piece of code in ``source``: one whole code span, or whole
-    consecutive lines of one fenced block, in order (see :func:`code_in`).
+    consecutive lines of one fenced block, in order (see :func:`code_in`). A run that starts
+    after a line ending in a backslash, or ends on one, is the middle of a command and is
+    never copied (#406: it would drop a guard such as ``DRY_RUN=1``).
 
     >>> copied('gh pr merge 3 --squash', 'run `gh pr merge 3 --squash`')
     True
@@ -289,7 +315,13 @@ def copied(text: str, source: str) -> bool:
     if len(lines) == 1 and lines[0] in spans:
         return True
     n = len(lines)
-    return any(b[i : i + n] == lines for b in blocks for i in range(len(b) - n + 1))
+    if lines[-1].endswith("\\"):
+        return False  # a command cut off mid-continuation
+    return any(
+        b[i : i + n] == lines and not (i and b[i - 1].endswith("\\"))
+        for b in blocks
+        for i in range(len(b) - n + 1)
+    )
 
 
 def _quotes_only(text, source: str) -> bool:
@@ -354,8 +386,10 @@ def refresh(
 
     One ``fetch`` per card considered; a synthesiser that fails leaves the store as it was,
     and a fetch that fails writes only a back-off note (:data:`BACKOFF_HOURS`): the card is
-    skipped, without using a slot of ``limit``, until it is over. Returns ``{"made",
-    "failed", "current", "backed_off"}`` counts and ``fresh``, the
+    skipped, without using a slot of ``limit``, until it is over, but only when the issue
+    itself cannot be read (:class:`IssueGone`). Any other fetch failure stops the run and
+    notes nothing (``outage`` says why): an outage must not back off every card (#409).
+    Returns ``{"made", "failed", "current", "backed_off", "outage"}`` and ``fresh``, the
     store keys made or confirmed current in this run: the only cards a page should show,
     since any other may describe an issue that has changed since.
     """
@@ -368,6 +402,7 @@ def refresh(
     made = failed = current = 0
     fresh: list[str] = []
     looked = backed_off = 0
+    outage = ""
     for card in found.get("by_ref") or ():
         if looked >= max(0, limit):
             break
@@ -377,10 +412,16 @@ def refresh(
         looked += 1
         try:
             issue = fetch(card["url"])
-        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        except IssueGone as exc:
             failed += 1
             _note_failure(store, card["url"], now, exc)
             continue
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            # not this card's fault (no gh, logged out, offline, rate limited): every card
+            # would fail alike, so stop here and note nothing against any of them (#409)
+            failed += 1
+            outage = f"{type(exc).__name__}: {str(exc)[:120]}"
+            break
         _clear_failure(store, card["url"])
         key, rev = key_of(card["url"]), rev_of(issue, card.get("asks") or ())
         try:
@@ -410,6 +451,7 @@ def refresh(
         "failed": failed,
         "current": current,
         "backed_off": backed_off,
+        "outage": outage,
         "fresh": fresh,
     }
 

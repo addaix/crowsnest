@@ -481,9 +481,6 @@ def from_commits(text: str, context: Mapping) -> list[Link]:
     ]
 
 
-#: The resolvers :func:`resolve` uses when the caller names none, best first. Order is
-#: precedence: the first resolver to claim a URL is the one whose label it keeps, which is
-#: why the markdown one -- the only source where a human named the link -- comes first.
 #: The annals tag a published primitive card carries, and the ``source.item`` prefix that
 #: names the primitive: ``card:<name>``.
 CARD_TAG = "primitive-card"
@@ -491,6 +488,9 @@ CARD_ITEM_PREFIX = "card:"
 
 #: Seconds the one ``annals ls`` call may take before no card is known.
 CARDS_TIMEOUT_S = 20.0
+
+#: ``annals ls`` returns at most 50 documents unless told otherwise; the cards are many more.
+CARDS_LIMIT = 1000
 
 
 def cards_from_annals(
@@ -510,23 +510,23 @@ def cards_from_annals(
     import json
     import subprocess
 
-    argv = ["annals", "ls", "--tag", CARD_TAG, "--json"]
+    argv = ["annals", "ls", "--tag", CARD_TAG, "--limit", str(CARDS_LIMIT), "--json"]
 
     def default(argv: Sequence[str], timeout: float) -> str:
         return subprocess.run(
             list(argv), capture_output=True, text=True, timeout=timeout, check=False
         ).stdout
 
+    cards: dict[str, str] = {}
     try:
         docs = json.loads((run or default)(argv, CARDS_TIMEOUT_S)).get("docs") or []
-    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
-        return {}
-    cards: dict[str, str] = {}
-    for doc in docs:
-        item = str(((doc or {}).get("source") or {}).get("item") or "")
-        url = str((doc or {}).get("url") or "")
-        if item.startswith(CARD_ITEM_PREFIX) and url.startswith(_SCHEMES):
-            cards.setdefault(item[len(CARD_ITEM_PREFIX) :], url)
+        for doc in docs:
+            item = str(((doc or {}).get("source") or {}).get("item") or "")
+            url = str((doc or {}).get("url") or "")
+            if item.startswith(CARD_ITEM_PREFIX) and url.startswith(_SCHEMES):
+                cards.setdefault(item[len(CARD_ITEM_PREFIX) :], url)
+    except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError):
+        return {}  # odd output is no cards, never an error (so the empty map is cached)
     return cards
 
 
@@ -578,6 +578,9 @@ def card_resolver(
     return from_cards
 
 
+#: The resolvers :func:`resolve` uses when the caller names none, best first. Order is
+#: precedence: the first resolver to claim a URL is the one whose label it keeps, which is
+#: why the markdown one -- the only source where a human named the link -- comes first.
 DFLT_RESOLVERS: tuple[Callable[[str, Mapping], Iterable[Link]], ...] = (
     from_markdown_links,
     from_urls,

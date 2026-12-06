@@ -491,10 +491,33 @@ def test_cards_come_from_one_annals_call_and_a_failure_is_no_cards():
         return json.dumps(docs)
 
     assert links.cards_from_annals(run=run) == {"x-skill": "https://h/d/1"}
-    assert calls == [["annals", "ls", "--tag", "primitive-card", "--json"]]
+    # annals lists 50 documents by default (#395): ask for them all
+    assert calls == [
+        ["annals", "ls", "--tag", "primitive-card", "--limit", "1000", "--json"]
+    ]
     assert links.cards_from_annals(run=lambda a, t: "not json") == {}
 
     def boom(argv, timeout):
         raise OSError("no annals")
 
     assert links.cards_from_annals(run=boom) == {}
+
+
+def test_odd_annals_output_is_an_empty_map_cached_once():
+    """#395: output that parses but has another shape used to raise, which left the map
+    uncached, so every text resolved ran ``annals`` again."""
+    import json
+
+    for odd in ({"docs": ["x"]}, {"docs": {"a": 1}}, {"docs": [{"source": "card:x"}]}):
+        assert links.cards_from_annals(run=lambda a, t, odd=odd: json.dumps(odd)) == {}
+    calls = []
+
+    def run(argv, timeout):
+        calls.append(argv)
+        return json.dumps({"docs": ["x"]})
+
+    from crowsnest.links import card_resolver
+
+    r = card_resolver(lambda: links.cards_from_annals(run=run))
+    r("one", {}), r("two", {}), r("three", {})
+    assert len(calls) == 1

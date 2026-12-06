@@ -92,6 +92,10 @@ MAX_REFS_PER_LINE = 200
 
 _UNSAFE_LINK = re.compile(r"\]\(\s*(?!https?://)")
 
+#: A reference-style link definition (``[g]: javascript:...``): renderers that honour it
+#: make every ``[text][g]`` an ``href`` to whatever it says. Defused unless http(s) (#404).
+_UNSAFE_DEFINITION = re.compile(r"(?m)^([ ]{0,3})\[([^\]\n]+)\]:(?![ \t]*https?://)")
+
 
 def asks_of(row: Mapping) -> list[str]:
     """A row's asks, one string each: its verdict's asks, else its reason or wait."""
@@ -195,7 +199,8 @@ def collect(
     """``triage``'s rows sorted into the digest's sections (see the module docstring).
 
     A *needs you* row blocked on a prompt is in section 1 and its asks still go on their
-    cards; any other group's blocked row is in section 1 only.
+    cards, or, when they name no open issue, in section 3 (#404); any other group's blocked
+    row is in section 1 only.
     """
     groups = triage.get("groups") or {}
     every = [r for rows in groups.values() for r in rows]
@@ -232,7 +237,11 @@ def collect(
             elif not asks_nothing(line):
                 leftovers.append(line)
         if row.get("status") == "waiting":
-            continue  # section 1 says what it waits for; its cards carry the rest
+            # section 1 says what it waits for; its cards carry the rest, and an ask that
+            # names no issue is not lost because the row is blocked
+            if leftovers:
+                no_ref.append({"row": row, "ask": "\n".join(leftovers)})
+            continue
         if leftovers:
             no_ref.append({"row": row, "ask": "\n".join(leftovers)})
         elif not on_cards:
@@ -267,7 +276,14 @@ def clean(text) -> str:
 
     # Quotes are safe in Markdown and its HTML; only `<`, `>` and `&` stay escaped.
     safe = Sanitizer().text(text).replace("&quot;", '"').replace("&#x27;", "'")
+    safe = _UNSAFE_DEFINITION.sub(r"\1\\[\2]:", safe)
     return _UNSAFE_LINK.sub(r"]\\(", safe)
+
+
+def _title(text) -> str:
+    """An issue title for a heading: :func:`clean`, and no image, whose address would be
+    loaded by whoever opens the digest (#404)."""
+    return clean(text).replace("![", "!\\[")
 
 
 def _label(url: str) -> str:
@@ -387,7 +403,7 @@ def render(
     lines += ["## 2. Open issues and pull requests that wait for you", ""]
     for i, card in enumerate(found["by_ref"], 1):
         state = card["state"] or {}
-        name = clean(state.get("title") or _label(card["url"]))
+        name = _title(state.get("title") or _label(card["url"]))
         unknown = "" if card["state"] else " *(state not cached: may be closed)*"
         lines += [
             f"### 2.{i} [{_label(card['url'])}]({card['url']}): {name}{unknown}",
@@ -411,7 +427,8 @@ def render(
         lines += ["## 4. Finished sessions that can close", ""]
         ids = finished.get("finished") or []
         if finished.get("command"):
-            lines += [f"{len(ids)} finished, by the reaper's own checks:", ""]
+            closable = [i for i in ids if i not in set(finished.get("archivable") or [])]
+            lines += [f"{len(closable)} finished, by the reaper's own checks:", ""]
             lines += ["```bash", clean(finished["command"]), "```", ""]
         if finished.get("archive_command"):
             lines += ["Said they can be archived:", ""]

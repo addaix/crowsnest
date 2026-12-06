@@ -225,3 +225,45 @@ def test_refresh_asks_only_about_the_repositories_the_asks_name(monkeypatch):
     )
     tools.digest(refresh=True)
     assert seen == [["o/r", "x/y"]]
+
+
+def test_a_blocked_rows_ask_that_names_no_issue_is_not_dropped():
+    """#404: it used to show only the prompt the session waits on, never the ask."""
+    row = _row(
+        "a", "I need your AWS token to continue", status="waiting", waiting_for="a prompt"
+    )
+    found = _found(row)
+    assert [i["ask"] for i in found["no_ref"]] == ["I need your AWS token to continue"]
+    text = digest.render(found)
+    assert "AWS token" in text and "## 1." in text
+
+
+def test_reference_style_links_to_anything_but_http_are_defused():
+    text = "see [the guide][g]\n[g]: javascript:alert(1)\n[h]: https://ok.example.org\n   [i]:data:x"
+    got = digest.clean(text)
+    assert "\n[g]:" not in got and "\\[g]:" in got and "\\[i]:" in got
+    assert "\n[h]: https://ok.example.org" in got  # an http(s) definition is left alone
+
+
+def test_an_issue_title_cannot_embed_an_image():
+    state = lambda url: {
+        "state": "open",
+        "title": "Fix ![](https://evil.example/t.png?u=me)",
+    }
+    found = digest.collect(_triage(_row("a", "o/r#3")), ref_state=state)
+    text = digest.render(found)
+    assert "![" not in text and "!\\[" in text
+
+
+def test_the_finished_figure_counts_only_what_its_command_closes():
+    found = _found(_row("a", "decide o/r#3"))
+    text = digest.render(
+        found,
+        finished={
+            "finished": ["a", "b", "c"],
+            "archivable": ["c"],
+            "command": "crowsnest close -- a b",
+            "archive_command": "crowsnest close --archivable -- c",
+        },
+    )
+    assert "2 finished, by the reaper's own checks" in text
