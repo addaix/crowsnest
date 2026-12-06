@@ -1793,12 +1793,14 @@ def tell(
     return said
 
 
-def post(session_id: str):
+def post(session_id: str, *, busy_ok: bool = False):
     """The far side of a courier's delivery from another machine (#284); not for people.
 
     Reads the message from stdin and posts it, exactly as written, to the session of this
     machine with that id: only one live here (never one seen through a synced home), whose
-    home sets `crossSessionInbound = "accept"`, and idle. The same text posted twice to one
+    home sets `crossSessionInbound = "accept"`, and idle (or busy, with `--busy-ok`, which
+    the courier passes for its watching session: it then reads the message between two
+    tool calls). The same text posted twice to one
     session within a day goes once. Refused, with the reason and exit 2, otherwise. The
     courier reaches it over ssh, for the homes its `[courier] deliver_hosts` names.
     """
@@ -1807,7 +1809,7 @@ def post(session_id: str):
     text = ""
     if sys.stdin is not None and not sys.stdin.isatty():
         text = sys.stdin.read(switchboard.MAX_POSTED + 1)
-    got = switchboard.post_here(session_id, text)
+    got = switchboard.post_here(session_id, text, busy_ok=busy_ok)
     return f"posted to {got['to']}" if got["posted"] else f"already posted to {got['to']}"
 
 

@@ -100,6 +100,12 @@ class Refused(ValueError):
     prints the reason and exits 2."""
 
 
+class Unanswered(Refused):
+    """A hop to another machine whose answer was lost (it timed out, or ssh failed once
+    it may have connected): the far side may have posted, so a retry, which it answers
+    as done, is the way to know (#452)."""
+
+
 # --------------------------------------------------------------------------------------
 # Is the socket's holder the session the record describes?
 
@@ -497,9 +503,6 @@ POSTED_TTL = timedelta(hours=24)
 #: At most this many remembered posts, newest kept.
 POSTED_KEPT = 500
 
-#: What the far side's event line says ran it.
-RELAYED_BY = "a courier on another machine"
-
 
 def via_hosts(
     hosts: dict[str, str],
@@ -519,6 +522,11 @@ def via_hosts(
     records; any other is refused, as :func:`socket_post` refuses it. A refusal, a failed
     or timed-out hop all raise :class:`Refused`, so the caller holds the message and tries
     again: the far side posts a repeated text once.
+
+    A session handed over while it reads as busy (or running a shell) gets ``--busy-ok``
+    on the far command line: :func:`tell` hands a transport a working session only when
+    its caller passed ``busy_ok`` (the courier does for its watching session, #452), so
+    the far side may post it between two tool calls, as a local delivery would.
 
     The command line is built from the configuration and the session id alone, both
     checked here, never from the text. ``run`` is ``subprocess.run`` (a seam for tests).
@@ -555,12 +563,15 @@ def via_hosts(
             raise Refused(f"{session.home} did not answer earlier; tried again later")
         if not SESSION_ID.fullmatch(session.session_id or ""):
             raise Refused(f"{session.label}: {session.session_id!r} is not a session id")
+        far = [command, "post", session.session_id]
+        if session.status in WORKING:  # only tell(busy_ok=True) hands one over
+            far.append("--busy-ok")
         argv = [
             # no agent, X11 or port forwarding to a machine that may run injected text
             "ssh", "-T", "-a", "-x", "-o", "BatchMode=yes",
             "-o", "ClearAllForwardings=yes",
             "-o", f"ConnectTimeout={max(1, int(timeout) // 3)}",
-            "--", dest, shlex.join([command, "post", session.session_id]),
+            "--", dest, shlex.join(far),
         ]  # fmt: skip
         try:
             done = (subprocess.run if run is None else run)(
@@ -573,7 +584,7 @@ def via_hosts(
             )
         except subprocess.TimeoutExpired:
             down.add(session.home)
-            raise Refused(
+            raise Unanswered(
                 f"{session.label} on {session.home} did not answer within {timeout:g} s; "
                 "tried again later (the far side posts a repeat once)"
             ) from None
@@ -584,6 +595,11 @@ def via_hosts(
             raise Refused(f"{session.label}: ssh could not run: {exc}") from None
         if done.returncode == SSH_FAILED:
             down.add(session.home)
+            said = (done.stderr or "").strip().splitlines()
+            raise Unanswered(
+                f"{session.label} on {session.home}: ssh failed"
+                + (f": {clean(said[-1])[:300]}" if said else "")
+            )
         if done.returncode:
             said = (done.stderr or done.stdout or "").strip().splitlines()
             why = said[-1] if said else f"exit {done.returncode}"
@@ -630,6 +646,18 @@ def is_envelope(text: str) -> bool:
     )
 
 
+def _claimed_sender(text: str) -> str:
+    """The sender an :func:`is_envelope` text names, as :func:`tell` logs one: without
+    :data:`ROUTE`.
+
+    >>> _claimed_sender(envelope('hi', sender='claude-ai'))
+    'claude-ai'
+    """
+    head = text.split("\n", 1)[0]
+    name = head[len(f'<{TAG} from-name="') : -len('">')]
+    return name.removesuffix(ROUTE)
+
+
 def post_here(
     session_id: str,
     text: str,
@@ -639,18 +667,26 @@ def post_here(
     posted_path: str | Path | None = None,
     events_path: str | Path | None = None,
     now: datetime | None = None,
+    busy_ok: bool = False,
 ) -> dict:
     """The far side of :func:`via_hosts`: post ``text``, exactly, to a session of this
     machine; ``{"to", "posted"}``.
 
     Refuses (:class:`Refused`) an id that is not one, a session that is not live *on this
     machine* (never one seen only through a synced home: there is no second hop), one whose
-    home does not set ``crossSessionInbound = "accept"``, one that is not idle, and empty
-    or oversized text. A text already posted to that session within :data:`POSTED_TTL`
+    home does not set ``crossSessionInbound = "accept"``, one that is not idle (busy or
+    running a shell is let through with ``busy_ok``, as :func:`deliverable` does), and
+    empty or oversized text. A text already posted to that session within :data:`POSTED_TTL`
     is not posted again (``posted: False``), so a retry is harmless. ``sessions`` lists
     this machine's live sessions (default: every local home's), ``deliver`` is
     :func:`socket_post`, ``posted_path`` the memory of what was posted (in crowsnest's
-    data directory). Each post is a ``message`` line in this machine's event log.
+    data directory). Each post is a ``message`` line in this machine's event log: ``from``
+    is the sender the wrapper names (claimed), ``by`` the session that really ran this
+    (:func:`_caller`, else :data:`ANONYMOUS`), and ``via_ssh`` is set when it was reached
+    over ssh. ``SSH_CONNECTION`` only says how a process was reached: every pane of a tmux
+    server started from an ssh login has it, so it never names who ran it (#452). As for
+    an anonymous local :func:`tell`, the line has no ``from_id``: a reader matching
+    ``from`` by name links whichever session has that name.
     """
     if not SESSION_ID.fullmatch(session_id or ""):
         raise Refused(f"{session_id!r} is not a session id")
@@ -707,7 +743,7 @@ def post_here(
     # must read as done, not as refused.
     if key in fresh:
         return {"to": session.label, "posted": False}
-    why = deliverable(session)
+    why = deliverable(session, busy_ok=busy_ok)
     if why:
         raise Refused(why)
     (socket_post if deliver is None else deliver)(session, text)
@@ -729,9 +765,9 @@ def post_here(
                 "name": session.label,
                 "project": session.project,
                 "home": session.home,
-                "from": RELAYED_BY,
-                # who really ran this: an ssh login (the courier's hop), else the caller
-                "by": RELAYED_BY if os.environ.get("SSH_CONNECTION") else _caller(),
+                "from": _claimed_sender(text),
+                "by": _caller(),  # never chosen by the environment: see the docstring
+                **({"via_ssh": True} if os.environ.get("SSH_CONNECTION") else {}),
                 "detail": " ".join(clean(text).split())[:200],
             },
             events_path=events_path,
