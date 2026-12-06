@@ -143,7 +143,7 @@ link type an earlier one derived.
 * **Type:**
   The rules [`relations()`](#crowsnest.relations.relations) applies when given none, in order
 
-### crowsnest.relations.LINK_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'added_dir': ('the session was given that folder too (--add-dir)', 'read'), 'descends_from': ('the first session was started by a session the second started', 'derived'), 'in_repo': ('the folder is a checkout of that repository', 'read'), 'mentions': ("the session's own words refer to it", 'read'), 'messaged': ('the first session sent the second a message', 'read'), 'of_repo': ('the issue or pull request belongs to that repository', 'read'), 'reaches': ('a message from the first can have reached the second through others', 'derived'), 'refers_to_repo': ('the session refers to issues or pull requests of that repository', 'derived'), 'reports_to': ('the first session was told to report to the second', 'read'), 'runs_on': ('the session runs on that machine', 'read'), 'same_folder': ('both sessions work in the same folder', 'derived'), 'same_reference': ('both sessions refer to the same issue, pull request or page', 'derived'), 'same_repo': ('both sessions work on the same repository', 'derived'), 'spawned': ('the first session started the second', 'read'), 'told': ('the person sent the session a request from a page or a connector', 'read'), 'waits_on_owner': ('the session is waiting for its person', 'read'), 'works_in': ("the session's working directory is that folder", 'read'), 'works_on': ('the session works in a folder of that repository', 'derived')}*
+### crowsnest.relations.LINK_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'added_dir': ('the session was given that folder too (--add-dir)', 'read'), 'descends_from': ('the first session was started by a session the second started', 'derived'), 'in_repo': ('the folder is a checkout of that repository', 'read'), 'mentions': ("the session's own words refer to it", 'read'), 'messaged': ('the first session sent the second a message', 'read'), 'of_repo': ('the issue or pull request belongs to that repository', 'read'), 'reaches': ('a message from the first can have reached the second through others', 'derived'), 'refers_to_repo': ('the session refers to issues or pull requests of that repository', 'derived'), 'reports_to': ('the first session was told to report to the second', 'read'), 'runs_on': ('the session runs on that machine', 'read'), 'same_folder': ('both sessions work in the same folder', 'derived'), 'same_reference': ('both sessions refer to the same issue, pull request or page', 'derived'), 'same_repo': ('both sessions work on the same repository', 'derived'), 'spawned': ('the first session started the second', 'read'), 'told': ('the person sent the session a request from a page or a connector', 'read'), 'waits_on': ('the first session asked the second for an answer and has none yet', 'read'), 'waits_on_owner': ('the session is waiting for its person', 'read'), 'works_in': ("the session's working directory is that folder", 'read'), 'works_on': ('the session works in a folder of that repository', 'derived')}*
 
 Every kind of link, as `(what it says, read or derived)`. The first block is read
 from a record; the second is derived by [`DFLT_RULES`](#crowsnest.relations.DFLT_RULES).
@@ -240,6 +240,21 @@ and a name is only resolved against the rows read now.
 >>> [(e['type'], e['source'], e['target'], e['data']['count'])
 ...  for e in from_events(log)(rows)]
 [('messaged', 'session:a1', 'session:b2', 2), ('told', 'owner:me', 'session:b2', 1)]
+```
+
+A message sent with `expects_reply` is a `waits_on` link from the sender to the
+receiver until the receiver messages the sender back (a later message, not an older
+one):
+
+```pycon
+>>> ask = {'event': 'message', 'from': 'cn', 'name': 'w1', 'expects_reply': True,
+...        'at': '2026-01-01T10:00:00Z'}
+>>> [(e['type'], e['source'], e['target']) for e in from_events([ask])(rows)
+...  if e['type'] == 'waits_on']
+[('waits_on', 'session:a1', 'session:b2')]
+>>> back = {'event': 'message', 'from': 'w1', 'name': 'cn', 'at': '2026-01-01T10:05:00Z'}
+>>> [e for e in from_events([ask, back])(rows) if e['type'] == 'waits_on']
+[]
 ```
 
 * **Return type:**

@@ -591,72 +591,77 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="381">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="382">    <span class="n">extra</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="383">    <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="384"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="385"><span class="w">    </span><span class="sd">"""Post ``text`` to ``session``; ``{"to", "status", "sender", "at", "inbound"}``.</span>
-</span><span data-line="386">
-</span><span data-line="387"><span class="sd">    ``sender`` signs it (default: the calling session's label, else :data:`ANONYMOUS`);</span>
-</span><span data-line="388"><span class="sd">    ``reply`` is a last line telling the receiver how to answer. Raises :class:`Refused`</span>
-</span><span data-line="389"><span class="sd">    for a status :func:`deliverable` refuses, for empty or oversized text, and when the</span>
-</span><span data-line="390"><span class="sd">    transport cannot deliver. ``deliver`` is the transport, ``(session, text) -&gt; None``,</span>
-</span><span data-line="391"><span class="sd">    default :func:`socket_post`. ``extra`` adds fields to the event line (an intent id).</span>
-</span><span data-line="392"><span class="sd">    ``inbound`` is the receiver's ``crossSessionInbound`` (:func:`inbound_of`). ``note``</span>
-</span><span data-line="393"><span class="sd">    is a line under the sender's that says what the text is (:func:`envelope`). The event</span>
-</span><span data-line="394"><span class="sd">    line records the claimed ``from`` and, in ``by``, the session that actually ran this</span>
-</span><span data-line="395"><span class="sd">    (or :data:`ANONYMOUS`), which a caller cannot choose.</span>
-</span><span data-line="396">
-</span><span data-line="397"><span class="sd">    Once the transport has delivered, nothing here raises: a log line that cannot be</span>
-</span><span data-line="398"><span class="sd">    written is reported in ``hook.log``, never as a failure, because a caller that retries</span>
-</span><span data-line="399"><span class="sd">    a failure would deliver the message again.</span>
-</span><span data-line="400"><span class="sd">    """</span>
-</span><span data-line="401">    <span class="n">deliver</span> <span class="o">=</span> <span class="n">socket_post</span> <span class="k">if</span> <span class="n">deliver</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">deliver</span>
-</span><span data-line="402">    <span class="n">body</span> <span class="o">=</span> <span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="403">    <span class="k">if</span> <span class="ow">not</span> <span class="n">body</span><span class="p">:</span>
-</span><span data-line="404">        <span class="k">raise</span> <span class="n">Refused</span><span class="p">(</span><span class="s2">"a message needs some text"</span><span class="p">)</span>
-</span><span data-line="405">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_TEXT</span><span class="p">:</span>
-</span><span data-line="406">        <span class="k">raise</span> <span class="n">Refused</span><span class="p">(</span>
-</span><span data-line="407">            <span class="sa">f</span><span class="s2">"a message is at most </span><span class="si">{</span><span class="n">MAX_TEXT</span><span class="si">}</span><span class="s2"> characters; put a brief this long in a file "</span>
-</span><span data-line="408">            <span class="s2">"and send its path"</span>
-</span><span data-line="409">        <span class="p">)</span>
-</span><span data-line="410">    <span class="n">why</span> <span class="o">=</span> <span class="n">deliverable</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">busy_ok</span><span class="o">=</span><span class="n">busy_ok</span><span class="p">)</span>
-</span><span data-line="411">    <span class="k">if</span> <span class="n">why</span><span class="p">:</span>
-</span><span data-line="412">        <span class="k">raise</span> <span class="n">Refused</span><span class="p">(</span><span class="n">why</span><span class="p">)</span>
-</span><span data-line="413">    <span class="n">caller</span> <span class="o">=</span> <span class="n">_caller</span><span class="p">()</span>
-</span><span data-line="414">    <span class="n">sender</span> <span class="o">=</span> <span class="n">sender</span> <span class="ow">or</span> <span class="n">caller</span>
-</span><span data-line="415">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="416">        <span class="n">deliver</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">envelope</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">sender</span><span class="o">=</span><span class="n">sender</span><span class="p">,</span> <span class="n">reply</span><span class="o">=</span><span class="n">reply</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">))</span>
-</span><span data-line="417">    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="418">        <span class="k">raise</span> <span class="n">Refused</span><span class="p">(</span>
-</span><span data-line="419">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">'s inbox did not take the message: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="420">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span data-line="421">    <span class="n">at</span> <span class="o">=</span> <span class="n">_now</span><span class="p">()</span>
-</span><span data-line="422">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="423">        <span class="n">append_event</span><span class="p">(</span>
-</span><span data-line="424">            <span class="p">{</span>
-</span><span data-line="425">                <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"message"</span><span class="p">,</span>
-</span><span data-line="426">                <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span>
-</span><span data-line="427">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="428">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
-</span><span data-line="429">                <span class="s2">"project"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">project</span><span class="p">,</span>
-</span><span data-line="430">                <span class="s2">"home"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">home</span><span class="p">,</span>
-</span><span data-line="431">                <span class="s2">"from"</span><span class="p">:</span> <span class="n">clean</span><span class="p">(</span><span class="n">sender</span><span class="p">),</span>
-</span><span data-line="432">                <span class="s2">"by"</span><span class="p">:</span> <span class="n">caller</span><span class="p">,</span>
-</span><span data-line="433">                <span class="s2">"detail"</span><span class="p">:</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">clean</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())[:</span><span class="mi">200</span><span class="p">],</span>
-</span><span data-line="434">                <span class="o">**</span><span class="p">(</span><span class="n">extra</span> <span class="ow">or</span> <span class="p">{}),</span>
-</span><span data-line="435">            <span class="p">},</span>
-</span><span data-line="436">            <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
-</span><span data-line="437">        <span class="p">)</span>
-</span><span data-line="438">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- delivered is delivered; see the docstring</span>
-</span><span data-line="439">        <span class="n">log_failure</span><span class="p">(</span>
-</span><span data-line="440">            <span class="sa">f</span><span class="s2">"switchboard: delivered to </span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2"> but could not log it: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="441">        <span class="p">)</span>
-</span><span data-line="442">    <span class="n">tag</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">home</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">home</span> <span class="k">else</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span>
-</span><span data-line="443">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="444">        <span class="s2">"to"</span><span class="p">:</span> <span class="n">tag</span><span class="p">,</span>
-</span><span data-line="445">        <span class="s2">"status"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-</span><span data-line="446">        <span class="s2">"sender"</span><span class="p">:</span> <span class="n">sender</span><span class="p">,</span>
-</span><span data-line="447">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span>
-</span><span data-line="448">        <span class="s2">"inbound"</span><span class="p">:</span> <span class="n">inbound_of</span><span class="p">(</span><span class="n">session</span><span class="p">),</span>
-</span><span data-line="449">    <span class="p">}</span></div>
+</span><span data-line="384">    <span class="n">expects_reply</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="385"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="386"><span class="w">    </span><span class="sd">"""Post ``text`` to ``session``; ``{"to", "status", "sender", "at", "inbound"}``.</span>
+</span><span data-line="387">
+</span><span data-line="388"><span class="sd">    ``sender`` signs it (default: the calling session's label, else :data:`ANONYMOUS`);</span>
+</span><span data-line="389"><span class="sd">    ``reply`` is a last line telling the receiver how to answer. Raises :class:`Refused`</span>
+</span><span data-line="390"><span class="sd">    for a status :func:`deliverable` refuses, for empty or oversized text, and when the</span>
+</span><span data-line="391"><span class="sd">    transport cannot deliver. ``deliver`` is the transport, ``(session, text) -&gt; None``,</span>
+</span><span data-line="392"><span class="sd">    default :func:`socket_post`. ``extra`` adds fields to the event line (an intent id).</span>
+</span><span data-line="393"><span class="sd">    ``inbound`` is the receiver's ``crossSessionInbound`` (:func:`inbound_of`). ``note``</span>
+</span><span data-line="394"><span class="sd">    is a line under the sender's that says what the text is (:func:`envelope`). The event</span>
+</span><span data-line="395"><span class="sd">    line records the claimed ``from`` and, in ``by``, the session that actually ran this</span>
+</span><span data-line="396"><span class="sd">    (or :data:`ANONYMOUS`), which a caller cannot choose. ``expects_reply`` marks the</span>
+</span><span data-line="397"><span class="sd">    message as one the sender waits on an answer to (``"expects_reply": true`` on the event</span>
+</span><span data-line="398"><span class="sd">    line, written only when set; the relations graph draws it as ``waits_on`` until the</span>
+</span><span data-line="399"><span class="sd">    receiver messages the sender back, #387).</span>
+</span><span data-line="400">
+</span><span data-line="401"><span class="sd">    Once the transport has delivered, nothing here raises: a log line that cannot be</span>
+</span><span data-line="402"><span class="sd">    written is reported in ``hook.log``, never as a failure, because a caller that retries</span>
+</span><span data-line="403"><span class="sd">    a failure would deliver the message again.</span>
+</span><span data-line="404"><span class="sd">    """</span>
+</span><span data-line="405">    <span class="n">deliver</span> <span class="o">=</span> <span class="n">socket_post</span> <span class="k">if</span> <span class="n">deliver</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">deliver</span>
+</span><span data-line="406">    <span class="n">body</span> <span class="o">=</span> <span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="407">    <span class="k">if</span> <span class="ow">not</span> <span class="n">body</span><span class="p">:</span>
+</span><span data-line="408">        <span class="k">raise</span> <span class="n">Refused</span><span class="p">(</span><span class="s2">"a message needs some text"</span><span class="p">)</span>
+</span><span data-line="409">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_TEXT</span><span class="p">:</span>
+</span><span data-line="410">        <span class="k">raise</span> <span class="n">Refused</span><span class="p">(</span>
+</span><span data-line="411">            <span class="sa">f</span><span class="s2">"a message is at most </span><span class="si">{</span><span class="n">MAX_TEXT</span><span class="si">}</span><span class="s2"> characters; put a brief this long in a file "</span>
+</span><span data-line="412">            <span class="s2">"and send its path"</span>
+</span><span data-line="413">        <span class="p">)</span>
+</span><span data-line="414">    <span class="n">why</span> <span class="o">=</span> <span class="n">deliverable</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">busy_ok</span><span class="o">=</span><span class="n">busy_ok</span><span class="p">)</span>
+</span><span data-line="415">    <span class="k">if</span> <span class="n">why</span><span class="p">:</span>
+</span><span data-line="416">        <span class="k">raise</span> <span class="n">Refused</span><span class="p">(</span><span class="n">why</span><span class="p">)</span>
+</span><span data-line="417">    <span class="n">caller</span> <span class="o">=</span> <span class="n">_caller</span><span class="p">()</span>
+</span><span data-line="418">    <span class="n">sender</span> <span class="o">=</span> <span class="n">sender</span> <span class="ow">or</span> <span class="n">caller</span>
+</span><span data-line="419">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="420">        <span class="n">deliver</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">envelope</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">sender</span><span class="o">=</span><span class="n">sender</span><span class="p">,</span> <span class="n">reply</span><span class="o">=</span><span class="n">reply</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">))</span>
+</span><span data-line="421">    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="422">        <span class="k">raise</span> <span class="n">Refused</span><span class="p">(</span>
+</span><span data-line="423">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">'s inbox did not take the message: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="424">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="425">    <span class="n">at</span> <span class="o">=</span> <span class="n">_now</span><span class="p">()</span>
+</span><span data-line="426">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="427">        <span class="n">append_event</span><span class="p">(</span>
+</span><span data-line="428">            <span class="p">{</span>
+</span><span data-line="429">                <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"message"</span><span class="p">,</span>
+</span><span data-line="430">                <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span>
+</span><span data-line="431">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="432">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
+</span><span data-line="433">                <span class="s2">"project"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">project</span><span class="p">,</span>
+</span><span data-line="434">                <span class="s2">"home"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">home</span><span class="p">,</span>
+</span><span data-line="435">                <span class="s2">"from"</span><span class="p">:</span> <span class="n">clean</span><span class="p">(</span><span class="n">sender</span><span class="p">),</span>
+</span><span data-line="436">                <span class="s2">"by"</span><span class="p">:</span> <span class="n">caller</span><span class="p">,</span>
+</span><span data-line="437">                <span class="s2">"detail"</span><span class="p">:</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">clean</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())[:</span><span class="mi">200</span><span class="p">],</span>
+</span><span data-line="438">                <span class="o">**</span><span class="p">({</span><span class="s2">"expects_reply"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="k">if</span> <span class="n">expects_reply</span> <span class="k">else</span> <span class="p">{}),</span>
+</span><span data-line="439">                <span class="o">**</span><span class="p">(</span><span class="n">extra</span> <span class="ow">or</span> <span class="p">{}),</span>
+</span><span data-line="440">            <span class="p">},</span>
+</span><span data-line="441">            <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
+</span><span data-line="442">        <span class="p">)</span>
+</span><span data-line="443">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- delivered is delivered; see the docstring</span>
+</span><span data-line="444">        <span class="n">log_failure</span><span class="p">(</span>
+</span><span data-line="445">            <span class="sa">f</span><span class="s2">"switchboard: delivered to </span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2"> but could not log it: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="446">        <span class="p">)</span>
+</span><span data-line="447">    <span class="n">tag</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">home</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">home</span> <span class="k">else</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span>
+</span><span data-line="448">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="449">        <span class="s2">"to"</span><span class="p">:</span> <span class="n">tag</span><span class="p">,</span>
+</span><span data-line="450">        <span class="s2">"status"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+</span><span data-line="451">        <span class="s2">"sender"</span><span class="p">:</span> <span class="n">sender</span><span class="p">,</span>
+</span><span data-line="452">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span>
+</span><span data-line="453">        <span class="s2">"inbound"</span><span class="p">:</span> <span class="n">inbound_of</span><span class="p">(</span><span class="n">session</span><span class="p">),</span>
+</span><span data-line="454">    <span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -685,7 +690,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=396ca712"></script>
+      <script src="../../_static/documentation_options.js?v=9d14230b"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

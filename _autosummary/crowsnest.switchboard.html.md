@@ -189,7 +189,7 @@ closed right after.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.switchboard.tell(session, text, , sender=None, reply='', busy_ok=False, deliver=None, events_path=None, extra=None, note='')
+### crowsnest.switchboard.tell(session, text, , sender=None, reply='', busy_ok=False, deliver=None, events_path=None, extra=None, note='', expects_reply=False)
 
 Post `text` to `session`; `{"to", "status", "sender", "at", "inbound"}`.
 
@@ -201,7 +201,10 @@ default [`socket_post()`](#crowsnest.switchboard.socket_post). `extra` adds fiel
 `inbound` is the receiver’s `crossSessionInbound` ([`inbound_of()`](#crowsnest.switchboard.inbound_of)). `note`
 is a line under the sender’s that says what the text is ([`envelope()`](#crowsnest.switchboard.envelope)). The event
 line records the claimed `from` and, in `by`, the session that actually ran this
-(or `ANONYMOUS`), which a caller cannot choose.
+(or `ANONYMOUS`), which a caller cannot choose. `expects_reply` marks the
+message as one the sender waits on an answer to (`"expects_reply": true` on the event
+line, written only when set; the relations graph draws it as `waits_on` until the
+receiver messages the sender back, #387).
 
 Once the transport has delivered, nothing here raises: a log line that cannot be
 written is reported in `hook.log`, never as a failure, because a caller that retries

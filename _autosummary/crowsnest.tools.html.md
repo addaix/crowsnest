@@ -522,7 +522,7 @@ every [`roster()`](#crowsnest.tools.roster) row does – the two things a page n
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.tell(session, text, , busy_ok=False, sender=None, home=None, all_homes=False, config=None, deliver=None, events_path=None, exact=False)
+### crowsnest.tools.tell(session, text, , busy_ok=False, sender=None, home=None, all_homes=False, config=None, deliver=None, events_path=None, exact=False, expects_reply=False)
 
 Message a live session through its inbox socket, from any session or process.
 
@@ -530,7 +530,8 @@ Message a live session through its inbox socket, from any session or process.
 for a sender nobody watches, such as a standing watch). A `waiting` session is refused, a
 busy one unless `busy_ok`, and one with no inbox here always
 ([`crowsnest.switchboard.tell()`](crowsnest.switchboard.html.md#crowsnest.switchboard.tell), which also writes the `message` event line).
-`deliver` is the transport seam, `(session, text) -> None`.
+`deliver` is the transport seam, `(session, text) -> None`. `expects_reply` marks
+the message as one the sender waits on an answer to (the relations graph’s `waits_on`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
