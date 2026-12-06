@@ -75,6 +75,20 @@ def test_a_search_hit_that_only_mentions_the_change_is_not_in_the_set():
     assert "o/chat#9" not in found.changes and not found.errors
 
 
+def test_a_search_hit_that_cannot_be_read_is_an_error_not_a_smaller_set():
+    prs = _prs()
+    del prs["o/app#7"]  # the only consumer: a gh 502 must not make the set "lib alone"
+    found = _collect("o/lib#1", prs, who={"o/lib#1": ["o/app#7"]})
+    assert any(
+        "o/app#7 (found mentioning o/lib#1) cannot be read" in e for e in found.errors
+    )
+    # nor may a line it cannot parse hide the one that declares the change
+    body = "Depends-On: o/lib#1\nDepends-On: see the lib PR"
+    prs = {**_prs(), "o/app#7": _pr(body=body)}
+    found = _collect("o/lib#1", prs, who={"o/lib#1": ["o/app#7"]})
+    assert any(e.startswith("o/app#7 (found mentioning o/lib#1)") for e in found.errors)
+
+
 def test_strangers_are_never_run():
     # a search hit under another owner is ignored, even one that declares the change
     prs = {**_prs(), "evil/x#1": _pr(body="Depends-On: o/lib#1")}

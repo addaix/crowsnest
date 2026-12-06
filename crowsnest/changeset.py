@@ -280,13 +280,18 @@ def collect(
         try:
             got = read(cref)
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            if not wanted_by:
-                out.errors.append(f"{cur} cannot be read: {exc}")
+            # A search hit that cannot be read may be the consumer that needs the change:
+            # dropping it would validate the set without it.
+            found_for = f" (found mentioning {wanted_by})" if wanted_by else ""
+            out.errors.append(f"{cur}{found_for} cannot be read: {exc}")
             continue
         try:
             needs = tuple(str(r) for r in declared(got.get("body") or "", repo=cref.repo))
         except ValueError as exc:
-            if wanted_by:  # a candidate's unreadable line is not this set's problem
+            # A search hit mentions the change: its unreadable line may be the one that
+            # declares it, so it is not dropped (#407).
+            if wanted_by:
+                out.errors.append(f"{cur} (found mentioning {wanted_by}): {exc}")
                 continue
             out.errors.append(f"{cur}: {exc}")
             needs = ()
