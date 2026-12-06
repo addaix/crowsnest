@@ -417,3 +417,43 @@ def test_the_template_is_the_head_openloops_builds_and_only_an_interactive_page_
     assert "later-head" not in page(fleet())
     assert "later-head" not in page(fleet(), plain=True)
     assert 'createElement("summary")' not in _later_block_source()
+
+
+RECOUNT_HARNESS = r"""
+const A = { SEEN: "seen", LATER: "later", DONE: "done" };
+const document = { querySelector: () => null };
+%s
+const li = (attrs = [], dataset = {}, classes = []) => ({
+  classList: { contains: (c) => classes.includes(c) },
+  hasAttribute: (a) => attrs.includes(a),
+  dataset,
+});
+const figure = { textContent: "" };
+const block = {
+  id: "questions",
+  classList: { contains: () => false },
+  querySelectorAll: () => [
+    li(), li(), li(), // three unread questions
+    li(["data-uncounted"]), li(["data-uncounted"]), // the unsure and "not a question" ones
+    li(["data-by-reply"]), li([], { shown: "seen" }), li([], {}, ["qrow--pending"]),
+  ],
+  querySelector: () => figure,
+};
+recount(block);
+console.log(JSON.stringify({ figure: figure.textContent }));
+"""
+
+
+def test_recount_skips_the_rows_the_rendered_figure_leaves_out(tmp_path):
+    """#255: three unread plus two uncounted reads 3, not 5, whatever is marked."""
+    from crowsnest.report import CONSOLE_SCRIPT
+
+    start = CONSOLE_SCRIPT.index("const READ = [A.SEEN")
+    end = CONSOLE_SCRIPT.index("function laterBlock()", start)
+    harness = tmp_path / "recount.js"
+    harness.write_text(RECOUNT_HARNESS % CONSOLE_SCRIPT[start:end], encoding="utf-8")
+    done = subprocess.run(
+        [NODE, str(harness)], capture_output=True, text=True, timeout=60
+    )
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == {"figure": "3"}
