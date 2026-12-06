@@ -102,7 +102,7 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), screen=None, burst=0, deliver_hosts=None, deliver_command='crowsnest')
+### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), screen=None, burst=0, limiter=(), deliver_hosts=None, deliver_command='crowsnest')
 
 Carry the console store at `remote` both ways once; the summary of what moved.
 
@@ -183,8 +183,19 @@ unless the config file’s `[courier]` table turns them on (read by
   from the same release times: the rest wait in the same queue, oldest first, and
   their status line names both limits. It bounds what reaches a session: a released
   message held for a busy session is delivered later only while its source has
-  burst room. `0` (the default) is off. It is this machine’s setting
-  (`[courier] burst_per_minute`): no document changes it.
+  burst room, and spends that room only when it goes. `0` (the default) is
+  off. It is this machine’s setting (`[courier] burst_per_minute`): no document
+  changes it.
+- `limiter` (#435) holds rules (`Rule`) that run before the hourly limit
+  and the burst (`rate_rule()`, always last): each sees one source’s queue,
+  oldest first, and names the messages that wait, with their line (which always
+  carries `crowsnest.intents.QUEUE_MARK`); a rule that fails holds the rest
+  of that queue back. A held-back message takes no room, so the ones behind it may
+  go. `per_session()` is the first such rule. With a rule given, the courier
+  also keeps each session’s release times per source (`Ledger`). Empty (the
+  default): a tick releases as before. A release whose message sends nothing (the
+  screen refused it, its routing failed) gives its room back, whatever the rules;
+  one held for the owner’s tap keeps it.
 - `deliver_hosts` (#284) maps a home’s name (a synced copy of another machine’s
   sessions) to the ssh destination of that machine: a message for a session there is
   delivered over ssh ([`crowsnest.switchboard.via_hosts()`](crowsnest.switchboard.html.md#crowsnest.switchboard.via_hosts), running
