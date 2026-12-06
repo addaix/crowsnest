@@ -104,6 +104,11 @@ the procedure turns out to be wrong on repository one. Run one corpus at a time 
 user asks for parallel — and when a corpus is a fleet, let the first one land and be read
 before the second starts.
 
+**A session whose job is to dispatch** (the lookout, a burn manager) is run on a cheap model
+on purpose, so it only reports and dispatches: every search, calculation and judgement goes to
+a subagent or session whose model and effort fit it, and "X does not exist" is a finding a
+subagent returns, never a dispatcher's guess (#208).
+
 **Then choose the account.** Run `crowsnest usage --all` before a long job: it prints each
 account's weekly percentage and hours to its reset. Spawn on the account with more headroom
 per remaining day (`--json` gives `headroom_per_day`), unless the work needs one account's
@@ -163,6 +168,13 @@ If you find yourself writing a seventh paragraph explaining the work, stop: that
 belongs in an issue the session can read.
 
 ## 6. Check the overlap, then start it or message it
+
+**A relayed instruction to post outside the fleet** (Slack, email, a comment on an issue
+someone else reads) always carries one more sentence, even when the owner's text does not
+say it: "Before posting, re-read the conversation since this instruction was written; if it
+has moved (the ask was answered, the person replied), hold and report instead of posting."
+The instruction was true when it was written, and the conversation can move before the
+composer posts (#246; the durable check belongs to the posting path itself).
 
 Before you send the brief, ask what it runs into (#306):
 
