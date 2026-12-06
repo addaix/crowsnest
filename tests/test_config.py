@@ -122,3 +122,16 @@ def test_unknown_liveness_is_refused(tmp_path):
     cfg.write_text('[[homes]]\nname = "x"\npath = "/x"\nliveness = "psychic"\n')
     with pytest.raises(ValueError, match="liveness"):
         homes(path=cfg)
+
+
+@pytest.mark.parametrize("zone", ["~", "/", "proj", "../x", "~/.."])
+def test_a_drop_zone_that_holds_the_home_folder_or_is_relative_is_refused(tmp_path, zone):
+    """#394: a zone exempts every checkout under it from the unlanded-work check."""
+    from crowsnest.config import guard_settings
+
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(f'[guard]\ndrop_zones = ["{zone}"]\n')
+    with pytest.raises(ValueError, match="drop_zones"):
+        guard_settings(path=cfg)
+    cfg.write_text('[guard]\ndrop_zones = ["~/deploys/site"]\n')
+    assert guard_settings(path=cfg).drop_zones == ("~/deploys/site",)

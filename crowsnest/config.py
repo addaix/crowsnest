@@ -1664,6 +1664,34 @@ class GuardSettings:
                 )
 
 
+def _check_drop_zone(zone: str) -> None:
+    """Refuse a ``drop_zones`` entry that would exempt more than a deploy folder (#394).
+
+    Every checkout under a zone is exempt from the unlanded-work check, so a zone that is
+    relative (resolved against wherever the tick runs), the filesystem root, or the home
+    folder or a parent of it would turn the check off for every repository there.
+
+    >>> _check_drop_zone('~/deploys/site')
+    >>> _check_drop_zone('~')
+    Traceback (most recent call last):
+    ...
+    ValueError: drop_zones: '~' holds the home folder, so it would exempt every checkout there
+    """
+    zone = zone.strip()
+    if not zone:
+        return
+    path = os.path.expanduser(zone)
+    if not os.path.isabs(path):
+        raise ValueError(f"drop_zones: {zone!r} is not an absolute path (or ~/...)")
+    real = os.path.realpath(path)
+    home = os.path.realpath(os.path.expanduser("~"))
+    if home == real or home.startswith(real.rstrip(os.sep) + os.sep) or real == os.sep:
+        raise ValueError(
+            f"drop_zones: {zone!r} holds the home folder, so it would exempt every "
+            "checkout there"
+        )
+
+
 def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
     """The config file's ``[guard]`` table, or the defaults when it has none.
 
@@ -1738,6 +1766,8 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         zones = values.pop("drop_zones", [])
         if not isinstance(zones, list) or not all(isinstance(z, str) for z in zones):
             raise ValueError("drop_zones must be a list of folders")
+        for zone in zones:
+            _check_drop_zone(zone)
         oom = values.pop("oom", {})
         if not isinstance(oom, dict):
             raise ValueError("[guard.oom] must be a table")  # noqa: TRY004

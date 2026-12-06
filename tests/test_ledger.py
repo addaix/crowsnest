@@ -22,7 +22,9 @@ def test_a_new_ledger_has_every_field_and_a_notes_section(tmp_path):
         assert f"\n{label}" in text
     assert text.rstrip().endswith("## Notes")
     stamp = page["fields"].pop("state_at")  # written with the state (#312)
-    assert stamp.endswith("+00:00")
+    assert stamp.split(" #")[0].endswith(
+        "+00:00"
+    )  # the time, then a hash of the words (#393)
     assert page["fields"] == {
         **{k: "" for k in FIELDS if k != "state_at"},
         "state": "working",
@@ -68,7 +70,9 @@ def test_a_write_changes_only_the_named_field_and_nothing_else(tmp_path):
     # encoding would decode the file crowsnest wrote into something else.
     before = ledger_path("lookout", ledger_dir=tmp_path).read_text(encoding="utf-8")
     after = update_ledger("lookout", state="waiting", ledger_dir=tmp_path)["text"]
-    assert after == before.replace("state: working", "state: waiting")
+    drop = lambda text: [x for x in text.splitlines() if not x.startswith("state at:")]
+    # the stamp moves with the words (its hash changes), so it is the one other line
+    assert drop(after) == drop(before.replace("state: working", "state: waiting"))
 
 
 def test_the_notes_and_a_hand_written_preamble_survive_every_write(tmp_path):
@@ -179,3 +183,27 @@ def test_the_reply_contract_fields_round_trip_and_files_touched_parses(tmp_path)
     assert page["fields"]["not_run"] == "- e2e suite: needs a display"
     assert page["fields"]["stale"].startswith("- the field count")
     assert files_touched("none") == [] and files_touched("") == []
+
+
+def test_a_hand_edited_state_loses_the_stamp_of_the_words_it_replaced(tmp_path):
+    """#393: a session writes ``state:`` by hand; the old time must not date new words."""
+    from crowsnest.ledger import ledger_path, state_stamp
+
+    first = update_ledger("x", state="working", ledger_dir=tmp_path)["fields"]
+    assert state_stamp(first)
+    path = ledger_path("x", ledger_dir=tmp_path)
+    path.write_text(path.read_text().replace("state: working", "state: done — PR merged"))
+    edited = read_ledger("x", ledger_dir=tmp_path)["fields"]
+    assert edited["state"].startswith("done") and edited["state_at"]
+    assert state_stamp(edited) == ""  # undated, so the reaper keeps it
+    # saying the same words through update_ledger dates them, as the words are now new to
+    # the stamp; and restamp dates them even when the file already holds them
+    same = update_ledger("x", state="done — PR merged", ledger_dir=tmp_path)["fields"]
+    assert state_stamp(same) == ""  # same words as the file holds: stamp left alone
+    again = update_ledger(
+        "x", state="done — PR merged", restamp=True, ledger_dir=tmp_path
+    )["fields"]
+    assert state_stamp(again) > state_stamp(first) or state_stamp(again) == state_stamp(
+        first
+    )
+    assert state_stamp(again) != ""

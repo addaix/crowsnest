@@ -379,7 +379,9 @@ def _state_written(ledger: Mapping) -> tuple[str, str]:
     >>> _state_written({'fields': {}, 'updated_at': 1767225600})
     ('', '')
     """
-    stamp = from_stamp((ledger.get("fields") or {}).get("state_at"))
+    from crowsnest.ledger import state_stamp
+
+    stamp = from_stamp(state_stamp(ledger.get("fields") or {}))
     return (stamp, LEDGER_SECTION) if stamp else ("", "")
 
 
@@ -511,12 +513,17 @@ _ANSWERED = re.compile(
 #: followed at once by a hand-off verb phrase (filed as/in/under, tracked in/as/by, owned by), the reference, and the end of the clause, so "red, will file an
 #: issue" and "failing; see #12" still read as unfinished (#322). Removed, like
 #: :data:`_ANSWERED`, before :data:`_UNSAID` reads the evidence.
-_HANDED_OFF = re.compile(
-    r"(?i)\b(?:fail(?:s|ed|ing|ures?)?|red)\s+(?:(?:is|are|was|were|has been|have been)\s+)?"
+_HAND_OFF_HEAD = (
+    r"\b(?:fail(?:s|ed|ing|ures?)?|red)\s+(?:(?:is|are|was|were|has been|have been)\s+)?"
     r"(?:filed\s+(?:as|in|under)|tracked\s+(?:in|as|by)|owned\s+by)\s+"
-    r"(?:[\w.-]+/[\w.-]+)?#\d+(?:\s*(?:,|and)\s*(?:[\w.-]+/[\w.-]+)?#\d+)*"
-    # The clause has to end at the reference: "filed as #12 and blocks the merge" is not a hand-off.
-    r"(?=\s*(?:[.;,)\u2014]|$))"
+)
+_REFS = r"(?:[\w.-]+/[\w.-]+)?#\d+(?:\s*(?:,|and)\s*(?:[\w.-]+/[\w.-]+)?#\d+)*"
+_HANDED_OFF = re.compile(
+    rf"(?i){_HAND_OFF_HEAD}{_REFS}"
+    # The clause has to end at the reference: "filed as #12 and blocks the merge" is not a
+    # hand-off, and neither is "filed as #12, and blocks the merge" (#392): after a comma,
+    # semicolon or dash only the end of the text or another hand-off may follow.
+    rf"(?=\s*(?:[.)]|$)|\s*[,;\u2014]\s*(?:$|[\w\s]{{0,40}}?{_HAND_OFF_HEAD}))"
 )
 
 #: One item of a negated list: a word or two, never a word that brings a remainder back.

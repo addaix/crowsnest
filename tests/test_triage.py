@@ -798,3 +798,34 @@ def test_a_no_over_a_list_and_prose_after_a_blank_line(state):
 )
 def test_a_no_answers_only_its_own_list(state):
     assert classify_row(_row(), ledger=_ledger(state=state))["group"] != "safe_to_close"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "done — failure is tracked in #12, and blocks the merge",
+        "done — the red is filed as #12; breaks prod on deploy",
+        "done — the red is filed as #12 — blocks the release",
+        "done — failure is tracked in #12 and blocks the merge",
+    ],
+)
+def test_a_remainder_after_a_comma_is_not_a_hand_off(text):
+    """#392: punctuation after the reference does not end the clause on its own."""
+    from crowsnest.triage import _stated_status
+
+    assert _stated_status(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "done — the night red is filed as #1892.",
+        "done — red filed as #12",
+        "done — the red is filed as #12, the audio failure is tracked in #13",
+        "done — (failure tracked in #12)",
+    ],
+)
+def test_a_real_hand_off_still_reads_as_done(text):
+    from crowsnest.triage import _stated_status
+
+    assert _stated_status(text) is not None
