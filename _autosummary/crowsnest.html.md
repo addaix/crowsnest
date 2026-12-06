@@ -297,9 +297,14 @@ prefix: an id that happens to begin another session’s id would otherwise be am
 * **Return type:**
   [`LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession)
 
-### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, \_pages=None)
+### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, background=None, \_pages=None)
 
 Every live session, most urgent first, each with a clipped view of its activity.
+
+`background` (a callable returning [`crowsnest.agents.blocked_background()`](crowsnest.agents.html.md#crowsnest.agents.blocked_background)’s
+list, or `None`) adds `background_blocked`: the background sessions that wait on
+the person and hold no process, which the registry cannot list (#187). Off by default
+(`None`): the command costs a subprocess, and reads only this machine’s own account.
 
 `activity=False` skips the transcript tails and answers from the registry alone –
 instant, and enough to know who is waiting. `all_homes` reads every configured
@@ -469,6 +474,7 @@ silently wrote nothing would be worse than a stack trace.
 |-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`actions`](crowsnest.actions.html.md#module-crowsnest.actions)               | One generated line per Needs-you item: what the person must do, in at most eight words.                                                                                         |
 | [`activity`](crowsnest.activity.html.md#module-crowsnest.activity)             | What a session is doing right now, read from the tail of its transcript.                                                                                                        |
+| [`agents`](crowsnest.agents.html.md#module-crowsnest.agents)                 | Background sessions that wait on the person but hold no process (#187).                                                                                                         |
 | [`assistant`](crowsnest.assistant.html.md#module-crowsnest.assistant)           | Embedded assistants: sessions that are the model behind an application, not work.                                                                                               |
 | [`attention`](crowsnest.attention.html.md#module-crowsnest.attention)           | What the person did about each item the report shows: seen, put off, done, a note.                                                                                              |
 | [`blocked`](crowsnest.blocked.html.md#module-crowsnest.blocked)               | What is free to proceed (crowsnest#85): openloops' `blocked_by` edges, cached.                                                                                                  |

@@ -1,0 +1,20 @@
+crowsnest.agents
+================
+
+.. automodule:: crowsnest.agents
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      WAITING_STATES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      blocked
+      blocked_background
+      read
+   

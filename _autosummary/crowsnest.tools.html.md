@@ -437,9 +437,14 @@ the spawn gate, so a machine that cannot hold them all stops at the cap: the res
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, \_pages=None)
+### crowsnest.tools.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, background=None, \_pages=None)
 
 Every live session, most urgent first, each with a clipped view of its activity.
+
+`background` (a callable returning [`crowsnest.agents.blocked_background()`](crowsnest.agents.html.md#crowsnest.agents.blocked_background)’s
+list, or `None`) adds `background_blocked`: the background sessions that wait on
+the person and hold no process, which the registry cannot list (#187). Off by default
+(`None`): the command costs a subprocess, and reads only this machine’s own account.
 
 `activity=False` skips the transcript tails and answers from the registry alone –
 instant, and enough to know who is waiting. `all_homes` reads every configured
