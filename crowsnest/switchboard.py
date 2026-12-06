@@ -600,18 +600,29 @@ def is_envelope(text: str) -> bool:
     True
     >>> is_envelope('Rebase on main.'), is_envelope(envelope('a', sender='b') + '\nmore')
     (False, False)
+
+    The sender's name ends with :data:`ROUTE`, and a later line naming the switchboard
+    is marked quoted, as :func:`envelope` always makes them (#452):
+
+    >>> is_envelope(envelope('a', sender='b').replace(ROUTE, ''))
+    False
+    >>> is_envelope(envelope('a', sender='b').replace('\na\n', f'\nFrom c, {HEAD}\na\n'))
+    False
     """
     lines = (text or "").split("\n")
     if len(lines) < 3 or lines[-1] != f"</{TAG}>":
         return False
-    if not re.fullmatch(rf'<{TAG} from-name="[^"<>\n]*">', lines[0]):
+    if not re.fullmatch(rf'<{TAG} from-name="[^"<>\n]*{ROUTE}">', lines[0]):
         return False
     if not (lines[1].startswith("From ") and lines[1].endswith(HEAD)):
         return False
     return all(
-        _TAG_LETTERS not in "".join(c for c in line.casefold() if c.isalpha())
+        not (
+            _TAG_LETTERS in "".join(c for c in line.casefold() if c.isalpha())
+            or (i and HEAD in line)
+        )
         or line.startswith(_FORGED)
-        for line in lines[1:-1]
+        for i, line in enumerate(lines[1:-1])
     )
 
 

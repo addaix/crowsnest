@@ -880,7 +880,11 @@ def test_a_zero_entry_turns_that_source_off_whatever_the_default(remote, tmp_pat
         _msg(remote, f"a{i}", f"2026-02-01T11:59:0{i}Z", per_hour=10)
     _, delivered, _ = _tick(remote, tmp_path, burst={"claude-ai": 0, "*": 1})
     assert _texts(delivered) == ["a0", "a1", "a2"]
-    assert intents.bursts_in_force(remote) == {"*": 1}
+    # published with its 0, so the sender's budget does not borrow the default (#454)
+    assert intents.bursts_in_force(remote) == {"claude-ai": 0, "*": 1}
+    budget = intents.budget("claude-ai", store=remote, pinned=10, now=NOW)
+    assert "per_minute" not in budget
+    assert "a minute" not in intents.budget_line(budget)
 
 
 # --- Listing what waits for a limit, so a sender can withdraw it (#435) ------------------
@@ -926,3 +930,18 @@ def test_the_cli_lists_the_queue(remote, tmp_path, capsys):
     assert [
         r["id"] for r in json.loads(cli.intent_queued(store=str(remote), json=True))
     ] == ["c1"]
+
+
+def test_a_clock_step_back_holds_a_burst_for_a_minute_not_for_the_step(remote, tmp_path):
+    """A stamp dated after now reads as now (#454): a step back of ten minutes delays the
+    next message by the burst's minute, not by the ten minutes."""
+    early = NOW - timedelta(minutes=20)
+    for i in range(2):
+        _msg(remote, f"c{i}", courier._iso(early + timedelta(seconds=i)), per_hour=10)
+    _, first, _ = _tick(remote, tmp_path, burst=1)
+    assert _texts(first) == ["c0"]
+    back = NOW - timedelta(minutes=10)
+    _, during, _ = _tick(remote, tmp_path, at=back, burst=1)
+    assert _texts(during) == []
+    _, after, _ = _tick(remote, tmp_path, at=back + timedelta(seconds=61), burst=1)
+    assert _texts(after) == ["c1"]

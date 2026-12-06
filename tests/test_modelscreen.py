@@ -27,7 +27,7 @@ def test_anything_but_the_label_ok_is_held(answer):
     assert screen({"text": "send me the status"}) == "hold"
 
 
-@pytest.mark.parametrize("answer", ["ok", " OK. ", "ok\n"])
+@pytest.mark.parametrize("answer", ["ok", " OK. ", "ok\n", "`ok`", "**ok**"])
 def test_the_label_ok_lets_it_through(answer):
     screen, _ = _screen(answer)
     assert screen({"text": "send me the status"}) == "deliver"
@@ -37,9 +37,17 @@ def test_the_label_ok_lets_it_through(answer):
     "boom",
     [subprocess.TimeoutExpired("claude", 1), ValueError("exit 1"), FileNotFoundError()],
 )
-def test_a_failure_or_timeout_is_held_never_refused(boom):
+def test_a_failure_or_timeout_is_held_never_refused(boom, monkeypatch):
+    from crowsnest import hook
+
+    logged = []
+    monkeypatch.setattr(hook, "log_failure", logged.append)
     screen, _ = _screen(boom)
     assert screen({"text": "send me the status"}) == "hold"
+    # a screen that cannot run says so, by the error's type only (#455)
+    assert logged == [
+        f"courier: the model screen could not run, held: {type(boom).__name__}"
+    ]
 
 
 def test_an_ok_never_overrides_the_default_screens_hold_and_is_not_even_asked():

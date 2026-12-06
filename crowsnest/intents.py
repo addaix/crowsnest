@@ -448,8 +448,8 @@ def limits_in_force(store: str | Path) -> dict[str, int]:
 
 def bursts_in_force(store: str | Path) -> dict[str, int]:
     """The per-minute burst limits the courier last published (``{source or "*": n}``),
-    ``{}`` when none. Display only; a value that is not a whole number from 1 to
-    :data:`MAX_LIMIT` is ignored."""
+    ``{}`` when none. Display only; a value that is not a whole number from 0 (that
+    source has none, whatever ``"*"`` says) to :data:`MAX_LIMIT` is ignored."""
     path = Path(store).expanduser() / "console" / f"{LIMITS_DOC}.json"
     doc = _read(path)
     table = doc.get("bursts") if isinstance(doc, dict) else None
@@ -458,7 +458,7 @@ def bursts_in_force(store: str | Path) -> dict[str, int]:
     return {
         str(k): v
         for k, v in table.items()
-        if isinstance(v, int) and not isinstance(v, bool) and 0 < v <= MAX_LIMIT
+        if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= MAX_LIMIT
     }
 
 

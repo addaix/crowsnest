@@ -464,3 +464,15 @@ def test_the_courier_table_turns_the_per_session_rule_on_and_tools_pass_it(
     tools.courier(config=config, events_path=tmp_path / "e.jsonl")
     (rule,) = seen["limiter"]
     assert rule.messages == 3 and rule.new_per_minute == 1
+
+
+def test_a_rules_line_naming_the_mark_later_is_listed_by_intent_queued(remote, tmp_path):
+    """``intent queued`` lists a line that starts with the mark, so one that only names it
+    later gets the mark in front (#454)."""
+    _msg(remote, "m0", "2026-02-01T11:59:00Z")
+
+    def policy(source, queue, ledger):
+        return {"m0": f"policy hold, {intents.QUEUE_MARK} later"}
+
+    _tick(remote, tmp_path, limiter=(policy,))
+    assert [r["id"] for r in intents.queued(store=remote)] == ["m0"]
