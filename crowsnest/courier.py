@@ -1956,8 +1956,9 @@ def _route(
     watcher ever could (a home that holds messages for approval, an ambiguous name).
 
     ``approved`` is the courier's own record that the owner tapped Approve on the page
-    for this intent (#137): it is then posted as if typed there, whatever its source,
-    whether or not ``deliver_intents`` is on.
+    for this intent (#137): it is then posted whatever its source, whether or not
+    ``deliver_intents`` is on, signed by the source that wrote it and with
+    :data:`APPROVED_NOTE` (#285); a message the page itself wrote keeps :data:`CONSOLE_NOTE`.
     """
     from crowsnest import switchboard
     from crowsnest.hook import append_event
@@ -2155,16 +2156,19 @@ def _route(
         return miss(f"{target.label} would hold a message for approval")
     why = switchboard.deliverable(target)
     if not why:
+        # An approved message keeps the signature of whoever wrote it, with the owner's yes
+        # beside it (#285): the connector wrote it, the page only approved it.
+        signer = sent_by if approved else source
         try:
             switchboard.tell(
                 target,
-                _brief(intent, kind, text, sent_by if alias else source),
-                sender=_origin(sent_by if alias else source),
+                _brief(intent, kind, text, signer),
+                sender=_origin(signer),
                 note=(
                     OWNER_NOTE
                     if owners
                     else APPROVED_NOTE
-                    if alias and sent_by != CONSOLE_SOURCE
+                    if approved and sent_by != CONSOLE_SOURCE
                     else CONSOLE_NOTE
                     if source == CONSOLE_SOURCE
                     else CONNECTOR_NOTE

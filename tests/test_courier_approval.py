@@ -124,15 +124,18 @@ def test_a_failed_push_is_retried_later_not_every_tick(remote, tmp_path):
     assert read(remote, "intents", "v1")["delivery"] == "approval"
 
 
-def test_approve_delivers_as_typed_on_the_page(remote, tmp_path):
+def test_approve_delivers_signed_by_the_connector_that_wrote_it(remote, tmp_path):
     _hold(remote, tmp_path)
     _tap(remote, "tap1", "v1")
     find, delivered, deliver = _board({"fixer": _session("fixer")})
     moved = run(remote, tmp_path, find=find, deliver=deliver, **HELD)
     assert moved["delivered"] == 1 and len(delivered) == 1
     text = delivered[0][1]
-    assert "ship it" in text and courier.CONSOLE_NOTE in text
-    assert text.splitlines()[1].startswith("From the crowsnest console, through")
+    # #285: the connector wrote it and the page only approved it, so it is signed as the
+    # connector's, with the owner's yes beside it (never as typed on the page)
+    assert "ship it" in text and courier.APPROVED_NOTE in text
+    assert courier.CONSOLE_NOTE not in text
+    assert text.splitlines()[1].startswith("From the claude-ai connector, through")
     got = read(remote, "intents", "v1")
     assert got["delivery"] == "delivered" and got["approval"]["state"] == "approved"
     assert "delivered to fixer" in got["answer"]
