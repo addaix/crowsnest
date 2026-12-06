@@ -469,9 +469,7 @@ def _bridge(home, pid, bridge):
     path.write_text(json.dumps(rec))
 
 
-def test_link_prints_the_claude_ai_link_and_says_plainly_when_there_is_none(
-    home, capsys
-):
+def test_link_prints_the_claude_ai_link_and_says_plainly_when_there_is_none(home, capsys):
     """#252: the apps have no search by name, so crowsnest names the link."""
     _bridge(home, 103, "session_01Abc")
     main(["link", "shipper", "--home", str(home)])
