@@ -234,7 +234,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="47"><span class="k">class</span><span class="w"> </span><span class="nc">ClaimStore</span><span class="p">(</span><span class="n">MutableMapping</span><span class="p">):</span>
 </span><span data-line="48"><span class="w">    </span><span class="sd">"""One JSON file per session id in a folder; a key that is not an id is refused."""</span>
 </span><span data-line="49">
-</span><span data-line="50">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">):</span>
+</span><span data-line="50">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="51"><span class="w">        </span><span class="sd">"""Keep the documents in ``folder`` (made on the first write)."""</span>
 </span><span data-line="52">        <span class="bp">self</span><span class="o">.</span><span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
 </span><span data-line="53">
@@ -353,7 +353,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=866d3e74"></script>
+      <script src="../../_static/documentation_options.js?v=2215ba6d"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

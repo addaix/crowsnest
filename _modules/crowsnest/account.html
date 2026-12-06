@@ -222,338 +222,339 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="37"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 </span><span data-line="38"><span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 </span><span data-line="39"><span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
-</span><span data-line="40"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span data-line="41">
-</span><span data-line="42"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">CLAUDE_BIN_KEY</span><span class="p">,</span> <span class="n">claude_bin_setting</span><span class="p">,</span> <span class="n">config_path</span><span class="p">,</span> <span class="n">homes</span>
-</span><span data-line="43">
-</span><span data-line="44"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="45">    <span class="s2">"CLAUDE_BIN"</span><span class="p">,</span>
-</span><span data-line="46">    <span class="s2">"CLAUDE_BIN_ENV_VAR"</span><span class="p">,</span>
-</span><span data-line="47">    <span class="s2">"DROPPED_VARS"</span><span class="p">,</span>
-</span><span data-line="48">    <span class="s2">"EXEC_ENV_VAR"</span><span class="p">,</span>
-</span><span data-line="49">    <span class="s2">"PROFILE_CMD"</span><span class="p">,</span>
-</span><span data-line="50">    <span class="s2">"PROFILE_ENV_VAR"</span><span class="p">,</span>
-</span><span data-line="51">    <span class="s2">"account_home"</span><span class="p">,</span>
-</span><span data-line="52">    <span class="s2">"claude_bin"</span><span class="p">,</span>
-</span><span data-line="53">    <span class="s2">"configured_claude_bin"</span><span class="p">,</span>
-</span><span data-line="54">    <span class="s2">"profile_home"</span><span class="p">,</span>
-</span><span data-line="55">    <span class="s2">"shell_profile_home"</span><span class="p">,</span>
-</span><span data-line="56"><span class="p">]</span>
-</span><span data-line="57">
-</span><span data-line="58"><span class="c1">#: The command a new session is started with when nothing better is known.</span>
-</span><span data-line="59"><span class="n">CLAUDE_BIN</span> <span class="o">=</span> <span class="s2">"claude"</span>
-</span><span data-line="60">
-</span><span data-line="61"><span class="c1">#: Names the launcher for one shell, outranking both the config file's ``claude_bin``</span>
-</span><span data-line="62"><span class="c1">#: and the binary this session runs. For a machine whose Claude Code is not the</span>
-</span><span data-line="63"><span class="c1">#: ``claude`` a login shell finds first. Set to empty it is simply *not set*, so the</span>
-</span><span data-line="64"><span class="c1">#: config file is consulted next -- clearing it returns you to the configured launcher,</span>
-</span><span data-line="65"><span class="c1">#: not to the inherited one.</span>
-</span><span data-line="66"><span class="n">CLAUDE_BIN_ENV_VAR</span> <span class="o">=</span> <span class="s2">"CROWSNEST_CLAUDE_BIN"</span>
-</span><span data-line="67">
-</span><span data-line="68"><span class="c1">#: Claude Code's own variable holding the path of the binary running this session.</span>
-</span><span data-line="69"><span class="n">EXEC_ENV_VAR</span> <span class="o">=</span> <span class="s2">"CLAUDE_CODE_EXECPATH"</span>
-</span><span data-line="70">
-</span><span data-line="71"><span class="c1">#: The default profile a watching session sets once, instead of passing ``--profile``</span>
-</span><span data-line="72"><span class="c1">#: to every spawn.</span>
-</span><span data-line="73"><span class="n">PROFILE_ENV_VAR</span> <span class="o">=</span> <span class="s2">"CROWSNEST_PROFILE"</span>
-</span><span data-line="74">
-</span><span data-line="75"><span class="c1">#: The command asked for a profile's home when the config file does not name it. The</span>
-</span><span data-line="76"><span class="c1">#: convention a shell profile scheme installs: ``claude-profile dir &lt;name&gt;`` prints the</span>
-</span><span data-line="77"><span class="c1">#: ``CLAUDE_CONFIG_DIR`` value for ``&lt;name&gt;``, *empty* for the default home (which Claude</span>
-</span><span data-line="78"><span class="c1">#: Code reaches only by the variable's absence), and exits non-zero for a name it does</span>
-</span><span data-line="79"><span class="c1">#: not know.</span>
-</span><span data-line="80"><span class="n">PROFILE_CMD</span> <span class="o">=</span> <span class="s2">"claude-profile"</span>
-</span><span data-line="81">
-</span><span data-line="82"><span class="c1">#: Variables a spawned session must not inherit, whatever they are set to here. Not</span>
-</span><span data-line="83"><span class="c1">#: ``CLAUDE*`` markers (:mod:`crowsnest.spawn` strips those); things that would override</span>
-</span><span data-line="84"><span class="c1">#: the account the home selects.</span>
-</span><span data-line="85"><span class="n">DROPPED_VARS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"ANTHROPIC_API_KEY"</span><span class="p">,)</span>
-</span><span data-line="86">
-</span><span data-line="87"><span class="n">_PROFILE_TIMEOUT</span> <span class="o">=</span> <span class="mf">10.0</span>
-</span><span data-line="88"><span class="n">_DFLT_PATHEXT</span> <span class="o">=</span> <span class="s2">".COM;.EXE;.BAT;.CMD"</span>
-</span><span data-line="89">
+</span><span data-line="40"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
+</span><span data-line="41"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="42">
+</span><span data-line="43"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">CLAUDE_BIN_KEY</span><span class="p">,</span> <span class="n">claude_bin_setting</span><span class="p">,</span> <span class="n">config_path</span><span class="p">,</span> <span class="n">homes</span>
+</span><span data-line="44">
+</span><span data-line="45"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="46">    <span class="s2">"CLAUDE_BIN"</span><span class="p">,</span>
+</span><span data-line="47">    <span class="s2">"CLAUDE_BIN_ENV_VAR"</span><span class="p">,</span>
+</span><span data-line="48">    <span class="s2">"DROPPED_VARS"</span><span class="p">,</span>
+</span><span data-line="49">    <span class="s2">"EXEC_ENV_VAR"</span><span class="p">,</span>
+</span><span data-line="50">    <span class="s2">"PROFILE_CMD"</span><span class="p">,</span>
+</span><span data-line="51">    <span class="s2">"PROFILE_ENV_VAR"</span><span class="p">,</span>
+</span><span data-line="52">    <span class="s2">"account_home"</span><span class="p">,</span>
+</span><span data-line="53">    <span class="s2">"claude_bin"</span><span class="p">,</span>
+</span><span data-line="54">    <span class="s2">"configured_claude_bin"</span><span class="p">,</span>
+</span><span data-line="55">    <span class="s2">"profile_home"</span><span class="p">,</span>
+</span><span data-line="56">    <span class="s2">"shell_profile_home"</span><span class="p">,</span>
+</span><span data-line="57"><span class="p">]</span>
+</span><span data-line="58">
+</span><span data-line="59"><span class="c1">#: The command a new session is started with when nothing better is known.</span>
+</span><span data-line="60"><span class="n">CLAUDE_BIN</span> <span class="o">=</span> <span class="s2">"claude"</span>
+</span><span data-line="61">
+</span><span data-line="62"><span class="c1">#: Names the launcher for one shell, outranking both the config file's ``claude_bin``</span>
+</span><span data-line="63"><span class="c1">#: and the binary this session runs. For a machine whose Claude Code is not the</span>
+</span><span data-line="64"><span class="c1">#: ``claude`` a login shell finds first. Set to empty it is simply *not set*, so the</span>
+</span><span data-line="65"><span class="c1">#: config file is consulted next -- clearing it returns you to the configured launcher,</span>
+</span><span data-line="66"><span class="c1">#: not to the inherited one.</span>
+</span><span data-line="67"><span class="n">CLAUDE_BIN_ENV_VAR</span> <span class="o">=</span> <span class="s2">"CROWSNEST_CLAUDE_BIN"</span>
+</span><span data-line="68">
+</span><span data-line="69"><span class="c1">#: Claude Code's own variable holding the path of the binary running this session.</span>
+</span><span data-line="70"><span class="n">EXEC_ENV_VAR</span> <span class="o">=</span> <span class="s2">"CLAUDE_CODE_EXECPATH"</span>
+</span><span data-line="71">
+</span><span data-line="72"><span class="c1">#: The default profile a watching session sets once, instead of passing ``--profile``</span>
+</span><span data-line="73"><span class="c1">#: to every spawn.</span>
+</span><span data-line="74"><span class="n">PROFILE_ENV_VAR</span> <span class="o">=</span> <span class="s2">"CROWSNEST_PROFILE"</span>
+</span><span data-line="75">
+</span><span data-line="76"><span class="c1">#: The command asked for a profile's home when the config file does not name it. The</span>
+</span><span data-line="77"><span class="c1">#: convention a shell profile scheme installs: ``claude-profile dir &lt;name&gt;`` prints the</span>
+</span><span data-line="78"><span class="c1">#: ``CLAUDE_CONFIG_DIR`` value for ``&lt;name&gt;``, *empty* for the default home (which Claude</span>
+</span><span data-line="79"><span class="c1">#: Code reaches only by the variable's absence), and exits non-zero for a name it does</span>
+</span><span data-line="80"><span class="c1">#: not know.</span>
+</span><span data-line="81"><span class="n">PROFILE_CMD</span> <span class="o">=</span> <span class="s2">"claude-profile"</span>
+</span><span data-line="82">
+</span><span data-line="83"><span class="c1">#: Variables a spawned session must not inherit, whatever they are set to here. Not</span>
+</span><span data-line="84"><span class="c1">#: ``CLAUDE*`` markers (:mod:`crowsnest.spawn` strips those); things that would override</span>
+</span><span data-line="85"><span class="c1">#: the account the home selects.</span>
+</span><span data-line="86"><span class="n">DROPPED_VARS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"ANTHROPIC_API_KEY"</span><span class="p">,)</span>
+</span><span data-line="87">
+</span><span data-line="88"><span class="n">_PROFILE_TIMEOUT</span> <span class="o">=</span> <span class="mf">10.0</span>
+</span><span data-line="89"><span class="n">_DFLT_PATHEXT</span> <span class="o">=</span> <span class="s2">".COM;.EXE;.BAT;.CMD"</span>
 </span><span data-line="90">
+</span><span data-line="91">
 <div class="viewcode-block" id="configured_claude_bin">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.account.html#crowsnest.account.configured_claude_bin">[docs]</a>
-</span><span data-line="91"><span class="k">def</span><span class="w"> </span><span class="nf">configured_claude_bin</span><span class="p">(</span>
-</span><span data-line="92">    <span class="n">environ</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="93"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="94"><span class="w">    </span><span class="sd">"""The launcher a *person* chose, resolved to a runnable path, or ``''`` for none.</span>
-</span><span data-line="95">
-</span><span data-line="96"><span class="sd">    ``$CROWSNEST_CLAUDE_BIN`` first, then ``claude_bin`` in the config file</span>
-</span><span data-line="97"><span class="sd">    (:func:`crowsnest.config.claude_bin_setting`) -- an environment variable is how you</span>
-</span><span data-line="98"><span class="sd">    say it for one shell, a config file how you say it once.</span>
-</span><span data-line="99">
-</span><span data-line="100"><span class="sd">    Unlike the fallbacks in :func:`claude_bin`, a *stated* launcher that cannot run is an</span>
-</span><span data-line="101"><span class="sd">    error rather than something to work around. The bare name a spawner may be handed is</span>
-</span><span data-line="102"><span class="sd">    a promise that some other machine will resolve it; a name typed into a config file is</span>
-</span><span data-line="103"><span class="sd">    a claim about *this* one, and the failure it otherwise produces -- a terminal that</span>
-</span><span data-line="104"><span class="sd">    opens, prints "command not found" and closes -- is invisible to the spawner, which</span>
-</span><span data-line="105"><span class="sd">    only reports that the registry never saw the session.</span>
-</span><span data-line="106">
-</span><span data-line="107"><span class="sd">    &gt;&gt;&gt; configured_claude_bin({}, config='/nonexistent-config-for-doctest')</span>
-</span><span data-line="108"><span class="sd">    ''</span>
-</span><span data-line="109"><span class="sd">    """</span>
-</span><span data-line="110">    <span class="n">environ</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
-</span><span data-line="111">    <span class="n">value</span> <span class="o">=</span> <span class="p">(</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CLAUDE_BIN_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="112">    <span class="n">source</span><span class="p">,</span> <span class="n">from_file</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"$</span><span class="si">{</span><span class="n">CLAUDE_BIN_ENV_VAR</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="kc">False</span>
-</span><span data-line="113">    <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span><span class="p">:</span>
-</span><span data-line="114">        <span class="n">value</span> <span class="o">=</span> <span class="n">claude_bin_setting</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="115">        <span class="n">source</span><span class="p">,</span> <span class="n">from_file</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">CLAUDE_BIN_KEY</span><span class="si">!r}</span><span class="s2"> in </span><span class="si">{</span><span class="n">config_path</span><span class="p">(</span><span class="n">config</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="kc">True</span>
-</span><span data-line="116">    <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span><span class="p">:</span>
-</span><span data-line="117">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="118">    <span class="k">if</span> <span class="n">from_file</span> <span class="ow">and</span> <span class="n">_is_relative_path</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
-</span><span data-line="119">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="120">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> names </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">, a path relative to whatever directory happens to "</span>
-</span><span data-line="121">            <span class="sa">f</span><span class="s2">"be current. A config file is read for every spawn from everywhere, and the "</span>
-</span><span data-line="122">            <span class="sa">f</span><span class="s2">"session being started has its own `--cwd`, so that path would name a "</span>
-</span><span data-line="123">            <span class="sa">f</span><span class="s2">"different program in each of them -- or none. Write it out in full "</span>
-</span><span data-line="124">            <span class="sa">f</span><span class="s2">"(``~`` is expanded), or use a bare name and let PATH find it."</span>
-</span><span data-line="125">        <span class="p">)</span>
-</span><span data-line="126">    <span class="n">found</span> <span class="o">=</span> <span class="n">_found_executable</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">environ</span><span class="p">)</span>
-</span><span data-line="127">    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="128">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="129">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> names </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">, which is not a runnable command here. "</span>
-</span><span data-line="130">            <span class="sa">f</span><span class="s2">"If it is a shell alias or a shell function, that is the whole problem: "</span>
-</span><span data-line="131">            <span class="sa">f</span><span class="s2">"those exist only inside an interactive shell, and a session is spawned by "</span>
-</span><span data-line="132">            <span class="sa">f</span><span class="s2">"tmux or a bare subprocess, neither of which reads your shell's startup "</span>
-</span><span data-line="133">            <span class="sa">f</span><span class="s2">"files. Give a script on PATH or an absolute path instead -- `type -a "</span>
-</span><span data-line="134">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">` will show you which it is. Note also that crowsnest already "</span>
-</span><span data-line="135">            <span class="sa">f</span><span class="s2">"skips permissions and already drops </span><span class="si">{</span><span class="n">DROPPED_VARS</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">, so a wrapper that "</span>
-</span><span data-line="136">            <span class="sa">f</span><span class="s2">"only does those two things has nothing left to add."</span>
-</span><span data-line="137">        <span class="p">)</span>
-</span><span data-line="138">    <span class="k">return</span> <span class="n">found</span></div>
+</span><span data-line="92"><span class="k">def</span><span class="w"> </span><span class="nf">configured_claude_bin</span><span class="p">(</span>
+</span><span data-line="93">    <span class="n">environ</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="94"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="95"><span class="w">    </span><span class="sd">"""The launcher a *person* chose, resolved to a runnable path, or ``''`` for none.</span>
+</span><span data-line="96">
+</span><span data-line="97"><span class="sd">    ``$CROWSNEST_CLAUDE_BIN`` first, then ``claude_bin`` in the config file</span>
+</span><span data-line="98"><span class="sd">    (:func:`crowsnest.config.claude_bin_setting`) -- an environment variable is how you</span>
+</span><span data-line="99"><span class="sd">    say it for one shell, a config file how you say it once.</span>
+</span><span data-line="100">
+</span><span data-line="101"><span class="sd">    Unlike the fallbacks in :func:`claude_bin`, a *stated* launcher that cannot run is an</span>
+</span><span data-line="102"><span class="sd">    error rather than something to work around. The bare name a spawner may be handed is</span>
+</span><span data-line="103"><span class="sd">    a promise that some other machine will resolve it; a name typed into a config file is</span>
+</span><span data-line="104"><span class="sd">    a claim about *this* one, and the failure it otherwise produces -- a terminal that</span>
+</span><span data-line="105"><span class="sd">    opens, prints "command not found" and closes -- is invisible to the spawner, which</span>
+</span><span data-line="106"><span class="sd">    only reports that the registry never saw the session.</span>
+</span><span data-line="107">
+</span><span data-line="108"><span class="sd">    &gt;&gt;&gt; configured_claude_bin({}, config='/nonexistent-config-for-doctest')</span>
+</span><span data-line="109"><span class="sd">    ''</span>
+</span><span data-line="110"><span class="sd">    """</span>
+</span><span data-line="111">    <span class="n">environ</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
+</span><span data-line="112">    <span class="n">value</span> <span class="o">=</span> <span class="p">(</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CLAUDE_BIN_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="113">    <span class="n">source</span><span class="p">,</span> <span class="n">from_file</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"$</span><span class="si">{</span><span class="n">CLAUDE_BIN_ENV_VAR</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="kc">False</span>
+</span><span data-line="114">    <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span><span class="p">:</span>
+</span><span data-line="115">        <span class="n">value</span> <span class="o">=</span> <span class="n">claude_bin_setting</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="116">        <span class="n">source</span><span class="p">,</span> <span class="n">from_file</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">CLAUDE_BIN_KEY</span><span class="si">!r}</span><span class="s2"> in </span><span class="si">{</span><span class="n">config_path</span><span class="p">(</span><span class="n">config</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="kc">True</span>
+</span><span data-line="117">    <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span><span class="p">:</span>
+</span><span data-line="118">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="119">    <span class="k">if</span> <span class="n">from_file</span> <span class="ow">and</span> <span class="n">_is_relative_path</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+</span><span data-line="120">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="121">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> names </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">, a path relative to whatever directory happens to "</span>
+</span><span data-line="122">            <span class="sa">f</span><span class="s2">"be current. A config file is read for every spawn from everywhere, and the "</span>
+</span><span data-line="123">            <span class="sa">f</span><span class="s2">"session being started has its own `--cwd`, so that path would name a "</span>
+</span><span data-line="124">            <span class="sa">f</span><span class="s2">"different program in each of them -- or none. Write it out in full "</span>
+</span><span data-line="125">            <span class="sa">f</span><span class="s2">"(``~`` is expanded), or use a bare name and let PATH find it."</span>
+</span><span data-line="126">        <span class="p">)</span>
+</span><span data-line="127">    <span class="n">found</span> <span class="o">=</span> <span class="n">_found_executable</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">environ</span><span class="p">)</span>
+</span><span data-line="128">    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="129">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="130">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> names </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">, which is not a runnable command here. "</span>
+</span><span data-line="131">            <span class="sa">f</span><span class="s2">"If it is a shell alias or a shell function, that is the whole problem: "</span>
+</span><span data-line="132">            <span class="sa">f</span><span class="s2">"those exist only inside an interactive shell, and a session is spawned by "</span>
+</span><span data-line="133">            <span class="sa">f</span><span class="s2">"tmux or a bare subprocess, neither of which reads your shell's startup "</span>
+</span><span data-line="134">            <span class="sa">f</span><span class="s2">"files. Give a script on PATH or an absolute path instead -- `type -a "</span>
+</span><span data-line="135">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">` will show you which it is. Note also that crowsnest already "</span>
+</span><span data-line="136">            <span class="sa">f</span><span class="s2">"skips permissions and already drops </span><span class="si">{</span><span class="n">DROPPED_VARS</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">, so a wrapper that "</span>
+</span><span data-line="137">            <span class="sa">f</span><span class="s2">"only does those two things has nothing left to add."</span>
+</span><span data-line="138">        <span class="p">)</span>
+</span><span data-line="139">    <span class="k">return</span> <span class="n">found</span></div>
 
-</span><span data-line="139">
 </span><span data-line="140">
-</span><span data-line="141"><span class="k">def</span><span class="w"> </span><span class="nf">_is_relative_path</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="142"><span class="w">    </span><span class="sd">"""Is ``value`` a path, and a relative one? A bare name is not a path."""</span>
-</span><span data-line="143">    <span class="n">expanded</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="144">    <span class="k">return</span> <span class="n">_has_separator</span><span class="p">(</span><span class="n">expanded</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">expanded</span><span class="p">)</span>
-</span><span data-line="145">
+</span><span data-line="141">
+</span><span data-line="142"><span class="k">def</span><span class="w"> </span><span class="nf">_is_relative_path</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="143"><span class="w">    </span><span class="sd">"""Is ``value`` a path, and a relative one? A bare name is not a path."""</span>
+</span><span data-line="144">    <span class="n">expanded</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="145">    <span class="k">return</span> <span class="n">_has_separator</span><span class="p">(</span><span class="n">expanded</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">expanded</span><span class="p">)</span>
 </span><span data-line="146">
-</span><span data-line="147"><span class="k">def</span><span class="w"> </span><span class="nf">_has_separator</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="148">    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span> <span class="ow">in</span> <span class="n">value</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">altsep</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">altsep</span> <span class="ow">in</span> <span class="n">value</span><span class="p">)</span>
-</span><span data-line="149">
+</span><span data-line="147">
+</span><span data-line="148"><span class="k">def</span><span class="w"> </span><span class="nf">_has_separator</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="149">    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span> <span class="ow">in</span> <span class="n">value</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">altsep</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">altsep</span> <span class="ow">in</span> <span class="n">value</span><span class="p">)</span>
 </span><span data-line="150">
-</span><span data-line="151"><span class="k">def</span><span class="w"> </span><span class="nf">_found_executable</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">environ</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="152"><span class="w">    </span><span class="sd">"""``value`` as something that can be executed, or ``None``.</span>
-</span><span data-line="153">
-</span><span data-line="154"><span class="sd">    A path is taken as written (and must exist); a bare name is looked up on ``PATH``.</span>
-</span><span data-line="155"><span class="sd">    """</span>
-</span><span data-line="156">    <span class="k">if</span> <span class="n">_has_separator</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
-</span><span data-line="157">        <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="158">        <span class="n">runnable</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_runnable</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">environ</span><span class="p">)</span>
-</span><span data-line="159">        <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">if</span> <span class="n">runnable</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="160">    <span class="k">return</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PATH"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="161">
+</span><span data-line="151">
+</span><span data-line="152"><span class="k">def</span><span class="w"> </span><span class="nf">_found_executable</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">environ</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="153"><span class="w">    </span><span class="sd">"""``value`` as something that can be executed, or ``None``.</span>
+</span><span data-line="154">
+</span><span data-line="155"><span class="sd">    A path is taken as written (and must exist); a bare name is looked up on ``PATH``.</span>
+</span><span data-line="156"><span class="sd">    """</span>
+</span><span data-line="157">    <span class="k">if</span> <span class="n">_has_separator</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+</span><span data-line="158">        <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="159">        <span class="n">runnable</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_runnable</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">environ</span><span class="p">)</span>
+</span><span data-line="160">        <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">if</span> <span class="n">runnable</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="161">    <span class="k">return</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PATH"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
 </span><span data-line="162">
-</span><span data-line="163"><span class="c1">#: Where Claude Code's installers put ``claude`` under ``$HOME``: the native installer's,</span>
-</span><span data-line="164"><span class="c1">#: then the older local install's.</span>
-</span><span data-line="165"><span class="n">INSTALLED_AT</span> <span class="o">=</span> <span class="p">((</span><span class="s2">".local"</span><span class="p">,</span> <span class="s2">"bin"</span><span class="p">,</span> <span class="s2">"claude"</span><span class="p">),</span> <span class="p">(</span><span class="s2">".claude"</span><span class="p">,</span> <span class="s2">"local"</span><span class="p">,</span> <span class="s2">"claude"</span><span class="p">))</span>
-</span><span data-line="166">
+</span><span data-line="163">
+</span><span data-line="164"><span class="c1">#: Where Claude Code's installers put ``claude`` under ``$HOME``: the native installer's,</span>
+</span><span data-line="165"><span class="c1">#: then the older local install's.</span>
+</span><span data-line="166"><span class="n">INSTALLED_AT</span> <span class="o">=</span> <span class="p">((</span><span class="s2">".local"</span><span class="p">,</span> <span class="s2">"bin"</span><span class="p">,</span> <span class="s2">"claude"</span><span class="p">),</span> <span class="p">(</span><span class="s2">".claude"</span><span class="p">,</span> <span class="s2">"local"</span><span class="p">,</span> <span class="s2">"claude"</span><span class="p">))</span>
 </span><span data-line="167">
+</span><span data-line="168">
 <div class="viewcode-block" id="claude_bin">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.account.html#crowsnest.account.claude_bin">[docs]</a>
-</span><span data-line="168"><span class="k">def</span><span class="w"> </span><span class="nf">claude_bin</span><span class="p">(</span>
-</span><span data-line="169">    <span class="n">environ</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="170"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="171"><span class="w">    </span><span class="sd">"""The ``claude`` a new session should be started with.</span>
-</span><span data-line="172">
-</span><span data-line="173"><span class="sd">    A person's own choice first (:func:`configured_claude_bin`); failing that, this</span>
-</span><span data-line="174"><span class="sd">    session's own binary. ``$CLAUDE_CODE_EXECPATH`` when it points at a runnable file --</span>
-</span><span data-line="175"><span class="sd">    the exact binary this session runs, so a spawned session is the same version signed</span>
-</span><span data-line="176"><span class="sd">    in the same way -- else the absolute path ``PATH`` resolves, else where Claude Code's</span>
-</span><span data-line="177"><span class="sd">    installers put it under ``$HOME`` (:data:`INSTALLED_AT`), else the bare name for a</span>
-</span><span data-line="178"><span class="sd">    shell to resolve later.</span>
-</span><span data-line="179">
-</span><span data-line="180"><span class="sd">    The installed places matter to a scheduler: launchd and cron run with a ``PATH`` that</span>
-</span><span data-line="181"><span class="sd">    does not reach ``~/.local/bin``, so a bare ``claude`` fails there, silently, in every</span>
-</span><span data-line="182"><span class="sd">    generated line (#129).</span>
-</span><span data-line="183">
-</span><span data-line="184"><span class="sd">    The order is deliberate: a stated preference outranks inheritance, because a person</span>
-</span><span data-line="185"><span class="sd">    who names a launcher is usually saying "not the one you would have picked".</span>
-</span><span data-line="186">
-</span><span data-line="187"><span class="sd">    &gt;&gt;&gt; claude_bin({'CLAUDE_CODE_EXECPATH': '', 'PATH': '', 'HOME': '/no/such/home'},</span>
-</span><span data-line="188"><span class="sd">    ...            config='/no/such/config')</span>
-</span><span data-line="189"><span class="sd">    'claude'</span>
-</span><span data-line="190"><span class="sd">    """</span>
-</span><span data-line="191">    <span class="n">environ</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
-</span><span data-line="192">    <span class="n">chosen</span> <span class="o">=</span> <span class="n">configured_claude_bin</span><span class="p">(</span><span class="n">environ</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="193">    <span class="k">if</span> <span class="n">chosen</span><span class="p">:</span>
-</span><span data-line="194">        <span class="k">return</span> <span class="n">chosen</span>
-</span><span data-line="195">    <span class="n">exec_path</span> <span class="o">=</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">EXEC_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span data-line="196">    <span class="k">if</span> <span class="n">exec_path</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">exec_path</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_runnable</span><span class="p">(</span><span class="n">exec_path</span><span class="p">,</span> <span class="n">environ</span><span class="p">):</span>
-</span><span data-line="197">        <span class="k">return</span> <span class="n">exec_path</span>
-</span><span data-line="198">    <span class="n">found</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">CLAUDE_BIN</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PATH"</span><span class="p">))</span>
-</span><span data-line="199">    <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
-</span><span data-line="200">        <span class="k">return</span> <span class="n">found</span>
-</span><span data-line="201">    <span class="n">home</span> <span class="o">=</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"HOME"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span data-line="202">    <span class="k">for</span> <span class="n">place</span> <span class="ow">in</span> <span class="n">INSTALLED_AT</span> <span class="k">if</span> <span class="n">home</span> <span class="k">else</span> <span class="p">():</span>
-</span><span data-line="203">        <span class="n">candidate</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="o">*</span><span class="n">place</span><span class="p">)</span>
-</span><span data-line="204">        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">candidate</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_runnable</span><span class="p">(</span><span class="n">candidate</span><span class="p">,</span> <span class="n">environ</span><span class="p">):</span>
-</span><span data-line="205">            <span class="k">return</span> <span class="n">candidate</span>
-</span><span data-line="206">    <span class="k">return</span> <span class="n">CLAUDE_BIN</span></div>
+</span><span data-line="169"><span class="k">def</span><span class="w"> </span><span class="nf">claude_bin</span><span class="p">(</span>
+</span><span data-line="170">    <span class="n">environ</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="171"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="172"><span class="w">    </span><span class="sd">"""The ``claude`` a new session should be started with.</span>
+</span><span data-line="173">
+</span><span data-line="174"><span class="sd">    A person's own choice first (:func:`configured_claude_bin`); failing that, this</span>
+</span><span data-line="175"><span class="sd">    session's own binary. ``$CLAUDE_CODE_EXECPATH`` when it points at a runnable file --</span>
+</span><span data-line="176"><span class="sd">    the exact binary this session runs, so a spawned session is the same version signed</span>
+</span><span data-line="177"><span class="sd">    in the same way -- else the absolute path ``PATH`` resolves, else where Claude Code's</span>
+</span><span data-line="178"><span class="sd">    installers put it under ``$HOME`` (:data:`INSTALLED_AT`), else the bare name for a</span>
+</span><span data-line="179"><span class="sd">    shell to resolve later.</span>
+</span><span data-line="180">
+</span><span data-line="181"><span class="sd">    The installed places matter to a scheduler: launchd and cron run with a ``PATH`` that</span>
+</span><span data-line="182"><span class="sd">    does not reach ``~/.local/bin``, so a bare ``claude`` fails there, silently, in every</span>
+</span><span data-line="183"><span class="sd">    generated line (#129).</span>
+</span><span data-line="184">
+</span><span data-line="185"><span class="sd">    The order is deliberate: a stated preference outranks inheritance, because a person</span>
+</span><span data-line="186"><span class="sd">    who names a launcher is usually saying "not the one you would have picked".</span>
+</span><span data-line="187">
+</span><span data-line="188"><span class="sd">    &gt;&gt;&gt; claude_bin({'CLAUDE_CODE_EXECPATH': '', 'PATH': '', 'HOME': '/no/such/home'},</span>
+</span><span data-line="189"><span class="sd">    ...            config='/no/such/config')</span>
+</span><span data-line="190"><span class="sd">    'claude'</span>
+</span><span data-line="191"><span class="sd">    """</span>
+</span><span data-line="192">    <span class="n">environ</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
+</span><span data-line="193">    <span class="n">chosen</span> <span class="o">=</span> <span class="n">configured_claude_bin</span><span class="p">(</span><span class="n">environ</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="194">    <span class="k">if</span> <span class="n">chosen</span><span class="p">:</span>
+</span><span data-line="195">        <span class="k">return</span> <span class="n">chosen</span>
+</span><span data-line="196">    <span class="n">exec_path</span> <span class="o">=</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">EXEC_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span data-line="197">    <span class="k">if</span> <span class="n">exec_path</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">exec_path</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_runnable</span><span class="p">(</span><span class="n">exec_path</span><span class="p">,</span> <span class="n">environ</span><span class="p">):</span>
+</span><span data-line="198">        <span class="k">return</span> <span class="n">exec_path</span>
+</span><span data-line="199">    <span class="n">found</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">CLAUDE_BIN</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PATH"</span><span class="p">))</span>
+</span><span data-line="200">    <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
+</span><span data-line="201">        <span class="k">return</span> <span class="n">found</span>
+</span><span data-line="202">    <span class="n">home</span> <span class="o">=</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"HOME"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span data-line="203">    <span class="k">for</span> <span class="n">place</span> <span class="ow">in</span> <span class="n">INSTALLED_AT</span> <span class="k">if</span> <span class="n">home</span> <span class="k">else</span> <span class="p">():</span>
+</span><span data-line="204">        <span class="n">candidate</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="o">*</span><span class="n">place</span><span class="p">)</span>
+</span><span data-line="205">        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">candidate</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_runnable</span><span class="p">(</span><span class="n">candidate</span><span class="p">,</span> <span class="n">environ</span><span class="p">):</span>
+</span><span data-line="206">            <span class="k">return</span> <span class="n">candidate</span>
+</span><span data-line="207">    <span class="k">return</span> <span class="n">CLAUDE_BIN</span></div>
 
-</span><span data-line="207">
 </span><span data-line="208">
-</span><span data-line="209"><span class="k">def</span><span class="w"> </span><span class="nf">_runnable</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">environ</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="210"><span class="w">    </span><span class="sd">"""Can this file be executed? Windows has no execute bit, so ask ``PATHEXT`` instead.</span>
-</span><span data-line="211">
-</span><span data-line="212"><span class="sd">    ``os.access(X_OK)`` is true of every readable file there, which would make an</span>
-</span><span data-line="213"><span class="sd">    npm install's ``cli.js`` the command and fail with ``WinError 193``.</span>
-</span><span data-line="214"><span class="sd">    """</span>
-</span><span data-line="215">    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="s2">"nt"</span><span class="p">:</span>
-</span><span data-line="216">        <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">access</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">X_OK</span><span class="p">)</span>
-</span><span data-line="217">    <span class="n">suffixes</span> <span class="o">=</span> <span class="p">(</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PATHEXT"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_DFLT_PATHEXT</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">pathsep</span><span class="p">)</span>
-</span><span data-line="218">    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">splitext</span><span class="p">(</span><span class="n">path</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">suffixes</span> <span class="k">if</span> <span class="n">s</span><span class="p">}</span>
-</span><span data-line="219">
+</span><span data-line="209">
+</span><span data-line="210"><span class="k">def</span><span class="w"> </span><span class="nf">_runnable</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">environ</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="211"><span class="w">    </span><span class="sd">"""Can this file be executed? Windows has no execute bit, so ask ``PATHEXT`` instead.</span>
+</span><span data-line="212">
+</span><span data-line="213"><span class="sd">    ``os.access(X_OK)`` is true of every readable file there, which would make an</span>
+</span><span data-line="214"><span class="sd">    npm install's ``cli.js`` the command and fail with ``WinError 193``.</span>
+</span><span data-line="215"><span class="sd">    """</span>
+</span><span data-line="216">    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="s2">"nt"</span><span class="p">:</span>
+</span><span data-line="217">        <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">access</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">X_OK</span><span class="p">)</span>
+</span><span data-line="218">    <span class="n">suffixes</span> <span class="o">=</span> <span class="p">(</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PATHEXT"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_DFLT_PATHEXT</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">pathsep</span><span class="p">)</span>
+</span><span data-line="219">    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">splitext</span><span class="p">(</span><span class="n">path</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">suffixes</span> <span class="k">if</span> <span class="n">s</span><span class="p">}</span>
 </span><span data-line="220">
-</span><span data-line="221"><span class="k">def</span><span class="w"> </span><span class="nf">_asked</span><span class="p">(</span><span class="n">exe</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="n">argv</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="222"><span class="w">    </span><span class="sd">"""The last non-empty line ``exe argv`` printed, ``''`` when it printed none, ``None``</span>
-</span><span data-line="223"><span class="sd">    when it failed. Only the last line: a command may narrate before it answers."""</span>
-</span><span data-line="224">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="225">        <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-</span><span data-line="226">            <span class="p">[</span><span class="n">exe</span><span class="p">,</span> <span class="o">*</span><span class="n">argv</span><span class="p">],</span>
-</span><span data-line="227">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="228">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="229">            <span class="n">timeout</span><span class="o">=</span><span class="n">_PROFILE_TIMEOUT</span><span class="p">,</span>
-</span><span data-line="230">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="231">        <span class="p">)</span>
-</span><span data-line="232">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
-</span><span data-line="233">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="234">    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="235">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="236">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
-</span><span data-line="237">    <span class="k">return</span> <span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">lines</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="238">
+</span><span data-line="221">
+</span><span data-line="222"><span class="k">def</span><span class="w"> </span><span class="nf">_asked</span><span class="p">(</span><span class="n">exe</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="n">argv</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="223"><span class="w">    </span><span class="sd">"""The last non-empty line ``exe argv`` printed, ``''`` when it printed none, ``None``</span>
+</span><span data-line="224"><span class="sd">    when it failed. Only the last line: a command may narrate before it answers."""</span>
+</span><span data-line="225">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="226">        <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span data-line="227">            <span class="p">[</span><span class="n">exe</span><span class="p">,</span> <span class="o">*</span><span class="n">argv</span><span class="p">],</span>
+</span><span data-line="228">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="229">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="230">            <span class="n">timeout</span><span class="o">=</span><span class="n">_PROFILE_TIMEOUT</span><span class="p">,</span>
+</span><span data-line="231">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="232">        <span class="p">)</span>
+</span><span data-line="233">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+</span><span data-line="234">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="235">    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="236">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="237">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+</span><span data-line="238">    <span class="k">return</span> <span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">lines</span> <span class="k">else</span> <span class="s2">""</span>
 </span><span data-line="239">
+</span><span data-line="240">
 <div class="viewcode-block" id="shell_profile_home">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.account.html#crowsnest.account.shell_profile_home">[docs]</a>
-</span><span data-line="240"><span class="k">def</span><span class="w"> </span><span class="nf">shell_profile_home</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cmd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">PROFILE_CMD</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="241"><span class="w">    </span><span class="sd">"""The home ``cmd dir &lt;name&gt;`` reports, raising ``KeyError`` when it does not know it.</span>
-</span><span data-line="242">
-</span><span data-line="243"><span class="sd">    ``dir`` prints *nothing* for the home a profile scheme reaches by leaving</span>
-</span><span data-line="244"><span class="sd">    ``CLAUDE_CONFIG_DIR`` unset. That is not enough to act on: a lookup that simply echoes</span>
-</span><span data-line="245"><span class="sd">    its table prints nothing for a name it does not have either, and taking silence for</span>
-</span><span data-line="246"><span class="sd">    "the default account" would spawn there -- the very bug this module exists to prevent.</span>
-</span><span data-line="247"><span class="sd">    So an empty answer is confirmed with ``home &lt;name&gt;``, which names the directory</span>
-</span><span data-line="248"><span class="sd">    outright and fails for a name it does not know. Only an absolute path is believed.</span>
-</span><span data-line="249"><span class="sd">    """</span>
-</span><span data-line="250">    <span class="n">exe</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">cmd</span><span class="p">)</span>
-</span><span data-line="251">    <span class="k">if</span> <span class="n">exe</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="252">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="253">    <span class="n">value</span> <span class="o">=</span> <span class="n">_asked</span><span class="p">(</span><span class="n">exe</span><span class="p">,</span> <span class="s2">"dir"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-</span><span data-line="254">    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="255">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="256">    <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span><span class="p">:</span>
-</span><span data-line="257">        <span class="n">value</span> <span class="o">=</span> <span class="n">_asked</span><span class="p">(</span><span class="n">exe</span><span class="p">,</span> <span class="s2">"home"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-</span><span data-line="258">    <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span><span class="p">:</span>
-</span><span data-line="259">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="260">    <span class="n">home</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
-</span><span data-line="261">    <span class="k">if</span> <span class="ow">not</span> <span class="n">home</span><span class="o">.</span><span class="n">is_absolute</span><span class="p">():</span>
-</span><span data-line="262">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="263">    <span class="k">return</span> <span class="n">home</span></div>
+</span><span data-line="241"><span class="k">def</span><span class="w"> </span><span class="nf">shell_profile_home</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cmd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">PROFILE_CMD</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="242"><span class="w">    </span><span class="sd">"""The home ``cmd dir &lt;name&gt;`` reports, raising ``KeyError`` when it does not know it.</span>
+</span><span data-line="243">
+</span><span data-line="244"><span class="sd">    ``dir`` prints *nothing* for the home a profile scheme reaches by leaving</span>
+</span><span data-line="245"><span class="sd">    ``CLAUDE_CONFIG_DIR`` unset. That is not enough to act on: a lookup that simply echoes</span>
+</span><span data-line="246"><span class="sd">    its table prints nothing for a name it does not have either, and taking silence for</span>
+</span><span data-line="247"><span class="sd">    "the default account" would spawn there -- the very bug this module exists to prevent.</span>
+</span><span data-line="248"><span class="sd">    So an empty answer is confirmed with ``home &lt;name&gt;``, which names the directory</span>
+</span><span data-line="249"><span class="sd">    outright and fails for a name it does not know. Only an absolute path is believed.</span>
+</span><span data-line="250"><span class="sd">    """</span>
+</span><span data-line="251">    <span class="n">exe</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">cmd</span><span class="p">)</span>
+</span><span data-line="252">    <span class="k">if</span> <span class="n">exe</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="253">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="254">    <span class="n">value</span> <span class="o">=</span> <span class="n">_asked</span><span class="p">(</span><span class="n">exe</span><span class="p">,</span> <span class="s2">"dir"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+</span><span data-line="255">    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="256">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="257">    <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span><span class="p">:</span>
+</span><span data-line="258">        <span class="n">value</span> <span class="o">=</span> <span class="n">_asked</span><span class="p">(</span><span class="n">exe</span><span class="p">,</span> <span class="s2">"home"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+</span><span data-line="259">    <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span><span class="p">:</span>
+</span><span data-line="260">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="261">    <span class="n">home</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+</span><span data-line="262">    <span class="k">if</span> <span class="ow">not</span> <span class="n">home</span><span class="o">.</span><span class="n">is_absolute</span><span class="p">():</span>
+</span><span data-line="263">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="264">    <span class="k">return</span> <span class="n">home</span></div>
 
-</span><span data-line="264">
 </span><span data-line="265">
+</span><span data-line="266">
 <div class="viewcode-block" id="profile_home">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.account.html#crowsnest.account.profile_home">[docs]</a>
-</span><span data-line="266"><span class="k">def</span><span class="w"> </span><span class="nf">profile_home</span><span class="p">(</span>
-</span><span data-line="267">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="268">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="269">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="270">    <span class="n">resolver</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="271"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="272"><span class="w">    </span><span class="sd">"""The home a profile name means, or ``ValueError`` naming what is known.</span>
-</span><span data-line="273">
-</span><span data-line="274"><span class="sd">    The configured homes first -- ``[[homes]]`` in :mod:`crowsnest.config` is the naming</span>
-</span><span data-line="275"><span class="sd">    scheme crowsnest already has, and issue #1's roster reads the same names -- then</span>
-</span><span data-line="276"><span class="sd">    ``resolver``, the seam for a machine whose profile names live elsewhere (default:</span>
-</span><span data-line="277"><span class="sd">    :func:`shell_profile_home`, which asks a ``claude-profile`` command on ``PATH``). A</span>
-</span><span data-line="278"><span class="sd">    name neither knows is an error, never a silent fall back to the default account: that</span>
-</span><span data-line="279"><span class="sd">    is the mistake this whole module exists to prevent.</span>
-</span><span data-line="280">
-</span><span data-line="281"><span class="sd">    A home the config marks ``remote`` is refused rather than returned. Those are synced</span>
-</span><span data-line="282"><span class="sd">    copies of *another machine's* home, read-only by construction (:mod:`crowsnest.config`:</span>
-</span><span data-line="283"><span class="sd">    reading crosses machines, spawning does not); starting a local session in one would</span>
-</span><span data-line="284"><span class="sd">    write session records into a directory the next sync overwrites.</span>
-</span><span data-line="285"><span class="sd">    """</span>
-</span><span data-line="286">    <span class="n">known</span> <span class="o">=</span> <span class="n">homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="287">    <span class="k">for</span> <span class="n">home</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
-</span><span data-line="288">        <span class="k">if</span> <span class="n">home</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
-</span><span data-line="289">            <span class="k">if</span> <span class="n">home</span><span class="o">.</span><span class="n">remote</span><span class="p">:</span>
-</span><span data-line="290">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="291">                    <span class="sa">f</span><span class="s2">"profile </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> names a remote home (</span><span class="si">{</span><span class="n">home</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2">) -- a synced copy "</span>
-</span><span data-line="292">                    <span class="sa">f</span><span class="s2">"of another machine's, which a local session must not write into. "</span>
-</span><span data-line="293">                    <span class="sa">f</span><span class="s2">"Spawn on a local account, or on that machine."</span>
-</span><span data-line="294">                <span class="p">)</span>
-</span><span data-line="295">            <span class="k">return</span> <span class="n">home</span><span class="o">.</span><span class="n">path</span>
-</span><span data-line="296">    <span class="n">resolver</span> <span class="o">=</span> <span class="n">shell_profile_home</span> <span class="k">if</span> <span class="n">resolver</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">resolver</span>
-</span><span data-line="297">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="298">        <span class="k">return</span> <span class="n">resolver</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="299">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-</span><span data-line="300">        <span class="k">pass</span>
-</span><span data-line="301">    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="302">        <span class="sa">f</span><span class="s2">"unknown profile </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: no [[homes]] entry named that in "</span>
-</span><span data-line="303">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">config_path</span><span class="p">(</span><span class="n">config</span><span class="p">)</span><span class="si">}</span><span class="s2"> (it has </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">name</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">known</span><span class="p">)</span><span class="si">}</span><span class="s2">), and "</span>
-</span><span data-line="304">        <span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="n">PROFILE_CMD</span><span class="si">}</span><span class="s2"> dir </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">` does not know it either"</span>
-</span><span data-line="305">    <span class="p">)</span></div>
+</span><span data-line="267"><span class="k">def</span><span class="w"> </span><span class="nf">profile_home</span><span class="p">(</span>
+</span><span data-line="268">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="269">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="270">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="271">    <span class="n">resolver</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Path</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="272"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="273"><span class="w">    </span><span class="sd">"""The home a profile name means, or ``ValueError`` naming what is known.</span>
+</span><span data-line="274">
+</span><span data-line="275"><span class="sd">    The configured homes first -- ``[[homes]]`` in :mod:`crowsnest.config` is the naming</span>
+</span><span data-line="276"><span class="sd">    scheme crowsnest already has, and issue #1's roster reads the same names -- then</span>
+</span><span data-line="277"><span class="sd">    ``resolver``, the seam for a machine whose profile names live elsewhere (default:</span>
+</span><span data-line="278"><span class="sd">    :func:`shell_profile_home`, which asks a ``claude-profile`` command on ``PATH``). A</span>
+</span><span data-line="279"><span class="sd">    name neither knows is an error, never a silent fall back to the default account: that</span>
+</span><span data-line="280"><span class="sd">    is the mistake this whole module exists to prevent.</span>
+</span><span data-line="281">
+</span><span data-line="282"><span class="sd">    A home the config marks ``remote`` is refused rather than returned. Those are synced</span>
+</span><span data-line="283"><span class="sd">    copies of *another machine's* home, read-only by construction (:mod:`crowsnest.config`:</span>
+</span><span data-line="284"><span class="sd">    reading crosses machines, spawning does not); starting a local session in one would</span>
+</span><span data-line="285"><span class="sd">    write session records into a directory the next sync overwrites.</span>
+</span><span data-line="286"><span class="sd">    """</span>
+</span><span data-line="287">    <span class="n">known</span> <span class="o">=</span> <span class="n">homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="288">    <span class="k">for</span> <span class="n">home</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
+</span><span data-line="289">        <span class="k">if</span> <span class="n">home</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
+</span><span data-line="290">            <span class="k">if</span> <span class="n">home</span><span class="o">.</span><span class="n">remote</span><span class="p">:</span>
+</span><span data-line="291">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="292">                    <span class="sa">f</span><span class="s2">"profile </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> names a remote home (</span><span class="si">{</span><span class="n">home</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2">) -- a synced copy "</span>
+</span><span data-line="293">                    <span class="sa">f</span><span class="s2">"of another machine's, which a local session must not write into. "</span>
+</span><span data-line="294">                    <span class="sa">f</span><span class="s2">"Spawn on a local account, or on that machine."</span>
+</span><span data-line="295">                <span class="p">)</span>
+</span><span data-line="296">            <span class="k">return</span> <span class="n">home</span><span class="o">.</span><span class="n">path</span>
+</span><span data-line="297">    <span class="n">resolver</span> <span class="o">=</span> <span class="n">shell_profile_home</span> <span class="k">if</span> <span class="n">resolver</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">resolver</span>
+</span><span data-line="298">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="299">        <span class="k">return</span> <span class="n">resolver</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="300">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span data-line="301">        <span class="k">pass</span>
+</span><span data-line="302">    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="303">        <span class="sa">f</span><span class="s2">"unknown profile </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: no [[homes]] entry named that in "</span>
+</span><span data-line="304">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">config_path</span><span class="p">(</span><span class="n">config</span><span class="p">)</span><span class="si">}</span><span class="s2"> (it has </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">name</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">known</span><span class="p">)</span><span class="si">}</span><span class="s2">), and "</span>
+</span><span data-line="305">        <span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="n">PROFILE_CMD</span><span class="si">}</span><span class="s2"> dir </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">` does not know it either"</span>
+</span><span data-line="306">    <span class="p">)</span></div>
 
-</span><span data-line="306">
 </span><span data-line="307">
-</span><span data-line="308"><span class="k">def</span><span class="w"> </span><span class="nf">is_home_name</span><span class="p">(</span><span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="309"><span class="w">    </span><span class="sd">"""Whether ``home`` is a bare ``[[homes]]`` name (``iq``) rather than a path.</span>
-</span><span data-line="310">
-</span><span data-line="311"><span class="sd">    &gt;&gt;&gt; [is_home_name(h) for h in ('iq', '~/.claude-iq', './iq', '/h/iq', '', None)]</span>
-</span><span data-line="312"><span class="sd">    [True, False, False, False, False, False]</span>
-</span><span data-line="313"><span class="sd">    """</span>
-</span><span data-line="314">    <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">Path</span><span class="p">):</span>
-</span><span data-line="315">        <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="316">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="317">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="s2">"/"</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">or</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"~"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">)))</span>
-</span><span data-line="318">
+</span><span data-line="308">
+</span><span data-line="309"><span class="k">def</span><span class="w"> </span><span class="nf">is_home_name</span><span class="p">(</span><span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="310"><span class="w">    </span><span class="sd">"""Whether ``home`` is a bare ``[[homes]]`` name (``iq``) rather than a path.</span>
+</span><span data-line="311">
+</span><span data-line="312"><span class="sd">    &gt;&gt;&gt; [is_home_name(h) for h in ('iq', '~/.claude-iq', './iq', '/h/iq', '', None)]</span>
+</span><span data-line="313"><span class="sd">    [True, False, False, False, False, False]</span>
+</span><span data-line="314"><span class="sd">    """</span>
+</span><span data-line="315">    <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">Path</span><span class="p">):</span>
+</span><span data-line="316">        <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="317">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="318">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="s2">"/"</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">or</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"~"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">)))</span>
 </span><span data-line="319">
+</span><span data-line="320">
 <div class="viewcode-block" id="account_home">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.account.html#crowsnest.account.account_home">[docs]</a>
-</span><span data-line="320"><span class="k">def</span><span class="w"> </span><span class="nf">account_home</span><span class="p">(</span>
-</span><span data-line="321">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="322">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="323">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="324">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="325">    <span class="n">resolver</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="326">    <span class="n">environ</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="327"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="328"><span class="w">    </span><span class="sd">"""The home a new session should run under: ``home``, else ``profile``, else the default.</span>
-</span><span data-line="329">
-</span><span data-line="330"><span class="sd">    ``None`` comes back when nothing selects a home, and means "this process's own</span>
-</span><span data-line="331"><span class="sd">    account" -- which is not the same as the default account, and is why this returns</span>
-</span><span data-line="332"><span class="sd">    ``None`` rather than ``~/.claude``. ``$CROWSNEST_PROFILE`` stands in for ``profile``</span>
-</span><span data-line="333"><span class="sd">    so a watching session states its account once instead of on every spawn.</span>
-</span><span data-line="334">
-</span><span data-line="335"><span class="sd">    &gt;&gt;&gt; account_home(environ={})</span>
-</span><span data-line="336"><span class="sd">    &gt;&gt;&gt; account_home(home='/h/.claude-iq', environ={})</span>
-</span><span data-line="337"><span class="sd">    '/h/.claude-iq'</span>
-</span><span data-line="338">
-</span><span data-line="339"><span class="sd">    A bare word for ``home`` (``iq``, ``main``) is a ``[[homes]]`` name, as on the</span>
-</span><span data-line="340"><span class="sd">    command line (``--home iq``), never a directory relative to the current folder: that</span>
-</span><span data-line="341"><span class="sd">    once started a session under ``./iq``, a blank account showing the first-run theme</span>
-</span><span data-line="342"><span class="sd">    picker.</span>
-</span><span data-line="343"><span class="sd">    """</span>
-</span><span data-line="344">    <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">profile</span><span class="p">:</span>
-</span><span data-line="345">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="346">            <span class="sa">f</span><span class="s2">"give either a home directory or a profile name, not both "</span>
-</span><span data-line="347">            <span class="sa">f</span><span class="s2">"(home=</span><span class="si">{</span><span class="n">home</span><span class="si">!r}</span><span class="s2">, profile=</span><span class="si">{</span><span class="n">profile</span><span class="si">!r}</span><span class="s2">)"</span>
-</span><span data-line="348">        <span class="p">)</span>
-</span><span data-line="349">    <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="350">        <span class="k">if</span> <span class="n">is_home_name</span><span class="p">(</span><span class="n">home</span><span class="p">):</span>
-</span><span data-line="351">            <span class="k">return</span> <span class="n">profile_home</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">home</span><span class="p">),</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">resolver</span><span class="o">=</span><span class="n">resolver</span><span class="p">)</span>
-</span><span data-line="352">        <span class="k">return</span> <span class="n">home</span>
-</span><span data-line="353">    <span class="n">environ</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
-</span><span data-line="354">    <span class="n">name</span> <span class="o">=</span> <span class="p">(</span><span class="n">profile</span> <span class="ow">or</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">PROFILE_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="355">    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
-</span><span data-line="356">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="357">    <span class="k">return</span> <span class="n">profile_home</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">resolver</span><span class="o">=</span><span class="n">resolver</span><span class="p">)</span></div>
+</span><span data-line="321"><span class="k">def</span><span class="w"> </span><span class="nf">account_home</span><span class="p">(</span>
+</span><span data-line="322">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="323">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="324">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="325">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="326">    <span class="n">resolver</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Path</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="327">    <span class="n">environ</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="328"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="329"><span class="w">    </span><span class="sd">"""The home a new session should run under: ``home``, else ``profile``, else the default.</span>
+</span><span data-line="330">
+</span><span data-line="331"><span class="sd">    ``None`` comes back when nothing selects a home, and means "this process's own</span>
+</span><span data-line="332"><span class="sd">    account" -- which is not the same as the default account, and is why this returns</span>
+</span><span data-line="333"><span class="sd">    ``None`` rather than ``~/.claude``. ``$CROWSNEST_PROFILE`` stands in for ``profile``</span>
+</span><span data-line="334"><span class="sd">    so a watching session states its account once instead of on every spawn.</span>
+</span><span data-line="335">
+</span><span data-line="336"><span class="sd">    &gt;&gt;&gt; account_home(environ={})</span>
+</span><span data-line="337"><span class="sd">    &gt;&gt;&gt; account_home(home='/h/.claude-iq', environ={})</span>
+</span><span data-line="338"><span class="sd">    '/h/.claude-iq'</span>
+</span><span data-line="339">
+</span><span data-line="340"><span class="sd">    A bare word for ``home`` (``iq``, ``main``) is a ``[[homes]]`` name, as on the</span>
+</span><span data-line="341"><span class="sd">    command line (``--home iq``), never a directory relative to the current folder: that</span>
+</span><span data-line="342"><span class="sd">    once started a session under ``./iq``, a blank account showing the first-run theme</span>
+</span><span data-line="343"><span class="sd">    picker.</span>
+</span><span data-line="344"><span class="sd">    """</span>
+</span><span data-line="345">    <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">profile</span><span class="p">:</span>
+</span><span data-line="346">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="347">            <span class="sa">f</span><span class="s2">"give either a home directory or a profile name, not both "</span>
+</span><span data-line="348">            <span class="sa">f</span><span class="s2">"(home=</span><span class="si">{</span><span class="n">home</span><span class="si">!r}</span><span class="s2">, profile=</span><span class="si">{</span><span class="n">profile</span><span class="si">!r}</span><span class="s2">)"</span>
+</span><span data-line="349">        <span class="p">)</span>
+</span><span data-line="350">    <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="351">        <span class="k">if</span> <span class="n">is_home_name</span><span class="p">(</span><span class="n">home</span><span class="p">):</span>
+</span><span data-line="352">            <span class="k">return</span> <span class="n">profile_home</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">home</span><span class="p">),</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">resolver</span><span class="o">=</span><span class="n">resolver</span><span class="p">)</span>
+</span><span data-line="353">        <span class="k">return</span> <span class="n">home</span>
+</span><span data-line="354">    <span class="n">environ</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
+</span><span data-line="355">    <span class="n">name</span> <span class="o">=</span> <span class="p">(</span><span class="n">profile</span> <span class="ow">or</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">PROFILE_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="356">    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
+</span><span data-line="357">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="358">    <span class="k">return</span> <span class="n">profile_home</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">resolver</span><span class="o">=</span><span class="n">resolver</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -582,7 +583,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=866d3e74"></script>
+      <script src="../../_static/documentation_options.js?v=2215ba6d"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
