@@ -1529,6 +1529,18 @@ def tick(
             introduced=frozen(introduced),
         )
 
+    def needs_approval(intent: str, doc: Mapping, kind: str) -> bool:
+        # A handed message of a source that needs a tap and has none (one place, so the
+        # retry below and the loop after it cannot disagree).
+        return (
+            kind in HANDED
+            and source_of(doc) in approve_sources
+            and not (
+                f"{intent}:{_digest(doc)}" in approved
+                and (doc.get("approval") or {}).get("state") == "approved"
+            )
+        )
+
     def retry_held(intent: str, doc: Mapping, path: Path) -> None:
         # A message held for its own session (or the watcher) is tried again: it goes
         # out when its source's burst has room, and then takes that room.
@@ -1557,14 +1569,7 @@ def tick(
                 or (held_kind in HANDED and doc.get("to") == WATCHER)
             )
             or not (burst_of(source_of(doc)) and limited(doc))
-            or (
-                held_kind in HANDED
-                and source_of(doc) in approve_sources
-                and not (
-                    f"{intent}:{_digest(doc)}" in approved
-                    and (doc.get("approval") or {}).get("state") == "approved"
-                )
-            )
+            or needs_approval(intent, doc, held_kind)
             or (source_of(doc) in owner_sources and intent not in screened)
         ):
             continue
@@ -1635,14 +1640,7 @@ def tick(
             again = held_kind in DELIVERED or (
                 held_kind in HANDED and doc.get("to") == WATCHER
             )
-            if (
-                held_kind in HANDED
-                and source_of(doc) in approve_sources
-                and not (
-                    f"{intent}:{_digest(doc)}" in approved
-                    and (doc.get("approval") or {}).get("state") == "approved"
-                )
-            ):
+            if needs_approval(intent, doc, held_kind):
                 # Held before approval was turned on: it waits for a tap like the rest.
                 hold_for_approval(intent, doc, path)
             elif (

@@ -750,6 +750,7 @@ def test_a_message_held_for_a_busy_session_is_not_overtaken_by_a_newer_one(
     _msg(remote, "m1", "2026-02-01T11:59:30Z", per_hour=30)
     # the session is free again: the older message goes first, the newer one waits
     assert tick(NOW + timedelta(seconds=20), "idle") == ["m0"]
+    assert intents.QUEUE_MARK in read(remote, "intents", "m1")["answer"]
     assert tick(NOW + timedelta(seconds=81), "idle") == ["m1"]
 
 
