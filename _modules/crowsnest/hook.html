@@ -364,228 +364,239 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="177">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="178">    <span class="n">max_bytes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">MAX_EVENT_BYTES</span><span class="p">,</span>
 </span><span data-line="179"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="180"><span class="w">    </span><span class="sd">"""Append one JSON line to the event log, rotating it first if it has outgrown ``max_bytes``."""</span>
-</span><span data-line="181">    <span class="n">path</span> <span class="o">=</span> <span class="n">_events</span><span class="p">(</span><span class="n">events_path</span><span class="p">)</span>
-</span><span data-line="182">    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="183">    <span class="n">rotate</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">max_bytes</span><span class="o">=</span><span class="n">max_bytes</span><span class="p">)</span>
-</span><span data-line="184">    <span class="k">with</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"a"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
-</span><span data-line="185">        <span class="n">stream</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="186">    <span class="k">return</span> <span class="n">path</span></div>
+</span><span data-line="180"><span class="w">    </span><span class="sd">"""Append one JSON line to the event log, rotating it first if it has outgrown ``max_bytes``.</span>
+</span><span data-line="181">
+</span><span data-line="182"><span class="sd">    Through :class:`dol.atomic.LockedAppender` (#341): one ``O_APPEND`` write under the log's</span>
+</span><span data-line="183"><span class="sd">    lock, so concurrent writers never interleave; a line torn by a crash or a full disk is</span>
+</span><span data-line="184"><span class="sd">    completed with its line end before this one, so it cannot swallow it; and the rotation</span>
+</span><span data-line="185"><span class="sd">    rename is taken under the same lock, which the appender follows to the new file. The</span>
+</span><span data-line="186"><span class="sd">    format and every reader are unchanged.</span>
+</span><span data-line="187"><span class="sd">    """</span>
+</span><span data-line="188">    <span class="kn">from</span><span class="w"> </span><span class="nn">dol.atomic</span><span class="w"> </span><span class="kn">import</span> <span class="n">LockedAppender</span>
+</span><span data-line="189">
+</span><span data-line="190">    <span class="n">path</span> <span class="o">=</span> <span class="n">_events</span><span class="p">(</span><span class="n">events_path</span><span class="p">)</span>
+</span><span data-line="191">    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="192">    <span class="n">data</span> <span class="o">=</span> <span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</span><span data-line="193">    <span class="k">with</span> <span class="n">LockedAppender</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">line_end</span><span class="o">=</span><span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">as</span> <span class="n">log</span><span class="p">:</span>
+</span><span data-line="194">        <span class="k">with</span> <span class="n">log</span><span class="o">.</span><span class="n">lock</span><span class="p">:</span>
+</span><span data-line="195">            <span class="n">rotate</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">max_bytes</span><span class="o">=</span><span class="n">max_bytes</span><span class="p">)</span>
+</span><span data-line="196">        <span class="n">log</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+</span><span data-line="197">    <span class="k">return</span> <span class="n">path</span></div>
 
-</span><span data-line="187">
-</span><span data-line="188">
-</span><span data-line="189"><span class="k">def</span><span class="w"> </span><span class="nf">_log</span><span class="p">(</span><span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="190"><span class="w">    </span><span class="sd">"""One line about something that went wrong. The last thing that may fail, so it may not."""</span>
-</span><span data-line="191">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="192">        <span class="n">target</span> <span class="o">=</span> <span class="n">log_path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="193">        <span class="n">target</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="194">        <span class="n">rotate</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">max_bytes</span><span class="o">=</span><span class="n">MAX_LOG_BYTES</span><span class="p">)</span>
-</span><span data-line="195">        <span class="k">with</span> <span class="n">target</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"a"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
-</span><span data-line="196">            <span class="n">stream</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_now</span><span class="p">()</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">message</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="197">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001, S110 -- the logger is the last thing that may fail</span>
-</span><span data-line="198">        <span class="k">pass</span>
+</span><span data-line="198">
 </span><span data-line="199">
-</span><span data-line="200">
-</span><span data-line="201"><span class="c1">#: The public name of :func:`_log`, for the other modules that swallow an error the same</span>
-</span><span data-line="202"><span class="c1">#: way (the switchboard, the courier): one line in ``hook.log``, never a raise.</span>
-</span><span data-line="203"><span class="n">log_failure</span> <span class="o">=</span> <span class="n">_log</span>
-</span><span data-line="204">
-</span><span data-line="205">
-</span><span data-line="206"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="207"><span class="c1"># The event</span>
-</span><span data-line="208">
-</span><span data-line="209">
-</span><span data-line="210"><span class="k">def</span><span class="w"> </span><span class="nf">_identify</span><span class="p">(</span>
-</span><span data-line="211">    <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="212"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="213"><span class="w">    </span><span class="sd">"""The session's name and project: the registry's answer, else what the payload allows.</span>
-</span><span data-line="214">
-</span><span data-line="215"><span class="sd">    The registry is the only place the *name* a human gave a session exists, and the hook</span>
-</span><span data-line="216"><span class="sd">    payload does not carry it. Listing it is a directory of small files -- cheaper than</span>
-</span><span data-line="217"><span class="sd">    the transcript read that follows.</span>
-</span><span data-line="218"><span class="sd">    """</span>
-</span><span data-line="219">    <span class="k">if</span> <span class="n">session_id</span><span class="p">:</span>
-</span><span data-line="220">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="221">            <span class="k">for</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">live_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">):</span>
-</span><span data-line="222">                <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">session_id</span> <span class="o">==</span> <span class="n">session_id</span><span class="p">:</span>
-</span><span data-line="223">                    <span class="k">return</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">,</span> <span class="n">session</span><span class="o">.</span><span class="n">project</span>
-</span><span data-line="224">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- an unreadable registry is not fatal here</span>
-</span><span data-line="225">            <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"registry: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="226">    <span class="k">return</span> <span class="n">session_id</span><span class="p">[:</span><span class="mi">8</span><span class="p">],</span> <span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="n">cwd</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="227">
-</span><span data-line="228">
-</span><span data-line="229"><span class="k">def</span><span class="w"> </span><span class="nf">_activity</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Activity</span><span class="p">:</span>
-</span><span data-line="230"><span class="w">    </span><span class="sd">"""The transcript tail, read once per stop and not at all for anything else."""</span>
-</span><span data-line="231">    <span class="k">if</span> <span class="n">kind</span> <span class="o">!=</span> <span class="s2">"stop"</span><span class="p">:</span>
-</span><span data-line="232">        <span class="k">return</span> <span class="n">Activity</span><span class="p">()</span>
-</span><span data-line="233">    <span class="k">return</span> <span class="n">read_activity</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"transcript_path"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">session_id</span><span class="o">=</span><span class="n">session_id</span><span class="p">)</span>
-</span><span data-line="234">
-</span><span data-line="235">
-</span><span data-line="236"><span class="k">def</span><span class="w"> </span><span class="nf">_detail</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">activity</span><span class="p">:</span> <span class="n">Activity</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="237"><span class="w">    </span><span class="sd">"""The one line the event carries: why a session wants you, or what it just said."""</span>
-</span><span data-line="238">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"notification"</span><span class="p">:</span>
-</span><span data-line="239">        <span class="k">return</span> <span class="n">_one_line</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="240">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"stop"</span><span class="p">:</span>
-</span><span data-line="241">        <span class="n">said</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_assistant_message"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">activity</span><span class="o">.</span><span class="n">last_assistant_text</span>
-</span><span data-line="242">        <span class="k">return</span> <span class="n">_one_line</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">said</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="243">    <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="244">
+</span><span data-line="200"><span class="k">def</span><span class="w"> </span><span class="nf">_log</span><span class="p">(</span><span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="201"><span class="w">    </span><span class="sd">"""One line about something that went wrong. The last thing that may fail, so it may not."""</span>
+</span><span data-line="202">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="203">        <span class="n">target</span> <span class="o">=</span> <span class="n">log_path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="204">        <span class="n">target</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="205">        <span class="n">rotate</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">max_bytes</span><span class="o">=</span><span class="n">MAX_LOG_BYTES</span><span class="p">)</span>
+</span><span data-line="206">        <span class="k">with</span> <span class="n">target</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"a"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+</span><span data-line="207">            <span class="n">stream</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_now</span><span class="p">()</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">message</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="208">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001, S110 -- the logger is the last thing that may fail</span>
+</span><span data-line="209">        <span class="k">pass</span>
+</span><span data-line="210">
+</span><span data-line="211">
+</span><span data-line="212"><span class="c1">#: The public name of :func:`_log`, for the other modules that swallow an error the same</span>
+</span><span data-line="213"><span class="c1">#: way (the switchboard, the courier): one line in ``hook.log``, never a raise.</span>
+</span><span data-line="214"><span class="n">log_failure</span> <span class="o">=</span> <span class="n">_log</span>
+</span><span data-line="215">
+</span><span data-line="216">
+</span><span data-line="217"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="218"><span class="c1"># The event</span>
+</span><span data-line="219">
+</span><span data-line="220">
+</span><span data-line="221"><span class="k">def</span><span class="w"> </span><span class="nf">_identify</span><span class="p">(</span>
+</span><span data-line="222">    <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="223"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="224"><span class="w">    </span><span class="sd">"""The session's name and project: the registry's answer, else what the payload allows.</span>
+</span><span data-line="225">
+</span><span data-line="226"><span class="sd">    The registry is the only place the *name* a human gave a session exists, and the hook</span>
+</span><span data-line="227"><span class="sd">    payload does not carry it. Listing it is a directory of small files -- cheaper than</span>
+</span><span data-line="228"><span class="sd">    the transcript read that follows.</span>
+</span><span data-line="229"><span class="sd">    """</span>
+</span><span data-line="230">    <span class="k">if</span> <span class="n">session_id</span><span class="p">:</span>
+</span><span data-line="231">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="232">            <span class="k">for</span> <span class="n">session</span> <span class="ow">in</span> <span class="n">live_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">):</span>
+</span><span data-line="233">                <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">session_id</span> <span class="o">==</span> <span class="n">session_id</span><span class="p">:</span>
+</span><span data-line="234">                    <span class="k">return</span> <span class="n">session</span><span class="o">.</span><span class="n">label</span><span class="p">,</span> <span class="n">session</span><span class="o">.</span><span class="n">project</span>
+</span><span data-line="235">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- an unreadable registry is not fatal here</span>
+</span><span data-line="236">            <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"registry: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="237">    <span class="k">return</span> <span class="n">session_id</span><span class="p">[:</span><span class="mi">8</span><span class="p">],</span> <span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="n">cwd</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="238">
+</span><span data-line="239">
+</span><span data-line="240"><span class="k">def</span><span class="w"> </span><span class="nf">_activity</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Activity</span><span class="p">:</span>
+</span><span data-line="241"><span class="w">    </span><span class="sd">"""The transcript tail, read once per stop and not at all for anything else."""</span>
+</span><span data-line="242">    <span class="k">if</span> <span class="n">kind</span> <span class="o">!=</span> <span class="s2">"stop"</span><span class="p">:</span>
+</span><span data-line="243">        <span class="k">return</span> <span class="n">Activity</span><span class="p">()</span>
+</span><span data-line="244">    <span class="k">return</span> <span class="n">read_activity</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"transcript_path"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">session_id</span><span class="o">=</span><span class="n">session_id</span><span class="p">)</span>
 </span><span data-line="245">
-</span><span data-line="246"><span class="k">def</span><span class="w"> </span><span class="nf">_asks_said</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">activity</span><span class="p">:</span> <span class="n">Activity</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="247"><span class="w">    </span><span class="sd">"""What a stop's final message asks of the person, read as a ledger's free part is</span>
-</span><span data-line="248"><span class="sd">    (:func:`crowsnest.triage.asks_in`); nothing for any other event, or on any failure."""</span>
-</span><span data-line="249">    <span class="k">if</span> <span class="n">kind</span> <span class="o">!=</span> <span class="s2">"stop"</span><span class="p">:</span>
-</span><span data-line="250">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="251">    <span class="n">said</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_assistant_message"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">activity</span><span class="o">.</span><span class="n">last_assistant_text</span>
-</span><span data-line="252">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="253">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.triage</span><span class="w"> </span><span class="kn">import</span> <span class="n">asks_in</span>
-</span><span data-line="254">
-</span><span data-line="255">        <span class="k">return</span> <span class="n">asks_in</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">said</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="256">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the stop line already landed</span>
-</span><span data-line="257">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"asks: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="258">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="259">
-</span><span data-line="260">
-</span><span data-line="261"><span class="k">def</span><span class="w"> </span><span class="nf">_write_ledger</span><span class="p">(</span>
-</span><span data-line="262">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="263">    <span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
-</span><span data-line="264">    <span class="n">activity</span><span class="p">:</span> <span class="n">Activity</span><span class="p">,</span>
-</span><span data-line="265">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="266">    <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="267"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="268"><span class="w">    </span><span class="sd">"""The two mechanical fields, and only those. An empty one is left alone, not blanked."""</span>
-</span><span data-line="269">    <span class="n">fields</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="270">    <span class="k">if</span> <span class="n">activity</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">:</span>
-</span><span data-line="271">        <span class="n">fields</span><span class="p">[</span><span class="s2">"last_asked"</span><span class="p">]</span> <span class="o">=</span> <span class="n">stamped</span><span class="p">(</span>
-</span><span data-line="272">            <span class="n">_one_line</span><span class="p">(</span><span class="n">activity</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">),</span> <span class="n">activity</span><span class="o">.</span><span class="n">last_prompt_at</span>
-</span><span data-line="273">        <span class="p">)</span>
-</span><span data-line="274">    <span class="k">if</span> <span class="n">record</span><span class="p">[</span><span class="s2">"detail"</span><span class="p">]:</span>
-</span><span data-line="275">        <span class="n">fields</span><span class="p">[</span><span class="s2">"last_said"</span><span class="p">]</span> <span class="o">=</span> <span class="n">stamped</span><span class="p">(</span>
-</span><span data-line="276">            <span class="n">record</span><span class="p">[</span><span class="s2">"detail"</span><span class="p">],</span> <span class="n">activity</span><span class="o">.</span><span class="n">last_text_at</span> <span class="ow">or</span> <span class="n">record</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span>
-</span><span data-line="277">        <span class="p">)</span>
-</span><span data-line="278">    <span class="k">if</span> <span class="ow">not</span> <span class="n">fields</span><span class="p">:</span>
-</span><span data-line="279">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="280">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="281">        <span class="k">return</span> <span class="n">update_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">,</span> <span class="o">**</span><span class="n">fields</span><span class="p">)[</span><span class="s2">"path"</span><span class="p">]</span>
-</span><span data-line="282">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the event line already landed; keep it</span>
-</span><span data-line="283">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ledger </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="284">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="285">
-</span><span data-line="286">
-</span><span data-line="287"><span class="k">def</span><span class="w"> </span><span class="nf">_home_label</span><span class="p">(</span><span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="288"><span class="w">    </span><span class="sd">"""The configured name of the home this hook runs in (``main``, ``local``...).</span>
-</span><span data-line="289">
-</span><span data-line="290"><span class="sd">    Matched by path against the config's homes; the directory's own name when none</span>
-</span><span data-line="291"><span class="sd">    matches, so an entry always says *which* account wrote it.</span>
-</span><span data-line="292"><span class="sd">    """</span>
-</span><span data-line="293">    <span class="n">root</span> <span class="o">=</span> <span class="n">claude_home</span><span class="p">(</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="294">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="295">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">homes</span>
+</span><span data-line="246">
+</span><span data-line="247"><span class="k">def</span><span class="w"> </span><span class="nf">_detail</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">activity</span><span class="p">:</span> <span class="n">Activity</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="248"><span class="w">    </span><span class="sd">"""The one line the event carries: why a session wants you, or what it just said."""</span>
+</span><span data-line="249">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"notification"</span><span class="p">:</span>
+</span><span data-line="250">        <span class="k">return</span> <span class="n">_one_line</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="251">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"stop"</span><span class="p">:</span>
+</span><span data-line="252">        <span class="n">said</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_assistant_message"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">activity</span><span class="o">.</span><span class="n">last_assistant_text</span>
+</span><span data-line="253">        <span class="k">return</span> <span class="n">_one_line</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">said</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="254">    <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="255">
+</span><span data-line="256">
+</span><span data-line="257"><span class="k">def</span><span class="w"> </span><span class="nf">_asks_said</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">activity</span><span class="p">:</span> <span class="n">Activity</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="258"><span class="w">    </span><span class="sd">"""What a stop's final message asks of the person, read as a ledger's free part is</span>
+</span><span data-line="259"><span class="sd">    (:func:`crowsnest.triage.asks_in`); nothing for any other event, or on any failure."""</span>
+</span><span data-line="260">    <span class="k">if</span> <span class="n">kind</span> <span class="o">!=</span> <span class="s2">"stop"</span><span class="p">:</span>
+</span><span data-line="261">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="262">    <span class="n">said</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_assistant_message"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">activity</span><span class="o">.</span><span class="n">last_assistant_text</span>
+</span><span data-line="263">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="264">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.triage</span><span class="w"> </span><span class="kn">import</span> <span class="n">asks_in</span>
+</span><span data-line="265">
+</span><span data-line="266">        <span class="k">return</span> <span class="n">asks_in</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">said</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="267">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the stop line already landed</span>
+</span><span data-line="268">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"asks: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="269">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="270">
+</span><span data-line="271">
+</span><span data-line="272"><span class="k">def</span><span class="w"> </span><span class="nf">_write_ledger</span><span class="p">(</span>
+</span><span data-line="273">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="274">    <span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+</span><span data-line="275">    <span class="n">activity</span><span class="p">:</span> <span class="n">Activity</span><span class="p">,</span>
+</span><span data-line="276">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="277">    <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="278"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="279"><span class="w">    </span><span class="sd">"""The two mechanical fields, and only those. An empty one is left alone, not blanked."""</span>
+</span><span data-line="280">    <span class="n">fields</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="281">    <span class="k">if</span> <span class="n">activity</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">:</span>
+</span><span data-line="282">        <span class="n">fields</span><span class="p">[</span><span class="s2">"last_asked"</span><span class="p">]</span> <span class="o">=</span> <span class="n">stamped</span><span class="p">(</span>
+</span><span data-line="283">            <span class="n">_one_line</span><span class="p">(</span><span class="n">activity</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">),</span> <span class="n">activity</span><span class="o">.</span><span class="n">last_prompt_at</span>
+</span><span data-line="284">        <span class="p">)</span>
+</span><span data-line="285">    <span class="k">if</span> <span class="n">record</span><span class="p">[</span><span class="s2">"detail"</span><span class="p">]:</span>
+</span><span data-line="286">        <span class="n">fields</span><span class="p">[</span><span class="s2">"last_said"</span><span class="p">]</span> <span class="o">=</span> <span class="n">stamped</span><span class="p">(</span>
+</span><span data-line="287">            <span class="n">record</span><span class="p">[</span><span class="s2">"detail"</span><span class="p">],</span> <span class="n">activity</span><span class="o">.</span><span class="n">last_text_at</span> <span class="ow">or</span> <span class="n">record</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span>
+</span><span data-line="288">        <span class="p">)</span>
+</span><span data-line="289">    <span class="k">if</span> <span class="ow">not</span> <span class="n">fields</span><span class="p">:</span>
+</span><span data-line="290">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="291">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="292">        <span class="k">return</span> <span class="n">update_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">,</span> <span class="o">**</span><span class="n">fields</span><span class="p">)[</span><span class="s2">"path"</span><span class="p">]</span>
+</span><span data-line="293">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the event line already landed; keep it</span>
+</span><span data-line="294">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ledger </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="295">        <span class="k">return</span> <span class="s2">""</span>
 </span><span data-line="296">
-</span><span data-line="297">        <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">homes</span><span class="p">():</span>
-</span><span data-line="298">            <span class="k">if</span> <span class="n">Path</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="o">==</span> <span class="n">root</span><span class="o">.</span><span class="n">resolve</span><span class="p">():</span>
-</span><span data-line="299">                <span class="k">return</span> <span class="n">h</span><span class="o">.</span><span class="n">name</span>
-</span><span data-line="300">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a bad config must not cost the ledger write</span>
-</span><span data-line="301">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"home label: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="302">    <span class="k">return</span> <span class="n">root</span><span class="o">.</span><span class="n">name</span>
-</span><span data-line="303">
-</span><span data-line="304">
-</span><span data-line="305"><span class="k">def</span><span class="w"> </span><span class="nf">_record_session</span><span class="p">(</span>
-</span><span data-line="306">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="307">    <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="308">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="309">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="310">    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="311">    <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="312"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="313"><span class="w">    </span><span class="sd">"""Who wrote this ledger (crowsnest#42): appended once per session, then a no-op."""</span>
-</span><span data-line="314">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="315">        <span class="n">record_session</span><span class="p">(</span>
-</span><span data-line="316">            <span class="n">name</span><span class="p">,</span> <span class="n">session_id</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">_home_label</span><span class="p">(</span><span class="n">home</span><span class="p">),</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span>
-</span><span data-line="317">        <span class="p">)</span>
-</span><span data-line="318">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the fields already landed; keep them</span>
-</span><span data-line="319">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ledger </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> sessions: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="320">
-</span><span data-line="321">
-</span><span data-line="322"><span class="c1">#: Set to ``1`` in a session crowsnest starts for itself; its hooks then record nothing.</span>
-</span><span data-line="323"><span class="n">QUIET_ENV_VAR</span> <span class="o">=</span> <span class="s2">"CROWSNEST_QUIET_HOOKS"</span>
-</span><span data-line="324">
-</span><span data-line="325">
+</span><span data-line="297">
+</span><span data-line="298"><span class="k">def</span><span class="w"> </span><span class="nf">_home_label</span><span class="p">(</span><span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="299"><span class="w">    </span><span class="sd">"""The configured name of the home this hook runs in (``main``, ``local``...).</span>
+</span><span data-line="300">
+</span><span data-line="301"><span class="sd">    Matched by path against the config's homes; the directory's own name when none</span>
+</span><span data-line="302"><span class="sd">    matches, so an entry always says *which* account wrote it.</span>
+</span><span data-line="303"><span class="sd">    """</span>
+</span><span data-line="304">    <span class="n">root</span> <span class="o">=</span> <span class="n">claude_home</span><span class="p">(</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="305">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="306">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">homes</span>
+</span><span data-line="307">
+</span><span data-line="308">        <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">homes</span><span class="p">():</span>
+</span><span data-line="309">            <span class="k">if</span> <span class="n">Path</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="o">==</span> <span class="n">root</span><span class="o">.</span><span class="n">resolve</span><span class="p">():</span>
+</span><span data-line="310">                <span class="k">return</span> <span class="n">h</span><span class="o">.</span><span class="n">name</span>
+</span><span data-line="311">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a bad config must not cost the ledger write</span>
+</span><span data-line="312">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"home label: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="313">    <span class="k">return</span> <span class="n">root</span><span class="o">.</span><span class="n">name</span>
+</span><span data-line="314">
+</span><span data-line="315">
+</span><span data-line="316"><span class="k">def</span><span class="w"> </span><span class="nf">_record_session</span><span class="p">(</span>
+</span><span data-line="317">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="318">    <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="319">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="320">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="321">    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="322">    <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="323"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="324"><span class="w">    </span><span class="sd">"""Who wrote this ledger (crowsnest#42): appended once per session, then a no-op."""</span>
+</span><span data-line="325">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="326">        <span class="n">record_session</span><span class="p">(</span>
+</span><span data-line="327">            <span class="n">name</span><span class="p">,</span> <span class="n">session_id</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">_home_label</span><span class="p">(</span><span class="n">home</span><span class="p">),</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span>
+</span><span data-line="328">        <span class="p">)</span>
+</span><span data-line="329">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the fields already landed; keep them</span>
+</span><span data-line="330">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ledger </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> sessions: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="331">
+</span><span data-line="332">
+</span><span data-line="333"><span class="c1">#: Set to ``1`` in a session crowsnest starts for itself; its hooks then record nothing.</span>
+</span><span data-line="334"><span class="n">QUIET_ENV_VAR</span> <span class="o">=</span> <span class="s2">"CROWSNEST_QUIET_HOOKS"</span>
+</span><span data-line="335">
+</span><span data-line="336">
 <div class="viewcode-block" id="handle">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.hook.html#crowsnest.hook.handle">[docs]</a>
-</span><span data-line="326"><span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span>
-</span><span data-line="327">    <span class="n">event</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="328">    <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
-</span><span data-line="329">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="330">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="331">    <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="332">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="333"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="334"><span class="w">    </span><span class="sd">"""Record one hook event: an event line always, a ledger update on ``stop``.</span>
-</span><span data-line="335">
-</span><span data-line="336"><span class="sd">    ``event`` is ``stop`` or ``notification`` (the ``hook_event_name`` spelling works</span>
-</span><span data-line="337"><span class="sd">    too; case does not matter). ``payload`` is the JSON Claude Code wrote on the hook's</span>
-</span><span data-line="338"><span class="sd">    stdin -- see the module docstring for which of its fields are read.</span>
-</span><span data-line="339">
-</span><span data-line="340"><span class="sd">    Returns a JSON-able dict: ``ok``, the ``record`` written, the ``events`` file it went</span>
-</span><span data-line="341"><span class="sd">    to, and the ``ledger`` path when one was updated. **Never raises**: a failure comes</span>
-</span><span data-line="342"><span class="sd">    back as ``ok=False`` with the reason, and is also one line in the hook log.</span>
-</span><span data-line="343"><span class="sd">    """</span>
-</span><span data-line="344">    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">QUIET_ENV_VAR</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"1"</span><span class="p">:</span>
-</span><span data-line="345">        <span class="c1"># A session crowsnest started for its own use (an action line, say) is not one</span>
-</span><span data-line="346">        <span class="c1"># anyone is watching: its turn ending must not wake the watcher.</span>
-</span><span data-line="347">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"skipped"</span><span class="p">:</span> <span class="n">QUIET_ENV_VAR</span><span class="p">}</span>
-</span><span data-line="348">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="349">        <span class="n">kind</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">event</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-</span><span data-line="350">        <span class="n">payload</span> <span class="o">=</span> <span class="n">payload</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="351">        <span class="n">session_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="352">        <span class="k">if</span> <span class="ow">not</span> <span class="n">session_id</span><span class="p">:</span>
-</span><span data-line="353">            <span class="c1"># Every hook payload carries one. Without it an "event" names nobody, and a</span>
-</span><span data-line="354">            <span class="c1"># line in the log saying so is worth more than a line in the stream.</span>
-</span><span data-line="355">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"hook payload has no session_id"</span><span class="p">)</span>
-</span><span data-line="356">        <span class="n">cwd</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="357">        <span class="n">name</span><span class="p">,</span> <span class="n">project</span> <span class="o">=</span> <span class="n">_identify</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="358">        <span class="n">activity</span> <span class="o">=</span> <span class="n">_activity</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">session_id</span><span class="p">)</span>
-</span><span data-line="359">        <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="360">            <span class="s2">"at"</span><span class="p">:</span> <span class="n">_now</span><span class="p">(),</span>
-</span><span data-line="361">            <span class="s2">"event"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
-</span><span data-line="362">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="363">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="364">            <span class="s2">"project"</span><span class="p">:</span> <span class="n">project</span><span class="p">,</span>
-</span><span data-line="365">            <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_detail</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">activity</span><span class="p">),</span>
-</span><span data-line="366">        <span class="p">}</span>
-</span><span data-line="367">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"notification"</span><span class="p">:</span>
-</span><span data-line="368">            <span class="n">record</span><span class="p">[</span><span class="s2">"notification_type"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"notification_type"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="369">        <span class="n">written</span> <span class="o">=</span> <span class="n">append_event</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">)</span>
-</span><span data-line="370">        <span class="n">asks</span> <span class="o">=</span> <span class="n">_asks_said</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">activity</span><span class="p">)</span>
-</span><span data-line="371">        <span class="k">if</span> <span class="n">asks</span><span class="p">:</span>
-</span><span data-line="372">            <span class="c1"># Its own line, so a watcher filtered to loud kinds still hears it (#141).</span>
-</span><span data-line="373">            <span class="n">append_event</span><span class="p">(</span>
-</span><span data-line="374">                <span class="p">{</span>
-</span><span data-line="375">                    <span class="o">**</span><span class="n">record</span><span class="p">,</span>
-</span><span data-line="376">                    <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"ask"</span><span class="p">,</span>
-</span><span data-line="377">                    <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_one_line</span><span class="p">(</span><span class="n">asks</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
-</span><span data-line="378">                    <span class="s2">"asks"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">asks</span><span class="p">),</span>
-</span><span data-line="379">                <span class="p">},</span>
-</span><span data-line="380">                <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
-</span><span data-line="381">            <span class="p">)</span>
-</span><span data-line="382">        <span class="n">ledger</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="383">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"stop"</span> <span class="ow">and</span> <span class="n">name</span><span class="p">:</span>
-</span><span data-line="384">            <span class="n">ledger</span> <span class="o">=</span> <span class="n">_write_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">activity</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
-</span><span data-line="385">            <span class="k">if</span> <span class="n">ledger</span><span class="p">:</span>
-</span><span data-line="386">                <span class="n">_record_session</span><span class="p">(</span>
-</span><span data-line="387">                    <span class="n">name</span><span class="p">,</span> <span class="n">session_id</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">record</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span>
-</span><span data-line="388">                <span class="p">)</span>
-</span><span data-line="389">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="390">            <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="391">            <span class="s2">"record"</span><span class="p">:</span> <span class="n">record</span><span class="p">,</span>
-</span><span data-line="392">            <span class="s2">"events"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">written</span><span class="p">),</span>
-</span><span data-line="393">            <span class="s2">"ledger"</span><span class="p">:</span> <span class="n">ledger</span><span class="p">,</span>
-</span><span data-line="394">            <span class="s2">"asks"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">asks</span><span class="p">),</span>
-</span><span data-line="395">        <span class="p">}</span>
-</span><span data-line="396">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a broken crowsnest may not break a session</span>
-</span><span data-line="397">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">event</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="398">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"event"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">event</span><span class="p">),</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">repr</span><span class="p">(</span><span class="n">exc</span><span class="p">)}</span></div>
+</span><span data-line="337"><span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span>
+</span><span data-line="338">    <span class="n">event</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="339">    <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+</span><span data-line="340">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="341">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="342">    <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="343">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="344"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="345"><span class="w">    </span><span class="sd">"""Record one hook event: an event line always, a ledger update on ``stop``.</span>
+</span><span data-line="346">
+</span><span data-line="347"><span class="sd">    ``event`` is ``stop`` or ``notification`` (the ``hook_event_name`` spelling works</span>
+</span><span data-line="348"><span class="sd">    too; case does not matter). ``payload`` is the JSON Claude Code wrote on the hook's</span>
+</span><span data-line="349"><span class="sd">    stdin -- see the module docstring for which of its fields are read.</span>
+</span><span data-line="350">
+</span><span data-line="351"><span class="sd">    Returns a JSON-able dict: ``ok``, the ``record`` written, the ``events`` file it went</span>
+</span><span data-line="352"><span class="sd">    to, and the ``ledger`` path when one was updated. **Never raises**: a failure comes</span>
+</span><span data-line="353"><span class="sd">    back as ``ok=False`` with the reason, and is also one line in the hook log.</span>
+</span><span data-line="354"><span class="sd">    """</span>
+</span><span data-line="355">    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">QUIET_ENV_VAR</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"1"</span><span class="p">:</span>
+</span><span data-line="356">        <span class="c1"># A session crowsnest started for its own use (an action line, say) is not one</span>
+</span><span data-line="357">        <span class="c1"># anyone is watching: its turn ending must not wake the watcher.</span>
+</span><span data-line="358">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"skipped"</span><span class="p">:</span> <span class="n">QUIET_ENV_VAR</span><span class="p">}</span>
+</span><span data-line="359">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="360">        <span class="n">kind</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">event</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="361">        <span class="n">payload</span> <span class="o">=</span> <span class="n">payload</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="362">        <span class="n">session_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="363">        <span class="k">if</span> <span class="ow">not</span> <span class="n">session_id</span><span class="p">:</span>
+</span><span data-line="364">            <span class="c1"># Every hook payload carries one. Without it an "event" names nobody, and a</span>
+</span><span data-line="365">            <span class="c1"># line in the log saying so is worth more than a line in the stream.</span>
+</span><span data-line="366">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"hook payload has no session_id"</span><span class="p">)</span>
+</span><span data-line="367">        <span class="n">cwd</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="368">        <span class="n">name</span><span class="p">,</span> <span class="n">project</span> <span class="o">=</span> <span class="n">_identify</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="369">        <span class="n">activity</span> <span class="o">=</span> <span class="n">_activity</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">session_id</span><span class="p">)</span>
+</span><span data-line="370">        <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="371">            <span class="s2">"at"</span><span class="p">:</span> <span class="n">_now</span><span class="p">(),</span>
+</span><span data-line="372">            <span class="s2">"event"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
+</span><span data-line="373">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="374">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="375">            <span class="s2">"project"</span><span class="p">:</span> <span class="n">project</span><span class="p">,</span>
+</span><span data-line="376">            <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_detail</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">activity</span><span class="p">),</span>
+</span><span data-line="377">        <span class="p">}</span>
+</span><span data-line="378">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"notification"</span><span class="p">:</span>
+</span><span data-line="379">            <span class="n">record</span><span class="p">[</span><span class="s2">"notification_type"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"notification_type"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="380">        <span class="n">written</span> <span class="o">=</span> <span class="n">append_event</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">)</span>
+</span><span data-line="381">        <span class="n">asks</span> <span class="o">=</span> <span class="n">_asks_said</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">activity</span><span class="p">)</span>
+</span><span data-line="382">        <span class="k">if</span> <span class="n">asks</span><span class="p">:</span>
+</span><span data-line="383">            <span class="c1"># Its own line, so a watcher filtered to loud kinds still hears it (#141).</span>
+</span><span data-line="384">            <span class="n">append_event</span><span class="p">(</span>
+</span><span data-line="385">                <span class="p">{</span>
+</span><span data-line="386">                    <span class="o">**</span><span class="n">record</span><span class="p">,</span>
+</span><span data-line="387">                    <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"ask"</span><span class="p">,</span>
+</span><span data-line="388">                    <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_one_line</span><span class="p">(</span><span class="n">asks</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+</span><span data-line="389">                    <span class="s2">"asks"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">asks</span><span class="p">),</span>
+</span><span data-line="390">                <span class="p">},</span>
+</span><span data-line="391">                <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
+</span><span data-line="392">            <span class="p">)</span>
+</span><span data-line="393">        <span class="n">ledger</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="394">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"stop"</span> <span class="ow">and</span> <span class="n">name</span><span class="p">:</span>
+</span><span data-line="395">            <span class="n">ledger</span> <span class="o">=</span> <span class="n">_write_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">activity</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
+</span><span data-line="396">            <span class="k">if</span> <span class="n">ledger</span><span class="p">:</span>
+</span><span data-line="397">                <span class="n">_record_session</span><span class="p">(</span>
+</span><span data-line="398">                    <span class="n">name</span><span class="p">,</span> <span class="n">session_id</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">record</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span>
+</span><span data-line="399">                <span class="p">)</span>
+</span><span data-line="400">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="401">            <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="402">            <span class="s2">"record"</span><span class="p">:</span> <span class="n">record</span><span class="p">,</span>
+</span><span data-line="403">            <span class="s2">"events"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">written</span><span class="p">),</span>
+</span><span data-line="404">            <span class="s2">"ledger"</span><span class="p">:</span> <span class="n">ledger</span><span class="p">,</span>
+</span><span data-line="405">            <span class="s2">"asks"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">asks</span><span class="p">),</span>
+</span><span data-line="406">        <span class="p">}</span>
+</span><span data-line="407">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a broken crowsnest may not break a session</span>
+</span><span data-line="408">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">event</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="409">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"event"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">event</span><span class="p">),</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">repr</span><span class="p">(</span><span class="n">exc</span><span class="p">)}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -614,7 +625,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=547ee38f"></script>
+      <script src="../../_static/documentation_options.js?v=f0066796"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

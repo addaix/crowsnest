@@ -123,6 +123,12 @@ The same, for the error log, which should never come near it.
 
 Append one JSON line to the event log, rotating it first if it has outgrown `max_bytes`.
 
+Through `dol.atomic.LockedAppender` (#341): one `O_APPEND` write under the log’s
+lock, so concurrent writers never interleave; a line torn by a crash or a full disk is
+completed with its line end before this one, so it cannot swallow it; and the rotation
+rename is taken under the same lock, which the appender follows to the new file. The
+format and every reader are unchanged.
+
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 

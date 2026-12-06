@@ -354,6 +354,11 @@ an event line – a new hook wired up by a hopeful user costs nothing and breaks
 <dt class="sig sig-object py" id="crowsnest.hook.append_event">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.hook.</span></span><span class="sig-name descname"><span class="pre">append_event</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">record</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">events_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_bytes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">4194304</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/hook.html#append_event"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.hook.append_event" title="Link to this definition">#</a></dt>
 <dd><p>Append one JSON line to the event log, rotating it first if it has outgrown <code class="docutils literal notranslate"><span class="pre">max_bytes</span></code>.</p>
+<p>Through <code class="xref py py-class docutils literal notranslate"><span class="pre">dol.atomic.LockedAppender</span></code> (#341): one <code class="docutils literal notranslate"><span class="pre">O_APPEND</span></code> write under the log’s
+lock, so concurrent writers never interleave; a line torn by a crash or a full disk is
+completed with its line end before this one, so it cannot swallow it; and the rotation
+rename is taken under the same lock, which the appender follows to the new file. The
+format and every reader are unchanged.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span></p>
@@ -471,7 +476,7 @@ again at the beginning of the new file, which is what
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=547ee38f"></script>
+      <script src="../_static/documentation_options.js?v=f0066796"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
