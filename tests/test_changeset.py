@@ -124,6 +124,12 @@ def test_a_merged_dependency_is_installed_at_its_merge_commit():
     assert lib == {"repo": "o/lib", "ref": "o/lib#1", "commit": "m1", "fetch": 0}
 
 
+def test_parse_reads_a_url_or_a_reference_and_refuses_the_rest():
+    assert str(changeset.parse("https://github.com/O/App/pull/7")) == "o/app#7"
+    with pytest.raises(ValueError, match="not a repository name"):
+        changeset.parse("../x#1")
+
+
 def test_parse_refuses_what_is_not_one_change():
     for bad in ("../x#1", "o/app", "#7", "o/.git#1"):
         with pytest.raises(ValueError):

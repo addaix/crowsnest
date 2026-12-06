@@ -199,14 +199,8 @@ def gh_dependents(ref) -> list[str]:
 def parse(text: str):
     """One change reference (a pull request URL or ``owner/name#N``) as a mergeset
     ``ChangeRef``; ``ValueError`` for anything else, or a repository name GitHub would
-    not accept.
-
-    >>> str(parse('https://github.com/O/App/pull/7'))
-    'o/app#7'
-    >>> parse('../x#1')
-    Traceback (most recent call last):
-      ...
-    ValueError: '../x' is not a repository name
+    not accept (mergeset is an optional dependency, so the examples are in
+    ``tests/test_changeset.py``).
     """
     try:
         from mergeset.depends import parse_ref
