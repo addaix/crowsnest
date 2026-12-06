@@ -1347,6 +1347,23 @@ def _refuse_taken_name(
         )
 
 
+def _session_id_named(name: str, *, home=None) -> str:
+    """The id of the one live session called ``name`` (``label`` or ``label@home``), in
+    ``home`` and else on this machine's default home, or ``''``: never a guess between
+    two. Never raises."""
+    from crowsnest.registry import live_sessions
+
+    label = name.partition("@")[0]
+    try:
+        for where in (home, None):
+            ids = {s.session_id for s in live_sessions(home=where) if s.label == label}
+            if ids:
+                return ids.pop() if len(ids) == 1 else ""
+    except Exception:  # noqa: BLE001 -- a lost id may not cost a session
+        return ""
+    return ""
+
+
 def spawn(
     name: str,
     *,
@@ -1370,6 +1387,7 @@ def spawn(
     close: Callable[[str], None] | None = None,
     resume: str = "",
     gate: Callable[..., object] | None = None,
+    reports_to: str = "",
 ) -> dict:
     """Start a session named ``name`` in ``cwd``, and wait for the registry to see it.
 
@@ -1391,6 +1409,10 @@ def spawn(
     a home instead of spelling it (:func:`crowsnest.account.account_home`, which also
     reads ``$CROWSNEST_PROFILE``); giving both is an error. ``binary`` is the ``claude``
     to run; left out, each local spawner runs the one this session runs.
+
+    ``reports_to`` names the session the new one reports to, when that is not the one
+    spawning it; the ``spawn`` line keeps it, with where the session was started to work
+    (``cwd``, ``add_dirs``, the permission mode), for ``crowsnest relations`` (#219).
 
     Returns ``{"name", "pid", "session_id", "session_url", "how", "home", "parent", "model"}``, ``model``
     being the one it was started on (:func:`pick_model`: ``''`` is the account's own) and ``home`` the
@@ -1504,7 +1526,7 @@ def spawn(
         remote_control=remote_control,
         add_dirs=add_dirs,
         binary=binary,
-        permission_mode=pick_permission_mode(permission_mode, config=config),
+        permission_mode=(mode := pick_permission_mode(permission_mode, config=config)),
         resume=resume,
     )
     if how == "tmux" and builtin and tmux_session_exists(name):
@@ -1581,6 +1603,19 @@ def spawn(
         # choice to the next resume (see lineage.unrecorded_since).
         model=model or None,
         effort=effort or None,
+        # Where it was started to work and whom it reports to (#219): the relations
+        # graph keeps a session's folders after it exits, and draws `reports_to`.
+        # A custom spawner may start it on another host: its paths are kept as given.
+        work={
+            "cwd": str(getattr(found, "cwd", "") or cwd),
+            "add_dirs": [
+                str((Path(cwd) / d).resolve()) if builtin and cwd else str(d)
+                for d in add_dirs
+            ],
+            "permission_mode": mode or "",
+        },
+        reports_to=reports_to,
+        reports_to_id=_session_id_named(reports_to, home=home) if reports_to else "",
     )
     parent = record.get("parent", {}) if record else {}
     if found is not None and builtin:

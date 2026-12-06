@@ -172,6 +172,7 @@ SPAWN_VALUE_FLAGS = frozenset(
         "--permission-mode",
         "--resume",
         "--touches",
+        "--reports-to",
     }
 )
 
@@ -340,6 +341,9 @@ def spawn_event(
     brief: str = "",
     model: str | None = None,
     effort: str | None = None,
+    work: Mapping[str, object] | None = None,
+    reports_to: str = "",
+    reports_to_id: str = "",
 ) -> dict:
     """One ``spawn`` line for the event log, shaped like every other line in it.
 
@@ -358,8 +362,33 @@ def spawn_event(
     ``model`` and ``effort`` are what the session was started with (``''`` is "passed
     none"); a line without the keys comes from a version that did not record them, and
     :func:`unrecorded_since` reads that absence.
+
+    ``work`` is where the session was started to work (``cwd``, ``add_dirs``,
+    ``permission_mode``), and ``reports_to`` whom it reports to, kept only when that is
+    not its parent (#219), with ``reports_to_id``, the session id the name resolved to
+    when the session was spawned (names are reused, #42). A line without them comes from
+    a version that did not record them, or from a session that reports to its parent.
+
+    >>> line = spawn_event('kid', parent={'name': 'boss'}, reports_to='lead',
+    ...                    work={'cwd': '/w/app', 'add_dirs': ['/w/lib']})
+    >>> line['reports_to'], line['work']['add_dirs']
+    ('lead', ['/w/lib'])
+    >>> 'reports_to' in spawn_event('kid', parent={'name': 'boss'}, reports_to='boss')
+    False
     """
     parent = dict(parent or {})
+    reports_to = str(reports_to or "")
+    if reports_to == str(parent.get("name") or ""):
+        reports_to = ""
+
+    def _plain(v):  # the line is JSON: a Path or anything else becomes its text
+        return [str(x) for x in v] if isinstance(v, (list, tuple)) else str(v)
+
+    work = {
+        str(k): _plain(v)
+        for k, v in dict(work or {}).items()
+        if v not in (None, "", [], ())
+    }
     kept = brief_of(brief)
     return {
         "at": at,
@@ -378,6 +407,9 @@ def spawn_event(
         **({"brief": kept} if kept else {}),
         **({"model": model} if model is not None else {}),
         **({"effort": effort} if effort is not None else {}),
+        **({"work": work} if work else {}),
+        **({"reports_to": reports_to} if reports_to else {}),
+        **({"reports_to_id": str(reports_to_id)} if reports_to and reports_to_id else {}),
     }
 
 
@@ -393,6 +425,9 @@ def record_spawn(
     brief: str = "",
     model: str | None = None,
     effort: str | None = None,
+    work: Mapping[str, object] | None = None,
+    reports_to: str = "",
+    reports_to_id: str = "",
 ) -> dict:
     """Write the ``spawn`` line for a session just created. **Never raises.**
 
@@ -421,6 +456,9 @@ def record_spawn(
             brief=brief,
             model=model,
             effort=effort,
+            work=work,
+            reports_to=reports_to,
+            reports_to_id=reports_to_id,
         )
         _append(record, lineage_path=lineage_path)
         return record
@@ -483,6 +521,27 @@ def unrecorded_since(
             and ("model" not in rec or "effort" not in rec)
         ):
             found.append(str(rec.get("at") or ""))
+    return found
+
+
+def spawn_records(*, lineage_path: str | Path | None = None) -> list[dict]:
+    """Every ``spawn`` line that recorded where its session works or whom it reports to
+    (``work``, ``reports_to``; #219), oldest first, as written. A malformed line is
+    skipped, as in :func:`from_records`."""
+    try:
+        text = _store(lineage_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    found = []
+    for line in text.splitlines():
+        if '"work"' not in line and '"reports_to"' not in line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict) and rec.get("event") == SPAWN_EVENT:
+            found.append(rec)
     return found
 
 

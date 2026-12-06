@@ -2351,7 +2351,13 @@ def relations(
         events = eventlog.read(
             since=since or None, events=("message", "intent"), events_path=events_path
         )
-        sources = _relations.dflt_sources(lineage=forest, events=events)
+        from crowsnest.lineage import spawn_records
+
+        sources = _relations.dflt_sources(
+            lineage=forest,
+            events=events,
+            spawns=spawn_records(lineage_path=lineage_path),
+        )
     sources = [*sources, *extra_sources]
     return _relations.relations(
         rows,

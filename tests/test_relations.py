@@ -831,3 +831,95 @@ def test_nav_takes_a_page_or_a_web_address_and_nothing_else():
     )
     assert 'href="/all/"' in page and 'href="https://example.org/"' in page
     assert "javascript:alert" not in page.split("<script", 1)[0]
+
+
+def test_a_spawn_line_records_where_a_session_works_and_whom_it_reports_to(tmp_path):
+    """#219: `work` and `reports_to` on the spawn line, read back by `from_spawns`."""
+    from pathlib import Path
+
+    from crowsnest import lineage
+
+    path = tmp_path / "lineage.jsonl"
+    lineage.record_spawn(
+        "w1", child_session_id="b2", lineage_path=path, environ={},
+        work={"cwd": Path("/w/app"), "add_dirs": [Path("/w/lib")], "permission_mode": "plan"},
+        reports_to="lead", reports_to_id="a1",
+    )  # fmt: skip
+    lineage.record_spawn("w2", child_session_id="c3", lineage_path=path, environ={})
+    (rec,) = lineage.spawn_records(lineage_path=path)  # w2 recorded neither
+    lib = str(Path("/w/lib"))  # a Path is written as its text, as the platform spells it
+    assert rec["reports_to_id"] == "a1" and rec["work"]["add_dirs"] == [lib]
+    live = [
+        {"session_id": "a1", "label": "lead", "cwd": "/w/lead"},
+        {"session_id": "b2", "label": "w1", "cwd": "/w/app"},
+    ]
+    rec = {**rec, "work": {**rec["work"], "add_dirs": ["/w/lib"]}}  # one spelling below
+    doc = R.relations(live, sources=R.dflt_sources(spawns=[rec]), rules=R.DFLT_RULES)
+    kinds = {(f["type"], f["source"], f["target"]) for f in doc["links"]}
+    assert ("reports_to", "session:b2", "session:a1") in kinds
+    assert ("added_dir", "session:b2", "folder:/w/lib") in kinds
+    assert all(f["type"] in R.LINK_TYPES for f in doc["links"])
+
+
+def test_a_revive_keeps_what_an_earlier_line_said():
+    first = {"session_id": "k1", "name": "kid", "reports_to": "lead",
+             "work": {"add_dirs": ["/w/lib"]}}  # fmt: skip
+    revived = {"session_id": "k1", "name": "kid", "work": {"cwd": "/w/app"}}
+    rows = [{"session_id": "a1", "label": "lead"}, {"session_id": "k1", "label": "kid"}]
+    found = {
+        (e["type"], e["target"])
+        for e in R.from_spawns([first, revived])(rows)
+        if "source" in e
+    }
+    assert found == {("reports_to", "session:a1"), ("added_dir", "folder:/w/lib")}
+
+
+def test_exited_sessions_are_not_brought_back_and_busy_folders_keep_their_pairs():
+    old = [
+        {"session_id": f"x{n}", "name": f"old{n}", "work": {"cwd": "/w/app", "add_dirs": ["/w/s"]},
+         "reports_to": "lead"}
+        for n in range(15)
+    ]  # fmt: skip
+    rows = [
+        {"session_id": "a", "label": "a", "cwd": "/w/app"},
+        {"session_id": "b", "label": "b", "cwd": "/w/app"},
+    ]
+    as_of = "2026-01-01T00:00:00+00:00"
+    with_old = R.relations(rows, sources=R.dflt_sources(spawns=old), as_of=as_of)
+    without = R.relations(rows, sources=R.dflt_sources(), as_of=as_of)
+    assert with_old == without
+
+
+def test_an_added_folder_shared_by_many_is_no_mesh():
+    rows = [{"session_id": f"s{n}", "label": f"s{n}", "cwd": f"/w/{n}"} for n in range(5)]
+    recs = [{"session_id": f"s{n}", "name": f"s{n}", "work": {"add_dirs": ["/skills"]}}
+            for n in range(5)]  # fmt: skip
+    doc = R.relations(rows, sources=R.dflt_sources(spawns=recs))
+    assert not [f for f in doc["links"] if f["type"] == "same_folder"]
+
+
+def test_spawn_lines_without_the_new_fields_leave_the_graph_as_it_was(tmp_path):
+    from crowsnest import lineage
+
+    path = tmp_path / "lineage.jsonl"
+    lineage.record_spawn("w2", child_session_id="c3", lineage_path=path, environ={})
+    assert lineage.spawn_records(lineage_path=path) == []
+
+
+def test_reports_to_is_kept_only_when_it_is_not_the_parent_and_never_guessed():
+    from crowsnest import lineage
+
+    same = lineage.spawn_event("kid", parent={"name": "boss"}, reports_to="boss")
+    assert "reports_to" not in same and "work" not in same
+    rec = {"session_id": "b2", "name": "w1", "reports_to": "lead"}
+    two = [{"session_id": "a1", "label": "lead"}, {"session_id": "a2", "label": "lead"},
+           {"session_id": "b2", "label": "w1"}]  # fmt: skip
+    gone = [{"session_id": "b2", "label": "w1"}]
+    for rows in (two, gone):
+        assert not [
+            e for e in R.from_spawns([rec])(rows) if e.get("type") == "reports_to"
+        ]
+    # the id resolved at spawn time wins over a name now carried by two
+    with_id = {**rec, "reports_to_id": "a2"}
+    (found,) = [e for e in R.from_spawns([with_id])(two) if e.get("type") == "reports_to"]
+    assert found["target"] == "session:a2"

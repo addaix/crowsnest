@@ -42,6 +42,8 @@ reader                     what it reads, and what it yields
 :func:`from_lineage`       the spawn forest: ``spawned``, parent to child
 :func:`from_references`    the links in a session's own words: ``mentions``
 :func:`from_events`        the event log: ``messaged`` and ``told`` (owner to session)
+:func:`from_spawns`        the ``spawn`` lines of live sessions: ``reports_to`` and
+                           ``added_dir`` (#219)
 =========================  =============================================================
 
 ``sources=`` is the seam: an ordered sequence of callables ``(rows) -> elements``, an
@@ -120,6 +122,7 @@ __all__ = [
     "from_lineage",
     "from_references",
     "from_sessions",
+    "from_spawns",
     "from_verdicts",
     "infer",
     "link",
@@ -147,9 +150,11 @@ LINK_TYPES: dict[str, tuple[str, str]] = {
     "waits_on_owner": ("the session is waiting for its person", "read"),
     "told": ("the person sent the session a request from a page or a connector", "read"),
     "spawned": ("the first session started the second", "read"),
+    "reports_to": ("the first session was told to report to the second", "read"),
     "messaged": ("the first session sent the second a message", "read"),
     "runs_on": ("the session runs on that machine", "read"),
     "works_in": ("the session's working directory is that folder", "read"),
+    "added_dir": ("the session was given that folder too (--add-dir)", "read"),
     "in_repo": ("the folder is a checkout of that repository", "read"),
     "mentions": ("the session's own words refer to it", "read"),
     "of_repo": ("the issue or pull request belongs to that repository", "read"),
@@ -622,14 +627,103 @@ def from_events(events: Iterable[Mapping]) -> Reader:
     return read
 
 
+def from_spawns(records: Iterable[Mapping]) -> Reader:
+    """A reader of the ``spawn`` lines that recorded more than the edge (#219,
+    :func:`crowsnest.lineage.spawn_records`): whom a live session reports to, when that is
+    not its parent, and the directories it was given besides its own (``--add-dir``).
+
+    Only sessions the rows describe are read: an exited session is not brought back (a
+    census of those is a reader of its own). The lines of one session are folded, so a
+    revive (a new line, same id, no ``reports_to``) keeps what an earlier line said: the
+    last ``reports_to`` given, and every directory any line added.
+
+    ``reports_to`` (``recorded``) goes to the session id the spawn resolved the name to
+    (``reports_to_id``) when that session is live, else to the one live row of that name;
+    a name no live row or several carry gives no link, never a guessed node. An added
+    directory is an ``added_dir`` link, not ``works_in``, so the folder rules
+    (``same_folder``) do not pair every session given the same shared folder.
+    A line without these fields yields nothing: the graph over older lines is what it was.
+
+    >>> recs = [{'session_id': 'b2', 'name': 'w1', 'reports_to': 'lead',
+    ...          'work': {'add_dirs': ['/w/lib']}},
+    ...         {'session_id': 'b2', 'name': 'w1', 'work': {'add_dirs': ['/w/doc']}}]
+    >>> rows = [{'session_id': 'a1', 'label': 'lead'}, {'session_id': 'b2', 'label': 'w1'}]
+    >>> sorted((e['type'], e['target']) for e in from_spawns(recs)(rows) if 'source' in e)
+    [('added_dir', 'folder:/w/doc'), ('added_dir', 'folder:/w/lib'), ('reports_to', 'session:a1')]
+    """
+    records = list(records)
+
+    def read(rows: Sequence[Mapping]) -> Iterator[Element]:
+        by_name: dict[str, list[str]] = {}
+        live: dict[
+            str, str
+        ] = {}  # session node id -> its home, as from_sessions keys folders
+        for row in rows:
+            sid = _session_id_of(row)
+            live[sid] = _text(row.get("home"))
+            for name in {str(row.get("label") or ""), address(row)} - {""}:
+                by_name.setdefault(name, []).append(sid)
+        folded: dict[str, dict] = {}
+        for rec in records:  # oldest first
+            sid = "session:" + _session_key(
+                str(rec.get("session_id") or ""), str(rec.get("name") or "")
+            )
+            if sid not in live:
+                continue
+            got = folded.setdefault(
+                sid, {"dirs": {}, "boss": "", "boss_id": "", "at": ""}
+            )
+            if rec.get("reports_to"):
+                got.update(
+                    boss=str(rec["reports_to"]),
+                    boss_id=str(rec.get("reports_to_id") or ""),
+                    at=_text(rec.get("at")),
+                )
+            work = rec.get("work") if isinstance(rec.get("work"), Mapping) else {}
+            for d in work.get("add_dirs") or ():
+                got["dirs"].setdefault(str(d), _text(rec.get("at")))
+        for sid, got in folded.items():
+            if got["boss"]:
+                ids = by_name.get(got["boss"]) or []
+                by_id = "session:" + _text(got["boss_id"]) if got["boss_id"] else ""
+                target = by_id if by_id in live else (ids[0] if len(ids) == 1 else "")
+                if target and target != sid:
+                    yield link(
+                        "reports_to", sid, target, confidence="recorded", by="spawn",
+                        at=got["at"],
+                    )  # fmt: skip
+            home = live[sid]
+            for path, at in got["dirs"].items():
+                path = _text(path)
+                if not path:
+                    continue
+                key = f"{home}:{path}" if home else path
+                folder = node(
+                    "folder", key, path.rstrip("/").rsplit("/", 1)[-1], path=path
+                )
+                yield folder
+                yield link(
+                    "added_dir",
+                    sid,
+                    folder["id"],
+                    confidence="recorded",
+                    by="spawn",
+                    at=at,
+                )
+
+    return read
+
+
 def dflt_sources(
     *,
     lineage: Mapping | None = None,
     events: Iterable[Mapping] | None = None,
+    spawns: Iterable[Mapping] | None = None,
     owner: str = "you",
 ) -> list[Reader]:
     """The readers :func:`relations` runs when given none: the rows themselves, their
-    verdicts and references, and (when given) the spawn forest and the event log."""
+    verdicts and references, and (when given) the spawn forest, the event log and the
+    ``spawn`` lines' records of where a session works and whom it reports to."""
     readers: list[Reader] = [
         lambda rows: from_sessions(rows, owner=owner),
         from_verdicts,
@@ -639,6 +733,8 @@ def dflt_sources(
     readers.append(from_references)
     if events is not None:
         readers.append(from_events(events))
+    if spawns is not None:
+        readers.append(from_spawns(spawns))
     return readers
 
 
