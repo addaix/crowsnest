@@ -547,11 +547,15 @@ with its own liveness rule, and every record carries its home’s name.</p>
 <dt class="sig sig-object py" id="crowsnest.watch.tail_events">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.watch.</span></span><span class="sig-name descname"><span class="pre">tail_events</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">position</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/watch.html#tail_events"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.watch.tail_events" title="Link to this definition">#</a></dt>
 <dd><p>The JSON lines appended since <code class="docutils literal notranslate"><span class="pre">position</span></code>, and where to resume.</p>
-<p>Three things can have happened to the file since the last read, and all three are the
-same answer: it was rotated (a new inode), it was truncated (smaller than the offset),
-or it did not exist and now does. In each case the read starts at the beginning of
-whatever file is there now, so no line is skipped and none is replayed. A trailing
-fragment – a line the writer has not finished – is left for the next read.</p>
+<p>Three things can have happened to the file since the last read: it was rotated (a new
+inode), it was truncated (smaller than the offset), or it did not exist and now does.
+A truncated or new file is read from its beginning. A rotated one first finishes the
+file that was rotated away – found among the retired files by its inode – from the
+remembered offset to its end (#202: a line written between the last read and the
+rename must not be lost), then reads the new file from its beginning, so no line is
+skipped and none is replayed. When the old file cannot be found (pruned), the new one
+is read from its beginning as before. A trailing fragment – a line the writer has not
+finished – is left for the next read, except in a retired file, which no one writes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]]</span></p>
@@ -616,7 +620,7 @@ fragment – a line the writer has not finished – is left for the next read.</
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=32526382"></script>
+      <script src="../_static/documentation_options.js?v=962ae79b"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

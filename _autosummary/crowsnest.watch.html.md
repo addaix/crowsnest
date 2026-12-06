@@ -278,11 +278,15 @@ with its own liveness rule, and every record carries its home’s name.
 
 The JSON lines appended since `position`, and where to resume.
 
-Three things can have happened to the file since the last read, and all three are the
-same answer: it was rotated (a new inode), it was truncated (smaller than the offset),
-or it did not exist and now does. In each case the read starts at the beginning of
-whatever file is there now, so no line is skipped and none is replayed. A trailing
-fragment – a line the writer has not finished – is left for the next read.
+Three things can have happened to the file since the last read: it was rotated (a new
+inode), it was truncated (smaller than the offset), or it did not exist and now does.
+A truncated or new file is read from its beginning. A rotated one first finishes the
+file that was rotated away – found among the retired files by its inode – from the
+remembered offset to its end (#202: a line written between the last read and the
+rename must not be lost), then reads the new file from its beginning, so no line is
+skipped and none is replayed. When the old file cannot be found (pruned), the new one
+is read from its beginning as before. A trailing fragment – a line the writer has not
+finished – is left for the next read, except in a retired file, which no one writes.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)]]
