@@ -410,6 +410,51 @@ def test_unlanded_work_in_a_repo_reached_only_by_an_edit_keeps_the_session(
     assert "unlanded" in rows[0]["keep_because"][0]
 
 
+def test_a_drop_zone_checkout_keeps_no_session_once_the_config_names_it(
+    repo, tmp_path, git_env
+):
+    """#321: a deploy target is a checkout every deploy rewrites; its dirt is nobody's work."""
+    zone = tmp_path / "deploys" / "site"
+    _git("init", "-q", "-b", "main", str(zone), cwd=tmp_path)
+    (zone / "index.html").write_text("x")
+    t = _transcript(
+        tmp_path,
+        [
+            {"timestamp": "2026-01-01T00:00:00Z", "cwd": str(repo)},
+            {
+                "message": {
+                    "content": [
+                        {
+                            "type": "tool_use",
+                            "input": {"file_path": str(zone / "index.html")},
+                        }
+                    ]
+                }
+            },
+        ],
+    )
+    s = _session(cwd=str(repo), transcript=str(t))
+
+    def plan(settings):
+        return guard.plan(
+            sessions=[s],
+            ctx=_ctx(settings=settings, verdicts=_done(s), touched_cache=tmp_path / "c"),
+        )[0]
+
+    assert not plan(GuardSettings())["close"]  # named nowhere: it keeps the session
+    named = plan(GuardSettings(drop_zones=(str(zone.parent),)))
+    assert named["close"], named["keep_because"]
+
+
+def test_config_reads_drop_zones_and_refuses_a_non_list(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text('[guard]\ndrop_zones = ["~/deploys/site", " "]\n')
+    assert guard_settings(path=config).drop_zones == ("~/deploys/site",)
+    config.write_text('[guard]\ndrop_zones = "~/x"\n')
+    with pytest.raises(ValueError, match="drop_zones must be a list"):
+        guard_settings(path=config)
+
+
 def _wrote(path, tool="Write"):
     return {
         "message": {
