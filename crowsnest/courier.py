@@ -1598,6 +1598,27 @@ def tick(
         retried.add(intent)
         retry_held(intent, doc, path)
 
+    resolved: dict[tuple[str, bool], str] = {}
+
+    def target_for(doc: Mapping) -> str:
+        # The session a message goes to, for a per-session rule (#454): what the courier
+        # resolves it to, so a name, a name@home and the lookout's aliases are one session.
+        # Only with a rule given; without one the address is the key, as it was.
+        address = target_of(doc, homes=all_homes)
+        if not limiter or find is None:
+            return address
+        owners = source_of(doc) in owner_sources
+        if (address, owners) not in resolved:
+            resolved[(address, owners)] = resolved_target(
+                doc,
+                find=find,
+                all_homes=all_homes,
+                watcher=watcher,
+                lookouts=None if owners else lookouts,
+                owners=owners,
+            )
+        return resolved[(address, owners)]
+
     for source, items in queues.items():
         items.sort()
         released.setdefault(source, [])
@@ -1605,7 +1626,7 @@ def tick(
             Waiting(
                 intent,
                 MappingProxyType(dict(doc := index.get(intent) or {})),
-                target_of(doc, homes=all_homes),
+                target_for(doc),
             )
             for _, intent in items
         ]
@@ -1931,8 +1952,9 @@ def target_of(doc: Mapping, *, homes: bool = False) -> str:
     courier resolves it, with its home only when the courier reads every home (``homes``,
     its ``all_homes``); otherwise the home is not used to find the session either.
 
-    It is the address, not the session: one session named by its name and by its id
-    counts twice. Each address still meets the hourly limit and the burst.
+    It is the address, not the session; the per-session rule counts by
+    :func:`resolved_target`, which maps an address to the session it finds. Each message
+    still meets the hourly limit and the burst.
 
     >>> target_of({'session': 'fixer', 'home': 'server'})
     'fixer'
@@ -1942,6 +1964,48 @@ def target_of(doc: Mapping, *, homes: bool = False) -> str:
     name = str(doc.get("session") or "").strip()
     home = str(doc.get("home") or "").strip()
     return f"{name}@{home}" if home and homes else name
+
+
+def resolved_target(
+    doc: Mapping,
+    *,
+    find: Callable[[str], object],
+    all_homes: bool = False,
+    watcher: Iterable[str] = (),
+    lookouts: Callable[[], Iterable] | None = None,
+    owners: bool = False,
+) -> str:
+    """The session a message is for as the courier will resolve it (as :func:`_route`
+    does): that session's id, so one session addressed by its name, by ``name@home`` or,
+    for the lookout, by any of :data:`LOOKOUT_NAMES` is one target. A name no session has,
+    an ambiguous one or a roster that cannot be read is its address (:func:`target_of`).
+
+    >>> class S:
+    ...     session_id = 'id-1'
+    >>> resolved_target({'session': 'fixer'}, find=lambda name: S())
+    'id-1'
+    >>> def nobody(name):
+    ...     raise KeyError('no live session matches')
+    >>> resolved_target({'session': 'fixer'}, find=nobody)
+    'fixer'
+    """
+    address = target_of(doc, homes=all_homes)
+    name = str(doc.get("session") or "").strip()
+    where = str(doc.get("home") or "").strip()
+    try:
+        found = find(f"{name}@{where}" if where and all_homes else name)
+    except KeyError as exc:
+        found = None
+        if "ambiguous" not in str(exc) and not where and name.casefold() in LOOKOUT_NAMES:
+            try:
+                found = _the_lookout(
+                    tuple(watcher), lookouts if not owners else None, find
+                )
+            except Exception:  # noqa: BLE001 -- the address stands
+                found = None
+    except Exception:  # noqa: BLE001 -- the roster could not be read: the address stands
+        found = None
+    return str(getattr(found, "session_id", "") or "") or address
 
 
 @dataclass(frozen=True)

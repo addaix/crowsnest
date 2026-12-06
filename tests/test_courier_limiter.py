@@ -328,7 +328,7 @@ def test_a_refused_release_leaves_its_session_known_when_another_went_to_it(
         remote, tmp_path, at=NOW + timedelta(seconds=20), limiter=(rule,), screen=screen
     )
     assert sent == []
-    assert "tester" in _state(tmp_path)["known"]["claude-ai"]
+    assert "id-tester" in _state(tmp_path)["known"]["claude-ai"]
 
 
 # --- From #288's review: what a release counts --------------------------------------------
@@ -476,3 +476,86 @@ def test_a_rules_line_naming_the_mark_later_is_listed_by_intent_queued(remote, t
 
     _tick(remote, tmp_path, limiter=(policy,))
     assert [r["id"] for r in intents.queued(store=remote)] == ["m0"]
+
+
+# --- #454 item 3: one session under several names counts once -----------------------------
+
+
+def _aliased(names):
+    """A ``find`` where every name in ``names`` (a ``{name: session}`` map) is the board's."""
+    _, delivered, deliver = _board(names)
+
+    def find(name):
+        if name not in names:
+            raise KeyError(f"no live session matches {name!r}")
+        return names[name]
+
+    return find, delivered, deliver
+
+
+def test_per_session_counts_one_session_once_whatever_the_name_it_is_addressed_by(
+    remote, tmp_path
+):
+    fixer = _session("fixer")
+    find, delivered, deliver = _aliased({"fixer": fixer, "fixer@h": fixer})
+    _msg(remote, "f0", "2026-02-01T11:59:00Z", to="fixer")
+    _msg(remote, "f1", "2026-02-01T11:59:01Z", to="fixer")
+    put(
+        remote,
+        "intents",
+        "f1",
+        {**read(remote, "intents", "f1"), "home": "h"},
+    )
+    _tick(
+        remote,
+        tmp_path,
+        find=find,
+        deliver=deliver,
+        all_homes=True,
+        limiter=(courier.per_session(1, minutes=10),),
+    )
+    assert _texts(delivered) == ["f0"]
+
+
+def test_per_session_counts_the_lookout_under_each_of_its_names_once(remote, tmp_path):
+    real = _session("watcher-real")
+    find, delivered, deliver = _aliased({"watcher-real": real})
+    names = ("lookout", "the lookout", "bosun", "watcher-real")
+    for i, name in enumerate(names):
+        _msg(remote, f"l{i}", f"2026-02-01T11:59:0{i}Z", to=name)
+    _tick(
+        remote,
+        tmp_path,
+        find=find,
+        deliver=deliver,
+        watcher=("watcher-real",),
+        limiter=(courier.per_session(1, minutes=10),),
+    )
+    assert _texts(delivered) == ["l0"]
+
+
+# --- #454 item 5: the off path, pinned -----------------------------------------------------
+
+
+def test_off_the_hourly_limit_alone_decides_and_a_refused_release_gives_its_slot_back(
+    remote, tmp_path
+):
+    # No rule, no burst: only the hourly limit (1 an hour). A release the screen refuses
+    # gives its slot back (#288's review), so the next message goes in the same hour: this
+    # is the one difference from before the settlement, and what the notes now say.
+    _msg(remote, "m0", "2026-02-01T11:59:00Z", per_hour=1)
+    _msg(remote, "m1", "2026-02-01T11:59:01Z", per_hour=1)
+    _msg(remote, "m2", "2026-02-01T11:59:02Z", per_hour=1)
+
+    def refuse_m0(doc):
+        return "refuse" if "payload-m0" in str(doc.get("text")) else "deliver"
+
+    _, sent = _tick(remote, tmp_path, screen=refuse_m0)
+    assert sent == []  # m0 was released and refused; its slot came back at the end
+    assert read(remote, "intents", "m0")["delivery"] == "refused"
+    # before the settlement m1 would have waited for the hour; now it goes next tick
+    _, again = _tick(remote, tmp_path, at=NOW + timedelta(seconds=30), screen=refuse_m0)
+    assert again == ["m1"]
+    assert intents.QUEUE_MARK in read(remote, "intents", "m2")["answer"]
+    _, later = _tick(remote, tmp_path, at=NOW + timedelta(minutes=61))
+    assert later == ["m2"]
