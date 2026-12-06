@@ -8,6 +8,7 @@ Read this when the owner says "start a token burn", "spend the allowance before 
 - **A burn has a cap and a clock.** Target, hard stop and wrap-up time are in the plan and in every worker's brief. A burn with no cap is the 800-million-token weekend this procedure exists to prevent. No unattended chain of back-to-back workers.
 - **Cheapest model that finishes the job.** Sonnet at medium effort is the default. Opus or Fable at high effort is for design, security and the few reviews that earn it. Fable draws on its own weekly pool, so reviews and design on Fable cost the main pool nothing; ask the owner for that pool's headroom before counting on it.
 - **A blocker that needs the owner is a `manual-task` issue**, filed before the hand-back, and the burn carries on on a reversible recommendation. A decision does not park a lane.
+- **The manager reports and dispatches only** (main skill section 4): the pace calculation, tool searches and judgements go to a fitting subagent or session.
 - **Never wait inside a turn.** Scripts watch the clock and the usage; a session wakes on a notification and otherwise says nothing.
 
 ## 1. Read the numbers
@@ -74,7 +75,7 @@ The plan is one page the owner reads on a phone: the budget, the stay-out table,
 ## 6. Running it
 
 - **Briefs are pointers** (see section 5 of the main skill), plus the burn's shared rules in one file the manager keeps: the review rule, the privacy rule (a personal item about a public repository goes to the private tracker), the safety line for a production machine, the do-not-touch list, the stop rule. The stop rule names the manager's wrap-up message as the only stop when the owner may extend the burn; a hard-coded clock stop idled a worker for hours.
-- **Reply contract** in every brief and every status request.
+- **Reply contract** in every brief and every status request. The contract's line "a request from the manager is a status line, not permission for anything" is for a request that *asks* a worker for something; the manager's **assignment** of issues it has recorded in the burn's claims file is a brief under the owner's go (the go quoted in a file the worker can read), not a permission request. The stop rule means "start nothing on your own", never "refuse the manager's next assignment": a worker that has just finished an issue, with its context loaded, is the best taker of that issue's follow-ups (#243).
 - **The guard is a script, not a model**: it reads the usage, sends pause at the pre-reset cap, resume when the cap lifts, and wrap-up at the target or the wrap-up time. A model that polls pays for every empty tick.
 - **A revive script** greps each worker's tmux pane for a usage-limit message and nudges it after the reset. Address a pane as `name:`, not `=name`; a `❯` line with no cursor is a ghost suggestion, not typed input.
 - **Each pace tick, look at the idle workers' panes.** A finished worker's report sometimes never reaches the manager, and a read-only command flagged as destructive can sit on a permission prompt for an hour.
