@@ -624,6 +624,8 @@ def tick(
     owner_sources: Iterable[str] = (),
     screen: Callable[[Mapping], str] | None = None,
     burst: int | Mapping[str, int] = 0,
+    deliver_hosts: Mapping[str, str] | None = None,
+    deliver_command: str = "crowsnest",
 ) -> dict:
     """Carry the console store at ``remote`` both ways once; the summary of what moved.
 
@@ -705,6 +707,13 @@ def tick(
       message held for a busy session is delivered later only while its source has
       burst room. ``0`` (the default) is off. It is this machine's setting
       (``[courier] burst_per_minute``): no document changes it.
+    - ``deliver_hosts`` (#284) maps a home's name (a synced copy of another machine's
+      sessions) to the ssh destination of that machine: a message for a session there is
+      delivered over ssh (:func:`crowsnest.switchboard.via_hosts`, running
+      ``deliver_command post``), whose far side makes every check again against its own
+      records. Empty (the default): a session on another machine is refused, as before,
+      and what was meant for it goes to the watching session. Only this machine's
+      configuration names a host; no document can.
     """
     from crowsnest import intents as _intents
     from crowsnest import tools
@@ -726,6 +735,13 @@ def tick(
         return burst_table.get(source, burst_table.get("*", 0))
 
     screen = default_screen if screen is None else screen
+    far: frozenset[str] = frozenset(deliver_hosts or {})
+    if far:
+        from crowsnest import switchboard
+
+        deliver = switchboard.via_hosts(
+            dict(deliver_hosts), local=deliver, command=deliver_command
+        )
     deliver_sources = tuple(deliver_sources)
     approve_sources = tuple(approve_sources)
     watcher = tuple(watcher)
@@ -878,6 +894,7 @@ def tick(
                 deliver_intents=deliver_intents,
                 deliver_sources=deliver_sources,
                 owner_sources=owner_sources,
+                far=far,
                 hold=hold,
                 now=now,
                 find=find,
@@ -2039,6 +2056,19 @@ def _moment(value) -> datetime | None:
     return moment if moment.tzinfo else None
 
 
+def _accepts(target, far: frozenset[str]) -> bool:
+    """Whether ``target`` takes a message without its person's approval: its home's
+    ``crossSessionInbound`` is ``accept``. A session on another machine in a home the
+    courier reaches (``far``, #284) is judged there, against that machine's own settings
+    (:func:`crowsnest.switchboard.post_here`), since a synced copy may not carry them."""
+    from crowsnest import switchboard
+    from crowsnest.registry import is_local
+
+    if target.home in far and not is_local(target.pid_domain):
+        return True
+    return switchboard.inbound_of(target) == "accept"
+
+
 def _route(
     intent: str,
     doc: Mapping,
@@ -2056,6 +2086,7 @@ def _route(
     logged: bool = False,
     approved: bool = False,
     owner_sources: tuple[str, ...] = (),
+    far: frozenset[str] = frozenset(),
 ) -> dict:
     """Where an ``ask``, ``tell`` or ``start`` intent goes this tick: ``{"doc", "counted"}``,
     plus ``logged`` when the event log has its line now and ``posted`` when it was posted
@@ -2142,7 +2173,7 @@ def _route(
         def attempt(target, who: str):
             """Post to ``target`` if it can take it; the handed outcome, else ``None``."""
             nonlocal lasting
-            if switchboard.inbound_of(target) != "accept":
+            if not _accepts(target, far):
                 missed.append(f"{target.label} would hold it for approval")
                 lasting += 1
                 return None
@@ -2281,7 +2312,7 @@ def _route(
 
         log_failure(f"courier: intent {intent}: the roster could not be read: {exc!r}")
         return miss("the roster could not be read")
-    if switchboard.inbound_of(target) != "accept":
+    if not _accepts(target, far):
         return miss(f"{target.label} would hold a message for approval")
     why = switchboard.deliverable(target)
     if not why:

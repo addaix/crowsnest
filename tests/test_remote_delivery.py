@@ -1,0 +1,418 @@
+# ruff: noqa: F811  (the fixture is imported by name, as pytest finds it)
+"""Delivery to a session on another machine (#284): one courier, an ssh hop behind ``deliver=``.
+
+The near side (:func:`crowsnest.switchboard.via_hosts`) reaches only the homes the courier's
+``[courier] deliver_hosts`` names, with the text on stdin and a command line that is never
+built from anything a document wrote. The far side (:func:`crowsnest.switchboard.post_here`,
+``crowsnest post``) makes every check a local delivery makes, against its own records: the
+session is live *on that machine*, its home accepts cross-session messages, it is idle. It
+posts a repeated text once, so a retry after a lost answer delivers nothing twice.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from test_courier import remote  # noqa: F401  (a fixture, used by name)
+
+from crowsnest import courier, switchboard
+from crowsnest.registry import LiveSession
+
+REMOTE = LiveSession(
+    7,
+    "0b5e2f9a-1c3d-4e5f-8a9b-0c1d2e3f4a5b",
+    "far-fixer",
+    "/w",
+    "interactive",
+    "idle",
+    "",
+    0,
+    0,
+    False,
+    "",
+    "",
+    home="server",
+    pid_domain="linux:another-boot:pid:[4026531836]",
+)
+LOCAL = replace(REMOTE, name="near", home="main", pid_domain="", socket="/tmp/x.sock")
+HOSTS = {"server": "deploy@box-a"}
+
+
+class Runner:
+    """A stand-in for ``subprocess.run`` that records what it was asked to run."""
+
+    def __init__(self, code=0, err="", exc=None):
+        self.calls, self.code, self.err, self.exc = [], code, err, exc
+
+    def __call__(self, argv, **kw):
+        self.calls.append((argv, kw))
+        if self.exc is not None:
+            raise self.exc
+        return subprocess.CompletedProcess(argv, self.code, "", self.err)
+
+
+def _near(run, **kw):
+    local = []
+    deliver = switchboard.via_hosts(
+        HOSTS, local=lambda s, t: local.append((s.name, t)), run=run, **kw
+    )
+    return deliver, local
+
+
+# --- the near side ------------------------------------------------------------------------
+
+
+def test_a_local_session_goes_through_the_local_transport_and_never_ssh():
+    run = Runner()
+    deliver, local = _near(run)
+    deliver(LOCAL, "hi")
+    assert local == [("near", "hi")] and run.calls == []
+
+
+def test_a_session_in_a_home_not_listed_is_refused_as_before_and_nothing_runs():
+    run = Runner()
+    deliver, _ = _near(run)
+    with pytest.raises(switchboard.Refused, match="another machine"):
+        deliver(replace(REMOTE, home="elsewhere"), "hi")
+    assert run.calls == []
+
+
+def test_a_listed_home_is_reached_by_ssh_with_the_text_on_stdin_only():
+    run = Runner()
+    deliver, _ = _near(run)
+    text = "line one\n$(rm -rf ~); `x` 'quoted'"
+    deliver(REMOTE, text)
+    ((argv, kw),) = run.calls
+    assert argv[0] == "ssh" and "BatchMode=yes" in argv and "-T" in argv
+    # options end before the destination, and the remote command is one fixed string
+    assert argv[-3:] == ["--", "deploy@box-a", f"crowsnest post {REMOTE.session_id}"]
+    assert kw["input"] == text and text not in " ".join(argv)
+    assert kw["timeout"] > 0
+
+
+def test_the_far_command_can_be_an_absolute_path():
+    run = Runner()
+    deliver, _ = _near(run, command="/opt/fleet/bin/crowsnest")
+    deliver(REMOTE, "hi")
+    assert run.calls[0][0][-1] == f"/opt/fleet/bin/crowsnest post {REMOTE.session_id}"
+
+
+@pytest.mark.parametrize(
+    "runner, said",
+    [
+        (Runner(code=2, err="crowsnest: far-fixer is busy\n"), "far-fixer is busy"),
+        (Runner(code=255, err="ssh: connect to host box-a: refused\n"), "connect"),
+        (Runner(exc=subprocess.TimeoutExpired("ssh", 30)), "did not answer"),
+        (Runner(exc=FileNotFoundError("ssh")), "ssh"),
+    ],
+)
+def test_every_failure_of_the_hop_is_a_refusal_so_the_message_waits(runner, said):
+    deliver, _ = _near(runner)
+    with pytest.raises(switchboard.Refused, match=said):
+        deliver(REMOTE, "hi")
+
+
+def test_a_session_id_that_is_not_an_id_never_reaches_a_command_line():
+    run = Runner()
+    deliver, _ = _near(run)
+    for bad in ("x; rm -rf /", "-oProxyCommand=evil", "a b", "", "../../etc"):
+        with pytest.raises(switchboard.Refused, match="session id"):
+            deliver(replace(REMOTE, session_id=bad), "hi")
+    assert run.calls == []
+
+
+@pytest.mark.parametrize(
+    "hosts",
+    [
+        {"server": "-oProxyCommand=evil"},
+        {"server": "a b"},
+        {"server": ""},
+        {"server": "box;rm"},
+        {"": "box"},
+        {"server": 3},
+    ],
+)
+def test_a_destination_that_could_be_an_option_or_a_shell_word_is_refused(hosts):
+    with pytest.raises(ValueError, match="deliver_hosts"):
+        switchboard.via_hosts(hosts)
+
+
+@pytest.mark.parametrize(
+    "command", ["", "-x", "~/bin/crowsnest", "crowsnest post", "a;b"]
+)
+def test_a_far_command_that_is_not_a_plain_path_is_refused(command):
+    with pytest.raises(ValueError, match="command"):
+        switchboard.via_hosts(HOSTS, command=command)
+
+
+# --- the far side -------------------------------------------------------------------------
+
+
+def _home(tmp_path, inbound="accept"):
+    home = tmp_path / "home"
+    (home / "projects" / "-w").mkdir(parents=True, exist_ok=True)
+    if inbound is not None:
+        (home / "settings.json").write_text(json.dumps({"crossSessionInbound": inbound}))
+    return home
+
+
+def _here(tmp_path, *, inbound="accept", status="idle", domain=""):
+    home = _home(tmp_path, inbound)
+    return replace(
+        REMOTE,
+        home="main",
+        status=status,
+        pid_domain=domain,
+        socket="/tmp/x.sock",
+        transcript=str(home / "projects" / "-w" / f"{REMOTE.session_id}.jsonl"),
+    )
+
+
+def _post(tmp_path, session, text="hi", *, now=None):
+    sent = []
+    got = switchboard.post_here(
+        REMOTE.session_id,
+        text,
+        sessions=lambda: [session],
+        deliver=lambda s, t: sent.append(t),
+        posted_path=tmp_path / "posted.json",
+        events_path=tmp_path / "events.jsonl",
+        now=now,
+    )
+    return got, sent
+
+
+def test_the_far_side_posts_the_exact_text_to_an_idle_accepting_local_session(tmp_path):
+    got, sent = _post(tmp_path, _here(tmp_path), "(from claude-ai)\nrebase please")
+    assert sent == ["(from claude-ai)\nrebase please"] and got["posted"] is True
+    (line,) = [
+        json.loads(x) for x in (tmp_path / "events.jsonl").read_text().splitlines()
+    ]
+    assert line["event"] == "message" and line["by"] == switchboard.RELAYED_BY
+
+
+def test_the_far_side_posts_a_repeat_once_so_a_retry_delivers_nothing_twice(tmp_path):
+    session = _here(tmp_path)
+    _post(tmp_path, session, "once")
+    got, sent = _post(tmp_path, session, "once")
+    assert sent == [] and got["posted"] is False
+    # a day later the same words are a new message
+    later = datetime.now(timezone.utc) + switchboard.POSTED_TTL + timedelta(minutes=1)
+    got, sent = _post(tmp_path, session, "once", now=later)
+    assert sent == ["once"]
+
+
+@pytest.mark.parametrize(
+    "change, said",
+    [
+        ({"inbound": "ask"}, "crossSessionInbound"),
+        ({"inbound": None}, "crossSessionInbound"),
+        ({"status": "busy"}, "busy"),
+        ({"status": "waiting"}, "waiting"),
+        ({"domain": "darwin-of-another-box:not-here"}, "not on this machine"),
+    ],
+)
+def test_the_far_side_refuses_what_a_local_delivery_would(tmp_path, change, said):
+    session = _here(tmp_path, **change)
+    with pytest.raises(switchboard.Refused, match=said):
+        _post(tmp_path, session)
+
+
+def test_the_far_side_never_relays_to_a_synced_copy_of_a_third_machine(tmp_path):
+    # the id names a session this machine only sees through a synced home: no second hop
+    synced = replace(_here(tmp_path), pid_domain="linux:third-box:pid:[1]")
+    with pytest.raises(switchboard.Refused, match="not on this machine"):
+        _post(tmp_path, synced)
+
+
+def test_the_far_side_refuses_an_unknown_id_and_an_id_that_is_not_one(tmp_path):
+    for bad in ("0b5e2f9a-0000-0000-0000-000000000000", "x; rm"):
+        with pytest.raises(switchboard.Refused):
+            switchboard.post_here(
+                bad,
+                "hi",
+                sessions=lambda: [_here(tmp_path)],
+                deliver=lambda s, t: None,
+                posted_path=tmp_path / "p.json",
+                events_path=tmp_path / "e.jsonl",
+            )
+
+
+def test_the_far_side_refuses_empty_and_oversized_text(tmp_path):
+    for text in ("", "   ", "x" * (switchboard.MAX_POSTED + 1)):
+        with pytest.raises(switchboard.Refused):
+            _post(tmp_path, _here(tmp_path), text)
+
+
+def test_the_post_command_reads_stdin_and_exits_2_on_a_refusal(tmp_path, monkeypatch):
+    import io
+
+    from crowsnest import __main__ as cli
+
+    seen = {}
+
+    def fake(session_id, text, **kw):
+        seen.update(id=session_id, text=text)
+        return {"posted": True, "to": "far-fixer"}
+
+    monkeypatch.setattr(switchboard, "post_here", fake)
+    monkeypatch.setattr("sys.stdin", io.StringIO("hello\nthere"))
+    cli.main(["post", REMOTE.session_id])
+    assert seen == {"id": REMOTE.session_id, "text": "hello\nthere"}
+
+    def refuse(*a, **kw):
+        raise switchboard.Refused("far-fixer is busy")
+
+    monkeypatch.setattr(switchboard, "post_here", refuse)
+    monkeypatch.setattr("sys.stdin", io.StringIO("x"))
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["post", REMOTE.session_id])
+    assert exc.value.code == 2
+
+
+# --- the courier ---------------------------------------------------------------------------
+
+
+def _courier_tick(remote, tmp_path, monkeypatch, **options):
+    from test_courier import NOW, _board, fake_live, fake_recap
+
+    from crowsnest import courier
+
+    run = Runner()
+    monkeypatch.setattr(switchboard.subprocess, "run", run)
+    find, local, deliver = _board({"far-fixer": REMOTE})
+    moved = courier.tick(
+        str(remote),
+        mirror=tmp_path / "mirror",
+        copy=courier.dir_copy,
+        recap=fake_recap,
+        live=fake_live,
+        events_path=tmp_path / "events.jsonl",
+        now=NOW,
+        find=find,
+        deliver=deliver,
+        deliver_intents=True,
+        **options,
+    )
+    return moved, run, local
+
+
+def _queue(remote):
+    from test_courier import put
+
+    put(
+        remote,
+        "intents",
+        "far1",
+        {
+            "kind": "tell",
+            "session": "far-fixer",
+            "text": "rebase on main",
+            "status": "queued",
+            "source": "console",
+            "at": "2026-02-01T11:59:00Z",
+        },
+    )
+
+
+def test_off_a_session_on_another_machine_is_not_reached(remote, tmp_path, monkeypatch):
+    from test_courier import read
+
+    _queue(remote)
+    _, run, local = _courier_tick(remote, tmp_path, monkeypatch)
+    assert run.calls == [] and local == []
+    assert read(remote, "intents", "far1")["delivery"] != courier.POSTED
+
+
+def test_a_listed_home_is_delivered_to_over_the_hop(remote, tmp_path, monkeypatch):
+    from test_courier import read
+
+    _queue(remote)
+    moved, run, local = _courier_tick(
+        remote, tmp_path, monkeypatch, deliver_hosts={"server": "box-a"}
+    )
+    ((argv, kw),) = run.calls
+    assert argv[-2:] == ["box-a", f"crowsnest post {REMOTE.session_id}"]
+    assert "rebase on main" in kw["input"] and local == []
+    assert moved["delivered"] == 1
+    assert read(remote, "intents", "far1")["delivery"] == courier.POSTED
+
+
+def test_a_far_refusal_holds_the_message_and_hands_it_to_nobody(
+    remote, tmp_path, monkeypatch
+):
+    from test_courier import read
+
+    _queue(remote)
+    run = Runner(code=2, err="crowsnest: far-fixer is busy")
+    monkeypatch.setattr(switchboard.subprocess, "run", run)
+    from test_courier import NOW, _board, fake_live, fake_recap
+
+    from crowsnest import courier
+
+    find, _, deliver = _board({"far-fixer": REMOTE})
+    courier.tick(
+        str(remote),
+        mirror=tmp_path / "mirror",
+        copy=courier.dir_copy,
+        recap=fake_recap,
+        live=fake_live,
+        events_path=tmp_path / "events.jsonl",
+        now=NOW,
+        find=find,
+        deliver=deliver,
+        deliver_intents=True,
+        deliver_hosts={"server": "box-a"},
+    )
+    assert len(run.calls) == 1
+    assert read(remote, "intents", "far1")["delivery"] != courier.POSTED
+
+
+# --- configuration -------------------------------------------------------------------------
+
+
+def _config(tmp_path, courier_lines):
+    config = tmp_path / "c.toml"
+    config.write_text(
+        "[[homes]]\nname = 'server'\npath = '~/synced'\nremote = true\n\n"
+        "[[homes]]\nname = 'mine'\npath = '~/.claude'\n\n"
+        "[courier]\n" + courier_lines
+    )
+    return config
+
+
+def test_deliver_hosts_is_empty_by_default_and_names_only_remote_homes(tmp_path):
+    from crowsnest.config import courier_settings
+
+    got = courier_settings(path=_config(tmp_path, ""))
+    assert got.deliver_hosts == {} and got.deliver_command == "crowsnest"
+    got = courier_settings(path=_config(tmp_path, "deliver_hosts = {server = 'box-a'}\n"))
+    assert got.deliver_hosts == {"server": "box-a"}
+    for bad, said in [
+        ("deliver_hosts = {mine = 'box-a'}", "remote"),
+        ("deliver_hosts = {nowhere = 'box-a'}", "remote"),
+        ("deliver_hosts = {server = '-oProxyCommand=x'}", "ssh destination"),
+        ("deliver_hosts = {server = 3}", "ssh destination"),
+        ("deliver_command = '~/bin/crowsnest'", "command"),
+    ]:
+        with pytest.raises(ValueError, match=said):
+            courier_settings(path=_config(tmp_path, bad + "\n"))
+
+
+def test_tools_courier_passes_the_hosts_and_the_command(tmp_path, monkeypatch, remote):
+    from crowsnest import courier, tools
+
+    config = _config(
+        tmp_path,
+        f"remote = '{remote}'\ndeliver_hosts = {{server = 'box-a'}}\n"
+        "deliver_command = '/opt/fleet/bin/crowsnest'\n",
+    )
+    seen = {}
+    monkeypatch.setattr(courier, "tick", lambda remote, **kw: seen.update(kw) or {})
+    tools.courier(config=config, events_path=tmp_path / "e.jsonl")
+    assert seen["deliver_hosts"] == {"server": "box-a"}
+    assert seen["deliver_command"] == "/opt/fleet/bin/crowsnest"

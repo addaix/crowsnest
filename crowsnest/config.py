@@ -964,6 +964,14 @@ class CourierSettings:
     #: only tighten, and is useful only where a hold can be tapped, so it is ignored with
     #: ``owner_screen = false``. Off by default.
     model_screen: bool = False
+    #: The homes on other machines whose sessions the courier delivers to (#284): a home's
+    #: name (a ``[[homes]]`` entry with ``remote = true``) to the ssh destination of its
+    #: machine (``[user@]host`` or an alias). Empty: nothing crosses machines, and a message
+    #: for a session there goes to the watching session, as before.
+    deliver_hosts: dict = field(default_factory=dict)
+    #: The ``crowsnest`` the far side runs (``crowsnest post``): a bare name its ``PATH``
+    #: finds, or an absolute path, since a non-interactive ssh shell may set no ``PATH``.
+    deliver_command: str = "crowsnest"
     #: Seconds between the checks of a long-running ``crowsnest courier`` (#328): it ticks
     #: when the store holds something new, else about once a minute. ``0``: off, one tick
     #: per call, as a scheduler runs it.
@@ -1045,6 +1053,8 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         owner_screen = true      # false: their card is the only yes, nothing held
         burst_per_minute = 0     # e.g. 3, or {claude-ai = 3}: past it, a limited source waits (#290)
         model_screen = false     # true: a model also looks at owner-source text; holds unless ok (#434)
+        deliver_hosts = {}       # e.g. {server = "ssh-alias"}: remote homes reached (#284)
+        deliver_command = "crowsnest"   # the far side's, a bare name or an absolute path
         every = 10               # seconds: run `crowsnest courier` as one long job (#328)
 
     Delivery and recording are off by default, so a table that says only ``remote``
@@ -1100,6 +1110,30 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
             f"{MAX_LIMIT}, or a table of source = that (``*`` for the others), "
             f"not {burst}"
         )
+    if got.deliver_hosts:
+        from crowsnest.switchboard import via_hosts
+
+        try:
+            via_hosts(got.deliver_hosts, command=got.deliver_command)
+        except ValueError as exc:
+            raise ValueError(f"{config_path(path)}: [{COURIER_KEY}] {exc}") from None
+        remote = {h.name for h in homes(path=path) if h.remote}
+        stray = sorted(set(got.deliver_hosts) - remote)
+        if stray:
+            raise ValueError(
+                f"{config_path(path)}: [{COURIER_KEY}] deliver_hosts names {stray}, not "
+                "a [[homes]] entry with remote = true (a synced copy of another machine)"
+            )
+    else:
+        from crowsnest.switchboard import FAR_COMMAND
+
+        if not FAR_COMMAND.fullmatch(
+            got.deliver_command
+        ) or got.deliver_command.startswith("-"):
+            raise ValueError(
+                f"{config_path(path)}: [{COURIER_KEY}] deliver_command "
+                f"{got.deliver_command!r} is not a command: a bare name or an absolute path"
+            )
     blank = [w for w in got.watcher if not w.strip()]
     if blank:
         raise ValueError(

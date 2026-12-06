@@ -1769,6 +1769,24 @@ def tell(
     return said
 
 
+def post(session_id: str):
+    """The far side of a courier's delivery from another machine (#284); not for people.
+
+    Reads the message from stdin and posts it, exactly as written, to the session of this
+    machine with that id: only one live here (never one seen through a synced home), whose
+    home sets `crossSessionInbound = "accept"`, and idle. The same text posted twice to one
+    session within a day goes once. Refused, with the reason and exit 2, otherwise. The
+    courier reaches it over ssh, for the homes its `[courier] deliver_hosts` names.
+    """
+    from crowsnest import switchboard
+
+    text = ""
+    if sys.stdin is not None and not sys.stdin.isatty():
+        text = sys.stdin.read(switchboard.MAX_POSTED + 1)
+    got = switchboard.post_here(session_id, text)
+    return f"posted to {got['to']}" if got["posted"] else f"already posted to {got['to']}"
+
+
 def log(
     *,
     since: str = "1h",
@@ -3318,6 +3336,7 @@ _commands = [
     questions,
     log,
     tell,
+    post,
     report,
     publish,
     courier,
