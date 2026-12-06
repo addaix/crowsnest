@@ -280,6 +280,10 @@ that they can talk to it directly.
 
 When the owner wants the rest of the weekly allowance spent before the reset, do not improvise: read `references/token-burn.md`. In one breath: a planner session plans and publishes, and spawns nothing; the plan has a cap and a clock; **the first step is checking what the other accounts are doing** (the stay-out table: hard, hot, held, unseen) and the census is re-run at each wave; reads come before writes; one session per corpus; a flex lane absorbs the headroom; a script, not a model, keeps pace; the close verifies every PR with `gh` and returns the lanes.
 
+## 10. Recurring work that needs an agent: schedule it
+
+When the same session must start on a calendar (a weekly review round, a nightly sweep), do not keep a session alive to remember it, and do not write a launchd plist: `crowsnest schedule add <name> --cwd <dir> --every 1w --prompt "..."` (or `--cron "0 9 * * 1"`; `-d` first to read whenthen's echo line). whenthen starts `crowsnest spawn <name> --scheduled` at each time: the run is `<name>-YYYYMMDD-HHMM`, none starts while an earlier run still lives, and the machine's session cap still refuses one (exit 75). The run's permission mode is the config file's `spawn_permission_mode`, since no session spawns it; say `--model` as for any spawn. `crowsnest schedule ls` shows each schedule's last run and the run live now. Starting an agent unattended on a schedule is the owner's decision: add one only when they asked for it.
+
 ## What this is not
 
 - Not permission-laundering. If something was denied to you, do not ask a session to do it

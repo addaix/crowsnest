@@ -3612,6 +3612,67 @@ def cadence_switch(name: str, on: bool) -> dict:
 
 
 # --------------------------------------------------------------------------------------
+# Scheduled sessions (#225): a named session started on a calendar, by whenthen
+
+
+def schedule_add(
+    name: str,
+    *,
+    cwd: str,
+    prompt: str,
+    every: str = "",
+    cron: str = "",
+    model: str | None = None,
+    effort: str = "",
+    add_dirs: str = "",
+    home: str | Path | None = None,
+    replace: bool = False,
+    dry_run: bool = False,
+    scheduler=None,
+) -> dict:
+    """Have whenthen start session ``name`` in ``cwd`` on a calendar (:mod:`crowsnest.schedule`).
+
+    ``cwd`` must be a directory now; ``home`` (default: this process's) is pinned into
+    each run, since a scheduled run has no ``CLAUDE_CONFIG_DIR``.
+    """
+    from crowsnest import schedule
+
+    folder = Path(cwd).expanduser()
+    if not folder.is_dir():
+        raise ValueError(f"--cwd {cwd} is not a directory")
+    return schedule.add(
+        name,
+        cwd=str(folder.resolve()),
+        prompt=prompt,
+        every=every,
+        cron=cron,
+        home=str(Path(claude_home(home)).expanduser().resolve()),
+        model=model,
+        effort=effort,
+        add_dirs=add_dirs,
+        replace=replace,
+        dry_run=dry_run,
+        scheduler=scheduler,
+    )
+
+
+def schedule_ls(*, scheduler=None, config: str | Path | None = None) -> list[dict]:
+    """Every scheduled session on this machine, with its live run (every local home read)."""
+    from crowsnest import schedule
+
+    return schedule.schedules(
+        scheduler=scheduler, sessions=sessions(all_homes=True, config=config)
+    )
+
+
+def schedule_rm(job: str, *, scheduler=None) -> dict:
+    """Stop the schedule whose whenthen job is ``job``."""
+    from crowsnest import schedule
+
+    return schedule.remove(job, scheduler=scheduler)
+
+
+# --------------------------------------------------------------------------------------
 # Standing watches (#245): a session's recurring prompt, kept by whenthen
 
 

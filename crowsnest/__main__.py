@@ -2146,6 +2146,7 @@ def spawn(
     resume: str = "",
     touches: str = "",
     strict: bool = False,
+    scheduled: bool = False,
 ) -> str:
     """Start a named session in `--cwd`; waits for it to register, then prints its row.
 
@@ -2213,9 +2214,24 @@ def spawn(
     <session>` or `batch with <set>`. Advice, never a refusal; `crowsnest overlap` asks
     the same question without spawning, and `[dispatch_overlap] enabled = false` in the
     config file turns it off.
+
+    `--scheduled` makes this one run of schedule NAME (`crowsnest schedule add`, #225): the
+    session is named `NAME-YYYYMMDD-HHMM`, and nothing starts (exit 0, `skipped: ...`)
+    while an earlier run of NAME is still live in that account.
     """
     if not cwd:
         raise ValueError("spawn requires --cwd <dir>")
+    if scheduled:
+        from crowsnest import schedule as _schedule
+
+        if resume:
+            raise ValueError("--scheduled starts a new run; it cannot --resume")
+        _schedule.check_name(name)
+        where = home or (_profile_home(profile) if profile else None)
+        alive = _schedule.live_run(name, tools.sessions(home=where))
+        if alive:
+            return f"skipped: {alive}, an earlier run of {name}, is still live"
+        name = _schedule.run_name(name)
     stray = unexpanded_vars(prompt)
     if stray:
         note = (
@@ -2277,6 +2293,13 @@ def spawn(
         print(text)
         raise SystemExit(EX_UNREGISTERED)
     return text
+
+
+def _profile_home(profile: str) -> str:
+    """The home a ``--profile`` name selects, as ``spawn`` will start the session in."""
+    from crowsnest.account import profile_home
+
+    return str(profile_home(profile))
 
 
 def _usage_note(account: str | None, resume: str = "") -> str:
@@ -3069,6 +3092,74 @@ def standing_rm(name: str) -> str:
     return f"stopped {name}; its definition is kept at {out.get('kept_at')}"
 
 
+def schedule_add(
+    name: str,
+    *,
+    cwd: str = "",
+    prompt: str = "",
+    prompt_file: str = "",
+    every: str = "",
+    cron: str = "",
+    model: str | None = None,
+    effort: str = "",
+    add_dirs: str = "",
+    replace: bool = False,
+    dry_run: bool = False,
+    json: bool = False,
+) -> str:
+    """Start session NAME in `--cwd` with the prompt on a calendar (`--every 1w`, `--cron`).
+
+    whenthen runs `crowsnest spawn NAME --scheduled` at each time: the run is named
+    `NAME-YYYYMMDD-HHMM`, and none starts while an earlier run is still live. The account
+    is this one (pinned with `--home`); `--model` defaults as `spawn`'s does. The prompt
+    is `--prompt`, `--prompt-file`, or stdin. `crowsnest schedule ls` lists them.
+    """
+    if not cwd:
+        raise ValueError("schedule add requires --cwd <dir>")
+    if prompt_file:
+        prompt = Path(prompt_file).expanduser().read_text()
+    elif not prompt and sys.stdin is not None and not sys.stdin.isatty():
+        prompt = sys.stdin.read()
+    out = tools.schedule_add(
+        name,
+        cwd=cwd,
+        prompt=prompt,
+        every=every,
+        cron=cron,
+        model=model,
+        effort=effort,
+        add_dirs=add_dirs,
+        replace=replace,
+        dry_run=dry_run,
+    )
+    if json:
+        return _json.dumps(out, indent=2, default=str)
+    said = ("(dry run) " if dry_run else "") + str(out.get("echo") or out["job"])
+    problem = (out.get("clock") or {}).get("problem")
+    notes = [*(out.get("warnings") or []), *([problem] if problem else [])]
+    return "\n".join([said, *(f"warning: {n}" for n in notes)])
+
+
+def schedule_ls(*, json: bool = False) -> str:
+    """Scheduled sessions on this machine: when, the last run, and the run live now."""
+    rows = tools.schedule_ls()
+    if json:
+        return _json.dumps(rows, indent=2)
+    if not rows:
+        return "no scheduled sessions"
+    return "\n".join(
+        f"{r['name']}  ({r['when']}; next {r['next']}); last {r['last_status'] or 'never'}"
+        + (f"; live: {r['live_run']}" if r["live_run"] else "")
+        for r in rows
+    )
+
+
+def schedule_rm(job: str) -> str:
+    """Stop schedule JOB (`schedule-NAME`, as `schedule ls --json` lists it)."""
+    out = tools.schedule_rm(job)
+    return f"stopped {job}; its definition is kept at {out.get('kept_at')}"
+
+
 _commands = [
     roster,
     usage,
@@ -3136,6 +3227,7 @@ _groups = {
     "guard": {"tick": guard_tick, "units": guard_units},
     "lander": {"tick": lander_tick, "on": lander_on, "off": lander_off},
     "standing": {"add": standing_add, "ls": standing_ls, "rm": standing_rm},
+    "schedule": {"add": schedule_add, "ls": schedule_ls, "rm": schedule_rm},
     "cadence": {
         "request": cadence_request,
         "tick": cadence_tick,
