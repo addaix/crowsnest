@@ -686,6 +686,42 @@ def handoff(
     }
 
 
+def link(
+    session: str,
+    *,
+    home: str | Path | None = None,
+    all_homes: bool = False,
+    config: str | Path | None = None,
+) -> dict:
+    """Where ``session`` is on claude.ai, and which account (home) it runs under (#252).
+
+    ``{"name", "session_id", "home", "account", "remote_control", "url", "note"}``: ``url``
+    is the Remote Control link, ``""`` with a ``note`` saying so plainly when the session
+    runs with the bridge off (a link is only made from what its registry record holds).
+    ``account`` is the ``[[homes]]`` entry's account for that home, else its name.
+    """
+    from crowsnest.config import homes as _homes
+
+    found = resolve(session, home=home, all_homes=all_homes, config=config)
+    account = ""
+    for entry in _homes(path=config):
+        if entry.name == found.home:
+            account = entry.account or entry.name
+    return {
+        "name": found.label,
+        "session_id": found.session_id,
+        "home": found.home,
+        "account": account,
+        "remote_control": bool(found.bridge_session_id),
+        "url": found.session_url,
+        "note": (
+            ""
+            if found.session_url
+            else "no Remote Control link: this session runs with the bridge off"
+        ),
+    }
+
+
 def _tag_of(row: Mapping) -> str:
     label = str(row.get("label") or "")
     return f"{label}@{row['home']}" if row.get("home") else label

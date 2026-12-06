@@ -460,3 +460,35 @@ def test_a_second_publish_skips_itself_while_one_holds_the_lock(tmp_path, monkey
     )
     assert cli.publish(to=str(tmp_path / "x.html")).startswith("published")
     assert seen == [1]
+
+
+def _bridge(home, pid, bridge):
+    path = home / "sessions" / f"{pid}.json"
+    rec = json.loads(path.read_text())
+    rec["bridgeSessionId"] = bridge
+    path.write_text(json.dumps(rec))
+
+
+def test_link_prints_the_claude_ai_link_and_says_plainly_when_there_is_none(
+    home, capsys
+):
+    """#252: the apps have no search by name, so crowsnest names the link."""
+    _bridge(home, 103, "session_01Abc")
+    main(["link", "shipper", "--home", str(home)])
+    out = capsys.readouterr().out
+    assert "shipper" in out and "https://claude.ai/code/session_01Abc" in out
+    with pytest.raises(SystemExit) as stopped:
+        main(["link", "parser", "--home", str(home)])
+    assert stopped.value.code == 1
+    assert "no Remote Control link" in capsys.readouterr().out
+    got = tools.link("shipper", home=str(home))
+    assert got["remote_control"] and got["url"].endswith("session_01Abc")
+
+
+def test_the_roster_shows_links_only_when_asked(home, capsys):
+    _bridge(home, 103, "session_01Abc")
+    main(["--home", str(home)])
+    assert "claude.ai" not in capsys.readouterr().out
+    main(["--links", "--home", str(home)])
+    out = capsys.readouterr().out
+    assert out.count("https://claude.ai/code/") == 1
