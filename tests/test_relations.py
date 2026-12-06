@@ -847,11 +847,13 @@ def test_a_spawn_line_records_where_a_session_works_and_whom_it_reports_to(tmp_p
     )  # fmt: skip
     lineage.record_spawn("w2", child_session_id="c3", lineage_path=path, environ={})
     (rec,) = lineage.spawn_records(lineage_path=path)  # w2 recorded neither
-    assert rec["reports_to_id"] == "a1" and rec["work"]["add_dirs"] == ["/w/lib"]
+    lib = str(Path("/w/lib"))  # a Path is written as its text, as the platform spells it
+    assert rec["reports_to_id"] == "a1" and rec["work"]["add_dirs"] == [lib]
     live = [
         {"session_id": "a1", "label": "lead", "cwd": "/w/lead"},
         {"session_id": "b2", "label": "w1", "cwd": "/w/app"},
     ]
+    rec = {**rec, "work": {**rec["work"], "add_dirs": ["/w/lib"]}}  # one spelling below
     doc = R.relations(live, sources=R.dflt_sources(spawns=[rec]), rules=R.DFLT_RULES)
     kinds = {(f["type"], f["source"], f["target"]) for f in doc["links"]}
     assert ("reports_to", "session:b2", "session:a1") in kinds
