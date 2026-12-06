@@ -46,3 +46,12 @@ def _no_lander_switch_from_the_forge(monkeypatch):
 def _no_real_usage_log(monkeypatch, tmp_path):
     """The status-line usage logs are the machine's own: a test reads a folder of its own."""
     monkeypatch.setenv("CLAUDE_USAGE_DIR", str(tmp_path / "usage-logs"))
+
+
+@pytest.fixture(autouse=True)
+def _no_reading_the_developers_tmux(monkeypatch):
+    """The reaper reads each session's tmux pane (#377): no test reads the panes of the
+    machine running it; a test of the reader passes its own ``tmux=``."""
+    from crowsnest import guard
+
+    monkeypatch.setattr(guard, "peek_tmux", lambda: (lambda session: None))

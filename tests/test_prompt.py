@@ -43,44 +43,110 @@ def test_an_empty_box_and_no_box():
 
 def test_the_last_box_on_the_pane_is_the_one_read():
     old = f"{RULE}\n❯ an old box scrolled up\n{BOTTOM}"
-    assert prompt.unsent_text(old + "\n" + _pane("❯ ")) == ""
+    assert prompt.unsent_text(old + "\n" + _pane("❯\u00a0")) == ""
 
 
-def _session(pid=4242):
-    return SimpleNamespace(pid=pid, label="s", session_id="id-s")
+def _session(pid=4242, status="idle", domain=""):
+    return SimpleNamespace(
+        pid=pid, label="s", session_id="id-s", status=status, pid_domain=domain
+    )
 
 
-def test_the_pane_is_found_by_the_process_or_its_parent_shell():
+def _tmux(capture=None, listing="/dev/ttys001 %1 100\n/dev/ttys002 %2 200\n"):
     calls = []
 
     def tmux(*args):
         calls.append(args[0])
         if args[0] == "list-panes":
-            return "100 %1\n200 %2\n"
-        return _pane("❯ typed") if args[-1] == "%2" else None
+            return listing
+        return capture(args[-1]) if capture else _pane("❯ typed")
 
+    tmux.calls = calls
+    return tmux
+
+
+def test_the_pane_is_found_by_the_sessions_terminal_at_any_depth():
+    tmux = _tmux(lambda pane: _pane("❯ typed") if pane == "%2" else None)
     memo = {}
-    direct = prompt.dflt_peek(_session(200), memo=memo, tmux=tmux, parent=lambda p: 1)
-    via_shell = prompt.dflt_peek(
-        _session(999), memo=memo, tmux=tmux, parent=lambda p: 200
+    # a claude started through a wrapper: its pid is no pane's, its tty is
+    got = prompt.dflt_peek(
+        _session(999), memo=memo, tmux=tmux, terminal=lambda p: ("ttys002", 7, 7)
     )
-    assert prompt.unsent_text(direct) == prompt.unsent_text(via_shell) == "typed"
-    assert calls.count("list-panes") == 1  # one listing per run
-    assert prompt.dflt_peek(_session(5), memo=memo, tmux=tmux, parent=lambda p: 6) is None
+    assert prompt.unsent_text(got) == "typed"
+    again = prompt.dflt_peek(
+        _session(998), memo=memo, tmux=tmux, terminal=lambda p: ("ttys002", 7, 7)
+    )
+    assert again == got and tmux.calls.count("list-panes") == 1  # one listing per run
+
+
+def test_no_pane_for_a_terminal_that_is_not_tmux_or_no_terminal_or_another_machine():
+    tmux = _tmux()
+    for term in (lambda p: ("ttys009", 1, 1), lambda p: None):
+        assert prompt.dflt_peek(_session(), tmux=tmux, terminal=term) is None
+    remote = _session(domain="linux:other:pid:[1]")
+    assert (
+        prompt.dflt_peek(remote, tmux=tmux, terminal=lambda p: ("ttys001", 1, 1)) is None
+    )
+
+
+def test_a_session_behind_another_program_in_its_pane_raises():
+    with pytest.raises(OSError, match="foreground"):
+        prompt.dflt_peek(_session(), tmux=_tmux(), terminal=lambda p: ("ttys001", 5, 9))
 
 
 def test_a_pane_that_cannot_be_captured_raises_so_the_check_keeps():
-    def tmux(*args):
-        return "300 %3\n" if args[0] == "list-panes" else None
-
-    with pytest.raises(OSError):
-        prompt.dflt_peek(_session(300), tmux=tmux, parent=lambda p: None)
+    tmux = _tmux(lambda pane: None)
+    with pytest.raises(OSError, match="capture"):
+        prompt.dflt_peek(_session(), tmux=tmux, terminal=lambda p: ("ttys001", 1, 1))
 
 
-def test_no_tmux_means_no_pane():
+def test_no_tmux_or_no_server_means_no_pane_but_any_other_failure_raises(monkeypatch):
     assert (
-        prompt.dflt_peek(_session(1), tmux=lambda *a: None, parent=lambda p: None) is None
+        prompt.dflt_peek(_session(), tmux=lambda *a: None, terminal=lambda p: None)
+        is None
     )
+    monkeypatch.setattr(prompt, "tmux_binary", lambda: None)
+    assert prompt.dflt_tmux("list-panes") is None
+    monkeypatch.setattr(prompt, "tmux_binary", lambda: "/bin/tmux")
+
+    def ran(stderr, code=1):
+        return lambda argv: SimpleNamespace(returncode=code, stdout="", stderr=stderr)
+
+    monkeypatch.setattr(prompt, "_run", ran("no server running on /tmp/tmux-501/default"))
+    assert prompt.dflt_tmux("list-panes") is None
+    monkeypatch.setattr(prompt, "_run", ran("lost server"))
+    with pytest.raises(OSError):
+        prompt.dflt_tmux("list-panes")
+
+
+def test_tmux_is_found_off_path_in_the_usual_places(monkeypatch, tmp_path):
+    fake = tmp_path / "tmux"
+    fake.write_text("#!/bin/sh\n")
+    fake.chmod(0o755)
+    monkeypatch.setattr(prompt.shutil, "which", lambda name: None)
+    monkeypatch.setattr(prompt, "TMUX_PLACES", (str(tmp_path / "nope"), str(fake)))
+    assert prompt.tmux_binary() == str(fake)
+
+
+def test_truecolor_and_palette_colours_never_hide_typed_text():
+    for before in ("38;2;153;153;153", "48;2;0;0;2", "38:2::1:2:2", "38;5;2"):
+        pane = _pane(f"{ESC}[{before}m❯\u00a0{ESC}[39mplease land it")
+        assert prompt.unsent_text(pane) == "please land it", before
+    # a colour code with a 0 in it does not end a dim span
+    pane = _pane(f"❯ {ESC}[2mTry {ESC}[38;5;0mthis{ESC}[0m")
+    assert prompt.unsent_text(pane) == ""
+
+
+def test_only_the_bottom_box_is_read():
+    older = f"{RULE}\n❯ an old prompt echoed\n{BOTTOM}\nreply text"
+    bash_mode = f"{RULE}\n! ls\n{BOTTOM}"
+    assert prompt.unsent_text(older + "\n" + bash_mode) is None
+
+
+def test_a_hyperlink_in_the_box_is_not_text():
+    link = f"{ESC}]8;;https://e.org{ESC}\\"
+    pane = _pane(f"❯ {link}{ESC}[2mTry it{ESC}[0m{ESC}]8;;{ESC}\\")
+    assert prompt.unsent_text(pane) == ""
 
 
 def _ctx(peek):
@@ -95,6 +161,10 @@ def test_the_check_keeps_typed_text_and_an_unreadable_box_and_passes_the_rest():
     assert check(s, _ctx(lambda x: _pane("❯ "))) is None
     assert check(s, _ctx(lambda x: None)) is None  # no pane: nothing to read
     assert check(s, guard.ReapContext(settings=GuardSettings())) is None  # default
+    busy = _session(status="busy")
+    assert (
+        check(busy, _ctx(lambda x: pytest.fail("no capture for a busy session"))) is None
+    )
 
 
 def test_every_way_of_closing_inherits_the_check():

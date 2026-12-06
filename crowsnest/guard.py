@@ -799,6 +799,8 @@ def check_prompt_empty(session: LiveSession, ctx: ReapContext) -> str | None:
     keeps nothing; a pane whose box cannot be found keeps it (doubt keeps)."""
     from crowsnest.prompt import unsent_text
 
+    if session.status not in RESTING:
+        return None  # check_resting keeps it already; no capture needed
     pane = ctx.peek(session)
     if pane is None:
         return None
