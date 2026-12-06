@@ -1736,6 +1736,7 @@ def courier(
         approve_reveal=settings.approve_reveal,
         owner_sources=settings.owner_sources,
         screen=None if settings.owner_screen else _courier.no_screen,
+        burst=settings.burst_per_minute,
     )
     # The tick runs on its own schedule, so it is what can say that the publisher is
     # late: one line in the event log when the page goes stale, one when it is current

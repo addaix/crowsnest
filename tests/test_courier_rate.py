@@ -618,3 +618,162 @@ def test_the_courier_publishes_the_limits_the_owner_set(remote, tmp_path):
         "tell", "fixer", "go", store=remote, source="claude-ai", max_per_hour=10, now=NOW
     )
     assert got["budget"]["per_hour"] == 1 and got["budget"]["left"] == 0
+
+
+# --- The burst limit (#290): at most B a minute, the rest wait in the same queue ---------
+
+
+def test_the_burst_limit_spreads_a_rapid_series_over_minutes_oldest_first(
+    remote, tmp_path
+):
+    for i in range(5):
+        _msg(remote, f"b{i}", f"2026-02-01T11:59:0{i}Z", per_hour=10)
+    moved, delivered, _ = _tick(remote, tmp_path, burst=2)
+    assert _texts(delivered) == ["b0", "b1"] and moved["waiting"] == 3
+    line = read(remote, "intents", "b2")["answer"]
+    assert line == (
+        f"{intents.QUEUE_MARK} (10 an hour and 2 a minute from claude-ai): "
+        "next in line; room from about 12:01 UTC"
+    )
+    assert "1 ahead of it" in read(remote, "intents", "b3")["answer"]
+    # within the minute: nothing more, however much hourly room is left
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(seconds=30), burst=2)
+    assert delivered == []
+    # a minute on: the next two, in order; another minute: the last
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(seconds=61), burst=2)
+    assert _texts(delivered) == ["b2", "b3"]
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(seconds=122), burst=2)
+    assert _texts(delivered) == ["b4"]
+
+
+def test_off_the_burst_limit_changes_nothing(remote, tmp_path):
+    for i in range(5):
+        _msg(remote, f"b{i}", f"2026-02-01T11:59:0{i}Z", per_hour=10)
+    moved, delivered, _ = _tick(remote, tmp_path, burst=0)
+    assert len(delivered) == 5 and moved["waiting"] == 0
+
+
+def test_the_burst_binds_first_then_the_hourly_limit_and_each_line_says_so(
+    remote, tmp_path
+):
+    for i in range(5):
+        _msg(remote, f"h{i}", f"2026-02-01T11:59:0{i}Z", per_hour=3)
+    _, delivered, _ = _tick(remote, tmp_path, burst=2)
+    assert _texts(delivered) == ["h0", "h1"]  # the burst binds: 2 of 3 an hour
+    assert read(remote, "intents", "h2")["answer"].endswith(
+        "next in line; room from about 12:01 UTC"
+    )
+    # h2 takes the burst's room at 12:01, the hourly limit is then spent until h0 and h1
+    # age out, and both h3 and h4 fit in that minute's burst
+    assert read(remote, "intents", "h4")["answer"].endswith(
+        "2 ahead of it; room from about 13:00 UTC"
+    )
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(seconds=61), burst=2)
+    assert _texts(delivered) == ["h2"]  # burst room for 2, hourly room for 1
+    line = read(remote, "intents", "h3")["answer"]
+    assert "3 an hour and 2 a minute" in line and line.endswith("13:00 UTC")
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(minutes=5), burst=2)
+    assert delivered == []
+
+
+def test_a_tick_a_little_under_a_minute_later_still_finds_burst_room(remote, tmp_path):
+    for i in range(3):
+        _msg(remote, f"e{i}", f"2026-02-01T11:59:0{i}Z", per_hour=10)
+    _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(seconds=1), burst=1)
+    assert _texts(delivered) == ["e0"]
+    # a scheduler's next tick, started 59.9 s after the last one's whole-second stamp
+    later = NOW + timedelta(seconds=60, milliseconds=900)
+    _, delivered, _ = _tick(remote, tmp_path, at=later, burst=1)
+    assert _texts(delivered) == ["e1"]
+
+
+def test_messages_held_for_a_busy_session_are_delivered_at_the_burst_rate_too(
+    remote, tmp_path
+):
+    def tick(at, status):
+        find, delivered, deliver = _board({"fixer": _session("fixer", status=status)})
+        courier.tick(
+            str(remote),
+            mirror=tmp_path / "mirror",
+            copy=courier.dir_copy,
+            recap=fake_recap,
+            live=fake_live,
+            events_path=tmp_path / "events.jsonl",
+            now=at,
+            find=find,
+            deliver=deliver,
+            announce=lambda *a, **k: True,
+            burst=3,
+            **OWNER,
+        )
+        return _texts(delivered)
+
+    for i in range(9):
+        _msg(remote, f"b{i}", f"2026-02-01T11:59:0{i}Z", per_hour=30)
+    # released three a minute into "held for the busy session"
+    for k in range(4):
+        assert tick(NOW + timedelta(seconds=61 * k), "busy") == []
+    # the session is free: they still go three a minute, oldest first
+    sent = []
+    for k in range(4, 8):
+        got = tick(NOW + timedelta(seconds=61 * k), "idle")
+        assert len(got) <= 3
+        sent += got
+    assert sent == [f"b{i}" for i in range(9)]
+
+
+def test_the_burst_limit_never_holds_the_pages_own_messages(remote, tmp_path):
+    for i in range(3):
+        put(
+            remote,
+            "intents",
+            f"p{i}",
+            {
+                "kind": "tell",
+                "session": "fixer",
+                "text": f"payload-p{i}",
+                "status": "queued",
+                "source": "console",
+                "at": f"2026-02-01T11:59:0{i}Z",
+            },
+        )
+    _, delivered, _ = _tick(remote, tmp_path, burst=1)
+    assert sorted(_texts(delivered)) == ["p0", "p1", "p2"]
+
+
+def test_a_paused_source_stays_paused_whatever_the_burst(remote, tmp_path):
+    _msg(remote, "m0", "2026-02-01T11:00:00Z", per_hour=10)
+    intents.limit("claude-ai", 0, store=remote, now=NOW)
+    _, delivered, _ = _tick(remote, tmp_path, burst=5)
+    assert delivered == []
+    assert "paused" in read(remote, "intents", "m0")["answer"]
+
+
+def test_a_burst_that_is_not_a_count_is_refused(remote, tmp_path):
+    import pytest
+
+    for bad in (-1, intents.MAX_LIMIT + 1, True, 2.5):
+        with pytest.raises(ValueError, match="burst"):
+            _tick(remote, tmp_path, burst=bad)
+
+
+def test_the_courier_table_reads_burst_per_minute_and_tools_pass_it(
+    remote, tmp_path, monkeypatch
+):
+    import pytest
+
+    from crowsnest import tools
+    from crowsnest.config import courier_settings
+
+    config = tmp_path / "c.toml"
+    assert courier_settings(path=config).burst_per_minute == 0
+    for bad in ("-1", str(intents.MAX_LIMIT + 1), "true", "2.5"):
+        config.write_text(f"[courier]\nburst_per_minute = {bad}\n")
+        with pytest.raises(ValueError, match="burst_per_minute"):
+            courier_settings(path=config)
+    config.write_text(f"[courier]\nremote = '{remote}'\nburst_per_minute = 3\n")
+    assert courier_settings(path=config).burst_per_minute == 3
+    seen = {}
+    monkeypatch.setattr(courier, "tick", lambda remote, **kw: seen.update(kw) or {})
+    tools.courier(config=config, events_path=tmp_path / "e.jsonl")
+    assert seen["burst"] == 3

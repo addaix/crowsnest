@@ -128,6 +128,9 @@ SAME_REQUEST = ("kind", "session", "home", "text", "source")
 #: The window ``max_per_hour`` counts over.
 RATE_WINDOW = timedelta(hours=1)
 
+#: The window the courier's burst limit counts over (``[courier] burst_per_minute``, #290).
+BURST_WINDOW = timedelta(minutes=1)
+
 #: The longest intent id :func:`withdraw` takes: its document's id is ``withdraw-<id>``,
 #: and an id is at most 200 characters (:data:`crowsnest.courier.DOC_ID`).
 WITHDRAW_ID_ROOM = 200 - len("withdraw-")
