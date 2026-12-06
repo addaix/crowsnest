@@ -656,7 +656,7 @@ def tick(
       returns whether it went; never the text itself) is called once per held intent. The
       page's Approve is a ``kind: approve`` document of source ``console`` naming the
       intent and repeating its session and text; only a decision that matches the held
-      intent exactly delivers it, as if typed on the page, and one not decided within
+      intent exactly delivers it, signed by the connector that wrote it and marked as approved by the owner on the page (#285), and one not decided within
       ``approve_hold`` expires, never delivered. Approval wins over ``deliver_sources``
       and over the watcher. Which intents were approved is kept in this machine's own
       state, never in a document, so no stored field can approve itself.
@@ -1263,7 +1263,7 @@ def tick(
             return close("done", f"approved {of}: the new limit applies now")
         close(
             "done",
-            f"approved {of}: delivered as typed on the page, if its session can take it",
+            f"approved {of}: delivered as written, signed by its connector and marked approved, if its session can take it",
         )
         outcome(of, route(of, newest, target_path)["doc"])
         routed_now.add(of)
