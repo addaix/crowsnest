@@ -254,6 +254,8 @@ def _shell(command: str, *, env: Mapping[str, str], timeout: float, log: Path) -
 
 
 def end_group(proc: subprocess.Popen) -> None:
+    """End a run's whole process group: SIGTERM, then SIGKILL after a grace period
+    (the shell alone where there are no process groups)."""
     if not hasattr(os, "killpg"):  # not POSIX: the shell alone
         proc.kill()
         proc.wait()

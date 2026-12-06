@@ -303,10 +303,12 @@ class Context:
 
     @property
     def repo_name(self) -> str:
+        """The repository's name without its owner."""
         return self.repo_spec.split("/", 1)[-1]
 
     @property
     def markers(self) -> tuple:
+        """The words a brief uses for this repository: its name and its folder's name."""
         return (self.repo_name, os.path.basename(self.root))
 
     def here(self, session: LiveSession) -> bool:
@@ -315,6 +317,7 @@ class Context:
         return spec == self.repo_spec.lower()
 
     def branch(self, session: LiveSession) -> str:
+        """The branch ``session``'s checkout is on, or ``""``."""
         return self.checkouts.get(session.cwd, ("", ""))[1]
 
 
