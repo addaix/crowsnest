@@ -155,7 +155,9 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.digest.DONE"><code class="docutils literal notranslate"><span class="pre">DONE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.digest.MAX_REFS_PER_LINE"><code class="docutils literal notranslate"><span class="pre">MAX_REFS_PER_LINE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.digest.NO_ASK"><code class="docutils literal notranslate"><span class="pre">NO_ASK</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.digest.REASON_WORDS"><code class="docutils literal notranslate"><span class="pre">REASON_WORDS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.digest.ask_text"><code class="docutils literal notranslate"><span class="pre">ask_text()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.digest.asks_nothing"><code class="docutils literal notranslate"><span class="pre">asks_nothing()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.digest.asks_of"><code class="docutils literal notranslate"><span class="pre">asks_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.digest.canonical"><code class="docutils literal notranslate"><span class="pre">canonical()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.digest.clean"><code class="docutils literal notranslate"><span class="pre">clean()</span></code></a></li>
@@ -220,7 +222,7 @@ it listed under it, each line that names it quoted once.</p></li>
 <li><p><strong>Finished sessions</strong> (when <code class="docutils literal notranslate"><span class="pre">finished=</span></code> is given: <a class="reference internal" href="crowsnest.guard.html#crowsnest.guard.finished" title="crowsnest.guard.finished"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard.finished()</span></code></a>)
 and the one command that closes them.</p></li>
 <li><p><strong>Not actually waiting</strong>, folded: a session all of whose lines say they ask for
-nothing (<a class="reference internal" href="#crowsnest.digest.NO_ASK" title="crowsnest.digest.NO_ASK"><code class="xref py py-data docutils literal notranslate"><span class="pre">NO_ASK</span></code></a>, the whole line) or name only closed or merged issues.</p></li>
+nothing (<a class="reference internal" href="#crowsnest.digest.asks_nothing" title="crowsnest.digest.asks_nothing"><code class="xref py py-func docutils literal notranslate"><span class="pre">asks_nothing()</span></code></a>, the whole line) or name only closed or merged issues.</p></li>
 </ol>
 <p>Each <em>line</em> of an ask is placed on its own, because a ledger writes one item per line.
 The references are read with <a class="reference internal" href="crowsnest.links.html#crowsnest.links.resolve" title="crowsnest.links.resolve"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.links.resolve()</span></code></a> (markdown links, URLs,
@@ -241,10 +243,13 @@ to be published.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.NO_ASK" title="crowsnest.digest.NO_ASK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NO_ASK</span></code></a></p></td>
 <td><p>one of these words, then nothing or only a reason (<code class="docutils literal notranslate"><span class="pre">none</span> <span class="pre">(all</span> <span class="pre">landed)</span></code>, <code class="docutils literal notranslate"><span class="pre">Nothing.</span></code>, <code class="docutils literal notranslate"><span class="pre">n/a:</span> <span class="pre">done</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.DONE" title="crowsnest.digest.DONE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DONE</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.REASON_WORDS" title="crowsnest.digest.REASON_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REASON_WORDS</span></code></a></p></td>
+<td><p>A reason longer than this many words is read as an ask, unless it is in brackets.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.DONE" title="crowsnest.digest.DONE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DONE</span></code></a></p></td>
 <td><p>Issue states that mean done.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.MAX_REFS_PER_LINE" title="crowsnest.digest.MAX_REFS_PER_LINE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_REFS_PER_LINE</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.MAX_REFS_PER_LINE" title="crowsnest.digest.MAX_REFS_PER_LINE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_REFS_PER_LINE</span></code></a></p></td>
 <td><p>How many references one line may put on cards (<code class="docutils literal notranslate"><span class="pre">links.resolve</span></code> caps at 12 itself).</p></td>
 </tr>
 </tbody>
@@ -257,31 +262,34 @@ to be published.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.ask_text" title="crowsnest.digest.ask_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ask_text</span></code></a>(row)</p></td>
 <td><p>What a row asks, as one text.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.asks_of" title="crowsnest.digest.asks_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">asks_of</span></code></a>(row)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.asks_nothing" title="crowsnest.digest.asks_nothing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">asks_nothing</span></code></a>(line)</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">line</span></code> asks for nothing: a <a class="reference internal" href="#crowsnest.digest.NO_ASK" title="crowsnest.digest.NO_ASK"><code class="xref py py-data docutils literal notranslate"><span class="pre">NO_ASK</span></code></a> word, then nothing, a reason in brackets, or a short reason that neither addresses the person nor orders anything.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.asks_of" title="crowsnest.digest.asks_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">asks_of</span></code></a>(row)</p></td>
 <td><p>A row's asks, one string each: its verdict's asks, else its reason or wait.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.canonical" title="crowsnest.digest.canonical"><code class="xref py py-obj docutils literal notranslate"><span class="pre">canonical</span></code></a>(url)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.canonical" title="crowsnest.digest.canonical"><code class="xref py py-obj docutils literal notranslate"><span class="pre">canonical</span></code></a>(url)</p></td>
 <td><p>An issue or pull request URL with any fragment or sub-page cut; <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for anything else.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.clean" title="crowsnest.digest.clean"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clean</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.clean" title="crowsnest.digest.clean"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clean</span></code></a>(text)</p></td>
 <td><p>One string, safe to publish in Markdown: the page's sanitiser, then any link to something other than <code class="docutils literal notranslate"><span class="pre">http(s)</span></code> defused.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.collect" title="crowsnest.digest.collect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">collect</span></code></a>(triage, *[, ref_state, resolve])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.collect" title="crowsnest.digest.collect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">collect</span></code></a>(triage, *[, ref_state, resolve])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">triage</span></code>'s rows sorted into the digest's sections (see the module docstring).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.digest" title="crowsnest.digest.digest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">digest</span></code></a>(triage, *[, finished, ref_state, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.digest" title="crowsnest.digest.digest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">digest</span></code></a>(triage, *[, finished, ref_state, ...])</p></td>
 <td><p><a class="reference internal" href="#crowsnest.digest.collect" title="crowsnest.digest.collect"><code class="xref py py-func docutils literal notranslate"><span class="pre">collect()</span></code></a> then <a class="reference internal" href="#crowsnest.digest.render" title="crowsnest.digest.render"><code class="xref py py-func docutils literal notranslate"><span class="pre">render()</span></code></a>: the whole digest from a <code class="docutils literal notranslate"><span class="pre">triage</span></code> result.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.lines_of" title="crowsnest.digest.lines_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lines_of</span></code></a>(ask)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.lines_of" title="crowsnest.digest.lines_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lines_of</span></code></a>(ask)</p></td>
 <td><p>An ask's lines, each one placed on its own (a ledger writes one item per line).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.named_repos" title="crowsnest.digest.named_repos"><code class="xref py py-obj docutils literal notranslate"><span class="pre">named_repos</span></code></a>(triage, *[, resolve])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.named_repos" title="crowsnest.digest.named_repos"><code class="xref py py-obj docutils literal notranslate"><span class="pre">named_repos</span></code></a>(triage, *[, resolve])</p></td>
 <td><p>Every <code class="docutils literal notranslate"><span class="pre">owner/repo</span></code> the asks name, for a refresh of their states before a digest.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.refs_of" title="crowsnest.digest.refs_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refs_of</span></code></a>(row, text, *[, resolve])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.refs_of" title="crowsnest.digest.refs_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refs_of</span></code></a>(row, text, *[, resolve])</p></td>
 <td><p>The issue and pull request URLs <code class="docutils literal notranslate"><span class="pre">text</span></code> names, once each.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.render" title="crowsnest.digest.render"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code></a>(found, *[, finished, made_at, title, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.render" title="crowsnest.digest.render"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code></a>(found, *[, finished, made_at, title, ...])</p></td>
 <td><p>The digest as Markdown, one line per paragraph.</p></td>
 </tr>
 </tbody>
@@ -301,15 +309,22 @@ to be published.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.digest.NO_ASK">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.digest.</span></span><span class="sig-name descname"><span class="pre">NO_ASK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('^\\W*(none|nothing|no</span> <span class="pre">longer</span> <span class="pre">needs</span> <span class="pre">(you|anything)|not</span> <span class="pre">a</span> <span class="pre">question|n/a|no</span> <span class="pre">open</span> <span class="pre">questions?|no</span> <span class="pre">manual[-</span> <span class="pre">]task(</span> <span class="pre">needed)?)\\s*([.:;,(—-].*)?$',</span> <span class="pre">re.IGNORECASE)</span></span><a class="headerlink" href="#crowsnest.digest.NO_ASK" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.digest.</span></span><span class="sig-name descname"><span class="pre">NO_ASK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('^\\W*(none|nothing|no</span> <span class="pre">longer</span> <span class="pre">needs</span> <span class="pre">(you|anything)|not</span> <span class="pre">a</span> <span class="pre">question|n/a|no</span> <span class="pre">open</span> <span class="pre">questions?|no</span> <span class="pre">manual[-</span> <span class="pre">]task(</span> <span class="pre">needed)?)\\s*(?P&lt;rest&gt;[.:;,(—-].*)?$',</span> <span class="pre">re.IGNORECASE)</span></span><a class="headerlink" href="#crowsnest.digest.NO_ASK" title="Link to this definition">#</a></dt>
 <dd><p>one of these words, then nothing or only a reason
 (<code class="docutils literal notranslate"><span class="pre">none</span> <span class="pre">(all</span> <span class="pre">landed)</span></code>, <code class="docutils literal notranslate"><span class="pre">Nothing.</span></code>, <code class="docutils literal notranslate"><span class="pre">n/a:</span> <span class="pre">done</span></code>). Never a line that goes on to ask
-(<code class="docutils literal notranslate"><span class="pre">nothing</span> <span class="pre">works</span> <span class="pre">without</span> <span class="pre">your</span> <span class="pre">token</span></code>): hiding a real ask is the expensive error.</p>
+(<code class="docutils literal notranslate"><span class="pre">nothing</span> <span class="pre">works</span> <span class="pre">without</span> <span class="pre">your</span> <span class="pre">token</span></code>): hiding a real ask is the expensive error. The
+reason (<code class="docutils literal notranslate"><span class="pre">rest</span></code>) is judged by <a class="reference internal" href="#crowsnest.digest.asks_nothing" title="crowsnest.digest.asks_nothing"><code class="xref py py-func docutils literal notranslate"><span class="pre">asks_nothing()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>A line that asks for nothing</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.digest.REASON_WORDS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.digest.</span></span><span class="sig-name descname"><span class="pre">REASON_WORDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">6</span></span><a class="headerlink" href="#crowsnest.digest.REASON_WORDS" title="Link to this definition">#</a></dt>
+<dd><p>A reason longer than this many words is read as an ask, unless it is in brackets.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -319,6 +334,25 @@ to be published.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.digest.asks_nothing">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.digest.</span></span><span class="sig-name descname"><span class="pre">asks_nothing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">line</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/digest.html#asks_nothing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.digest.asks_nothing" title="Link to this definition">#</a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">line</span></code> asks for nothing: a <a class="reference internal" href="#crowsnest.digest.NO_ASK" title="crowsnest.digest.NO_ASK"><code class="xref py py-data docutils literal notranslate"><span class="pre">NO_ASK</span></code></a> word, then nothing, a reason in
+brackets, or a short reason that neither addresses the person nor orders anything.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">asks_nothing</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'none (all landed)'</span><span class="p">,</span> <span class="s1">'Nothing.'</span><span class="p">,</span> <span class="s1">'n/a: done'</span><span class="p">)]</span>
+</span><span data-line="2"><span class="go">[True, True, True]</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">asks_nothing</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'Nothing: send me the token'</span><span class="p">,</span> <span class="s1">'None. Pay the invoice.'</span><span class="p">,</span>
+</span><span data-line="4"><span class="gp">... </span>                           <span class="s1">'none; should I squash?'</span><span class="p">,</span> <span class="s1">'nothing works without you'</span><span class="p">)]</span>
+</span><span data-line="5"><span class="go">[False, False, False, False]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -493,7 +527,7 @@ the browser steps it holds. <code class="docutils literal notranslate"><span cla
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=9d14230b"></script>
+      <script src="../_static/documentation_options.js?v=750e80c9"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -19,10 +19,11 @@ The rule that matters: **a command is copied, never composed.** [`kept()`](#crow
 command only when it *is* a piece of code in what the model was shown: one whole code
 span, or whole consecutive lines of one fenced block, never prose that happens to
 contain it, a span the text says not to run, or a span cut short. The source is the
-asks, which sessions wrote, and the issue body only when its author is the repository’s
-owner, a member or a collaborator (`author_association`): an outsider’s issue gives no
-command and no browser steps. The free-text fields may name no URL, `www.` host or
-code span the input does not hold, and carry no markdown link or image. A command that
+asks, which sessions wrote, and the issue’s title and body only when its author is the
+repository’s owner, a member or a collaborator (`author_association`): an outsider’s
+issue gives no command and no browser steps. The free-text fields may name no URL,
+`www.` host or code span that source does not hold (an outsider’s words, not their
+code or links), and carry no markdown link or image. A command that
 the sanitiser had to rewrite (a withheld credential, another person’s home) is dropped:
 it would not run as shown.
 

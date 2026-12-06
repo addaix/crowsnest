@@ -9,6 +9,7 @@ crowsnest.digest
    .. autosummary::
    
       NO_ASK
+      REASON_WORDS
       DONE
       MAX_REFS_PER_LINE
    
@@ -17,6 +18,7 @@ crowsnest.digest
    .. autosummary::
    
       ask_text
+      asks_nothing
       asks_of
       canonical
       clean

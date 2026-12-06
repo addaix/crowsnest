@@ -16,7 +16,7 @@ by what is asked:
 4. **Finished sessions** (when `finished=` is given: [`crowsnest.guard.finished()`](crowsnest.guard.html.md#crowsnest.guard.finished))
    and the one command that closes them.
 5. **Not actually waiting**, folded: a session all of whose lines say they ask for
-   nothing ([`NO_ASK`](#crowsnest.digest.NO_ASK), the whole line) or name only closed or merged issues.
+   nothing ([`asks_nothing()`](#crowsnest.digest.asks_nothing), the whole line) or name only closed or merged issues.
 
 Each *line* of an ask is placed on its own, because a ledger writes one item per line.
 The references are read with [`crowsnest.links.resolve()`](crowsnest.links.html.md#crowsnest.links.resolve) (markdown links, URLs,
@@ -37,22 +37,24 @@ context) -> links`).
 
 | [`NO_ASK`](#crowsnest.digest.NO_ASK)            | one of these words, then nothing or only a reason (`none (all landed)`, `Nothing.`, `n/a: done`).   |
 |--------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| [`REASON_WORDS`](#crowsnest.digest.REASON_WORDS)      | A reason longer than this many words is read as an ask, unless it is in brackets.                   |
 | [`DONE`](#crowsnest.digest.DONE)              | Issue states that mean done.                                                                        |
 | [`MAX_REFS_PER_LINE`](#crowsnest.digest.MAX_REFS_PER_LINE) | How many references one line may put on cards (`links.resolve` caps at 12 itself).                  |
 
 ### Functions
 
-| [`ask_text`](#crowsnest.digest.ask_text)(row)                                      | What a row asks, as one text.                                                                                                                                       |
-|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`asks_of`](#crowsnest.digest.asks_of)(row)                                       | A row's asks, one string each: its verdict's asks, else its reason or wait.                                                                                         |
-| [`canonical`](#crowsnest.digest.canonical)(url)                                     | An issue or pull request URL with any fragment or sub-page cut; `""` for anything else.                                                                             |
-| [`clean`](#crowsnest.digest.clean)(text)                                        | One string, safe to publish in Markdown: the page's sanitiser, then any link to something other than `http(s)` defused.                                             |
-| [`collect`](#crowsnest.digest.collect)(triage, \*[, ref_state, resolve])          | `triage`'s rows sorted into the digest's sections (see the module docstring).                                                                                       |
-| [`digest`](#crowsnest.digest.digest)(triage, \*[, finished, ref_state, ...])     | [`collect()`](#crowsnest.digest.collect) then [`render()`](#crowsnest.digest.render): the whole digest from a `triage` result. |
-| [`lines_of`](#crowsnest.digest.lines_of)(ask)                                      | An ask's lines, each one placed on its own (a ledger writes one item per line).                                                                                     |
-| [`named_repos`](#crowsnest.digest.named_repos)(triage, \*[, resolve])                 | Every `owner/repo` the asks name, for a refresh of their states before a digest.                                                                                    |
-| [`refs_of`](#crowsnest.digest.refs_of)(row, text, \*[, resolve])                  | The issue and pull request URLs `text` names, once each.                                                                                                            |
-| [`render`](#crowsnest.digest.render)(found, \*[, finished, made_at, title, ...]) | The digest as Markdown, one line per paragraph.                                                                                                                     |
+| [`ask_text`](#crowsnest.digest.ask_text)(row)                                      | What a row asks, as one text.                                                                                                                                                                                 |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`asks_nothing`](#crowsnest.digest.asks_nothing)(line)                                 | Whether `line` asks for nothing: a [`NO_ASK`](#crowsnest.digest.NO_ASK) word, then nothing, a reason in brackets, or a short reason that neither addresses the person nor orders anything. |
+| [`asks_of`](#crowsnest.digest.asks_of)(row)                                       | A row's asks, one string each: its verdict's asks, else its reason or wait.                                                                                                                                   |
+| [`canonical`](#crowsnest.digest.canonical)(url)                                     | An issue or pull request URL with any fragment or sub-page cut; `""` for anything else.                                                                                                                       |
+| [`clean`](#crowsnest.digest.clean)(text)                                        | One string, safe to publish in Markdown: the page's sanitiser, then any link to something other than `http(s)` defused.                                                                                       |
+| [`collect`](#crowsnest.digest.collect)(triage, \*[, ref_state, resolve])          | `triage`'s rows sorted into the digest's sections (see the module docstring).                                                                                                                                 |
+| [`digest`](#crowsnest.digest.digest)(triage, \*[, finished, ref_state, ...])     | [`collect()`](#crowsnest.digest.collect) then [`render()`](#crowsnest.digest.render): the whole digest from a `triage` result.                                           |
+| [`lines_of`](#crowsnest.digest.lines_of)(ask)                                      | An ask's lines, each one placed on its own (a ledger writes one item per line).                                                                                                                               |
+| [`named_repos`](#crowsnest.digest.named_repos)(triage, \*[, resolve])                 | Every `owner/repo` the asks name, for a refresh of their states before a digest.                                                                                                                              |
+| [`refs_of`](#crowsnest.digest.refs_of)(row, text, \*[, resolve])                  | The issue and pull request URLs `text` names, once each.                                                                                                                                                      |
+| [`render`](#crowsnest.digest.render)(found, \*[, finished, made_at, title, ...]) | The digest as Markdown, one line per paragraph.                                                                                                                                                               |
 
 ### crowsnest.digest.DONE *= frozenset({'closed', 'merged'})*
 
@@ -62,14 +64,19 @@ Issue states that mean done.
 
 How many references one line may put on cards (`links.resolve` caps at 12 itself).
 
-### crowsnest.digest.NO_ASK *= re.compile('^\\\\W\*(none|nothing|no longer needs (you|anything)|not a question|n/a|no open questions?|no manual[- ]task( needed)?)\\\\s\*([.:;,(—-].\*)?$', re.IGNORECASE)*
+### crowsnest.digest.NO_ASK *= re.compile('^\\\\W\*(none|nothing|no longer needs (you|anything)|not a question|n/a|no open questions?|no manual[- ]task( needed)?)\\\\s\*(?P<rest>[.:;,(—-].\*)?$', re.IGNORECASE)*
 
 one of these words, then nothing or only a reason
 (`none (all landed)`, `Nothing.`, `n/a: done`). Never a line that goes on to ask
-(`nothing works without your token`): hiding a real ask is the expensive error.
+(`nothing works without your token`): hiding a real ask is the expensive error. The
+reason (`rest`) is judged by [`asks_nothing()`](#crowsnest.digest.asks_nothing).
 
 * **Type:**
   A line that asks for nothing
+
+### crowsnest.digest.REASON_WORDS *= 6*
+
+A reason longer than this many words is read as an ask, unless it is in brackets.
 
 ### crowsnest.digest.ask_text(row)
 
@@ -77,6 +84,22 @@ What a row asks, as one text.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.digest.asks_nothing(line)
+
+Whether `line` asks for nothing: a [`NO_ASK`](#crowsnest.digest.NO_ASK) word, then nothing, a reason in
+brackets, or a short reason that neither addresses the person nor orders anything.
+
+```pycon
+>>> [asks_nothing(t) for t in ('none (all landed)', 'Nothing.', 'n/a: done')]
+[True, True, True]
+>>> [asks_nothing(t) for t in ('Nothing: send me the token', 'None. Pay the invoice.',
+...                            'none; should I squash?', 'nothing works without you')]
+[False, False, False, False]
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### crowsnest.digest.asks_of(row)
 

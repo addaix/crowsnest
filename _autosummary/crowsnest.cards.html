@@ -224,10 +224,11 @@ refuses what breaks the rules. <a class="reference internal" href="#crowsnest.ca
 command only when it <em>is</em> a piece of code in what the model was shown: one whole code
 span, or whole consecutive lines of one fenced block, never prose that happens to
 contain it, a span the text says not to run, or a span cut short. The source is the
-asks, which sessions wrote, and the issue body only when its author is the repository’s
-owner, a member or a collaborator (<code class="docutils literal notranslate"><span class="pre">author_association</span></code>): an outsider’s issue gives no
-command and no browser steps. The free-text fields may name no URL, <code class="docutils literal notranslate"><span class="pre">www.</span></code> host or
-code span the input does not hold, and carry no markdown link or image. A command that
+asks, which sessions wrote, and the issue’s title and body only when its author is the
+repository’s owner, a member or a collaborator (<code class="docutils literal notranslate"><span class="pre">author_association</span></code>): an outsider’s
+issue gives no command and no browser steps. The free-text fields may name no URL,
+<code class="docutils literal notranslate"><span class="pre">www.</span></code> host or code span that source does not hold (an outsider’s words, not their
+code or links), and carry no markdown link or image. A command that
 the sanitiser had to rewrite (a withheld credential, another person’s home) is dropped:
 it would not run as shown.</p>
 <p>Seams: <code class="docutils literal notranslate"><span class="pre">fetch=</span></code> (<code class="docutils literal notranslate"><span class="pre">(url)</span> <span class="pre">-&gt;</span> <span class="pre">{title,</span> <span class="pre">body,</span> <span class="pre">state,</span> <span class="pre">updated_at,</span> <span class="pre">author_association}</span></code>),
@@ -528,7 +529,7 @@ and changes nothing the model is shown, so it would spend a call for no new inpu
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=9d14230b"></script>
+      <script src="../_static/documentation_options.js?v=750e80c9"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
