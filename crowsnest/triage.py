@@ -96,6 +96,7 @@ from crowsnest.said import (
     LEDGER_SECTION,
     LEDGER_WRITTEN,
     from_epoch,
+    from_stamp,
     heading_date,
     of_activity,
     parse,
@@ -364,6 +365,22 @@ def _written(ledger: Mapping) -> tuple[str, str]:
     """The ledger's last write, as the time of words that carry none of their own."""
     at = from_epoch(ledger.get("updated_at"))
     return (at, LEDGER_WRITTEN) if at else ("", "")
+
+
+def _state_written(ledger: Mapping) -> tuple[str, str]:
+    """When the ``state`` field's words were written: its own stamp, never the file's time.
+
+    The Stop hook rewrites the ledger every turn, so the file's time is the last turn's
+    whatever day ``state`` was written (#312). A ``state`` with no stamp (a ledger written
+    before the stamp existed, or by hand) is undated: ``('', '')``, and the reaper keeps it.
+
+    >>> _state_written({'fields': {'state_at': '2026-12-01T10:00:00+00:00'}})
+    ('2026-12-01T10:00:00+00:00', 'ledger section')
+    >>> _state_written({'fields': {}, 'updated_at': 1767225600})
+    ('', '')
+    """
+    stamp = from_stamp((ledger.get("fields") or {}).get("state_at"))
+    return (stamp, LEDGER_SECTION) if stamp else ("", "")
 
 
 def _said_in(ledger: Mapping, text: str, offset: int) -> tuple[str, str]:
@@ -1141,7 +1158,7 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
     stated = prose or _stated_status(state)
 
     def closed_by_state() -> Verdict:
-        said_at, basis = _written(ledger)
+        said_at, basis = _state_written(ledger)
         return Verdict(
             "safe_to_close",
             reason=_one_line(stated.group(0) if prose else _paragraph(state)),
