@@ -121,7 +121,9 @@ def _row_detail(row: dict, limit: int) -> str:
         if running:
             return _one_line("→ " + running, limit)
         if status == "shell":
-            return "in a shell"
+            # Not "in a shell": a reader took that to mean claude had exited to its
+            # terminal (#188). The session is alive and a command of its own is running.
+            return "running a command"
         return _one_line("asked: " + act.get("last_user_prompt", ""), limit)
     said = act.get("last_assistant_text", "")
     if not said and row.get("kind") == "bg":
@@ -1139,10 +1141,18 @@ def unseen(
     )
 
 
+def _one_preset(words: tuple) -> str:
+    """The preset word of ``later``, which a CLI takes as zero or one positional (so that
+    ``--until`` can stand in for it): an optional positional would be read as a flag."""
+    if len(words) > 1:
+        raise ValueError(f"later takes one preset, not {len(words)}: {' '.join(words)}")
+    return words[0] if words else ""
+
+
 def later(
     session: str,
-    preset: str,
-    *,
+    *preset: str,
+    until: str = "",
     plan: str = "",
     ignore_changes: bool = False,
     home: str | None = None,
@@ -1154,12 +1164,15 @@ def later(
     It comes back at that time, or sooner if what it asks for changes -- unless
     `--ignore-changes`. `--plan "after the deploy"` records the next step, shown when it
     comes back. The hours are `[attention]` in the config file. Prints the stored record.
-    `--ledger-dir` overrides `[report] ledger_dir`, as for `seen`.
+    `--until <ISO time>` takes an absolute wake time in place of a preset, stored as given
+    (one already past is due at once). `--ledger-dir` overrides `[report] ledger_dir`, as
+    for `seen`.
     """
     return _doc(
         tools.later(
             session,
-            preset,
+            _one_preset(preset),
+            until=until or None,
             plan=plan,
             on_change=not ignore_changes,
             home=home,
