@@ -2669,6 +2669,11 @@ def revive_killed(
     last ran on, read from its transcript (`-m`/`-e` override them all), then lists what
     is still down. A machine too full to hold them all stops at its cap; run it again.
     `--dry-run` only lists. `--home` covers one account (a path or a `[[homes]]` name).
+
+    After a reboot the registry has no dead records left, so the event log is read too:
+    five or more registry `exited` lines within three minutes of each other (needs
+    `[courier] record_registry = true`) are a kill, and each such session whose transcript
+    is still there is resumed from it (#347).
     """
     statuses = tuple(x.strip() for x in status.split(",") if x.strip())
     got = tools.revive_killed(

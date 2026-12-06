@@ -366,3 +366,79 @@ def record_changes(
             written += 1
     _save_snapshot(state, after)
     return written
+
+
+#: How many registry ``exited`` lines close together make a kill (a reboot, an OOM sweep)
+#: and not a person quitting sessions one at a time (#347).
+KILL_BATCH_MIN = 5
+
+#: The longest pause, in seconds, between two ``exited`` lines of one batch: the sweep that
+#: notices the dead after a boot writes them in a single tick.
+KILL_BATCH_GAP_S = 180.0
+
+
+def killed_by_batch(
+    records: Iterable[Mapping],
+    *,
+    statuses: Iterable[str] = ("busy", "waiting", "shell"),
+    min_batch: int = KILL_BATCH_MIN,
+    gap_s: float = KILL_BATCH_GAP_S,
+) -> list[dict]:
+    """The sessions a kill left behind, read from the log: ``{session_id, name, project,
+    home, status, at}``, newest batch first (#347).
+
+    The registry directory of a rebooted machine holds only the new sessions' files, so
+    ``killed_sessions`` finds nothing; the log still has the registry sweep's ``exited``
+    lines (``[courier] record_registry``), one per dead session, in a single batch right
+    after boot, each carrying the ``status`` it died in. A batch is ``min_batch`` or more
+    ``exited`` lines whose neighbours are at most ``gap_s`` apart; one or two exits are a
+    person closing sessions and never count. A session that wrote any later line (a ``stop``
+    after it was resumed) was not killed after all and is left out, as is one whose status
+    is not in ``statuses``. One entry per session id.
+
+    >>> rec = lambda i, s, at: {'event': 'exited', 'source': 'registry', 'session_id': i,
+    ...                         'status': s, 'at': at}
+    >>> log = [rec(str(i), 'busy', f'2026-12-05T10:00:{i:02d}+00:00') for i in range(5)]
+    >>> [k['session_id'] for k in killed_by_batch(log)][:2]
+    ['4', '3']
+    >>> killed_by_batch(log[:2])
+    []
+    """
+    wanted = set(statuses)
+    exits: list[tuple[datetime, Mapping]] = []
+    last_seen: dict[str, datetime] = {}
+    for record in records:
+        moment = _at(record)
+        sid = record.get("session_id")
+        if moment is None or not sid:
+            continue
+        if record.get("event") == "exited" and record.get("source") == "registry":
+            exits.append((moment, record))
+        else:
+            last_seen[sid] = moment
+    exits.sort(key=lambda e: e[0])
+    batches: list[list[tuple[datetime, Mapping]]] = []
+    for item in exits:
+        if batches and (item[0] - batches[-1][-1][0]).total_seconds() <= gap_s:
+            batches[-1].append(item)
+        else:
+            batches.append([item])
+    out: dict[str, dict] = {}
+    for batch in reversed(batches):
+        if len(batch) < min_batch:
+            continue
+        for moment, record in reversed(batch):
+            sid = record["session_id"]
+            if sid in out or record.get("status") not in wanted:
+                continue
+            if last_seen.get(sid, moment) > moment:
+                continue
+            out[sid] = {
+                "session_id": sid,
+                "name": record.get("name", ""),
+                "project": record.get("project", ""),
+                "home": record.get("home", ""),
+                "status": record.get("status", ""),
+                "at": record.get("at", ""),
+            }
+    return list(out.values())

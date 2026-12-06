@@ -303,3 +303,54 @@ def test_account_home_reads_a_bare_word_as_a_home_name(tmp_path):
     home = tmp_path / "home"
     got = account_home(home="iq", config=_homes_config(tmp_path, home), environ={})
     assert Path(got) == home
+
+
+def _exit_line(sid, name, at, status="busy"):
+    return {
+        "event": "exited",
+        "source": "registry",
+        "session_id": sid,
+        "name": name,
+        "project": "p",
+        "home": "main",
+        "status": status,
+        "at": at,
+    }
+
+
+def test_killed_sessions_falls_back_to_the_event_logs_batch_of_exits(tmp_path):
+    """#347: after a reboot the registry holds no dead records; the log's batch of exits does."""
+    home = tmp_path / "home"
+    (home / "sessions").mkdir(parents=True)
+    log = tmp_path / "events.jsonl"
+    rows = [
+        _exit_line(f"s{i}", f"w{i}", f"2026-12-05T10:00:{i:02d}+00:00") for i in range(5)
+    ]
+    rows.append(_exit_line("s9", "w9", "2026-12-05T10:00:06+00:00", status="idle"))
+    # s1 wrote a line after its exit: it was resumed, so it was not killed after all
+    rows.append(
+        {"event": "stop", "session_id": "s1", "at": "2026-12-05T11:00:00+00:00"}
+    )
+    log.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    for i in (0, 1, 2, 3):  # s4 has no transcript left: it cannot be resumed
+        _transcript(home, f"s{i}", {"type": "user", "cwd": CWD}, _request("m", "high"))
+    cfg = tmp_path / "none.toml"
+
+    got = tools.killed_sessions(
+        home=home, config=cfg, events_path=log, events_since="2026-12-01T00:00:00Z"
+    )
+    assert sorted(k["name"] for k in got) == ["w0", "w2", "w3"]
+    assert {k["source"] for k in got} == {"events"} and got[0]["cwd"] == CWD
+    assert got[0]["model"] == "m" and got[0]["effort"] == "high"
+    off = tools.killed_sessions(
+        home=home, config=cfg, events_path=log, from_events=False
+    )
+    assert off == []
+    # two exits are a person closing sessions, not a kill
+    log.write_text("\n".join(json.dumps(r) for r in rows[:2]) + "\n")
+    assert (
+        tools.killed_sessions(
+            home=home, config=cfg, events_path=log, events_since="2026-12-01T00:00:00Z"
+        )
+        == []
+    )
