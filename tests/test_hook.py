@@ -167,7 +167,10 @@ def test_the_event_log_is_rotated_when_it_outgrows_its_size(data, home):
 def test_rotation_leaves_a_small_log_alone(data):
     hook.append_event({"n": 0})
     assert hook.rotate(data / "events.jsonl") is None
-    assert sorted(p.name for p in data.iterdir()) == ["events.jsonl"]
+    # no retired file; the lock's sidecar (#341) is not a log
+    assert sorted(p.name for p in data.iterdir() if p.suffix != ".lock") == [
+        "events.jsonl"
+    ]
 
 
 def test_a_stop_on_a_real_sized_transcript_is_well_under_a_tenth_of_a_second(data, home):
@@ -239,3 +242,26 @@ def test_a_stop_that_asks_nothing_adds_no_ask_event(data, home):
         home=home,
     )
     assert [e["event"] for e in events_written(data)] == ["stop"]
+
+
+def test_append_event_completes_a_torn_last_line_and_rotates_under_the_lock(tmp_path):
+    """#341: a torn line must not swallow the next event; rotation is followed by the appender."""
+    import json
+
+    from crowsnest.hook import append_event
+
+    path = tmp_path / "events.jsonl"
+    append_event({"event": "a"}, events_path=path)
+    with open(path, "ab") as f:
+        f.write(b'{"event": "tor')  # a crash mid-line
+    append_event({"event": "b"}, events_path=path)
+    good = []
+    for line in path.read_text().splitlines():
+        try:
+            good.append(json.loads(line)["event"])
+        except ValueError:
+            pass
+    assert good == ["a", "b"]
+    append_event({"event": "c" * 200}, events_path=path, max_bytes=40)
+    assert [p.name for p in tmp_path.glob("events-*.jsonl")] and path.is_file()
+    assert json.loads(path.read_text().splitlines()[-1])["event"] == "c" * 200
