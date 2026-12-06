@@ -849,3 +849,48 @@ def test_a_zero_entry_turns_that_source_off_whatever_the_default(remote, tmp_pat
     _, delivered, _ = _tick(remote, tmp_path, burst={"claude-ai": 0, "*": 1})
     assert _texts(delivered) == ["a0", "a1", "a2"]
     assert intents.bursts_in_force(remote) == {"*": 1}
+
+
+# --- Listing what waits for a limit, so a sender can withdraw it (#435) ------------------
+
+
+def test_queued_lists_what_waits_its_turn_and_not_what_was_sent(remote, tmp_path):
+    for i in range(4):
+        _msg(remote, f"q{i}", f"2026-02-01T11:59:0{i}Z", per_hour=2)
+    _tick(remote, tmp_path)  # two go out, two wait
+    rows = intents.queued(store=remote)
+    assert [r["id"] for r in rows] == ["q2", "q3"]
+    assert all(r["answer"].startswith(intents.QUEUE_MARK) for r in rows)
+    assert all("text" not in r for r in rows)
+    assert intents.queued(store=remote, source="other") == []
+    assert [r["id"] for r in intents.queued(store=remote, source="claude-ai")] == [
+        "q2",
+        "q3",
+    ]
+
+
+def test_a_lost_id_can_be_found_and_withdrawn(remote, tmp_path):
+    for i in range(3):
+        _msg(remote, f"w{i}", f"2026-02-01T11:59:0{i}Z", per_hour=1)
+    _tick(remote, tmp_path)
+    (waiting, *_) = intents.queued(store=remote, source="claude-ai")
+    intents.withdraw(waiting["id"], store=remote, source="claude-ai")
+    _tick(remote, tmp_path, at=NOW + timedelta(seconds=5))
+    assert waiting["id"] not in [r["id"] for r in intents.queued(store=remote)]
+    assert read(remote, "intents", waiting["id"])["status"] == "failed"
+
+
+def test_the_cli_lists_the_queue(remote, tmp_path, capsys):
+    from crowsnest import __main__ as cli
+
+    assert "no messages" in cli.intent_queued(store=str(remote))
+    for i in range(2):
+        _msg(remote, f"c{i}", f"2026-02-01T11:59:0{i}Z", per_hour=1)
+    _tick(remote, tmp_path)
+    out = cli.intent_queued(store=str(remote))
+    assert out.startswith("c1  11:59 UTC  to fixer") and intents.QUEUE_MARK in out
+    import json
+
+    assert [
+        r["id"] for r in json.loads(cli.intent_queued(store=str(remote), json=True))
+    ] == ["c1"]
