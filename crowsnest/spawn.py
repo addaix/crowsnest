@@ -1347,6 +1347,23 @@ def _refuse_taken_name(
         )
 
 
+def _session_id_named(name: str, *, home=None) -> str:
+    """The id of the one live session called ``name`` (``label`` or ``label@home``), in
+    ``home`` and else on this machine's default home, or ``''``: never a guess between
+    two. Never raises."""
+    from crowsnest.registry import live_sessions
+
+    label = name.partition("@")[0]
+    try:
+        for where in (home, None):
+            ids = {s.session_id for s in live_sessions(home=where) if s.label == label}
+            if ids:
+                return ids.pop() if len(ids) == 1 else ""
+    except Exception:  # noqa: BLE001 -- a lost id may not cost a session
+        return ""
+    return ""
+
+
 def spawn(
     name: str,
     *,
@@ -1588,12 +1605,17 @@ def spawn(
         effort=effort or None,
         # Where it was started to work and whom it reports to (#219): the relations
         # graph keeps a session's folders after it exits, and draws `reports_to`.
+        # A custom spawner may start it on another host: its paths are kept as given.
         work={
-            "cwd": str(Path(cwd).resolve()) if cwd else "",
-            "add_dirs": [str(Path(d).resolve()) for d in add_dirs],
+            "cwd": str(getattr(found, "cwd", "") or cwd),
+            "add_dirs": [
+                str((Path(cwd) / d).resolve()) if builtin and cwd else str(d)
+                for d in add_dirs
+            ],
             "permission_mode": mode or "",
         },
         reports_to=reports_to,
+        reports_to_id=_session_id_named(reports_to, home=home) if reports_to else "",
     )
     parent = record.get("parent", {}) if record else {}
     if found is not None and builtin:

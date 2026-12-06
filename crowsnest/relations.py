@@ -42,8 +42,8 @@ reader                     what it reads, and what it yields
 :func:`from_lineage`       the spawn forest: ``spawned``, parent to child
 :func:`from_references`    the links in a session's own words: ``mentions``
 :func:`from_events`        the event log: ``messaged`` and ``told`` (owner to session)
-:func:`from_spawns`        the ``spawn`` lines: ``reports_to``, and ``works_in`` for the
-                           added directories and an exited session's folder (#219)
+:func:`from_spawns`        the ``spawn`` lines of live sessions: ``reports_to`` and
+                           ``added_dir`` (#219)
 =========================  =============================================================
 
 ``sources=`` is the seam: an ordered sequence of callables ``(rows) -> elements``, an
@@ -153,10 +153,8 @@ LINK_TYPES: dict[str, tuple[str, str]] = {
     "reports_to": ("the first session was told to report to the second", "read"),
     "messaged": ("the first session sent the second a message", "read"),
     "runs_on": ("the session runs on that machine", "read"),
-    "works_in": (
-        "the session's working directory, or a directory it was given, is that folder",
-        "read",
-    ),
+    "works_in": ("the session's working directory is that folder", "read"),
+    "added_dir": ("the session was given that folder too (--add-dir)", "read"),
     "in_repo": ("the folder is a checkout of that repository", "read"),
     "mentions": ("the session's own words refer to it", "read"),
     "of_repo": ("the issue or pull request belongs to that repository", "read"),
@@ -631,20 +629,27 @@ def from_events(events: Iterable[Mapping]) -> Reader:
 
 def from_spawns(records: Iterable[Mapping]) -> Reader:
     """A reader of the ``spawn`` lines that recorded more than the edge (#219,
-    :func:`crowsnest.lineage.spawn_records`): whom a session reports to, when that is not
-    its parent, and where it was started to work.
+    :func:`crowsnest.lineage.spawn_records`): whom a live session reports to, when that is
+    not its parent, and the directories it was given besides its own (``--add-dir``).
 
-    It yields a ``reports_to`` link (``recorded``) to the session named, by its id when
-    one live row has that name; a ``works_in`` link to each added directory; and, for a
-    session no row describes any longer (it has exited), a ``works_in`` link to the
-    folder it was started in, so its folders stay on the graph. A line without these
-    fields yields nothing: the graph over older lines is what it was.
+    Only sessions the rows describe are read: an exited session is not brought back (a
+    census of those is a reader of its own). The lines of one session are folded, so a
+    revive (a new line, same id, no ``reports_to``) keeps what an earlier line said: the
+    last ``reports_to`` given, and every directory any line added.
 
-    >>> rec = {'session_id': 'b2', 'name': 'w1', 'reports_to': 'lead', 'at': 'T',
-    ...        'work': {'cwd': '/w/app', 'add_dirs': ['/w/lib']}}
-    >>> found = list(from_spawns([rec])([{'session_id': 'a1', 'label': 'lead'}]))
-    >>> [(e['type'], e['source'], e['target']) for e in found if 'source' in e]
-    [('reports_to', 'session:b2', 'session:a1'), ('works_in', 'session:b2', 'folder:/w/lib'), ('works_in', 'session:b2', 'folder:/w/app')]
+    ``reports_to`` (``recorded``) goes to the session id the spawn resolved the name to
+    (``reports_to_id``) when that session is live, else to the one live row of that name;
+    a name no live row or several carry gives no link, never a guessed node. An added
+    directory is an ``added_dir`` link, not ``works_in``, so the folder rules
+    (``same_folder``) do not pair every session given the same shared folder.
+    A line without these fields yields nothing: the graph over older lines is what it was.
+
+    >>> recs = [{'session_id': 'b2', 'name': 'w1', 'reports_to': 'lead',
+    ...          'work': {'add_dirs': ['/w/lib']}},
+    ...         {'session_id': 'b2', 'name': 'w1', 'work': {'add_dirs': ['/w/doc']}}]
+    >>> rows = [{'session_id': 'a1', 'label': 'lead'}, {'session_id': 'b2', 'label': 'w1'}]
+    >>> sorted((e['type'], e['target']) for e in from_spawns(recs)(rows) if 'source' in e)
+    [('added_dir', 'folder:/w/doc'), ('added_dir', 'folder:/w/lib'), ('reports_to', 'session:a1')]
     """
     records = list(records)
 
@@ -658,34 +663,38 @@ def from_spawns(records: Iterable[Mapping]) -> Reader:
             live[sid] = _text(row.get("home"))
             for name in {str(row.get("label") or ""), address(row)} - {""}:
                 by_name.setdefault(name, []).append(sid)
-        latest: dict[str, Mapping] = {}
-        for rec in records:  # oldest first: a respawn under one id keeps the latest
+        folded: dict[str, dict] = {}
+        for rec in records:  # oldest first
             sid = "session:" + _session_key(
                 str(rec.get("session_id") or ""), str(rec.get("name") or "")
             )
-            latest[sid] = rec
-        for sid, rec in latest.items():
-            at = _text(rec.get("at"))
-            if sid not in live:  # exited: a node of its own, as in from_lineage
-                name = _text(rec.get("name"))
-                yield node(
-                    "session", sid.split(":", 1)[1], name, status="exited", alive=False
-                )
-            boss = str(rec.get("reports_to") or "")
-            if boss:
-                ids = by_name.get(boss) or []
-                target = ids[0] if len(ids) == 1 else "session:" + _session_key("", boss)
-                if target not in live:
-                    yield node("session", target.split(":", 1)[1], _text(boss))
-                yield link(
-                    "reports_to", sid, target, confidence="recorded", by="spawn", at=at
+            if sid not in live:
+                continue
+            got = folded.setdefault(
+                sid, {"dirs": {}, "boss": "", "boss_id": "", "at": ""}
+            )
+            if rec.get("reports_to"):
+                got.update(
+                    boss=str(rec["reports_to"]),
+                    boss_id=str(rec.get("reports_to_id") or ""),
+                    at=_text(rec.get("at")),
                 )
             work = rec.get("work") if isinstance(rec.get("work"), Mapping) else {}
-            folders = [(str(d), True) for d in work.get("add_dirs") or ()]
-            if sid not in live and work.get("cwd"):
-                folders.append((str(work["cwd"]), False))
-            for path, added in folders:
-                path, home = _text(path), live.get(sid, "")
+            for d in work.get("add_dirs") or ():
+                got["dirs"].setdefault(str(d), _text(rec.get("at")))
+        for sid, got in folded.items():
+            if got["boss"]:
+                ids = by_name.get(got["boss"]) or []
+                by_id = "session:" + _text(got["boss_id"]) if got["boss_id"] else ""
+                target = by_id if by_id in live else (ids[0] if len(ids) == 1 else "")
+                if target and target != sid:
+                    yield link(
+                        "reports_to", sid, target, confidence="recorded", by="spawn",
+                        at=got["at"],
+                    )  # fmt: skip
+            home = live[sid]
+            for path, at in got["dirs"].items():
+                path = _text(path)
                 if not path:
                     continue
                 key = f"{home}:{path}" if home else path
@@ -694,9 +703,13 @@ def from_spawns(records: Iterable[Mapping]) -> Reader:
                 )
                 yield folder
                 yield link(
-                    "works_in", sid, folder["id"], confidence="recorded", by="spawn",
-                    at=at, **({"added": True} if added else {}),
-                )  # fmt: skip
+                    "added_dir",
+                    sid,
+                    folder["id"],
+                    confidence="recorded",
+                    by="spawn",
+                    at=at,
+                )
 
     return read
 

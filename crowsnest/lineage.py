@@ -343,6 +343,7 @@ def spawn_event(
     effort: str | None = None,
     work: Mapping[str, object] | None = None,
     reports_to: str = "",
+    reports_to_id: str = "",
 ) -> dict:
     """One ``spawn`` line for the event log, shaped like every other line in it.
 
@@ -364,8 +365,9 @@ def spawn_event(
 
     ``work`` is where the session was started to work (``cwd``, ``add_dirs``,
     ``permission_mode``), and ``reports_to`` whom it reports to, kept only when that is
-    not its parent (#219). A line without them comes from a version that did not record
-    them, or from a session that reports to its parent.
+    not its parent (#219), with ``reports_to_id``, the session id the name resolved to
+    when the session was spawned (names are reused, #42). A line without them comes from
+    a version that did not record them, or from a session that reports to its parent.
 
     >>> line = spawn_event('kid', parent={'name': 'boss'}, reports_to='lead',
     ...                    work={'cwd': '/w/app', 'add_dirs': ['/w/lib']})
@@ -378,7 +380,15 @@ def spawn_event(
     reports_to = str(reports_to or "")
     if reports_to == str(parent.get("name") or ""):
         reports_to = ""
-    work = {k: v for k, v in dict(work or {}).items() if v not in (None, "", [], ())}
+
+    def _plain(v):  # the line is JSON: a Path or anything else becomes its text
+        return [str(x) for x in v] if isinstance(v, (list, tuple)) else str(v)
+
+    work = {
+        str(k): _plain(v)
+        for k, v in dict(work or {}).items()
+        if v not in (None, "", [], ())
+    }
     kept = brief_of(brief)
     return {
         "at": at,
@@ -399,6 +409,7 @@ def spawn_event(
         **({"effort": effort} if effort is not None else {}),
         **({"work": work} if work else {}),
         **({"reports_to": reports_to} if reports_to else {}),
+        **({"reports_to_id": str(reports_to_id)} if reports_to and reports_to_id else {}),
     }
 
 
@@ -416,6 +427,7 @@ def record_spawn(
     effort: str | None = None,
     work: Mapping[str, object] | None = None,
     reports_to: str = "",
+    reports_to_id: str = "",
 ) -> dict:
     """Write the ``spawn`` line for a session just created. **Never raises.**
 
@@ -446,6 +458,7 @@ def record_spawn(
             effort=effort,
             work=work,
             reports_to=reports_to,
+            reports_to_id=reports_to_id,
         )
         _append(record, lineage_path=lineage_path)
         return record
