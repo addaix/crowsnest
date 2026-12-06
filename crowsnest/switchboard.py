@@ -497,6 +497,7 @@ POSTED_TTL = timedelta(hours=24)
 #: At most this many remembered posts, newest kept.
 POSTED_KEPT = 500
 
+
 def via_hosts(
     hosts: dict[str, str],
     *,

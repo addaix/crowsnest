@@ -557,7 +557,7 @@ def _tick(remote, tmp_path, monkeypatch, sessions, run, now, **options):
     from test_courier import _board, fake_live, fake_recap
 
     monkeypatch.setattr(switchboard.subprocess, "run", run)
-    find, local, deliver = _board(sessions)
+    find, _, deliver = _board(sessions)
     return courier.tick(
         str(remote),
         mirror=tmp_path / "mirror",
@@ -587,10 +587,8 @@ def test_a_hop_whose_answer_was_lost_is_tried_again_while_the_copy_reads_busy(
     # is tried again, and the far side answers the repeat as done (exit 0).
     busy = {"far-fixer": replace(REMOTE, status="busy")}
     again = Runner()
-    moved = _tick(
-        remote, tmp_path, monkeypatch, busy, again, NOW + timedelta(minutes=1)
-    )
-    ((argv, kw),) = again.calls
+    moved = _tick(remote, tmp_path, monkeypatch, busy, again, NOW + timedelta(minutes=1))
+    ((argv, _),) = again.calls
     assert "--busy-ok" not in argv[-1]  # a repeat is judged on the far side, idle or not
     assert moved["delivered"] == 1
     assert read(remote, "intents", "far1")["delivery"] == courier.POSTED

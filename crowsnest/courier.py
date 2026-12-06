@@ -898,11 +898,7 @@ def tick(
                 if tried or "tried" in state
                 else {}
             ),
-            **(
-                {"hopped": hopped[-POSTED_KEPT:]}
-                if hopped or "hopped" in state
-                else {}
-            ),
+            **({"hopped": hopped[-POSTED_KEPT:]} if hopped or "hopped" in state else {}),
             **(
                 {"notified": notified[-POSTED_KEPT:]}
                 if notified or "notified" in state
