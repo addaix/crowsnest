@@ -1127,7 +1127,8 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
     try:
         check_per_session(
             got.per_session,
-            minutes=got.per_session_minutes,
+            # the window matters only while the per-session count is on
+            minutes=got.per_session_minutes if got.per_session else 10,
             new_per_minute=got.new_sessions_per_minute,
         )
     except ValueError as exc:

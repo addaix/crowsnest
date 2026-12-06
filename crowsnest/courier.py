@@ -44,6 +44,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
+from types import MappingProxyType
 
 from crowsnest.config import CONSOLE_SOURCE, DFLT_DELIVER_SOURCES, SOURCE
 from crowsnest.live import publishable
@@ -930,25 +931,26 @@ def tick(
             },
         )
 
-    # What this tick released, so a release that sent nothing gives its room back (#435).
-    granted: dict[str, tuple[str, bool, tuple[str, str | None] | None]] = {}
+    # What this tick released, so a release that sent nothing gives its room back (#435):
+    # each intent's source and session, whether it stamped the burst, and whether it was
+    # the one that introduced its session (and what ``known`` said before it).
+    granted: dict[str, dict] = {}
 
     def grant(source: str, w: Waiting) -> None:
         # Stamp a release: the hour, the burst, and (with a rule) its session.
         released.setdefault(source, []).append(stamp)
-        stamped = bool(burst_of(source))
-        if stamped:
+        got = {"source": source, "burst": bool(burst_of(source)), "target": None}
+        if got["burst"]:
             bursts.setdefault(source, []).append(stamp)
-        record = None
         if limiter:
-            target = w.target
-            targets.setdefault(source, {}).setdefault(target, []).append(stamp)
             seen = known.setdefault(source, {})
-            record = (target, seen.get(target))
-            if record[1] is None:
+            got.update(target=w.target, before=seen.get(w.target))
+            got["introduced"] = got["before"] is None
+            targets.setdefault(source, {}).setdefault(w.target, []).append(stamp)
+            if got["introduced"]:
                 introduced.setdefault(source, []).append(stamp)
-            seen[target] = stamp
-        granted[w.intent] = (source, stamped, record)
+            seen[w.target] = stamp
+        granted[w.intent] = got
 
     def spent(intent: str, counted: str) -> None:
         # #288's review: a release whose message went out keeps every stamp. One held for
@@ -959,19 +961,32 @@ def tick(
         got = granted.pop(intent, None)
         if got is None or counted in WENT_OUT:
             return
-        source, stamped, record = got
-        if stamped:
+        source, target = got["source"], got["target"]
+        if got["burst"]:
             _take(bursts.get(source), stamp)
-        if counted != "held":
-            _take(released.get(source), stamp)
-            if record is not None:
-                target, before = record
-                _take(targets.get(source, {}).get(target), stamp)
-                if before is None:
-                    known.get(source, {}).pop(target, None)
-                    _take(introduced.get(source), stamp)
-                else:
-                    known.setdefault(source, {})[target] = before
+        if counted == "held":
+            remember()
+            return
+        _take(released.get(source), stamp)
+        if target is not None:
+            _take(targets.get(source, {}).get(target), stamp)
+            # Another release to that session still standing this tick keeps it known.
+            other = next(
+                (
+                    g
+                    for g in granted.values()
+                    if g["source"] == source and g["target"] == target
+                ),
+                None,
+            )
+            if other is not None:
+                if got["introduced"]:
+                    other.update(introduced=True, before=None)  # it introduced it now
+            elif got["introduced"]:
+                known.get(source, {}).pop(target, None)
+                _take(introduced.get(source), stamp)
+            else:
+                known.setdefault(source, {})[target] = got["before"]
         remember()
 
     def route(intent: str, doc: dict, path: Path) -> dict:
@@ -1494,21 +1509,37 @@ def tick(
         ):
             queues.setdefault(source_of(doc), []).append((_order(intent, doc), intent))
     waiting: dict[str, str] = {}  # intent -> its status line while it waits
-    ledger = Ledger(
-        now=now,
-        per_hour=lambda source: effective(source) or 0,
-        per_minute=burst_of,
-        released=released,
-        bursts=bursts,
-        targets=targets,
-        known=known,
-        introduced=introduced,
-    )
+
+    def snapshot() -> Ledger:
+        # What a rule reads: copies, so no rule can loosen a limit by changing them.
+        def frozen(by: dict) -> Mapping:
+            return MappingProxyType({k: tuple(v) for k, v in by.items()})
+
+        return Ledger(
+            now=now,
+            per_hour=lambda source: effective(source) or 0,
+            per_minute=burst_of,
+            released=frozen(released),
+            bursts=frozen(bursts),
+            targets=MappingProxyType({k: frozen(v) for k, v in targets.items()}),
+            known=MappingProxyType(
+                {k: MappingProxyType(dict(v)) for k, v in known.items()}
+            ),
+            introduced=frozen(introduced),
+        )
+
     for source, items in queues.items():
         items.sort()
         released.setdefault(source, [])
-        queue = [Waiting(intent, index.get(intent) or {}) for _, intent in items]
-        held = _held_back(source, queue, (*limiter, rate_rule), ledger)
+        queue = [
+            Waiting(
+                intent,
+                MappingProxyType(dict(doc := index.get(intent) or {})),
+                target_of(doc, homes=all_homes),
+            )
+            for _, intent in items
+        ]
+        held = _held_back(source, queue, (*limiter, rate_rule), snapshot())
         for w in queue:
             if w.intent not in held:
                 grant(source, w)
@@ -1581,7 +1612,7 @@ def tick(
             elif again and intent not in posted:
                 source = source_of(doc)
                 bursting = burst_of(source) and limited(doc)
-                if bursting and not ledger.burst_room(source):
+                if bursting and not snapshot().burst_room(source):
                     continue  # its source's burst is spent: it waits for its session still
                 routed = route(intent, doc, path)
                 if bursting and routed["counted"] in WENT_OUT:
@@ -1839,28 +1870,32 @@ TARGET_WINDOW = timedelta(hours=1)
 WENT_OUT = ("delivered", "handed")
 
 
-def target_of(doc: Mapping) -> str:
-    """The session a message is for, as the per-session rule counts it: its name, and its
-    home when it names one, case folded (so ``Fixer`` and ``fixer`` are one session).
+def target_of(doc: Mapping, *, homes: bool = False) -> str:
+    """The session a message is for, as the per-session rule counts it: its name as the
+    courier resolves it, with its home only when the courier reads every home (``homes``,
+    its ``all_homes``); otherwise the home is not used to find the session either.
 
-    >>> target_of({'session': 'Fixer'}), target_of({'session': 'fixer', 'home': 'Server'})
-    ('fixer', 'fixer@server')
+    It is the address, not the session: one session named by its name and by its id
+    counts twice. Each address still meets the hourly limit and the burst.
+
+    >>> target_of({'session': 'fixer', 'home': 'server'})
+    'fixer'
+    >>> target_of({'session': 'fixer', 'home': 'server'}, homes=True)
+    'fixer@server'
     """
-    name = str(doc.get("session") or "").strip().casefold()
-    home = str(doc.get("home") or "").strip().casefold()
-    return f"{name}@{home}" if home else name
+    name = str(doc.get("session") or "").strip()
+    home = str(doc.get("home") or "").strip()
+    return f"{name}@{home}" if home and homes else name
 
 
 @dataclass(frozen=True)
 class Waiting:
-    """One message in its source's queue, as a limit rule sees it."""
+    """One message in its source's queue, as a limit rule sees it: its id, a read-only
+    copy of its document, and the session it is for (:func:`target_of`)."""
 
     intent: str
     doc: Mapping
-
-    @property
-    def target(self) -> str:
-        return target_of(self.doc)
+    target: str
 
 
 @dataclass(frozen=True)
@@ -1948,13 +1983,16 @@ class PerSession:
             target = w.target
             if self.messages:
                 times = ledger.within(sent.get(target, ()), window)
-                times += [ledger.now] * going.get(target, 0)
-                if len(times) >= self.messages:
-                    opens = sorted(times)[-self.messages] + window
+                if len(times) + going.get(target, 0) >= self.messages:
+                    # A time only from what went out: one ahead of it may still wait.
+                    when = (
+                        f"room from about {times[-self.messages] + window:%H:%M} UTC"
+                        if len(times) >= self.messages
+                        else "next after the one ahead of it to that session"
+                    )
                     waits[w.intent] = (
                         f"{QUEUE_MARK} and the per-session limit ({self.messages} to "
-                        f"one session in {self.minutes:g} minutes from {source}): "
-                        f"room from about {opens:%H:%M} UTC"
+                        f"one session in {self.minutes:g} minutes from {source}): {when}"
                     )
                     continue
             if self.new_per_minute and target not in known and target not in going:
@@ -2029,7 +2067,7 @@ def _held_back(
         if not left:
             break
         try:
-            said = {str(k): str(v) for k, v in dict(rule(source, left, ledger)).items()}
+            said = dict(rule(source, left, ledger))
         except Exception as exc:  # noqa: BLE001 -- a broken rule holds, never releases
             from crowsnest.hook import log_failure
 
@@ -2039,6 +2077,10 @@ def _held_back(
         for intent, line in said.items():
             if intent not in ids:
                 continue
+            if not isinstance(line, str):
+                # Reserved for verdicts other than "wait" (a hold for a tap, #445): one
+                # this courier does not know waits, never goes.
+                line = "a limit gave an answer this courier does not know; it waits"
             if rule is not rate_rule:  # ours is plain; another rule's is made safe
                 line = publishable(line, limit=ANSWER_LIMIT)
             held[intent] = line if QUEUE_MARK in line else f"{QUEUE_MARK}: {line}"

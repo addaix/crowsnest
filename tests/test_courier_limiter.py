@@ -173,18 +173,62 @@ def test_at_most_k_messages_to_one_session_in_w_minutes(remote, tmp_path):
     assert sent == ["f0", "f1", "t0"] and moved["waiting"] == 2
     line = read(remote, "intents", "f2")["answer"]
     assert line.startswith(intents.QUEUE_MARK)
-    assert "2 to one session in 10 minutes" in line and "12:10 UTC" in line
+    assert "2 to one session in 10 minutes" in line
     _, sent = _tick(remote, tmp_path, at=NOW + timedelta(minutes=5), limiter=(rule,))
     assert sent == []
+    # f0 and f1 have gone now: the line says when their ten minutes are up
+    assert "room from about 12:10 UTC" in read(remote, "intents", "f2")["answer"]
     _, sent = _tick(remote, tmp_path, at=NOW + timedelta(minutes=10), limiter=(rule,))
     assert sent == ["f2", "f3"]
 
 
-def test_one_session_counted_however_its_name_is_cased(remote, tmp_path):
-    for i, to in enumerate(("fixer", "Fixer", "FIXER")):
-        _msg(remote, f"f{i}", f"2026-02-01T11:59:0{i}Z", to=to)
+def test_a_home_the_courier_does_not_use_to_find_a_session_does_not_split_it(
+    remote, tmp_path
+):
+    # reading one home, the courier finds "fixer" whatever home a message names
+    _msg(remote, "f0", "2026-02-01T11:59:00Z", to="fixer")
+    put(
+        remote,
+        "intents",
+        "f1",
+        {
+            **read(remote, "intents", "f0"),
+            "text": "payload-f1",
+            "home": "elsewhere",
+            "at": "2026-02-01T11:59:01Z",
+        },
+    )
     _, sent = _tick(remote, tmp_path, limiter=(courier.per_session(1, minutes=10),))
     assert sent == ["f0"]
+
+
+def test_one_waiting_behind_another_to_the_same_session_is_told_so(remote, tmp_path):
+    for i in range(2):
+        _msg(remote, f"f{i}", f"2026-02-01T11:59:0{i}Z", per_hour=1)
+    rule = courier.per_session(1, minutes=10)
+    _, sent = _tick(remote, tmp_path, limiter=(rule,))
+    assert sent == ["f0"]
+    # the rule held f1 behind f0 before f0 had gone: no time it could stand behind
+    assert read(remote, "intents", "f1")["answer"].endswith(
+        "next after the one ahead of it to that session"
+    )
+
+
+def test_the_rule_names_no_time_for_one_behind_another_not_yet_gone():
+    ledger = courier.Ledger(
+        now=NOW,
+        per_hour=lambda s: 10,
+        per_minute=lambda s: 0,
+        released={},
+        bursts={},
+        targets={},
+        known={},
+        introduced={},
+    )
+    queue = [courier.Waiting(f"f{i}", {"session": "fixer"}, "fixer") for i in range(2)]
+    said = courier.per_session(1, minutes=10)("claude-ai", queue, ledger)
+    assert list(said) == ["f1"]
+    assert said["f1"].endswith("next after the one ahead of it to that session")
 
 
 def test_a_fan_out_to_new_sessions_goes_one_new_session_a_minute(remote, tmp_path):
@@ -233,6 +277,58 @@ def test_a_per_session_rule_that_limits_nothing_is_refused():
     ):
         with pytest.raises(ValueError, match="per_session"):
             courier.per_session(**bad)
+
+
+def test_a_new_session_counts_as_one_a_minute_from_a_tick_a_little_under_a_minute_on(
+    remote, tmp_path
+):
+    for i, to in enumerate(("fixer", "tester")):
+        _msg(remote, f"n{i}", f"2026-02-01T11:59:0{i}Z", to=to)
+    rule = courier.per_session(new_per_minute=1)
+    _, sent = _tick(remote, tmp_path, limiter=(rule,))
+    assert sent == ["n0"]
+    _, sent = _tick(remote, tmp_path, at=NOW + timedelta(seconds=57), limiter=(rule,))
+    assert sent == ["n1"]
+
+
+def test_a_rule_cannot_loosen_a_limit_by_changing_what_it_reads(remote, tmp_path):
+    for i in range(2):
+        _msg(remote, f"m{i}", f"2026-02-01T11:59:0{i}Z", per_hour=1)
+    _tick(remote, tmp_path)
+
+    def forgets(source, queue, ledger):
+        ledger.released[source].clear()  # read-only: this fails, so the queue waits
+        return {}
+
+    _, sent = _tick(remote, tmp_path, at=NOW + timedelta(minutes=1), limiter=(forgets,))
+    assert sent == []
+    _, sent = _tick(remote, tmp_path, at=NOW + timedelta(minutes=2))
+    assert sent == []  # the hour is still spent
+
+
+def test_an_answer_that_is_not_a_line_waits(remote, tmp_path):
+    _msg(remote, "m0", "2026-02-01T11:59:00Z")
+    _, sent = _tick(remote, tmp_path, limiter=(lambda source, queue, ledger: {"m0": 1},))
+    assert sent == []
+    assert intents.QUEUE_MARK in read(remote, "intents", "m0")["answer"]
+
+
+def test_a_refused_release_leaves_its_session_known_when_another_went_to_it(
+    remote, tmp_path
+):
+    screen = lambda doc: "refuse" if "refuse" in doc.get("text", "") else "deliver"
+    rule = courier.per_session(new_per_minute=1)
+    _msg(remote, "a", "2026-02-01T11:59:00Z", to="tester", text="refuse me")
+    _msg(remote, "b", "2026-02-01T11:59:01Z", to="tester")
+    _, sent = _tick(remote, tmp_path, limiter=(rule,), screen=screen)
+    assert sent == ["b"]
+    # tester was introduced this minute (b reached it), so writer, new too, waits
+    _msg(remote, "c", "2026-02-01T12:00:10Z", to="writer")
+    _, sent = _tick(
+        remote, tmp_path, at=NOW + timedelta(seconds=20), limiter=(rule,), screen=screen
+    )
+    assert sent == []
+    assert "tester" in _state(tmp_path)["known"]["claude-ai"]
 
 
 # --- From #288's review: what a release counts --------------------------------------------
@@ -284,6 +380,36 @@ def test_a_message_held_for_a_busy_session_spends_no_burst_room_until_it_goes(
     assert sorted(sent) == ["m0", "m1"]
 
 
+def test_a_message_held_for_the_watcher_spends_burst_room_when_it_is_handed(
+    remote, tmp_path
+):
+    def tick(at, watcher_status):
+        find, delivered, deliver = _board({"cn": _session("cn", status=watcher_status)})
+        courier.tick(
+            str(remote),
+            mirror=tmp_path / "mirror",
+            copy=courier.dir_copy,
+            recap=fake_recap,
+            live=fake_live,
+            events_path=tmp_path / "events.jsonl",
+            now=at,
+            find=find,
+            deliver=deliver,
+            announce=lambda *a, **k: True,
+            watcher=("cn",),
+            burst=2,
+            **OWNER,
+        )
+        return delivered
+
+    _msg(remote, "m0", "2026-02-01T11:59:00Z", to="ghost")  # no such session
+    tick(NOW, "waiting")  # the watcher cannot take it: held for it
+    assert read(remote, "intents", "m0")["delivery"] == courier.PENDING
+    assert not _state(tmp_path).get("bursts", {}).get("claude-ai")
+    assert tick(NOW + timedelta(seconds=20), "idle")  # handed to the watcher
+    assert len(_state(tmp_path)["bursts"]["claude-ai"]) == 1
+
+
 # --- From #288's review: one read of the intents folder a tick ----------------------------
 
 
@@ -319,6 +445,9 @@ def test_the_courier_table_turns_the_per_session_rule_on_and_tools_pass_it(
     monkeypatch.setattr(courier, "tick", lambda remote, **kw: seen.update(kw) or {})
     tools.courier(config=config, events_path=tmp_path / "e.jsonl")
     assert seen["limiter"] == ()  # off by default: no rule, a tick as before
+    # a window set while the count is off stops nothing
+    config.write_text(f"[courier]\nremote = '{remote}'\nper_session_minutes = 90\n")
+    assert courier_settings(path=config).per_session == 0
     for bad in (
         "per_session = -1",
         "per_session_minutes = 0",
