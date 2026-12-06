@@ -3428,6 +3428,10 @@ def _transcript_cwd(path: Path) -> str:
     return ""
 
 
+#: How long after a recorded close its registry ``exited`` line may come and still be
+#: that close's.
+KILLED_CLOSE_WINDOW_S = 600.0
+
 #: How far back ``reaped.jsonl`` is read to tell a deliberate close from a kill.
 KILLED_REAPED_HOURS = 24.0 * 30
 
@@ -3452,16 +3456,23 @@ def _killed_from_events(
     # What the reaper or `crowsnest close` ended on purpose is no kill, however many it
     # ended at once: they leave no later event line, only a line in reaped.jsonl (#398).
     reaped = guard.reaped(hours=KILLED_REAPED_HOURS)
-    ended = {
-        str(e.get("session_id"))
-        for e in (*reaped["closed"], *reaped["not_closed"])
-        if str(e.get("result") or "").startswith(("closed", "signalled"))
-    }
+    ended: dict[str, list[float]] = {}
+    for e in (*reaped["closed"], *reaped["not_closed"]):
+        if str(e.get("result") or "").startswith(("closed", "signalled")):
+            at = guard._epoch(str(e.get("at") or ""))
+            ended.setdefault(str(e.get("session_id")), []).append(at)
     found = []
     for k in eventlog.killed_by_batch(records, statuses=statuses):
         if k["session_id"] in running_ids or (k["name"] and k["name"] in running_names):
             continue
-        if k["session_id"] in ended:
+        exit_at = eventlog._at(k)
+        exit_at = exit_at.timestamp() if exit_at else 0.0
+        # only the exit that followed that close: a session closed, resumed and killed
+        # later is a kill (resume keeps the session id)
+        if any(
+            t <= exit_at <= t + KILLED_CLOSE_WINDOW_S
+            for t in ended.get(k["session_id"], ())
+        ):
             continue
         for root in roots:
             path = transcript_path("", k["session_id"], home=root)

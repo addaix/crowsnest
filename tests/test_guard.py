@@ -823,6 +823,29 @@ def test_the_closer_reads_the_prompt_box_again_and_keeps_typed_text():
     )
 
 
+def test_a_close_without_a_closer_reads_the_prompt_box_through_the_tmux_peek(
+    tmp_path, monkeypatch
+):
+    """#408: the default closer carries ``peek_tmux()``; conftest stubs the real reader."""
+    seen = []
+    monkeypatch.setattr(
+        guard, "peek_tmux", lambda: lambda session: PANE_WITH.format("typed words")
+    )
+    monkeypatch.setattr(
+        guard,
+        "sigterm_closer",
+        lambda session, **kw: seen.append(kw["peek"](session)) or "kept: test",
+    )
+    out = guard._close_each(
+        [_session(1)],
+        settings=GuardSettings(),
+        closer=None,
+        log_path=tmp_path / "reaped.jsonl",
+        by="test",
+    )
+    assert "typed words" in seen[0] and out[0]["result"] == "kept: test"
+
+
 PANE_WITH = "─" * 20 + "\n❯ {}\n" + "─" * 20 + "\n"
 
 
