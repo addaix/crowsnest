@@ -1596,9 +1596,7 @@ def watch(
         row_context=_row_context(ledger_dir),
     )
     try:
-        for event in _watch.selected(
-            stream, kinds=picked, mute=muted, skip_ids=[own]
-        ):
+        for event in _watch.selected(stream, kinds=picked, mute=muted, skip_ids=[own]):
             line = _json.dumps(event) if json else _watch.line(event, plain=plain)
             print(line, flush=True)
     except KeyboardInterrupt:
