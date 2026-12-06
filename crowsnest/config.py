@@ -1592,6 +1592,7 @@ class GuardSettings:
     reap: str = "report"
     max_closes: int = 3
     notify: str = ""
+    drop_zones: tuple[str, ...] = ()
     oom: dict = field(default_factory=lambda: dict(DFLT_OOM_TIERS))
 
     def __post_init__(self) -> None:
@@ -1667,6 +1668,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         reap = "report"            # what `crowsnest guard tick` does: off, report, apply
         max_closes = 3             # at most this many closes per run
         notify = "https://ntfy.sh/<topic>"   # where closes and new lookout links are pushed
+        drop_zones = ["~/deploys/site"]  # checkouts a deploy rewrites: their dirt is never a session's work (#321)
 
         [guard.oom]
         protected = -300
@@ -1699,6 +1701,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "reap",
         "max_closes",
         "notify",
+        "drop_zones",
         "oom",
     }
     unknown = sorted(set(table) - known)
@@ -1715,6 +1718,9 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         protect = values.pop("protect", [])
         if not isinstance(protect, list) or not all(isinstance(p, str) for p in protect):
             raise ValueError("protect must be a list of session names")
+        zones = values.pop("drop_zones", [])
+        if not isinstance(zones, list) or not all(isinstance(z, str) for z in zones):
+            raise ValueError("drop_zones must be a list of folders")
         oom = values.pop("oom", {})
         if not isinstance(oom, dict):
             raise ValueError("[guard.oom] must be a table")  # noqa: TRY004
@@ -1723,6 +1729,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
             raise ValueError(f"notify must be a URL, not {notify!r}")  # noqa: TRY004 -- input
         return GuardSettings(
             protect=frozenset(p.strip() for p in protect if p.strip()),
+            drop_zones=tuple(z.strip() for z in zones if z.strip()),
             oom={**DFLT_OOM_TIERS, **oom},
             **values,
         )

@@ -777,6 +777,12 @@ def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None
         is_landed=is_landed,
         prs=ownwork.gh_prs if ctx.prs is None else ctx.prs,
         memo=ctx.memo,
+        # An app's data folders, and the person's drop zones (#321): a deploy target is a
+        # checkout every deploy rewrites, so its dirt is nobody's unlanded work.
+        not_work=(
+            *ownwork.data_roots(),
+            *(os.path.realpath(Path(z).expanduser()) for z in ctx.settings.drop_zones),
+        ),
     )
     if found:
         more = f" (+{len(found) - 2} more)" if len(found) > 2 else ""
