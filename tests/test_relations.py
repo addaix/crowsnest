@@ -831,3 +831,63 @@ def test_nav_takes_a_page_or_a_web_address_and_nothing_else():
     )
     assert 'href="/all/"' in page and 'href="https://example.org/"' in page
     assert "javascript:alert" not in page.split("<script", 1)[0]
+
+
+def test_a_spawn_line_records_where_a_session_works_and_whom_it_reports_to(tmp_path):
+    """#219: `work` and `reports_to` on the spawn line, read back by `from_spawns`."""
+    from crowsnest import lineage
+
+    path = tmp_path / "lineage.jsonl"
+    lineage.record_spawn(
+        "w1", child_session_id="b2", lineage_path=path, environ={},
+        work={"cwd": "/w/app", "add_dirs": ["/w/lib"], "permission_mode": "plan"},
+        reports_to="lead",
+    )  # fmt: skip
+    lineage.record_spawn("w2", child_session_id="c3", lineage_path=path, environ={})
+    (rec,) = lineage.spawn_records(lineage_path=path)  # w2 recorded neither
+    assert rec["reports_to"] == "lead" and rec["work"]["permission_mode"] == "plan"
+    live = [
+        {"session_id": "a1", "label": "lead", "cwd": "/w/lead"},
+        {"session_id": "b2", "label": "w1", "cwd": "/w/app"},
+    ]
+    doc = R.relations(live, sources=R.dflt_sources(spawns=[rec]), rules=())
+    kinds = {(f["type"], f["source"], f["target"]) for f in doc["links"]}
+    assert ("reports_to", "session:b2", "session:a1") in kinds
+    assert ("works_in", "session:b2", "folder:/w/lib") in kinds
+    assert all(f["type"] in R.LINK_TYPES for f in doc["links"])
+    # exited: its start folder stays on the graph
+    gone = R.relations(live[:1], sources=R.dflt_sources(spawns=[rec]), rules=())
+    assert any(
+        f["type"] == "works_in"
+        and f["source"] == "session:b2"
+        and f["target"] == "folder:/w/app"
+        for f in gone["links"]
+    )
+
+
+def test_spawn_lines_without_the_new_fields_leave_the_graph_as_it_was(tmp_path):
+    from crowsnest import lineage
+
+    path = tmp_path / "lineage.jsonl"
+    lineage.record_spawn("w2", child_session_id="c3", lineage_path=path, environ={})
+    assert lineage.spawn_records(lineage_path=path) == []
+    rows = [{"session_id": "a1", "label": "lead", "cwd": "/w/lead"}]
+    before = R.relations(
+        rows, sources=R.dflt_sources(), as_of="2026-01-01T00:00:00+00:00"
+    )
+    after = R.relations(
+        rows, sources=R.dflt_sources(spawns=[]), as_of="2026-01-01T00:00:00+00:00"
+    )
+    assert before == after
+
+
+def test_reports_to_is_kept_only_when_it_is_not_the_parent():
+    from crowsnest import lineage
+
+    same = lineage.spawn_event("kid", parent={"name": "boss"}, reports_to="boss")
+    assert "reports_to" not in same and "work" not in same
+    # a name two live sessions share is not guessed at: it points at the name
+    rec = {"session_id": "b2", "name": "w1", "reports_to": "lead"}
+    rows = [{"session_id": "a1", "label": "lead"}, {"session_id": "a2", "label": "lead"}]
+    (found,) = [e for e in R.from_spawns([rec])(rows) if e.get("type") == "reports_to"]
+    assert found["target"] == "session:~lead"

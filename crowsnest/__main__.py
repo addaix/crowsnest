@@ -2188,6 +2188,7 @@ def spawn(
     touches: str = "",
     strict: bool = False,
     scheduled: bool = False,
+    reports_to: str = "",
 ) -> str:
     """Start a named session in `--cwd`; waits for it to register, then prints its row.
 
@@ -2256,6 +2257,10 @@ def spawn(
     the same question without spawning, and `[dispatch_overlap] enabled = false` in the
     config file turns it off.
 
+    `--reports-to NAME` records whom the session reports to, when that is not the session
+    spawning it (#219); `crowsnest relations` draws it, and the folders it was started in
+    stay on the graph after it exits.
+
     `--scheduled` makes this one run of schedule NAME (`crowsnest schedule add`, #225): the
     session is named `NAME-YYYYMMDD-HHMM`, and nothing starts (exit 79, `skipped: ...`)
     while an earlier run of NAME in that account is still at work or waiting, or while
@@ -2303,6 +2308,7 @@ def spawn(
         trust=trust,
         permission_mode=permission_mode,
         resume=resume,
+        reports_to=reports_to,
     )
     # After the spawn, not before: a spawn the guard refuses costs nothing, and the
     # advice is for the dispatcher, who reads it under the row (#306).
