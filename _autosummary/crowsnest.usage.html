@@ -145,6 +145,8 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#crowsnest.usage.DFLT_MAX_AGE_H"><code class="docutils literal notranslate"><span class="pre">DFLT_MAX_AGE_H</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.usage.DFLT_PROBE_MODEL"><code class="docutils literal notranslate"><span class="pre">DFLT_PROBE_MODEL</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.usage.DFLT_PROBE_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">DFLT_PROBE_TIMEOUT</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.DFLT_RESET_CONFIRM"><code class="docutils literal notranslate"><span class="pre">DFLT_RESET_CONFIRM</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.DFLT_RESET_DROP"><code class="docutils literal notranslate"><span class="pre">DFLT_RESET_DROP</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.DFLT_USAGE_DIR"><code class="docutils literal notranslate"><span class="pre">DFLT_USAGE_DIR</span></code></a></li>
@@ -162,6 +164,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.usage.default_profile"><code class="docutils literal notranslate"><span class="pre">default_profile()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.format_line"><code class="docutils literal notranslate"><span class="pre">format_line()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.parse_line"><code class="docutils literal notranslate"><span class="pre">parse_line()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.usage.parse_probe"><code class="docutils literal notranslate"><span class="pre">parse_probe()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.usage.probe"><code class="docutils literal notranslate"><span class="pre">probe()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.profiles"><code class="docutils literal notranslate"><span class="pre">profiles()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.read_all"><code class="docutils literal notranslate"><span class="pre">read_all()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.read_usage"><code class="docutils literal notranslate"><span class="pre">read_usage()</span></code></a></li>
@@ -229,9 +233,14 @@ the max of those low readings, and <code class="docutils literal notranslate"><s
 </ul>
 <p>The log only advances while a session of that profile renders its status line, so a stale
 file looks like a flat curve: <code class="xref py py-attr docutils literal notranslate"><span class="pre">Reading.age_min</span></code> says how old the newest line is.</p>
+<p>A headless run carries the number too (#350): <code class="docutils literal notranslate"><span class="pre">probe</span></code> runs a no-tools <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code> call
+and reads the <code class="docutils literal notranslate"><span class="pre">rate_limit_event</span></code> of its stream, so an unattended night need not wait for a
+status line to render. The reading is appended to the log in the log’s own form, so
+<code class="docutils literal notranslate"><span class="pre">read_usage</span></code>, <code class="docutils literal notranslate"><span class="pre">pace</span></code> and a burn see it like any other line.</p>
 <p>Seams (keyword arguments): <code class="docutils literal notranslate"><span class="pre">usage_dir</span></code> (default <code class="docutils literal notranslate"><span class="pre">$CLAUDE_USAGE_DIR</span></code> or
 <code class="docutils literal notranslate"><span class="pre">~/.local/state/claude-usage</span></code>), <code class="docutils literal notranslate"><span class="pre">window</span></code>, <code class="docutils literal notranslate"><span class="pre">max_age_h</span></code>, <code class="docutils literal notranslate"><span class="pre">reset_drop</span></code>,
-<code class="docutils literal notranslate"><span class="pre">reset_confirm</span></code>, <code class="docutils literal notranslate"><span class="pre">now</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">reset_confirm</span></code>, <code class="docutils literal notranslate"><span class="pre">now</span></code>; for <code class="docutils literal notranslate"><span class="pre">probe</span></code>: <code class="docutils literal notranslate"><span class="pre">runner</span></code> (<code class="docutils literal notranslate"><span class="pre">(argv,</span> <span class="pre">env)</span> <span class="pre">-&gt;</span> <span class="pre">stdout</span></code>, default
+a subprocess), <code class="docutils literal notranslate"><span class="pre">model</span></code>, <code class="docutils literal notranslate"><span class="pre">binary</span></code>, <code class="docutils literal notranslate"><span class="pre">timeout</span></code>.</p>
 <p class="rubric">Module Attributes</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -260,6 +269,12 @@ file looks like a flat curve: <code class="xref py py-attr docutils literal notr
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_WARN_HOURS" title="crowsnest.usage.DFLT_WARN_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_WARN_HOURS</span></code></a></p></td>
 <td><p></p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_PROBE_MODEL" title="crowsnest.usage.DFLT_PROBE_MODEL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_PROBE_MODEL</span></code></a></p></td>
+<td><p>the smallest, since only the stream's rate-limit event matters.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_PROBE_TIMEOUT" title="crowsnest.usage.DFLT_PROBE_TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_PROBE_TIMEOUT</span></code></a></p></td>
+<td><p>Seconds a probe may take before it is given up on.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -278,6 +293,12 @@ file looks like a flat curve: <code class="xref py py-attr docutils literal notr
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.parse_line" title="crowsnest.usage.parse_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_line</span></code></a>(line)</p></td>
 <td><p>One log line as <code class="docutils literal notranslate"><span class="pre">dict(t,</span> <span class="pre">pct,</span> <span class="pre">resets_at,</span> <span class="pre">five_hour)</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it holds no weekly reading.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.parse_probe" title="crowsnest.usage.parse_probe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_probe</span></code></a>(stream)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{pct,</span> <span class="pre">resets_at,</span> <span class="pre">status}</span></code> from a <code class="docutils literal notranslate"><span class="pre">--output-format</span> <span class="pre">stream-json</span></code> stream.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.probe" title="crowsnest.usage.probe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">probe</span></code></a>(profile, *[, home, usage_dir_, model, ...])</p></td>
+<td><p>Measure the weekly usage with a headless call, and (<code class="docutils literal notranslate"><span class="pre">record</span></code>) append it to the log (#350).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.profiles" title="crowsnest.usage.profiles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">profiles</span></code></a>(*[, usage_dir_])</p></td>
 <td><p>The accounts this machine logs usage for.</p></td>
@@ -311,6 +332,23 @@ file looks like a flat curve: <code class="xref py py-attr docutils literal notr
 <dt class="sig sig-object py" id="crowsnest.usage.DFLT_MAX_AGE_H">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">DFLT_MAX_AGE_H</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">6.0</span></span><a class="headerlink" href="#crowsnest.usage.DFLT_MAX_AGE_H" title="Link to this definition">#</a></dt>
 <dd><p>How much older than the newest line a line may be and still count, in hours.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.usage.DFLT_PROBE_MODEL">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">DFLT_PROBE_MODEL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'haiku'</span></span><a class="headerlink" href="#crowsnest.usage.DFLT_PROBE_MODEL" title="Link to this definition">#</a></dt>
+<dd><p>the smallest, since only the stream’s rate-limit event matters.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The model a probe asks</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.usage.DFLT_PROBE_TIMEOUT">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">DFLT_PROBE_TIMEOUT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">90.0</span></span><a class="headerlink" href="#crowsnest.usage.DFLT_PROBE_TIMEOUT" title="Link to this definition">#</a></dt>
+<dd><p>Seconds a probe may take before it is given up on.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -358,7 +396,7 @@ status-line script’s own input) and <code class="docutils literal notranslate"
 
 <dl class="py class">
 <dt class="sig sig-object py" id="crowsnest.usage.Reading">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">Reading</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">profile</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pct</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resets_at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">age_min</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_suspected</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">five_hour</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lines</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#Reading"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.Reading" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">Reading</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">profile</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pct</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resets_at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">age_min</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_suspected</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">five_hour</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lines</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'status_line'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#Reading"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.Reading" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>The current weekly usage of one account, with how fresh and how trustworthy it is.</p>
 <dl class="field-list simple">
@@ -462,6 +500,41 @@ running home, else the only log there is. <code class="docutils literal notransl
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.usage.parse_probe">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">parse_probe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stream</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#parse_probe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.parse_probe" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{pct,</span> <span class="pre">resets_at,</span> <span class="pre">status}</span></code> from a <code class="docutils literal notranslate"><span class="pre">--output-format</span> <span class="pre">stream-json</span></code> stream.</p>
+<p><code class="docutils literal notranslate"><span class="pre">pct</span></code> is in points (the event’s <code class="docutils literal notranslate"><span class="pre">utilization</span></code> is 0 to 1), <code class="docutils literal notranslate"><span class="pre">resets_at</span></code> epoch seconds.
+The newest <code class="docutils literal notranslate"><span class="pre">rate_limit_event</span></code> that carries a <code class="docutils literal notranslate"><span class="pre">seven_day</span></code> window wins.
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when the stream holds none.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">ev</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"rate_limit_event"</span><span class="p">,</span> <span class="s2">"rate_limit_info"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"unifiedWindows"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"seven_day"</span><span class="p">:</span>
+</span><span data-line="2"><span class="gp">... </span>      <span class="p">{</span><span class="s2">"utilization"</span><span class="p">:</span> <span class="mf">0.59</span><span class="p">,</span> <span class="s2">"resetsAt"</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"allowed"</span><span class="p">}}}}</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_probe</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">ev</span><span class="p">))</span>
+</span><span data-line="4"><span class="go">{'pct': 59.0, 'resets_at': 5, 'status': 'allowed'}</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.usage.probe">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">probe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">profile</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">usage_dir_</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'haiku'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">binary</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">90.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">runner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">record</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#probe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.probe" title="Link to this definition">#</a></dt>
+<dd><p>Measure the weekly usage with a headless call, and (<code class="docutils literal notranslate"><span class="pre">record</span></code>) append it to the log (#350).</p>
+<p>Runs <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code> with no tools and no session file under the account <code class="docutils literal notranslate"><span class="pre">home</span></code> selects
+(default: this process’s own), reads the stream’s <code class="docutils literal notranslate"><span class="pre">rate_limit_event</span></code> and returns it as a
+<a class="reference internal" href="#crowsnest.usage.Reading" title="crowsnest.usage.Reading"><code class="xref py py-class docutils literal notranslate"><span class="pre">Reading</span></code></a> of age 0. A few hundred tokens a call. The utilization counts the whole
+point, so a small run reads as an upper bound: no change means under one point.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#crowsnest.usage.Reading" title="crowsnest.usage.Reading"><code class="xref py py-class docutils literal notranslate"><span class="pre">Reading</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -579,7 +652,7 @@ account has room. Both are <code class="docutils literal notranslate"><span clas
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=fb38a306"></script>
+      <script src="../_static/documentation_options.js?v=132200c4"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

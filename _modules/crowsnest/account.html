@@ -502,51 +502,49 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="314">    <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">Path</span><span class="p">):</span>
 </span><span data-line="315">        <span class="k">return</span> <span class="kc">False</span>
 </span><span data-line="316">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="317">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
-</span><span data-line="318">        <span class="s2">"/"</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">or</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"~"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">))</span>
-</span><span data-line="319">    <span class="p">)</span>
-</span><span data-line="320">
-</span><span data-line="321">
+</span><span data-line="317">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="s2">"/"</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">or</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"~"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">)))</span>
+</span><span data-line="318">
+</span><span data-line="319">
 <div class="viewcode-block" id="account_home">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.account.html#crowsnest.account.account_home">[docs]</a>
-</span><span data-line="322"><span class="k">def</span><span class="w"> </span><span class="nf">account_home</span><span class="p">(</span>
-</span><span data-line="323">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="324">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="325">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="326">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="327">    <span class="n">resolver</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="328">    <span class="n">environ</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="329"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="330"><span class="w">    </span><span class="sd">"""The home a new session should run under: ``home``, else ``profile``, else the default.</span>
-</span><span data-line="331">
-</span><span data-line="332"><span class="sd">    ``None`` comes back when nothing selects a home, and means "this process's own</span>
-</span><span data-line="333"><span class="sd">    account" -- which is not the same as the default account, and is why this returns</span>
-</span><span data-line="334"><span class="sd">    ``None`` rather than ``~/.claude``. ``$CROWSNEST_PROFILE`` stands in for ``profile``</span>
-</span><span data-line="335"><span class="sd">    so a watching session states its account once instead of on every spawn.</span>
-</span><span data-line="336">
-</span><span data-line="337"><span class="sd">    &gt;&gt;&gt; account_home(environ={})</span>
-</span><span data-line="338"><span class="sd">    &gt;&gt;&gt; account_home(home='/h/.claude-iq', environ={})</span>
-</span><span data-line="339"><span class="sd">    '/h/.claude-iq'</span>
-</span><span data-line="340">
-</span><span data-line="341"><span class="sd">    A bare word for ``home`` (``iq``, ``main``) is a ``[[homes]]`` name, as on the</span>
-</span><span data-line="342"><span class="sd">    command line (``--home iq``), never a directory relative to the current folder: that</span>
-</span><span data-line="343"><span class="sd">    once started a session under ``./iq``, a blank account showing the first-run theme</span>
-</span><span data-line="344"><span class="sd">    picker.</span>
-</span><span data-line="345"><span class="sd">    """</span>
-</span><span data-line="346">    <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">profile</span><span class="p">:</span>
-</span><span data-line="347">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="348">            <span class="sa">f</span><span class="s2">"give either a home directory or a profile name, not both "</span>
-</span><span data-line="349">            <span class="sa">f</span><span class="s2">"(home=</span><span class="si">{</span><span class="n">home</span><span class="si">!r}</span><span class="s2">, profile=</span><span class="si">{</span><span class="n">profile</span><span class="si">!r}</span><span class="s2">)"</span>
-</span><span data-line="350">        <span class="p">)</span>
-</span><span data-line="351">    <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="352">        <span class="k">if</span> <span class="n">is_home_name</span><span class="p">(</span><span class="n">home</span><span class="p">):</span>
-</span><span data-line="353">            <span class="k">return</span> <span class="n">profile_home</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">home</span><span class="p">),</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">resolver</span><span class="o">=</span><span class="n">resolver</span><span class="p">)</span>
-</span><span data-line="354">        <span class="k">return</span> <span class="n">home</span>
-</span><span data-line="355">    <span class="n">environ</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
-</span><span data-line="356">    <span class="n">name</span> <span class="o">=</span> <span class="p">(</span><span class="n">profile</span> <span class="ow">or</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">PROFILE_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="357">    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
-</span><span data-line="358">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="359">    <span class="k">return</span> <span class="n">profile_home</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">resolver</span><span class="o">=</span><span class="n">resolver</span><span class="p">)</span></div>
+</span><span data-line="320"><span class="k">def</span><span class="w"> </span><span class="nf">account_home</span><span class="p">(</span>
+</span><span data-line="321">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="322">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="323">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="324">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="325">    <span class="n">resolver</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="326">    <span class="n">environ</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="327"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="328"><span class="w">    </span><span class="sd">"""The home a new session should run under: ``home``, else ``profile``, else the default.</span>
+</span><span data-line="329">
+</span><span data-line="330"><span class="sd">    ``None`` comes back when nothing selects a home, and means "this process's own</span>
+</span><span data-line="331"><span class="sd">    account" -- which is not the same as the default account, and is why this returns</span>
+</span><span data-line="332"><span class="sd">    ``None`` rather than ``~/.claude``. ``$CROWSNEST_PROFILE`` stands in for ``profile``</span>
+</span><span data-line="333"><span class="sd">    so a watching session states its account once instead of on every spawn.</span>
+</span><span data-line="334">
+</span><span data-line="335"><span class="sd">    &gt;&gt;&gt; account_home(environ={})</span>
+</span><span data-line="336"><span class="sd">    &gt;&gt;&gt; account_home(home='/h/.claude-iq', environ={})</span>
+</span><span data-line="337"><span class="sd">    '/h/.claude-iq'</span>
+</span><span data-line="338">
+</span><span data-line="339"><span class="sd">    A bare word for ``home`` (``iq``, ``main``) is a ``[[homes]]`` name, as on the</span>
+</span><span data-line="340"><span class="sd">    command line (``--home iq``), never a directory relative to the current folder: that</span>
+</span><span data-line="341"><span class="sd">    once started a session under ``./iq``, a blank account showing the first-run theme</span>
+</span><span data-line="342"><span class="sd">    picker.</span>
+</span><span data-line="343"><span class="sd">    """</span>
+</span><span data-line="344">    <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">profile</span><span class="p">:</span>
+</span><span data-line="345">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="346">            <span class="sa">f</span><span class="s2">"give either a home directory or a profile name, not both "</span>
+</span><span data-line="347">            <span class="sa">f</span><span class="s2">"(home=</span><span class="si">{</span><span class="n">home</span><span class="si">!r}</span><span class="s2">, profile=</span><span class="si">{</span><span class="n">profile</span><span class="si">!r}</span><span class="s2">)"</span>
+</span><span data-line="348">        <span class="p">)</span>
+</span><span data-line="349">    <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="350">        <span class="k">if</span> <span class="n">is_home_name</span><span class="p">(</span><span class="n">home</span><span class="p">):</span>
+</span><span data-line="351">            <span class="k">return</span> <span class="n">profile_home</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">home</span><span class="p">),</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">resolver</span><span class="o">=</span><span class="n">resolver</span><span class="p">)</span>
+</span><span data-line="352">        <span class="k">return</span> <span class="n">home</span>
+</span><span data-line="353">    <span class="n">environ</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
+</span><span data-line="354">    <span class="n">name</span> <span class="o">=</span> <span class="p">(</span><span class="n">profile</span> <span class="ow">or</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">PROFILE_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="355">    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
+</span><span data-line="356">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="357">    <span class="k">return</span> <span class="n">profile_home</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">resolver</span><span class="o">=</span><span class="n">resolver</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -575,7 +573,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=fb38a306"></script>
+      <script src="../../_static/documentation_options.js?v=132200c4"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

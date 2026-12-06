@@ -27,9 +27,15 @@ Two traps the reader handles, both seen in past burns:
 The log only advances while a session of that profile renders its status line, so a stale
 file looks like a flat curve: `Reading.age_min` says how old the newest line is.
 
+A headless run carries the number too (#350): `probe` runs a no-tools `claude -p` call
+and reads the `rate_limit_event` of its stream, so an unattended night need not wait for a
+status line to render. The reading is appended to the log in the log’s own form, so
+`read_usage`, `pace` and a burn see it like any other line.
+
 Seams (keyword arguments): `usage_dir` (default `$CLAUDE_USAGE_DIR` or
 `~/.local/state/claude-usage`), `window`, `max_age_h`, `reset_drop`,
-`reset_confirm`, `now`.
+`reset_confirm`, `now`; for `probe`: `runner` (`(argv, env) -> stdout`, default
+a subprocess), `model`, `binary`, `timeout`.
 
 ### Module Attributes
 
@@ -42,6 +48,8 @@ Seams (keyword arguments): `usage_dir` (default `$CLAUDE_USAGE_DIR` or
 | [`LOGGER_SNIPPET`](#crowsnest.usage.LOGGER_SNIPPET)     | The status-line block that writes the log.                                          |
 | [`DFLT_WARN_PCT`](#crowsnest.usage.DFLT_WARN_PCT)      | The usage at which the account a session is spawned on is warned about (#298) ...   |
 | [`DFLT_WARN_HOURS`](#crowsnest.usage.DFLT_WARN_HOURS)    |                                                                                     |
+| [`DFLT_PROBE_MODEL`](#crowsnest.usage.DFLT_PROBE_MODEL)   | the smallest, since only the stream's rate-limit event matters.                     |
+| [`DFLT_PROBE_TIMEOUT`](#crowsnest.usage.DFLT_PROBE_TIMEOUT) | Seconds a probe may take before it is given up on.                                  |
 
 ### Functions
 
@@ -50,6 +58,8 @@ Seams (keyword arguments): `usage_dir` (default `$CLAUDE_USAGE_DIR` or
 | [`default_profile`](#crowsnest.usage.default_profile)(\*[, usage_dir_, config])          | The current account's profile: `$CLAUDE_PROFILE`, else the `[[homes]]` name of the running home, else the only log there is. |
 | [`format_line`](#crowsnest.usage.format_line)(d)                                     | `tw  seven_day=63%  five_hour=absent  resets_at=2026-11-24 09:00 (61h)  reading 4m old`.                                     |
 | [`parse_line`](#crowsnest.usage.parse_line)(line)                                   | One log line as `dict(t, pct, resets_at, five_hour)`, or `None` when it holds no weekly reading.                             |
+| [`parse_probe`](#crowsnest.usage.parse_probe)(stream)                                | `{pct, resets_at, status}` from a `--output-format stream-json` stream.                                                      |
+| [`probe`](#crowsnest.usage.probe)(profile, \*[, home, usage_dir_, model, ...]) | Measure the weekly usage with a headless call, and (`record`) append it to the log (#350).                                   |
 | [`profiles`](#crowsnest.usage.profiles)(\*[, usage_dir_])                         | The accounts this machine logs usage for.                                                                                    |
 | [`read_all`](#crowsnest.usage.read_all)(\*\*kw)                                   | Every logged profile's reading, or the reason it has none (a string).                                                        |
 | [`read_usage`](#crowsnest.usage.read_usage)(profile, \*[, usage_dir_, window, ...]) | The current reading for `profile` from the last `window` log lines, at most `max_age_h` older than the newest.               |
@@ -64,6 +74,17 @@ Seams (keyword arguments): `usage_dir` (default `$CLAUDE_USAGE_DIR` or
 ### crowsnest.usage.DFLT_MAX_AGE_H *= 6.0*
 
 How much older than the newest line a line may be and still count, in hours.
+
+### crowsnest.usage.DFLT_PROBE_MODEL *= 'haiku'*
+
+the smallest, since only the stream’s rate-limit event matters.
+
+* **Type:**
+  The model a probe asks
+
+### crowsnest.usage.DFLT_PROBE_TIMEOUT *= 90.0*
+
+Seconds a probe may take before it is given up on.
 
 ### crowsnest.usage.DFLT_RESET_CONFIRM *= 3*
 
@@ -94,7 +115,7 @@ How many of the log’s last lines a reading looks at.
 The status-line block that writes the log. `jq` reads the payload on stdin (the
 status-line script’s own input) and `PROFILE` names the account.
 
-### *class* crowsnest.usage.Reading(profile, pct, resets_at, t, age_min, reset_suspected=False, five_hour=None, lines=0)
+### *class* crowsnest.usage.Reading(profile, pct, resets_at, t, age_min, reset_suspected=False, five_hour=None, lines=0, source='status_line')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -178,6 +199,36 @@ True
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.usage.parse_probe(stream)
+
+`{pct, resets_at, status}` from a `--output-format stream-json` stream.
+
+`pct` is in points (the event’s `utilization` is 0 to 1), `resets_at` epoch seconds.
+The newest `rate_limit_event` that carries a `seven_day` window wins.
+`ValueError` when the stream holds none.
+
+```pycon
+>>> ev = {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"seven_day":
+...       {"utilization": 0.59, "resetsAt": 5, "status": "allowed"}}}}
+>>> parse_probe(json.dumps(ev))
+{'pct': 59.0, 'resets_at': 5, 'status': 'allowed'}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.usage.probe(profile, , home=None, usage_dir_=None, model='haiku', binary=None, timeout=90.0, runner=None, now=None, record=True)
+
+Measure the weekly usage with a headless call, and (`record`) append it to the log (#350).
+
+Runs `claude -p` with no tools and no session file under the account `home` selects
+(default: this process’s own), reads the stream’s `rate_limit_event` and returns it as a
+[`Reading`](#crowsnest.usage.Reading) of age 0. A few hundred tokens a call. The utilization counts the whole
+point, so a small run reads as an upper bound: no change means under one point.
+
+* **Return type:**
+  [`Reading`](#crowsnest.usage.Reading)
 
 ### crowsnest.usage.profiles(, usage_dir_=None)
 

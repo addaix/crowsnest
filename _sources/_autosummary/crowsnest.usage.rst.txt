@@ -16,6 +16,8 @@ crowsnest.usage
       LOGGER_SNIPPET
       DFLT_WARN_PCT
       DFLT_WARN_HOURS
+      DFLT_PROBE_MODEL
+      DFLT_PROBE_TIMEOUT
    
    .. rubric:: Functions
 
@@ -25,6 +27,8 @@ crowsnest.usage
       default_profile
       format_line
       parse_line
+      parse_probe
+      probe
       profiles
       read_all
       read_usage
