@@ -102,7 +102,7 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), screen=None)
+### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), screen=None, burst=0)
 
 Carry the console store at `remote` both ways once; the summary of what moved.
 
@@ -177,6 +177,13 @@ unless the config file’s `[courier]` table turns them on (read by
   changes a source’s limit, kept in this machine’s state: a lower limit, or `0`
   (pause), applies at once; a higher one is held for the page’s Approve like a held
   message, and applies only on that tap. Every change is pushed (`announce`).
+- `burst` (#290), when above 0, also holds each of those sources to at most
+  `burst` released in any minute (`crowsnest.intents.BURST_WINDOW`), counted
+  from the same release times: the rest wait in the same queue, oldest first, and
+  their status line names both limits. It bounds what reaches a session: a released
+  message held for a busy session is delivered later only while its source has
+  burst room. `0` (the default) is off. It is this machine’s setting
+  (`[courier] burst_per_minute`): no document changes it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

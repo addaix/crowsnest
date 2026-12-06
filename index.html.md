@@ -84,8 +84,14 @@ crowsnest ledger [<session>]       one session's durable page, or all of them wi
 crowsnest ledger <s> --link         its page on the [ledgers] mirror; --push sends them now, --stale lists the late
 crowsnest handoff --out FILE       the page a fresh watcher starts from: asks, sessions and their briefs, the watch filter
 crowsnest hook <event>             called by your Stop and Notification hooks; reads their JSON on stdin
+crowsnest digest [--cards]         what you have to do, as Markdown: one card per open issue, with every session waiting on it
+crowsnest tell <session> --text T  message a live session through its inbox (--expects-reply: you wait on its answer)
 crowsnest spawn <name> --cwd <dir> start a named session in <dir>, and wait for it to show up
                                    (--profile NAME: on another account; --binary PATH: another claude)
+crowsnest schedule add|ls|rm       start a session on a calendar; standing add|ls|rm: a watch that tells a session on one
+crowsnest close NAME...            close exactly those sessions, after the reaper's safety checks (--finished: what could be)
+crowsnest revive-killed            after a reboot, resume the unfinished sessions whose process is gone
+crowsnest changeset show|validate  the changes that need each other across repositories, and a test of them together
 crowsnest open <session>           raise its terminal on the desktop, or say where it runs
 crowsnest init                     this session's CLAUDE.md, the data directory, the hook lines
 crowsnest install-skills           link the skills and the scout subagent into ~/.claude
@@ -101,6 +107,8 @@ busy     14m  session_monitor       openloops    → Bash: Run the one-command t
 idle     10m  monitor               proj         "The sweep landed. It's the repo-side view…"
 -- 32 live: 1 waiting, 1 busy, 30 idle
 ```
+
+A background session (`claude --bg`) that waits on you but whose process has exited is in no registry, so it is listed under the rows from `claude agents --json`, with the command that attaches to it. `claude agents` reads one account at a time: the plain roster asks this process’s account, and `--all-homes` asks each configured home that is on this machine (each line for another account then names its `CLAUDE_CONFIG_DIR`, and a synced remote home is never asked).
 
 ## What needs you, what is safe to close
 
@@ -135,6 +143,14 @@ To be reported well, a session writes the ledger’s `open questions` field, or 
 `crowsnest report` organises the page the same way: **Needs you** first, then **Safe to close**, then what is working and what is quiet.
 
 **Embedded assistants.** A program that runs Claude Code sessions as the model behind an assistant (a chat box on a page, a voice loop) marks each session’s working folder with a `.crowsnest-assistant` file (JSON: `host`, `profile`). Such a session lands in its own triage group, `assistant`, never in what needs you, and `revive` leaves it to its host; its transcript is kept like any other. The roster row carries the marker as `assistant`.
+
+## The digest: what you have to do
+
+`crowsnest digest` is the same triage turned into a to-do list, as Markdown: the sessions that need you, regrouped by what they ask. First the ones blocked on an open prompt; then one card per open issue or pull request their asks name, with every session waiting on it, so ten sessions asking about one issue are one card; then asks that name no open issue; and, folded, the rows that ask for nothing or whose issues are all closed. `--finished` adds the reaper’s close line for the finished sessions (slower: it reads git). `--out PATH` writes the file for you to publish.
+
+Whether an issue is open comes from the store `crowsnest publish --refs` fills, so the digest itself never fetches; `--refresh` asks GitHub first about the repositories the asks name, one listing each. An issue whose state is unknown counts as open and says so.
+
+`--cards` adds, for the issues with the most sessions waiting, what to do, a recommendation and a command, made by a local `claude -p` from the issue and the asks and cached until either changes. **A command is copied, never composed**: it appears only when it is one whole code span, or whole lines of one fenced block, in the asks or in an issue written by its owner, a member or a collaborator, and never when its own text says not to run it. A card’s other lines may quote only code and links that same trusted text holds, so a stranger’s issue cannot put a command or a link on your card.
 
 ## What you have already dealt with
 
@@ -315,6 +331,8 @@ Depends-On: owner/lib#12
 
 With `crowsnest init --hooks`, `PreToolUse` hooks run before every `gh pr merge`, every `gh api` merge and every merge through the GitHub connector, and refuse the merge while a declared change has not landed on its default branch, or has landed and is not yet in a release of a repository that tags its releases (a consumer that installs from a registry sees nothing before that). A `Depends-On` line that cannot be read refuses too. The refusal says what the change waits on and how to wait: `mergeset depends owner/app#5 --wait 1800`. A PR that declares nothing costs one GraphQL call and passes. A merge the hooks cannot see (one inside a script or a landing tool that calls `gh` itself) has to ask `mergeset depends` on its own. The reading and the state are mergeset’s (the `integrate` extra); `[depends_on] enabled = false` in the config file turns it off on a machine.
 
+`crowsnest changeset show REF` reads those lines both ways, from REF through what it needs and what needs it, and prints the changes in landing order with any error of the set (a cycle, a change that is closed without landing, two open changes of one repository that do not stack). It also names, under `ignored`, the changes a search found mentioning the set that were left out because their author or repository is not trusted, so a set cannot look complete while one that needs it was ignored. `crowsnest changeset validate REF` tests the set together before any of it lands: it installs every open change’s head into one fresh environment, each consumer against the others’ heads rather than their releases, and runs the gate of each change that needs another (`[changeset.gates] "owner/name"`, else pytest). **It runs code, so it reaches only so far**: only changes under the trusted owners (the asking change’s, the `[lander]` repositories’, `[changeset] owners`), by an owner, member or collaborator, are installed; a set with an error is never run; the install and each gate get a temporary `HOME` and no provider keys. The verdict is kept per plan (what is installed at which commit, and each gate), and `--again` runs it anyway. Python repositories only. It exits 1 on `fail` and 2 on `environment` (an error of the set, or a clone that failed: nobody’s change).
+
 ## A lander per busy repository, and a cadence for deploys
 
 Where many sessions land in parallel lanes of one repository, each lane merging the base back in and gating on its own wastes most of the work. A **standing lander** does it once for many. A session whose change is ready runs `crowsnest land` (its PR, or `crowsnest land 12 13` for a stack) and stops: it does not merge. A timer runs `crowsnest lander tick`, which takes up to `batch` handed-off changes, oldest first and stacks whole, sets aside drafts and changes whose `Depends-On` changes are not in yet, and validates them merged together, once, with [mergeset](https://github.com/i2mint/mergeset): the base is checked first (skipped when its tree is the one the previous batch gated), and only a failure is searched, narrowed to the failing tests when `narrow` is set. The best set mergeset verified then lands in its order, one squash commit per change (a stack as one squash of its tip, its lower changes closed with a pointer); before the first merge every intermediate tree is computed, before each one the default branch, the switch and the PRs are read again, and after each one the default branch must have moved by exactly that commit to exactly that tree, or the lander stops. Each change gets one reply, on the PR and in the session that handed it off: **Landed**, or **Sent back, because** it does not merge, fails alone on a checked base, fails with a change that landed, or the forge refused it. A change the budget left undecided stays queued. A red default branch blames nobody, and a ready change that turns it green lands.
@@ -339,6 +357,12 @@ window_minutes = 30
 ```
 
 Every lander and cadence writes one status document per tick, and `crowsnest queue` prints one line each: its state, what it waits on, its counts, and STOPPED when its last tick is more than three intervals old.
+
+## Sessions on a calendar, and watches that outlive a session
+
+A session that should start on a schedule is a [whenthen](https://github.com/thorwhalen/whenthen) job that runs `crowsnest spawn`. `crowsnest schedule add NAME --cwd DIR --every 1w --prompt "..."` (or `--cron`, `--prompt-file`, the prompt on stdin) creates it; `schedule ls` lists each with its last run and the run live now, and `schedule rm NAME` stops it. A run is named `NAME-YYYYMMDD-HHMM`. None starts while an earlier run is busy, running a shell or waiting, or while two are open, and the machine’s session cap still applies. What a run cannot inherit is decided when you add the schedule and written into it: the account (`--home` or `--profile`, else this one) and the permission mode (else the one `spawn` would pick here); an untrusted `--cwd` is refused then. A schedule starts an agent unattended, so `--confirmed-by WHO` records who asked for it, and `-d` first prints what would be created.
+
+`crowsnest standing add SESSION --every 30m --text "..."` keeps a standing watch: whenthen tells the session the text every period, as `crowsnest tell SESSION --exact --busy-ok`. Use it for anything that must outlive the session’s memory (a compaction loses a session’s own timers, and recurring ones expire after seven days). It follows the session’s name, so a revived lookout keeps its watch; `standing ls` lists them, overdue first, and `standing rm NAME` stops one.
 
 ## Keeping a machine inside its memory
 
@@ -369,6 +393,8 @@ min_available = "1.5G"
 reap = "report"              # "apply" once you have read a few reports
 notify = "https://ntfy.sh/<topic>"   # closes, and a lookout's new link, are pushed here
 ```
+
+After a reboot, `crowsnest revive-killed` lists every unfinished session whose process is gone (`--status`, by default busy, waiting and shell: what was in flight) and resumes each on the model and effort it last ran on, read from its transcript, through the spawn gate; a machine too full to hold them all stops at its cap, and `--dry-run` only lists. A session the reaper or `crowsnest close` ended on purpose is never counted as killed, however late the registry notices the exit.
 
 `crowsnest revive NAME --cwd DIR -p BRIEF` is the watchdog’s restart. If the session is live, it does nothing. Otherwise it **resumes** the last session that had that name, which keeps its Remote Control link, so a phone still open on it reconnects instead of facing a dead link. Only when there is nothing recent to resume does it start fresh with the brief, and then it pushes the new link to `notify`. `crowsnest spawn --resume SESSION_ID` does the same resume for one session.
 
@@ -482,7 +508,7 @@ crowsnest log --events message,ask --json
 crowsnest log --path                     # where the file is
 ```
 
-**Messaging from anywhere.** `crowsnest tell <session> --text "..."` (or the text on stdin) posts a message straight into a live session’s inbox socket, the one Claude Code’s own cross-session messaging uses, from any session, script or scheduler, at no model cost. It delivers to an idle session (a busy one with `--busy-ok`; never one waiting on its person), only after checking that the socket is held by the very process the registry names, so a reused pid never receives someone else’s message, and it writes a `message` line to the log. A session on another machine has no socket here and is refused. Whether the session accepts the message is its own `crossSessionInbound` setting. Inside a session, Claude’s `SendMessage` tool does the same and keeps a reply address; `crowsnest tell` is for everything else, and for messages that should be on the record.
+**Messaging from anywhere.** `crowsnest tell <session> --text "..."` (or the text on stdin) posts a message straight into a live session’s inbox socket, the one Claude Code’s own cross-session messaging uses, from any session, script or scheduler, at no model cost. It delivers to an idle session (a busy one with `--busy-ok`; never one waiting on its person), only after checking that the socket is held by the very process the registry names, so a reused pid never receives someone else’s message, and it writes a `message` line to the log. `--exact` takes only a whole name or id, never a prefix (for a script nobody watches); `--sender` says who it reads as from; `--expects-reply` says you wait on an answer, so the relations graph draws you as waiting on that session until it messages you back. A session on another machine has no socket here and is refused. Whether the session accepts the message is its own `crossSessionInbound` setting. Inside a session, Claude’s `SendMessage` tool does the same and keeps a reply address; `crowsnest tell` is for everything else, and for messages that should be on the record.
 
 **Two switches in the courier’s table, both off by default**, so a machine whose config says nothing behaves as it always did:
 
@@ -527,6 +553,8 @@ crowsnest intent limit claude-ai 15    # raise: held for your Approve on the pag
 ```
 
 The page’s own messages (`console`) are never limited. Until you set one, a source’s limit is the smallest its waiting messages carry, never above 10. The limit you set is kept in the courier’s own state, never in a store document, so nothing a connector writes can change it, and it stays until you change it again (it then wins over the connector’s pinned N). A raise is shown on the page’s approval card like a held message; only the page’s own Approve applies it, and an approve document from any other source is refused. One raise per source waits at a time (whoever asked can withdraw it), a later change supersedes it, and the limit applied is always the one the card’s words say. Each change goes to the event log and is pushed. Anyone may ask (a session, the CLI, a connector given a rule for it); lowering is always safe, so it needs no tap. The design and its security argument: `docs/adr/0001-hourly-limit-queues.md`.
+
+**A burst limit (#290)** spreads a rapid series out: with `burst_per_minute = 3` in the `[courier]` table, at most 3 of a limited source’s messages are released in any minute, and the rest wait in the same queue, oldest first (`waiting for the hourly limit (10 an hour and 3 a minute from claude-ai): next in line; room from about 18:06 UTC`). It holds nothing for a tap, so it protects a voice setup (`owner_screen = false`) too, and with it on, the hourly limit can be raised to a high ceiling with `intent limit`. It is off (`0`) by default, never applies to the page’s own messages, and is set only in the config file, never by a document.
 
 ## One walk, end to end
 
