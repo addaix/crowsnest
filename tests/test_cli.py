@@ -524,3 +524,34 @@ def test_the_roster_lists_blocked_background_sessions_the_registry_cannot(
     out = capsys.readouterr().out
     assert "1 background session(s) wait on you" in out
     assert "claude attach printer-diagnose" in out and "finished-one" not in out
+
+
+def test_link_names_the_home_asked_about_even_without_all_homes(home, tmp_path):
+    """#400: the record of a one-home lookup has no home name; the home asked is the home."""
+    got = tools.link("shipper", home=str(home))
+    assert got["home"] == str(home) and got["account"] == ""
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(f'[[homes]]\nname = "tw"\npath = "{home}"\naccount = "twc"\n')
+    named = tools.link("shipper", home=str(home), config=cfg)
+    assert named["home"] == "tw" and named["account"] == "twc"
+
+
+def test_a_background_session_the_roster_already_lists_is_not_listed_as_holding_no_process(
+    home, monkeypatch
+):
+    """#402: a blocked entry that still has a live process is on the roster as a row."""
+    from crowsnest import agents
+
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(home))
+    live = tools.sessions(home=str(home))[0]
+    entries = [
+        {
+            "kind": "background",
+            "state": "blocked",
+            "name": "x",
+            "sessionId": live.session_id,
+        },
+        {"kind": "background", "state": "blocked", "name": "gone", "sessionId": "zzz"},
+    ]
+    got = tools.roster(home=str(home), background=lambda: agents.blocked(entries))
+    assert [b["name"] for b in got["background_blocked"]] == ["gone"]
