@@ -102,3 +102,10 @@ def test_watch_flags_select_and_the_config_table_is_their_default(
         )
         == 3
     )
+
+
+def test_selected_never_passes_the_watchers_own_events():
+    """#348: a line about the session reading the stream wakes it in an endless loop."""
+    stream = [_event("stopped", "me"), _event("stopped", "other")]
+    assert [e["name"] for e in selected(stream, skip_ids=["me"])] == ["other"]
+    assert [e["name"] for e in selected(stream, skip_ids=[""])] == ["me", "other"]
