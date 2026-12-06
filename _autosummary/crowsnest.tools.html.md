@@ -23,7 +23,7 @@ here prints, exits, or knows which surface called it.
 | [`finished`](#crowsnest.tools.finished)(\*[, idle_hours, home, config])           | Which sessions look finished (ledger says done) and which to review (it says nothing), with the `crowsnest close` line for the finished.                                                                                                  |
 | [`guard_tick`](#crowsnest.tools.guard_tick)(\*[, home, config])                     | The OOM pass, then the reaper in the mode `[guard] reap` names (report by default).                                                                                                                                                       |
 | [`guard_units`](#crowsnest.tools.guard_units)(\*[, to])                              | The systemd units that run the guard, rendered for this machine; written to `to` (a directory, e.g. `/etc/systemd/system`) when given.                                                                                                    |
-| [`later`](#crowsnest.tools.later)(session, preset, \*[, plan, on_change, ...]) | Put `session`'s item off until a preset time, or until it changes, whichever first.                                                                                                                                                       |
+| [`later`](#crowsnest.tools.later)(session[, preset, until, plan, ...])         | Put `session`'s item off until a preset time, or until it changes, whichever first.                                                                                                                                                       |
 | [`lineage`](#crowsnest.tools.lineage)(\*[, home, all_homes, config, ...])        | Who started whom: the live sessions as a forest of `parent -> child` edges.                                                                                                                                                               |
 | [`live`](#crowsnest.tools.live)(\*[, home, all_homes, config, activity, ...]) | What every live session is doing now, as the page's `live/roster` document.                                                                                                                                                               |
 | [`log`](#crowsnest.tools.log)(\*[, since, sessions, events, limit, ...])     | The event log's records, oldest first: `{"path", "files", "records"}`.                                                                                                                                                                    |
@@ -146,7 +146,7 @@ The systemd units that run the guard, rendered for this machine; written to `to`
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.later(session, preset, , plan='', on_change=True, home=None, all_homes=False, config=None, row_context=None, store=None)
+### crowsnest.tools.later(session, preset='', , until=None, plan='', on_change=True, home=None, all_homes=False, config=None, row_context=None, store=None)
 
 Put `session`’s item off until a preset time, or until it changes, whichever first.
 
@@ -154,6 +154,11 @@ Put `session`’s item off until a preset time, or until it changes, whichever f
 `tomorrow`, `change` – with the hours from the config file’s `[attention]`
 table. `plan` is the optional one-line next step; `on_change=False` keeps it asleep
 through changes, which `change` (no time at all) refuses.
+
+`until` is an absolute wake time instead of a preset (an ISO 8601 time, or a
+`datetime`; a naive one is local): for a caller that carries a tap made earlier, who
+computes the time itself (#183). It is stored as given; one already past is due at
+once. Give a preset or `until`, not both.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
