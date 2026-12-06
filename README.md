@@ -541,6 +541,18 @@ A connector whose client asks the person before each call (claude.ai's approval 
 
 **The trade.** With the card off and `owner_screen = false`, anything that can make the client call the tool (a page or document the model read, telling it to) can message a live session, up to the hourly limit. What still bounds it: the limit, the note under every message, and each session's own permission rules and checks, which the message cannot raise. Keep the tool on "ask" unless that trade is the one you want.
 
+### Sessions on another machine (#284)
+
+The courier runs on one machine, and by default it delivers only to sessions on that machine: a message for a session on another one goes to the watching session. To reach another machine's sessions, name its home (a `[[homes]]` entry with `remote = true`, the synced copy the roster reads) and the ssh destination of that machine:
+
+```toml
+[courier]
+deliver_hosts = {server = "my-ssh-alias"}       # empty by default: nothing crosses machines
+deliver_command = "/path/to/bin/crowsnest"       # the far side's, if ssh's PATH lacks it
+```
+
+A message for a session in that home then goes over `ssh -T -o BatchMode=yes`, with the text on stdin, to `crowsnest post SESSION_ID` on that machine. The far side checks everything again against its own records, as a local delivery does: the session is live there (never one it only sees through a synced copy, so there is no second hop), its home sets `crossSessionInbound = "accept"`, and it is idle. It posts the text exactly, and a text it already posted to that session within a day is not posted again, so a retry after a lost answer delivers nothing twice. Any refusal or failure of the hop holds the message, as a busy session does. The hourly limit, the burst, the screen and the approval card all stay with the one courier. Only the courier's own config file names a host; no message or document can.
+
 ### The hourly limit: messages wait their turn, and only you raise it (#288)
 
 A connector's messages carry its hourly limit (`--max-per-hour N`, pinned by its gate). Past it, nothing fails: the courier releases at most N of that source's messages in any hour, oldest first, and a later message never overtakes an earlier one. `intent put` says on a second line that the message is queued behind the limit, and `intent status ID` gives its place (`waiting for the hourly limit (10 an hour from claude-ai): 2 ahead of it; room from about 18:05 UTC`). A message still waiting can be withdrawn. `intent put` refuses only when three hours' worth already wait, so a flood stays bounded, and a waiting message is screened when its turn comes, like any other.
