@@ -114,7 +114,9 @@ def test_later_until_stores_the_given_time_unchanged(home, capsys):
 
 
 def test_later_until_in_the_past_is_due_at_once_and_bad_input_is_refused(home, capsys):
-    main(["later", "shipper", "--until", "2001-01-01T00:00:00+00:00", "--home", str(home)])
+    main(
+        ["later", "shipper", "--until", "2001-01-01T00:00:00+00:00", "--home", str(home)]
+    )
     past = json.loads(capsys.readouterr().out)
     assert attention.instant(past["later"]["until"]) < datetime.now(timezone.utc)
     from crowsnest import tools
