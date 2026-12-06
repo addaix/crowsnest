@@ -23,7 +23,7 @@ import json
 import subprocess
 from collections.abc import Callable, Iterable, Mapping
 
-__all__ = ["WAITING_STATES", "read", "blocked", "blocked_background"]
+__all__ = ["WAITING_STATES", "blocked", "blocked_background", "read"]
 
 #: The states of a background session that wait on the person.
 WAITING_STATES = ("blocked", "failed")

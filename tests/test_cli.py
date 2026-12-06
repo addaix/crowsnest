@@ -469,9 +469,7 @@ def _bridge(home, pid, bridge):
     path.write_text(json.dumps(rec))
 
 
-def test_link_prints_the_claude_ai_link_and_says_plainly_when_there_is_none(
-    home, capsys
-):
+def test_link_prints_the_claude_ai_link_and_says_plainly_when_there_is_none(home, capsys):
     """#252: the apps have no search by name, so crowsnest names the link."""
     _bridge(home, 103, "session_01Abc")
     main(["link", "shipper", "--home", str(home)])
@@ -503,8 +501,14 @@ def test_the_roster_lists_blocked_background_sessions_the_registry_cannot(
     def fake(**kw):
         return agents.blocked(
             [
-                {"kind": "background", "state": "blocked", "name": "printer-diagnose",
-                 "sessionId": "9458fe9f", "cwd": "/w", "startedAt": 1_700_000_000_000},
+                {
+                    "kind": "background",
+                    "state": "blocked",
+                    "name": "printer-diagnose",
+                    "sessionId": "9458fe9f",
+                    "cwd": "/w",
+                    "startedAt": 1_700_000_000_000,
+                },
                 {"kind": "background", "state": "done", "name": "finished-one"},
                 {"kind": "interactive", "status": "idle", "name": "fixer"},
             ]
@@ -512,7 +516,9 @@ def test_the_roster_lists_blocked_background_sessions_the_registry_cannot(
 
     monkeypatch.setattr(agents, "blocked_background", fake)
     main(["--home", str(home)])
-    assert "background" not in capsys.readouterr().out  # a named home keeps the registry alone
+    assert (
+        "background" not in capsys.readouterr().out
+    )  # a named home keeps the registry alone
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(home))
     main([])
     out = capsys.readouterr().out

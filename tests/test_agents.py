@@ -9,12 +9,41 @@ import json
 from crowsnest import agents
 
 ENTRIES = [
-    {"id": "6db2579d", "cwd": "/w/a", "kind": "background", "startedAt": 1_789_140_374_607,
-     "sessionId": "6db2579d-11fe", "name": "twp-little-issues", "state": "blocked"},
-    {"id": "1175b09c", "cwd": "/w/b", "kind": "background", "startedAt": 1_791_430_530_787,
-     "sessionId": "1175b09c-b3d9", "name": "swatches", "state": "failed"},
-    {"id": "aa", "cwd": "/w/c", "kind": "background", "startedAt": 1, "name": "x", "state": "working"},
-    {"pid": 1, "cwd": "/w/d", "kind": "interactive", "startedAt": 2, "sessionId": "s", "name": "i", "status": "idle"},
+    {
+        "id": "6db2579d",
+        "cwd": "/w/a",
+        "kind": "background",
+        "startedAt": 1_789_140_374_607,
+        "sessionId": "6db2579d-11fe",
+        "name": "twp-little-issues",
+        "state": "blocked",
+    },
+    {
+        "id": "1175b09c",
+        "cwd": "/w/b",
+        "kind": "background",
+        "startedAt": 1_791_430_530_787,
+        "sessionId": "1175b09c-b3d9",
+        "name": "swatches",
+        "state": "failed",
+    },
+    {
+        "id": "aa",
+        "cwd": "/w/c",
+        "kind": "background",
+        "startedAt": 1,
+        "name": "x",
+        "state": "working",
+    },
+    {
+        "pid": 1,
+        "cwd": "/w/d",
+        "kind": "interactive",
+        "startedAt": 2,
+        "sessionId": "s",
+        "name": "i",
+        "status": "idle",
+    },
     {"kind": "background", "state": "blocked"},  # no name and no id: nothing to show
 ]
 
