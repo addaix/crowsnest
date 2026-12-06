@@ -44,6 +44,7 @@ the free percentage. Without the extra the cap applies only when ``max_sessions`
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -836,11 +837,19 @@ def check_prompt_empty(session: LiveSession, ctx: ReapContext) -> str | None:
     """Keep the session while its prompt box holds text it has not sent (#377): closing
     it would lose that text, which no transcript holds. A session with no pane to read
     keeps nothing; a pane whose box cannot be found keeps it (doubt keeps)."""
+    return _unsent_reason(session, ctx.peek)
+
+
+def _unsent_reason(
+    session: LiveSession, peek: Callable[[LiveSession], str | None]
+) -> str | None:
+    """Why the session's prompt box keeps it, or ``None``: text typed and not sent, or a
+    box that cannot be read on a pane that exists."""
     from crowsnest.prompt import unsent_text
 
     if session.status not in RESTING:
         return None  # check_resting keeps it already; no capture needed
-    pane = ctx.peek(session)
+    pane = peek(session)
     if pane is None:
         return None
     text = unsent_text(pane)
@@ -910,13 +919,15 @@ def _reasons_each(
     replacement worker takes its place so the queue goes on; the stuck one is a daemon
     thread, abandoned: it ends with its own ``git``/``gh`` timeouts and never holds the
     process's exit. ``progress(done, total)`` is called as each session's result is taken,
-    in order. ``workers=1`` is the sequential walk, in this thread.
+    in order. ``workers=1`` with no ``timeout`` is the sequential walk, in this thread; with a
+    ``timeout`` it is one worker, so a single session (``close <one id>``) is bounded too
+    (#400): a walk in this thread could not be cut short.
     """
     import queue
     import threading
 
     total = len(sessions)
-    if workers <= 1 or total <= 1:
+    if timeout is None and (workers <= 1 or total <= 1):
         out = []
         for n, s in enumerate(sessions, 1):
             out.append(_reasons(s, ctx, checks))
@@ -929,6 +940,7 @@ def _reasons_each(
     results: list[list[str] | None] = [None] * total
     began: list[float | None] = [None] * total
     finished = [threading.Event() for _ in range(total)]
+    settle = threading.Lock()  # one answer per session: the check's, or the timeout's
 
     def work() -> None:
         while True:
@@ -941,9 +953,10 @@ def _reasons_each(
                 found = _reasons(sessions[i], ctx, checks)
             except BaseException as exc:  # noqa: BLE001 -- unable to tell keeps it
                 found = [f"checks could not tell: {exc}"]
-            if not finished[i].is_set():  # a timed-out one's late answer is dropped
-                results[i] = found
-                finished[i].set()
+            with settle:
+                if not finished[i].is_set():  # a timed-out one's late answer is dropped
+                    results[i] = found
+                    finished[i].set()
 
     def start() -> None:
         threading.Thread(target=work, daemon=True, name="crowsnest-plan").start()
@@ -958,10 +971,12 @@ def _reasons_each(
                 timeout is not None
                 and since is not None
                 and time.monotonic() - since > timeout
-                and not finished[i].is_set()
             ):
-                results[i] = [f"{TIMED_OUT} after {timeout:.0f}s: kept"]
-                finished[i].set()
+                with settle:
+                    if finished[i].is_set():
+                        break
+                    results[i] = [f"{TIMED_OUT} after {timeout:g}s: kept"]
+                    finished[i].set()
                 start()  # the stuck worker is lost to the queue; replace it
         out.append(results[i] or [])
         if progress:
@@ -1083,11 +1098,14 @@ def sigterm_closer(
     reread: Callable[[LiveSession], dict | None] = _record,
     kill: Callable[[int, int], None] = os.kill,
     wait: float = EXIT_WAIT,
+    peek: Callable[[LiveSession], str | None] | None = None,
 ) -> str:
     """Close a session the plan chose, after checking it is still that session, at rest.
 
     Re-reads its registry record: the same session id, still ``idle``, its status
-    unchanged since the plan, and its pid still a ``claude``. Then SIGTERM -- a clean exit,
+    unchanged since the plan, its pid still a ``claude``, and its prompt box (``peek``, as
+    the plan's check reads it) still without unsent text: the plan can take minutes, and
+    typing changes no registry status (#408). Then SIGTERM -- a clean exit,
     which removes the registry record and ends a tmux session whose command it is. Never
     SIGKILL: a session that does not exit is reported, not forced.
     """
@@ -1101,6 +1119,8 @@ def sigterm_closer(
         return "kept: its status changed since the plan"
     if not is_alive(session.pid) or not same_process(session.pid, rec):
         return "kept: its pid is no longer that claude"
+    if peek is not None and (why := _unsent_reason(session, peek)):
+        return f"kept: {why}"
     kill(session.pid, signal.SIGTERM)
     deadline = time.monotonic() + wait
     while time.monotonic() < deadline:
@@ -1279,7 +1299,8 @@ def _close_each(
     ``data_dir()/guard/reaped.jsonl``, plus ``why`` (what started the run: ``nightly``,
     ``memory``) when given.
     """
-    closer = sigterm_closer if closer is None else closer
+    if closer is None:
+        closer = functools.partial(sigterm_closer, peek=peek_tmux())
     log = Path(log_path) if log_path else data_dir() / "guard" / "reaped.jsonl"
     closed: list[dict] = []
     for s in sessions:

@@ -607,6 +607,27 @@ def test_a_session_whose_checks_outlast_the_timeout_is_kept_not_closed():
     assert rows[1]["keep_because"][0].startswith(guard.TIMED_OUT)
 
 
+@pytest.mark.parametrize("sessions_n,workers", [(1, 4), (3, 1), (1, 1)])
+def test_a_timeout_bounds_one_session_and_a_single_worker_too(sessions_n, workers):
+    """#400: ``close <one id>`` used to walk in this thread and wait for a hung check."""
+    import time as _time
+
+    def stuck(session, ctx):
+        _time.sleep(1.0)
+
+    began = _time.monotonic()
+    rows = guard.plan(
+        sessions=[_session(i + 1) for i in range(sessions_n)],
+        ctx=_ctx(),
+        checks=(stuck,),
+        workers=workers,
+        timeout=0.1,
+    )
+    assert _time.monotonic() - began < 0.1 * sessions_n + 0.8
+    assert all(not r["close"] for r in rows)
+    assert all(r["keep_because"][0].startswith(guard.TIMED_OUT) for r in rows)
+
+
 def test_a_queue_of_fast_sessions_longer_than_the_pool_is_not_timed_out():
     """The timeout is per session from its start, not a deadline for the whole run."""
     import time as _time
@@ -761,6 +782,71 @@ def test_the_closer_keeps_a_session_that_woke_up_since_the_plan():
         )
         assert said in got
     assert killed == []
+
+
+def test_the_closer_reads_the_prompt_box_again_and_keeps_typed_text():
+    """#408: the plan read an empty box; the person typed while it ran its other checks."""
+    s = _session()
+    killed = []
+    panes = {"text": "half-written instructions"}
+
+    def peek(_):
+        return PANE_WITH.format(panes["text"])
+
+    got = guard.sigterm_closer(
+        s,
+        reread=lambda _: _rec(s),
+        kill=lambda pid, sig: killed.append(pid),
+        is_alive=lambda p: True,
+        peek=peek,
+    )
+    assert got.startswith("kept: its prompt holds unsent text") and killed == []
+    # an unreadable box on a pane that exists keeps it, and no pane at all keeps nothing
+    unreadable = guard.sigterm_closer(
+        s,
+        reread=lambda _: _rec(s),
+        kill=lambda pid, sig: killed.append(pid),
+        is_alive=lambda p: True,
+        peek=lambda _: "no box here",
+    )
+    assert "could not be read" in unreadable and killed == []
+    gone = iter([True, False])
+    assert (
+        guard.sigterm_closer(
+            s,
+            reread=lambda _: _rec(s),
+            kill=lambda pid, sig: killed.append(pid),
+            is_alive=lambda p: next(gone),
+            peek=lambda _: None,
+        )
+        == "closed"
+    )
+
+
+def test_a_close_without_a_closer_reads_the_prompt_box_through_the_tmux_peek(
+    tmp_path, monkeypatch
+):
+    """#408: the default closer carries ``peek_tmux()``; conftest stubs the real reader."""
+    seen = []
+    monkeypatch.setattr(
+        guard, "peek_tmux", lambda: lambda session: PANE_WITH.format("typed words")
+    )
+    monkeypatch.setattr(
+        guard,
+        "sigterm_closer",
+        lambda session, **kw: seen.append(kw["peek"](session)) or "kept: test",
+    )
+    out = guard._close_each(
+        [_session(1)],
+        settings=GuardSettings(),
+        closer=None,
+        log_path=tmp_path / "reaped.jsonl",
+        by="test",
+    )
+    assert "typed words" in seen[0] and out[0]["result"] == "kept: test"
+
+
+PANE_WITH = "─" * 20 + "\n❯ {}\n" + "─" * 20 + "\n"
 
 
 def test_the_closer_keeps_a_pid_that_is_no_longer_a_claude():

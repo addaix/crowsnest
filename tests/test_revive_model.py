@@ -350,3 +350,47 @@ def test_killed_sessions_falls_back_to_the_event_logs_batch_of_exits(tmp_path):
         )
         == []
     )
+
+
+def test_sessions_the_reaper_or_close_ended_are_not_revived_as_killed(tmp_path):
+    """#398: five or more deliberate closes in a row look like a kill in the log."""
+    home = tmp_path / "home"
+    (home / "sessions").mkdir(parents=True)
+    log = tmp_path / "events.jsonl"
+    rows = [
+        _exit_line(f"s{i}", f"w{i}", f"2026-12-05T10:00:{i:02d}+00:00", status="idle")
+        for i in range(6)
+    ]
+    log.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    for i in range(6):
+        _transcript(home, f"s{i}", {"type": "user", "cwd": CWD}, _request("m", "high"))
+    cfg = tmp_path / "none.toml"
+    ask = lambda: tools.killed_sessions(
+        home=home,
+        config=cfg,
+        events_path=log,
+        events_since="2026-12-01T00:00:00Z",
+        statuses=("busy", "waiting", "shell", "idle"),
+    )
+    assert len(ask()) == 6
+    from crowsnest.paths import data_dir
+
+    reaped = data_dir() / "guard" / "reaped.jsonl"
+    reaped.parent.mkdir(parents=True, exist_ok=True)
+    now = "2026-12-05T09:59:30Z"  # just before the registry saw them exit
+    reaped.write_text(
+        "".join(
+            json.dumps({"at": now, "session_id": f"s{i}", "result": result}) + "\n"
+            for i, result in enumerate(["closed", "closed", "closed", "closed"])
+        )
+        + json.dumps({"at": now, "session_id": "s4", "result": "kept: it became busy"})
+        + "\n"
+    )
+    # s0-s3 were closed on purpose; s4 was kept (so its exit was a kill); s5 is not in the log
+    assert sorted(k["session_id"] for k in ask()) == ["s4", "s5"]
+    # a session closed long before, then resumed and killed in this batch, is a kill
+    old = "2026-11-20T10:00:00Z"
+    reaped.write_text(
+        json.dumps({"at": old, "session_id": "s0", "result": "closed"}) + "\n"
+    )
+    assert "s0" in {k["session_id"] for k in ask()}
