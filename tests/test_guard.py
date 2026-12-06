@@ -1428,6 +1428,7 @@ def test_the_named_and_selector_checks_are_the_reapers_by_exclusion():
     assert guard.NAMED_CHECKS == (
         guard.check_protected,
         guard.check_resting,
+        guard.check_prompt_empty,
         guard.check_nothing_unlanded,
     )
     assert guard.SELECT_CHECKS == tuple(

@@ -619,6 +619,8 @@ class ReapContext:
     keeps git and pull-request answers for the run, so a shared checkout is asked once.
     ``claims`` maps a session id to its "can be archived" claim (:mod:`crowsnest.claims`);
     ``None`` reads :func:`crowsnest.claims.dflt_store` when a check first needs it.
+    ``peek(session)`` is its tmux pane with escapes, ``None`` when it has none
+    (:func:`crowsnest.prompt.dflt_peek` in a reaper run; nothing to read by default).
     """
 
     settings: GuardSettings
@@ -632,6 +634,7 @@ class ReapContext:
     prs: Callable[[str, str], list[dict]] | None = None
     memo: dict = field(default_factory=dict)
     claims: Mapping[str, Mapping] | None = None
+    peek: Callable[[LiveSession], str | None] = lambda session: None
 
 
 def _add_dirs(argv: Sequence[str] | None) -> list[str]:
@@ -790,6 +793,25 @@ def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None
     return None
 
 
+def check_prompt_empty(session: LiveSession, ctx: ReapContext) -> str | None:
+    """Keep the session while its prompt box holds text it has not sent (#377): closing
+    it would lose that text, which no transcript holds. A session with no pane to read
+    keeps nothing; a pane whose box cannot be found keeps it (doubt keeps)."""
+    from crowsnest.prompt import unsent_text
+
+    if session.status not in RESTING:
+        return None  # check_resting keeps it already; no capture needed
+    pane = ctx.peek(session)
+    if pane is None:
+        return None
+    text = unsent_text(pane)
+    if text is None:
+        return "its prompt box could not be read on its pane"
+    if text:
+        return f"its prompt holds unsent text ({len(text)} characters)"
+    return None
+
+
 #: The reaper's checks, cheap first. Each returns why the session is kept, or ``None``.
 #: ``nothing_unlanded`` runs git, so it runs only once every cheaper check has passed.
 DFLT_CHECKS: tuple[Callable[[LiveSession, ReapContext], str | None], ...] = (
@@ -797,6 +819,7 @@ DFLT_CHECKS: tuple[Callable[[LiveSession, ReapContext], str | None], ...] = (
     check_resting,
     check_idle_for,
     check_ledger_done,
+    check_prompt_empty,
     check_nothing_unlanded,
 )
 
@@ -941,7 +964,16 @@ def _context(
         parents=parents,
         callers=frozenset({me["session_id"]} - {""}),
         argv_of=_process_argv,
+        peek=peek_tmux(),
     )
+
+
+def peek_tmux() -> Callable[[LiveSession], str | None]:
+    """:func:`crowsnest.prompt.dflt_peek`, sharing one listing of the panes per run."""
+    from crowsnest.prompt import dflt_peek
+
+    memo: dict = {}
+    return lambda session: dflt_peek(session, memo=memo)
 
 
 def plan(
@@ -1546,6 +1578,7 @@ def archive_context(
         parents=frozenset(e.parent for e in from_records() if e.child in live_names),
         callers=frozenset({me["session_id"]} - {""}),
         argv_of=_process_argv,
+        peek=peek_tmux(),
     )
 
 
