@@ -38,8 +38,9 @@ import shlex
 import shutil
 import time
 import uuid
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
@@ -624,6 +625,7 @@ def tick(
     owner_sources: Iterable[str] = (),
     screen: Callable[[Mapping], str] | None = None,
     burst: int | Mapping[str, int] = 0,
+    limiter: Sequence[Rule] = (),
     deliver_hosts: Mapping[str, str] | None = None,
     deliver_command: str = "crowsnest",
 ) -> dict:
@@ -705,8 +707,19 @@ def tick(
       from the same release times: the rest wait in the same queue, oldest first, and
       their status line names both limits. It bounds what reaches a session: a released
       message held for a busy session is delivered later only while its source has
-      burst room. ``0`` (the default) is off. It is this machine's setting
-      (``[courier] burst_per_minute``): no document changes it.
+      burst room, and spends that room only when it goes. ``0`` (the default) is
+      off. It is this machine's setting (``[courier] burst_per_minute``): no document
+      changes it.
+    - ``limiter`` (#435) holds rules (:data:`Rule`) that run before the hourly limit
+      and the burst (:func:`rate_rule`, always last): each sees one source's queue,
+      oldest first, and names the messages that wait, with their line (which always
+      carries :data:`crowsnest.intents.QUEUE_MARK`); a rule that fails holds the rest
+      of that queue back. A held-back message takes no room, so the ones behind it may
+      go. :func:`per_session` is the first such rule. With a rule given, the courier
+      also keeps each session's release times per source (:class:`Ledger`). Empty (the
+      default): a tick releases as before. A release whose message sends nothing (the
+      screen refused it, its routing failed) gives its room back, whatever the rules;
+      one held for the owner's tap keeps it.
     - ``deliver_hosts`` (#284) maps a home's name (a synced copy of another machine's
       sessions) to the ssh destination of that machine: a message for a session there is
       delivered over ssh (:func:`crowsnest.switchboard.via_hosts`, running
@@ -728,6 +741,11 @@ def tick(
     if isinstance(owner_sources, str):
         raise TypeError("owner_sources is a collection of source names, not one string")
     owner_sources = tuple(owner_sources)
+    if callable(limiter) or isinstance(limiter, (str, bytes)):
+        raise TypeError("limiter is a collection of rules, not one rule")
+    limiter = tuple(limiter)
+    if not all(callable(rule) for rule in limiter):
+        raise TypeError("limiter holds rules: callables (source, queue, ledger)")
     burst_table = _burst_table(burst)
 
     def burst_of(source: str) -> int:
@@ -757,6 +775,10 @@ def tick(
 
     for collection in PULLED:
         copy(remote, str(mirror), collection)
+    # The intents, read once (#435): every write of this tick goes through ``save``,
+    # which keeps this copy current, so no later step reads the folder again.
+    index = _Collection(mirror, "intents")
+    save = index.write
 
     # Attention in: one document at a time, so one the page wrote badly holds up no other.
     for item, doc, _ in _docs(mirror, "attention"):
@@ -776,7 +798,7 @@ def tick(
         since = _iso(datetime.fromisoformat(since.replace("Z", "+00:00")) - EXPORT_MARGIN)
     for doc in tools.attention_export(since=since, store=store):
         item = str(doc.get("id") or "")
-        if DOC_ID.match(item) and _write(mirror / "attention" / f"{item}.json", doc):
+        if DOC_ID.match(item) and save(mirror / "attention" / f"{item}.json", doc):
             summary["exported"] += 1
 
     if find is None:
@@ -829,20 +851,44 @@ def tick(
         ]
         if kept:
             bursts[str(src)] = kept
-
-    def burst_room(source: str) -> int:
-        # How many more of ``source``'s messages may go out this minute.
-        recent = sum(
-            1
-            for t in bursts.get(source, ())
-            if (m := _moment(t)) is not None
-            and now - m < _intents.BURST_WINDOW - BURST_SLACK
-        )
-        return max(0, burst_of(source) - recent)
+    # The per-session rule's record (#435), kept only while a rule is given (or the state
+    # already has it): each session's release times per source, the sessions each source
+    # has messaged, and when its last minute of new sessions were first messaged.
+    targets: dict[str, dict[str, list[str]]] = {}
+    for src, by in (state.get("targets") or {}).items():
+        for target, stamps in (by or {}).items() if isinstance(by, dict) else ():
+            kept = [
+                t
+                for t in stamps or ()
+                if (m := _moment(t)) is not None and now - m < TARGET_WINDOW
+            ]
+            if kept:
+                targets.setdefault(str(src), {})[str(target)] = kept
+    known: dict[str, dict[str, str]] = {}
+    for src, by in (state.get("known") or {}).items():
+        kept = sorted(
+            (str(at), str(target))
+            for target, at in ((by or {}).items() if isinstance(by, dict) else ())
+            if (m := _moment(at)) is not None and now - m < KNOWN_FOR
+        )[-POSTED_KEPT:]
+        if kept:
+            known[str(src)] = {target: at for at, target in kept}
+    introduced: dict[str, list[str]] = {}
+    for src, stamps in (state.get("introduced") or {}).items():
+        kept = [
+            t
+            for t in stamps or ()
+            if (m := _moment(t)) is not None and now - m < _intents.BURST_WINDOW
+        ]
+        if kept:
+            introduced[str(src)] = kept
 
     def kept_extra() -> dict:
         return {
             **({"bursts": bursts} if bursts or "bursts" in state else {}),
+            **({"targets": targets} if targets or "targets" in state else {}),
+            **({"known": known} if known or "known" in state else {}),
+            **({"introduced": introduced} if introduced or "introduced" in state else {}),
             **({"limits": limits} if limits or "limits" in state else {}),
             **(
                 {"applied": applied[-POSTED_KEPT:]}
@@ -874,7 +920,7 @@ def tick(
 
     def remember() -> None:
         # Saved at once after a post, so a tick that dies later posts nothing twice.
-        _write(
+        save(
             mirror / STATE_FILE,
             {
                 **state,
@@ -883,6 +929,50 @@ def tick(
                 **kept_extra(),
             },
         )
+
+    # What this tick released, so a release that sent nothing gives its room back (#435).
+    granted: dict[str, tuple[str, bool, tuple[str, str | None] | None]] = {}
+
+    def grant(source: str, w: Waiting) -> None:
+        # Stamp a release: the hour, the burst, and (with a rule) its session.
+        released.setdefault(source, []).append(stamp)
+        stamped = bool(burst_of(source))
+        if stamped:
+            bursts.setdefault(source, []).append(stamp)
+        record = None
+        if limiter:
+            target = w.target
+            targets.setdefault(source, {}).setdefault(target, []).append(stamp)
+            seen = known.setdefault(source, {})
+            record = (target, seen.get(target))
+            if record[1] is None:
+                introduced.setdefault(source, []).append(stamp)
+            seen[target] = stamp
+        granted[w.intent] = (source, stamped, record)
+
+    def spent(intent: str, counted: str) -> None:
+        # #288's review: a release whose message went out keeps every stamp. One held for
+        # its busy session (or the watching session) keeps its hour, and spends its burst
+        # room when it goes. One that sent nothing (refused, failed) gives it all back.
+        # One held for the owner's tap never comes here: it keeps its room, since a card
+        # and a push spend the owner's attention.
+        got = granted.pop(intent, None)
+        if got is None or counted in WENT_OUT:
+            return
+        source, stamped, record = got
+        if stamped:
+            _take(bursts.get(source), stamp)
+        if counted != "held":
+            _take(released.get(source), stamp)
+            if record is not None:
+                target, before = record
+                _take(targets.get(source, {}).get(target), stamp)
+                if before is None:
+                    known.get(source, {}).pop(target, None)
+                    _take(introduced.get(source), stamp)
+                else:
+                    known.setdefault(source, {})[target] = before
+        remember()
 
     def route(intent: str, doc: dict, path: Path) -> dict:
         # One intent at a time: a document that breaks routing fails alone, and the
@@ -921,12 +1011,13 @@ def tick(
                 "counted": "answered",
             }
         summary[routed["counted"]] += 1
+        spent(intent, routed["counted"])
         if routed.get("logged") and intent not in logged:
             logged.append(intent)
         if routed["counted"] == "delivered" or routed.get("posted"):
             posted.append(intent)
             remember()
-        _write(path, routed["doc"])
+        save(path, routed["doc"])
         return routed
 
     tried: dict[str, str] = dict(state.get("tried") or {})
@@ -1005,7 +1096,7 @@ def tick(
 
     def hold_for_approval(intent: str, doc: dict, path: Path) -> None:
         if intent in posted:  # already delivered once: a re-queued id is not sent again
-            _write(
+            save(
                 path,
                 {
                     **doc,
@@ -1031,7 +1122,7 @@ def tick(
             "answer": awaiting(_iso(expires), intent),
             "answered_at": stamp,
         }
-        _write(path, held)
+        save(path, held)
         summary["awaiting"] = summary.get("awaiting", 0) + 1
         announce_once(intent, held)
 
@@ -1050,7 +1141,7 @@ def tick(
             "answered_at": stamp,
             **fields,
         }
-        _write(path, done)
+        save(path, done)
         return done
 
     routed_now: set[str] = set()  # approved and routed in this tick: not routed twice
@@ -1065,7 +1156,7 @@ def tick(
         # The raises of ``source``'s limit still waiting for the owner's tap.
         return [
             (i, d, pth)
-            for i, d, pth in _docs(mirror, "intents")
+            for i, d, pth in index
             if i != but
             and str(d.get("kind") or "") == _intents.LIMIT
             and d.get("delivery") == APPROVAL
@@ -1088,7 +1179,7 @@ def tick(
             or doc.get("text") != _intents.limit_text(source, per_hour)
             or source == CONSOLE_SOURCE
         ):
-            _write(
+            save(
                 path,
                 {
                     **doc,
@@ -1113,7 +1204,7 @@ def tick(
             + (" (paused)" if per_hour == 0 else "")
             + f", was {'not set' if was is None else was}; {how}"
         )
-        _write(
+        save(
             path,
             {
                 **doc,
@@ -1161,7 +1252,7 @@ def tick(
             or not 0 <= per_hour <= _intents.MAX_LIMIT
             or source == CONSOLE_SOURCE
         ):
-            _write(
+            save(
                 path,
                 {
                     **doc,
@@ -1191,7 +1282,7 @@ def tick(
             hold_for_approval(intent, doc, path)
         elif limit_cards(source, but=intent):
             # One raise at a time waits for the owner: no flood of cards and pushes.
-            _write(
+            save(
                 path,
                 {
                     **doc,
@@ -1215,9 +1306,8 @@ def tick(
         if not DOC_ID.match(of):
             return close("failed", "that names no intent")
         target_path = mirror / "intents" / f"{of}.json"
-        try:
-            target = json.loads(target_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        target = index.get(of)
+        if target is None:
             return close("failed", "no such intent in the courier's mirror")
         if not isinstance(target, dict) or str(target.get("kind") or "") not in (
             *HANDED,
@@ -1254,7 +1344,7 @@ def tick(
         of = str(doc.get("of") or "")
 
         def close(status: str, reply: str) -> None:
-            _write(
+            save(
                 path,
                 {
                     **doc,
@@ -1274,9 +1364,8 @@ def tick(
         if not DOC_ID.match(of):
             return close("failed", "that names no held intent")
         target_path = mirror / "intents" / f"{of}.json"
-        try:
-            target = json.loads(target_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        target = index.get(of)
+        if target is None:
             return close("failed", "no such held intent in the courier's mirror")
         approval = target.get("approval") if isinstance(target, dict) else None
         if not isinstance(approval, dict) or target.get("delivery") != APPROVAL:
@@ -1309,7 +1398,7 @@ def tick(
         remember()
         was = {**approval, "state": "approved", "decided_at": stamp}
         newest = {**target, "approval": was}
-        _write(target_path, newest)
+        save(target_path, newest)
         if str(target.get("kind") or "") == _intents.LIMIT:
             done = set_limit(
                 of, newest, target_path, how=f"approved on the page at {stamp[11:16]} UTC"
@@ -1330,7 +1419,7 @@ def tick(
     # Decisions first: a tap and the intent it names may be pulled in one tick.
     taps = [
         (intent, doc, path)
-        for intent, doc, path in _docs(mirror, "intents")
+        for intent, doc, path in index
         if str(doc.get("kind") or "") in (*DECISIONS, WITHDRAW)
         and doc.get("status", "queued") == "queued"
     ]
@@ -1343,7 +1432,7 @@ def tick(
 
             log_failure(f"courier: decision {intent} could not be applied: {exc!r}")
             summary["skipped"] += 1
-            _write(
+            save(
                 path,
                 {
                     **doc,
@@ -1355,7 +1444,7 @@ def tick(
 
     # A limited source's floor: the smallest limit its waiting messages carry, never above
     # DFLT_LIMIT, so no document (nor an old one, nor a higher pin) can raise it.
-    for _, doc, _ in _docs(mirror, "intents"):
+    for _, doc, _ in index:
         rate = doc.get(_intents.RATE)
         per = rate.get("per_hour") if isinstance(rate, dict) else None
         source = source_of(doc)
@@ -1371,7 +1460,7 @@ def tick(
     # Limit changes first, in the order they were asked, so a pause stops this very tick.
     changes = [
         (_order(intent, doc), intent, doc, path)
-        for intent, doc, path in _docs(mirror, "intents")
+        for intent, doc, path in index
         if str(doc.get("kind") or "") == _intents.LIMIT
         and doc.get("status", "queued") == "queued"
     ]
@@ -1396,7 +1485,7 @@ def tick(
         )
 
     queues: dict[str, list[tuple[tuple, str]]] = {}
-    for intent, doc, _ in _docs(mirror, "intents"):
+    for intent, doc, _ in index:
         if (
             str(doc.get("kind") or "") in HANDED
             and doc.get("status", "queued") == "queued"
@@ -1405,40 +1494,36 @@ def tick(
         ):
             queues.setdefault(source_of(doc), []).append((_order(intent, doc), intent))
     waiting: dict[str, str] = {}  # intent -> its status line while it waits
+    ledger = Ledger(
+        now=now,
+        per_hour=lambda source: effective(source) or 0,
+        per_minute=burst_of,
+        released=released,
+        bursts=bursts,
+        targets=targets,
+        known=known,
+        introduced=introduced,
+    )
     for source, items in queues.items():
         items.sort()
-        cap = effective(source)
-        cap = 0 if cap is None else cap
-        gone = released.setdefault(source, [])
-        room = max(0, cap - len(gone))
-        if burst_of(source):  # and at most that many in any minute (#290)
-            room = min(room, burst_room(source))
-        for _ in items[:room]:
-            gone.append(stamp)
-            if burst_of(source):
-                bursts.setdefault(source, []).append(stamp)
-        for ahead, (_, intent) in enumerate(items[room:]):
-            waiting[intent] = rate_line(
-                source,
-                cap,
-                ahead,
-                gone,
-                burst=burst_of(source),
-                bursts=bursts.get(source, ()),
-            )
+        released.setdefault(source, [])
+        queue = [Waiting(intent, index.get(intent) or {}) for _, intent in items]
+        held = _held_back(source, queue, (*limiter, rate_rule), ledger)
+        for w in queue:
+            if w.intent not in held:
+                grant(source, w)
+        waiting.update(held)
     if any(released.values()):
         remember()
 
     # Intents: answer what disk can answer, hand the rest to a session, in the order they
     # were queued (so the messages one source may release go oldest first).
-    for intent, doc, path in sorted(
-        _docs(mirror, "intents"), key=lambda t: _order(t[0], t[1])
-    ):
+    for intent, doc, path in sorted(index, key=lambda t: _order(t[0], t[1])):
         if intent in routed_now:
             continue
         if intent in waiting:
             if doc.get("answer") != waiting[intent]:
-                _write(path, {**doc, "answer": waiting[intent]})
+                save(path, {**doc, "answer": waiting[intent]})
             summary["waiting"] = summary.get("waiting", 0) + 1
             continue
         if doc.get("delivery") == APPROVAL and doc.get("status", "queued") == "handed":
@@ -1466,7 +1551,7 @@ def tick(
                     line = awaiting(str(approval.get("expires_at") or ""), intent)
                     if doc.get("answer") != line:  # held before the page was named
                         doc = {**doc, "answer": line}
-                        _write(path, doc)
+                        save(path, doc)
                     announce_once(intent, doc)
             continue
         if doc.get("status", "queued") == "handed" and doc.get("delivery") == PENDING:
@@ -1496,10 +1581,10 @@ def tick(
             elif again and intent not in posted:
                 source = source_of(doc)
                 bursting = burst_of(source) and limited(doc)
-                if bursting and not burst_room(source):
+                if bursting and not ledger.burst_room(source):
                     continue  # its source's burst is spent: it waits for its session still
                 routed = route(intent, doc, path)
-                if bursting and routed["counted"] == "delivered":
+                if bursting and routed["counted"] in WENT_OUT:
                     bursts.setdefault(source, []).append(stamp)
                     remember()
             continue
@@ -1514,7 +1599,7 @@ def tick(
             text = screened_text(str(doc.get("text") or ""))
             if text != doc.get("text"):
                 doc = {**doc, "text": text}
-                _write(path, doc)
+                save(path, doc)
             screened.append(intent)
             remember()
             try:
@@ -1527,7 +1612,8 @@ def tick(
                 log_failure(f"courier: intent {intent}: the screen failed: {exc!r}")
                 verdict = "hold"
         if verdict == "refuse":
-            _write(
+            spent(intent, "refused")
+            save(
                 path,
                 {
                     **doc,
@@ -1589,7 +1675,7 @@ def tick(
         else:
             reply, status = UNKNOWN_KIND, "failed"
             summary["answered"] += 1
-        _write(path, {**doc, "status": status, "answer": reply, "answered_at": stamp})
+        save(path, {**doc, "status": status, "answer": reply, "answered_at": stamp})
 
     if record is not None:
         try:
@@ -1604,14 +1690,14 @@ def tick(
             summary["record_failed"] = 1
 
     # What the page paints between publishes.
-    _write(
+    save(
         mirror / "live" / "roster.json",
         live(home=home, all_homes=all_homes, config=config),
     )
-    _write(mirror / "console" / "heartbeat.json", {"at": stamp})
+    save(mirror / "console" / "heartbeat.json", {"at": stamp})
     # The limits the owner set, for senders on the store's machine to count against
     # (tw_platform#742); this machine's state stays the one the releases obey.
-    _write(
+    save(
         mirror / "console" / f"{_intents.LIMITS_DOC}.json",
         {
             "limits": {
@@ -1637,7 +1723,7 @@ def tick(
             from crowsnest.hook import log_failure
 
             log_failure(f"courier: the outcome push failed: {exc!r}")
-    _write(
+    save(
         mirror / STATE_FILE,
         {**state, "exported": stamp, "ticked": stamp}
         | ({"posted": posted[-POSTED_KEPT:]} if posted or "posted" in state else {})
@@ -1733,6 +1819,265 @@ def rate_line(
     when = f"; room from about {opens:%H:%M} UTC" if opens else ""
     rates = f"{cap} an hour and {burst} a minute" if burst else f"{cap} an hour"
     return f"{QUEUE_MARK} ({rates} from {source}): {place}{when}"
+
+
+# The limits a waiting message passes (#435)
+#
+# One seam, ``tick(limiter=...)``: each rule sees one source's queue, oldest first, and
+# names the messages that wait, with the line each waits with. The hourly limit and the
+# burst are the last rule (:func:`rate_rule`) and always apply, so a rule can hold more
+# back but never let more through. Rules only decide: the courier stamps what it releases
+# in its own state, and a rule reads those stamps through a :class:`Ledger`.
+
+#: How long a session a source has messaged stays known to the per-session rule.
+KNOWN_FOR = timedelta(days=30)
+
+#: The longest window a per-session rule may count over: the stamps are kept this long.
+TARGET_WINDOW = timedelta(hours=1)
+
+#: The answers a release keeps: what went out (a delivery, a hand-off to the watcher).
+WENT_OUT = ("delivered", "handed")
+
+
+def target_of(doc: Mapping) -> str:
+    """The session a message is for, as the per-session rule counts it: its name, and its
+    home when it names one, case folded (so ``Fixer`` and ``fixer`` are one session).
+
+    >>> target_of({'session': 'Fixer'}), target_of({'session': 'fixer', 'home': 'Server'})
+    ('fixer', 'fixer@server')
+    """
+    name = str(doc.get("session") or "").strip().casefold()
+    home = str(doc.get("home") or "").strip().casefold()
+    return f"{name}@{home}" if home else name
+
+
+@dataclass(frozen=True)
+class Waiting:
+    """One message in its source's queue, as a limit rule sees it."""
+
+    intent: str
+    doc: Mapping
+
+    @property
+    def target(self) -> str:
+        return target_of(self.doc)
+
+
+@dataclass(frozen=True)
+class Ledger:
+    """What a limit rule reads: this tick's time, each source's limits, and what the
+    courier released, from its own state (never from a document).
+
+    ``released`` and ``bursts`` are each source's release times in the last hour and
+    minute; ``targets`` each session's, per source, in the last :data:`TARGET_WINDOW`;
+    ``known`` the sessions each source has messaged in :data:`KNOWN_FOR` (to the last
+    time); ``introduced`` when each source's last minute of new sessions were first
+    messaged. The last three are kept only while a rule is given.
+    """
+
+    now: datetime
+    per_hour: Callable[[str], int]
+    per_minute: Callable[[str], int]
+    released: Mapping[str, Sequence[str]]
+    bursts: Mapping[str, Sequence[str]]
+    targets: Mapping[str, Mapping[str, Sequence[str]]]
+    known: Mapping[str, Mapping[str, str]]
+    introduced: Mapping[str, Sequence[str]]
+
+    def within(self, stamps: Iterable[str], window: timedelta) -> list[datetime]:
+        """The times in ``stamps`` that fall in the ``window`` before now, oldest first."""
+        return sorted(
+            m for t in stamps if (m := _moment(t)) is not None and self.now - m < window
+        )
+
+    def burst_room(self, source: str) -> int:
+        """How many more of ``source``'s messages may go out this minute."""
+        from crowsnest.intents import BURST_WINDOW
+
+        recent = self.within(self.bursts.get(source, ()), BURST_WINDOW - BURST_SLACK)
+        return max(0, self.per_minute(source) - len(recent))
+
+
+#: A limit rule: ``(source, its queue oldest first, ledger) -> {intent: line}`` for the
+#: messages that wait; a message it does not name may go, as far as it is concerned.
+Rule = Callable[[str, Sequence[Waiting], Ledger], Mapping[str, str]]
+
+
+def rate_rule(source: str, queue: Sequence[Waiting], ledger: Ledger) -> dict[str, str]:
+    """The hourly limit and the burst (#288, #290): the oldest messages there is room for
+    go, the rest wait with their place in line (:func:`rate_line`). Always the last rule."""
+    cap = ledger.per_hour(source)
+    burst = ledger.per_minute(source)
+    gone = list(ledger.released.get(source, ()))
+    room = max(0, cap - len(gone))
+    if burst:  # and at most that many in any minute (#290)
+        room = min(room, ledger.burst_room(source))
+    going = [_iso(ledger.now)] * min(room, len(queue))
+    out = list(ledger.bursts.get(source, ())) + going if burst else []
+    return {
+        w.intent: rate_line(source, cap, ahead, gone + going, burst=burst, bursts=out)
+        for ahead, w in enumerate(queue[room:])
+    }
+
+
+@dataclass(frozen=True)
+class PerSession:
+    """The per-session rule (#435): at most ``messages`` from one source to one session
+    in ``minutes``, and at most ``new_per_minute`` sessions a minute that the source has
+    not messaged before (in :data:`KNOWN_FOR`), so a fan-out is spread out. ``0`` turns
+    either part off. Made by :func:`per_session`, which checks the numbers."""
+
+    messages: int = 0
+    minutes: float = 10
+    new_per_minute: int = 0
+
+    def __call__(
+        self, source: str, queue: Sequence[Waiting], ledger: Ledger
+    ) -> dict[str, str]:
+        from crowsnest.intents import BURST_WINDOW, QUEUE_MARK
+
+        window = timedelta(minutes=self.minutes)
+        sent = ledger.targets.get(source, {})
+        known = ledger.known.get(source, {})
+        # a once-a-minute scheduler's next tick must find the minute over (BURST_SLACK)
+        minute = BURST_WINDOW - BURST_SLACK
+        introduced = ledger.within(ledger.introduced.get(source, ()), minute)
+        going: dict[str, int] = {}  # target -> how many of this queue go to it
+        waits: dict[str, str] = {}
+        for w in queue:
+            target = w.target
+            if self.messages:
+                times = ledger.within(sent.get(target, ()), window)
+                times += [ledger.now] * going.get(target, 0)
+                if len(times) >= self.messages:
+                    opens = sorted(times)[-self.messages] + window
+                    waits[w.intent] = (
+                        f"{QUEUE_MARK} and the per-session limit ({self.messages} to "
+                        f"one session in {self.minutes:g} minutes from {source}): "
+                        f"room from about {opens:%H:%M} UTC"
+                    )
+                    continue
+            if self.new_per_minute and target not in known and target not in going:
+                if len(introduced) >= self.new_per_minute:
+                    opens = introduced[-self.new_per_minute] + BURST_WINDOW
+                    many = "s" if self.new_per_minute > 1 else ""
+                    waits[w.intent] = (
+                        f"{QUEUE_MARK} and the per-session limit ({self.new_per_minute} "
+                        f"new session{many} a minute from {source}): room from about "
+                        f"{opens:%H:%M} UTC"
+                    )
+                    continue
+                introduced.append(ledger.now)
+            going[target] = going.get(target, 0) + 1
+        return waits
+
+
+def per_session(
+    messages: int = 0, *, minutes: float = 10, new_per_minute: int = 0
+) -> PerSession:
+    """The per-session rule, its numbers checked (:func:`check_per_session`), with at
+    least one of ``messages`` and ``new_per_minute`` on.
+
+    >>> per_session(3).messages, per_session(new_per_minute=1).minutes
+    (3, 10)
+    """
+    check_per_session(messages, minutes=minutes, new_per_minute=new_per_minute)
+    if not (messages or new_per_minute):
+        raise ValueError(
+            "per_session: limits nothing (messages and new_per_minute are 0)"
+        )
+    return PerSession(messages, minutes, new_per_minute)
+
+
+def check_per_session(messages, *, minutes, new_per_minute) -> None:
+    """Raise ``ValueError`` unless ``messages`` and ``new_per_minute`` are whole numbers,
+    0 (off) to :data:`crowsnest.intents.MAX_LIMIT`, and ``minutes`` is over 0 and at most
+    an hour (:data:`TARGET_WINDOW`, how long the courier keeps each session's stamps)."""
+    from crowsnest.intents import MAX_LIMIT
+
+    def count(n) -> bool:
+        return isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= MAX_LIMIT
+
+    if not (count(messages) and count(new_per_minute)):
+        raise ValueError(
+            f"per_session: messages and new_per_minute are whole numbers, 0 (off) to "
+            f"{MAX_LIMIT}, not {messages!r} and {new_per_minute!r}"
+        )
+    if (
+        isinstance(minutes, bool)
+        or not isinstance(minutes, (int, float))
+        or not 0 < minutes <= TARGET_WINDOW.total_seconds() / 60
+    ):
+        raise ValueError(
+            f"per_session: minutes is over 0 and at most 60, not {minutes!r}"
+        )
+
+
+def _held_back(
+    source: str, queue: Sequence[Waiting], rules: Sequence[Rule], ledger: Ledger
+) -> dict[str, str]:
+    """The messages of ``source``'s queue that wait this tick, each with its line: each
+    rule in turn sees what the rules before it let through, and the first to hold a
+    message back names its line. A rule that fails holds the rest back (fails closed),
+    and a line always carries :data:`crowsnest.intents.QUEUE_MARK`, which the canary and
+    ``intent queued`` look for."""
+    from crowsnest.intents import QUEUE_MARK
+
+    held: dict[str, str] = {}
+    for rule in rules:
+        left = [w for w in queue if w.intent not in held]
+        if not left:
+            break
+        try:
+            said = {str(k): str(v) for k, v in dict(rule(source, left, ledger)).items()}
+        except Exception as exc:  # noqa: BLE001 -- a broken rule holds, never releases
+            from crowsnest.hook import log_failure
+
+            log_failure(f"courier: a limit rule failed for {source}: {exc!r}")
+            said = {w.intent: "a limit could not be checked; tried again" for w in left}
+        ids = {w.intent for w in left}
+        for intent, line in said.items():
+            if intent not in ids:
+                continue
+            if rule is not rate_rule:  # ours is plain; another rule's is made safe
+                line = publishable(line, limit=ANSWER_LIMIT)
+            held[intent] = line if QUEUE_MARK in line else f"{QUEUE_MARK}: {line}"
+    return held
+
+
+def _take(stamps: list[str] | None, stamp: str) -> None:
+    """Remove one ``stamp`` from ``stamps``, when it is there."""
+    if stamps and stamp in stamps:
+        stamps.remove(stamp)
+
+
+class _Collection:
+    """One collection of the mirror, read once a tick (#435) and kept current by every
+    write that goes through :meth:`write`, so a tick never reads its folder twice."""
+
+    def __init__(self, mirror: Path, name: str):
+        self.folder = mirror / name
+        self.docs = {i: (d, p) for i, d, p in _docs(mirror, name)}
+
+    def __iter__(self):
+        # A snapshot, in the folder's file order, as reading it again would give.
+        return iter(
+            [
+                (i, d, p)
+                for i, (d, p) in sorted(self.docs.items(), key=lambda kv: kv[1][1].name)
+            ]
+        )
+
+    def get(self, doc_id: str) -> dict | None:
+        """The current document of that id, or ``None``."""
+        return self.docs.get(doc_id, (None, None))[0]
+
+    def write(self, path: Path, doc: Mapping) -> bool:
+        """:func:`_write`, keeping this collection's copy current."""
+        changed = _write(path, doc)
+        if path.parent == self.folder and DOC_ID.match(path.stem):
+            self.docs[path.stem] = (dict(doc), path)
+        return changed
 
 
 #: What an ``ask`` with no text of its own asks: the status request the watcher used to

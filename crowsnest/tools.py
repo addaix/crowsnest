@@ -1770,6 +1770,17 @@ def courier(
         owner_sources=settings.owner_sources,
         screen=_courier_screen(settings),
         burst=settings.burst_per_minute,
+        limiter=(
+            (
+                _courier.per_session(
+                    settings.per_session,
+                    minutes=settings.per_session_minutes,
+                    new_per_minute=settings.new_sessions_per_minute,
+                ),
+            )
+            if settings.per_session or settings.new_sessions_per_minute
+            else ()
+        ),
         deliver_hosts=settings.deliver_hosts,
         deliver_command=settings.deliver_command,
     )

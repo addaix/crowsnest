@@ -959,6 +959,15 @@ class CourierSettings:
     #: back waits rather than asking for a tap, so it protects a voice setup too, and it
     #: is what makes a high hourly limit (``crowsnest intent limit``) safe.
     burst_per_minute: int | dict = 0
+    #: The per-session rule (#435), for every source the hourly limit queues: at most this
+    #: many of its messages to one session in ``per_session_minutes`` (at most 60); the
+    #: rest wait in the same queue. ``0``: off.
+    per_session: int = 0
+    per_session_minutes: float = 10.0
+    #: At most this many sessions a minute that a limited source has not messaged in 30
+    #: days; the rest wait, so a fan-out (one message to many sessions) is spread out.
+    #: ``0``: off.
+    new_sessions_per_minute: int = 0
     #: Ask a model to look at each owner-source message the deterministic screen let
     #: through (#434), and hold it for the owner's tap unless the model says ``ok``. It can
     #: only tighten, and is useful only where a hold can be tapped, so it is ignored with
@@ -1052,6 +1061,9 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         owner_sources = []       # e.g. ["claude-ai"]: its messages are the owner's words
         owner_screen = true      # false: their card is the only yes, nothing held
         burst_per_minute = 0     # e.g. 3, or {claude-ai = 3}: past it, a limited source waits (#290)
+        per_session = 0          # e.g. 3: at most that many to one session in ... (#435)
+        per_session_minutes = 10 # ... this many minutes (at most 60)
+        new_sessions_per_minute = 0   # e.g. 1: a fan-out to new sessions is spread out
         model_screen = false     # true: a model also looks at owner-source text; holds unless ok (#434)
         deliver_hosts = {}       # e.g. {server = "ssh-alias"}: remote homes reached (#284)
         deliver_command = "crowsnest"   # the far side's, a bare name or an absolute path
@@ -1110,6 +1122,19 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
             f"{MAX_LIMIT}, or a table of source = that (``*`` for the others), "
             f"not {burst}"
         )
+    from crowsnest.courier import check_per_session
+
+    try:
+        check_per_session(
+            got.per_session,
+            minutes=got.per_session_minutes,
+            new_per_minute=got.new_sessions_per_minute,
+        )
+    except ValueError as exc:
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}] per_session, per_session_minutes, "
+            f"new_sessions_per_minute: {exc}"
+        ) from None
     if got.deliver_hosts:
         from crowsnest.switchboard import via_hosts
 
