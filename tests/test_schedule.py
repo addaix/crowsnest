@@ -1,0 +1,311 @@
+"""Scheduled sessions (#225): whenthen starts `crowsnest spawn NAME --scheduled`."""
+
+from __future__ import annotations
+
+import importlib
+import shlex
+from types import SimpleNamespace
+
+import pytest
+
+from crowsnest import __main__ as cli
+from crowsnest import schedule, tools
+
+SPAWN = importlib.import_module(
+    "crowsnest.spawn"
+)  # the package's `spawn` is the function
+
+
+class FakeScheduler:
+    """whenthen's add/ls/show/runs/rm over dicts, with whenthen's own keyword names."""
+
+    def __init__(self):
+        self.jobs: dict[str, dict] = {}
+        self.history: dict[str, list[dict]] = {}
+        self.added: list[dict] = []
+
+    def add(
+        self, name, *, command, every=None, cron=None, overlap, timeout,
+        confirmed_by, source, replace, dry_run,
+    ):  # fmt: skip
+        self.added.append(
+            {
+                "name": name,
+                "command": command,
+                "every": every,
+                "cron": cron,
+                "confirmed_by": confirmed_by,
+                "source": source,
+            }
+        )
+        if name in self.jobs and not replace:
+            raise ValueError(f"a job named {name!r} exists")
+        trigger = (
+            {"kind": "every", "seconds": 604800}
+            if every
+            else {"kind": "cron", "expr": cron}
+        )
+        job = {
+            "name": name,
+            "trigger": trigger,
+            "task": {"kind": "command", "argv": shlex.split(command)},
+        }
+        if not dry_run:
+            self.jobs[name] = job
+        return {"echo": f"{name}: {every or cron}", "job": job, "warnings": []}
+
+    def ls(self):
+        return [{"name": n} for n in self.jobs]
+
+    def show(self, name):
+        if name not in self.jobs:
+            raise ValueError(f"no job named {name!r}")
+        return {"name": name, "state": "active", "when": "every 7d", "next": "soon",
+                "job": self.jobs[name], "runs": self.history.get(name, [])[:3]}  # fmt: skip
+
+    def runs(self, name, *, limit):
+        return self.history.get(name, [])[:limit]
+
+    def rm(self, name):
+        del self.jobs[name]
+        return {"removed": name, "kept_at": f"/trash/{name}"}
+
+
+def _session(label, status="idle"):
+    return SimpleNamespace(label=label, status=status)
+
+
+def _add(sched, **kw):
+    kw = {"cwd": "/w", "prompt": "go", "every": "1w", "confirmed_by": "me", **kw}
+    return schedule.add("weekly-review", scheduler=sched, **kw)
+
+
+def test_a_schedule_is_a_whenthen_job_running_a_scheduled_spawn():
+    sched = FakeScheduler()
+    out = _add(
+        sched,
+        prompt="-review the week",
+        home="/h/.claude",
+        permission_mode="acceptEdits",
+        model="sonnet",
+    )
+    assert out["job"] == "schedule-weekly-review"
+    argv = shlex.split(sched.added[0]["command"])
+    assert argv[:4] == ["crowsnest", "spawn", "weekly-review", "--scheduled"]
+    assert {"--cwd=/w", "--home=/h/.claude", "--model=sonnet"} <= set(argv)
+    assert "--permission-mode=acceptEdits" in argv
+    assert argv[-1] == "--prompt=-review the week"
+    assert sched.added[0]["every"] == "1w"
+    assert sched.added[0]["confirmed_by"] == "me"
+    assert sched.added[0]["source"] == "crowsnest schedule add"
+    assert schedule.target_of(argv) == "weekly-review"
+
+
+@pytest.mark.parametrize(
+    ("kw", "match"),
+    [
+        ({"every": "1w", "cron": "0 9 * * 1"}, "exactly one"),
+        ({"every": ""}, "exactly one"),
+        ({"prompt": "  "}, "needs its prompt"),
+        ({"confirmed_by": ""}, "confirmed-by"),
+    ],
+)
+def test_a_schedule_says_when_once_what_and_who_asked(kw, match):
+    with pytest.raises(ValueError, match=match):
+        _add(FakeScheduler(), **kw)
+
+
+def test_a_dry_run_needs_nobody_to_confirm():
+    sched = FakeScheduler()
+    _add(sched, confirmed_by="", dry_run=True)
+    assert sched.added and not sched.jobs
+
+
+@pytest.mark.parametrize("bad", ["", " w", "-w", "review-20261207-0900"])
+def test_names_that_would_not_read_back_are_refused(bad):
+    with pytest.raises(ValueError):
+        schedule.check_name(bad)
+
+
+def test_an_idle_earlier_run_does_not_stop_the_schedule():
+    """A Claude Code session never exits: an idle run must not block the next forever."""
+    assert schedule.blocked("w", [_session("w-20261130-0900", "idle")]) is None
+    assert schedule.blocked("w", [_session("w-other", "busy")]) is None
+    for status in ("busy", "shell", "waiting"):
+        assert status in schedule.blocked("w", [_session("w-20261130-0900", status)])
+    two = [_session("w-20261123-0900"), _session("w-20261130-0900")]
+    assert "2 runs of w are still open" in schedule.blocked("w", two)
+
+
+def test_the_listing_reads_each_schedules_own_home_and_ignores_other_jobs():
+    sched = FakeScheduler()
+    _add(sched, cron="0 9 * * 1", every="", home="/h/a")
+    sched.jobs["schedule-plain"] = {
+        "name": "schedule-plain",
+        "trigger": {"kind": "every", "seconds": 60},
+        "task": {"kind": "command", "argv": ["/bin/crowsnest", "spawn", "x", "--cwd=/w"]},
+    }
+    sched.history["schedule-weekly-review"] = [
+        {"status": "ok", "started_at": "2026-12-07T08:00:00+00:00"}
+    ]
+    homes_read = []
+
+    def sessions_of(home):
+        homes_read.append(home)
+        return [_session("weekly-review-notes"), _session("weekly-review-20261207-0900")]
+
+    (row,) = schedule.schedules(scheduler=sched, sessions_of=sessions_of)
+    assert homes_read == ["/h/a"] and row["home"] == "/h/a"
+    assert row["open_runs"] == [
+        {"label": "weekly-review-20261207-0900", "status": "idle"}
+    ]
+    assert row["last_status"] == "ok" and row["period_s"] is None
+    with pytest.raises(ValueError, match="not a scheduled session"):
+        schedule.remove("schedule-plain", scheduler=sched)
+    assert schedule.remove("weekly-review", scheduler=sched)["removed"] == (
+        "schedule-weekly-review"
+    )
+    assert schedule.schedules(scheduler=sched) == []
+
+
+def _stub_spawn(monkeypatch, live):
+    started, read = [], []
+
+    def sessions(**k):
+        read.append(k.get("home"))
+        return live
+
+    monkeypatch.setattr(cli.tools, "sessions", sessions)
+    monkeypatch.setattr(cli.tools, "dispatch_overlap", lambda *a, **k: {"items": []})
+
+    def spawned(name, **kw):
+        started.append({"name": name, **kw})
+        return {"name": name, "pid": 7, "session_id": "abcdef0123", "how": "tmux",
+                "model": "sonnet", "home": ""}  # fmt: skip
+
+    monkeypatch.setattr(cli, "_spawn", spawned)
+    return started, read
+
+
+def test_a_scheduled_spawn_is_named_for_its_run_and_waits_longer(monkeypatch):
+    started, _ = _stub_spawn(monkeypatch, [_session("weekly-review-20261130-0900")])
+    out = cli.spawn(
+        "weekly-review", cwd="/w", prompt="go", model="sonnet", scheduled=True
+    )
+    (run,) = started
+    assert (
+        schedule.is_run_of(run["name"], "weekly-review")
+        and run["name"] != "weekly-review"
+    )
+    assert run["wait"] >= schedule.SCHEDULED_WAIT
+    assert out.startswith(run["name"])
+
+
+def test_a_scheduled_spawn_reads_the_home_it_starts_in(monkeypatch, tmp_path):
+    started, read = _stub_spawn(monkeypatch, [])
+    cli.spawn("w", cwd="/w", prompt="go", scheduled=True, home=str(tmp_path))
+    assert read == [str(tmp_path)] and started[0]["home"] == str(tmp_path)
+
+
+def test_a_scheduled_spawn_starts_nothing_while_a_run_works_and_says_so(
+    monkeypatch, capsys
+):
+    started, _ = _stub_spawn(
+        monkeypatch, [_session("weekly-review-20261130-0900", "busy")]
+    )
+    with pytest.raises(SystemExit) as stop:
+        cli.spawn("weekly-review", cwd="/w", prompt="go", scheduled=True)
+    assert stop.value.code == schedule.EX_SKIPPED != 0  # whenthen records it as failed
+    assert capsys.readouterr().out.startswith("skipped: weekly-review-20261130-0900")
+    assert started == []
+
+
+def test_an_unscheduled_spawn_is_unchanged(monkeypatch):
+    started, read = _stub_spawn(monkeypatch, [_session("weekly-review", "busy")])
+    cli.spawn("weekly-review", cwd="/w", prompt="go", model="sonnet")
+    assert [s["name"] for s in started] == ["weekly-review"] and read == []
+
+
+def test_a_scheduled_spawn_cannot_resume(monkeypatch):
+    _stub_spawn(monkeypatch, [])
+    with pytest.raises(ValueError, match="cannot --resume"):
+        cli.spawn("w", cwd="/w", scheduled=True, resume="abc")
+
+
+def test_tools_pin_home_mode_and_absolute_folders(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "acct"))
+    monkeypatch.delenv("CROWSNEST_PROFILE", raising=False)
+    monkeypatch.setattr(SPAWN, "trusted", lambda folder, home=None: None)
+    extra = tmp_path / "extra"
+    extra.mkdir()
+    monkeypatch.chdir(tmp_path)
+    sched = FakeScheduler()
+    tools.schedule_add(
+        "w", cwd=str(tmp_path), prompt="go", every="1w", add_dirs="extra",
+        permission_mode="plan", confirmed_by="me", scheduler=sched,
+    )  # fmt: skip
+    argv = shlex.split(sched.added[0]["command"])
+    assert f"--home={(tmp_path / 'acct').resolve()}" in argv
+    assert f"--cwd={tmp_path.resolve()}" in argv
+    assert f"--add-dirs={extra.resolve()}" in argv
+    assert "--permission-mode=plan" in argv
+    with pytest.raises(ValueError, match="not a directory"):
+        tools.schedule_add(
+            "w", cwd=str(tmp_path / "nope"), prompt="go", every="1w",
+            confirmed_by="me", scheduler=sched,
+        )  # fmt: skip
+
+
+def test_an_untrusted_folder_is_refused_at_add(tmp_path, monkeypatch):
+    monkeypatch.setattr(SPAWN, "trusted", lambda folder, home=None: False)
+    with pytest.raises(ValueError, match="not a trusted folder"):
+        tools.schedule_add(
+            "w", cwd=str(tmp_path), prompt="go", every="1w", confirmed_by="me",
+            scheduler=FakeScheduler(),
+        )  # fmt: skip
+
+
+def test_against_the_real_whenthen_in_a_scratch_root(tmp_path, monkeypatch):
+    whenthen = pytest.importorskip("whenthen")
+    import shutil
+    from functools import partial
+
+    from whenthen import clocks
+
+    if shutil.which("crowsnest") is None:  # whenthen pins the program it finds on PATH
+        pytest.skip("no crowsnest command on PATH")
+
+    def refuse(argv, **kwargs):
+        raise AssertionError(f"a test ran {argv[0]} on the real machine")
+
+    monkeypatch.setattr(clocks, "_run", refuse)
+
+    class FakeClock:
+        name = "fake"
+
+        def status(self):
+            return {"clock": self.name, "installed": True}
+
+        def install(self):
+            return {"clock": self.name, "installed": True, "action": "installed"}
+
+        def remove(self):
+            return {"clock": self.name, "installed": False, "action": "removed"}
+
+    root = str(tmp_path / "whenthen")
+    sched = SimpleNamespace(
+        add=partial(whenthen.add, root=root, clock=FakeClock()),
+        ls=partial(whenthen.ls, root=root),
+        show=partial(whenthen.show, root=root),
+        runs=partial(whenthen.runs, root=root),
+        rm=partial(whenthen.rm, root=root),
+    )
+    _add(sched, prompt="go 'now'", home="/h", permission_mode="")
+    (row,) = schedule.schedules(scheduler=sched)
+    assert row["name"] == "weekly-review" and row["period_s"] == 7 * 86400
+    assert row["home"] == "/h"
+    stored = whenthen.show("schedule-weekly-review", root=root)["job"]
+    assert stored["task"]["argv"][-1] == "--prompt=go 'now'"
+    assert stored["policy"]["overlap"] == "skip" and stored["policy"]["timeout_s"] == 900
+    assert stored["confirmed_by"] == "me"
+    schedule.remove("weekly-review", scheduler=sched)

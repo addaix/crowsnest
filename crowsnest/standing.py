@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import re
 import shlex
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import PurePath
 
@@ -61,16 +61,72 @@ def _parse(at) -> datetime | None:
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
-def dflt_scheduler():
+def dflt_scheduler(what: str = "standing watches"):
     """The ``whenthen`` module, or an error saying how to get it."""
     try:
         import whenthen
     except ImportError as exc:
         raise ValueError(
-            "standing watches are kept by whenthen, which is not installed here: "
+            f"{what} are kept by whenthen, which is not installed here: "
             "pip install 'crowsnest[schedule]' (or whenthen)"
         ) from exc
     return whenthen
+
+
+def slug(text: str) -> str:
+    """``text`` as whenthen key characters.
+
+    >>> slug(' Burn TW/addaix ')
+    'burn-tw-addaix'
+    """
+    return _UNSAFE.sub("-", text.strip().lower()).strip("-._")
+
+
+def crowsnest_args(argv: Sequence[str]) -> list[str] | None:
+    """The arguments after ``crowsnest`` in a command line that runs it, else ``None``.
+
+    >>> crowsnest_args(['/v/bin/python', '-m', 'crowsnest', 'tell', 'x'])
+    ['tell', 'x']
+    >>> crowsnest_args(['C:/py/Scripts/crowsnest.exe', 'spawn'])
+    ['spawn']
+    >>> crowsnest_args(['/bin/rsync', '-a']) is None
+    True
+    """
+    argv = [str(a) for a in argv]
+    if len(argv) > 2 and argv[1:3] == ["-m", "crowsnest"]:
+        return argv[3:]
+    if argv and PurePath(argv[0]).stem.lower() == "crowsnest":
+        return argv[1:]
+    return None
+
+
+def job_rows(
+    scheduler, row_of: Callable[[Mapping, list | None], dict | None]
+) -> list[dict]:
+    """``row_of(shown, runs)`` for every whenthen job it does not return ``None`` for.
+
+    A job that cannot be read (removed meanwhile, a damaged record) is skipped, never
+    the whole listing; ``runs`` is up to :data:`RUNS_READ` runs when the scheduler can
+    say them, else ``None`` (``show``'s few).
+    """
+    rows = []
+    for summary in scheduler.ls():
+        name = summary.get("name")
+        if not name or "error" in summary:
+            continue
+        try:
+            shown = scheduler.show(name)
+            runs = (
+                scheduler.runs(name, limit=RUNS_READ)
+                if hasattr(scheduler, "runs")
+                else None
+            )
+        except (ValueError, KeyError, OSError):
+            continue
+        row = row_of(shown, runs)
+        if row:
+            rows.append(row)
+    return rows
 
 
 def job_name(session: str, label: str = "") -> str:
@@ -82,10 +138,10 @@ def job_name(session: str, label: str = "") -> str:
     'standing-burn-tw-addaix-queue-scan'
     """
     parts = [session, label] if label else [session]
-    slug = "-".join(_UNSAFE.sub("-", p.strip().lower()).strip("-._") for p in parts)
-    if not slug.strip("-"):
+    key = "-".join(slug(p) for p in parts)
+    if not key.strip("-"):
         raise ValueError(f"cannot make a job name from session {session!r}")
-    return (PREFIX + slug)[:80].rstrip("-._")
+    return (PREFIX + key)[:80].rstrip("-._")
 
 
 def tell_argv(
@@ -129,17 +185,11 @@ def target_of(argv: Sequence[str]) -> str | None:
     >>> target_of(['crowsnest', 'roster']) is None
     True
     """
-    argv = [str(a) for a in argv]
-    if len(argv) > 2 and argv[1:3] == ["-m", "crowsnest"]:
-        argv = ["crowsnest", *argv[3:]]
-    if (
-        len(argv) < 3
-        or PurePath(argv[0]).stem.lower() != "crowsnest"
-        or argv[1] != "tell"
-    ):
+    args = crowsnest_args(argv)
+    if not args or len(args) < 2 or args[0] != "tell":
         return None
     takes_value = {"--text", "-t", "--sender", "-s", "--home"}
-    rest = iter(argv[2:])
+    rest = iter(args[1:])
     for arg in rest:
         if arg in takes_value:
             next(rest, None)
@@ -259,20 +309,11 @@ def watches(
     ``session`` keeps only the watches addressed to that name. A job that cannot be read
     (removed meanwhile, a damaged record) is skipped, never the whole listing.
     """
-    sched = scheduler or dflt_scheduler()
-    rows = []
-    for summary in sched.ls():
-        name = summary.get("name")
-        if not name or "error" in summary:
-            continue
-        try:
-            shown = sched.show(name)
-            runs = sched.runs(name, limit=RUNS_READ) if hasattr(sched, "runs") else None
-        except (ValueError, KeyError, OSError):
-            continue
-        row = watch_of(shown, runs=runs, now=now)
-        if row and (session is None or row["session"] == session):
-            rows.append(row)
+    rows = job_rows(
+        scheduler or dflt_scheduler(),
+        lambda shown, runs: watch_of(shown, runs=runs, now=now),
+    )
+    rows = [r for r in rows if session is None or r["session"] == session]
     return sorted(rows, key=lambda r: (not r["overdue"], -r["overdue_s"], r["name"]))
 
 
