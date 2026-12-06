@@ -226,6 +226,19 @@ guess). Or hand the work to a session that already exists.
 Never run `crowsnest close NAME...` or `crowsnest reap --apply` yourself: closing sessions
 belongs to the user or to the guard's timer.
 
+**A refusal that says the folder "is not trusted for this account"** means the `--cwd` (or an
+`--add-dirs` folder) was never opened with this account. `--trust` records trust, which is
+the user's act: under a permission classifier it may be denied, and a new repository made in
+this session is never covered by an ancestor's trust. When it is denied (#296):
+
+1. Do not retry `--trust`, and do not look for another way to record trust.
+2. Spawn from a folder the account already trusts whose `CLAUDE.md` suits the work (a group
+   root), and say in the brief to work on the repository by absolute path and to commit
+   nothing in the repository its cwd belongs to. Its own `CLAUDE.md` and `.claude/skills`
+   load only from the cwd, so name them as the brief's first reads.
+3. Say in your ledger that the cleaner scope needs the user to open the folder once, and
+   name the folder.
+
 For a session that already exists, `SendMessage` to its name from `ListAgents`, with the
 same six parts. Idle only — never a `busy` or `waiting` one. First read what it did
 lately: `crowsnest log --since 2h --session <name>` (the fleet's event log, one line per
