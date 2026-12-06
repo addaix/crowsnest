@@ -30,6 +30,7 @@ crowsnest.intents
       limits_in_force
       page_base
       put
+      queued
       short_id
       status
       withdraw
