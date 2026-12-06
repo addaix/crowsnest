@@ -973,6 +973,18 @@ def tick(
     # the one that introduced its session (and what ``known`` said before it).
     granted: dict[str, dict] = {}
 
+    def reach(source: str, target: str) -> dict:
+        # Stamp a message reaching its session, for the rules: its session's count, and
+        # its introduction when the source had not messaged that session.
+        seen = known.setdefault(source, {})
+        got = {"target": target, "before": seen.get(target)}
+        got["introduced"] = got["before"] is None
+        targets.setdefault(source, {}).setdefault(target, []).append(stamp)
+        if got["introduced"]:
+            introduced.setdefault(source, []).append(stamp)
+        seen[target] = stamp
+        return got
+
     def grant(source: str, w: Waiting) -> None:
         # Stamp a release: the hour, the burst, and (with a rule) its session.
         released.setdefault(source, []).append(stamp)
@@ -980,31 +992,24 @@ def tick(
         if got["burst"]:
             bursts.setdefault(source, []).append(stamp)
         if limiter:
-            seen = known.setdefault(source, {})
-            got.update(target=w.target, before=seen.get(w.target))
-            got["introduced"] = got["before"] is None
-            targets.setdefault(source, {}).setdefault(w.target, []).append(stamp)
-            if got["introduced"]:
-                introduced.setdefault(source, []).append(stamp)
-            seen[w.target] = stamp
+            got.update(reach(source, w.target))
         granted[w.intent] = got
 
     def spent(intent: str, counted: str) -> None:
         # #288's review: a release whose message went out keeps every stamp. One held for
         # its busy session (or the watching session) keeps its hour, and spends its burst
-        # room when it goes. One that sent nothing (refused, failed) gives it all back.
-        # One held for the owner's tap never comes here: it keeps its room, since a card
-        # and a push spend the owner's attention.
+        # room and its session's count when it goes (#453: the rules bound deliveries).
+        # One that sent nothing (refused, failed) gives it all back. One held for the
+        # owner's tap never comes here: it keeps its room, since a card and a push spend
+        # the owner's attention.
         got = granted.pop(intent, None)
         if got is None or counted in WENT_OUT:
             return
         source, target = got["source"], got["target"]
         if got["burst"]:
             _take(bursts.get(source), stamp)
-        if counted == "held":
-            remember()
-            return
-        _take(released.get(source), stamp)
+        if counted != "held":
+            _take(released.get(source), stamp)
         if target is not None:
             _take(targets.get(source, {}).get(target), stamp)
             # Another release to that session still standing this tick keeps it known.
@@ -1585,41 +1590,6 @@ def tick(
             )
         )
 
-    def retry_held(intent: str, doc: dict, path: Path) -> None:
-        # A message held for its own session (or the watcher) is tried again: it goes
-        # out when its source's burst has room, and then takes that room.
-        source = source_of(doc)
-        bursting = burst_of(source) and limited(doc)
-        if bursting and not snapshot().burst_room(source):
-            return  # its source's burst is spent: it waits for its session still
-        routed = route(intent, doc, path)
-        if bursting and routed["counted"] in WENT_OUT:
-            bursts.setdefault(source, []).append(stamp)
-            remember()
-
-    # #446: with a burst limit, a message held for a session that is free again goes
-    # before any new message is released, so a newer one never takes its room. (Only
-    # the plain retry: a hold for a tap or a screen is left to the loop below.)
-    retried: set[str] = set()
-    for intent, doc, path in sorted(index, key=lambda t: _order(t[0], t[1])):
-        held_kind = str(doc.get("kind") or "")
-        if (
-            intent in routed_now
-            or intent in posted
-            or doc.get("status", "queued") != "handed"
-            or doc.get("delivery") != PENDING
-            or not (
-                held_kind in DELIVERED
-                or (held_kind in HANDED and doc.get("to") == WATCHER)
-            )
-            or not (burst_of(source_of(doc)) and limited(doc))
-            or needs_approval(intent, doc, held_kind)
-            or (source_of(doc) in owner_sources and not was_screened(intent, doc))
-        ):
-            continue
-        retried.add(intent)
-        retry_held(intent, doc, path)
-
     resolved: dict[tuple[str, bool], str] = {}
 
     def target_for(doc: Mapping) -> str:
@@ -1640,6 +1610,54 @@ def tick(
                 owners=owners,
             )
         return resolved[(address, owners)]
+
+    def retry_held(intent: str, doc: dict, path: Path) -> None:
+        # A message held for its own session (or the watcher) is tried again: it goes
+        # out when its source's burst has room, and then takes that room. One held for
+        # its own session asks the rules again first, and is counted for them when it is
+        # delivered (#453), so a session busy for a while never gets its backlog at once.
+        source = source_of(doc)
+        bursting = burst_of(source) and limited(doc)
+        if bursting and not snapshot().burst_room(source):
+            return  # its source's burst is spent: it waits for its session still
+        ruled = bool(limiter) and limited(doc) and doc.get("to") != WATCHER
+        if ruled:
+            w = Waiting(intent, MappingProxyType(dict(doc)), target_for(doc))
+            if line := _held_back(source, [w], limiter, snapshot()).get(intent):
+                if doc.get("answer") != line:
+                    save(path, {**doc, "answer": line})
+                return  # it still waits for its session, and now for the rule too
+        routed = route(intent, doc, path)
+        if routed["counted"] in WENT_OUT and (bursting or ruled):
+            if bursting:
+                bursts.setdefault(source, []).append(stamp)
+            if ruled and routed["counted"] == "delivered":  # not one the watcher took
+                reach(source, w.target)
+            remember()
+
+    # #446: with a burst limit, a message held for a session that is free again goes
+    # before any new message is released, so a newer one never takes its room; and with
+    # a rule (#453), so a newer one never goes to its session beside it. (Only the plain
+    # retry: a hold for a tap or a screen is left to the loop below.)
+    retried: set[str] = set()
+    for intent, doc, path in sorted(index, key=lambda t: _order(t[0], t[1])):
+        held_kind = str(doc.get("kind") or "")
+        if (
+            intent in routed_now
+            or intent in posted
+            or doc.get("status", "queued") != "handed"
+            or doc.get("delivery") != PENDING
+            or not (
+                held_kind in DELIVERED
+                or (held_kind in HANDED and doc.get("to") == WATCHER)
+            )
+            or not ((burst_of(source_of(doc)) or limiter) and limited(doc))
+            or needs_approval(intent, doc, held_kind)
+            or (source_of(doc) in owner_sources and not was_screened(intent, doc))
+        ):
+            continue
+        retried.add(intent)
+        retry_held(intent, doc, path)
 
     for source, items in queues.items():
         items.sort()
