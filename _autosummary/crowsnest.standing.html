@@ -118,6 +118,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.schedule.html">crowsnest.schedule</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.standing</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
@@ -152,13 +153,16 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.standing.RUNS_READ"><code class="docutils literal notranslate"><span class="pre">RUNS_READ</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.SENDER"><code class="docutils literal notranslate"><span class="pre">SENDER</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.standing.crowsnest_args"><code class="docutils literal notranslate"><span class="pre">crowsnest_args()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.dflt_scheduler"><code class="docutils literal notranslate"><span class="pre">dflt_scheduler()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.grace_of"><code class="docutils literal notranslate"><span class="pre">grace_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.job_name"><code class="docutils literal notranslate"><span class="pre">job_name()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.standing.job_rows"><code class="docutils literal notranslate"><span class="pre">job_rows()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.last_ok"><code class="docutils literal notranslate"><span class="pre">last_ok()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.overdue"><code class="docutils literal notranslate"><span class="pre">overdue()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.period_of"><code class="docutils literal notranslate"><span class="pre">period_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.remove"><code class="docutils literal notranslate"><span class="pre">remove()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.standing.slug"><code class="docutils literal notranslate"><span class="pre">slug()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.target_of"><code class="docutils literal notranslate"><span class="pre">target_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.tell_argv"><code class="docutils literal notranslate"><span class="pre">tell_argv()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.watch_of"><code class="docutils literal notranslate"><span class="pre">watch_of()</span></code></a></li>
@@ -252,14 +256,20 @@ optionally, <code class="docutils literal notranslate"><span class="pre">runs</s
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.add" title="crowsnest.standing.add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add</span></code></a>(session, text, *, every[, label, home, ...])</p></td>
 <td><p>Keep a standing watch: tell <code class="docutils literal notranslate"><span class="pre">session</span></code> <code class="docutils literal notranslate"><span class="pre">text</span></code> every <code class="docutils literal notranslate"><span class="pre">every</span></code> (<code class="docutils literal notranslate"><span class="pre">30m</span></code>, <code class="docutils literal notranslate"><span class="pre">2h</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.dflt_scheduler" title="crowsnest.standing.dflt_scheduler"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_scheduler</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.crowsnest_args" title="crowsnest.standing.crowsnest_args"><code class="xref py py-obj docutils literal notranslate"><span class="pre">crowsnest_args</span></code></a>(argv)</p></td>
+<td><p>The arguments after <code class="docutils literal notranslate"><span class="pre">crowsnest</span></code> in a command line that runs it, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.dflt_scheduler" title="crowsnest.standing.dflt_scheduler"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_scheduler</span></code></a>([what])</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">whenthen</span></code> module, or an error saying how to get it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.grace_of" title="crowsnest.standing.grace_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">grace_of</span></code></a>(period)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.grace_of" title="crowsnest.standing.grace_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">grace_of</span></code></a>(period)</p></td>
 <td><p>How late a good run may be before the watch counts as overdue.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.job_name" title="crowsnest.standing.job_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job_name</span></code></a>(session[, label])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.job_name" title="crowsnest.standing.job_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job_name</span></code></a>(session[, label])</p></td>
 <td><p>The whenthen job name of a session's standing watch.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.job_rows" title="crowsnest.standing.job_rows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job_rows</span></code></a>(scheduler, row_of)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">row_of(shown,</span> <span class="pre">runs)</span></code> for every whenthen job it does not return <code class="docutils literal notranslate"><span class="pre">None</span></code> for.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.last_ok" title="crowsnest.standing.last_ok"><code class="xref py py-obj docutils literal notranslate"><span class="pre">last_ok</span></code></a>(runs)</p></td>
 <td><p>When the newest successful run started (whenthen's runs come newest first).</p></td>
@@ -273,16 +283,19 @@ optionally, <code class="docutils literal notranslate"><span class="pre">runs</s
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.remove" title="crowsnest.standing.remove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remove</span></code></a>(name, *[, scheduler])</p></td>
 <td><p>Stop a standing watch (whenthen keeps its definition aside).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.target_of" title="crowsnest.standing.target_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">target_of</span></code></a>(argv)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.slug" title="crowsnest.standing.slug"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slug</span></code></a>(text)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">text</span></code> as whenthen key characters.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.target_of" title="crowsnest.standing.target_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">target_of</span></code></a>(argv)</p></td>
 <td><p>The session a <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">tell</span></code> command line addresses, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.tell_argv" title="crowsnest.standing.tell_argv"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tell_argv</span></code></a>(session, text, *[, home, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.tell_argv" title="crowsnest.standing.tell_argv"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tell_argv</span></code></a>(session, text, *[, home, binary])</p></td>
 <td><p>The command a watch runs at each tick.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.watch_of" title="crowsnest.standing.watch_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch_of</span></code></a>(shown, *[, runs, now])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.watch_of" title="crowsnest.standing.watch_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch_of</span></code></a>(shown, *[, runs, now])</p></td>
 <td><p>A watch's row from whenthen's <code class="docutils literal notranslate"><span class="pre">show</span></code> of one job, or <code class="docutils literal notranslate"><span class="pre">None</span></code> if not a watch.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.watches" title="crowsnest.standing.watches"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watches</span></code></a>(*[, session, scheduler, now])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.watches" title="crowsnest.standing.watches"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watches</span></code></a>(*[, session, scheduler, now])</p></td>
 <td><p>Every standing watch whenthen keeps on this machine, overdue first.</p></td>
 </tr>
 </tbody>
@@ -351,9 +364,30 @@ watch of the same name; <code class="docutils literal notranslate"><span class="
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.standing.crowsnest_args">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.standing.</span></span><span class="sig-name descname"><span class="pre">crowsnest_args</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">argv</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/standing.html#crowsnest_args"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.standing.crowsnest_args" title="Link to this definition">#</a></dt>
+<dd><p>The arguments after <code class="docutils literal notranslate"><span class="pre">crowsnest</span></code> in a command line that runs it, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">crowsnest_args</span><span class="p">([</span><span class="s1">'/v/bin/python'</span><span class="p">,</span> <span class="s1">'-m'</span><span class="p">,</span> <span class="s1">'crowsnest'</span><span class="p">,</span> <span class="s1">'tell'</span><span class="p">,</span> <span class="s1">'x'</span><span class="p">])</span>
+</span><span data-line="2"><span class="go">['tell', 'x']</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">crowsnest_args</span><span class="p">([</span><span class="s1">'C:/py/Scripts/crowsnest.exe'</span><span class="p">,</span> <span class="s1">'spawn'</span><span class="p">])</span>
+</span><span data-line="4"><span class="go">['spawn']</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">crowsnest_args</span><span class="p">([</span><span class="s1">'/bin/rsync'</span><span class="p">,</span> <span class="s1">'-a'</span><span class="p">])</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span data-line="6"><span class="go">True</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.standing.dflt_scheduler">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.standing.</span></span><span class="sig-name descname"><span class="pre">dflt_scheduler</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/standing.html#dflt_scheduler"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.standing.dflt_scheduler" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.standing.</span></span><span class="sig-name descname"><span class="pre">dflt_scheduler</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">what</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'standing</span> <span class="pre">watches'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/standing.html#dflt_scheduler"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.standing.dflt_scheduler" title="Link to this definition">#</a></dt>
 <dd><p>The <code class="docutils literal notranslate"><span class="pre">whenthen</span></code> module, or an error saying how to get it.</p>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -386,6 +420,20 @@ watch of the same name; <code class="docutils literal notranslate"><span class="
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.standing.job_rows">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.standing.</span></span><span class="sig-name descname"><span class="pre">job_rows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">scheduler</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row_of</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/standing.html#job_rows"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.standing.job_rows" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">row_of(shown,</span> <span class="pre">runs)</span></code> for every whenthen job it does not return <code class="docutils literal notranslate"><span class="pre">None</span></code> for.</p>
+<p>A job that cannot be read (removed meanwhile, a damaged record) is skipped, never
+the whole listing; <code class="docutils literal notranslate"><span class="pre">runs</span></code> is up to <a class="reference internal" href="#crowsnest.standing.RUNS_READ" title="crowsnest.standing.RUNS_READ"><code class="xref py py-data docutils literal notranslate"><span class="pre">RUNS_READ</span></code></a> runs when the scheduler can
+say them, else <code class="docutils literal notranslate"><span class="pre">None</span></code> (<code class="docutils literal notranslate"><span class="pre">show</span></code>’s few).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -450,6 +498,21 @@ is measured from when it was made.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.standing.slug">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.standing.</span></span><span class="sig-name descname"><span class="pre">slug</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/standing.html#slug"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.standing.slug" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">text</span></code> as whenthen key characters.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">slug</span><span class="p">(</span><span class="s1">' Burn TW/addaix '</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">'burn-tw-addaix'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -564,7 +627,7 @@ account the session lives in: a scheduled run gets no <code class="docutils lite
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f9dbf34f"></script>
+      <script src="../_static/documentation_options.js?v=11c1508d"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

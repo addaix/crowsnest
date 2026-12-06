@@ -19,13 +19,16 @@ crowsnest.standing
    .. autosummary::
    
       add
+      crowsnest_args
       dflt_scheduler
       grace_of
       job_name
+      job_rows
       last_ok
       overdue
       period_of
       remove
+      slug
       target_of
       tell_argv
       watch_of

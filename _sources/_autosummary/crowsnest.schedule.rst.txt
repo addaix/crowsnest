@@ -1,0 +1,33 @@
+crowsnest.schedule
+==================
+
+.. automodule:: crowsnest.schedule
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PREFIX
+      TIMEOUT
+      SCHEDULED_WAIT
+      MAX_LIVE
+      EX_SKIPPED
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      add
+      blocked
+      check_name
+      is_run_of
+      job_name
+      open_runs
+      remove
+      run_name
+      schedule_of
+      schedules
+      spawn_argv
+      target_of
+   

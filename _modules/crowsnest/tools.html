@@ -115,6 +115,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.report.html">crowsnest.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.rows.html">crowsnest.rows</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.schedule.html">crowsnest.schedule</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.skills.html">crowsnest.skills</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.standing.html">crowsnest.standing</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.switchboard.html">crowsnest.switchboard</a></li>
@@ -3883,205 +3884,292 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="3612">
 </span><span data-line="3613">
 </span><span data-line="3614"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="3615"><span class="c1"># Standing watches (#245): a session's recurring prompt, kept by whenthen</span>
+</span><span data-line="3615"><span class="c1"># Scheduled sessions (#225): a named session started on a calendar, by whenthen</span>
 </span><span data-line="3616">
 </span><span data-line="3617">
-</span><span data-line="3618"><span class="k">def</span><span class="w"> </span><span class="nf">standing_add</span><span class="p">(</span>
-</span><span data-line="3619">    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="3620">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="3621">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="3622">    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="3623">    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="3624">    <span class="n">replace</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="3625">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="3626">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3627">    <span class="n">all_homes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="3628">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3629">    <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3630"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="3631"><span class="w">    </span><span class="sd">"""Keep a standing watch: whenthen tells ``session`` ``text`` every ``every``.</span>
-</span><span data-line="3632">
-</span><span data-line="3633"><span class="sd">    The session must be live now and is named whole (:func:`resolve` with ``exact``), so</span>
-</span><span data-line="3634"><span class="sd">    a typo fails here rather than at every tick. Its home is pinned into the tick (a</span>
-</span><span data-line="3635"><span class="sd">    scheduled run has no ``CLAUDE_CONFIG_DIR``); the watch follows its name afterwards</span>
-</span><span data-line="3636"><span class="sd">    (:mod:`crowsnest.standing`).</span>
-</span><span data-line="3637"><span class="sd">    """</span>
-</span><span data-line="3638">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">standing</span>
-</span><span data-line="3639">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">homes</span> <span class="k">as</span> <span class="n">_homes</span>
-</span><span data-line="3640">
-</span><span data-line="3641">    <span class="n">target</span> <span class="o">=</span> <span class="n">resolve</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">all_homes</span><span class="o">=</span><span class="n">all_homes</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">exact</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="3642">    <span class="k">if</span> <span class="n">target</span><span class="o">.</span><span class="n">home</span><span class="p">:</span>  <span class="c1"># read through `all_homes`: the record names its home</span>
-</span><span data-line="3643">        <span class="n">where</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">path</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">_homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span> <span class="k">if</span> <span class="n">h</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">target</span><span class="o">.</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="3644">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="3645">        <span class="n">where</span> <span class="o">=</span> <span class="n">home</span>
-</span><span data-line="3646">    <span class="k">return</span> <span class="n">standing</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
-</span><span data-line="3647">        <span class="n">target</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
-</span><span data-line="3648">        <span class="n">text</span><span class="p">,</span>
-</span><span data-line="3649">        <span class="n">every</span><span class="o">=</span><span class="n">every</span><span class="p">,</span>
-</span><span data-line="3650">        <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
-</span><span data-line="3651">        <span class="n">home</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">(</span><span class="n">where</span><span class="p">))</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()),</span>
-</span><span data-line="3652">        <span class="n">replace</span><span class="o">=</span><span class="n">replace</span><span class="p">,</span>
-</span><span data-line="3653">        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
-</span><span data-line="3654">        <span class="n">scheduler</span><span class="o">=</span><span class="n">scheduler</span><span class="p">,</span>
-</span><span data-line="3655">    <span class="p">)</span>
-</span><span data-line="3656">
-</span><span data-line="3657">
-</span><span data-line="3658"><span class="k">def</span><span class="w"> </span><span class="nf">standing_ls</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="3659"><span class="w">    </span><span class="sd">"""Every standing watch on this machine, overdue first (:func:`crowsnest.standing.watches`)."""</span>
-</span><span data-line="3660">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">standing</span>
-</span><span data-line="3661">
-</span><span data-line="3662">    <span class="k">return</span> <span class="n">standing</span><span class="o">.</span><span class="n">watches</span><span class="p">(</span><span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="n">scheduler</span><span class="p">)</span>
-</span><span data-line="3663">
-</span><span data-line="3664">
-</span><span data-line="3665"><span class="k">def</span><span class="w"> </span><span class="nf">standing_rm</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="3666"><span class="w">    </span><span class="sd">"""Stop the standing watch ``name`` (a whenthen job name, as ``standing ls`` lists)."""</span>
-</span><span data-line="3667">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">standing</span>
-</span><span data-line="3668">
-</span><span data-line="3669">    <span class="k">return</span> <span class="n">standing</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="n">scheduler</span><span class="p">)</span>
-</span><span data-line="3670">
-</span><span data-line="3671">
-</span><span data-line="3672"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="3673"><span class="c1"># Claims on GitHub (ADR 0002): which session is working on which issue</span>
-</span><span data-line="3674">
-</span><span data-line="3675">
-</span><span data-line="3676"><span class="k">def</span><span class="w"> </span><span class="nf">_claimer</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="3677"><span class="w">    </span><span class="sd">"""The session running this, as a claim names it: id, name, account and link."""</span>
-</span><span data-line="3678">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">homes</span> <span class="k">as</span> <span class="n">_homes</span>
-</span><span data-line="3679">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">current_session</span>
-</span><span data-line="3680">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_home</span>
-</span><span data-line="3681">
-</span><span data-line="3682">    <span class="k">if</span> <span class="n">session</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="3683">        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">session</span><span class="p">)</span>
-</span><span data-line="3684">    <span class="n">me</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">current_session</span><span class="p">())</span>
-</span><span data-line="3685">    <span class="k">if</span> <span class="ow">not</span> <span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">):</span>
-</span><span data-line="3686">        <span class="k">return</span> <span class="n">me</span>
-</span><span data-line="3687">    <span class="n">here</span> <span class="o">=</span> <span class="n">claude_home</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
-</span><span data-line="3688">    <span class="n">account</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="3689">    <span class="k">for</span> <span class="n">home</span> <span class="ow">in</span> <span class="n">_homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">):</span>
-</span><span data-line="3690">        <span class="k">if</span> <span class="n">Path</span><span class="p">(</span><span class="n">home</span><span class="o">.</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="o">==</span> <span class="n">here</span><span class="p">:</span>
-</span><span data-line="3691">            <span class="n">account</span> <span class="o">=</span> <span class="n">home</span><span class="o">.</span><span class="n">account</span> <span class="ow">or</span> <span class="n">home</span><span class="o">.</span><span class="n">name</span>
-</span><span data-line="3692">    <span class="n">bridge</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CODE_BRIDGE_SESSION_ID"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="3693">    <span class="k">if</span> <span class="ow">not</span> <span class="n">bridge</span><span class="p">:</span>
-</span><span data-line="3694">        <span class="n">found</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
-</span><span data-line="3695">            <span class="p">(</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live_sessions</span><span class="p">()</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span> <span class="o">==</span> <span class="n">me</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]),</span> <span class="kc">None</span>
-</span><span data-line="3696">        <span class="p">)</span>
-</span><span data-line="3697">        <span class="n">bridge</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">bridge_session_id</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="3698">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.questions</span><span class="w"> </span><span class="kn">import</span> <span class="n">bridge_url</span>
+</span><span data-line="3618"><span class="k">def</span><span class="w"> </span><span class="nf">schedule_add</span><span class="p">(</span>
+</span><span data-line="3619">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="3620">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="3621">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="3622">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="3623">    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3624">    <span class="n">cron</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3625">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3626">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3627">    <span class="n">add_dirs</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3628">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3629">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3630">    <span class="n">permission_mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3631">    <span class="n">confirmed_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3632">    <span class="n">replace</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="3633">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="3634">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3635">    <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3636"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3637"><span class="w">    </span><span class="sd">"""Have whenthen start session ``name`` in ``cwd`` on a calendar (:mod:`crowsnest.schedule`).</span>
+</span><span data-line="3638">
+</span><span data-line="3639"><span class="sd">    What a scheduled run cannot inherit is decided here and written into its command:</span>
+</span><span data-line="3640"><span class="sd">    the account (``home``/``profile``/``$CROWSNEST_PROFILE`` as ``spawn`` reads them,</span>
+</span><span data-line="3641"><span class="sd">    else this process's) and the permission mode (``permission_mode``, else</span>
+</span><span data-line="3642"><span class="sd">    :func:`crowsnest.spawn.pick_permission_mode` here and now). ``cwd`` and each of</span>
+</span><span data-line="3643"><span class="sd">    ``add_dirs`` are made absolute; ``cwd`` must be a directory the account trusts, or</span>
+</span><span data-line="3644"><span class="sd">    every run would stop at the trust dialog.</span>
+</span><span data-line="3645"><span class="sd">    """</span>
+</span><span data-line="3646">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">schedule</span>
+</span><span data-line="3647">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.account</span><span class="w"> </span><span class="kn">import</span> <span class="n">account_home</span>
+</span><span data-line="3648">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">pick_permission_mode</span><span class="p">,</span> <span class="n">trusted</span>
+</span><span data-line="3649">
+</span><span data-line="3650">    <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+</span><span data-line="3651">    <span class="k">if</span> <span class="ow">not</span> <span class="n">folder</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+</span><span data-line="3652">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--cwd </span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2"> is not a directory"</span><span class="p">)</span>
+</span><span data-line="3653">    <span class="n">where</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span>
+</span><span data-line="3654">        <span class="n">claude_home</span><span class="p">(</span><span class="n">account_home</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">profile</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">))</span>
+</span><span data-line="3655">    <span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+</span><span data-line="3656">    <span class="k">if</span> <span class="n">trusted</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">where</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+</span><span data-line="3657">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="3658">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2"> is not a trusted folder for </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">: start one session there first "</span>
+</span><span data-line="3659">            <span class="s2">"(`crowsnest spawn ... --trust`), or every run would wait at the trust dialog"</span>
+</span><span data-line="3660">        <span class="p">)</span>
+</span><span data-line="3661">    <span class="n">dirs</span> <span class="o">=</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span data-line="3662">        <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
+</span><span data-line="3663">        <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">add_dirs</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span>
+</span><span data-line="3664">        <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="3665">    <span class="p">)</span>
+</span><span data-line="3666">    <span class="n">mode</span> <span class="o">=</span> <span class="n">pick_permission_mode</span><span class="p">(</span><span class="n">permission_mode</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="3667">    <span class="k">return</span> <span class="n">schedule</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
+</span><span data-line="3668">        <span class="n">name</span><span class="p">,</span>
+</span><span data-line="3669">        <span class="n">cwd</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">resolve</span><span class="p">()),</span>
+</span><span data-line="3670">        <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
+</span><span data-line="3671">        <span class="n">every</span><span class="o">=</span><span class="n">every</span><span class="p">,</span>
+</span><span data-line="3672">        <span class="n">cron</span><span class="o">=</span><span class="n">cron</span><span class="p">,</span>
+</span><span data-line="3673">        <span class="n">home</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">where</span><span class="o">.</span><span class="n">resolve</span><span class="p">()),</span>
+</span><span data-line="3674">        <span class="n">permission_mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
+</span><span data-line="3675">        <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+</span><span data-line="3676">        <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
+</span><span data-line="3677">        <span class="n">add_dirs</span><span class="o">=</span><span class="n">dirs</span><span class="p">,</span>
+</span><span data-line="3678">        <span class="n">confirmed_by</span><span class="o">=</span><span class="n">confirmed_by</span><span class="p">,</span>
+</span><span data-line="3679">        <span class="n">replace</span><span class="o">=</span><span class="n">replace</span><span class="p">,</span>
+</span><span data-line="3680">        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+</span><span data-line="3681">        <span class="n">scheduler</span><span class="o">=</span><span class="n">scheduler</span><span class="p">,</span>
+</span><span data-line="3682">    <span class="p">)</span>
+</span><span data-line="3683">
+</span><span data-line="3684">
+</span><span data-line="3685"><span class="k">def</span><span class="w"> </span><span class="nf">schedule_ls</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="3686"><span class="w">    </span><span class="sd">"""Every scheduled session on this machine, with the open runs in the home it runs in."""</span>
+</span><span data-line="3687">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">schedule</span>
+</span><span data-line="3688">
+</span><span data-line="3689">    <span class="k">return</span> <span class="n">schedule</span><span class="o">.</span><span class="n">schedules</span><span class="p">(</span>
+</span><span data-line="3690">        <span class="n">scheduler</span><span class="o">=</span><span class="n">scheduler</span><span class="p">,</span> <span class="n">sessions_of</span><span class="o">=</span><span class="k">lambda</span> <span class="n">home</span><span class="p">:</span> <span class="n">sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="3691">    <span class="p">)</span>
+</span><span data-line="3692">
+</span><span data-line="3693">
+</span><span data-line="3694"><span class="k">def</span><span class="w"> </span><span class="nf">schedule_rm</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3695"><span class="w">    </span><span class="sd">"""Stop schedule ``name`` (or its whenthen job, ``schedule-NAME``)."""</span>
+</span><span data-line="3696">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">schedule</span>
+</span><span data-line="3697">
+</span><span data-line="3698">    <span class="k">return</span> <span class="n">schedule</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="n">scheduler</span><span class="p">)</span>
 </span><span data-line="3699">
-</span><span data-line="3700">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="3701">        <span class="o">**</span><span class="n">me</span><span class="p">,</span>
-</span><span data-line="3702">        <span class="s2">"account"</span><span class="p">:</span> <span class="n">account</span><span class="p">,</span>
-</span><span data-line="3703">        <span class="s2">"link"</span><span class="p">:</span> <span class="n">bridge_url</span><span class="p">(</span><span class="n">bridge</span><span class="p">)</span> <span class="k">if</span> <span class="n">bridge</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="3704">    <span class="p">}</span>
-</span><span data-line="3705">
-</span><span data-line="3706">
-</span><span data-line="3707"><span class="k">def</span><span class="w"> </span><span class="nf">claim</span><span class="p">(</span>
-</span><span data-line="3708">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="3709">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="3710">    <span class="n">take_over</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="3711">    <span class="n">hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3712">    <span class="n">session</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3713">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3714">    <span class="n">gh</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3715">    <span class="n">store</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3716"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="3717"><span class="w">    </span><span class="sd">"""Claim an issue or PR for the session running this (ADR 0002).</span>
-</span><span data-line="3718">
-</span><span data-line="3719"><span class="sd">    Refuses (``ghclaims.ClaimHeld``) when another session holds it, or its status says</span>
-</span><span data-line="3720"><span class="sd">    someone has it and no claim says who. Renews a claim this session already holds.</span>
-</span><span data-line="3721"><span class="sd">    Posted only on repositories ``[gh_claims] repos`` allows; elsewhere kept locally.</span>
-</span><span data-line="3722"><span class="sd">    """</span>
-</span><span data-line="3723">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">ghclaims</span>
-</span><span data-line="3724">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">gh_claims_settings</span>
-</span><span data-line="3725">
-</span><span data-line="3726">    <span class="n">settings</span> <span class="o">=</span> <span class="n">gh_claims_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="3727">    <span class="n">me</span> <span class="o">=</span> <span class="n">_claimer</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="3728">    <span class="k">return</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">claim</span><span class="p">(</span>
-</span><span data-line="3729">        <span class="n">target</span><span class="p">,</span>
-</span><span data-line="3730">        <span class="n">me</span><span class="p">,</span>
-</span><span data-line="3731">        <span class="n">repos</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">repos</span><span class="p">,</span>
-</span><span data-line="3732">        <span class="n">never</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">never</span><span class="p">,</span>
-</span><span data-line="3733">        <span class="n">hours</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">hours</span> <span class="k">if</span> <span class="n">hours</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">hours</span><span class="p">,</span>
-</span><span data-line="3734">        <span class="n">take_over</span><span class="o">=</span><span class="n">take_over</span><span class="p">,</span>
-</span><span data-line="3735">        <span class="n">gh</span><span class="o">=</span><span class="n">gh</span> <span class="ow">or</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">gh_api</span><span class="p">,</span>
-</span><span data-line="3736">        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
-</span><span data-line="3737">    <span class="p">)</span>
-</span><span data-line="3738">
-</span><span data-line="3739">
-</span><span data-line="3740"><span class="k">def</span><span class="w"> </span><span class="nf">release</span><span class="p">(</span>
-</span><span data-line="3741">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="3742">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="3743">    <span class="n">session</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3744">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3745">    <span class="n">gh</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3746">    <span class="n">store</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3747"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="3748"><span class="w">    </span><span class="sd">"""Release this session's claim on ``target``, or, with none, every claim it holds."""</span>
-</span><span data-line="3749">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">ghclaims</span>
+</span><span data-line="3700">
+</span><span data-line="3701"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="3702"><span class="c1"># Standing watches (#245): a session's recurring prompt, kept by whenthen</span>
+</span><span data-line="3703">
+</span><span data-line="3704">
+</span><span data-line="3705"><span class="k">def</span><span class="w"> </span><span class="nf">standing_add</span><span class="p">(</span>
+</span><span data-line="3706">    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="3707">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="3708">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="3709">    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="3710">    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3711">    <span class="n">replace</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="3712">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="3713">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3714">    <span class="n">all_homes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="3715">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3716">    <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3717"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3718"><span class="w">    </span><span class="sd">"""Keep a standing watch: whenthen tells ``session`` ``text`` every ``every``.</span>
+</span><span data-line="3719">
+</span><span data-line="3720"><span class="sd">    The session must be live now and is named whole (:func:`resolve` with ``exact``), so</span>
+</span><span data-line="3721"><span class="sd">    a typo fails here rather than at every tick. Its home is pinned into the tick (a</span>
+</span><span data-line="3722"><span class="sd">    scheduled run has no ``CLAUDE_CONFIG_DIR``); the watch follows its name afterwards</span>
+</span><span data-line="3723"><span class="sd">    (:mod:`crowsnest.standing`).</span>
+</span><span data-line="3724"><span class="sd">    """</span>
+</span><span data-line="3725">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">standing</span>
+</span><span data-line="3726">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">homes</span> <span class="k">as</span> <span class="n">_homes</span>
+</span><span data-line="3727">
+</span><span data-line="3728">    <span class="n">target</span> <span class="o">=</span> <span class="n">resolve</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">all_homes</span><span class="o">=</span><span class="n">all_homes</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">exact</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="3729">    <span class="k">if</span> <span class="n">target</span><span class="o">.</span><span class="n">home</span><span class="p">:</span>  <span class="c1"># read through `all_homes`: the record names its home</span>
+</span><span data-line="3730">        <span class="n">where</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">path</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">_homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span> <span class="k">if</span> <span class="n">h</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">target</span><span class="o">.</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="3731">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="3732">        <span class="n">where</span> <span class="o">=</span> <span class="n">home</span>
+</span><span data-line="3733">    <span class="k">return</span> <span class="n">standing</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
+</span><span data-line="3734">        <span class="n">target</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
+</span><span data-line="3735">        <span class="n">text</span><span class="p">,</span>
+</span><span data-line="3736">        <span class="n">every</span><span class="o">=</span><span class="n">every</span><span class="p">,</span>
+</span><span data-line="3737">        <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
+</span><span data-line="3738">        <span class="n">home</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">(</span><span class="n">where</span><span class="p">))</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()),</span>
+</span><span data-line="3739">        <span class="n">replace</span><span class="o">=</span><span class="n">replace</span><span class="p">,</span>
+</span><span data-line="3740">        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+</span><span data-line="3741">        <span class="n">scheduler</span><span class="o">=</span><span class="n">scheduler</span><span class="p">,</span>
+</span><span data-line="3742">    <span class="p">)</span>
+</span><span data-line="3743">
+</span><span data-line="3744">
+</span><span data-line="3745"><span class="k">def</span><span class="w"> </span><span class="nf">standing_ls</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="3746"><span class="w">    </span><span class="sd">"""Every standing watch on this machine, overdue first (:func:`crowsnest.standing.watches`)."""</span>
+</span><span data-line="3747">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">standing</span>
+</span><span data-line="3748">
+</span><span data-line="3749">    <span class="k">return</span> <span class="n">standing</span><span class="o">.</span><span class="n">watches</span><span class="p">(</span><span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="n">scheduler</span><span class="p">)</span>
 </span><span data-line="3750">
-</span><span data-line="3751">    <span class="n">me</span> <span class="o">=</span> <span class="n">_claimer</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="3752">    <span class="k">if</span> <span class="ow">not</span> <span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">):</span>
-</span><span data-line="3753">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"run it from inside the session that holds the claim"</span><span class="p">)</span>
-</span><span data-line="3754">    <span class="n">gh</span> <span class="o">=</span> <span class="n">gh</span> <span class="ow">or</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">gh_api</span>
-</span><span data-line="3755">    <span class="k">if</span> <span class="n">target</span><span class="p">:</span>
-</span><span data-line="3756">        <span class="k">return</span> <span class="p">[</span><span class="n">ghclaims</span><span class="o">.</span><span class="n">release</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">me</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)]</span>
-</span><span data-line="3757">    <span class="k">return</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">release_all</span><span class="p">(</span><span class="n">me</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+</span><span data-line="3751">
+</span><span data-line="3752"><span class="k">def</span><span class="w"> </span><span class="nf">standing_rm</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3753"><span class="w">    </span><span class="sd">"""Stop the standing watch ``name`` (a whenthen job name, as ``standing ls`` lists)."""</span>
+</span><span data-line="3754">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">standing</span>
+</span><span data-line="3755">
+</span><span data-line="3756">    <span class="k">return</span> <span class="n">standing</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="n">scheduler</span><span class="p">)</span>
+</span><span data-line="3757">
 </span><span data-line="3758">
-</span><span data-line="3759">
-</span><span data-line="3760"><span class="k">def</span><span class="w"> </span><span class="nf">claims_tick</span><span class="p">(</span>
-</span><span data-line="3761">    <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">alive</span><span class="o">=</span><span class="kc">None</span>
-</span><span data-line="3762"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="3763"><span class="w">    </span><span class="sd">"""What a timer runs (ADR 0002): renew the claims of this machine's live sessions</span>
-</span><span data-line="3764"><span class="sd">    before they lapse, and release those of sessions that ended. ``alive`` is the live</span>
-</span><span data-line="3765"><span class="sd">    session ids, read from every local home's registry when not given."""</span>
-</span><span data-line="3766">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">ghclaims</span>
-</span><span data-line="3767">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">gh_claims_settings</span>
-</span><span data-line="3768">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_local</span>
-</span><span data-line="3769">
-</span><span data-line="3770">    <span class="n">settings</span> <span class="o">=</span> <span class="n">gh_claims_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="3771">    <span class="k">if</span> <span class="n">alive</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="3772">        <span class="n">alive</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="3773">            <span class="n">s</span><span class="o">.</span><span class="n">session_id</span>
-</span><span data-line="3774">            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sessions</span><span class="p">(</span><span class="n">all_homes</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="3775">            <span class="k">if</span> <span class="n">is_local</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">pid_domain</span><span class="p">)</span>
-</span><span data-line="3776">        <span class="p">}</span>
-</span><span data-line="3777">    <span class="k">return</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">tick</span><span class="p">(</span>
-</span><span data-line="3778">        <span class="n">alive</span><span class="p">,</span>
-</span><span data-line="3779">        <span class="n">renew_within</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">hours</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
-</span><span data-line="3780">        <span class="n">hours</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">hours</span><span class="p">,</span>
-</span><span data-line="3781">        <span class="n">repos</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">repos</span><span class="p">,</span>
-</span><span data-line="3782">        <span class="n">never</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">never</span><span class="p">,</span>
-</span><span data-line="3783">        <span class="n">gh</span><span class="o">=</span><span class="n">gh</span> <span class="ow">or</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">gh_api</span><span class="p">,</span>
-</span><span data-line="3784">        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
-</span><span data-line="3785">    <span class="p">)</span>
+</span><span data-line="3759"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="3760"><span class="c1"># Claims on GitHub (ADR 0002): which session is working on which issue</span>
+</span><span data-line="3761">
+</span><span data-line="3762">
+</span><span data-line="3763"><span class="k">def</span><span class="w"> </span><span class="nf">_claimer</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3764"><span class="w">    </span><span class="sd">"""The session running this, as a claim names it: id, name, account and link."""</span>
+</span><span data-line="3765">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">homes</span> <span class="k">as</span> <span class="n">_homes</span>
+</span><span data-line="3766">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">current_session</span>
+</span><span data-line="3767">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_home</span>
+</span><span data-line="3768">
+</span><span data-line="3769">    <span class="k">if</span> <span class="n">session</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="3770">        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">session</span><span class="p">)</span>
+</span><span data-line="3771">    <span class="n">me</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">current_session</span><span class="p">())</span>
+</span><span data-line="3772">    <span class="k">if</span> <span class="ow">not</span> <span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">):</span>
+</span><span data-line="3773">        <span class="k">return</span> <span class="n">me</span>
+</span><span data-line="3774">    <span class="n">here</span> <span class="o">=</span> <span class="n">claude_home</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+</span><span data-line="3775">    <span class="n">account</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="3776">    <span class="k">for</span> <span class="n">home</span> <span class="ow">in</span> <span class="n">_homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">):</span>
+</span><span data-line="3777">        <span class="k">if</span> <span class="n">Path</span><span class="p">(</span><span class="n">home</span><span class="o">.</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="o">==</span> <span class="n">here</span><span class="p">:</span>
+</span><span data-line="3778">            <span class="n">account</span> <span class="o">=</span> <span class="n">home</span><span class="o">.</span><span class="n">account</span> <span class="ow">or</span> <span class="n">home</span><span class="o">.</span><span class="n">name</span>
+</span><span data-line="3779">    <span class="n">bridge</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CODE_BRIDGE_SESSION_ID"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="3780">    <span class="k">if</span> <span class="ow">not</span> <span class="n">bridge</span><span class="p">:</span>
+</span><span data-line="3781">        <span class="n">found</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+</span><span data-line="3782">            <span class="p">(</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live_sessions</span><span class="p">()</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span> <span class="o">==</span> <span class="n">me</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]),</span> <span class="kc">None</span>
+</span><span data-line="3783">        <span class="p">)</span>
+</span><span data-line="3784">        <span class="n">bridge</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">bridge_session_id</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="3785">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.questions</span><span class="w"> </span><span class="kn">import</span> <span class="n">bridge_url</span>
 </span><span data-line="3786">
-</span><span data-line="3787">
-</span><span data-line="3788"><span class="k">def</span><span class="w"> </span><span class="nf">claims</span><span class="p">(</span>
-</span><span data-line="3789">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="3790">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="3791">    <span class="n">mine</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="3792">    <span class="n">recover_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="3793">    <span class="n">gh</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3794">    <span class="n">store</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3795">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="3796"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="3797"><span class="w">    </span><span class="sd">"""Who holds what. With ``target``: GitHub's view of that issue (one read). With</span>
-</span><span data-line="3798"><span class="sd">    ``recover_id``: the transcript and claude.ai link of the session a public claim</span>
-</span><span data-line="3799"><span class="sd">    names, if one of this machine's homes has it. Otherwise this machine's own record,</span>
-</span><span data-line="3800"><span class="sd">    which nothing fetched: every session's claims, live first (``mine``: this one's)."""</span>
-</span><span data-line="3801">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">ghclaims</span>
-</span><span data-line="3802">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">homes</span> <span class="k">as</span> <span class="n">_homes</span>
-</span><span data-line="3803">
-</span><span data-line="3804">    <span class="k">if</span> <span class="n">recover_id</span><span class="p">:</span>
-</span><span data-line="3805">        <span class="k">return</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">recover_id</span><span class="p">,</span> <span class="n">homes</span><span class="o">=</span><span class="p">[</span><span class="n">h</span><span class="o">.</span><span class="n">path</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">_homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)])</span>
-</span><span data-line="3806">    <span class="k">if</span> <span class="n">target</span><span class="p">:</span>
-</span><span data-line="3807">        <span class="k">return</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">claims_on</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span> <span class="ow">or</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">gh_api</span><span class="p">)</span>
-</span><span data-line="3808">    <span class="n">found</span> <span class="o">=</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">local_claims</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-</span><span data-line="3809">    <span class="k">if</span> <span class="n">mine</span><span class="p">:</span>
-</span><span data-line="3810">        <span class="n">me</span> <span class="o">=</span> <span class="n">_claimer</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="3811">        <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">c</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="o">==</span> <span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)]</span>
-</span><span data-line="3812">    <span class="n">found</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="ow">not</span> <span class="n">c</span><span class="p">[</span><span class="s2">"live"</span><span class="p">])</span>
-</span><span data-line="3813">    <span class="k">return</span> <span class="p">{</span><span class="s2">"claims"</span><span class="p">:</span> <span class="n">found</span><span class="p">}</span>
+</span><span data-line="3787">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="3788">        <span class="o">**</span><span class="n">me</span><span class="p">,</span>
+</span><span data-line="3789">        <span class="s2">"account"</span><span class="p">:</span> <span class="n">account</span><span class="p">,</span>
+</span><span data-line="3790">        <span class="s2">"link"</span><span class="p">:</span> <span class="n">bridge_url</span><span class="p">(</span><span class="n">bridge</span><span class="p">)</span> <span class="k">if</span> <span class="n">bridge</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3791">    <span class="p">}</span>
+</span><span data-line="3792">
+</span><span data-line="3793">
+</span><span data-line="3794"><span class="k">def</span><span class="w"> </span><span class="nf">claim</span><span class="p">(</span>
+</span><span data-line="3795">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="3796">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="3797">    <span class="n">take_over</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="3798">    <span class="n">hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3799">    <span class="n">session</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3800">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3801">    <span class="n">gh</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3802">    <span class="n">store</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3803"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3804"><span class="w">    </span><span class="sd">"""Claim an issue or PR for the session running this (ADR 0002).</span>
+</span><span data-line="3805">
+</span><span data-line="3806"><span class="sd">    Refuses (``ghclaims.ClaimHeld``) when another session holds it, or its status says</span>
+</span><span data-line="3807"><span class="sd">    someone has it and no claim says who. Renews a claim this session already holds.</span>
+</span><span data-line="3808"><span class="sd">    Posted only on repositories ``[gh_claims] repos`` allows; elsewhere kept locally.</span>
+</span><span data-line="3809"><span class="sd">    """</span>
+</span><span data-line="3810">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">ghclaims</span>
+</span><span data-line="3811">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">gh_claims_settings</span>
+</span><span data-line="3812">
+</span><span data-line="3813">    <span class="n">settings</span> <span class="o">=</span> <span class="n">gh_claims_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="3814">    <span class="n">me</span> <span class="o">=</span> <span class="n">_claimer</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="3815">    <span class="k">return</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">claim</span><span class="p">(</span>
+</span><span data-line="3816">        <span class="n">target</span><span class="p">,</span>
+</span><span data-line="3817">        <span class="n">me</span><span class="p">,</span>
+</span><span data-line="3818">        <span class="n">repos</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">repos</span><span class="p">,</span>
+</span><span data-line="3819">        <span class="n">never</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">never</span><span class="p">,</span>
+</span><span data-line="3820">        <span class="n">hours</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">hours</span> <span class="k">if</span> <span class="n">hours</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">hours</span><span class="p">,</span>
+</span><span data-line="3821">        <span class="n">take_over</span><span class="o">=</span><span class="n">take_over</span><span class="p">,</span>
+</span><span data-line="3822">        <span class="n">gh</span><span class="o">=</span><span class="n">gh</span> <span class="ow">or</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">gh_api</span><span class="p">,</span>
+</span><span data-line="3823">        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
+</span><span data-line="3824">    <span class="p">)</span>
+</span><span data-line="3825">
+</span><span data-line="3826">
+</span><span data-line="3827"><span class="k">def</span><span class="w"> </span><span class="nf">release</span><span class="p">(</span>
+</span><span data-line="3828">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3829">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="3830">    <span class="n">session</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3831">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3832">    <span class="n">gh</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3833">    <span class="n">store</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3834"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="3835"><span class="w">    </span><span class="sd">"""Release this session's claim on ``target``, or, with none, every claim it holds."""</span>
+</span><span data-line="3836">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">ghclaims</span>
+</span><span data-line="3837">
+</span><span data-line="3838">    <span class="n">me</span> <span class="o">=</span> <span class="n">_claimer</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="3839">    <span class="k">if</span> <span class="ow">not</span> <span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">):</span>
+</span><span data-line="3840">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"run it from inside the session that holds the claim"</span><span class="p">)</span>
+</span><span data-line="3841">    <span class="n">gh</span> <span class="o">=</span> <span class="n">gh</span> <span class="ow">or</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">gh_api</span>
+</span><span data-line="3842">    <span class="k">if</span> <span class="n">target</span><span class="p">:</span>
+</span><span data-line="3843">        <span class="k">return</span> <span class="p">[</span><span class="n">ghclaims</span><span class="o">.</span><span class="n">release</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">me</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)]</span>
+</span><span data-line="3844">    <span class="k">return</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">release_all</span><span class="p">(</span><span class="n">me</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+</span><span data-line="3845">
+</span><span data-line="3846">
+</span><span data-line="3847"><span class="k">def</span><span class="w"> </span><span class="nf">claims_tick</span><span class="p">(</span>
+</span><span data-line="3848">    <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">alive</span><span class="o">=</span><span class="kc">None</span>
+</span><span data-line="3849"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3850"><span class="w">    </span><span class="sd">"""What a timer runs (ADR 0002): renew the claims of this machine's live sessions</span>
+</span><span data-line="3851"><span class="sd">    before they lapse, and release those of sessions that ended. ``alive`` is the live</span>
+</span><span data-line="3852"><span class="sd">    session ids, read from every local home's registry when not given."""</span>
+</span><span data-line="3853">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">ghclaims</span>
+</span><span data-line="3854">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">gh_claims_settings</span>
+</span><span data-line="3855">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_local</span>
+</span><span data-line="3856">
+</span><span data-line="3857">    <span class="n">settings</span> <span class="o">=</span> <span class="n">gh_claims_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="3858">    <span class="k">if</span> <span class="n">alive</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="3859">        <span class="n">alive</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="3860">            <span class="n">s</span><span class="o">.</span><span class="n">session_id</span>
+</span><span data-line="3861">            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sessions</span><span class="p">(</span><span class="n">all_homes</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="3862">            <span class="k">if</span> <span class="n">is_local</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">pid_domain</span><span class="p">)</span>
+</span><span data-line="3863">        <span class="p">}</span>
+</span><span data-line="3864">    <span class="k">return</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">tick</span><span class="p">(</span>
+</span><span data-line="3865">        <span class="n">alive</span><span class="p">,</span>
+</span><span data-line="3866">        <span class="n">renew_within</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">hours</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
+</span><span data-line="3867">        <span class="n">hours</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">hours</span><span class="p">,</span>
+</span><span data-line="3868">        <span class="n">repos</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">repos</span><span class="p">,</span>
+</span><span data-line="3869">        <span class="n">never</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">never</span><span class="p">,</span>
+</span><span data-line="3870">        <span class="n">gh</span><span class="o">=</span><span class="n">gh</span> <span class="ow">or</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">gh_api</span><span class="p">,</span>
+</span><span data-line="3871">        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
+</span><span data-line="3872">    <span class="p">)</span>
+</span><span data-line="3873">
+</span><span data-line="3874">
+</span><span data-line="3875"><span class="k">def</span><span class="w"> </span><span class="nf">claims</span><span class="p">(</span>
+</span><span data-line="3876">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3877">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="3878">    <span class="n">mine</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="3879">    <span class="n">recover_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="3880">    <span class="n">gh</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3881">    <span class="n">store</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3882">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="3883"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="3884"><span class="w">    </span><span class="sd">"""Who holds what. With ``target``: GitHub's view of that issue (one read). With</span>
+</span><span data-line="3885"><span class="sd">    ``recover_id``: the transcript and claude.ai link of the session a public claim</span>
+</span><span data-line="3886"><span class="sd">    names, if one of this machine's homes has it. Otherwise this machine's own record,</span>
+</span><span data-line="3887"><span class="sd">    which nothing fetched: every session's claims, live first (``mine``: this one's)."""</span>
+</span><span data-line="3888">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">ghclaims</span>
+</span><span data-line="3889">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">homes</span> <span class="k">as</span> <span class="n">_homes</span>
+</span><span data-line="3890">
+</span><span data-line="3891">    <span class="k">if</span> <span class="n">recover_id</span><span class="p">:</span>
+</span><span data-line="3892">        <span class="k">return</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">recover_id</span><span class="p">,</span> <span class="n">homes</span><span class="o">=</span><span class="p">[</span><span class="n">h</span><span class="o">.</span><span class="n">path</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">_homes</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)])</span>
+</span><span data-line="3893">    <span class="k">if</span> <span class="n">target</span><span class="p">:</span>
+</span><span data-line="3894">        <span class="k">return</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">claims_on</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span> <span class="ow">or</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">gh_api</span><span class="p">)</span>
+</span><span data-line="3895">    <span class="n">found</span> <span class="o">=</span> <span class="n">ghclaims</span><span class="o">.</span><span class="n">local_claims</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+</span><span data-line="3896">    <span class="k">if</span> <span class="n">mine</span><span class="p">:</span>
+</span><span data-line="3897">        <span class="n">me</span> <span class="o">=</span> <span class="n">_claimer</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="3898">        <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">c</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="o">==</span> <span class="n">me</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)]</span>
+</span><span data-line="3899">    <span class="n">found</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="ow">not</span> <span class="n">c</span><span class="p">[</span><span class="s2">"live"</span><span class="p">])</span>
+</span><span data-line="3900">    <span class="k">return</span> <span class="p">{</span><span class="s2">"claims"</span><span class="p">:</span> <span class="n">found</span><span class="p">}</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -4109,7 +4197,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=f9dbf34f"></script>
+      <script src="../../_static/documentation_options.js?v=11c1508d"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

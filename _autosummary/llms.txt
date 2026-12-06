@@ -58,6 +58,7 @@
 - [crowsnest.report](crowsnest.report.html.md): The live roster as one self-contained HTML page: no stylesheet, script, font, or
 - [crowsnest.rows](crowsnest.rows.html.md): How an item’s row is built and hashed: one value, taken whole by every surface that pins it.
 - [crowsnest.said](crowsnest.said.html.md): When the thing an item quotes was said: its own time, taken from its own source.
+- [crowsnest.schedule](crowsnest.schedule.html.md): Scheduled sessions: a named session started on a calendar, by whenthen (#225).
 - [crowsnest.skills](crowsnest.skills.html.md): The agent-facing surface: the skills, the subagent, and the command that installs them.
 - [crowsnest.standing](crowsnest.standing.html.md): Standing watches: a session’s recurring prompt, kept by whenthen instead of the session.
 - [crowsnest.switchboard](crowsnest.switchboard.html.md): The switchboard: any session or plain process messages a live session, with no model turn.

@@ -37,19 +37,22 @@ optionally, `runs`) functions
 
 ### Functions
 
-| [`add`](#crowsnest.standing.add)(session, text, \*, every[, label, home, ...])   | Keep a standing watch: tell `session` `text` every `every` (`30m`, `2h`).   |
-|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
-| [`dflt_scheduler`](#crowsnest.standing.dflt_scheduler)()                                    | The `whenthen` module, or an error saying how to get it.                    |
-| [`grace_of`](#crowsnest.standing.grace_of)(period)                                    | How late a good run may be before the watch counts as overdue.              |
-| [`job_name`](#crowsnest.standing.job_name)(session[, label])                          | The whenthen job name of a session's standing watch.                        |
-| [`last_ok`](#crowsnest.standing.last_ok)(runs)                                       | When the newest successful run started (whenthen's runs come newest first). |
-| [`overdue`](#crowsnest.standing.overdue)(job, runs, \*[, now])                       | By how much a watch has gone without a good run past its period and grace.  |
-| [`period_of`](#crowsnest.standing.period_of)(trigger)                                  | A whenthen trigger's period when it has a fixed one (`every`), else `None`. |
-| [`remove`](#crowsnest.standing.remove)(name, \*[, scheduler])                       | Stop a standing watch (whenthen keeps its definition aside).                |
-| [`target_of`](#crowsnest.standing.target_of)(argv)                                     | The session a `crowsnest tell` command line addresses, else `None`.         |
-| [`tell_argv`](#crowsnest.standing.tell_argv)(session, text, \*[, home, binary])        | The command a watch runs at each tick.                                      |
-| [`watch_of`](#crowsnest.standing.watch_of)(shown, \*[, runs, now])                    | A watch's row from whenthen's `show` of one job, or `None` if not a watch.  |
-| [`watches`](#crowsnest.standing.watches)(\*[, session, scheduler, now])              | Every standing watch whenthen keeps on this machine, overdue first.         |
+| [`add`](#crowsnest.standing.add)(session, text, \*, every[, label, home, ...])   | Keep a standing watch: tell `session` `text` every `every` (`30m`, `2h`).    |
+|------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| [`crowsnest_args`](#crowsnest.standing.crowsnest_args)(argv)                                | The arguments after `crowsnest` in a command line that runs it, else `None`. |
+| [`dflt_scheduler`](#crowsnest.standing.dflt_scheduler)([what])                              | The `whenthen` module, or an error saying how to get it.                     |
+| [`grace_of`](#crowsnest.standing.grace_of)(period)                                    | How late a good run may be before the watch counts as overdue.               |
+| [`job_name`](#crowsnest.standing.job_name)(session[, label])                          | The whenthen job name of a session's standing watch.                         |
+| [`job_rows`](#crowsnest.standing.job_rows)(scheduler, row_of)                         | `row_of(shown, runs)` for every whenthen job it does not return `None` for.  |
+| [`last_ok`](#crowsnest.standing.last_ok)(runs)                                       | When the newest successful run started (whenthen's runs come newest first).  |
+| [`overdue`](#crowsnest.standing.overdue)(job, runs, \*[, now])                       | By how much a watch has gone without a good run past its period and grace.   |
+| [`period_of`](#crowsnest.standing.period_of)(trigger)                                  | A whenthen trigger's period when it has a fixed one (`every`), else `None`.  |
+| [`remove`](#crowsnest.standing.remove)(name, \*[, scheduler])                       | Stop a standing watch (whenthen keeps its definition aside).                 |
+| [`slug`](#crowsnest.standing.slug)(text)                                          | `text` as whenthen key characters.                                           |
+| [`target_of`](#crowsnest.standing.target_of)(argv)                                     | The session a `crowsnest tell` command line addresses, else `None`.          |
+| [`tell_argv`](#crowsnest.standing.tell_argv)(session, text, \*[, home, binary])        | The command a watch runs at each tick.                                       |
+| [`watch_of`](#crowsnest.standing.watch_of)(shown, \*[, runs, now])                    | A watch's row from whenthen's `show` of one job, or `None` if not a watch.   |
+| [`watches`](#crowsnest.standing.watches)(\*[, session, scheduler, now])              | Every standing watch whenthen keeps on this machine, overdue first.          |
 
 ### crowsnest.standing.GRACE_SHARE *= 0.5*
 
@@ -94,7 +97,23 @@ watch of the same name; `dry_run` checks and stores nothing.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.standing.dflt_scheduler()
+### crowsnest.standing.crowsnest_args(argv)
+
+The arguments after `crowsnest` in a command line that runs it, else `None`.
+
+```pycon
+>>> crowsnest_args(['/v/bin/python', '-m', 'crowsnest', 'tell', 'x'])
+['tell', 'x']
+>>> crowsnest_args(['C:/py/Scripts/crowsnest.exe', 'spawn'])
+['spawn']
+>>> crowsnest_args(['/bin/rsync', '-a']) is None
+True
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.standing.dflt_scheduler(what='standing watches')
 
 The `whenthen` module, or an error saying how to get it.
 
@@ -125,6 +144,17 @@ The whenthen job name of a session’s standing watch.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.standing.job_rows(scheduler, row_of)
+
+`row_of(shown, runs)` for every whenthen job it does not return `None` for.
+
+A job that cannot be read (removed meanwhile, a damaged record) is skipped, never
+the whole listing; `runs` is up to [`RUNS_READ`](#crowsnest.standing.RUNS_READ) runs when the scheduler can
+say them, else `None` (`show`’s few).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### crowsnest.standing.last_ok(runs)
 
@@ -176,6 +206,18 @@ Stop a standing watch (whenthen keeps its definition aside).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.standing.slug(text)
+
+`text` as whenthen key characters.
+
+```pycon
+>>> slug(' Burn TW/addaix ')
+'burn-tw-addaix'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.standing.target_of(argv)
 
