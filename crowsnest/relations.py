@@ -152,6 +152,10 @@ LINK_TYPES: dict[str, tuple[str, str]] = {
     "spawned": ("the first session started the second", "read"),
     "reports_to": ("the first session was told to report to the second", "read"),
     "messaged": ("the first session sent the second a message", "read"),
+    "waits_on": (
+        "the first session asked the second for an answer and has none yet",
+        "read",
+    ),
     "runs_on": ("the session runs on that machine", "read"),
     "works_in": ("the session's working directory is that folder", "read"),
     "added_dir": ("the session was given that folder too (--add-dir)", "read"),
@@ -588,6 +592,19 @@ def from_events(events: Iterable[Mapping]) -> Reader:
     >>> [(e['type'], e['source'], e['target'], e['data']['count'])
     ...  for e in from_events(log)(rows)]
     [('messaged', 'session:a1', 'session:b2', 2), ('told', 'owner:me', 'session:b2', 1)]
+
+    A message sent with ``expects_reply`` is a ``waits_on`` link from the sender to the
+    receiver until the receiver messages the sender back (a later message, not an older
+    one):
+
+    >>> ask = {'event': 'message', 'from': 'cn', 'name': 'w1', 'expects_reply': True,
+    ...        'at': '2026-01-01T10:00:00Z'}
+    >>> [(e['type'], e['source'], e['target']) for e in from_events([ask])(rows)
+    ...  if e['type'] == 'waits_on']
+    [('waits_on', 'session:a1', 'session:b2')]
+    >>> back = {'event': 'message', 'from': 'w1', 'name': 'cn', 'at': '2026-01-01T10:05:00Z'}
+    >>> [e for e in from_events([ask, back])(rows) if e['type'] == 'waits_on']
+    []
     """
     kept = [e for e in events if e.get("event") in ("message", "intent")]
 
@@ -600,6 +617,8 @@ def from_events(events: Iterable[Mapping]) -> Reader:
             by_name.setdefault(address(row), _session_id_of(row))
             by_name.setdefault(str(row.get("label") or ""), _session_id_of(row))
         pairs: dict[tuple[str, str, str], dict] = {}
+        asked: dict[tuple[str, str], str] = {}  # (waiter, answerer) -> latest ask
+        sent: dict[tuple[str, str], str] = {}  # (from, to) -> latest message
         for event in kept:
             target = by_id.get(str(event.get("session_id") or "")) or by_name.get(
                 str(event.get("name") or "")
@@ -613,6 +632,11 @@ def from_events(events: Iterable[Mapping]) -> Reader:
             seen = pairs.setdefault((kind, source, target), {"count": 0, "at": ""})
             seen["count"] += 1
             seen["at"] = max(seen["at"], _text(event.get("at")))
+            if kind == "messaged":
+                at = _text(event.get("at"))
+                sent[(source, target)] = max(sent.get((source, target), ""), at)
+                if event.get("expects_reply") is True:
+                    asked[(source, target)] = max(asked.get((source, target), ""), at)
         for (kind, source, target), seen in pairs.items():
             yield link(
                 kind,
@@ -623,6 +647,16 @@ def from_events(events: Iterable[Mapping]) -> Reader:
                 at=seen["at"],
                 count=seen["count"],
             )
+        for (waiter, answerer), at in asked.items():
+            if sent.get((answerer, waiter), "") < at:
+                yield link(
+                    "waits_on",
+                    waiter,
+                    answerer,
+                    confidence="recorded",
+                    by="events",
+                    at=at,
+                )
 
     return read
 

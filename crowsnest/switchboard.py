@@ -381,6 +381,7 @@ def tell(
     events_path: str | Path | None = None,
     extra: dict | None = None,
     note: str = "",
+    expects_reply: bool = False,
 ) -> dict:
     """Post ``text`` to ``session``; ``{"to", "status", "sender", "at", "inbound"}``.
 
@@ -392,7 +393,10 @@ def tell(
     ``inbound`` is the receiver's ``crossSessionInbound`` (:func:`inbound_of`). ``note``
     is a line under the sender's that says what the text is (:func:`envelope`). The event
     line records the claimed ``from`` and, in ``by``, the session that actually ran this
-    (or :data:`ANONYMOUS`), which a caller cannot choose.
+    (or :data:`ANONYMOUS`), which a caller cannot choose. ``expects_reply`` marks the
+    message as one the sender waits on an answer to (``"expects_reply": true`` on the event
+    line, written only when set; the relations graph draws it as ``waits_on`` until the
+    receiver messages the sender back, #387).
 
     Once the transport has delivered, nothing here raises: a log line that cannot be
     written is reported in ``hook.log``, never as a failure, because a caller that retries
@@ -431,6 +435,7 @@ def tell(
                 "from": clean(sender),
                 "by": caller,
                 "detail": " ".join(clean(body).split())[:200],
+                **({"expects_reply": True} if expects_reply else {}),
                 **(extra or {}),
             },
             events_path=events_path,

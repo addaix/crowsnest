@@ -397,3 +397,16 @@ def test_the_log_records_who_really_sent_it(tmp_path, monkeypatch):
     switchboard.tell(IDLE, "hi", sender="the boss", deliver=deliver, events_path=log)
     [line] = events(log)
     assert line["from"] == "the boss" and line["by"] == switchboard.ANONYMOUS
+
+
+def test_a_message_that_expects_a_reply_is_marked_on_its_event_line_and_only_then(
+    tmp_path,
+):
+    _, deliver = capture()
+    log = tmp_path / "events.jsonl"
+    switchboard.tell(IDLE, "plain", sender="cn", deliver=deliver, events_path=log)
+    switchboard.tell(
+        IDLE, "q?", sender="cn", deliver=deliver, events_path=log, expects_reply=True
+    )
+    plain, asked = events(log)
+    assert "expects_reply" not in plain and asked["expects_reply"] is True

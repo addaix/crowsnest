@@ -923,3 +923,36 @@ def test_reports_to_is_kept_only_when_it_is_not_the_parent_and_never_guessed():
     with_id = {**rec, "reports_to_id": "a2"}
     (found,) = [e for e in R.from_spawns([with_id])(two) if e.get("type") == "reports_to"]
     assert found["target"] == "session:a2"
+
+
+def test_waits_on_is_drawn_for_an_unanswered_ask_and_only_until_the_answer():
+    rows = [row("a1", "boss"), row("b2", "w1"), row("c3", "w2")]
+    ask = {"event": "message", "from": "boss", "name": "w1", "at": "2026-01-01T10:00:00Z"}
+    plain = R.from_events([ask])(rows)
+    assert not [e for e in plain if e["type"] == "waits_on"]  # no marker, no wait
+
+    ask = {**ask, "expects_reply": True}
+    other = {**ask, "name": "w2"}
+    waits = lambda log: sorted(
+        (e["source"], e["target"], e["data"]["confidence"], e["data"]["at"])
+        for e in R.from_events(log)(rows)
+        if e["type"] == "waits_on"
+    )
+    assert waits([ask, other]) == [
+        ("session:a1", "session:b2", "recorded", "2026-01-01T10:00:00Z"),
+        ("session:a1", "session:c3", "recorded", "2026-01-01T10:00:00Z"),
+    ]
+    reply = {
+        "event": "message",
+        "from": "w1",
+        "name": "boss",
+        "at": "2026-01-01T10:05:00Z",
+    }
+    assert [t for _, t, *_ in waits([ask, other, reply])] == ["session:c3"]
+    # an answer from before the ask answers nothing; a newer ask waits again
+    early = {**reply, "at": "2026-01-01T09:00:00Z"}
+    assert [t for _, t, *_ in waits([early, ask])] == ["session:b2"]
+    again = {**ask, "at": "2026-01-01T11:00:00Z"}
+    assert [t for _, t, *_ in waits([ask, reply, again])] == ["session:b2"]
+    # a session that is not live is left out, as for every event link
+    assert waits([{**ask, "name": "gone"}]) == []

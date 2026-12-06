@@ -1762,6 +1762,7 @@ def tell(
     deliver=None,
     events_path: str | Path | None = None,
     exact: bool = False,
+    expects_reply: bool = False,
 ) -> dict:
     """Message a live session through its inbox socket, from any session or process.
 
@@ -1769,7 +1770,8 @@ def tell(
     for a sender nobody watches, such as a standing watch). A ``waiting`` session is refused, a
     busy one unless ``busy_ok``, and one with no inbox here always
     (:func:`crowsnest.switchboard.tell`, which also writes the ``message`` event line).
-    ``deliver`` is the transport seam, ``(session, text) -> None``.
+    ``deliver`` is the transport seam, ``(session, text) -> None``. ``expects_reply`` marks
+    the message as one the sender waits on an answer to (the relations graph's ``waits_on``).
     """
     from crowsnest import switchboard
 
@@ -1783,6 +1785,7 @@ def tell(
         busy_ok=busy_ok,
         deliver=deliver,
         events_path=events_path,
+        expects_reply=expects_reply,
     )
 
 
