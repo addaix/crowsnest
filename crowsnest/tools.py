@@ -609,6 +609,40 @@ def triage(
     return {**found, "made_at": _now()}
 
 
+def digest(
+    *,
+    home: str | Path | None = None,
+    all_homes: bool = False,
+    config: str | Path | None = None,
+    ledger_dir: str | Path | None = None,
+    with_finished: bool = False,
+    refresh: bool = False,
+    ref_state=None,
+) -> str:
+    """What the person has to do, as Markdown: one card per open issue the asks name,
+    the sessions blocked on a prompt, the asks with no issue, and, folded, the rows that
+    are not actually waiting (:mod:`crowsnest.digest`, #213).
+
+    ``with_finished`` adds the reaper's close line for the finished sessions
+    (:func:`finished`; it reads git, so it is slower). Issue states come from the
+    refstate store; ``refresh`` first asks GitHub again about the repositories the asks
+    name that the store has not seen lately (:func:`crowsnest.refstate.refresh`, one
+    listing per repository). Without it the digest never fetches, and an issue whose
+    state is unknown counts as open.
+    """
+    from crowsnest import digest as _digest
+
+    doc = triage(home=home, all_homes=all_homes, config=config, ledger_dir=ledger_dir)
+    if refresh:
+        from crowsnest import refstate
+
+        repos = _digest.named_repos(doc)
+        refstate.refresh(repos, limit=len(repos))
+    done = finished(home=home, config=config) if with_finished else None
+    kw = {"ref_state": ref_state} if ref_state is not None else {}
+    return _digest.digest(doc, finished=done, **kw)
+
+
 def _ledgers_for(labels, ledger_dir) -> dict:
     """The ledger page of each named session, read once. A session with no ledger gets an
     empty page rather than no entry, so a caller can tell "read it, there was nothing"
