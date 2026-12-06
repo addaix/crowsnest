@@ -358,14 +358,38 @@ def tail_position(path: str | Path) -> Position:
     return (stat.st_ino, stat.st_size)
 
 
+def _retired_with_inode(path: Path, inode: int) -> Path | None:
+    """The retired log file that used to be ``path``: the one whose inode is ``inode``.
+
+    ``hook.rotate`` renames the live file to ``<stem>-<stamp><suffix>`` beside it, so the
+    inode a reader remembers now names a retired file (:func:`crowsnest.eventlog.files`).
+    ``None`` when it was pruned by hand, or when the reader remembered nothing.
+    """
+    if inode < 0:
+        return None
+    from crowsnest import eventlog
+
+    for candidate in eventlog.files(path):
+        try:
+            if candidate != path and candidate.stat().st_ino == inode:
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
 def tail_events(path: str | Path, position: Position) -> tuple[list[dict], Position]:
     """The JSON lines appended since ``position``, and where to resume.
 
-    Three things can have happened to the file since the last read, and all three are the
-    same answer: it was rotated (a new inode), it was truncated (smaller than the offset),
-    or it did not exist and now does. In each case the read starts at the beginning of
-    whatever file is there now, so no line is skipped and none is replayed. A trailing
-    fragment -- a line the writer has not finished -- is left for the next read.
+    Three things can have happened to the file since the last read: it was rotated (a new
+    inode), it was truncated (smaller than the offset), or it did not exist and now does.
+    A truncated or new file is read from its beginning. A rotated one first finishes the
+    file that was rotated away -- found among the retired files by its inode -- from the
+    remembered offset to its end (#202: a line written between the last read and the
+    rename must not be lost), then reads the new file from its beginning, so no line is
+    skipped and none is replayed. When the old file cannot be found (pruned), the new one
+    is read from its beginning as before. A trailing fragment -- a line the writer has not
+    finished -- is left for the next read, except in a retired file, which no one writes.
     """
     path = Path(path)
     try:
@@ -373,16 +397,27 @@ def tail_events(path: str | Path, position: Position) -> tuple[list[dict], Posit
     except OSError:
         return [], _NOWHERE
     inode, offset = position
-    if stat.st_ino != inode or stat.st_size < offset:
+    carried: list[dict] = []
+    if stat.st_ino != inode:
+        old = _retired_with_inode(path, inode)
+        if old is not None:
+            try:
+                with old.open("rb") as stream:
+                    stream.seek(offset)
+                    carried = _json_lines(stream.read())
+            except OSError:
+                carried = []
+        offset = 0
+    elif stat.st_size < offset:
         offset = 0
     try:
         with path.open("rb") as stream:
             stream.seek(offset)
             data = stream.read()
     except OSError:
-        return [], (stat.st_ino, offset)
+        return carried, (stat.st_ino, offset)
     consumed = data.rfind(b"\n") + 1
-    return _json_lines(data[:consumed]), (stat.st_ino, offset + consumed)
+    return carried + _json_lines(data[:consumed]), (stat.st_ino, offset + consumed)
 
 
 def _json_lines(data: bytes) -> list[dict]:

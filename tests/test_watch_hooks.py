@@ -161,6 +161,36 @@ def test_a_rotated_log_is_read_from_the_start_of_the_new_one(tmp_path):
     assert records == [{"n": 2}]  # not skipped past, and yesterday not replayed
 
 
+def test_lines_written_just_before_a_rotation_are_streamed_first(tmp_path):
+    """#202: a tail mid-file, two lines, a rotation, one line: all three, in order."""
+    from crowsnest import hook
+
+    log = tmp_path / "events.jsonl"
+    hook.append_event({"n": 0}, events_path=log)
+    position = tail_position(log)
+    hook.append_event({"n": 1}, events_path=log)
+    hook.append_event({"n": 2}, events_path=log)
+    assert hook.rotate(log, max_bytes=1) is not None  # renamed to events-<stamp>.jsonl
+    hook.append_event({"n": 3}, events_path=log)
+    records, position = tail_events(log, position)
+    assert records == [{"n": 1}, {"n": 2}, {"n": 3}]
+    assert tail_events(log, position)[0] == []  # and nothing replayed
+
+
+def test_a_rotation_whose_old_file_was_pruned_still_reads_the_new_one(tmp_path):
+    from crowsnest import hook
+
+    log = tmp_path / "events.jsonl"
+    # Longer than the line that replaces it: a filesystem that reuses the freed inode
+    # (ext4 does, at once) then still reads as a shorter file, i.e. a truncation.
+    hook.append_event({"n": 0, "pad": "x" * 60}, events_path=log)
+    position = tail_position(log)
+    retired = hook.rotate(log, max_bytes=1)
+    retired.unlink()  # pruned by hand
+    hook.append_event({"n": 1}, events_path=log)
+    assert tail_events(log, position)[0] == [{"n": 1}]
+
+
 def test_a_truncated_log_is_read_from_the_start(tmp_path):
     log = write_events(tmp_path / "events.jsonl", {"n": 0}, {"n": 1})
     position = tail_position(log)
