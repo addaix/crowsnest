@@ -24,6 +24,7 @@ crowsnest.relations
       from_lineage
       from_references
       from_sessions
+      from_spawns
       from_verdicts
       infer
       link

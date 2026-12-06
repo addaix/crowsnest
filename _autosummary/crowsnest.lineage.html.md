@@ -129,7 +129,7 @@ The event name a spawn record carries in `events.jsonl`. Chosen so that
 [`crowsnest.watch.hook_event()`](crowsnest.watch.html.md#crowsnest.watch.hook_event) and every existing reader skip it unchanged: an
 event kind nobody knows is already specified to be logged and ignored.
 
-### crowsnest.lineage.SPAWN_VALUE_FLAGS *= frozenset({'--add-dirs', '--binary', '--cwd', '--effort', '--home', '--model', '--permission-mode', '--profile', '--prompt', '--resume', '--touches', '--wait', '-p'})*
+### crowsnest.lineage.SPAWN_VALUE_FLAGS *= frozenset({'--add-dirs', '--binary', '--cwd', '--effort', '--home', '--model', '--permission-mode', '--profile', '--prompt', '--reports-to', '--resume', '--touches', '--wait', '-p'})*
 
 The `crowsnest spawn` flags that take a separate value, so the backfill knows which
 token after a flag is that flag’s and which is the session name.
@@ -385,7 +385,7 @@ any of the user’s terminals on this machine, whichever account a terminal is s
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.lineage.record_spawn(child, , child_session_id='', project='', home=None, environ=None, lineage_path=None, at='', brief='', model=None, effort=None)
+### crowsnest.lineage.record_spawn(child, , child_session_id='', project='', home=None, environ=None, lineage_path=None, at='', brief='', model=None, effort=None, work=None, reports_to='', reports_to_id='')
 
 Write the `spawn` line for a session just created. **Never raises.**
 
@@ -418,7 +418,7 @@ is skipped, as in [`from_records()`](#crowsnest.lineage.from_records).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.lineage.spawn_event(child, , child_session_id='', project='', parent=None, at='', source='event', confidence='recorded', brief='', model=None, effort=None)
+### crowsnest.lineage.spawn_event(child, , child_session_id='', project='', parent=None, at='', source='event', confidence='recorded', brief='', model=None, effort=None, work=None, reports_to='', reports_to_id='')
 
 One `spawn` line for the event log, shaped like every other line in it.
 
@@ -439,6 +439,21 @@ it, under `brief`, and has no such field when there was none.
 `model` and `effort` are what the session was started with (`''` is “passed
 none”); a line without the keys comes from a version that did not record them, and
 `unrecorded_since()` reads that absence.
+
+`work` is where the session was started to work (`cwd`, `add_dirs`,
+`permission_mode`), and `reports_to` whom it reports to, kept only when that is
+not its parent (#219), with `reports_to_id`, the session id the name resolved to
+when the session was spawned (names are reused, #42). A line without them comes from
+a version that did not record them, or from a session that reports to its parent.
+
+```pycon
+>>> line = spawn_event('kid', parent={'name': 'boss'}, reports_to='lead',
+...                    work={'cwd': '/w/app', 'add_dirs': ['/w/lib']})
+>>> line['reports_to'], line['work']['add_dirs']
+('lead', ['/w/lib'])
+>>> 'reports_to' in spawn_event('kid', parent={'name': 'boss'}, reports_to='boss')
+False
+```
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

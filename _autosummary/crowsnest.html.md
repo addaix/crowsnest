@@ -364,7 +364,7 @@ every [`roster()`](#crowsnest.roster) row does – the two things a page naming 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.spawn(name, , cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None)
+### crowsnest.spawn(name, , cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='')
 
 Start a session named `name` in `cwd`, and wait for the registry to see it.
 
@@ -386,6 +386,10 @@ crowsnest session on one account creates sessions on that account. `profile` nam
 a home instead of spelling it ([`crowsnest.account.account_home()`](crowsnest.account.html.md#crowsnest.account.account_home), which also
 reads `$CROWSNEST_PROFILE`); giving both is an error. `binary` is the `claude`
 to run; left out, each local spawner runs the one this session runs.
+
+`reports_to` names the session the new one reports to, when that is not the one
+spawning it; the `spawn` line keeps it, with where the session was started to work
+(`cwd`, `add_dirs`, the permission mode), for `crowsnest relations` (#219).
 
 Returns `{"name", "pid", "session_id", "session_url", "how", "home", "parent", "model"}`, `model`
 being the one it was started on (`pick_model()`: `''` is the account’s own) and `home` the

@@ -36,13 +36,14 @@ name is not unique across machines or over time (crowsnest issue #42).
 known ([`CONFIDENCES`](#crowsnest.relations.CONFIDENCES)), the same three classes [`crowsnest.lineage`](crowsnest.lineage.html.md#module-crowsnest.lineage) uses, for
 the same reason: a guess drawn like a record is worse than no guess.
 
-| reader                                                             | what it reads, and what it yields                            |
-|--------------------------------------------------------------------|--------------------------------------------------------------|
-| [`from_sessions()`](#crowsnest.relations.from_sessions)   | the roster rows: every session, its machine, folder and repo |
-| [`from_verdicts()`](#crowsnest.relations.from_verdicts)   | the triage verdict on a row: `waits_on_owner`, and why       |
-| [`from_lineage()`](#crowsnest.relations.from_lineage)    | the spawn forest: `spawned`, parent to child                 |
-| [`from_references()`](#crowsnest.relations.from_references) | the links in a session’s own words: `mentions`               |
-| [`from_events()`](#crowsnest.relations.from_events)     | the event log: `messaged` and `told` (owner to session)      |
+| reader                                                             | what it reads, and what it yields                                           |
+|--------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`from_sessions()`](#crowsnest.relations.from_sessions)   | the roster rows: every session, its machine, folder and repo                |
+| [`from_verdicts()`](#crowsnest.relations.from_verdicts)   | the triage verdict on a row: `waits_on_owner`, and why                      |
+| [`from_lineage()`](#crowsnest.relations.from_lineage)    | the spawn forest: `spawned`, parent to child                                |
+| [`from_references()`](#crowsnest.relations.from_references) | the links in a session’s own words: `mentions`                              |
+| [`from_events()`](#crowsnest.relations.from_events)     | the event log: `messaged` and `told` (owner to session)                     |
+| [`from_spawns()`](#crowsnest.relations.from_spawns)     | the `spawn` lines of live sessions: `reports_to` and<br/>`added_dir` (#219) |
 
 `sources=` is the seam: an ordered sequence of callables `(rows) -> elements`, an
 element being a node or a link. A node two readers yield is merged, the earlier reader’s
@@ -106,19 +107,20 @@ is asked about every node, and what it answers stands.
 
 ### Functions
 
-| [`dflt_interest`](#crowsnest.relations.dflt_interest)(found, \*[, as_of])              | How much the owner would want to see one session node now, in `[0, 1]`.                                                                                                                                                      |
-|-------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`dflt_sources`](#crowsnest.relations.dflt_sources)(\*[, lineage, events, owner])     | The readers [`relations()`](#crowsnest.relations.relations) runs when given none: the rows themselves, their verdicts and references, and (when given) the spawn forest and the event log.                      |
-| [`from_events`](#crowsnest.relations.from_events)(events)                            | A reader of the event log ([`crowsnest.eventlog.read()`](crowsnest.eventlog.html.md#crowsnest.eventlog.read)): who messaged whom, and what the owner asked of a session from a page or a connector.         |
-| [`from_lineage`](#crowsnest.relations.from_lineage)(graph)                            | A reader of the spawn forest ([`crowsnest.lineage.graph()`](crowsnest.lineage.html.md#crowsnest.lineage.graph)'s result): one `spawned` link per edge, parent to child, keeping the edge's own confidence. |
-| [`from_references`](#crowsnest.relations.from_references)(rows)                          | What each session's own words refer to: one node per issue, pull request, page or repository, and a `mentions` link to it.                                                                                                   |
-| [`from_sessions`](#crowsnest.relations.from_sessions)(rows, \*[, owner])               | Every session, with the machine it runs on, the folder it works in and that folder's repository.                                                                                                                             |
-| [`from_verdicts`](#crowsnest.relations.from_verdicts)(rows)                            | What triage says each session needs: its group on the node, and one `waits_on_owner` link per session that needs its person.                                                                                                 |
-| [`infer`](#crowsnest.relations.infer)(links, \*[, rules, max_fanout])          | The links `rules` derive from `links`, and what was left out.                                                                                                                                                                |
-| [`link`](#crowsnest.relations.link)(type, source, target, /, \*[, ...])       | One link from `source` to `target`, saying how it is known and by which reader.                                                                                                                                              |
-| [`neighbourhood`](#crowsnest.relations.neighbourhood)(graph, start, \*[, hops, types]) | The part of `graph` within `hops` links of `start`, as the same kind of document: what a view shows when a node is opened.                                                                                                   |
-| [`node`](#crowsnest.relations.node)(type, key[, label])                       | One node: `{"id": "<type>:<key>", "kind": "entity", "type", "data"}`.                                                                                                                                                        |
-| [`relations`](#crowsnest.relations.relations)(rows, \*[, sources, rules, ...])     | The sessions in `rows` and everything they relate to, as one nodes-and-links document (see the module docstring for its shape).                                                                                              |
+| [`dflt_interest`](#crowsnest.relations.dflt_interest)(found, \*[, as_of])                  | How much the owner would want to see one session node now, in `[0, 1]`.                                                                                                                                                                                                             |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`dflt_sources`](#crowsnest.relations.dflt_sources)(\*[, lineage, events, spawns, owner]) | The readers [`relations()`](#crowsnest.relations.relations) runs when given none: the rows themselves, their verdicts and references, and (when given) the spawn forest, the event log and the `spawn` lines' records of where a session works and whom it reports to. |
+| [`from_events`](#crowsnest.relations.from_events)(events)                                | A reader of the event log ([`crowsnest.eventlog.read()`](crowsnest.eventlog.html.md#crowsnest.eventlog.read)): who messaged whom, and what the owner asked of a session from a page or a connector.                                                                |
+| [`from_lineage`](#crowsnest.relations.from_lineage)(graph)                                | A reader of the spawn forest ([`crowsnest.lineage.graph()`](crowsnest.lineage.html.md#crowsnest.lineage.graph)'s result): one `spawned` link per edge, parent to child, keeping the edge's own confidence.                                                        |
+| [`from_references`](#crowsnest.relations.from_references)(rows)                              | What each session's own words refer to: one node per issue, pull request, page or repository, and a `mentions` link to it.                                                                                                                                                          |
+| [`from_sessions`](#crowsnest.relations.from_sessions)(rows, \*[, owner])                   | Every session, with the machine it runs on, the folder it works in and that folder's repository.                                                                                                                                                                                    |
+| [`from_spawns`](#crowsnest.relations.from_spawns)(records)                               | A reader of the `spawn` lines that recorded more than the edge (#219, `crowsnest.lineage.spawn_records()`): whom a live session reports to, when that is not its parent, and the directories it was given besides its own (`--add-dir`).                                            |
+| [`from_verdicts`](#crowsnest.relations.from_verdicts)(rows)                                | What triage says each session needs: its group on the node, and one `waits_on_owner` link per session that needs its person.                                                                                                                                                        |
+| [`infer`](#crowsnest.relations.infer)(links, \*[, rules, max_fanout])              | The links `rules` derive from `links`, and what was left out.                                                                                                                                                                                                                       |
+| [`link`](#crowsnest.relations.link)(type, source, target, /, \*[, ...])           | One link from `source` to `target`, saying how it is known and by which reader.                                                                                                                                                                                                     |
+| [`neighbourhood`](#crowsnest.relations.neighbourhood)(graph, start, \*[, hops, types])     | The part of `graph` within `hops` links of `start`, as the same kind of document: what a view shows when a node is opened.                                                                                                                                                          |
+| [`node`](#crowsnest.relations.node)(type, key[, label])                           | One node: `{"id": "<type>:<key>", "kind": "entity", "type", "data"}`.                                                                                                                                                                                                               |
+| [`relations`](#crowsnest.relations.relations)(rows, \*[, sources, rules, ...])         | The sessions in `rows` and everything they relate to, as one nodes-and-links document (see the module docstring for its shape).                                                                                                                                                     |
 
 ### Classes
 
@@ -141,7 +143,7 @@ link type an earlier one derived.
 * **Type:**
   The rules [`relations()`](#crowsnest.relations.relations) applies when given none, in order
 
-### crowsnest.relations.LINK_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'descends_from': ('the first session was started by a session the second started', 'derived'), 'in_repo': ('the folder is a checkout of that repository', 'read'), 'mentions': ("the session's own words refer to it", 'read'), 'messaged': ('the first session sent the second a message', 'read'), 'of_repo': ('the issue or pull request belongs to that repository', 'read'), 'reaches': ('a message from the first can have reached the second through others', 'derived'), 'refers_to_repo': ('the session refers to issues or pull requests of that repository', 'derived'), 'runs_on': ('the session runs on that machine', 'read'), 'same_folder': ('both sessions work in the same folder', 'derived'), 'same_reference': ('both sessions refer to the same issue, pull request or page', 'derived'), 'same_repo': ('both sessions work on the same repository', 'derived'), 'spawned': ('the first session started the second', 'read'), 'told': ('the person sent the session a request from a page or a connector', 'read'), 'waits_on_owner': ('the session is waiting for its person', 'read'), 'works_in': ("the session's working directory is that folder", 'read'), 'works_on': ('the session works in a folder of that repository', 'derived')}*
+### crowsnest.relations.LINK_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'added_dir': ('the session was given that folder too (--add-dir)', 'read'), 'descends_from': ('the first session was started by a session the second started', 'derived'), 'in_repo': ('the folder is a checkout of that repository', 'read'), 'mentions': ("the session's own words refer to it", 'read'), 'messaged': ('the first session sent the second a message', 'read'), 'of_repo': ('the issue or pull request belongs to that repository', 'read'), 'reaches': ('a message from the first can have reached the second through others', 'derived'), 'refers_to_repo': ('the session refers to issues or pull requests of that repository', 'derived'), 'reports_to': ('the first session was told to report to the second', 'read'), 'runs_on': ('the session runs on that machine', 'read'), 'same_folder': ('both sessions work in the same folder', 'derived'), 'same_reference': ('both sessions refer to the same issue, pull request or page', 'derived'), 'same_repo': ('both sessions work on the same repository', 'derived'), 'spawned': ('the first session started the second', 'read'), 'told': ('the person sent the session a request from a page or a connector', 'read'), 'waits_on_owner': ('the session is waiting for its person', 'read'), 'works_in': ("the session's working directory is that folder", 'read'), 'works_on': ('the session works in a folder of that repository', 'derived')}*
 
 Every kind of link, as `(what it says, read or derived)`. The first block is read
 from a record; the second is derived by [`DFLT_RULES`](#crowsnest.relations.DFLT_RULES).
@@ -210,10 +212,11 @@ its status never raises it:
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### crowsnest.relations.dflt_sources(, lineage=None, events=None, owner='you')
+### crowsnest.relations.dflt_sources(, lineage=None, events=None, spawns=None, owner='you')
 
 The readers [`relations()`](#crowsnest.relations.relations) runs when given none: the rows themselves, their
-verdicts and references, and (when given) the spawn forest and the event log.
+verdicts and references, and (when given) the spawn forest, the event log and the
+`spawn` lines’ records of where a session works and whom it reports to.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)]], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]]
@@ -310,6 +313,36 @@ costs nothing beyond the roster. Every string goes through the page’s sanitise
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.relations.from_spawns(records)
+
+A reader of the `spawn` lines that recorded more than the edge (#219,
+`crowsnest.lineage.spawn_records()`): whom a live session reports to, when that is
+not its parent, and the directories it was given besides its own (`--add-dir`).
+
+Only sessions the rows describe are read: an exited session is not brought back (a
+census of those is a reader of its own). The lines of one session are folded, so a
+revive (a new line, same id, no `reports_to`) keeps what an earlier line said: the
+last `reports_to` given, and every directory any line added.
+
+`reports_to` (`recorded`) goes to the session id the spawn resolved the name to
+(`reports_to_id`) when that session is live, else to the one live row of that name;
+a name no live row or several carry gives no link, never a guessed node. An added
+directory is an `added_dir` link, not `works_in`, so the folder rules
+(`same_folder`) do not pair every session given the same shared folder.
+A line without these fields yields nothing: the graph over older lines is what it was.
+
+```pycon
+>>> recs = [{'session_id': 'b2', 'name': 'w1', 'reports_to': 'lead',
+...          'work': {'add_dirs': ['/w/lib']}},
+...         {'session_id': 'b2', 'name': 'w1', 'work': {'add_dirs': ['/w/doc']}}]
+>>> rows = [{'session_id': 'a1', 'label': 'lead'}, {'session_id': 'b2', 'label': 'w1'}]
+>>> sorted((e['type'], e['target']) for e in from_spawns(recs)(rows) if 'source' in e)
+[('added_dir', 'folder:/w/doc'), ('added_dir', 'folder:/w/lib'), ('reports_to', 'session:a1')]
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)]], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
 
 ### crowsnest.relations.from_verdicts(rows)
 
