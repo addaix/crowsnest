@@ -63,7 +63,7 @@ session’s conversation.
 | [`kinds_of`](#crowsnest.watch.kinds_of)(spec)                                     | The kinds a selection names, or `None` for every kind.                                                                     |
 | [`line`](#crowsnest.watch.line)(event, \*[, plain])                           | One event as the line a watcher relays.                                                                                    |
 | [`local_time`](#crowsnest.watch.local_time)(stamp, \*[, now])                       | An ISO timestamp as local `HH:MM`, with the date in front when it is not today's, or the raw value when it cannot be read. |
-| [`selected`](#crowsnest.watch.selected)(stream, \*[, kinds, mute])                | The events of `stream` whose kind is in `kinds` (`None`: all) and whose session is not muted.                              |
+| [`selected`](#crowsnest.watch.selected)(stream, \*[, kinds, mute, skip_ids])      | The events of `stream` whose kind is in `kinds` (`None`: all) and whose session is not muted.                              |
 | [`snapshot`](#crowsnest.watch.snapshot)(\*[, home, is_alive, all_homes, config])  | The live sessions right now, keyed by session id.                                                                          |
 | [`tail_events`](#crowsnest.watch.tail_events)(path, position)                        | The JSON lines appended since `position`, and where to resume.                                                             |
 | [`tail_position`](#crowsnest.watch.tail_position)(path)                                | Where a reader that wants only *new* lines should start: the end of the file now.                                          |
@@ -242,10 +242,14 @@ or the raw value when it cannot be read.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.watch.selected(stream, , kinds=None, mute=())
+### crowsnest.watch.selected(stream, , kinds=None, mute=(), skip_ids=())
 
 The events of `stream` whose kind is in `kinds` (`None`: all) and whose
 session is not muted.
+
+`skip_ids` are session ids whose events never pass: the watcher’s own, since a line
+about the session that reads the stream wakes it, and answering ends a turn that emits
+the next line (#348).
 
 A session is muted by its name, or by `name@home` for one home only. This is the
 watcher’s filter kept as configuration rather than in a session’s context, where a

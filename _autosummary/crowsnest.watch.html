@@ -287,7 +287,7 @@ session’s conversation.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.watch.local_time" title="crowsnest.watch.local_time"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_time</span></code></a>(stamp, *[, now])</p></td>
 <td><p>An ISO timestamp as local <code class="docutils literal notranslate"><span class="pre">HH:MM</span></code>, with the date in front when it is not today's, or the raw value when it cannot be read.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.watch.selected" title="crowsnest.watch.selected"><code class="xref py py-obj docutils literal notranslate"><span class="pre">selected</span></code></a>(stream, *[, kinds, mute])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.watch.selected" title="crowsnest.watch.selected"><code class="xref py py-obj docutils literal notranslate"><span class="pre">selected</span></code></a>(stream, *[, kinds, mute, skip_ids])</p></td>
 <td><p>The events of <code class="docutils literal notranslate"><span class="pre">stream</span></code> whose kind is in <code class="docutils literal notranslate"><span class="pre">kinds</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code>: all) and whose session is not muted.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.watch.snapshot" title="crowsnest.watch.snapshot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">snapshot</span></code></a>(*[, home, is_alive, all_homes, config])</p></td>
@@ -509,9 +509,12 @@ or the raw value when it cannot be read.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.watch.selected">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.watch.</span></span><span class="sig-name descname"><span class="pre">selected</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stream</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">kinds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/watch.html#selected"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.watch.selected" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.watch.</span></span><span class="sig-name descname"><span class="pre">selected</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stream</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">kinds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_ids</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/watch.html#selected"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.watch.selected" title="Link to this definition">#</a></dt>
 <dd><p>The events of <code class="docutils literal notranslate"><span class="pre">stream</span></code> whose kind is in <code class="docutils literal notranslate"><span class="pre">kinds</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code>: all) and whose
 session is not muted.</p>
+<p><code class="docutils literal notranslate"><span class="pre">skip_ids</span></code> are session ids whose events never pass: the watcher’s own, since a line
+about the session that reads the stream wakes it, and answering ends a turn that emits
+the next line (#348).</p>
 <p>A session is muted by its name, or by <code class="docutils literal notranslate"><span class="pre">name&#64;home</span></code> for one home only. This is the
 watcher’s filter kept as configuration rather than in a session’s context, where a
 compaction loses it and a line-format change breaks a <code class="docutils literal notranslate"><span class="pre">grep</span></code> silently (#141).</p>
@@ -613,7 +616,7 @@ fragment – a line the writer has not finished – is left for the next read.</
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=132200c4"></script>
+      <script src="../_static/documentation_options.js?v=b75a84dd"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
