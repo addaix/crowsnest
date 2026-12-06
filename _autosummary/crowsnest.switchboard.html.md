@@ -148,19 +148,26 @@ unreadable). The home is where the registry put the session’s transcript,
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.switchboard.post_here(session_id, text, , sessions=None, deliver=None, posted_path=None, events_path=None, now=None)
+### crowsnest.switchboard.post_here(session_id, text, , sessions=None, deliver=None, posted_path=None, events_path=None, now=None, busy_ok=False)
 
 The far side of [`via_hosts()`](#crowsnest.switchboard.via_hosts): post `text`, exactly, to a session of this
 machine; `{"to", "posted"}`.
 
 Refuses ([`Refused`](#crowsnest.switchboard.Refused)) an id that is not one, a session that is not live \*on this
 machine\* (never one seen only through a synced home: there is no second hop), one whose
-home does not set `crossSessionInbound = "accept"`, one that is not idle, and empty
-or oversized text. A text already posted to that session within `POSTED_TTL`
+home does not set `crossSessionInbound = "accept"`, one that is not idle (busy or
+running a shell is let through with `busy_ok`, as [`deliverable()`](#crowsnest.switchboard.deliverable) does), and
+empty or oversized text. A text already posted to that session within `POSTED_TTL`
 is not posted again (`posted: False`), so a retry is harmless. `sessions` lists
 this machine’s live sessions (default: every local home’s), `deliver` is
 [`socket_post()`](#crowsnest.switchboard.socket_post), `posted_path` the memory of what was posted (in crowsnest’s
-data directory). Each post is a `message` line in this machine’s event log.
+data directory). Each post is a `message` line in this machine’s event log: `from`
+is the sender the wrapper names (claimed), `by` the session that really ran this
+(`_caller()`, else `ANONYMOUS`), and `via_ssh` is set when it was reached
+over ssh. `SSH_CONNECTION` only says how a process was reached: every pane of a tmux
+server started from an ssh login has it, so it never names who ran it (#452). As for
+an anonymous local [`tell()`](#crowsnest.switchboard.tell), the line has no `from_id`: a reader matching
+`from` by name links whichever session has that name.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -244,6 +251,11 @@ on stdin, where [`post_here()`](#crowsnest.switchboard.post_here) makes every ch
 records; any other is refused, as [`socket_post()`](#crowsnest.switchboard.socket_post) refuses it. A refusal, a failed
 or timed-out hop all raise [`Refused`](#crowsnest.switchboard.Refused), so the caller holds the message and tries
 again: the far side posts a repeated text once.
+
+A session handed over while it reads as busy (or running a shell) gets `--busy-ok`
+on the far command line: [`tell()`](#crowsnest.switchboard.tell) hands a transport a working session only when
+its caller passed `busy_ok` (the courier does for its watching session, #452), so
+the far side may post it between two tool calls, as a local delivery would.
 
 The command line is built from the configuration and the session id alone, both
 checked here, never from the text. `run` is `subprocess.run` (a seam for tests).
