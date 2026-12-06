@@ -3997,26 +3997,46 @@ def claims(
 # Cross-repository change sets (#314)
 
 
-def changeset_show(ref: str, *, read=None, dependents=None) -> dict:
-    """The set of changes reachable from ``ref`` (``owner/name#N``) through
-    ``Depends-On`` lines both ways, and its landing order (:mod:`crowsnest.changeset`)."""
+def changeset_show(ref: str, *, read=None, dependents=None, owners=None) -> dict:
+    """The set of changes reachable from ``ref`` (a PR URL or ``owner/name#N``) through
+    ``Depends-On`` lines both ways, its landing order and its errors
+    (:mod:`crowsnest.changeset`). ``ValueError`` for a ``ref`` that names no change."""
     from crowsnest import changeset
 
-    kw = {k: v for k, v in (("read", read), ("dependents", dependents)) if v is not None}
-    return changeset.collect(ref, **kw).to_jdict()
+    return changeset.collect(
+        ref, **_given(read=read, dependents=dependents, owners=owners)
+    ).to_jdict()
 
 
 def changeset_validate(
-    ref: str, *, again: bool = False, read=None, dependents=None, store=None, run=None
+    ref: str,
+    *,
+    again: bool = False,
+    read=None,
+    dependents=None,
+    owners=None,
+    store=None,
+    run=None,
+    gate_of=None,
+    workspace=None,
+    clone_url=None,
 ) -> dict:
-    """Check out every open change of ``ref``'s set, install them together, run each
-    consumer's gate, and keep the verdict per set of heads (:mod:`crowsnest.changeset`).
-    """
+    """Install every tree of ``ref``'s set into one environment, run each consumer's
+    gate, and keep the verdict per plan (:mod:`crowsnest.changeset`)."""
     from crowsnest import changeset
 
-    kw = {k: v for k, v in (("read", read), ("dependents", dependents)) if v is not None}
-    found = changeset.collect(ref, **kw)
+    found = changeset.collect(
+        ref, **_given(read=read, dependents=dependents, owners=owners)
+    )
     out = changeset.validated(
-        found, store=store, again=again, **({"run": run} if run is not None else {})
+        found,
+        store=store,
+        again=again,
+        **_given(run=run, gate_of=gate_of, workspace=workspace, clone_url=clone_url),
     )
     return {**out, "set": found.to_jdict()}
+
+
+def _given(**kw) -> dict:
+    """The keyword arguments a caller gave: ``None`` leaves the callee's default."""
+    return {k: v for k, v in kw.items() if v is not None}

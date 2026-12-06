@@ -249,11 +249,11 @@ def _shell(command: str, *, env: Mapping[str, str], timeout: float, log: Path) -
             return proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             out.write(f"\n[timed out after {timeout:.0f} s: ending its process group]\n")
-            _end_group(proc)
+            end_group(proc)
             return 124
 
 
-def _end_group(proc: subprocess.Popen) -> None:
+def end_group(proc: subprocess.Popen) -> None:
     if not hasattr(os, "killpg"):  # not POSIX: the shell alone
         proc.kill()
         proc.wait()

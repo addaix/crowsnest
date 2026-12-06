@@ -1,7 +1,9 @@
-"""Cross-repository change sets (#314): the set, its order, and one run over its heads."""
+"""Cross-repository change sets (#314): the set, who may be in it, and one run over it."""
 
 from __future__ import annotations
 
+import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,99 +12,145 @@ pytest.importorskip("mergeset")
 
 from crowsnest import changeset, tools
 
-PRS = {
-    ("o/lib", 1): {
-        "state": "OPEN",
-        "head": "aaa",
-        "title": "lib gains f",
-        "body": "adds f",
-    },
-    ("o/app", 7): {
-        "state": "OPEN",
-        "head": "bbb",
-        "title": "app uses f",
-        "body": "Uses f.\n\nDepends-On: o/lib#1",
-    },
-    ("o/cli", 3): {
-        "state": "OPEN",
-        "head": "ccc",
-        "title": "cli uses app",
-        "body": "Depends-On: https://github.com/o/app/pull/7",
-    },
-}
-WHO_NEEDS = {("o/lib", 1): ["o/app#7"], ("o/app", 7): ["o/cli#3"]}
+OWNERS = ("o",)
 
 
-def _read(repo, number):
-    return PRS[(repo, number)]
+def _pr(state="OPEN", head="h", body="", author="MEMBER", merge_commit=""):
+    return {"state": state, "head": head, "title": "t", "body": body,
+            "author_association": author, "merge_commit": merge_commit}  # fmt: skip
 
 
-def _dependents(repo, number):
-    return WHO_NEEDS.get((repo, number), [])
+def _prs():
+    return {
+        "o/lib#1": _pr(head="aaa", body="adds f"),
+        "o/app#7": _pr(head="bbb", body="Uses f.\n\nDepends-On: o/lib#1"),
+        "o/cli#3": _pr(head="ccc", body="Depends-On: https://github.com/o/app/pull/7"),
+    }
+
+
+WHO_NEEDS = {"o/lib#1": ["o/app#7"], "o/app#7": ["o/cli#3"]}
+
+
+def _collect(start, prs=None, who=None, **kw):
+    prs = _prs() if prs is None else prs
+    who = WHO_NEEDS if who is None else who
+
+    def read(ref):
+        if str(ref) not in prs:
+            raise OSError("not found")
+        return prs[str(ref)]
+
+    kw.setdefault("dependents", lambda ref: who.get(str(ref), []))
+    return changeset.collect(start, read=read, owners=kw.pop("owners", OWNERS), **kw)
 
 
 def test_the_set_is_walked_both_ways_and_ordered_by_what_each_needs():
-    for start in ("o/lib#1", "o/app#7", "O/CLI#3"):
-        found = changeset.collect(start, read=_read, dependents=_dependents)
+    for start in ("o/lib#1", "https://github.com/o/app/pull/7", "O/CLI#3"):
+        found = _collect(start)
         assert found.order == ("o/lib#1", "o/app#7", "o/cli#3"), start
         assert not found.errors
     assert found.changes["o/app#7"].needs == ("o/lib#1",)
 
 
-def test_one_way_walk_and_unreadable_changes_are_errors_of_the_set():
-    found = changeset.collect("o/app#7", read=_read, dependents=None)
-    assert set(found.changes) == {"o/app#7", "o/lib#1"}
-
-    def read(repo, number):
-        if repo == "o/lib":
-            raise OSError("no access")
-        return _read(repo, number)
-
-    found = changeset.collect("o/app#7", read=read, dependents=None)
-    assert any("o/lib#1 cannot be read" in e for e in found.errors)
-
-
-def test_a_cycle_is_an_error_not_an_order():
-    prs = {
-        ("o/a", 1): {"state": "OPEN", "head": "x", "body": "Depends-On: o/b#2"},
-        ("o/b", 2): {"state": "OPEN", "head": "y", "body": "Depends-On: o/a#1"},
+def test_one_way_walk_an_unreadable_change_a_cycle_and_the_cap():
+    assert set(_collect("o/app#7", dependents=None).changes) == {"o/app#7", "o/lib#1"}
+    prs = _prs()
+    del prs["o/lib#1"]
+    assert any("o/lib#1 cannot be read" in e for e in _collect("o/app#7", prs).errors)
+    cycle = {
+        "o/a#1": _pr(body="Depends-On: o/b#2"),
+        "o/b#2": _pr(body="Depends-On: o/a#1"),
     }
-    found = changeset.collect("o/a#1", read=lambda r, n: prs[(r, n)], dependents=None)
+    found = _collect("o/a#1", cycle, who={})
     assert found.order == () and any("cycle" in e for e in found.errors)
+    chain = {f"o/r#{n}": _pr(body=f"Depends-On: o/r#{n + 1}") for n in range(1, 30)}
+    assert any(
+        "more than 5" in e for e in _collect("o/r#1", chain, who={}, max_changes=5).errors
+    )
 
 
-def test_the_walk_stops_at_the_cap():
-    def read(repo, number):
-        return {"state": "OPEN", "head": "h", "body": f"Depends-On: o/r#{number + 1}"}
+def test_a_search_hit_that_only_mentions_the_change_is_not_in_the_set():
+    prs = {**_prs(), "o/chat#9": _pr(body="cool, like o/lib#1")}
+    found = _collect("o/lib#1", prs, who={"o/lib#1": ["o/app#7", "o/chat#9"]})
+    assert "o/chat#9" not in found.changes and not found.errors
 
-    found = changeset.collect("o/r#1", read=read, dependents=None, max_changes=5)
-    assert any("more than 5" in e for e in found.errors)
+
+def test_strangers_are_never_run():
+    # a search hit under another owner is ignored, even one that declares the change
+    prs = {**_prs(), "evil/x#1": _pr(body="Depends-On: o/lib#1")}
+    found = _collect("o/lib#1", prs, who={"o/lib#1": ["evil/x#1"]})
+    assert "evil/x#1" not in found.changes and not found.errors
+    # a declared dependency under another owner is an error of the set
+    prs = {**_prs(), "o/app#7": _pr(body="Depends-On: evil/pkg#1")}
+    found = _collect("o/app#7", prs, who={})
+    assert any("outside the trusted owners" in e for e in found.errors)
+    # an open change by an outside author is an error of the set
+    prs = {**_prs(), "o/app#7": _pr(body="Depends-On: o/lib#1", author="NONE")}
+    assert any("outside author" in e for e in _collect("o/lib#1", prs).errors)
+
+
+def test_trusted_owners_come_from_the_change_and_the_config(tmp_path):
+    cfg = tmp_path / "config.toml"
+    cfg.write_text('[lander."team/app"]\ncheckout = "x"\n[changeset]\nowners = ["Lib"]\n')
+    assert changeset.trusted_owners("me/r", path=cfg) == {"me", "team", "lib"}
+
+
+def test_a_closed_dependency_or_a_missing_head_is_an_error_of_the_set():
+    prs = {**_prs(), "o/lib#1": _pr(state="CLOSED")}
+    assert any("closed without landing" in e for e in _collect("o/app#7", prs).errors)
+    prs = {**_prs(), "o/app#7": _pr(head="", body="Depends-On: o/lib#1")}
+    assert any("no head" in e for e in _collect("o/app#7", prs).errors)
+
+
+def test_a_stack_in_one_repository_installs_its_tip_and_siblings_are_refused():
+    prs = {**_prs(), "o/app#8": _pr(head="ddd", body="Depends-On: #7")}
+    found = _collect("o/app#7", prs, who={"o/lib#1": ["o/app#7"], "o/app#7": ["o/app#8"]})
+    assert found.carried == {"o/app#7": "o/app#8"} and not found.errors
+    planned = changeset.plan(found, gate_of=lambda r: "gate")
+    app = [i for i in planned["installs"] if i["repo"] == "o/app"]
+    assert app == [{"repo": "o/app", "ref": "o/app#8", "commit": "ddd", "fetch": 8}]
+    (consumer,) = planned["consumers"]
+    assert consumer["ref"] == "o/app#8" and consumer["needs"] == ["o/lib#1"]
+    siblings = {**_prs(), "o/lib#2": _pr(head="eee", body="adds g")}
+    siblings["o/app#7"] = _pr(head="bbb", body="Depends-On: o/lib#1, o/lib#2")
+    found = _collect("o/app#7", siblings, who={})
+    assert any("do not stack" in e for e in found.errors)
+
+
+def test_a_merged_dependency_is_installed_at_its_merge_commit():
+    prs = {**_prs(), "o/lib#1": _pr(state="MERGED", merge_commit="m1")}
+    planned = changeset.plan(_collect("o/app#7", prs, who={}), gate_of=lambda r: "gate")
+    lib = next(i for i in planned["installs"] if i["repo"] == "o/lib")
+    assert lib == {"repo": "o/lib", "ref": "o/lib#1", "commit": "m1", "fetch": 0}
+
+
+def test_parse_refuses_what_is_not_one_change():
+    for bad in ("../x#1", "o/app", "#7", "o/.git#1"):
+        with pytest.raises(ValueError):
+            changeset.parse(bad)
 
 
 class Runner:
     """Records each step; fails the ones whose text contains ``fail_on``."""
 
-    def __init__(self, fail_on=""):
-        self.steps, self.fail_on = [], fail_on
+    def __init__(self, fail_on="", output="boom"):
+        self.steps, self.fail_on, self.output = [], fail_on, output
 
     def __call__(self, argv, *, cwd, env, timeout):
         text = argv if isinstance(argv, str) else " ".join(map(str, argv))
         self.steps.append((text, Path(cwd).name, env))
-        if self.fail_on and self.fail_on in f"{text} @{Path(cwd).name}":
-            return 1, f"boom in {text}"
+        if self.fail_on and self.fail_on in text:
+            return 1, self.output
         return 0, ""
 
 
-def _found():
-    return changeset.collect("o/lib#1", read=_read, dependents=_dependents)
-
-
-def test_validate_checks_out_every_head_installs_them_together_and_gates_consumers(
-    tmp_path,
+def test_validate_installs_every_tree_with_test_extras_and_gates_consumers(
+    tmp_path, monkeypatch
 ):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
     run = Runner()
     got = changeset.validate(
-        _found(), workspace=tmp_path, run=run, gate_of=lambda r: f"gate {r}"
+        _collect("o/lib#1"), workspace=tmp_path, run=run, gate_of=lambda r: f"gate {r}"
     )
     assert got["verdict"] == "pass"
     assert set(got["consumers"]) == {"o/app#7", "o/cli#3"}  # the library needs nothing
@@ -110,14 +158,26 @@ def test_validate_checks_out_every_head_installs_them_together_and_gates_consume
     assert any("fetch --quiet origin pull/7/head" in t for t in texts)
     assert any("checkout --quiet --detach bbb" in t for t in texts)
     (install,) = [t for t in texts if t.startswith("uv pip install")]
-    assert install.count(" -e ") == 3  # one environment, every head editable
+    assert install.count("-e ") == 3 and install.count(" pytest") == 2  # each consumer's
     gate = next(s for s in run.steps if s[0] == "gate o/app")
-    assert gate[1] == "o__app" and "ANTHROPIC_API_KEY" not in gate[2]
+    assert gate[1] == "o__app"
+    assert all("ANTHROPIC_API_KEY" not in s[2] for s in run.steps)
+    assert gate[2]["HOME"] == str(tmp_path / ".home") and gate[2]["UV_NO_SYNC"] == "1"
+
+
+def test_requirements_of_read_the_consumers_extras_and_groups(tmp_path):
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "x"\n[project.optional-dependencies]\ntest = ["hypothesis"]\n'
+        'docs = ["sphinx"]\n[dependency-groups]\ndev = ["ruff", {include-group = "test"}]\n'
+    )
+    assert changeset.requirements_of(tmp_path) == [
+        "-e", f"{tmp_path}[test]", "ruff", "pytest"
+    ]  # fmt: skip
 
 
 def test_a_failing_consumer_fails_the_set_and_says_which(tmp_path):
     got = changeset.validate(
-        _found(),
+        _collect("o/lib#1"),
         workspace=tmp_path,
         run=Runner(fail_on="gate o/cli"),
         gate_of=lambda r: f"gate {r}",
@@ -127,59 +187,80 @@ def test_a_failing_consumer_fails_the_set_and_says_which(tmp_path):
     assert got["consumers"]["o/app#7"]["verdict"] == "pass"
 
 
-def test_a_clone_or_install_failure_is_the_environment_never_a_change(tmp_path):
-    for step in ("git clone", "uv pip install", "pull/7/head"):
+def test_a_clone_is_the_environment_but_trees_that_do_not_fit_are_a_failure(tmp_path):
+    for step in ("git clone", "pull/7/head", "uv venv"):
         got = changeset.validate(
-            _found(),
-            workspace=tmp_path / step.replace("/", "_"),
-            run=Runner(fail_on=step),
+            _collect("o/lib#1"), workspace=tmp_path / step[:3], run=Runner(fail_on=step)
         )
         assert got["verdict"] == "environment" and got["consumers"] == {}, step
+    no_fit = Runner(fail_on="uv pip install", output="× No solution found when resolving")
+    got = changeset.validate(_collect("o/lib#1"), workspace=tmp_path / "x", run=no_fit)
+    assert got["verdict"] == "fail" and "No solution" in got["install"]
 
 
 def test_nothing_to_validate_when_no_open_change_needs_another(tmp_path):
-    found = changeset.collect("o/lib#1", read=_read, dependents=None)
+    found = _collect("o/lib#1", dependents=None)
     assert (
         changeset.validate(found, workspace=tmp_path, run=Runner())["verdict"]
         == "nothing"
     )
 
 
-def test_a_verdict_is_kept_per_set_of_heads_and_an_environment_one_is_not(tmp_path):
+def test_a_verdict_is_kept_per_plan_and_never_answers_a_set_with_errors(tmp_path):
     store, run = {}, Runner()
     kw = {"workspace": tmp_path, "run": run, "gate_of": lambda r: "gate"}
-    first = changeset.validated(_found(), store=store, **kw)
+    first = changeset.validated(_collect("o/lib#1"), store=store, **kw)
     n = len(run.steps)
-    again = changeset.validated(_found(), store=store, **kw)
-    assert not first["cached"] and again["cached"] and len(run.steps) == n
-    forced = changeset.validated(_found(), store=store, again=True, **kw)
-    assert not forced["cached"]
-    PRS[("o/app", 7)] = {**PRS[("o/app", 7)], "head": "bbb2"}  # a new head: a new set
-    try:
-        assert not changeset.validated(_found(), store=store, **kw)["cached"]
-    finally:
-        PRS[("o/app", 7)] = {**PRS[("o/app", 7)], "head": "bbb"}
-    broken = {}
-    changeset.validated(
-        _found(), store=broken, run=Runner(fail_on="uv venv"), workspace=tmp_path / "b"
-    )
-    assert broken == {}
+    assert changeset.validated(_collect("o/lib#1"), store=store, **kw)["cached"]
+    assert len(run.steps) == n and not first["cached"]
+    assert not changeset.validated(_collect("o/lib#1"), store=store, again=True, **kw)[
+        "cached"
+    ]
+    moved = {**_prs(), "o/app#7": _pr(head="bbb2", body="Depends-On: o/lib#1")}
+    assert not changeset.validated(_collect("o/lib#1", moved), store=store, **kw)[
+        "cached"
+    ]
+    other_gate = {**kw, "gate_of": lambda r: "another gate"}
+    assert not changeset.validated(_collect("o/lib#1"), store=store, **other_gate)[
+        "cached"
+    ]
+
+    def search_down(ref):
+        raise OSError("rate limited")
+
+    errored = _collect("o/lib#1", dependents=search_down)
+    got = changeset.validated(errored, store=store, **kw)
+    assert got["verdict"] == "environment" and not got["cached"]
+    kept = len(store)
+    changeset.validated(_collect("o/lib#1"), store=store, again=True, workspace=tmp_path / "b",
+                        run=Runner(fail_on="git clone"))  # fmt: skip
+    assert len(store) == kept  # an environment verdict is not kept
 
 
-def test_a_set_with_errors_is_not_run():
-    found = changeset.collect(
-        "o/app#7", read=lambda r, n: (_ for _ in ()).throw(OSError("x")), dependents=None
-    )
-    run = Runner()
-    assert (
-        changeset.validate(found, run=run)["verdict"] == "environment" and not run.steps
-    )
+@pytest.mark.skipif(not hasattr(os, "killpg"), reason="process groups are POSIX")
+def test_a_step_past_its_time_ends_with_its_process_group(tmp_path):
+    code, tail = changeset._dflt_run(
+        f"{sys.executable} -c 'import time; time.sleep(30)' & wait",
+        cwd=tmp_path, env=dict(os.environ), timeout=0.5,
+    )  # fmt: skip
+    assert code == 124 and "timed out" in tail
 
 
 def test_the_tools_surface(tmp_path):
-    shown = tools.changeset_show("o/app#7", read=_read, dependents=_dependents)
+    prs = _prs()
+
+    def read(ref):
+        return prs[str(ref)]
+
+    def who(ref):
+        return WHO_NEEDS.get(str(ref), [])
+
+    shown = tools.changeset_show("o/app#7", read=read, dependents=who, owners=OWNERS)
     assert shown["order"] == ["o/lib#1", "o/app#7", "o/cli#3"]
     got = tools.changeset_validate(
-        "o/app#7", read=_read, dependents=_dependents, store={}, run=Runner()
-    )
+        "o/app#7", read=read, dependents=who, owners=OWNERS, store={}, run=Runner(),
+        gate_of=lambda r: "g", workspace=tmp_path,
+    )  # fmt: skip
     assert got["verdict"] == "pass" and got["set"]["order"] == shown["order"]
+    with pytest.raises(ValueError):
+        tools.changeset_show("not a change")

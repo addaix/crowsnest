@@ -3195,7 +3195,10 @@ def schedule_add(
 def changeset_show(ref: str, *, json: bool = False) -> str:
     """The changes REF (owner/name#N) belongs with: what it needs through `Depends-On`
     lines, what needs it, and the order they land in. Reads GitHub; changes nothing."""
-    got = tools.changeset_show(ref)
+    try:
+        got = tools.changeset_show(ref)
+    except ValueError as exc:
+        raise SystemExit(f"crowsnest changeset: {exc}") from None
     if json:
         return _json.dumps(got, indent=2)
     lines = [f"{len(got['changes'])} changes, landing order:"]
@@ -3213,20 +3216,30 @@ def changeset_validate(ref: str, *, again: bool = False, json: bool = False) -> 
     """Validate REF's change set together before any of it lands: check out every open
     change's head, install them into one fresh environment (each consumer against the
     others' heads, not their releases), and run the gate of each change that needs
-    another (`[lander."owner/name"] validate`, else pytest). Python repositories only.
-    The verdict is kept per set of heads; `--again` runs it anyway. Exit 1 on `fail`,
-    2 on `environment` (the workspace could not be made: nobody's change)."""
-    got = tools.changeset_validate(ref, again=again)
+    another (`[changeset.gates] "owner/name"`, else pytest). Only changes under trusted
+    owners (this one's, the `[lander]` repositories', `[changeset] owners`) by members
+    are run. Python repositories only. The verdict is kept per plan; `--again` runs it
+    anyway. Exit 1 on `fail` (a gate, or the trees do not install together), 2 on
+    `environment` (an error of the set, or a clone that failed: nobody's change)."""
+    try:
+        got = tools.changeset_validate(ref, again=again)
+    except ValueError as exc:
+        raise SystemExit(f"crowsnest changeset: {exc}") from None
     if json:
         text = _json.dumps(got, indent=2)
     else:
         lines = [
             f"{got['verdict']}{' (cached)' if got.get('cached') else ''}: "
-            f"{len(got['heads'])} heads"
+            f"{len(got.get('installs') or ())} trees"
         ]
         for k, c in got["consumers"].items():
             lines.append(f"  {c['verdict']:<5} {k}  ({c['gate']})")
             lines += [f"      {t}" for t in c["tail"].strip().splitlines()[-15:]]
+        if got.get("install"):
+            lines.append("  the trees do not install together:")
+            lines += [
+                f"      {t}" for t in str(got["install"]).strip().splitlines()[-15:]
+            ]
         if got.get("environment"):
             e = got["environment"]
             lines.append(f"  environment: {e['step']}")
