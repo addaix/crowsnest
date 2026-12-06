@@ -506,9 +506,9 @@ def heads_of(
             repos.setdefault(c.repo, []).append(c)
     out = {}
     for repo, cs in repos.items():
-        if not any(c.is_open for c in cs) and sum(c.is_merged for c in cs) > 1:
-            if sha := head_of(repo, clone_url):
-                out[repo] = sha
+        pinned = not any(c.is_open for c in cs) and sum(c.is_merged for c in cs) > 1
+        if pinned and (sha := head_of(repo, clone_url)):
+            out[repo] = sha
     return out
 
 
