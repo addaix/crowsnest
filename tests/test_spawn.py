@@ -1795,3 +1795,95 @@ def test_reports_to_with_a_home_names_that_home_not_the_label_alone(monkeypatch)
 
     monkeypatch.setattr(tools, "resolve", lambda name, **kw: Found())
     assert _spawn._session_id_named("lookout@iq") == "L-iq"
+
+
+# --- coverage lane: the tmux helpers and the id a spawn records for a name -----------
+
+
+def test_the_tmux_helpers_name_the_exact_session(monkeypatch):
+    import importlib
+
+    _spawn = importlib.import_module("crowsnest.spawn")
+    seen = []
+    monkeypatch.setattr(
+        _spawn.subprocess, "run", lambda argv, **kw: seen.append(argv) or None
+    )
+    _spawn._tmux_press("cn", "Enter")
+    _spawn._tmux_close("cn")
+    assert seen == [
+        ["tmux", "send-keys", "-t", "=cn:", "Enter"],  # a pane target, never a prefix
+        ["tmux", "kill-session", "-t", "=cn"],
+    ]
+
+
+def test_the_id_recorded_for_a_name_is_never_a_guess_between_two(monkeypatch):
+    import importlib
+    from types import SimpleNamespace
+
+    _spawn = importlib.import_module("crowsnest.spawn")
+    from crowsnest import registry, tools
+
+    def live(*ids, label="lookout"):
+        return lambda home=None: [SimpleNamespace(session_id=i, label=label) for i in ids]
+
+    monkeypatch.setattr(registry, "live_sessions", live("only"))
+    assert _spawn._session_id_named("lookout") == "only"
+    assert _spawn._session_id_named("someone-else") == ""  # no such label
+    monkeypatch.setattr(registry, "live_sessions", live("a", "b"))
+    assert _spawn._session_id_named("lookout") == ""  # two: no guess
+
+    def broken(home=None):
+        raise OSError("registry unreadable")
+
+    monkeypatch.setattr(registry, "live_sessions", broken)
+    assert _spawn._session_id_named("lookout") == ""  # a lost id may not cost a session
+
+    def boom(name, **kw):
+        raise RuntimeError("anything")
+
+    monkeypatch.setattr(tools, "resolve", boom)
+    assert _spawn._session_id_named("lookout@iq") == ""
+
+
+def test_tmux_probes_say_no_without_tmux_and_read_the_pane_when_there_is_one(monkeypatch):
+    import importlib
+
+    _spawn = importlib.import_module("crowsnest.spawn")
+
+    def no_tmux(*a, **k):
+        raise FileNotFoundError("tmux")
+
+    monkeypatch.setattr(_spawn.subprocess, "run", no_tmux)
+    assert _spawn.tmux_session_exists("cn") is False
+    assert _spawn._tmux_peek("cn") == ""
+
+    def done(code, out=""):
+        return lambda argv, **k: SimpleNamespace(returncode=code, stdout=out)
+
+    monkeypatch.setattr(_spawn.subprocess, "run", done(0, "hello"))
+    assert _spawn.tmux_session_exists("cn") and _spawn._tmux_peek("cn") == "hello"
+    monkeypatch.setattr(_spawn.subprocess, "run", done(1, "ignored"))
+    assert not _spawn.tmux_session_exists("cn") and _spawn._tmux_peek("cn") == ""
+
+
+def test_the_oom_tier_is_best_effort(monkeypatch, tmp_path):
+    import importlib
+
+    from crowsnest import guard
+
+    _spawn = importlib.import_module("crowsnest.spawn")
+    calls = []
+    monkeypatch.setattr(guard, "PROC", tmp_path / "no-proc")
+    monkeypatch.setattr(guard, "oom_pass", lambda **kw: calls.append(kw))
+    _spawn._set_tier(SimpleNamespace(), config=None)
+    assert calls == []  # no /proc: nothing to set
+    (tmp_path / "proc").mkdir()
+    monkeypatch.setattr(guard, "PROC", tmp_path / "proc")
+    _spawn._set_tier(SimpleNamespace(), config=None)
+    assert len(calls) == 1
+
+    def broken(**kw):
+        raise OSError("read-only")
+
+    monkeypatch.setattr(guard, "oom_pass", broken)
+    _spawn._set_tier(SimpleNamespace(), config=None)  # never raises
