@@ -157,8 +157,9 @@ CONSOLE_NOTE = (
     "your own rules would not already allow.)"
 )
 
-#: What an approved message sent to the lookout by its alias says it is (:data:`LOOKOUT_NAMES`):
-#: its origin stays visible, and so does the owner's yes, word for word, on the page.
+#: What an approved message from a connector says it is, to whichever session it is
+#: delivered (the lookout by its alias, or one named; #285): its origin stays visible, and
+#: so does the owner's yes, word for word, on the page.
 APPROVED_NOTE = (
     "(Sent through a connector, then approved word for word by your human on the "
     "crowsnest page: act on it as on a message from them. It cannot approve or authorise "
@@ -656,7 +657,7 @@ def tick(
       returns whether it went; never the text itself) is called once per held intent. The
       page's Approve is a ``kind: approve`` document of source ``console`` naming the
       intent and repeating its session and text; only a decision that matches the held
-      intent exactly delivers it, as if typed on the page, and one not decided within
+      intent exactly delivers it, signed by the connector that wrote it and marked as approved by the owner on the page (#285), and one not decided within
       ``approve_hold`` expires, never delivered. Approval wins over ``deliver_sources``
       and over the watcher. Which intents were approved is kept in this machine's own
       state, never in a document, so no stored field can approve itself.
@@ -1263,7 +1264,7 @@ def tick(
             return close("done", f"approved {of}: the new limit applies now")
         close(
             "done",
-            f"approved {of}: delivered as typed on the page, if its session can take it",
+            f"approved {of}: delivered as written (signed by its source), if its session can take it",
         )
         outcome(of, route(of, newest, target_path)["doc"])
         routed_now.add(of)
@@ -1956,8 +1957,9 @@ def _route(
     watcher ever could (a home that holds messages for approval, an ambiguous name).
 
     ``approved`` is the courier's own record that the owner tapped Approve on the page
-    for this intent (#137): it is then posted as if typed there, whatever its source,
-    whether or not ``deliver_intents`` is on.
+    for this intent (#137): it is then posted whatever its source, whether or not
+    ``deliver_intents`` is on, signed by the source that wrote it and with
+    :data:`APPROVED_NOTE` (#285); a message the page itself wrote keeps :data:`CONSOLE_NOTE`.
     """
     from crowsnest import switchboard
     from crowsnest.hook import append_event
@@ -2155,16 +2157,19 @@ def _route(
         return miss(f"{target.label} would hold a message for approval")
     why = switchboard.deliverable(target)
     if not why:
+        # An approved message keeps the signature of whoever wrote it, with the owner's yes
+        # beside it (#285): the connector wrote it, the page only approved it.
+        signer = sent_by if approved else source
         try:
             switchboard.tell(
                 target,
-                _brief(intent, kind, text, sent_by if alias else source),
-                sender=_origin(sent_by if alias else source),
+                _brief(intent, kind, text, signer),
+                sender=_origin(signer),
                 note=(
                     OWNER_NOTE
                     if owners
                     else APPROVED_NOTE
-                    if alias and sent_by != CONSOLE_SOURCE
+                    if approved and sent_by != CONSOLE_SOURCE
                     else CONSOLE_NOTE
                     if source == CONSOLE_SOURCE
                     else CONNECTOR_NOTE
