@@ -167,11 +167,13 @@ def roster(
     marked `[on owner/name#N]`, from this machine's record.
 
     A background session (`claude --bg`) that waits on you but holds no process is not in
-    the registry; with no `--home`, the roster adds those from `claude agents --json`,
-    under the rows, with the command that attaches to each (#187).
+    the registry; with no `--home`, the roster adds those from `claude agents --json`
+    (of every configured local home with `--all-homes`), under the rows, with the command
+    that attaches to each (#187).
     """
-    # `claude agents` reads this machine's own account only, so a named home or all homes
-    # keep the registry reader alone (#187).
+    # `claude agents` reads one account at a time: the default roster asks this
+    # process's own, `--all-homes` asks each configured local home, and a named home keeps
+    # the registry reader alone (#187, #402).
     from crowsnest import agents as _agents
 
     result = tools.roster(
@@ -179,7 +181,13 @@ def roster(
         all_homes=all_homes,
         activity=not brief,
         archive=not brief,
-        background=None if (home or all_homes) else _agents.blocked_background,
+        background=(
+            None
+            if home
+            else _agents.blocked_in_homes
+            if all_homes
+            else _agents.blocked_background
+        ),
     )
     if json:
         return _json.dumps(result, indent=2)
