@@ -91,26 +91,40 @@ _URL = re.compile(r"(?:https?://|www\.)[^\s)>\]`'\"]+")
 _SPAN = re.compile(r"(`+)(.+?)\1")
 _FENCE = re.compile(r"^\s*(```+|~~~+)")
 _LINK = re.compile(r"!?\[[^\]]*\]\(")
-#: A warning word, then the rest of its clause: code spans may come between ("do not run
-#: `make clean` or `rm -rf x`"), but not a clause end or a turn ("; run `make` instead").
-_NOT_TO_RUN = re.compile(
-    r"\b(?:do not|don't|never|not|avoid|instead of)\b"
-    r"(?:(?!\b(?:but|instead|otherwise)\b)[^.;!?])*$",
-    re.IGNORECASE,
+#: Any word that may take a command back. Failing closed: a command is refused when one
+#: appears earlier in its paragraph or in the paragraph before it, however the sentences
+#: between are punctuated, since no rule about clause ends holds for ordinary prose (a dot
+#: in `v1.2`, an "e.g.", a path). A card that loses its command still says what to do.
+_WARNING = re.compile(
+    r"(?i)\b(?:do\s*not|dont|never|not|avoid|instead of|refrain|warning|danger\w*|caution|unsafe"
+    r"|no longer)\b|n['\u2019]t\b"
+)
+#: A line that continues on the next, and the words that open or close a compound
+#: command: a run of lines that cuts into either is the middle of a command.
+_CONTINUES = re.compile(r"(?:\\|&&|\|\||\|)\s*$")
+_COMPOUND = re.compile(
+    r"(?:if|then|else|elif|fi|for|while|until|do|done|case|esac)\b|[{}()]"
 )
 _REWRITTEN = ("[withheld", "~other")
 
 
 class IssueGone(OSError):
-    """The issue itself cannot be read (not found, or not visible to this account).
-
-    The only fetch failure that is the card's own: it earns a back-off note. Any other
-    (``gh`` missing, logged out, offline, rate limited) is common to every card.
-    """
+    """The issue itself cannot be read (not found, not visible, an answer ``gh`` gives for
+    this one issue): the card's own failure, which earns a back-off note."""
 
 
-#: What ``gh api`` says when it is this issue that cannot be read.
-_ISSUE_GONE = ("HTTP 404", "HTTP 403", "HTTP 410", "Not Found", "Resource not accessible")
+class FetchOutage(OSError):
+    """``gh`` cannot answer for any card (logged out, offline, rate limited, a server
+    error): the run stops, and nothing is noted against any card (#409)."""
+
+
+#: What ``gh api`` says when the trouble is common to every card. Anything it says that
+#: is not one of these is taken to be about this issue: a card must not be stuck first in
+#: the queue for ever because of an answer nobody listed.
+_OUTAGE = (
+    "rate limit", "abuse", "gh auth login", "HTTP 401", "HTTP 5", "error connecting",
+    "could not resolve", "timed out", "timeout", "network", "connection",
+)  # fmt: skip
 
 
 def _dflt_fetch(url: str) -> dict:
@@ -124,9 +138,9 @@ def _dflt_fetch(url: str) -> dict:
     )  # fmt: skip
     if done.returncode:
         said = (done.stderr or "gh api failed").strip()[:200]
-        if "rate limit" not in said.lower() and any(m in said for m in _ISSUE_GONE):
-            raise IssueGone(said)
-        raise OSError(said)
+        if any(m.lower() in said.lower() for m in _OUTAGE):
+            raise FetchOutage(said)
+        raise IssueGone(said)
     return json.loads(done.stdout)
 
 
@@ -253,37 +267,57 @@ def _source_text(brief: Mapping) -> str:
 
 
 def code_in(source: str) -> tuple[set[str], list[list[str]]]:
-    """The code ``source`` holds: its whole code spans (not one the line says not to
-    run) and its fenced blocks, as lists of stripped lines.
+    """The code ``source`` holds that nothing takes back: its whole code spans and its
+    fenced blocks, as lists of stripped lines.
 
-    >>> spans, blocks = code_in('Run `make all`. Do not run `rm -rf x`.\\n```\\na\\nb\\n```')
+    A span is left out when a warning word (:data:`_WARNING`) comes before it in its
+    paragraph or ends the paragraph before; a block when one is in the paragraph before
+    it, inside it, or in the first line after it (#406).
+
+    >>> spans, blocks = code_in('Run `make all`.\\n\\nDo not run `rm -rf x`.\\n```\\na\\nb\\n```')
     >>> sorted(spans), blocks
-    (['make all'], [['a', 'b']])
+    (['make all'], [])
+    >>> code_in('Run this:\\n```\\na\\nb\\n```')[1]
+    [['a', 'b']]
     """
     spans: set[str] = set()
     blocks: list[list[str]] = []
     block: list[str] | None = None
-    warned, before = False, ""
+    block_warned = False
+    par_warned = prev_warned = in_par = False
+    after = False  # the last block is waiting for its first line after it
     for line in source.splitlines():
         if _FENCE.match(line):
             if block is None:
-                block = []
-                warned = bool(_NOT_TO_RUN.search(before))  # "Never run this:" + a block
+                block, block_warned = [], par_warned or prev_warned
+                after = False
             else:
-                if not warned:
+                if not block_warned:
                     blocks.append(block)
+                    after = True
                 block = None
             continue
         if block is not None:
             if line.strip():
                 block.append(line.strip())
+                block_warned = block_warned or bool(_WARNING.search(line))
             continue
-        if line.strip():
-            before = line
+        if not line.strip():
+            if in_par:
+                prev_warned, par_warned, in_par = par_warned, False, False
+            continue
+        in_par = True
+        warning = _WARNING.search(line)
+        if after:
+            after = False
+            if warning and blocks:
+                blocks.pop()  # "Don't run the above."
         for m in _SPAN.finditer(line):
-            if not _NOT_TO_RUN.search(line[: m.start()]):
-                spans.add(m.group(2).strip())
-    if block and not warned:
+            if par_warned or prev_warned or (warning and m.start() > warning.start()):
+                continue
+            spans.add(m.group(2).strip())
+        par_warned = par_warned or bool(warning)
+    if block and not block_warned:
         blocks.append(block)
     return spans, blocks
 
@@ -298,8 +332,9 @@ def _words(text, limit: int) -> str | None:
 def copied(text: str, source: str) -> bool:
     """Whether ``text`` is a piece of code in ``source``: one whole code span, or whole
     consecutive lines of one fenced block, in order (see :func:`code_in`). A run that starts
-    after a line ending in a backslash, or ends on one, is the middle of a command and is
-    never copied (#406: it would drop a guard such as ``DRY_RUN=1``).
+    after a line that continues (``\\``, ``&&``, ``||``, ``|``) or ends on one, or that cuts
+    into an ``if ... fi`` or loop, is the middle of a command and is never copied (#406: it
+    would drop a guard such as ``DRY_RUN=1``).
 
     >>> copied('gh pr merge 3 --squash', 'run `gh pr merge 3 --squash`')
     True
@@ -315,13 +350,19 @@ def copied(text: str, source: str) -> bool:
     if len(lines) == 1 and lines[0] in spans:
         return True
     n = len(lines)
-    if lines[-1].endswith("\\"):
-        return False  # a command cut off mid-continuation
-    return any(
-        b[i : i + n] == lines and not (i and b[i - 1].endswith("\\"))
-        for b in blocks
-        for i in range(len(b) - n + 1)
-    )
+    if _CONTINUES.search(lines[-1]):
+        return False  # cut off mid-command
+    for b in blocks:
+        whole = any(_COMPOUND.match(x) for x in b)  # an `if ... fi`: all or nothing
+        for i in range(len(b) - n + 1):
+            if b[i : i + n] != lines:
+                continue
+            if whole and n != len(b):
+                continue
+            if i and _CONTINUES.search(b[i - 1]):
+                continue  # starts after a line that continues: its guard is dropped
+            return True
+    return False
 
 
 def _quotes_only(text, source: str) -> bool:
@@ -387,8 +428,9 @@ def refresh(
     One ``fetch`` per card considered; a synthesiser that fails leaves the store as it was,
     and a fetch that fails writes only a back-off note (:data:`BACKOFF_HOURS`): the card is
     skipped, without using a slot of ``limit``, until it is over, but only when the issue
-    itself cannot be read (:class:`IssueGone`). Any other fetch failure stops the run and
-    notes nothing (``outage`` says why): an outage must not back off every card (#409).
+    itself cannot be read (:class:`IssueGone`, or an answer that is not JSON). An outage
+    (:class:`FetchOutage`, no ``gh``, a timeout, any other ``OSError``) stops the run and
+    notes nothing (``outage`` says why): it must not back off every card (#409).
     Returns ``{"made", "failed", "current", "backed_off", "outage"}`` and ``fresh``, the
     store keys made or confirmed current in this run: the only cards a page should show,
     since any other may describe an issue that has changed since.
@@ -412,13 +454,13 @@ def refresh(
         looked += 1
         try:
             issue = fetch(card["url"])
-        except IssueGone as exc:
+        except (IssueGone, ValueError) as exc:  # this issue: not found, or unreadable
             failed += 1
             _note_failure(store, card["url"], now, exc)
             continue
-        except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            # not this card's fault (no gh, logged out, offline, rate limited): every card
-            # would fail alike, so stop here and note nothing against any of them (#409)
+        except (OSError, subprocess.SubprocessError) as exc:
+            # `gh` missing, logged out, offline, rate limited, timed out: every card would
+            # fail alike, so stop here and note nothing against any of them (#409)
             failed += 1
             outage = f"{type(exc).__name__}: {str(exc)[:120]}"
             break

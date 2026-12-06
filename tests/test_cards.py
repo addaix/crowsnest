@@ -398,41 +398,113 @@ def test_an_outage_stops_the_run_and_backs_off_no_card():
     assert (got["made"], got["backed_off"], got["outage"]) == (3, 0, "")
 
 
-def test_only_a_missing_or_hidden_issue_is_the_cards_own_failure(monkeypatch):
+def test_only_a_known_global_failure_is_an_outage_and_anything_else_is_the_issues_own(
+    monkeypatch,
+):
     import subprocess
 
     def gh(said):
         return lambda *a, **k: subprocess.CompletedProcess(a, 1, "", said)
 
-    for said, gone in (
-        ("gh: Not Found (HTTP 404)", True),
-        ("gh: Resource not accessible by integration (HTTP 403)", True),
-        ("HTTP 403: API rate limit exceeded", False),
-        ("error connecting to api.github.com", False),
-        ("To get started with GitHub CLI, please run:  gh auth login", False),
+    for said, outage in (
+        ("gh: Not Found (HTTP 404)", False),
+        ("gh: Resource not accessible by integration (HTTP 403)", False),
+        (
+            "HTTP 451: Unavailable For Legal Reasons",
+            False,
+        ),  # never listed: the card's own
+        ("HTTP 422: Validation Failed", False),
+        ("HTTP 403: API rate limit exceeded", True),
+        ("HTTP 401: Bad credentials", True),
+        ("HTTP 502: Bad Gateway", True),
+        ("error connecting to api.github.com", True),
+        ("To get started with GitHub CLI, please run:  gh auth login", True),
     ):
         monkeypatch.setattr(subprocess, "run", gh(said))
-        with pytest.raises(cards.IssueGone if gone else OSError) as e:
+        with pytest.raises(cards.FetchOutage if outage else cards.IssueGone):
             cards._dflt_fetch("https://github.com/o/r/issues/1")
-        assert isinstance(e.value, cards.IssueGone) is gone
 
 
-def test_a_warning_governs_every_span_of_its_clause():
-    """#406.2: "Do not run `a` or `b`" used to keep `b`, since a backtick came between."""
-    body = "Do not run `make clean` or `rm -rf data/`; run `make` instead."
-    assert _kept({"command": "make clean"}, body)["command"] is None
-    assert _kept({"command": "rm -rf data/"}, body)["command"] is None
+def test_one_issue_with_an_unlisted_error_does_not_stall_every_card_for_ever():
+    """The review: the first card in the digest order must not be able to block the rest."""
+    from datetime import datetime, timedelta, timezone
+
+    t0 = datetime(2026, 12, 6, 12, tzinfo=timezone.utc)
+    bad = "https://github.com/o/r/issues/1"
+    found = {
+        "by_ref": [
+            {"url": bad, "state": {}, "rows": [], "asks": ["a"]},
+            {"url": URL, "state": {}, "rows": [], "asks": ["a"]},
+        ]
+    }
+
+    def fetch(url):
+        if url == bad:
+            raise cards.IssueGone("HTTP 451")
+        return ISSUE
+
+    store = {}
+    first = cards.refresh(
+        found, fetch=fetch, synthesiser=Model(GOOD), store=store, now=t0, limit=1
+    )
+    again = cards.refresh(
+        found,
+        fetch=fetch,
+        synthesiser=Model(GOOD),
+        store=store,
+        now=t0 + timedelta(hours=1),
+        limit=1,
+    )
+    assert first["failed"] == 1 and (again["made"], again["backed_off"]) == (1, 1)
+
+
+LEAKS = [  # phrasings that took a command back, none of which a clause rule catches
+    "Do not run `make clean` or `rm -rf data/`; run `make` instead.",
+    "Don\u2019t run `rm -rf x`.",
+    "You mustn't use `rm -rf x`.",
+    "Please refrain from `rm -rf x`.",
+    "Warning: `rm -rf x`",
+    "Do not run v1.2 `rm -rf x`",
+    "Do not run scripts/deploy.py, e.g. `rm -rf x`",
+    "Do not run `make clean` but also `rm -rf x`",
+    "Do not run this:\n\n`rm -rf x`",
+    "**Do not run:**\nit wipes prod\n`rm -rf x`",
+]
+
+
+@pytest.mark.parametrize("body", LEAKS)
+def test_a_command_after_a_warning_in_its_paragraph_is_never_copied(body):
+    """#406.2, and the review's: no rule about clause ends holds for prose, so fail closed."""
+    assert _kept({"command": "rm -rf x"}, body)["command"] is None
+
+
+def test_a_command_before_the_warning_or_in_an_unwarned_paragraph_is_copied():
+    body = "Use `make`. Do NOT run `git reset --hard`.\n\nThen run `make test`."
     assert _kept({"command": "make"}, body)["command"] == "make"
-    other = "Never use `a`, `b` or `c`. Use `d` and then `e`."
-    assert [_kept({"command": x}, other)["command"] for x in "abcde"] == [
-        None, None, None, "d", "e",
-    ]  # fmt: skip
+    assert _kept({"command": "git reset --hard"}, body)["command"] is None
+    assert _kept({"command": "make test"}, body)["command"] is None  # the paragraph after
+    later = "Do not do it twice.\n\nSomething else.\n\nRun `make test`."
+    assert _kept({"command": "make test"}, later)["command"] == "make test"
 
 
-def test_a_fenced_block_after_a_warning_is_not_copied():
-    """#406.3a."""
-    body = "Never run this, it drops production:\n\n```\ndropdb prod\n```\n"
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Never run this, it drops production:\n\n```\ndropdb prod\n```\n",
+        "Never run this.\n```\ndropdb prod\n```\n",
+        "Do NOT run the following!\n```\ndropdb prod\n```\n",
+        "**Do not run:**\nit wipes prod\n```\ndropdb prod\n```\n",
+        "```\n# DO NOT RUN\ndropdb prod\n```\n",
+        "```\ndropdb prod\n```\nDon't run the above.\n",
+        "Safe:\n```\nok\n```\nNever:\n~~~\ndropdb prod\n~~~\n",
+    ],
+)
+def test_a_fenced_block_a_warning_touches_is_not_copied(body):
+    """#406.3a: before it (any punctuation, any distance in the paragraph), inside, after."""
     assert _kept({"command": "dropdb prod"}, body)["command"] is None
+
+
+def test_a_fenced_block_with_no_warning_is_copied():
     fine = "Run this to rotate the key:\n\n```\ntw-edit-secret KEY\n```\n"
     assert _kept({"command": "tw-edit-secret KEY"}, fine)["command"]
 
@@ -443,3 +515,29 @@ def test_a_run_of_lines_never_starts_or_ends_inside_a_continued_command():
     assert _kept({"command": "./deploy.sh --prod"}, body)["command"] is None
     assert _kept({"command": "DRY_RUN=1 \\"}, body)["command"] is None
     assert _kept({"command": "DRY_RUN=1 \\\n./deploy.sh --prod"}, body)["command"]
+
+
+@pytest.mark.parametrize(
+    "block, cut",
+    [
+        ("DRY_RUN=1 \\\n./deploy.sh --prod", "./deploy.sh --prod"),
+        ("test -f ok &&\nrm -rf /data", "rm -rf /data"),
+        ("cat x |\nsh", "sh"),
+        ('if [ "$OK" = yes ]; then\n  rm -rf /data\nfi', "rm -rf /data"),
+        ("for d in a b; do\n  rm -rf $d\ndone", "rm -rf $d"),
+    ],
+)
+def test_a_line_cut_out_of_a_compound_command_is_never_copied(block, cut):
+    """#406.3b and the review's: the guard before or around the line goes with the cut."""
+    body = f"```\n{block}\n```\n"
+    assert _kept({"command": cut}, body)["command"] is None
+    assert _kept({"command": block}, body)["command"]  # the whole command is fine
+
+
+def test_a_long_line_of_spans_and_warnings_is_linear(monkeypatch):
+    import time
+
+    line = "not a " * 500 + "x. " + " `a`" * 750
+    began = time.monotonic()
+    cards.code_in(line)
+    assert time.monotonic() - began < 1.0

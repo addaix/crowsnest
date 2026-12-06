@@ -94,7 +94,9 @@ _UNSAFE_LINK = re.compile(r"\]\(\s*(?!https?://)")
 
 #: A reference-style link definition (``[g]: javascript:...``): renderers that honour it
 #: make every ``[text][g]`` an ``href`` to whatever it says. Defused unless http(s) (#404).
-_UNSAFE_DEFINITION = re.compile(r"(?m)^([ ]{0,3})\[([^\]\n]+)\]:(?![ \t]*https?://)")
+_UNSAFE_DEFINITION = re.compile(
+    r"(?m)^([ \t>*+\-\d.)]*)(\[?[^\n\]\\]*(?:\\.[^\n\]\\]*)*)\]:(?![ \t]*https?://)"
+)
 
 
 def asks_of(row: Mapping) -> list[str]:
@@ -276,14 +278,9 @@ def clean(text) -> str:
 
     # Quotes are safe in Markdown and its HTML; only `<`, `>` and `&` stay escaped.
     safe = Sanitizer().text(text).replace("&quot;", '"').replace("&#x27;", "'")
-    safe = _UNSAFE_DEFINITION.sub(r"\1\\[\2]:", safe)
-    return _UNSAFE_LINK.sub(r"]\\(", safe)
-
-
-def _title(text) -> str:
-    """An issue title for a heading: :func:`clean`, and no image, whose address would be
-    loaded by whoever opens the digest (#404)."""
-    return clean(text).replace("![", "!\\[")
+    safe = _UNSAFE_DEFINITION.sub(r"\1\2\\]:", safe)
+    # no image either: its address would be loaded by whoever opens the digest (#404)
+    return _UNSAFE_LINK.sub(r"]\\(", safe).replace("![", "!\\[")
 
 
 def _label(url: str) -> str:
@@ -403,7 +400,7 @@ def render(
     lines += ["## 2. Open issues and pull requests that wait for you", ""]
     for i, card in enumerate(found["by_ref"], 1):
         state = card["state"] or {}
-        name = _title(state.get("title") or _label(card["url"]))
+        name = clean(state.get("title") or _label(card["url"]))
         unknown = "" if card["state"] else " *(state not cached: may be closed)*"
         lines += [
             f"### 2.{i} [{_label(card['url'])}]({card['url']}): {name}{unknown}",

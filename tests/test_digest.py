@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from crowsnest import digest, tools
 
 REPO = "https://github.com/o/r"
@@ -238,11 +240,32 @@ def test_a_blocked_rows_ask_that_names_no_issue_is_not_dropped():
     assert "AWS token" in text and "## 1." in text
 
 
+def _live_definitions(text: str) -> list[str]:
+    """Lines that still read as a link reference definition: an unescaped `]:` after a `[`."""
+    return [ln for ln in text.splitlines() if re.search(r"\[[^\n]*(?<!\\)\]:", ln)]
+
+
 def test_reference_style_links_to_anything_but_http_are_defused():
     text = "see [the guide][g]\n[g]: javascript:alert(1)\n[h]: https://ok.example.org\n   [i]:data:x"
     got = digest.clean(text)
-    assert "\n[g]:" not in got and "\\[g]:" in got and "\\[i]:" in got
-    assert "\n[h]: https://ok.example.org" in got  # an http(s) definition is left alone
+    assert _live_definitions(got) == [
+        "[h]: https://ok.example.org"
+    ]  # http(s) is left alone
+
+
+def test_definitions_are_defused_inside_lists_quotes_and_escaped_labels():
+    for text in (
+        "- [g]: javascript:x",
+        "1. [g]: javascript:x",
+        "> [g]: javascript:x",
+        "* [g]:\n  javascript:x",
+        "[a\\]b]: javascript:x",
+    ):
+        assert _live_definitions(digest.clean(text)) == [], text
+    assert (
+        digest.clean("![a](https://e.org/i.png) and [b](https://e.org)").count("!\\[")
+        == 1
+    )
 
 
 def test_an_issue_title_cannot_embed_an_image():
