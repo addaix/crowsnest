@@ -55,9 +55,12 @@ import uuid
 import warnings
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from dataclasses import asdict, dataclass, replace
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from pathlib import Path
-from typing import ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
+
+if TYPE_CHECKING:
+    from crowsnest.rows import RowContext  # `rows` imports this module
 
 from dol import filt_iter, wrap_kvs
 from dol.filesys import FileStringPersister, with_relative_paths
@@ -234,7 +237,7 @@ def item_id(
     return str(uuid.uuid5(NAMESPACE, ":".join(_escaped(p) for p in parts)))
 
 
-def is_item_id(key) -> bool:
+def is_item_id(key: Any) -> bool:
     """Is ``key`` an item id as :func:`item_id` spells one? Anything else never names a file.
 
     >>> is_item_id(item_id({'session_id': 'x'})), is_item_id('../etc/passwd')
@@ -248,7 +251,7 @@ def is_item_id(key) -> bool:
         return False
 
 
-def _normalise(text) -> str:
+def _normalise(text: Any) -> str:
     return " ".join(str(text or "").split()).casefold()
 
 
@@ -397,7 +400,7 @@ def seen_as_of(row: Mapping) -> SeenAs | None:
 # Time
 
 
-def _parsed(stamp) -> datetime:
+def _parsed(stamp: Any) -> datetime:
     if not isinstance(stamp, str) or not stamp.strip():
         raise ValueError(f"not an ISO timestamp: {stamp!r}")
     text = stamp.strip()
@@ -426,7 +429,7 @@ def instant(stamp: str) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
-def _stored_instant(stamp, what: str) -> datetime:
+def _stored_instant(stamp: Any, what: str) -> datetime:
     moment = _parsed(stamp)
     if moment.tzinfo is None:
         raise ValueError(
@@ -465,7 +468,7 @@ def _stamp(moment: datetime | None = None) -> str:
     return f"{utc:%Y-%m-%dT%H:%M:%S}.{utc.microsecond // 1000:03d}Z"
 
 
-def _wall(day: date, hour: int, tz) -> datetime:
+def _wall(day: date, hour: int, tz: tzinfo | None) -> datetime:
     """``hour`` o'clock on ``day`` in ``tz``, or in local time -- DST included -- without one."""
     naive = datetime.combine(day, time(hour))
     return naive.astimezone() if tz is None else naive.replace(tzinfo=tz)
@@ -508,7 +511,7 @@ def later_until(
 # The record
 
 
-def _field(doc: Mapping, key: str, kind, default):
+def _field(doc: Mapping, key: str, kind: type | tuple[type, ...], default: Any) -> Any:
     """``doc[key]`` if it has the right JSON type, ``default`` if absent or null."""
     value = doc.get(key)
     if value is None:
@@ -520,7 +523,7 @@ def _field(doc: Mapping, key: str, kind, default):
     return value
 
 
-def _mapping(value, what: str) -> Mapping:
+def _mapping(value: Any, what: str) -> Mapping:
     if not isinstance(value, Mapping):
         # ValueError, not TypeError: a document is input, and every caller reports bad
         # input as ValueError.
@@ -759,7 +762,7 @@ def present(rev: str, record: Record | None, *, now: datetime | None = None) -> 
 # Transitions: each returns a new record, with the old one as ``prev``
 
 
-def _rev(rev) -> str:
+def _rev(rev: Any) -> str:
     if not isinstance(rev, str) or not rev:
         raise ValueError(f"a revision is a non-empty string, not {rev!r}")
     return rev
@@ -772,7 +775,7 @@ def _step(record: Record | None, now: datetime | None, **changes) -> Record:
     )
 
 
-def _label(record: Record | None, rev: str, seen_as) -> SeenAs | None:
+def _label(record: Record | None, rev: str, seen_as: Any) -> SeenAs | None:
     """What was seen at ``rev``: ``seen_as`` when given, one already or a mapping of one;
     else the label ``record`` keeps, when it describes this same revision; else ``None``.
     """
@@ -918,7 +921,7 @@ def _touched(record: Record | None) -> datetime | None:
     return instant(record.updated_at)
 
 
-def _moment_of_epoch(value) -> datetime | None:
+def _moment_of_epoch(value: Any) -> datetime | None:
     """A row's ``status_since``, Unix seconds, as a datetime; ``None`` when it says nothing."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
@@ -1023,7 +1026,7 @@ def review(
     store: MutableMapping | None = None,
     now: datetime | None = None,
     config: AttentionSettings | None = None,
-    row_context=None,
+    row_context: RowContext | None = None,
 ) -> list[dict]:
     """The review band: every row of ``rows`` that :func:`review_of` places, grouped by kind.
 
@@ -1132,7 +1135,7 @@ class _AtomicUtf8Files(FileStringPersister):
         FileStringPersister._write_open_kwargs, encoding="utf-8"
     )
 
-    def __setitem__(self, k, v) -> None:
+    def __setitem__(self, k: str, v: Any) -> None:
         os.makedirs(os.path.dirname(k), exist_ok=True)
         tmp = f"{k}.{uuid.uuid4().hex}{_TMP_SUFFIX}"
         try:

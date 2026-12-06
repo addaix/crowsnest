@@ -54,6 +54,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from crowsnest.config import GuardSettings, configured_homes, guard_settings
 from crowsnest.paths import data_dir
@@ -132,7 +133,9 @@ def meminfo(path: str | Path | None = None) -> dict[str, int]:
 MIN_TOTAL_BYTES = 256 * 1024**2
 
 
-def memory_now(*, path: str | Path | None = None, read=None) -> dict[str, int]:
+def memory_now(
+    *, path: str | Path | None = None, read: Callable[..., Any] | None = None
+) -> dict[str, int]:
     """This machine's memory in the :func:`meminfo` shape: ``MemTotal`` and ``MemAvailable``.
 
     ``/proc/meminfo`` where there is one; else :func:`crowsnest.pressure.reading`
@@ -1134,7 +1137,7 @@ def sigterm_closer(
 NTFY_RELAY = "https://ntfy.sh"
 
 
-def notify_url(value: str, *, secret=None) -> str:
+def notify_url(value: str, *, secret: Callable[[str], str] | None = None) -> str:
     """The URL a ``notify`` setting names: itself, or, for ``keychain:SERVICE``, the ntfy
     topic held in the macOS Keychain under SERVICE (so no topic sits in a config file),
     as ``https://ntfy.sh/<topic>``; ``""`` when the entry is missing or this is not a Mac.
@@ -1620,7 +1623,10 @@ def archive_state(
 
 
 def archive_context(
-    *, sessions: Sequence[LiveSession], settings: GuardSettings | None = None, config=None
+    *,
+    sessions: Sequence[LiveSession],
+    settings: GuardSettings | None = None,
+    config: str | Path | None = None,
 ) -> ReapContext:
     """A context for :func:`archive_state` alone: no triage, which it does not read.
 
@@ -2024,7 +2030,11 @@ def oom_pass(
 
 
 def _pressure(
-    settings: GuardSettings, *, home, config, reaped: Mapping | None = None
+    settings: GuardSettings,
+    *,
+    home: str | Path | None,
+    config: str | Path | None,
+    reaped: Mapping | None = None,
 ) -> dict:
     """The tick's memory-pressure check (:mod:`crowsnest.pressure`). Its sessions are the
     ones this tick's reaper planned to close and did not (``reaped``), else, with the
