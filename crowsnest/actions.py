@@ -90,7 +90,7 @@ The session's request, as JSON:
 class _DirStore(MutableMapping):
     """Item id -> document, one JSON file per item under ``root``."""
 
-    def __init__(self, root: str | Path):
+    def __init__(self, root: str | Path) -> None:
         self.root = Path(root).expanduser()
 
     def _path(self, key: str) -> Path:
@@ -217,7 +217,7 @@ class Budget:
     :class:`GenerationSkipped` at once and is counted in :attr:`skipped`.
     """
 
-    def __init__(self, seconds: float = DFLT_BUDGET_S, *, clock=time.monotonic):
+    def __init__(self, seconds: float = DFLT_BUDGET_S, *, clock=time.monotonic) -> None:
         self.seconds = float(seconds)
         self._clock = clock
         self._began = clock()

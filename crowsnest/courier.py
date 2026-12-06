@@ -45,6 +45,7 @@ from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
 from types import MappingProxyType
+from typing import Any
 
 from crowsnest.config import CONSOLE_SOURCE, DFLT_DELIVER_SOURCES, SOURCE
 from crowsnest.live import publishable
@@ -2097,7 +2098,7 @@ class _Collection:
     """One collection of the mirror, read once a tick (#435) and kept current by every
     write that goes through :meth:`write`, so a tick never reads its folder twice."""
 
-    def __init__(self, mirror: Path, name: str):
+    def __init__(self, mirror: Path, name: str) -> None:
         self.folder = mirror / name
         self.docs = {i: (d, p) for i, d, p in _docs(mirror, name)}
 
@@ -2237,7 +2238,11 @@ def approval_link(page: str, intent: str) -> str:
     return page
 
 
-def _the_lookout(watcher: Iterable[str], lookouts, find):
+def _the_lookout(
+    watcher: Iterable[str],
+    lookouts: Callable[..., Any],
+    find: Callable[..., Any],
+):
     """The one session a message to "lookout" goes to: the first name in ``watcher`` that
     ``find`` resolves to a live session, else the first of ``lookouts()`` (sessions in a
     lookout's directory, by name so the choice is the same every tick); ``None`` if none.
