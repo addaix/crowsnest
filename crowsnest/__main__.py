@@ -1011,6 +1011,7 @@ def usage(
     snippet: bool = False,
     usage_dir: str | None = None,
     window: int | None = None,
+    probe: bool = False,
 ) -> str:
     """The weekly usage a token burn paces on, read from the status-line log (#207).
 
@@ -1027,13 +1028,18 @@ def usage(
     left per remaining day: the account with more takes new work). `--snippet` prints
     the status-line block that writes the log, for a machine that has none. `--usage-dir`
     (or `$CLAUDE_USAGE_DIR`) is where the logs are; `--window N` is how many of the last
-    lines it reads.
+    lines it reads. `--probe` measures with a headless no-tools `claude -p` call instead (a
+    few hundred tokens), for when no one is at a terminal and the log is old: it appends the
+    reading to the log and says `source=probe` in `--json`. The utilization counts the whole
+    point, so a probe of a small run is an upper bound (#350).
     """
     from crowsnest import usage as _usage
 
     if snippet:
         return _usage.LOGGER_SNIPPET.rstrip("\n")
-    got = tools.usage(profile, all_profiles=all, usage_dir=usage_dir, window=window)
+    got = tools.usage(
+        profile, all_profiles=all, usage_dir=usage_dir, window=window, probe=probe
+    )
     if json:
         return _doc(got)
     lines = [_usage.format_line(r) for r in got["readings"]]

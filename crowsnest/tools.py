@@ -1080,6 +1080,8 @@ def usage(
     window: int | None = None,
     config: str | Path | None = None,
     now=None,
+    probe: bool = False,
+    runner=None,
 ) -> dict:
     """The weekly usage the status-line log holds (:mod:`crowsnest.usage`), JSON-able.
 
@@ -1095,6 +1097,33 @@ def usage(
         options["window"] = window
     readings: list[dict] = []
     errors: dict[str, str] = {}
+    if probe:
+        from crowsnest.account import profile_home
+
+        names = (
+            _usage.profiles(usage_dir_=usage_dir)
+            if all_profiles
+            else [profile or _usage.default_profile(usage_dir_=usage_dir, config=config)]
+        )
+        for name in names:
+            try:
+                try:
+                    home = profile_home(name, config=config)
+                except (KeyError, ValueError):
+                    # Only the current account may be probed without a home of its own:
+                    # another name that resolves nowhere would measure the wrong account.
+                    if name != _usage.default_profile(
+                        usage_dir_=usage_dir, config=config
+                    ):
+                        raise
+                    home = None
+                got = _usage.probe(
+                    name, home=home, usage_dir_=usage_dir, runner=runner, now=now
+                )
+                readings.append(got.to_dict(now=now))
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                errors[name] = f"probe failed: {exc}"
+        return {"readings": readings, "errors": errors}
     if all_profiles:
         for name, got in _usage.read_all(**options).items():
             if isinstance(got, str):
