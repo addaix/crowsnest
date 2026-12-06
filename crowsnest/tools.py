@@ -267,9 +267,15 @@ def roster(
     text_limit: int = ROSTER_TEXT_LIMIT,
     archive: bool = False,
     claims_store=None,
+    background=None,
     _pages: dict | None = None,
 ) -> dict:
     """Every live session, most urgent first, each with a clipped view of its activity.
+
+    ``background`` (a callable returning :func:`crowsnest.agents.blocked_background`'s
+    list, or ``None``) adds ``background_blocked``: the background sessions that wait on
+    the person and hold no process, which the registry cannot list (#187). Off by default
+    (``None``): the command costs a subprocess, and reads only this machine's own account.
 
     ``activity=False`` skips the transcript tails and answers from the registry alone --
     instant, and enough to know who is waiting. ``all_homes`` reads every configured
@@ -354,6 +360,10 @@ def roster(
     for s, row in zip(found, rows):
         if held.get(s.session_id):
             row["claims"] = held[s.session_id]
+    if background is not None:
+        waiting = background()
+        if waiting:
+            out["background_blocked"] = waiting
     from crowsnest.said import with_said
 
     return {"sessions": [with_said(r) for r in rows], "counts": _counts(rows), **out}

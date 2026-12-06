@@ -492,3 +492,29 @@ def test_the_roster_shows_links_only_when_asked(home, capsys):
     main(["--links", "--home", str(home)])
     out = capsys.readouterr().out
     assert out.count("https://claude.ai/code/") == 1
+
+
+def test_the_roster_lists_blocked_background_sessions_the_registry_cannot(
+    home, capsys, monkeypatch
+):
+    """#187: a blocked `claude --bg` session holds no process, so it was invisible."""
+    from crowsnest import agents
+
+    def fake(**kw):
+        return agents.blocked(
+            [
+                {"kind": "background", "state": "blocked", "name": "printer-diagnose",
+                 "sessionId": "9458fe9f", "cwd": "/w", "startedAt": 1_700_000_000_000},
+                {"kind": "background", "state": "done", "name": "finished-one"},
+                {"kind": "interactive", "status": "idle", "name": "fixer"},
+            ]
+        )
+
+    monkeypatch.setattr(agents, "blocked_background", fake)
+    main(["--home", str(home)])
+    assert "background" not in capsys.readouterr().out  # a named home keeps the registry alone
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(home))
+    main([])
+    out = capsys.readouterr().out
+    assert "1 background session(s) wait on you" in out
+    assert "claude attach printer-diagnose" in out and "finished-one" not in out
