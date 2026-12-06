@@ -60,7 +60,7 @@ Fetch = Callable[[str, str], Mapping[str, Mapping]]
 class _DirStore(MutableMapping):
     """``"owner/repo"`` -> document, one JSON file per repository under ``root``."""
 
-    def __init__(self, root: str | Path):
+    def __init__(self, root: str | Path) -> None:
         self.root = Path(root).expanduser()
 
     def _path(self, key: str) -> Path:

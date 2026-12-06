@@ -47,7 +47,7 @@ _ID = re.compile(r"^[A-Za-z0-9_.-]+$")
 class ClaimStore(MutableMapping):
     """One JSON file per session id in a folder; a key that is not an id is refused."""
 
-    def __init__(self, folder: str | Path):
+    def __init__(self, folder: str | Path) -> None:
         """Keep the documents in ``folder`` (made on the first write)."""
         self.folder = Path(folder)
 

@@ -37,6 +37,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 from crowsnest.config import CLAUDE_BIN_KEY, claude_bin_setting, config_path, homes
@@ -267,7 +268,7 @@ def profile_home(
     name: str,
     *,
     config: str | Path | None = None,
-    resolver=None,
+    resolver: Callable[[str], Path] | None = None,
 ) -> Path:
     """The home a profile name means, or ``ValueError`` naming what is known.
 
@@ -322,7 +323,7 @@ def account_home(
     home: str | Path | None = None,
     profile: str = "",
     config: str | Path | None = None,
-    resolver=None,
+    resolver: Callable[[str], Path] | None = None,
     environ: dict[str, str] | None = None,
 ) -> str | Path | None:
     """The home a new session should run under: ``home``, else ``profile``, else the default.

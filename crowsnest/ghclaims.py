@@ -55,6 +55,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatchcase
 from pathlib import Path
+from typing import Any
 
 from crowsnest.paths import data_dir
 
@@ -109,7 +110,7 @@ _SHORT = re.compile(r"^([\w.-]+)/([\w.-]+)#(\d+)$")
 class ClaimHeld(RuntimeError):
     """Another session (or the issue's status) holds the target; ``holder`` says who."""
 
-    def __init__(self, message: str, holder: Mapping):
+    def __init__(self, message: str, holder: Mapping) -> None:
         """``message`` says what to do about it; ``holder`` is who has the target."""
         super().__init__(message)
         self.holder = dict(holder)
@@ -376,7 +377,7 @@ def gh_api(method: str, path: str, body: Mapping | None = None):
     return value
 
 
-def _viewer(gh) -> str:
+def _viewer(gh: Callable[..., Any]) -> str:
     """The login every claim is written by: only its comments count as claims."""
     login = str((gh("GET", "user") or {}).get("login") or "")
     if not login:
@@ -384,7 +385,7 @@ def _viewer(gh) -> str:
     return login
 
 
-def _repo_info(repo: str, gh) -> dict:
+def _repo_info(repo: str, gh: Callable[..., Any]) -> dict:
     """The repository's canonical name and whether it is private. ``internal`` (visible
     across an enterprise) is not private; without ``visibility``, ``private`` decides."""
     info = gh("GET", f"repos/{repo}") or {}
@@ -869,7 +870,7 @@ def _held_status(seen: Mapping) -> bool:
     return seen.get("status") in HELD_STATUSES
 
 
-def _set_status(target: Target, status: str, gh) -> bool:
+def _set_status(target: Target, status: str, gh: Callable[..., Any]) -> bool:
     """Set the issue's native status; ``False`` where GitHub has none for it (best effort)."""
     try:
         got = (
@@ -882,7 +883,7 @@ def _set_status(target: Target, status: str, gh) -> bool:
     return isinstance(found, dict) and found.get("name") == status
 
 
-def _reset_status(target: Target, gh) -> bool:
+def _reset_status(target: Target, gh: Callable[..., Any]) -> bool:
     """Put ``In progress`` back to ``Todo``, re-reading first: setting an open status on
     an issue that closed meanwhile (a merged ``Closes #N``) would reopen it."""
     try:

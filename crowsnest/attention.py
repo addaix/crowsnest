@@ -1132,7 +1132,7 @@ class _AtomicUtf8Files(FileStringPersister):
         FileStringPersister._write_open_kwargs, encoding="utf-8"
     )
 
-    def __setitem__(self, k, v):
+    def __setitem__(self, k, v) -> None:
         os.makedirs(os.path.dirname(k), exist_ok=True)
         tmp = f"{k}.{uuid.uuid4().hex}{_TMP_SUFFIX}"
         try:

@@ -118,7 +118,7 @@ class Unreproducible(LanderError):
     """Landing the tips one squash at a time would not give the validated tree;
     ``change_id`` is the change at which it goes wrong."""
 
-    def __init__(self, change_id: str, why: str):
+    def __init__(self, change_id: str, why: str) -> None:
         super().__init__(f"{change_id} {why}")
         self.change_id = change_id
 
@@ -358,7 +358,7 @@ class DryForge:
         "close",
     )
 
-    def __init__(self, forge, *, only: Iterable[int] = ()):
+    def __init__(self, forge, *, only: Iterable[int] = ()) -> None:
         self.forge = forge
         self.only = [int(n) for n in only]
         self.writes: list[tuple] = []
