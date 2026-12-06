@@ -478,7 +478,12 @@ def test_a_card_resolver_links_a_primitive_name_to_its_card_and_leaves_others():
 def test_cards_come_from_one_annals_call_and_a_failure_is_no_cards():
     import json
 
-    docs = {"docs": [{"url": "https://h/d/1", "source": {"item": "card:x-skill"}}, {"url": "javascript:1", "source": {"item": "card:bad"}}]}
+    docs = {
+        "docs": [
+            {"url": "https://h/d/1", "source": {"item": "card:x-skill"}},
+            {"url": "javascript:1", "source": {"item": "card:bad"}},
+        ]
+    }
     calls = []
 
     def run(argv, timeout):

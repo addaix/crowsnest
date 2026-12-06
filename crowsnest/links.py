@@ -493,7 +493,9 @@ CARD_ITEM_PREFIX = "card:"
 CARDS_TIMEOUT_S = 20.0
 
 
-def cards_from_annals(*, run: Callable[[Sequence[str], float], str] | None = None) -> dict[str, str]:
+def cards_from_annals(
+    *, run: Callable[[Sequence[str], float], str] | None = None
+) -> dict[str, str]:
     """``{skill or agent name: URL of its published card}`` from one ``annals ls`` call.
 
     A card is an annals document tagged :data:`CARD_TAG` whose ``source.item`` is
