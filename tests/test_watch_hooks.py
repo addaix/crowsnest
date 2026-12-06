@@ -181,7 +181,9 @@ def test_a_rotation_whose_old_file_was_pruned_still_reads_the_new_one(tmp_path):
     from crowsnest import hook
 
     log = tmp_path / "events.jsonl"
-    hook.append_event({"n": 0}, events_path=log)
+    # Longer than the line that replaces it: a filesystem that reuses the freed inode
+    # (ext4 does, at once) then still reads as a shorter file, i.e. a truncation.
+    hook.append_event({"n": 0, "pad": "x" * 60}, events_path=log)
     position = tail_position(log)
     retired = hook.rotate(log, max_bytes=1)
     retired.unlink()  # pruned by hand
