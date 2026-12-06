@@ -1605,7 +1605,7 @@ def tick(
         # resolves it to, so a name, a name@home and the lookout's aliases are one session.
         # Only with a rule given; without one the address is the key, as it was.
         address = target_of(doc, homes=all_homes)
-        if not limiter or find is None:
+        if not limiter:
             return address
         owners = source_of(doc) in owner_sources
         if (address, owners) not in resolved:
@@ -1990,13 +1990,17 @@ def resolved_target(
     'fixer'
     """
     address = target_of(doc, homes=all_homes)
-    name = str(doc.get("session") or "").strip()
-    where = str(doc.get("home") or "").strip()
+    name = str(doc.get("session") or "")
+    where = str(doc.get("home") or "")
     try:
         found = find(f"{name}@{where}" if where and all_homes else name)
     except KeyError as exc:
         found = None
-        if "ambiguous" not in str(exc) and not where and name.casefold() in LOOKOUT_NAMES:
+        if (
+            "ambiguous" not in str(exc)
+            and not where
+            and name.strip().casefold() in LOOKOUT_NAMES
+        ):
             try:
                 found = _the_lookout(
                     tuple(watcher), lookouts if not owners else None, find
@@ -2011,7 +2015,9 @@ def resolved_target(
 @dataclass(frozen=True)
 class Waiting:
     """One message in its source's queue, as a limit rule sees it: its id, a read-only
-    copy of its document, and the session it is for (:func:`target_of`)."""
+    copy of its document, and the session it is for: the id of the session the courier
+    resolves it to (:func:`resolved_target`), else its address (:func:`target_of`). A rule
+    other than :func:`per_session` sees the same."""
 
     intent: str
     doc: Mapping
