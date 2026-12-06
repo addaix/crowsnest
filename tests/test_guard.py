@@ -2028,3 +2028,90 @@ def test_a_close_without_why_writes_the_entry_it_always_wrote(tmp_path):
         log_path=log, by="close",
     )  # fmt: skip
     assert "why" not in json.loads(log.read_text())
+
+
+# --- coverage lane: what a close does when it cannot be sure -------------------------
+
+
+def test_a_session_that_does_not_exit_is_reported_and_never_forced():
+    s = _session()
+    killed = []
+    got = guard.sigterm_closer(
+        s,
+        reread=lambda _: _rec(s),
+        kill=lambda pid, sig: killed.append((pid, sig)),
+        is_alive=lambda p: True,
+        wait=0.0,
+    )
+    assert got.startswith("signalled, but it had not exited")
+    assert killed == [(s.pid, guard.signal.SIGTERM)]  # one SIGTERM, never a SIGKILL
+
+
+def test_the_registry_record_is_re_read_from_the_sessions_home(tmp_path):
+    home = tmp_path / "home"
+    transcript = home / "projects" / "-w" / "t.jsonl"
+    s = _session(transcript=str(transcript))
+    assert guard._record(s) is None  # no record at all
+    (home / "sessions").mkdir(parents=True)
+    (home / "sessions" / f"{s.pid}.json").write_text("{broken")
+    assert guard._record(s) is None  # unreadable
+    (home / "sessions" / f"{s.pid}.json").write_text('{"sessionId": "x"}')
+    assert guard._record(s) == {"sessionId": "x"}
+
+
+def test_a_transcripts_first_timestamp_is_read_from_its_first_lines(tmp_path):
+    path = tmp_path / "t.jsonl"
+    path.write_text('{"a": 1}\n{"timestamp": "2026-12-01T00:00:00Z"}\n')
+    assert guard._first_stamp(path) == guard._epoch("2026-12-01T00:00:00Z")
+    path.write_text('{"a": 1}\n')
+    assert guard._first_stamp(path) is None
+    assert guard._first_stamp(tmp_path / "missing.jsonl") is None
+
+
+def test_the_sequential_walk_reports_progress_in_order():
+    sessions = [_session(pid=p) for p in (1, 2, 3)]
+    seen = []
+    out = guard._reasons_each(
+        sessions,
+        object(),
+        [lambda s, ctx: f"keep {s.pid}"],
+        workers=1,
+        timeout=None,
+        progress=lambda n, total: seen.append((n, total)),
+    )
+    assert out == [["keep 1"], ["keep 2"], ["keep 3"]]
+    assert seen == [(1, 3), (2, 3), (3, 3)]
+
+
+def test_a_check_that_blows_up_in_a_worker_keeps_the_session():
+    def explode(s, ctx):
+        raise KeyboardInterrupt("not an Exception")  # BaseException: still kept
+
+    ok, bad = _session(pid=1), _session(pid=2)
+    out = guard._reasons_each(
+        [ok, bad],
+        object(),
+        [lambda s, ctx: explode(s, ctx) if s.pid == 2 else None],
+        workers=2,
+        timeout=5.0,
+    )
+    assert out[0] == [] and "checks could not tell" in out[1][0]
+
+
+def test_a_session_whose_checks_hang_is_kept_and_the_queue_goes_on():
+    import threading
+
+    release = threading.Event()
+
+    def check(s, ctx):
+        if s.pid == 1:
+            release.wait(5)  # a stuck git call
+        return None
+
+    sessions = [_session(pid=1), _session(pid=2)]
+    try:
+        out = guard._reasons_each(sessions, object(), [check], workers=1, timeout=0.2)
+    finally:
+        release.set()
+    assert out[0] and out[0][0].startswith(guard.TIMED_OUT)  # kept, never closed
+    assert out[1] == []  # the replacement worker took the next one
