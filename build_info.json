@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-06T10:50:46Z",
+  "built_at": "2026-12-06T10:53:49Z",
   "package": {
     "name": "crowsnest",
-    "version": "0.0.198",
+    "version": "0.0.199",
     "display_name": "crowsnest",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "f55aa5e805b45c612bfaa23a7cfebd9fbb1af236",
-    "short_commit": "f55aa5e",
+    "commit": "47573db82b16a8851c5fd76fb33065c96d5854f5",
+    "short_commit": "47573db",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/crowsnest",
-    "commit_url": "https://github.com/addaix/crowsnest/commit/f55aa5e805b45c612bfaa23a7cfebd9fbb1af236",
+    "commit_url": "https://github.com/addaix/crowsnest/commit/47573db82b16a8851c5fd76fb33065c96d5854f5",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/crowsnest",
-    "sha": "f55aa5e805b45c612bfaa23a7cfebd9fbb1af236",
+    "sha": "47573db82b16a8851c5fd76fb33065c96d5854f5",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47640371977",
-    "run_url": "https://github.com/addaix/crowsnest/actions/runs/47640371977",
+    "run_id": "47640679685",
+    "run_url": "https://github.com/addaix/crowsnest/actions/runs/47640679685",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.199",
+    "latest": "0.0.200",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout f55aa5e805b45c612bfaa23a7cfebd9fbb1af236\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout 47573db82b16a8851c5fd76fb33065c96d5854f5\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.0.198) is behind the latest release on PyPI (0.0.199): `pip install crowsnest` gives newer code than these docs describe."
+      "The documented version (0.0.199) is behind the latest release on PyPI (0.0.200): `pip install crowsnest` gives newer code than these docs describe."
     ]
   }
 }
