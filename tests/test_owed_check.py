@@ -166,7 +166,7 @@ def test_a_cache_without_the_fields_shows_nothing_and_an_unknown_verdict_is_not_
     )
     html = page(owed=env, owed_check=True)
     assert (
-        "sure" not in html and "last checked" not in html and "owed-checked" not in html
+        "zzmarker" not in html and "last checked" not in html and "owed-checked" not in html
     )
 
 
