@@ -2817,6 +2817,7 @@ def revive(
     resume_within_hours: float = 168.0,
     resume_prompt: str = tools.DFLT_RESUME_PROMPT,
     home: str | None = None,
+    confirm: float = tools.DFLT_CONFIRM_S,
 ) -> str:
     """Make sure a session named NAME runs: resume the last one under that name, else start one.
 
@@ -2834,6 +2835,10 @@ def revive(
     Do not repair a session's settings by typing `/model` or `/effort` into it: that saves
     the value as the account's default for every *new* session, so it is not a safe way
     to fix many sessions. Revive them instead, which passes each its own.
+
+    `--confirm N` watches a resumed process N seconds before saying it resumed: one that
+    exits is resumed once more, and one that exits again fails, saying why, and starts
+    nothing fresh, so its link is kept for the next try (#347). At most 120.
     """
     if not cwd:
         raise ValueError("revive requires --cwd <dir>")
@@ -2846,9 +2851,12 @@ def revive(
         resume_within_hours=resume_within_hours,
         resume_prompt=resume_prompt,
         home=home,
+        confirm=confirm,
     )
     link = r["session_url"] or "no Remote Control link"
     same = " (same link)" if r["action"] == "resumed" and r["same_link"] else ""
+    if r.get("retried"):
+        same += f" (on a second try: pid {r['retried']} exited)"
     extra = f": {r['how']}" if r.get("how") else ""
     return (
         f"{r['name']}: {r['action']} pid {r['pid']} {link}{same}{extra}"
@@ -2874,6 +2882,7 @@ def revive_killed(
     resume_prompt: str = tools.DFLT_RESUME_PROMPT,
     home: str | None = None,
     armed: bool = False,
+    confirm: float = tools.DFLT_CONFIRM_S,
 ) -> str:
     """Reboot recovery: resume every unfinished session whose process is gone, each on its own model and effort.
 
@@ -2891,6 +2900,8 @@ def revive_killed(
     `--armed` also takes an idle session whose transcript ends with a watcher still armed
     (a `Monitor` or a background task that never reported, such as a lookout's
     `crowsnest watch`): it was idle only between events, and its watcher died with it.
+
+    `--confirm N` watches each resumed process N seconds, as `revive --confirm` does.
     """
     statuses = tuple(x.strip() for x in status.split(",") if x.strip())
     got = tools.revive_killed(
@@ -2901,6 +2912,7 @@ def revive_killed(
         effort=effort,
         resume_prompt=resume_prompt,
         armed=armed,
+        confirm=confirm,
     )
 
     def row(k: dict) -> str:
@@ -2914,7 +2926,12 @@ def revive_killed(
     if dry_run:
         return "\n".join(lines + ["(dry run: nothing started)"])
     lines.append(f"started: {len(got['started'])}")
-    lines += [f"  {r['name']} pid {r['pid']}{_settings_line(r)}" for r in got["started"]]
+    lines += [
+        f"  {r['name']} pid {r['pid']}"
+        + (f" (on a second try: pid {r['retried']} exited)" if r.get("retried") else "")
+        + _settings_line(r)
+        for r in got["started"]
+    ]
     lines += [f"  FAILED {r['name']}: {r['how']}" for r in got["failed"]]
     lines += [f"  REFUSED {r['name']}: {r['why']}" for r in got["refused"]]
     lines.append(f"still down: {len(got['after'])}")

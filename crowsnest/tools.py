@@ -3287,6 +3287,148 @@ def _close_stuck(name: str) -> None:
         )
 
 
+#: How long ``revive`` and ``revive_killed`` watch a resumed process by default (#347):
+#: ``0``, not at all. The one place a later default is set.
+DFLT_CONFIRM_S = 0.0
+#: The longest watch ``confirm`` may ask for: a watchdog must never block for long.
+MAX_CONFIRM_S = 120.0
+#: How often a resumed process is looked at while ``confirm`` lasts (#347).
+CONFIRM_POLL_S = 0.5
+
+
+def check_confirm(confirm) -> float:
+    """``confirm`` as seconds, or ``ValueError`` unless it is a finite number from 0 to
+    :data:`MAX_CONFIRM_S`.
+
+    >>> check_confirm(5)
+    5.0
+    >>> check_confirm(float('nan'))
+    Traceback (most recent call last):
+    ...
+    ValueError: confirm is seconds, 0 (off) to 120, not nan
+    """
+    import math
+
+    ok = (
+        isinstance(confirm, (int, float))
+        and not isinstance(confirm, bool)
+        and math.isfinite(confirm)
+        and 0 <= confirm <= MAX_CONFIRM_S
+    )
+    if not ok:
+        raise ValueError(
+            f"confirm is seconds, 0 (off) to {MAX_CONFIRM_S:g}, not {confirm!r}"
+        )
+    return float(confirm)
+
+
+def resumed_alive(pid: int) -> bool:
+    """Whether a resumed ``pid`` still runs: a child of this process that exited is
+    reaped and counts as gone (a zombie answers signal 0 as if alive), then
+    :func:`crowsnest.guard.claude_alive`."""
+    from crowsnest import guard
+
+    if hasattr(os, "WNOHANG"):
+        try:
+            done, _ = os.waitpid(pid, os.WNOHANG)
+        except OSError:  # not our child (tmux's, an iTerm tab's): ask the system
+            pass
+        else:
+            if done == pid:
+                return False
+    return guard.claude_alive(pid)
+
+
+def _held(
+    pid: int,
+    *,
+    confirm: float,
+    alive: Callable[[int], bool],
+    poll: float = CONFIRM_POLL_S,
+) -> bool:
+    """Whether ``pid`` is still running after ``confirm`` seconds, looked at every
+    ``poll`` (and at the start and the end). ``confirm`` 0 or less: not looked at.
+
+    >>> _held(1, confirm=0, alive=lambda pid: False)
+    True
+    >>> _held(1, confirm=0.01, alive=lambda pid: False)
+    False
+    """
+    import time
+
+    if confirm <= 0:
+        return True
+    end = time.monotonic() + confirm
+    while True:
+        if not alive(pid):
+            return False
+        left = end - time.monotonic()
+        if left <= 0:
+            return True
+        time.sleep(min(poll, left))
+
+
+def _resume_confirmed(
+    start: Callable[[], dict],
+    *,
+    confirm: float,
+    alive: Callable[[int], bool],
+    reset: Callable[[], None] = lambda: None,
+    registered: Callable[[int], bool] = lambda pid: False,
+) -> dict:
+    """``start()`` (a resume), and with ``confirm`` above 0, its pid watched that long
+    (#347): one that exits is started once more (after ``reset``, which clears what the
+    dead one left), unless the registry still lists it live (``registered(pid)``: never
+    a second process on one session); one that exits again, or whose second start
+    is refused, is returned with pid 0, ``unheld`` and ``how`` saying so. A resume that
+    held on its second try says which pid exited first (``retried``). A refusal by the
+    spawn gate (``SpawnRefused``) still raises, as on the first start.
+    """
+    from crowsnest.guard import SpawnRefused
+
+    started = start()
+    first = started.get("pid") or 0
+    if not first or _held(first, confirm=confirm, alive=alive):
+        return started
+    if registered(first):  # the registry still has it: the check misread, never two
+        return started
+    reset()
+    try:
+        again = start()
+    except SpawnRefused:
+        raise
+    except ValueError as exc:
+        return {
+            **started,
+            "pid": 0,
+            "unheld": True,
+            "how": f"the resumed process (pid {first}) exited within {confirm:g}s, "
+            f"and a second try was refused: {exc}",
+        }
+    second = again.get("pid") or 0
+    if second and _held(second, confirm=confirm, alive=alive):
+        return {**again, "retried": first}
+    then = f", then pid {second}" if second else ", and a second try did not start"
+    return {
+        **again,
+        "pid": 0,
+        "unheld": True,
+        "how": f"the resumed process (pid {first}{then}) exited within {confirm:g}s",
+    }
+
+
+def _session_registered(session_id: str, home, pid: int) -> bool:
+    """Whether the registry lists ``session_id``, or the process ``pid``, as a live
+    session in ``home`` (a resume may register under an id of its own)."""
+    import importlib
+
+    spawn_module = importlib.import_module("crowsnest.spawn")  # the module, not spawn()
+    return any(
+        s.session_id == session_id or s.pid == pid
+        for s in spawn_module.live_sessions(home=home)
+    )
+
+
 def _settings_of(started: dict) -> dict:
     """The model and effort a spawn passed, and where each came from (spawn's own words)."""
     keys = ("model", "effort", "model_source", "effort_source")
@@ -3305,6 +3447,8 @@ def revive(
     home: str | Path | None = None,
     config: str | Path | None = None,
     spawner: Callable[..., Any] | None = None,
+    confirm: float = DFLT_CONFIRM_S,
+    alive: Callable[[int], bool] | None = None,
 ) -> dict:
     """Make sure a session named ``name`` runs -- the one it was, when that is possible.
 
@@ -3318,14 +3462,23 @@ def revive(
     ``[guard] notify``. A restart is never refused by the memory gate: it replaces a
     session, it does not add one.
 
+    ``confirm`` (seconds, :data:`DFLT_CONFIRM_S` = off, at most :data:`MAX_CONFIRM_S`)
+    watches a resumed pid that long (``alive``, default :func:`resumed_alive`): one that
+    exits is resumed once more, and one that exits again is ``failed`` with ``how``,
+    nothing fresh started, so the link is kept for the next try (#347). ``retried``
+    names the pid that exited first.
+
     Returns ``{"action": "alive"|"resumed"|"fresh"|"failed", "name", "pid",
-    "session_id", "session_url", "same_link"}``.
+    "session_id", "session_url", "same_link"}``, with ``retried`` for a resume that held
+    on its second try and ``how`` for a failure.
     """
     import time
 
     from crowsnest import guard
     from crowsnest.config import guard_settings
     from crowsnest.spawn import spawn as _spawn_session
+
+    confirm = check_confirm(confirm)
 
     # `--home iq` names a [[homes]] entry; read as a path it was `./iq`, a blank account.
     home = guard.scoped_home(home, config=config) if home else home
@@ -3367,9 +3520,27 @@ def revive(
         }
     if last and time.time() - last["active_at"] <= resume_within_hours * 3600:
         where = last["cwd"] if last.get("cwd") and Path(last["cwd"]).is_dir() else cwd
-        started = _spawn_session(
-            name, cwd=where, resume=last["session_id"], prompt=resume_prompt, **common
+        started = _resume_confirmed(
+            lambda: _spawn_session(
+                name, cwd=where, resume=last["session_id"], prompt=resume_prompt, **common
+            ),
+            confirm=confirm,
+            alive=alive or resumed_alive,
+            reset=lambda: None if spawner is not None else _close_stuck(name),
+            registered=lambda pid: _session_registered(last["session_id"], home, pid),
         )
+        if started.get("unheld"):  # it came up and went twice: keep its link, say why
+            if spawner is None:
+                _close_stuck(name)
+            return {
+                "action": "failed",
+                "name": name,
+                "pid": 0,
+                "session_id": last["session_id"],
+                "session_url": "",
+                "same_link": False,
+                "how": started["how"],
+            }
         if started["pid"]:
             url = _url_of(started["pid"], home=home)
             same = guard.same_link(url, last.get("bridge_session_id", ""))
@@ -3383,6 +3554,7 @@ def revive(
                 "session_url": url,
                 "same_link": same,
                 **_settings_of(started),
+                **({"retried": started["retried"]} if started.get("retried") else {}),
             }
         if spawner is None:
             _close_stuck(name)
@@ -3687,6 +3859,8 @@ def revive_killed(
     is_alive: Callable[..., Any] | None = None,
     armed: bool = False,
     armed_of: Callable[[str | Path], list[dict]] | None = None,
+    confirm: float = DFLT_CONFIRM_S,
+    alive: Callable[[int], bool] | None = None,
 ) -> dict:
     """Resume every unfinished session a reboot killed, each on its own model and effort.
 
@@ -3697,11 +3871,14 @@ def revive_killed(
     session's own, as on ``crowsnest revive``. Sessions are resumed one at a time through
     the spawn gate, so a machine that cannot hold them all stops at the cap: the rest are
     ``refused`` and a second run takes them. ``armed`` (with ``armed_of``) also takes an
-    idle session that died with a watcher armed (:func:`killed_sessions`).
+    idle session that died with a watcher armed (:func:`killed_sessions`). ``confirm``
+    and ``alive`` watch each resumed pid, as :func:`revive` does: a resume that does not
+    hold on its second try is ``failed``, saying so.
     """
     from crowsnest.guard import SpawnRefused
     from crowsnest.spawn import spawn as _spawn_session
 
+    confirm = check_confirm(confirm)
     found = killed_sessions(
         home=home,
         config=config,
@@ -3719,22 +3896,34 @@ def revive_killed(
             out["refused"].append({"name": k["name"], "why": "after the gate refused"})
             continue
         try:
-            started = _spawn_session(
-                k["name"],
-                cwd=k["cwd"],
-                resume=k["session_id"],
-                prompt=resume_prompt,
-                model=model,
-                effort=effort,
-                home=k["home"],
-                config=config,
-                spawner=spawner,
+            started = _resume_confirmed(
+                lambda k=k: _spawn_session(
+                    k["name"],
+                    cwd=k["cwd"],
+                    resume=k["session_id"],
+                    prompt=resume_prompt,
+                    model=model,
+                    effort=effort,
+                    home=k["home"],
+                    config=config,
+                    spawner=spawner,
+                ),
+                confirm=confirm,
+                alive=alive or resumed_alive,
+                reset=lambda k=k: (
+                    None if spawner is not None else _close_stuck(k["name"])
+                ),
+                registered=lambda pid, k=k: _session_registered(
+                    k["session_id"], k["home"], pid
+                ),
             )
         except SpawnRefused as e:
             out["refused"].append({"name": k["name"], "why": str(e)})
             stop = True
             continue
         row = {"name": k["name"], "session_id": k["session_id"], **_settings_of(started)}
+        if started.get("retried"):
+            row["retried"] = started["retried"]
         (out["started"] if started["pid"] else out["failed"]).append(
             {**row, "pid": started["pid"], "how": started.get("how", "")}
         )
