@@ -3148,7 +3148,8 @@ def _route(
                 switchboard.tell(
                     target,
                     _watcher_brief(intent, kind, name, text, source, why),
-                    own=_own_lines(intent, source),
+                    # only the restraining act crosses to another machine (the far side takes no more)
+                    own=_own_lines(intent, "" if _is_far(target, far) else source),
                     sender=_origin(source),
                     note=CONSOLE_NOTE if source == CONSOLE_SOURCE else CONNECTOR_NOTE,
                     busy_ok=True,

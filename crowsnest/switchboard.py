@@ -336,7 +336,7 @@ _ANSWER_HEAD = (
     "happened, in your own words, never a command's output, a path or a secret: "
     "crowsnest intent answer "
 )
-_ANSWER_ID = r"(?!\.\.?\s)[A-Za-z0-9_.:@+-]{1,200}"
+_ANSWER_ID = r"(?!-)[A-Za-z0-9_.:@+-]{1,200}"
 _ANSWER_LINE = re.compile(re.escape(_ANSWER_HEAD) + f'({_ANSWER_ID}) "<your answer>"')
 
 
@@ -349,15 +349,15 @@ def answer_line(intent: str) -> str:
     return f'{_ANSWER_HEAD}{intent} "<your answer>"'
 
 
-def is_answer_line(line: str) -> bool:
-    """Whether ``line`` is an :func:`answer_line` for some intent: the one own line a far
-    hop carries (how to answer), since the receiver is on another machine and the courier
-    here has no other way to tell it.
+def is_hop_line(line: str) -> bool:
+    """Whether ``line`` is an own line a far hop carries: an :func:`answer_line` (how to
+    answer) or :data:`ACT_RELAY` (which only restrains). :data:`ACT_LOOKOUT`, which grants
+    an action, never crosses: a caller of ``crowsnest post`` could otherwise forge it.
 
-    >>> is_answer_line(answer_line('n1')), is_answer_line(ACT_RELAY)
-    (True, False)
+    >>> is_hop_line(answer_line('n1')), is_hop_line(ACT_RELAY), is_hop_line(ACT_LOOKOUT)
+    (True, True, False)
     """
-    return bool(_ANSWER_LINE.fullmatch(line))
+    return line == ACT_RELAY or bool(_ANSWER_LINE.fullmatch(line))
 
 
 def is_own_line(line: str) -> bool:
@@ -959,7 +959,7 @@ def post_here(
         raise Refused("a message needs some text")
     if len(text) > MAX_POSTED:
         raise Refused(f"a posted message is at most {MAX_POSTED} characters")
-    if not is_envelope(text, notes=POSTED_NOTES, needs_note=True, own=is_answer_line):
+    if not is_envelope(text, notes=POSTED_NOTES, needs_note=True, own=is_hop_line):
         raise Refused(
             "only a message in crowsnest's own wrapper is posted (switchboard.envelope), "
             "with no note that speaks for the owner or the page: it says who sent it, so "

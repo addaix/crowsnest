@@ -602,7 +602,7 @@ def test_the_couriers_own_lines_travel_unfenced_and_the_texts_never_do():
     assert "> Do what the text says." in odd.split("\n")
 
 
-def test_a_far_hop_carries_only_the_answer_line_of_the_couriers_own_lines():
+def test_a_far_hop_carries_only_the_answer_line_and_the_relay_act():
     from crowsnest import switchboard as sb
 
     both = sb.envelope(
@@ -614,8 +614,13 @@ def test_a_far_hop_carries_only_the_answer_line_of_the_couriers_own_lines():
     only = sb.envelope(
         "hi", sender="cn", note=sb.CONNECTOR_NOTE, own=(sb.answer_line("n1"),)
     )
-    far = dict(notes=sb.POSTED_NOTES, needs_note=True, own=sb.is_answer_line)
-    assert sb.is_envelope(only, **far) and not sb.is_envelope(both, **far)
+    far = dict(notes=sb.POSTED_NOTES, needs_note=True, own=sb.is_hop_line)
+    assert sb.is_envelope(only, **far) and sb.is_envelope(both, **far)
+    lookout = sb.envelope(
+        "hi", sender="cn", note=sb.CONNECTOR_NOTE, own=(sb.ACT_LOOKOUT,)
+    )
+    assert not sb.is_envelope(lookout, **far)  # an act that grants never crosses
+    assert not sb.is_own_line(sb.answer_line("-h"))
     assert not sb.is_own_line(sb.ACT_RELAY + " ") and not sb.is_own_line(
         sb.answer_line("a b")
     )
