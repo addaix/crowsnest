@@ -186,9 +186,19 @@ A registry file outlives a session that was OOM-killed, and its pid is reused; s
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.guard.close(names, , apply=True, home=None, config=None, settings=None, sessions=None, ctx=None, checks=None, archivable=False, closer=None, log_path=None, recent_store=None)
+### crowsnest.guard.close(names, , apply=True, home=None, config=None, settings=None, sessions=None, ctx=None, checks=None, archivable=False, closer=None, log_path=None, recent_store=None, with_children=False, edges=None)
 
 Close the sessions a person names, through the reaper’s own checks and closer.
+
+`with_children=True` (#381, off by default) first closes the named sessions’ live
+children, deepest first, each through the same checks and closer, and plans again
+after each layer (a parent is kept while a child lives, so the parent can only close
+once its children did). A child is found by the lineage’s `spawn` edges (`edges`,
+default [`crowsnest.lineage.from_records()`](crowsnest.lineage.html.md#crowsnest.lineage.from_records)) and only by session id (an edge
+that does not name its child’s id is skipped, never matched by name, since a new
+session can take a gone child’s name), and its parent then stays kept. A child kept by a check stays, with its
+reason in `plan`; nothing closes past a check. Each child closed is listed in
+`children` and in `closed`.
 
 `archivable=True` closes only those whose “can be archived” claim still holds now
 ([`ARCHIVE_CHECKS`](#crowsnest.guard.ARCHIVE_CHECKS), #303): the line [`finished()`](#crowsnest.guard.finished) proposes for them, which a
