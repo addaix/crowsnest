@@ -30,7 +30,7 @@ status line to render. The reading is appended to the log in the log's own form,
 
 Seams (keyword arguments): ``usage_dir`` (default ``$CLAUDE_USAGE_DIR`` or
 ``~/.local/state/claude-usage``), ``window``, ``max_age_h``, ``reset_drop``,
-``reset_confirm``, ``now``; for ``probe``: ``runner`` (``(argv, env) -> stdout``, default
+``reset_floor``, ``reset_confirm``, ``now``; for ``probe``: ``runner`` (``(argv, env) -> stdout``, default
 a subprocess), ``model``, ``binary``, ``timeout``.
 """
 
@@ -59,6 +59,11 @@ DFLT_MAX_AGE_H = 6.0
 
 #: A reading this many points under the max (and after it) is a candidate for a reset.
 DFLT_RESET_DROP = 30.0
+
+#: A reset restarts the week near zero: the first low reading of a run has to be at or
+#: under this to count as one. Mid readings (52 among 82s) are another account's lines
+#: or stale payloads, not a reset.
+DFLT_RESET_FLOOR = 20.0
 
 #: How many such readings confirm an off-cycle reset.
 DFLT_RESET_CONFIRM = 3
@@ -190,6 +195,7 @@ def current(
     rows: Iterable[dict],
     *,
     reset_drop: float = DFLT_RESET_DROP,
+    reset_floor: float = DFLT_RESET_FLOOR,
     reset_confirm: int = DFLT_RESET_CONFIRM,
     stale_margin: float = 3,
 ) -> tuple[float, bool, int | None]:
@@ -197,7 +203,9 @@ def current(
 
     Within the current week the truth only climbs, and stale lines read low, so the value
     is the max. An off-cycle reset is a run of ``reset_confirm`` readings ``reset_drop``
-    below the max that come *after* it (low lines before the max are just the climb). After
+    below the max that come *after* it (low lines before the max are just the climb), the first
+    of which is at or under ``reset_floor``: a week restarts near zero, so a run of mid readings
+    is another account's lines or stale payloads, not a reset. After
     a reset the value is the max of the later readings that are not old-week stale highs
     (within ``stale_margin`` of the old max); erring high only makes a guard stop early.
 
@@ -214,7 +222,7 @@ def current(
     top = max(pcts)
     after = pcts[pcts.index(top) + 1 :]
     low = [i for i, p in enumerate(after) if p <= top - reset_drop]
-    if len(low) >= reset_confirm:
+    if len(low) >= reset_confirm and after[low[0]] <= reset_floor:
         post = [p for p in after[low[0] :] if p < top - stale_margin]
         return max(post), True, week
     return top, False, week
@@ -266,6 +274,7 @@ def read_usage(
     window: int = DFLT_WINDOW,
     max_age_h: float = DFLT_MAX_AGE_H,
     reset_drop: float = DFLT_RESET_DROP,
+    reset_floor: float = DFLT_RESET_FLOOR,
     reset_confirm: int = DFLT_RESET_CONFIRM,
     now: datetime | None = None,
 ) -> Reading:
@@ -295,7 +304,10 @@ def read_usage(
             or (rows[-1]["t"] - r["t"]).total_seconds() <= max_age_h * 3600
         ]
     pct, suspected, week = current(
-        rows, reset_drop=reset_drop, reset_confirm=reset_confirm
+        rows,
+        reset_drop=reset_drop,
+        reset_floor=reset_floor,
+        reset_confirm=reset_confirm,
     )
     newest = rows[-1]
     now = now or datetime.now()
