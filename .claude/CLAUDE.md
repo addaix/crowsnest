@@ -75,7 +75,7 @@ Not seams: rendering, the status vocabulary, tail size, the ledger's field names
   `_section_ask` or `_statement_ask` resurfaces each item it touches, once. Measure it on the real
   ledgers (read-only, counts only) and say so in the PR. Before #67 the whole file's
   statements counted and one appended "no manual-task needed" resurfaced every item (K2).
-- **A claim comment's marker is stored data** (ADR 0002). `<!-- crowsnest-claim {json} -->` with `v`, `session`, `state`, `at`, `until` is what every machine reads off GitHub; a change to its name or fields orphans every claim already posted, so add a field only as optional and bump `ghclaims.VERSION` with a reader for the old one. A public repository's comment carries the session id and nothing else that names the owner: `tests/test_ghclaims.py` pins it.
+- **A claim comment's marker is stored data** (ADR 0002). The reader (`Claim`, `parse_body`, `claims_in`, `holders`, `MARKER`) lives in `openloops.claims` and `ghclaims` imports it (#391): a change to the format is made there, with a reader for the old one. `<!-- crowsnest-claim {json} -->` with `v`, `session`, `state`, `at`, `until` is what every machine reads off GitHub; a change to its name or fields orphans every claim already posted, so add a field only as optional and bump `ghclaims.VERSION` with a reader for the old one. A public repository's comment carries the session id and nothing else that names the owner: `tests/test_ghclaims.py` pins it.
 - **A record's document is the export/import shape and the page mirror's** (#56, #57).
   Add a field only as optional, keep a record without it readable, and never store
   transcript text in it: the mirror is readable by anyone who can open the artifact.

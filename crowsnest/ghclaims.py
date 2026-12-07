@@ -51,11 +51,21 @@ import re
 import subprocess
 import time
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
+
+from openloops.claims import (
+    DFLT_HOURS,
+    HELD_STATUSES,
+    MARKER,
+    Claim,
+    claims_in,
+    holders,
+    parse_body,
+)
 
 from crowsnest.paths import data_dir
 
@@ -81,20 +91,14 @@ __all__ = [
     "tick",
 ]
 
-#: The marker every claim comment ends with; the version is the comment format's.
-MARKER = "crowsnest-claim"
+#: The comment's version is the format's; the marker, the reader (``Claim``,
+#: ``parse_body``, ``claims_in``, ``holders``) and the held statuses live in
+#: ``openloops.claims``, which imports nothing from here (#391).
 VERSION = 1
-_MARK = re.compile(r"<!--\s*" + MARKER + r"\s+(\{.*\})\s*-->")
 
-#: GitHub's category for In progress and In review: someone has the issue. Matched by
-#: category, as GitHub advises; the names are the fallback for a payload without one.
-HELD_CATEGORY = "started"
-HELD_STATUSES = ("In progress", "In review")
 CLAIM_STATUS = "In progress"
 RELEASE_STATUS = "Todo"
 
-#: How long a claim lasts unless renewed (``[gh_claims] hours`` overrides it).
-DFLT_HOURS = 24.0
 #: How long one ``gh`` call may take, and all of :func:`release_all`.
 GH_TIMEOUT = 30
 RELEASE_DEADLINE = 90.0
@@ -175,26 +179,6 @@ def parse_target(text: str) -> Target:
     raise ValueError(f"not an issue or PR: {text!r} (give its URL, or owner/name#N)")
 
 
-@dataclass(frozen=True)
-class Claim:
-    """One session's claim, as its comment says it."""
-
-    session: str
-    state: str
-    at: str
-    until: str
-    comment_id: int = 0
-    comment_url: str = ""
-
-    def live(self, now: datetime) -> bool:
-        """Whether the claim is still held at ``now`` (claimed, and not lapsed)."""
-        return self.state == "claimed" and (_when(self.until) or now) > now
-
-    def as_dict(self) -> dict:
-        """The claim as plain data."""
-        return asdict(self)
-
-
 # --------------------------------------------------------------------------------------
 # The comment (pure: nothing here reaches GitHub or crowsnest)
 
@@ -240,107 +224,6 @@ def render(doc: Mapping, *, private: bool, who: Mapping | None = None) -> str:
         f"{head}\n\n<sub>session `{marker['session']}`</sub>\n\n"
         f"<!-- {MARKER} {json.dumps(marker, sort_keys=True)} -->\n"
     )
-
-
-def parse_body(body: str) -> dict | None:
-    """The claim a comment's body carries, or ``None``: the marker must be its last line,
-    so a comment that quotes or discusses one is not a claim.
-
-    >>> parse_body('nothing here') is None
-    True
-    >>> parse_body('<!-- crowsnest-claim {"v": 1, "session": "x", "state": "claimed"} -->')['state']
-    'claimed'
-    >>> parse_body('```\\n<!-- crowsnest-claim {"session": "x"} -->\\n```') is None
-    True
-    """
-    lines = [line for line in str(body or "").splitlines() if line.strip()]
-    found = _MARK.fullmatch(lines[-1].strip()) if lines else None
-    if not found:
-        return None
-    try:
-        doc = json.loads(found.group(1))
-    except ValueError:
-        return None
-    if not isinstance(doc, dict) or not doc.get("session"):
-        return None
-    return doc
-
-
-def claims_in(comments: Iterable[Mapping], *, author: str | None = None) -> list[Claim]:
-    """Each session's latest claim among ``comments`` (GitHub's issue-comment dicts),
-    oldest comment first. With ``author``, only that login's comments count.
-
-    >>> c = {'id': 1, 'user': {'login': 'stranger'}, 'body': render(
-    ...     {'session': 'x', 'state': 'claimed', 'at': '', 'until': ''}, private=False)}
-    >>> len(claims_in([c])), len(claims_in([c], author='me'))
-    (1, 0)
-    """
-    latest: dict[str, Claim] = {}
-    for c in sorted(comments, key=lambda c: int(c.get("id") or 0)):
-        login = str(((c.get("user") or {}).get("login")) or "")
-        if author is not None and login.lower() != author.lower():
-            continue
-        doc = parse_body(c.get("body") or "")
-        if doc is None:
-            continue
-        found = Claim(
-            session=str(doc["session"]),
-            state=str(doc.get("state") or ""),
-            at=str(doc.get("at") or ""),
-            until=str(doc.get("until") or ""),
-            comment_id=int(c.get("id") or 0),
-            comment_url=str(c.get("html_url") or ""),
-        )
-        latest[found.session] = found
-    return sorted(latest.values(), key=lambda c: c.comment_id)
-
-
-def holders(
-    claims: Iterable[Claim],
-    *,
-    status: str | None = None,
-    category: str | None = None,
-    state: str = "open",
-    updated_at: str = "",
-    stale_after: float = DFLT_HOURS,
-    now: datetime | None = None,
-) -> list[dict]:
-    """Who holds the issue, first-come first: each live claim; else, when the status
-    says someone has it (``category`` ``started``, or by name), no claim still marked
-    claimed explains it, and the issue changed within ``stale_after`` hours, one
-    ``{'session': '', 'why': ...}``. A released claim explains nothing (its release
-    would have reset a status it set), and a lapsed one explains its own status. An
-    unexplained status on an issue quiet for longer is stale. A closed issue is held by
-    nobody.
-
-    >>> t = datetime(2026, 12, 4, tzinfo=timezone.utc)
-    >>> c = Claim('a', 'claimed', '2026-12-04T00:00:00Z', '2026-12-05T00:00:00Z', 1)
-    >>> [h['session'] for h in holders([c], now=t)]
-    ['a']
-    >>> holders([], status='In progress', now=t)[0]['why']
-    'status In progress, no claim says who'
-    >>> holders([c], state='closed', now=t)
-    []
-    >>> holders([], status='In progress', updated_at='2026-11-01T00:00:00Z', now=t)
-    []
-    >>> r = Claim('a', 'released', '', '', 1)
-    >>> holders([r], status='In progress', now=t)[0]['session']
-    ''
-    """
-    now = now or _now()
-    if state != "open":
-        return []
-    claims = list(claims)
-    live = [dict(c.as_dict(), why="claimed") for c in claims if c.live(now)]
-    if live:
-        return live
-    held = category == HELD_CATEGORY if category else status in HELD_STATUSES
-    explained = any(c.state == "claimed" for c in claims)
-    changed = _when(updated_at)
-    recent = changed is None or now - changed < timedelta(hours=stale_after)
-    if held and not explained and recent:
-        return [{"session": "", "why": f"status {status}, no claim says who"}]
-    return []
 
 
 # --------------------------------------------------------------------------------------
