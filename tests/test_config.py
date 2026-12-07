@@ -135,3 +135,45 @@ def test_a_drop_zone_that_holds_the_home_folder_or_is_relative_is_refused(tmp_pa
         guard_settings(path=cfg)
     cfg.write_text('[guard]\ndrop_zones = ["~/deploys/site"]\n')
     assert guard_settings(path=cfg).drop_zones == ("~/deploys/site",)
+
+
+def _repo(path):
+    (path / ".git").mkdir(parents=True)
+
+
+def test_a_drop_zone_that_holds_other_checkouts_is_refused(tmp_path):
+    """#414: a folder of many repositories would exempt each from the unlanded check."""
+    from crowsnest.config import guard_settings
+
+    for name in ("a", "b"):
+        _repo(tmp_path / "many" / name)
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(f'[guard]\ndrop_zones = ["{tmp_path / "many"}"]\n')
+    with pytest.raises(ValueError, match="2 other git checkouts"):
+        guard_settings(path=cfg)
+
+
+def test_a_drop_zone_that_is_one_checkout_or_holds_one_is_accepted(tmp_path):
+    from crowsnest.config import guard_settings
+
+    _repo(tmp_path / "site")
+    _repo(tmp_path / "parent" / "only")
+    cfg = tmp_path / "config.toml"
+    for zone in (tmp_path / "site", tmp_path / "parent"):
+        cfg.write_text(f'[guard]\ndrop_zones = ["{zone}"]\n')
+        assert guard_settings(path=cfg).drop_zones == (str(zone),)
+
+
+def test_a_checkout_that_holds_another_is_refused_and_home_parents_are_too(tmp_path):
+    from crowsnest.config import guard_settings
+
+    _repo(tmp_path / "site")
+    _repo(tmp_path / "site" / "vendor" / "lib")
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(f'[guard]\ndrop_zones = ["{tmp_path / "site"}"]\n')
+    with pytest.raises(ValueError, match="other git checkouts"):
+        guard_settings(path=cfg)
+    for zone in ("/home", "/Users", "/root"):
+        cfg.write_text(f'[guard]\ndrop_zones = ["{zone}"]\n')
+        with pytest.raises(ValueError, match="drop_zones"):
+            guard_settings(path=cfg)
