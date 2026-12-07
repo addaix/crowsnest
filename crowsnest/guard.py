@@ -51,7 +51,14 @@ import re
 import signal
 import subprocess
 import time
-from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterable,
+    Mapping,
+    MutableMapping,
+    Sequence,
+)
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -655,7 +662,9 @@ class ReapContext:
     """What every check reads, gathered once per run.
 
     ``verdicts`` maps a session id to its triage verdict (``group``, ``said_at``);
-    ``parents`` holds the names of sessions that spawned a live one; ``callers`` the
+    ``parents`` holds the names and ids of sessions that spawned a live one, in any of
+    this machine's homes (:func:`_live_parents`; ``live`` is that set of labels and ids,
+    which ``close --with-children`` recomputes from as it closes); ``callers`` the
     session ids of whoever runs this; ``is_landed`` is :func:`unlanded`'s (ancestry);
     ``prs(slug, branch)`` lists a branch's pull requests, by default
     :func:`crowsnest.ownwork.gh_prs` (squash merges and stated holds, #198); ``memo``
@@ -670,6 +679,7 @@ class ReapContext:
     now: float = field(default_factory=time.time)
     verdicts: Mapping[str, Mapping] = field(default_factory=dict)
     parents: frozenset[str] = frozenset()
+    live: frozenset[str] = frozenset()
     callers: frozenset[str] = frozenset()
     argv_of: Callable[[int], list[str] | None] = lambda pid: None
     touched_cache: Path | None = None
@@ -734,7 +744,7 @@ def check_protected(session: LiveSession, ctx: ReapContext) -> str | None:
         return "protected ([guard] protect)"
     if session.session_id in ctx.callers:
         return "it is the session running the reaper"
-    if session.label in ctx.parents:
+    if session.label in ctx.parents or session.session_id in ctx.parents:
         return "it spawned a session that is still alive"
     return None
 
@@ -987,6 +997,31 @@ def _reasons_each(
     return out
 
 
+def _live_keys(
+    sessions: Sequence[LiveSession], *, config: str | Path | None
+) -> frozenset[str]:
+    """The labels and ids of ``sessions`` and of every live session in this machine's
+    local homes: a parent is kept for a child in another account's home too (#529)."""
+    found = list(sessions)
+    try:
+        found += _local_sessions(home=None, config=config, is_alive=claude_alive)
+    except (OSError, ValueError):
+        pass  # the sessions given are still known
+    return frozenset(k for s in found for k in (s.label, s.session_id) if k)
+
+
+def _live_parents(edges: Iterable[Any], live: Collection[str]) -> frozenset[str]:
+    """The names and ids of the parents of a session in ``live`` (labels and ids): by
+    the child's id as well as its name, so a parent renamed since is still its parent."""
+    out: set[str] = set()
+    for e in edges:
+        child_id = str(getattr(e, "child_session_id", "") or "")
+        if e.child in live or (child_id and child_id in live):
+            out.add(e.parent)
+            out.add(str(getattr(e, "parent_session_id", "") or ""))
+    return frozenset(out - {""})
+
+
 def _context(
     *,
     settings: GuardSettings,
@@ -1012,13 +1047,13 @@ def _context(
                     "group": group,
                     "said_at": str(row.get("said_at") or ""),
                 }
-    live_names = {s.label for s in sessions}
-    parents = frozenset(e.parent for e in from_records() if e.child in live_names)
+    live = _live_keys(sessions, config=config)
     me = current_session()  # the caller is in its own home, whatever home is scoped
     return ReapContext(
         settings=settings,
         verdicts=verdicts,
-        parents=parents,
+        parents=_live_parents(from_records(), live),
+        live=live,
         callers=frozenset({me["session_id"]} - {""}),
         argv_of=_process_argv,
         peek=peek_tmux(),
@@ -1680,11 +1715,12 @@ def archive_context(
     from crowsnest.spawn import _process_argv
 
     settings = guard_settings(path=config) if settings is None else settings
-    live_names = {s.label for s in sessions}
+    live = frozenset(k for s in sessions for k in (s.label, s.session_id) if k)
     me = current_session()
     return ReapContext(
         settings=settings,
-        parents=frozenset(e.parent for e in from_records() if e.child in live_names),
+        parents=_live_parents(from_records(), live),
+        live=live,
         callers=frozenset({me["session_id"]} - {""}),
         argv_of=_process_argv,
         peek=peek_tmux(),
@@ -1923,13 +1959,19 @@ def _close_with_children(
     would: list[str] = []
     children: list[str] = []
 
+    shut: set[str] = set()  # labels and ids this run closed
+
     def run(layer: list[LiveSession], *, child: bool, checks: Sequence) -> None:
-        names = {s.label for s in remaining}
-        known = {e.parent for e in found}
+        # Recomputed from every session live when the run began (other homes' too),
+        # less the ones this run closed, so a parent is freed only by its children's close.
+        live = (
+            ctx.live or {k for s in remaining for k in (s.label, s.session_id)}
+        ) - shut
+        known = {e.parent for e in found} | {
+            str(getattr(e, "parent_session_id", "") or "") for e in found
+        }
         now = replace(
-            ctx,
-            parents=(ctx.parents - known)
-            | frozenset(e.parent for e in found if e.child in names),
+            ctx, parents=(ctx.parents - known) | _live_parents(found, live - {""})
         )
         rows = plan(sessions=layer, settings=settings, ctx=now, checks=checks)
         for row in rows:
@@ -1953,6 +1995,9 @@ def _close_with_children(
             )
             closed.extend(done)
             gone = {s.pid for s, c in zip(go, done) if c["result"] == "closed"}
+        shut.update(
+            k for s in remaining if s.pid in gone for k in (s.label, s.session_id)
+        )
         remaining[:] = [s for s in remaining if s.pid not in gone]
 
     layers = _layers(picked, sessions, found)
