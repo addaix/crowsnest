@@ -3680,7 +3680,12 @@ def killed_sessions(
             continue
         open_tasks: list[dict] = []
         if s.status not in statuses:  # idle: only with a watcher armed (read last)
-            open_tasks = reader(s.transcript) if s.transcript else []
+            if armed_of is None:  # the default reader also knows when this process began
+                open_tasks = (
+                    _armed_of(s.transcript, since=s.started_at) if s.transcript else []
+                )
+            else:
+                open_tasks = reader(s.transcript) if s.transcript else []
             if not open_tasks:
                 continue
         was = original_record(s.session_id, cwd=s.cwd, home=root)
@@ -3753,15 +3758,16 @@ def _event_epoch(event) -> float | None:
     return at.timestamp() if at else None
 
 
-def _armed_of(transcript: str | Path | None) -> list[dict]:
-    """The watchers a dead session's transcript left armed, as an entry shows them."""
+def _armed_of(transcript: str | Path | None, *, since: float | None = None) -> list[dict]:
+    """The watchers a dead session's transcript left armed, as an entry shows them; with
+    ``since``, only those launched at or after it (the process's start, #477)."""
     from crowsnest.activity import armed_tasks
 
     if not transcript:
         return []
     return [
         {"tool": t["tool"], "description": t["description"]}
-        for t in armed_tasks(transcript)
+        for t in armed_tasks(transcript, since=since)
     ]
 
 

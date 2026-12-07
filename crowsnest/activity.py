@@ -444,6 +444,7 @@ def armed_tasks(
     *,
     look_back_s: float = ARMED_LOOK_BACK_S,
     loads: Callable = _loads,
+    since: float | None = None,
 ) -> list[dict]:
     """The background tasks a transcript's session left armed: ``[{tool, description,
     task_id, at}]``, oldest first. For a session whose process is gone, these are the
@@ -460,6 +461,10 @@ def armed_tasks(
     :data:`MONITOR_MAX_MS`) ran out before the last record. Only record metadata is read:
     tool names, ids, timestamps, and the description a call gave itself; never a
     command's output. A transcript that cannot be read has nothing armed.
+
+    With ``since`` (an epoch), launches before it are ignored: a resume appends to the same
+    transcript, and what an earlier process armed died with it, so a caller that knows when
+    the process began says so (#477).
 
     A shell command left running counts whatever it was (a wait, a dev server): the list
     says what each was, by its description.
@@ -495,7 +500,7 @@ def armed_tasks(
                     inputs.get("run_in_background")
                 ):
                     continue
-                if at < last - look_back_s:
+                if at < last - look_back_s or (since and at < since):
                     continue
                 launched[str(block.get("id") or "")] = {
                     "tool": name,

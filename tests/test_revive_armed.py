@@ -419,3 +419,18 @@ def test_armed_only_adds_an_idle_exit_never_hides_a_busy_one(tmp_path):
         home=home, config=cfg, events_path=log, events_since=since, armed=True
     )
     assert {k["session_id"] for k in off} <= {k["session_id"] for k in on}
+
+
+def test_a_task_armed_before_the_process_began_is_not_armed_after_a_resume(tmp_path):
+    """#477: a resume appends to the transcript; what the killed process armed died with it."""
+    rows = [
+        *_bash(0, "toolu_old", "bOLD"),
+        *_bash(30, "toolu_new", "bNEW"),
+    ]
+    path = _write(tmp_path, rows)
+    from datetime import datetime
+
+    began = datetime.fromisoformat(_at(20)).timestamp()
+    assert [t["task_id"] for t in activity.armed_tasks(path)] == ["bOLD", "bNEW"]
+    after = [t["task_id"] for t in activity.armed_tasks(path, since=began)]
+    assert after == ["bNEW"]
