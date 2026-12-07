@@ -73,6 +73,7 @@
    live
    locks
    mdlite
+   memory
    modelscreen
    open
    overlap

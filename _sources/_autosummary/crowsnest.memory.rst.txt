@@ -1,0 +1,21 @@
+crowsnest.memory
+================
+
+.. automodule:: crowsnest.memory
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      TOP_CHILDREN
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      dflt_ps
+      measure
+      parse_ps
+      tree_of
+   

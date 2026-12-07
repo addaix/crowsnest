@@ -44,6 +44,7 @@
 - [crowsnest.live](_autosummary/crowsnest.live.html.md): What a published page may know about the sessions &#42;now&#42;: one small document, and a recap.
 - [crowsnest.locks](_autosummary/crowsnest.locks.html.md): One process at a time: a non-blocking file lock for a tick (the lander, a cadence).
 - [crowsnest.mdlite](_autosummary/crowsnest.mdlite.html.md): A small, safe markdown to HTML renderer for a session’s reply (#234).
+- [crowsnest.memory](_autosummary/crowsnest.memory.html.md): What each live session holds in memory: its process tree’s resident size (#516).
 - [crowsnest.modelscreen](_autosummary/crowsnest.modelscreen.html.md): A model screen for the courier’s owner-source messages: it can only tighten (#434).
 - [crowsnest.open](_autosummary/crowsnest.open.html.md): Bring a live session’s terminal to the front, or say where it runs.
 - [crowsnest.overlap](_autosummary/crowsnest.overlap.html.md): Overlap check at dispatch: before work is handed out, say what in flight it will run into (#306).
@@ -81,7 +82,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): &#96;crowsnest&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-07 12:48 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-07 12:52 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

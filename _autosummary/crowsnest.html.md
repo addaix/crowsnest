@@ -318,7 +318,7 @@ prefix: an id that happens to begin another session’s id would otherwise be am
 * **Return type:**
   [`LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession)
 
-### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, background=None, \_pages=None)
+### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, background=None, memory=False, \_pages=None)
 
 Every live session, most urgent first, each with a clipped view of its activity.
 
@@ -361,6 +361,10 @@ so one with unlanded work of its own is not, whatever it said. Off by default, s
 it runs git for those sessions; a session on another machine is never judged (its
 checkouts are not here), and a failure leaves the rows unmarked and says why in
 `archive_error`.
+
+`memory=True` (#516, off by default: it costs one `ps` call) gives each session of
+this machine an `rss_mb`, the resident size of its process tree
+([`crowsnest.memory`](crowsnest.memory.html.md#module-crowsnest.memory)); a session on another machine gets none.
 
 A session holding a live claim on GitHub (`claim()`, ADR 0002) gets a `claims`
 field, the URLs it holds, from this machine’s record (`claims_store`); nothing is
@@ -535,6 +539,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`live`](crowsnest.live.html.md#module-crowsnest.live)                     | What a published page may know about the sessions *now*: one small document, and a recap.                                                                                       |
 | [`locks`](crowsnest.locks.html.md#module-crowsnest.locks)                   | One process at a time: a non-blocking file lock for a tick (the lander, a cadence).                                                                                             |
 | [`mdlite`](crowsnest.mdlite.html.md#module-crowsnest.mdlite)                 | A small, safe markdown to HTML renderer for a session's reply (#234).                                                                                                           |
+| [`memory`](crowsnest.memory.html.md#module-crowsnest.memory)                 | What each live session holds in memory: its process tree's resident size (#516).                                                                                                |
 | [`modelscreen`](crowsnest.modelscreen.html.md#module-crowsnest.modelscreen)       | A model screen for the courier's owner-source messages: it can only tighten (#434).                                                                                             |
 | [`open`](crowsnest.open.html.md#module-crowsnest.open)                     | Bring a live session's terminal to the front, or say where it runs.                                                                                                             |
 | [`overlap`](crowsnest.overlap.html.md#module-crowsnest.overlap)               | Overlap check at dispatch: before work is handed out, say what in flight it will run into (#306).                                                                               |
