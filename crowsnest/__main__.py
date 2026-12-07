@@ -2559,7 +2559,9 @@ def reap(
     lines = []
     for row in result["plan"]:
         s = row["session"]
-        verdict = "CLOSE" if row["close"] else "keep "
+        verdict = ("CLOSE" if row["close"] else "keep ") + (
+            " (child)" if row.get("child") else ""
+        )
         why = "" if row["close"] else "  " + "; ".join(row["keep_because"])
         lines.append(
             f"{verdict} {s['name']:<20} {s['status']:<7} {s['idle_hours']:>6.1f}h{why}"
@@ -2854,9 +2856,13 @@ def close(
         )
     for c in result["closed"]:
         lines.append(f"{c['name']}: {c['result']} (resume: {c['resume']})")
-    head = f"{len(result['would_close'])} of {len(set(names))} named sessions " + (
-        "closed or tried" if result["applied"] else "would close (dry run)"
+    extra = result.get("children") or []
+    head = (
+        f"{len(result['would_close']) - len(extra)} of {len(set(names))} named sessions "
+        + ("closed or tried" if result["applied"] else "would close (dry run)")
     )
+    if extra:
+        head += f", and {len(extra)} of their children"
     return "\n".join([head, *lines])
 
 

@@ -1847,8 +1847,8 @@ def _layers(
     of a child long gone. So an edge counts only when it names its child by **session id**
     (``child_session_id``, which the spawn line records) and that session is live here, and
     when it names its parent by id too, only for the session that id belongs to. An edge
-    without a child id is skipped, never matched by name. A session is listed once, at its
-    deepest depth.
+    without both ids is skipped, never matched by name. A session is listed once, at its
+    deepest depth (a named session that is also a descendant of another is among them).
     """
     live = {s.session_id: s for s in sessions}
     kids: dict[str, list[str]] = {}
@@ -1856,7 +1856,6 @@ def _layers(
         child_id = str(getattr(e, "child_session_id", "") or "")
         if child_id in live:
             kids.setdefault(e.parent, []).append(child_id)
-    chosen = {s.pid for s in picked}
     depth: dict[int, int] = {}
     frontier = list(picked)
     level = 0
@@ -1866,11 +1865,11 @@ def _layers(
         for parent in frontier:
             for child_id in dict.fromkeys(kids.get(parent.label, ())):
                 child = live[child_id]
-                if child.pid in chosen or child.pid in depth:
+                if child.pid == parent.pid:
                     continue
                 if not _edge_parent_ok(edges, parent, child_id):
                     continue
-                depth[child.pid] = level
+                depth[child.pid] = level  # a later, deeper find replaces an earlier one
                 nxt.append(child)
         frontier = nxt
     by_pid = {s.pid: s for s in sessions}
@@ -1882,14 +1881,14 @@ def _layers(
 
 
 def _edge_parent_ok(edges: Iterable[Any], parent: LiveSession, child_id: str) -> bool:
-    """Whether some edge to ``child_id`` is from ``parent``: by id when the edge has one."""
+    """Whether some edge to ``child_id`` is from ``parent``, by the parent's id."""
     for e in edges:
         if str(getattr(e, "child_session_id", "") or "") != child_id:
             continue
         if e.parent != parent.label:
             continue
         pid = str(getattr(e, "parent_session_id", "") or "")
-        if not pid or pid == parent.session_id:
+        if pid and pid == parent.session_id:
             return True
     return False
 
@@ -1924,9 +1923,14 @@ def _close_with_children(
     would: list[str] = []
     children: list[str] = []
 
-    def run(layer: list[LiveSession], *, child: bool) -> None:
+    def run(layer: list[LiveSession], *, child: bool, checks: Sequence) -> None:
         names = {s.label for s in remaining}
-        now = replace(ctx, parents=frozenset(e.parent for e in found if e.child in names))
+        known = {e.parent for e in found}
+        now = replace(
+            ctx,
+            parents=(ctx.parents - known)
+            | frozenset(e.parent for e in found if e.child in names),
+        )
         rows = plan(sessions=layer, settings=settings, ctx=now, checks=checks)
         for row in rows:
             row["ledger"] = _ledger_group(row["session"]["session_id"], now)
@@ -1951,9 +1955,14 @@ def _close_with_children(
             gone = {s.pid for s, c in zip(go, done) if c["result"] == "closed"}
         remaining[:] = [s for s in remaining if s.pid not in gone]
 
-    for layer in _layers(picked, sessions, found):
-        run(layer, child=True)
-    run(picked, child=False)
+    layers = _layers(picked, sessions, found)
+    below = {s.pid for layer in layers for s in layer}
+    # Children were not named by the person: they answer to the reaper's own checks, idle
+    # age and ledger included, unless the caller chose the checks.
+    kid_checks = DFLT_CHECKS if checks is NAMED_CHECKS else checks
+    for layer in layers:
+        run(layer, child=True, checks=kid_checks)
+    run([s for s in picked if s.pid not in below], child=False, checks=checks)
     return {
         "applied": apply,
         "would_close": would,

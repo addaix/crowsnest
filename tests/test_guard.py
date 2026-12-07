@@ -2132,8 +2132,8 @@ def _family(repo, tmp_path):
     kid = _worker(repo, tmp_path, 2, name="kid")
     grandkid = _worker(repo, tmp_path, 3, name="grandkid")
     edges = [
-        _Edge("mgr", "kid", kid.session_id),
-        _Edge("kid", "grandkid", grandkid.session_id),
+        _Edge("mgr", "kid", kid.session_id, mgr.session_id),
+        _Edge("kid", "grandkid", grandkid.session_id, kid.session_id),
     ]
     return mgr, kid, grandkid, edges
 
@@ -2142,6 +2142,8 @@ def _family_ctx(tmp_path, edges, live):
     names = {s.label for s in live}
     return _ctx(
         parents=frozenset(e.parent for e in edges if e.child in names),
+        # every session but the named parent has said it is done
+        verdicts=_done(*[s for s in live if s.label != "mgr"]),
         touched_cache=tmp_path / "c",
     )
 
@@ -2259,7 +2261,7 @@ def test_a_child_whose_close_fails_keeps_its_parent_open(repo, tmp_path):
 def test_a_new_session_that_took_a_gone_childs_name_is_not_its_child(repo, tmp_path):
     mgr = _worker(repo, tmp_path, 1, name="mgr")
     stranger = _worker(repo, tmp_path, 2, name="kid")  # not the session the edge names
-    edges = [_Edge("mgr", "kid", "sid-long-gone")]
+    edges = [_Edge("mgr", "kid", "sid-long-gone", mgr.session_id)]
     live = [mgr, stranger]
     closed = []
     guard.close(
@@ -2276,7 +2278,7 @@ def test_a_new_session_that_took_a_gone_childs_name_is_not_its_child(repo, tmp_p
 def test_an_edge_from_another_session_of_the_parents_name_does_not_count(repo, tmp_path):
     mgr = _worker(repo, tmp_path, 1, name="mgr")
     kid = _worker(repo, tmp_path, 2, name="kid")
-    edges = [_Edge("mgr", "kid", kid.session_id, parent_id="sid-other-mgr")]
+    edges = [_Edge("mgr", "kid", kid.session_id, "sid-other-mgr")]
     live = [mgr, kid]
     closed = []
     guard.close(
@@ -2288,3 +2290,100 @@ def test_an_edge_from_another_session_of_the_parents_name_does_not_count(repo, t
         **_closing(tmp_path, closed),
     )
     assert "kid" not in closed
+
+
+def test_a_child_the_person_did_not_name_keeps_the_reapers_ledger_check(repo, tmp_path):
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    needy = _worker(repo, tmp_path, 3, name="needy")
+    edges = [
+        _Edge("mgr", "needy", needy.session_id, mgr.session_id),
+    ]
+    live = [mgr, needy]
+    ctx = _ctx(
+        parents=frozenset({"mgr"}),
+        verdicts={
+            needy.session_id: {"group": "needs_you", "said_at": "2099-01-01T00:00:00Z"},
+        },
+        touched_cache=tmp_path / "c",
+    )
+    closed = []
+    guard.close(
+        ["mgr"],
+        sessions=live,
+        ctx=ctx,
+        with_children=True,
+        edges=lambda: edges,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == []  # the child's own ledger says needs_you, and so its parent stays
+
+
+def test_the_contexts_own_parents_survive_the_option(repo, tmp_path):
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    closed = []
+    guard.close(
+        ["mgr"],
+        sessions=[mgr],
+        ctx=_ctx(parents=frozenset({"mgr"}), touched_cache=tmp_path / "c"),
+        with_children=True,
+        edges=lambda: [],
+        **_closing(tmp_path, closed),
+    )
+    assert closed == []
+
+
+def test_naming_a_parent_and_its_child_together_closes_the_child_then_the_parent(
+    repo, tmp_path
+):
+    mgr, kid, grandkid, edges = _family(repo, tmp_path)
+    live = [mgr, kid]
+    edges = edges[:1]
+    closed = []
+    guard.close(
+        ["mgr", "kid"],
+        sessions=live,
+        ctx=_family_ctx(tmp_path, edges, live),
+        with_children=True,
+        edges=lambda: edges,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == ["kid", "mgr"]
+
+
+def test_a_session_reached_by_two_paths_closes_at_its_deepest_layer(repo, tmp_path):
+    a = _worker(repo, tmp_path, 1, name="a")
+    b = _worker(repo, tmp_path, 2, name="b")
+    c = _worker(repo, tmp_path, 3, name="c")
+    edges = [
+        _Edge("a", "b", b.session_id, a.session_id),
+        _Edge("a", "c", c.session_id, a.session_id),
+        _Edge("b", "c", c.session_id, b.session_id),
+    ]
+    live = [a, b, c]
+    closed = []
+    guard.close(
+        ["a"],
+        sessions=live,
+        ctx=_family_ctx(tmp_path, edges, live),
+        with_children=True,
+        edges=lambda: edges,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == ["c", "b", "a"]
+
+
+def test_an_edge_that_names_no_parent_id_does_not_count(repo, tmp_path):
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    kid = _worker(repo, tmp_path, 2, name="kid")
+    edges = [_Edge("mgr", "kid", kid.session_id)]
+    live = [mgr, kid]
+    closed = []
+    guard.close(
+        ["mgr"],
+        sessions=live,
+        ctx=_family_ctx(tmp_path, edges, live),
+        with_children=True,
+        edges=lambda: edges,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == []
