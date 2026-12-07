@@ -2122,15 +2122,19 @@ def test_a_session_whose_checks_hang_is_kept_and_the_queue_goes_on():
 
 
 class _Edge:
-    def __init__(self, parent, child):
+    def __init__(self, parent, child, child_id="", parent_id=""):
         self.parent, self.child = parent, child
+        self.child_session_id, self.parent_session_id = child_id, parent_id
 
 
 def _family(repo, tmp_path):
     mgr = _worker(repo, tmp_path, 1, name="mgr")
     kid = _worker(repo, tmp_path, 2, name="kid")
     grandkid = _worker(repo, tmp_path, 3, name="grandkid")
-    edges = [_Edge("mgr", "kid"), _Edge("kid", "grandkid")]
+    edges = [
+        _Edge("mgr", "kid", kid.session_id),
+        _Edge("kid", "grandkid", grandkid.session_id),
+    ]
     return mgr, kid, grandkid, edges
 
 
@@ -2198,7 +2202,7 @@ def test_a_child_name_two_sessions_answer_to_is_never_guessed(repo, tmp_path):
     mgr = _worker(repo, tmp_path, 1, name="mgr")
     one = _worker(repo, tmp_path, 2, name="kid")
     two = _worker(repo, tmp_path, 3, name="kid")
-    edges = [_Edge("mgr", "kid")]
+    edges = [_Edge("mgr", "kid")]  # an edge that names no id is never matched by name
     live = [mgr, one, two]
     closed = []
     guard.close(
@@ -2250,3 +2254,37 @@ def test_a_child_whose_close_fails_keeps_its_parent_open(repo, tmp_path):
         settings=GuardSettings(),
     )
     assert closed == ["kid"]  # mgr was never offered to the closer
+
+
+def test_a_new_session_that_took_a_gone_childs_name_is_not_its_child(repo, tmp_path):
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    stranger = _worker(repo, tmp_path, 2, name="kid")  # not the session the edge names
+    edges = [_Edge("mgr", "kid", "sid-long-gone")]
+    live = [mgr, stranger]
+    closed = []
+    guard.close(
+        ["mgr"],
+        sessions=live,
+        ctx=_family_ctx(tmp_path, edges, live),
+        with_children=True,
+        edges=lambda: edges,
+        **_closing(tmp_path, closed),
+    )
+    assert "kid" not in closed
+
+
+def test_an_edge_from_another_session_of_the_parents_name_does_not_count(repo, tmp_path):
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    kid = _worker(repo, tmp_path, 2, name="kid")
+    edges = [_Edge("mgr", "kid", kid.session_id, parent_id="sid-other-mgr")]
+    live = [mgr, kid]
+    closed = []
+    guard.close(
+        ["mgr"],
+        sessions=live,
+        ctx=_family_ctx(tmp_path, edges, live),
+        with_children=True,
+        edges=lambda: edges,
+        **_closing(tmp_path, closed),
+    )
+    assert "kid" not in closed

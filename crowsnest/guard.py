@@ -1765,9 +1765,9 @@ def close(
     children, deepest first, each through the same checks and closer, and plans again
     after each layer (a parent is kept while a child lives, so the parent can only close
     once its children did). A child is found by the lineage's ``spawn`` edges (``edges``,
-    default :func:`crowsnest.lineage.from_records`) and only when exactly one live session
-    of this machine bears its name: a name two sessions answer to is skipped, never
-    guessed, and its parent then stays kept. A child kept by a check stays, with its
+    default :func:`crowsnest.lineage.from_records`) and only by session id (an edge
+    that does not name its child's id is skipped, never matched by name, since a new
+    session can take a gone child's name), and its parent then stays kept. A child kept by a check stays, with its
     reason in ``plan``; nothing closes past a check. Each child closed is listed in
     ``children`` and in ``closed``.
 
@@ -1843,15 +1843,19 @@ def _layers(
 ) -> list[list[LiveSession]]:
     """The live descendants of ``picked`` by spawn edge, one list per depth, deepest first.
 
-    A child is taken only when exactly one live session bears its name; the descent stops
-    at one it cannot name, and a session is listed once, at its deepest depth.
+    A name is not an identity: an edge is historic, and a new session can take the name
+    of a child long gone. So an edge counts only when it names its child by **session id**
+    (``child_session_id``, which the spawn line records) and that session is live here, and
+    when it names its parent by id too, only for the session that id belongs to. An edge
+    without a child id is skipped, never matched by name. A session is listed once, at its
+    deepest depth.
     """
-    by_label: dict[str, list[LiveSession]] = {}
-    for s in sessions:
-        by_label.setdefault(s.label, []).append(s)
+    live = {s.session_id: s for s in sessions}
     kids: dict[str, list[str]] = {}
     for e in edges:
-        kids.setdefault(e.parent, []).append(e.child)
+        child_id = str(getattr(e, "child_session_id", "") or "")
+        if child_id in live:
+            kids.setdefault(e.parent, []).append(child_id)
     chosen = {s.pid for s in picked}
     depth: dict[int, int] = {}
     frontier = list(picked)
@@ -1860,12 +1864,14 @@ def _layers(
         level += 1
         nxt: list[LiveSession] = []
         for parent in frontier:
-            for name in dict.fromkeys(kids.get(parent.label, ())):
-                hits = by_label.get(name, [])
-                if len(hits) != 1 or hits[0].pid in chosen:
+            for child_id in dict.fromkeys(kids.get(parent.label, ())):
+                child = live[child_id]
+                if child.pid in chosen or child.pid in depth:
                     continue
-                depth[hits[0].pid] = level
-                nxt.append(hits[0])
+                if not _edge_parent_ok(edges, parent, child_id):
+                    continue
+                depth[child.pid] = level
+                nxt.append(child)
         frontier = nxt
     by_pid = {s.pid: s for s in sessions}
     deepest = max(depth.values(), default=0)
@@ -1873,6 +1879,19 @@ def _layers(
         [by_pid[pid] for pid, d in depth.items() if d == lvl]
         for lvl in range(deepest, 0, -1)
     ]
+
+
+def _edge_parent_ok(edges: Iterable[Any], parent: LiveSession, child_id: str) -> bool:
+    """Whether some edge to ``child_id`` is from ``parent``: by id when the edge has one."""
+    for e in edges:
+        if str(getattr(e, "child_session_id", "") or "") != child_id:
+            continue
+        if e.parent != parent.label:
+            continue
+        pid = str(getattr(e, "parent_session_id", "") or "")
+        if not pid or pid == parent.session_id:
+            return True
+    return False
 
 
 #: How many generations of children ``close --with-children`` follows.
