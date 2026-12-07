@@ -162,7 +162,7 @@ is not posted again (`posted: False`), so a retry is harmless. `sessions` lists
 this machine’s live sessions (default: every local home’s), `deliver` is
 [`socket_post()`](#crowsnest.switchboard.socket_post), `posted_path` the memory of what was posted (in crowsnest’s
 data directory). Each post is a `message` line in this machine’s event log: `from`
-is the sender the wrapper names (claimed), `by` the session that really ran this
+is the sender the wrapper names (claimed), `by` the session the caller’s environment names (`_caller()`: advisory, not proof) that ran this
 (`_caller()`, else `ANONYMOUS`), and `via_ssh` is set when it was reached
 over ssh. `SSH_CONNECTION` only says how a process was reached: every pane of a tmux
 server started from an ssh login has it, so it never names who ran it (#452). As for

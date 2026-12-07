@@ -410,7 +410,7 @@ is not posted again (<code class="docutils literal notranslate"><span class="pre
 this machine’s live sessions (default: every local home’s), <code class="docutils literal notranslate"><span class="pre">deliver</span></code> is
 <a class="reference internal" href="#crowsnest.switchboard.socket_post" title="crowsnest.switchboard.socket_post"><code class="xref py py-func docutils literal notranslate"><span class="pre">socket_post()</span></code></a>, <code class="docutils literal notranslate"><span class="pre">posted_path</span></code> the memory of what was posted (in crowsnest’s
 data directory). Each post is a <code class="docutils literal notranslate"><span class="pre">message</span></code> line in this machine’s event log: <code class="docutils literal notranslate"><span class="pre">from</span></code>
-is the sender the wrapper names (claimed), <code class="docutils literal notranslate"><span class="pre">by</span></code> the session that really ran this
+is the sender the wrapper names (claimed), <code class="docutils literal notranslate"><span class="pre">by</span></code> the session the caller’s environment names (<code class="xref py py-func docutils literal notranslate"><span class="pre">_caller()</span></code>: advisory, not proof) that ran this
 (<code class="xref py py-func docutils literal notranslate"><span class="pre">_caller()</span></code>, else <code class="xref py py-data docutils literal notranslate"><span class="pre">ANONYMOUS</span></code>), and <code class="docutils literal notranslate"><span class="pre">via_ssh</span></code> is set when it was reached
 over ssh. <code class="docutils literal notranslate"><span class="pre">SSH_CONNECTION</span></code> only says how a process was reached: every pane of a tmux
 server started from an ssh login has it, so it never names who ran it (#452). As for
@@ -568,7 +568,7 @@ checked here, never from the text. <code class="docutils literal notranslate"><s
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=780a1496"></script>
+      <script src="../_static/documentation_options.js?v=9010b754"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
