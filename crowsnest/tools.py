@@ -1784,6 +1784,7 @@ def courier(
         owner_sources=settings.owner_sources,
         owner_keys=settings.owner_keys,
         page_key=settings.page_key,
+        mark_destination=settings.mark_destination,
         screen=_courier_screen(settings),
         burst=settings.burst_per_minute,
         limiter=(
