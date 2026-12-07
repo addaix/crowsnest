@@ -46,6 +46,7 @@
 - [crowsnest.open](crowsnest.open.html.md): Bring a live session’s terminal to the front, or say where it runs.
 - [crowsnest.overlap](crowsnest.overlap.html.md): Overlap check at dispatch: before work is handed out, say what in flight it will run into (#306).
 - [crowsnest.owed](crowsnest.owed.html.md): What the person owes their sessions: the open &#96;manual-task&#96; issues openloops lists.
+- [crowsnest.ownermark](crowsnest.ownermark.html.md): The owner’s mark: a signature that says an intent came by its source’s own path (#486).
 - [crowsnest.ownwork](crowsnest.ownwork.html.md): What work a session made itself, and whether that work has landed (#198).
 - [crowsnest.pace](crowsnest.pace.html.md): Hold the weekly usage to an even line, pausing and resuming lanes (#249).
 - [crowsnest.page_server](crowsnest.page_server.html.md): The crow’s nest page server: the pages each machine pushes, and the page’s document store.

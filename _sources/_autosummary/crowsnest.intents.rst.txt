@@ -12,6 +12,7 @@ crowsnest.intents
       STATUSES
       LIMITS_DOC
       BATCH_LEFT
+      MARK
       HELD_FIELDS
    
    .. rubric:: Functions
@@ -28,6 +29,7 @@ crowsnest.intents
       limit
       limit_text
       limits_in_force
+      mark
       page_base
       put
       queued

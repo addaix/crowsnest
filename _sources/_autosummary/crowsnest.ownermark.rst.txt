@@ -1,0 +1,32 @@
+crowsnest.ownermark
+===================
+
+.. automodule:: crowsnest.ownermark
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      VERSION
+      MAX_AGE
+      SKEW
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check
+      key_bytes
+      new_key
+      nonce_of
+      payload
+      public_key_of
+      sign
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Checked
+   

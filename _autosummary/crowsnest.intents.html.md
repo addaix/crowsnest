@@ -52,6 +52,7 @@ offer to batch further requests into one message to the lookout.
 | [`STATUSES`](#crowsnest.intents.STATUSES)    | Every status an intent can have, in the order it goes through them.                                                                                                                                                                                  |
 | [`LIMITS_DOC`](#crowsnest.intents.LIMITS_DOC)  | The document, in the store's `console` collection, where the courier publishes the hourly limits the owner set (`{"limits": {source: {"per_hour", "at"}}}`), so a sender on another machine counts against the limit in force, not only its own pin. |
 | [`BATCH_LEFT`](#crowsnest.intents.BATCH_LEFT)  | How many messages left this hour make the budget line ask the assistant to offer batching (several requests in one message to the lookout, which forwards each).                                                                                     |
+| [`MARK`](#crowsnest.intents.MARK)        | What a mark looks like ([`crowsnest.ownermark`](crowsnest.ownermark.html.md#module-crowsnest.ownermark)), checked before it is stored.                                                                                               |
 | [`HELD_FIELDS`](#crowsnest.intents.HELD_FIELDS) | The fixed shape of one held intent, as [`held()`](#crowsnest.intents.held) lists it (#137).                                                                                                                                      |
 
 ### Functions
@@ -67,6 +68,7 @@ offer to batch further requests into one message to the lookout.
 | [`limit`](#crowsnest.intents.limit)(source, per_hour, \*, store[, by, now])    | Ask the courier to set `source`'s hourly limit to `per_hour`; the record.                                                                                                                                                                                                                          |
 | [`limit_text`](#crowsnest.intents.limit_text)(source, per_hour)                     | What a limit request says, on the owner's card: the courier applies only one whose words are exactly these.                                                                                                                                                                                        |
 | [`limits_in_force`](#crowsnest.intents.limits_in_force)(store)                           | The hourly limits the owner set, per source, as the courier last published them in the store ([`LIMITS_DOC`](#crowsnest.intents.LIMITS_DOC)); `{}` when it has published none.                                                                                                       |
+| [`mark`](#crowsnest.intents.mark)(kind, session[, text, now])                 | The owner's mark for the intent [`put()`](#crowsnest.intents.put) would store from the same arguments, signed with `private` (#486): what an owner source's own writer adds as `--mark`.                                                                                      |
 | [`page_base`](#crowsnest.intents.page_base)(page)                                  | `page` (the address people open) ready to take a fragment: whatever follows a `#` dropped, and a path that ends in `/`; `""` when no page is named.                                                                                                                                                |
 | [`put`](#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                                                                                                                                                                                                                   |
 | [`queued`](#crowsnest.intents.queued)(\*, store[, source])                      | The messages waiting behind their source's hourly or burst limit, oldest first (#435): what [`held()`](#crowsnest.intents.held) is for the ones waiting for a tap, so a sender that lost an id can find it and [`withdraw()`](#crowsnest.intents.withdraw) it. |
@@ -95,6 +97,10 @@ the ones handed to a session, then the two the courier answers itself.
 The document, in the store’s `console` collection, where the courier publishes the
 hourly limits the owner set (`{"limits": {source: {"per_hour", "at"}}}`), so a
 sender on another machine counts against the limit in force, not only its own pin.
+
+### crowsnest.intents.MARK *= re.compile('^1\\\\.\\\\d{8}T\\\\d{6}Z\\\\.[0-9a-f]{32}\\\\.[A-Za-z0-9_-]{86}$')*
+
+What a mark looks like ([`crowsnest.ownermark`](crowsnest.ownermark.html.md#module-crowsnest.ownermark)), checked before it is stored.
 
 ### crowsnest.intents.STATUSES *= ('queued', 'handed', 'done', 'failed')*
 
@@ -248,6 +254,17 @@ A value that is not a whole number from 0 to `MAX_LIMIT` is ignored.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
+### crowsnest.intents.mark(kind, session, text='', , source, private, now=None)
+
+The owner’s mark for the intent [`put()`](#crowsnest.intents.put) would store from the same arguments,
+signed with `private` (#486): what an owner source’s own writer adds as `--mark`.
+
+The mark covers the fields as [`put()`](#crowsnest.intents.put) stores them (the session split from its
+home, the text stripped), so a mark made here checks for the document put writes.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### crowsnest.intents.page_base(page)
 
 `page` (the address people open) ready to take a fragment: whatever follows a
@@ -263,7 +280,7 @@ A value that is not a whole number from 0 to `MAX_LIMIT` is ignored.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.intents.put(kind, session, text='', , store, idempotency_key=None, source=None, max_per_hour=None, now=None)
+### crowsnest.intents.put(kind, session, text='', , store, idempotency_key=None, source=None, max_per_hour=None, mark=None, now=None)
 
 Queue one intent in the console store at `store`, as the page would; its record.
 
@@ -280,6 +297,9 @@ source’s messages oldest first within it, so a message past the limit waits it
 (`waits` in the record is true when the last hour’s count already reached it). It is
 refused only when `QUEUE_HOURS` times the limit already wait. A retry that finds
 its keyed intent is never refused.
+
+`mark` is the owner’s mark its source’s writer made for exactly this intent
+([`mark()`](#crowsnest.intents.mark), #486), stored as it is: the courier checks it, never this function.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

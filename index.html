@@ -106,6 +106,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.open.html">crowsnest.open</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.overlap.html">crowsnest.overlap</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.ownermark.html">crowsnest.ownermark</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.ownwork.html">crowsnest.ownwork</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.pace.html">crowsnest.pace</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.page_server.html">crowsnest.page_server</a></li>
@@ -702,6 +703,13 @@ data-aria-dark="Switch to auto color mode">
 </ol>
 <p><strong>What can break, and what says so.</strong> The client’s card is off (nothing breaks, but nobody asked); the gate refuses (a rule, or a full queue: three hours’ worth already waiting); the courier is not running (the message stays <code class="docutils literal notranslate"><span class="pre">queued</span></code>); a screen or an <code class="docutils literal notranslate"><span class="pre">approve_sources</span></code> entry holds it (<code class="docutils literal notranslate"><span class="pre">waiting</span> <span class="pre">for</span> <span class="pre">your</span> <span class="pre">yes</span></code>); the session is gone, busy, or never answers. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">canary</span> <span class="pre">SESSION</span> <span class="pre">PROFILE</span> <span class="pre">--host</span> <span class="pre">HOST</span></code> sends one message carrying a fresh word through the same gate rule the connector uses, follows it, and prints <code class="docutils literal notranslate"><span class="pre">ok</span></code>, or <code class="docutils literal notranslate"><span class="pre">FAILED</span> <span class="pre">at</span> <span class="pre">STAGE</span></code> (send, held, failed, delivery, answer) after a push to the courier’s <code class="docutils literal notranslate"><span class="pre">approve_notify</span></code> (or <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">notify</span></code>). Run it daily against a session kept for the purpose. A message waiting behind the hourly limit, or refused by a full queue, is <code class="docutils literal notranslate"><span class="pre">skipped</span></code> (exit 75), never an alarm: the canary shares the connector’s source, so it checks the real path and also counts against its limit. The client’s own front door (its sign-in and its card) is outside the check, since a scheduled job cannot be a person in a chat.</p>
 <p><strong>The trade.</strong> With the card off and <code class="docutils literal notranslate"><span class="pre">owner_screen</span> <span class="pre">=</span> <span class="pre">false</span></code>, anything that can make the client call the tool (a page or document the model read, telling it to) can message a live session, up to the hourly limit. What still bounds it: the limit, the note under every message, and each session’s own permission rules and checks, which the message cannot raise. Keep the tool on “ask” unless that trade is the one you want.</p>
+<p><strong>Proof that a message came by that path (#486).</strong> The <code class="docutils literal notranslate"><span class="pre">source</span></code> field is something any local process can fill in: <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">intent</span> <span class="pre">put</span> <span class="pre">--source</span> <span class="pre">claude-ai</span></code>, or a file written into the store. To make an owner source’s messages need proof, give the courier the source’s public key, and have the connector’s own process sign each message with the private key:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">crowsnest<span class="w"> </span>intent<span class="w"> </span>mark-key<span class="w"> </span>--out<span class="w"> </span>~/.config/&lt;connector&gt;/owner.key<span class="w">   </span><span class="c1"># prints the public key</span>
+</span><span data-line="2">crowsnest<span class="w"> </span>intent<span class="w"> </span>mark<span class="w"> </span>tell<span class="w"> </span>SESSION<span class="w"> </span>--source<span class="w"> </span>claude-ai<span class="w"> </span>--key-file<span class="w"> </span>~/.config/&lt;connector&gt;/owner.key<span class="w"> </span>&lt;<span class="w"> </span>text<span class="w">   </span><span class="c1"># prints a mark</span>
+</span><span data-line="3">crowsnest<span class="w"> </span>intent<span class="w"> </span>put<span class="w"> </span>tell<span class="w"> </span>SESSION<span class="w"> </span>--source<span class="w"> </span>claude-ai<span class="w"> </span>--mark<span class="w"> </span>MARK<span class="w"> </span>&lt;<span class="w"> </span>text
+</span></pre></div>
+</div>
+<p>with <code class="docutils literal notranslate"><span class="pre">owner_keys</span> <span class="pre">=</span> <span class="pre">{claude-ai</span> <span class="pre">=</span> <span class="pre">&quot;&lt;public</span> <span class="pre">key&gt;&quot;}</span></code> in <code class="docutils literal notranslate"><span class="pre">[courier]</span></code>. The courier then takes a <code class="docutils literal notranslate"><span class="pre">claude-ai</span></code> message as the owner’s only when its mark was made with that key for exactly this kind, session, text and source, at most a day before the courier first saw it, and never used before. Anything else goes to the watching session, saying why. The courier holds only the public key, so nothing on its machine can make a mark; whoever can read the private key can, so keep it with the connector’s process alone. A source with no key is taken on its field, as before. Checking needs the <code class="docutils literal notranslate"><span class="pre">marks</span></code> extra (‘crowsnest[marks]’).</p>
 </section>
 <section id="sessions-on-another-machine-284">
 <h3>Sessions on another machine (#284)<a class="headerlink" href="#sessions-on-another-machine-284" title="Link to this heading">#</a></h3>
@@ -833,7 +841,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 04:31 UTC from <a href="https://github.com/addaix/crowsnest/commit/c218f749c753c3139461762a42376733aa962ac9">c218f74</a> (main) · crowsnest 0.0.273 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 04:45 UTC from <a href="https://github.com/addaix/crowsnest/commit/ab880ee6afeb8d5e541b3e7fbd529e87b3ca6f6a">ab880ee</a> (main) · crowsnest 0.0.274 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -868,7 +876,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=e0b4de75"></script>
+      <script src="_static/documentation_options.js?v=2b3d4eb8"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

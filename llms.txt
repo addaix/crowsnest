@@ -48,6 +48,7 @@
 - [crowsnest.open](_autosummary/crowsnest.open.html.md): Bring a live session’s terminal to the front, or say where it runs.
 - [crowsnest.overlap](_autosummary/crowsnest.overlap.html.md): Overlap check at dispatch: before work is handed out, say what in flight it will run into (#306).
 - [crowsnest.owed](_autosummary/crowsnest.owed.html.md): What the person owes their sessions: the open &#96;manual-task&#96; issues openloops lists.
+- [crowsnest.ownermark](_autosummary/crowsnest.ownermark.html.md): The owner’s mark: a signature that says an intent came by its source’s own path (#486).
 - [crowsnest.ownwork](_autosummary/crowsnest.ownwork.html.md): What work a session made itself, and whether that work has landed (#198).
 - [crowsnest.pace](_autosummary/crowsnest.pace.html.md): Hold the weekly usage to an even line, pausing and resuming lanes (#249).
 - [crowsnest.page_server](_autosummary/crowsnest.page_server.html.md): The crow’s nest page server: the pages each machine pushes, and the page’s document store.
@@ -79,7 +80,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): &#96;crowsnest&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-07 04:31 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-07 04:45 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 
