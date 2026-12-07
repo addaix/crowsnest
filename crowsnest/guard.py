@@ -1049,8 +1049,11 @@ def _context(
     home: str | Path | None,
     config: str | Path | None,
     sessions: Sequence[LiveSession],
+    peek: Callable[[LiveSession], str | None] | None = None,
 ) -> ReapContext:
-    """The real context: triage's verdicts, the lineage's parents, this process's caller."""
+    """The real context: triage's verdicts, the lineage's parents, this process's caller.
+
+    ``peek`` is the pane reader for the unsent-prompt check (default: this machine's tmux)."""
     from crowsnest import tools
     from crowsnest.lineage import current_session, from_records
     from crowsnest.spawn import _process_argv
@@ -1079,8 +1082,15 @@ def _context(
         live_error=live_error,
         callers=frozenset({me["session_id"]} - {""}),
         argv_of=_process_argv,
-        peek=peek_tmux(),
+        peek=peek or peek_tmux(),
     )
+
+
+def _with_peek(ctx: ReapContext, peek: Callable | None) -> ReapContext:
+    """``ctx`` reading panes through ``peek`` when one is given (#381), else as it was."""
+    from dataclasses import replace
+
+    return ctx if peek is None else replace(ctx, peek=peek)
 
 
 def peek_tmux() -> Callable[[LiveSession], str | None]:
@@ -1103,8 +1113,13 @@ def plan(
     workers: int = PLAN_WORKERS,
     timeout: float | None = PLAN_TIMEOUT_S,
     progress: Callable[[int, int], None] | None = None,
+    peek: Callable[[LiveSession], str | None] | None = None,
 ) -> list[dict]:
     """Every live session, each ``{"session": row, "close": bool, "keep_because": [...]}``.
+
+    ``peek`` (#381) reads a session's pane for the unsent-prompt check: ``(session) -> pane
+    text | None``, default this machine's tmux; another host's pane reader goes here. It
+    replaces the context's own when both are given.
 
     ``close`` only when no check found a reason to keep it. ``checks`` is the seam; each is
     ``(session, ctx) -> reason | None``. The sessions are checked ``workers`` at a time,
@@ -1118,7 +1133,10 @@ def plan(
             home=home, config=config, is_alive=is_alive or claude_alive, only_home=True
         )
     if ctx is None:
-        ctx = _context(settings=settings, home=home, config=config, sessions=sessions)
+        ctx = _context(
+            settings=settings, home=home, config=config, sessions=sessions, peek=peek
+        )
+    ctx = _with_peek(ctx, peek)
     out = []
     for s, reasons in zip(
         sessions,
@@ -1352,6 +1370,7 @@ def _close_each(
     by: str,
     why: str = "",
     recent_store: MutableMapping[str, dict] | None = None,
+    peek: Callable[[LiveSession], str | None] | None = None,
 ) -> list[dict]:
     """Close each session, log its resume line, and push the closes to ``[guard] notify``.
 
@@ -1368,7 +1387,7 @@ def _close_each(
     never stops a close (#514).
     """
     if closer is None:
-        closer = functools.partial(sigterm_closer, peek=peek_tmux())
+        closer = functools.partial(sigterm_closer, peek=peek or peek_tmux())
     log = Path(log_path) if log_path else data_dir() / "guard" / "reaped.jsonl"
     closed: list[dict] = []
     for s in sessions:
@@ -1480,8 +1499,12 @@ def reap(
     log_path: str | Path | None = None,
     why: str = "",
     recent_store: MutableMapping[str, dict] | None = None,
+    peek: Callable[[LiveSession], str | None] | None = None,
 ) -> dict:
     """The plan, and -- only with ``apply=True`` -- the closes, at most ``max_closes``.
+
+    ``peek`` is the pane reader of :func:`plan`, and the default closer's re-read uses it
+    too (#381).
 
     ``why`` names what started the run (a timer's ``nightly``, mem-guard's ``memory``);
     it is recorded with each close.
@@ -1502,6 +1525,7 @@ def reap(
         checks=checks,
         home=home,
         config=config,
+        peek=peek,
     )
     by_pid = {s.pid: s for s in sessions}
     closes = [r for r in rows if r["close"]]
@@ -1515,6 +1539,7 @@ def reap(
             by="reap",
             why=why,
             recent_store=recent_store,
+            peek=peek,
         )
     return {
         "applied": apply,
@@ -1819,8 +1844,12 @@ def close(
     recent_store: MutableMapping[str, dict] | None = None,
     with_children: bool = False,
     edges: Callable[[], Iterable[Any]] | None = None,
+    peek: Callable[[LiveSession], str | None] | None = None,
 ) -> dict:
     """Close the sessions a person names, through the reaper's own checks and closer.
+
+    ``peek`` (#381) is the pane reader for the unsent-prompt check and for the default
+    closer's re-read: ``(session) -> pane text | None``, default this machine's tmux.
 
     ``with_children=True`` (#381, off by default) first closes the named sessions' live
     children, deepest first, each through the same checks and closer, and plans again
@@ -1856,7 +1885,10 @@ def close(
     if ctx is None:
         # Built over every live session, not only the named ones: a named session's live
         # child is what makes it a parent.
-        ctx = _context(settings=settings, home=home, config=config, sessions=sessions)
+        ctx = _context(
+            settings=settings, home=home, config=config, sessions=sessions, peek=peek
+        )
+    ctx = _with_peek(ctx, peek)
     if with_children and picked:
         return _close_with_children(
             picked,
@@ -1870,6 +1902,7 @@ def close(
             log_path=log_path,
             recent_store=recent_store,
             edges=edges,
+            peek=peek,
         )
     rows = plan(sessions=picked, settings=settings, ctx=ctx, checks=checks)
     for row in rows:
@@ -1884,6 +1917,7 @@ def close(
             log_path=log_path,
             by="close",
             recent_store=recent_store,
+            peek=peek,
         )
         if apply
         else []
@@ -1971,6 +2005,7 @@ def _close_with_children(
     log_path: str | Path | None,
     recent_store: MutableMapping[str, dict] | None,
     edges: Callable[[], Iterable[Any]] | None,
+    peek: Callable[[LiveSession], str | None] | None = None,
 ) -> dict:
     """:func:`close` with the named sessions' children first (#381), layer by layer."""
     from dataclasses import replace
@@ -2017,6 +2052,7 @@ def _close_with_children(
                 log_path=log_path,
                 by="close",
                 recent_store=recent_store,
+                peek=peek,
             )
             closed.extend(done)
             gone = {s.pid for s, c in zip(go, done) if c["result"] == "closed"}
@@ -2073,8 +2109,12 @@ def finished(
     workers: int = PLAN_WORKERS,
     timeout: float | None = PLAN_TIMEOUT_S,
     progress: Callable[[int, int], None] | None = None,
+    peek: Callable[[LiveSession], str | None] | None = None,
 ) -> dict:
     """Propose what to close: the sessions that pass every check but the ledger's, sorted.
+
+    ``peek`` (#381) is the pane reader for the unsent-prompt check (default this machine's
+    tmux); another host's pane reader goes here.
 
     The sessions are checked ``workers`` at a time, one whose checks outlast ``timeout``
     seconds is kept, and ``progress(done, total)`` reports each finished (#228).
@@ -2118,8 +2158,11 @@ def finished(
             home=home, config=config, is_alive=claude_alive, only_home=True
         )
     if ctx is None:
-        ctx = _context(settings=settings, home=home, config=config, sessions=sessions)
-    elif idle_hours is not None:
+        ctx = _context(
+            settings=settings, home=home, config=config, sessions=sessions, peek=peek
+        )
+    ctx = _with_peek(ctx, peek)
+    if idle_hours is not None:  # a context handed in must agree with the hours asked for
         ctx = replace(ctx, settings=replace(ctx.settings, idle_hours=settings.idle_hours))
     by_pid = {s.pid: s for s in sessions}
     rows = plan(
