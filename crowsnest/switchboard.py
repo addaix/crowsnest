@@ -395,8 +395,10 @@ def _defused(line: str) -> str:
 
 
 def _holds_tag(text: str) -> bool:
-    """Whether ``text``'s letters, in any case, hold :data:`TAG`'s."""
-    return _TAG_LETTERS in "".join(c for c in text.casefold() if c.isalpha())
+    """Whether ``text``'s letters, in any case, hold :data:`TAG`'s, or a copy of them
+    spelled with look-alikes or modifier letters (#482)."""
+    letters = "".join(c for c in text.casefold() if c.isalpha())
+    return _TAG_LETTERS in letters or bool(_TAG_SEEN.search(_fold(text)))
 
 
 _PLAIN = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_")
@@ -415,7 +417,9 @@ def _fold(text: str) -> str:
         for c in unicodedata.normalize("NFKD", text)
         if not unicodedata.combining(c)
         and c not in _FILLERS
-        and unicodedata.category(c) != "Cf"
+        # format characters, and modifier letters and symbols that read as an
+        # apostrophe or a mark (U+02BC, U+02B9): a copy would hide in one (#482)
+        and unicodedata.category(c) not in ("Cf", "Lm", "Sk")
     )
     return "".join(
         c for c in unicodedata.normalize("NFKC", bare.casefold()) if c.isalnum()
@@ -464,6 +468,10 @@ _LOOK_ALIKES = {
 def _letters(text: str) -> str:
     """A pattern for folded ``text``: each of its letters, or one that reads as it."""
     return "".join(f"[{re.escape(c + _LOOK_ALIKES.get(c, ''))}]" for c in _fold(text))
+
+
+#: :data:`TAG` as a folded line reads it, look-alikes included (#482).
+_TAG_SEEN = re.compile(_letters(TAG))
 
 
 def _seen(pattern: str) -> re.Pattern:
@@ -578,8 +586,8 @@ def envelope(text: str, *, sender: str, reply: str = "", note: str = "") -> str:
     Rebase on main.
     </cross-session-message>
     """
-    # the head shows the from-name's name, or ANONYMOUS for one holding the tag, the
-    # sender line or a note (#474); the from-name keeps the claimed name
+    # the head shows the sender's name, or ANONYMOUS for one holding the tag, the sender
+    # line or a note (#474); the from-name is cut from the same name (#482)
     head = f"From {_head_name(sender)}, {HEAD}"
     # one of the courier's own notes is the first line after the head, as it is; the
     # rest (any other note included) is cleaned, split as ``splitlines`` splits, defused
@@ -590,7 +598,8 @@ def envelope(text: str, *, sender: str, reply: str = "", note: str = "") -> str:
         [*([note] if note and not own else []), text.strip(), *([reply] if reply else [])]
     )
     inner = "\n".join([head, *own, *_shaped(clean(rest).splitlines())])
-    return f'<{TAG} from-name="{sender_name(sender)}">\n{inner}\n</{TAG}>'
+    # the from-name is cut from the name the head shows, so one never says more (#482)
+    return f'<{TAG} from-name="{sender_name(_head_name(sender))}">\n{inner}\n</{TAG}>'
 
 
 def _caller(home: str | Path | None = None) -> str:
@@ -893,10 +902,8 @@ def is_envelope(text: str, *, notes: tuple[str, ...] = NOTES) -> bool:
     shown = lines[1].removeprefix("From ").removesuffix(f", {HEAD}")
     if lines[1] != f"From {shown}, {HEAD}":
         return False
-    if shown != ANONYMOUS and (
-        _kept_name(shown) != shown
-        or sender_name(shown) != named[1]
-        or _speaks_for_someone(shown)
+    if sender_name(shown) != named[1] or (  # the from-name too, even for ANONYMOUS (#482)
+        shown != ANONYMOUS and (_kept_name(shown) != shown or _speaks_for_someone(shown))
     ):
         return False
     rest = lines[2:-1]
