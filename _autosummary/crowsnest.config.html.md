@@ -198,7 +198,7 @@ home’s name; a claim on a private repository shows it ([`crowsnest.ghclaims`](
 
 The config table saying where `crowsnest publish` sends the page.
 
-### *class* crowsnest.config.PublishSettings(to='', command=(), console='', refs=False, actions=False, owed=False, blocked=False, questions=False)
+### *class* crowsnest.config.PublishSettings(to='', command=(), console='', refs=False, actions=False, owed=False, blocked=False, questions=False, owed_check=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -210,6 +210,13 @@ At most one of `to` and `command`. Neither is fine until something publishes.
 >>> PublishSettings().to, PublishSettings().command
 ('', ())
 ```
+
+#### owed_check *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+needs `owed` and a console.
+
+* **Type:**
+  A Check button on each Owed row (#512)
 
 ### crowsnest.config.REPORT_KEY *= 'report'*
 
@@ -355,6 +362,7 @@ to = "me@myserver:/srv/crowsnest/index.html"   # or a local path
 # actions = true               # write a generated action line per Needs-you item
 # owed = true                  # an Owed register: openloops' manual-task issues
 # blocked = true               # a Free to proceed register: issues whose blockers closed
+# owed_check = true            # a Check button per Owed row (held ask; needs owed, console)
 ```
 
 A key the table does not know is an error, as in `[attention]`, and so is giving
