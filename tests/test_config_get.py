@@ -82,3 +82,9 @@ def test_zero_and_false_are_set_values():
 
 def test_a_private_or_dunder_name_is_never_followed(cfg, capsys):
     assert run(capsys, "courier.__class__")[0] == 2
+
+
+def test_an_entry_a_mapping_does_not_hold_is_unset_not_an_unknown_key(cfg, capsys):
+    assert run(capsys, "courier.deliver_hosts.nobody", "--quiet") == (1, "", "")
+    assert run(capsys, "courier.owner_keys.claude-ai", "--quiet") == (1, "", "")
+    assert run(capsys, "courier.deliver_hosts.server", "--quiet") == (0, "", "")
