@@ -135,7 +135,7 @@ def test_approve_delivers_signed_by_the_connector_that_wrote_it(remote, tmp_path
     # connector's, with the owner's yes beside it (never as typed on the page)
     assert "ship it" in text and courier.APPROVED_NOTE in text
     assert courier.CONSOLE_NOTE not in text
-    assert text.splitlines()[1].startswith("From the claude-ai connector, through")
+    assert text.splitlines()[1].startswith('From "the claude-ai connector, through')
     got = read(remote, "intents", "v1")
     assert got["delivery"] == "delivered" and got["approval"]["state"] == "approved"
     assert "delivered to fixer" in got["answer"]

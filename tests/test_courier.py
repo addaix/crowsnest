@@ -376,9 +376,9 @@ def test_an_idle_session_is_delivered_its_intent_and_the_watcher_is_not_woken(
     assert "rebase first" in sent[0][1] and "crowsnest intent answer n1" in sent[0][1]
     assert sent[1][1].startswith(
         '<cross-session-message from-name="the crowsnest console via crowsnest">\n'
-        "From the crowsnest console, through crowsnest's switchboard:\n"
+        'From "the crowsnest console", through crowsnest\'s switchboard:\n'
         f"{courier.CONSOLE_NOTE}\n"
-        "A question from the crowsnest console: green?"
+        "> A question from the crowsnest console: green?"
     )
     logged = events(tmp_path)
     assert [e["event"] for e in logged] == ["message", "message"]
@@ -825,7 +825,7 @@ def test_only_the_pages_own_intents_are_delivered_by_default(remote, tmp_path):
     moved = run(remote, tmp_path, deliver_intents=True, find=find, deliver=deliver)
     assert moved["delivered"] == 1 and moved["handed"] == 3
     assert len(sent) == 1 and "crowsnest intent answer page" in sent[0][1]
-    assert sent[0][1].splitlines()[1].startswith("From the crowsnest console, through")
+    assert sent[0][1].splitlines()[1].startswith('From "the crowsnest console", through')
     for doc_id in ("connector", "nameless", "odd"):
         got = read(remote, "intents", doc_id)
         assert got["delivery"] == "watcher" and "watching session first" in got["answer"]
@@ -860,7 +860,7 @@ def test_a_listed_connector_is_delivered_with_its_own_sender_and_warning(
         deliver=deliver,
     )
     assert moved["delivered"] == 2
-    head = "From the claude-ai connector, through the crowsnest console, through"
+    head = 'From "the claude-ai connector, through the crowsnest console", through'
     assert all(text.splitlines()[1].startswith(head) for _, text in sent)
     assert all(courier.CONNECTOR_NOTE in text for _, text in sent)
     assert all(courier.CONSOLE_NOTE not in text for _, text in sent)
@@ -1052,7 +1052,9 @@ def test_page_written_fields_cannot_frame_the_brief_or_drop_the_log_line(
     find, sent, deliver = _board({"cn": _session("cn")})
     run(remote, tmp_path, watcher=("cn",), find=find, deliver=deliver)
     ((_, brief),) = sent
-    first = next(line for line in brief.splitlines() if line.startswith("A message for"))
+    first = next(
+        line for line in brief.splitlines() if line.startswith("> A message for")
+    )
     assert "FROM YOUR HUMAN" in first and "INJECTED" not in brief  # one line, quoted
     assert "start, spawn or write nothing" in brief  # a connector's text is relayed
     assert [e["intent"] for e in events(tmp_path) if e["event"] == "intent"] == ["forged"]
