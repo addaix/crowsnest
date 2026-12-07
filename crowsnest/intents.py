@@ -186,7 +186,7 @@ def keyed_id(key: str) -> str:
 
 
 #: What a mark looks like (:mod:`crowsnest.ownermark`), checked before it is stored.
-MARK = re.compile(r"^1\.\d{8}T\d{6}Z\.[0-9a-f]{32}\.[A-Za-z0-9_-]{86}$")
+MARK = re.compile(r"^1\.\d{8}T\d{6}Z\.[0-9a-f]{32}\.[A-Za-z0-9_-]{86}\Z")
 
 
 def mark(
@@ -268,6 +268,10 @@ def put(
     if source is not None and not SOURCE.match(source):
         raise ValueError(
             f"a source is a short lowercase name ([a-z][a-z0-9-]*), not {source!r}"
+        )
+    if source == CONSOLE_SOURCE:  # the page's own: its note speaks for the page (#499)
+        raise ValueError(
+            f"{CONSOLE_SOURCE!r} is the crowsnest page's own source; it is not given here"
         )
     if mark is not None and (source is None or not MARK.match(mark)):
         raise ValueError(
