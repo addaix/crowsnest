@@ -1289,3 +1289,10 @@ def test_an_ambiguous_lookout_name_is_not_guessed_with_the_real_error_text(
     )
     assert delivered == []
     assert read(remote, "intents", "v1")["delivery"] == "undelivered"
+
+
+def test_the_real_resolver_raises_a_class_the_courier_recognises():
+    from crowsnest.tools import AmbiguousSession
+
+    assert courier.is_ambiguous(AmbiguousSession("whatever the wording"))
+    assert not courier.is_ambiguous(KeyError("no live session matches 'x'"))

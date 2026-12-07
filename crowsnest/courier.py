@@ -302,7 +302,12 @@ def is_ambiguous(exc: BaseException) -> bool:
     >>> is_ambiguous(KeyError("no live session matches 'x'"))
     False
     """
-    return any(word in str(exc) for word in AMBIGUOUS_WORDS)
+    from crowsnest.tools import AmbiguousSession
+
+    if isinstance(exc, AmbiguousSession):
+        return True
+    # a resolver that is not ours (a test's, a remote one) says it in words
+    return type(exc) is KeyError and any(word in str(exc) for word in AMBIGUOUS_WORDS)
 
 
 AMBIGUOUS_SESSION = "no recap: that name belongs to more than one session"
@@ -2882,7 +2887,9 @@ def _route(
         )
         if target is None:
             return miss(
-                "no lookout session is live to deliver to"
+                "that name belongs to more than one live session"
+                if is_ambiguous(exc)
+                else "no lookout session is live to deliver to"
                 if name.strip().casefold() in LOOKOUT_NAMES
                 else "no live session of that name to deliver to"
             )
