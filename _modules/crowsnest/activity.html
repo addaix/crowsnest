@@ -438,139 +438,147 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="242">    <span class="n">tail_turns</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
 </span><span data-line="243">    <span class="n">locators</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
 </span><span data-line="244">
+<div class="viewcode-block" id="Activity.as_dict">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.activity.html#crowsnest.Activity.as_dict">[docs]</a>
 </span><span data-line="245">    <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="246">        <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span></div>
+</span><span data-line="246"><span class="w">        </span><span class="sd">"""The activity as a plain dict."""</span>
+</span><span data-line="247">        <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span></div>
+</div>
 
-</span><span data-line="247">
 </span><span data-line="248">
+</span><span data-line="249">
 <div class="viewcode-block" id="read_activity">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.activity.html#crowsnest.read_activity">[docs]</a>
-</span><span data-line="249"><span class="k">def</span><span class="w"> </span><span class="nf">read_activity</span><span class="p">(</span>
-</span><span data-line="250">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
-</span><span data-line="251">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="252">    <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="253">    <span class="n">tail_bytes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">TAIL_BYTES</span><span class="p">,</span>
-</span><span data-line="254">    <span class="n">recent</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">RECENT_TOOLS</span><span class="p">,</span>
-</span><span data-line="255"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Activity</span><span class="p">:</span>
-</span><span data-line="256"><span class="w">    </span><span class="sd">"""Read the tail of a transcript into an :class:`Activity`.</span>
-</span><span data-line="257">
-</span><span data-line="258"><span class="sd">    Costs the watched session nothing: the file is opened read-only and the session is</span>
-</span><span data-line="259"><span class="sd">    never signalled, messaged or otherwise made aware.</span>
-</span><span data-line="260"><span class="sd">    """</span>
-</span><span data-line="261">    <span class="n">records</span><span class="p">,</span> <span class="n">complete</span> <span class="o">=</span> <span class="n">tail_records</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">tail_bytes</span><span class="o">=</span><span class="n">tail_bytes</span><span class="p">)</span>
-</span><span data-line="262">    <span class="n">main</span> <span class="o">=</span> <span class="n">_main_thread</span><span class="p">(</span><span class="n">records</span><span class="p">)</span>
-</span><span data-line="263">    <span class="n">session</span> <span class="o">=</span> <span class="n">parse_session</span><span class="p">(</span><span class="n">main</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">session_id</span><span class="p">)</span>
-</span><span data-line="264">    <span class="n">calls</span><span class="p">,</span> <span class="n">answered</span> <span class="o">=</span> <span class="n">_tool_calls</span><span class="p">(</span><span class="n">main</span><span class="p">)</span>
-</span><span data-line="265">    <span class="n">in_flight</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="266">        <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">inputs</span><span class="p">)</span> <span class="k">for</span> <span class="n">call_id</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="n">calls</span> <span class="k">if</span> <span class="n">call_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">answered</span>
-</span><span data-line="267">    <span class="p">]</span>
-</span><span data-line="268">    <span class="n">question</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">describe_tool</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">in_flight</span> <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="n">QUESTION_TOOL</span><span class="p">),</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="269">    <span class="n">stamps</span> <span class="o">=</span> <span class="p">[</span><span class="n">_stamp</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">main</span> <span class="k">if</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">r</span><span class="p">)]</span>
-</span><span data-line="270">    <span class="k">return</span> <span class="n">Activity</span><span class="p">(</span>
-</span><span data-line="271">        <span class="n">session_id</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">key</span> <span class="ow">or</span> <span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="272">        <span class="n">last_event_at</span><span class="o">=</span><span class="nb">max</span><span class="p">(</span><span class="n">stamps</span><span class="p">)</span> <span class="k">if</span> <span class="n">stamps</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="273">        <span class="n">last_user_prompt</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">,</span>
-</span><span data-line="274">        <span class="n">last_prompt_at</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_prompt_at</span><span class="p">,</span>
-</span><span data-line="275">        <span class="n">last_assistant_text</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_assistant_text</span><span class="p">,</span>
-</span><span data-line="276">        <span class="n">last_text_at</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_turn_at</span><span class="p">,</span>
-</span><span data-line="277">        <span class="n">recent_tools</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">describe_tool</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">calls</span><span class="p">[</span><span class="o">-</span><span class="n">recent</span><span class="p">:])</span>
-</span><span data-line="278">        <span class="k">if</span> <span class="n">recent</span>
-</span><span data-line="279">        <span class="k">else</span> <span class="p">(),</span>
-</span><span data-line="280">        <span class="n">in_flight</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">describe_tool</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">in_flight</span><span class="p">),</span>
-</span><span data-line="281">        <span class="n">pending_question</span><span class="o">=</span><span class="n">question</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">": "</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span> <span class="k">if</span> <span class="n">question</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="282">        <span class="n">turn_open</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">ended_mid_turn</span><span class="p">,</span>
-</span><span data-line="283">        <span class="n">errored</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">ended_with_error</span><span class="p">,</span>
-</span><span data-line="284">        <span class="n">git_branch</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">git_branch</span><span class="p">,</span>
-</span><span data-line="285">        <span class="n">tail_complete</span><span class="o">=</span><span class="n">complete</span><span class="p">,</span>
-</span><span data-line="286">        <span class="n">tail_turns</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">turn_count</span><span class="p">,</span>
-</span><span data-line="287">        <span class="n">locators</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">loc</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">loc</span> <span class="ow">in</span> <span class="n">session</span><span class="o">.</span><span class="n">locators</span><span class="p">),</span>
-</span><span data-line="288">    <span class="p">)</span></div>
+</span><span data-line="250"><span class="k">def</span><span class="w"> </span><span class="nf">read_activity</span><span class="p">(</span>
+</span><span data-line="251">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span data-line="252">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="253">    <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="254">    <span class="n">tail_bytes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">TAIL_BYTES</span><span class="p">,</span>
+</span><span data-line="255">    <span class="n">recent</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">RECENT_TOOLS</span><span class="p">,</span>
+</span><span data-line="256"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Activity</span><span class="p">:</span>
+</span><span data-line="257"><span class="w">    </span><span class="sd">"""Read the tail of a transcript into an :class:`Activity`.</span>
+</span><span data-line="258">
+</span><span data-line="259"><span class="sd">    Costs the watched session nothing: the file is opened read-only and the session is</span>
+</span><span data-line="260"><span class="sd">    never signalled, messaged or otherwise made aware.</span>
+</span><span data-line="261"><span class="sd">    """</span>
+</span><span data-line="262">    <span class="n">records</span><span class="p">,</span> <span class="n">complete</span> <span class="o">=</span> <span class="n">tail_records</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">tail_bytes</span><span class="o">=</span><span class="n">tail_bytes</span><span class="p">)</span>
+</span><span data-line="263">    <span class="n">main</span> <span class="o">=</span> <span class="n">_main_thread</span><span class="p">(</span><span class="n">records</span><span class="p">)</span>
+</span><span data-line="264">    <span class="n">session</span> <span class="o">=</span> <span class="n">parse_session</span><span class="p">(</span><span class="n">main</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">session_id</span><span class="p">)</span>
+</span><span data-line="265">    <span class="n">calls</span><span class="p">,</span> <span class="n">answered</span> <span class="o">=</span> <span class="n">_tool_calls</span><span class="p">(</span><span class="n">main</span><span class="p">)</span>
+</span><span data-line="266">    <span class="n">in_flight</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="267">        <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">inputs</span><span class="p">)</span> <span class="k">for</span> <span class="n">call_id</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="n">calls</span> <span class="k">if</span> <span class="n">call_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">answered</span>
+</span><span data-line="268">    <span class="p">]</span>
+</span><span data-line="269">    <span class="n">question</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">describe_tool</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">in_flight</span> <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="n">QUESTION_TOOL</span><span class="p">),</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="270">    <span class="n">stamps</span> <span class="o">=</span> <span class="p">[</span><span class="n">_stamp</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">main</span> <span class="k">if</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">r</span><span class="p">)]</span>
+</span><span data-line="271">    <span class="k">return</span> <span class="n">Activity</span><span class="p">(</span>
+</span><span data-line="272">        <span class="n">session_id</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">key</span> <span class="ow">or</span> <span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="273">        <span class="n">last_event_at</span><span class="o">=</span><span class="nb">max</span><span class="p">(</span><span class="n">stamps</span><span class="p">)</span> <span class="k">if</span> <span class="n">stamps</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="274">        <span class="n">last_user_prompt</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">,</span>
+</span><span data-line="275">        <span class="n">last_prompt_at</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_prompt_at</span><span class="p">,</span>
+</span><span data-line="276">        <span class="n">last_assistant_text</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_assistant_text</span><span class="p">,</span>
+</span><span data-line="277">        <span class="n">last_text_at</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_turn_at</span><span class="p">,</span>
+</span><span data-line="278">        <span class="n">recent_tools</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">describe_tool</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">calls</span><span class="p">[</span><span class="o">-</span><span class="n">recent</span><span class="p">:])</span>
+</span><span data-line="279">        <span class="k">if</span> <span class="n">recent</span>
+</span><span data-line="280">        <span class="k">else</span> <span class="p">(),</span>
+</span><span data-line="281">        <span class="n">in_flight</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">describe_tool</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">in_flight</span><span class="p">),</span>
+</span><span data-line="282">        <span class="n">pending_question</span><span class="o">=</span><span class="n">question</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">": "</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span> <span class="k">if</span> <span class="n">question</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="283">        <span class="n">turn_open</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">ended_mid_turn</span><span class="p">,</span>
+</span><span data-line="284">        <span class="n">errored</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">ended_with_error</span><span class="p">,</span>
+</span><span data-line="285">        <span class="n">git_branch</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">git_branch</span><span class="p">,</span>
+</span><span data-line="286">        <span class="n">tail_complete</span><span class="o">=</span><span class="n">complete</span><span class="p">,</span>
+</span><span data-line="287">        <span class="n">tail_turns</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">turn_count</span><span class="p">,</span>
+</span><span data-line="288">        <span class="n">locators</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">loc</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">loc</span> <span class="ow">in</span> <span class="n">session</span><span class="o">.</span><span class="n">locators</span><span class="p">),</span>
+</span><span data-line="289">    <span class="p">)</span></div>
 
-</span><span data-line="289">
 </span><span data-line="290">
+</span><span data-line="291">
 <div class="viewcode-block" id="Turn">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.activity.html#crowsnest.Turn">[docs]</a>
-</span><span data-line="291"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="292"><span class="k">class</span><span class="w"> </span><span class="nc">Turn</span><span class="p">:</span>
-</span><span data-line="293"><span class="w">    </span><span class="sd">"""One exchange: a human prompt, what the assistant did, and its last words."""</span>
-</span><span data-line="294">
-</span><span data-line="295">    <span class="n">index</span><span class="p">:</span> <span class="nb">int</span>
-</span><span data-line="296">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="297">    <span class="n">prompt_at</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="298">    <span class="n">reply</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="299">    <span class="n">reply_at</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="300">    <span class="n">tools</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
-</span><span data-line="301">
-</span><span data-line="302">    <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="303">        <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span></div>
+</span><span data-line="292"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="293"><span class="k">class</span><span class="w"> </span><span class="nc">Turn</span><span class="p">:</span>
+</span><span data-line="294"><span class="w">    </span><span class="sd">"""One exchange: a human prompt, what the assistant did, and its last words."""</span>
+</span><span data-line="295">
+</span><span data-line="296">    <span class="n">index</span><span class="p">:</span> <span class="nb">int</span>
+</span><span data-line="297">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="298">    <span class="n">prompt_at</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="299">    <span class="n">reply</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="300">    <span class="n">reply_at</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="301">    <span class="n">tools</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+</span><span data-line="302">
+<div class="viewcode-block" id="Turn.as_dict">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.activity.html#crowsnest.Turn.as_dict">[docs]</a>
+</span><span data-line="303">    <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="304"><span class="w">        </span><span class="sd">"""The turn as a plain dict."""</span>
+</span><span data-line="305">        <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span></div>
+</div>
 
-</span><span data-line="304">
-</span><span data-line="305">
-</span><span data-line="306"><span class="k">def</span><span class="w"> </span><span class="nf">_opens_a_turn</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="307"><span class="w">    </span><span class="sd">"""A ``user`` record that could be a human prompt: not a tool result, not injected."""</span>
-</span><span data-line="308">    <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="309">        <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"user"</span>
-</span><span data-line="310">        <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isMeta"</span><span class="p">)</span>
-</span><span data-line="311">        <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isCompactSummary"</span><span class="p">)</span>
-</span><span data-line="312">    <span class="p">):</span>
-</span><span data-line="313">        <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="314">    <span class="k">return</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"tool_result"</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">_blocks</span><span class="p">(</span><span class="n">record</span><span class="p">))</span>
-</span><span data-line="315">
-</span><span data-line="316">
-</span><span data-line="317"><span class="k">def</span><span class="w"> </span><span class="nf">_turn_chunks</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]:</span>
-</span><span data-line="318"><span class="w">    </span><span class="sd">"""Split main-thread records at each human prompt.</span>
-</span><span data-line="319">
-</span><span data-line="320"><span class="sd">    A ``user`` record that opens a chunk but carries no human text once its tooling</span>
-</span><span data-line="321"><span class="sd">    wrappers are stripped -- a system reminder, a task notification -- was not a turn, and</span>
-</span><span data-line="322"><span class="sd">    its chunk is folded into the turn before it. That judgement is</span>
-</span><span data-line="323"><span class="sd">    :func:`openloops.transcripts.parse_session`'s, made on the chunk, not repeated here.</span>
-</span><span data-line="324"><span class="sd">    """</span>
-</span><span data-line="325">    <span class="n">chunks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[[]]</span>
-</span><span data-line="326">    <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
-</span><span data-line="327">        <span class="k">if</span> <span class="n">_opens_a_turn</span><span class="p">(</span><span class="n">rec</span><span class="p">):</span>
-</span><span data-line="328">            <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">rec</span><span class="p">])</span>
-</span><span data-line="329">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="330">            <span class="n">chunks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
-</span><span data-line="331">    <span class="n">turns</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="332">    <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">chunks</span><span class="p">:</span>
-</span><span data-line="333">        <span class="k">if</span> <span class="n">chunk</span> <span class="ow">and</span> <span class="n">parse_session</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">:</span>
-</span><span data-line="334">            <span class="n">turns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
-</span><span data-line="335">        <span class="k">elif</span> <span class="n">turns</span><span class="p">:</span>
-</span><span data-line="336">            <span class="n">turns</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
-</span><span data-line="337">    <span class="k">return</span> <span class="n">turns</span>
-</span><span data-line="338">
-</span><span data-line="339">
+</span><span data-line="306">
+</span><span data-line="307">
+</span><span data-line="308"><span class="k">def</span><span class="w"> </span><span class="nf">_opens_a_turn</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="309"><span class="w">    </span><span class="sd">"""A ``user`` record that could be a human prompt: not a tool result, not injected."""</span>
+</span><span data-line="310">    <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="311">        <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"user"</span>
+</span><span data-line="312">        <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isMeta"</span><span class="p">)</span>
+</span><span data-line="313">        <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isCompactSummary"</span><span class="p">)</span>
+</span><span data-line="314">    <span class="p">):</span>
+</span><span data-line="315">        <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="316">    <span class="k">return</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"tool_result"</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">_blocks</span><span class="p">(</span><span class="n">record</span><span class="p">))</span>
+</span><span data-line="317">
+</span><span data-line="318">
+</span><span data-line="319"><span class="k">def</span><span class="w"> </span><span class="nf">_turn_chunks</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]:</span>
+</span><span data-line="320"><span class="w">    </span><span class="sd">"""Split main-thread records at each human prompt.</span>
+</span><span data-line="321">
+</span><span data-line="322"><span class="sd">    A ``user`` record that opens a chunk but carries no human text once its tooling</span>
+</span><span data-line="323"><span class="sd">    wrappers are stripped -- a system reminder, a task notification -- was not a turn, and</span>
+</span><span data-line="324"><span class="sd">    its chunk is folded into the turn before it. That judgement is</span>
+</span><span data-line="325"><span class="sd">    :func:`openloops.transcripts.parse_session`'s, made on the chunk, not repeated here.</span>
+</span><span data-line="326"><span class="sd">    """</span>
+</span><span data-line="327">    <span class="n">chunks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[[]]</span>
+</span><span data-line="328">    <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+</span><span data-line="329">        <span class="k">if</span> <span class="n">_opens_a_turn</span><span class="p">(</span><span class="n">rec</span><span class="p">):</span>
+</span><span data-line="330">            <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">rec</span><span class="p">])</span>
+</span><span data-line="331">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="332">            <span class="n">chunks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
+</span><span data-line="333">    <span class="n">turns</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="334">    <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">chunks</span><span class="p">:</span>
+</span><span data-line="335">        <span class="k">if</span> <span class="n">chunk</span> <span class="ow">and</span> <span class="n">parse_session</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">:</span>
+</span><span data-line="336">            <span class="n">turns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+</span><span data-line="337">        <span class="k">elif</span> <span class="n">turns</span><span class="p">:</span>
+</span><span data-line="338">            <span class="n">turns</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+</span><span data-line="339">    <span class="k">return</span> <span class="n">turns</span>
+</span><span data-line="340">
+</span><span data-line="341">
 <div class="viewcode-block" id="read_turns">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.activity.html#crowsnest.read_turns">[docs]</a>
-</span><span data-line="340"><span class="k">def</span><span class="w"> </span><span class="nf">read_turns</span><span class="p">(</span>
-</span><span data-line="341">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
-</span><span data-line="342">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="343">    <span class="n">last</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span>
-</span><span data-line="344">    <span class="n">before</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="345"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Turn</span><span class="p">]:</span>
-</span><span data-line="346"><span class="w">    </span><span class="sd">"""The last ``last`` turns of a transcript, oldest first; ``before=N`` pages back.</span>
-</span><span data-line="347">
-</span><span data-line="348"><span class="sd">    Reads the whole file. This is the deep path, taken on request when the tail did not</span>
-</span><span data-line="349"><span class="sd">    carry enough context -- still cheaper than a turn of the watched session's own.</span>
-</span><span data-line="350"><span class="sd">    """</span>
-</span><span data-line="351">    <span class="n">chunks</span> <span class="o">=</span> <span class="n">_turn_chunks</span><span class="p">(</span><span class="n">_main_thread</span><span class="p">(</span><span class="n">load_records</span><span class="p">(</span><span class="n">path</span><span class="p">)))</span>
-</span><span data-line="352">    <span class="n">turns</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="353">    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">chunks</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
-</span><span data-line="354">        <span class="n">session</span> <span class="o">=</span> <span class="n">parse_session</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
-</span><span data-line="355">        <span class="n">calls</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_tool_calls</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
-</span><span data-line="356">        <span class="n">turns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="357">            <span class="n">Turn</span><span class="p">(</span>
-</span><span data-line="358">                <span class="n">index</span><span class="o">=</span><span class="n">index</span><span class="p">,</span>
-</span><span data-line="359">                <span class="n">prompt</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">,</span>
-</span><span data-line="360">                <span class="n">prompt_at</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_prompt_at</span><span class="p">,</span>
-</span><span data-line="361">                <span class="n">reply</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_assistant_text</span><span class="p">,</span>
-</span><span data-line="362">                <span class="n">reply_at</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_turn_at</span><span class="p">,</span>
-</span><span data-line="363">                <span class="n">tools</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">describe_tool</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">calls</span><span class="p">),</span>
-</span><span data-line="364">            <span class="p">)</span>
-</span><span data-line="365">        <span class="p">)</span>
-</span><span data-line="366">    <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="367">        <span class="n">turns</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">turns</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">index</span> <span class="o">&lt;</span> <span class="n">before</span><span class="p">]</span>
-</span><span data-line="368">    <span class="k">return</span> <span class="n">turns</span><span class="p">[</span><span class="o">-</span><span class="n">last</span><span class="p">:]</span> <span class="k">if</span> <span class="n">last</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">turns</span></div>
+</span><span data-line="342"><span class="k">def</span><span class="w"> </span><span class="nf">read_turns</span><span class="p">(</span>
+</span><span data-line="343">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span data-line="344">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="345">    <span class="n">last</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span>
+</span><span data-line="346">    <span class="n">before</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="347"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Turn</span><span class="p">]:</span>
+</span><span data-line="348"><span class="w">    </span><span class="sd">"""The last ``last`` turns of a transcript, oldest first; ``before=N`` pages back.</span>
+</span><span data-line="349">
+</span><span data-line="350"><span class="sd">    Reads the whole file. This is the deep path, taken on request when the tail did not</span>
+</span><span data-line="351"><span class="sd">    carry enough context -- still cheaper than a turn of the watched session's own.</span>
+</span><span data-line="352"><span class="sd">    """</span>
+</span><span data-line="353">    <span class="n">chunks</span> <span class="o">=</span> <span class="n">_turn_chunks</span><span class="p">(</span><span class="n">_main_thread</span><span class="p">(</span><span class="n">load_records</span><span class="p">(</span><span class="n">path</span><span class="p">)))</span>
+</span><span data-line="354">    <span class="n">turns</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="355">    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">chunks</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+</span><span data-line="356">        <span class="n">session</span> <span class="o">=</span> <span class="n">parse_session</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+</span><span data-line="357">        <span class="n">calls</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_tool_calls</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+</span><span data-line="358">        <span class="n">turns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="359">            <span class="n">Turn</span><span class="p">(</span>
+</span><span data-line="360">                <span class="n">index</span><span class="o">=</span><span class="n">index</span><span class="p">,</span>
+</span><span data-line="361">                <span class="n">prompt</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">,</span>
+</span><span data-line="362">                <span class="n">prompt_at</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_prompt_at</span><span class="p">,</span>
+</span><span data-line="363">                <span class="n">reply</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_assistant_text</span><span class="p">,</span>
+</span><span data-line="364">                <span class="n">reply_at</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_turn_at</span><span class="p">,</span>
+</span><span data-line="365">                <span class="n">tools</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">describe_tool</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">calls</span><span class="p">),</span>
+</span><span data-line="366">            <span class="p">)</span>
+</span><span data-line="367">        <span class="p">)</span>
+</span><span data-line="368">    <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="369">        <span class="n">turns</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">turns</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">index</span> <span class="o">&lt;</span> <span class="n">before</span><span class="p">]</span>
+</span><span data-line="370">    <span class="k">return</span> <span class="n">turns</span><span class="p">[</span><span class="o">-</span><span class="n">last</span><span class="p">:]</span> <span class="k">if</span> <span class="n">last</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">turns</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -599,7 +607,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=e2a2ee30"></script>
+      <script src="../../_static/documentation_options.js?v=46da6a29"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

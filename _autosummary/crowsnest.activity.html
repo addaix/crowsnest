@@ -153,11 +153,17 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#crowsnest.activity.Activity"><code class="docutils literal notranslate"><span class="pre">Activity</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.activity.Activity"><code class="docutils literal notranslate"><span class="pre">Activity</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.activity.Activity.as_dict"><code class="docutils literal notranslate"><span class="pre">Activity.as_dict()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#crowsnest.activity.QUESTION_TOOL"><code class="docutils literal notranslate"><span class="pre">QUESTION_TOOL</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.activity.RECENT_TOOLS"><code class="docutils literal notranslate"><span class="pre">RECENT_TOOLS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.activity.TAIL_BYTES"><code class="docutils literal notranslate"><span class="pre">TAIL_BYTES</span></code></a></li>
-<li><a class="reference internal" href="#crowsnest.activity.Turn"><code class="docutils literal notranslate"><span class="pre">Turn</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.activity.Turn"><code class="docutils literal notranslate"><span class="pre">Turn</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.activity.Turn.as_dict"><code class="docutils literal notranslate"><span class="pre">Turn.as_dict()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#crowsnest.activity.describe_tool"><code class="docutils literal notranslate"><span class="pre">describe_tool()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.activity.load_records"><code class="docutils literal notranslate"><span class="pre">load_records()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.activity.read_activity"><code class="docutils literal notranslate"><span class="pre">read_activity()</span></code></a></li>
@@ -290,6 +296,17 @@ references openloops found in the window – issues, pull requests – each a di
 <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">url</span></code> and <code class="docutils literal notranslate"><span class="pre">text</span></code>, oldest first.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.activity.Activity.as_dict">
+<span class="sig-name descname"><span class="pre">as_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/activity.html#Activity.as_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.activity.Activity.as_dict" title="Link to this definition">#</a></dt>
+<dd><p>The activity as a plain dict.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py data">
@@ -320,6 +337,17 @@ few milliseconds. The window doubles until it holds a human prompt.</p>
 <p>One exchange: a human prompt, what the assistant did, and its last words.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.activity.Turn.as_dict">
+<span class="sig-name descname"><span class="pre">as_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/activity.html#Turn.as_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.activity.Turn.as_dict" title="Link to this definition">#</a></dt>
+<dd><p>The turn as a plain dict.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py function">
@@ -439,7 +467,7 @@ line of a window that starts mid-file is a fragment and is dropped.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e2a2ee30"></script>
+      <script src="../_static/documentation_options.js?v=46da6a29"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

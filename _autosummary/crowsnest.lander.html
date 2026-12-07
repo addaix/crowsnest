@@ -155,9 +155,26 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#crowsnest.lander.BASE_TRUST_HOURS"><code class="docutils literal notranslate"><span class="pre">BASE_TRUST_HOURS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.CALL_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">CALL_TIMEOUT</span></code></a></li>
-<li><a class="reference internal" href="#crowsnest.lander.DryForge"><code class="docutils literal notranslate"><span class="pre">DryForge</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.DryForge"><code class="docutils literal notranslate"><span class="pre">DryForge</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.lander.DryForge.queued"><code class="docutils literal notranslate"><span class="pre">DryForge.queued()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#crowsnest.lander.GhForge"><code class="docutils literal notranslate"><span class="pre">GhForge</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.add_label"><code class="docutils literal notranslate"><span class="pre">GhForge.add_label()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.children"><code class="docutils literal notranslate"><span class="pre">GhForge.children()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.close"><code class="docutils literal notranslate"><span class="pre">GhForge.close()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.comment"><code class="docutils literal notranslate"><span class="pre">GhForge.comment()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.comments"><code class="docutils literal notranslate"><span class="pre">GhForge.comments()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.default_branch"><code class="docutils literal notranslate"><span class="pre">GhForge.default_branch()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.delete_branch"><code class="docutils literal notranslate"><span class="pre">GhForge.delete_branch()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.pr"><code class="docutils literal notranslate"><span class="pre">GhForge.pr()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.queued"><code class="docutils literal notranslate"><span class="pre">GhForge.queued()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.remove_label"><code class="docutils literal notranslate"><span class="pre">GhForge.remove_label()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.retarget"><code class="docutils literal notranslate"><span class="pre">GhForge.retarget()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.GhForge.run"><code class="docutils literal notranslate"><span class="pre">GhForge.run()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.set_variable"><code class="docutils literal notranslate"><span class="pre">GhForge.set_variable()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.squash"><code class="docutils literal notranslate"><span class="pre">GhForge.squash()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.GhForge.variable"><code class="docutils literal notranslate"><span class="pre">GhForge.variable()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#crowsnest.lander.HANDOFF_MARK"><code class="docutils literal notranslate"><span class="pre">HANDOFF_MARK</span></code></a></li>
@@ -167,7 +184,16 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.lander.LANDINGS"><code class="docutils literal notranslate"><span class="pre">LANDINGS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.LanderError"><code class="docutils literal notranslate"><span class="pre">LanderError</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.PR_FIELDS"><code class="docutils literal notranslate"><span class="pre">PR_FIELDS</span></code></a></li>
-<li><a class="reference internal" href="#crowsnest.lander.Queued"><code class="docutils literal notranslate"><span class="pre">Queued</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.Queued"><code class="docutils literal notranslate"><span class="pre">Queued</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.lander.Queued.base"><code class="docutils literal notranslate"><span class="pre">Queued.base</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.Queued.branch"><code class="docutils literal notranslate"><span class="pre">Queued.branch</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.Queued.handed_at"><code class="docutils literal notranslate"><span class="pre">Queued.handed_at</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.Queued.head"><code class="docutils literal notranslate"><span class="pre">Queued.head</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.Queued.id"><code class="docutils literal notranslate"><span class="pre">Queued.id</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.Queued.number"><code class="docutils literal notranslate"><span class="pre">Queued.number</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.Queued.title"><code class="docutils literal notranslate"><span class="pre">Queued.title</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#crowsnest.lander.RED_RECHECK_HOURS"><code class="docutils literal notranslate"><span class="pre">RED_RECHECK_HOURS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.SENDER"><code class="docutils literal notranslate"><span class="pre">SENDER</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.STALE_AFTER_HOURS"><code class="docutils literal notranslate"><span class="pre">STALE_AFTER_HOURS</span></code></a></li>
@@ -190,6 +216,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.lander.stacks_of"><code class="docutils literal notranslate"><span class="pre">stacks_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.switch"><code class="docutils literal notranslate"><span class="pre">switch()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.tick"><code class="docutils literal notranslate"><span class="pre">tick()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.tree_of"><code class="docutils literal notranslate"><span class="pre">tree_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.why_dropped"><code class="docutils literal notranslate"><span class="pre">why_dropped()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
@@ -383,8 +410,8 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.tick" title="crowsnest.lander.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(repo, *[, settings, forge, analyze, ...])</p></td>
 <td><p>One pass of the lander over <code class="docutils literal notranslate"><span class="pre">repo</span></code>: collect, validate one batch, land, reply.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">tree_of</span></code>(checkout, ref)</p></td>
-<td><p></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.tree_of" title="crowsnest.lander.tree_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tree_of</span></code></a>(checkout, ref)</p></td>
+<td><p>The tree object id of <code class="docutils literal notranslate"><span class="pre">ref</span></code> in <code class="docutils literal notranslate"><span class="pre">checkout</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.why_dropped" title="crowsnest.lander.why_dropped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">why_dropped</span></code></a>(change_id, analysis, *[, ...])</p></td>
 <td><p>Why mergeset kept <code class="docutils literal notranslate"><span class="pre">change_id</span></code> out, in one sentence, or <code class="docutils literal notranslate"><span class="pre">''</span></code> when it was not proven bad against what landed: then the change stays queued.</p></td>
@@ -442,6 +469,17 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 be measured before it is enrolled.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.DryForge.queued">
+<span class="sig-name descname"><span class="pre">queued</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">label</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#DryForge.queued"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.DryForge.queued" title="Link to this definition">#</a></dt>
+<dd><p>The pull requests in <code class="docutils literal notranslate"><span class="pre">only</span></code> if any, else the forge’s queue for <code class="docutils literal notranslate"><span class="pre">label</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -454,9 +492,163 @@ exit 1 on the Projects (classic) deprecation and change nothing.</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.add_label">
+<span class="sig-name descname"><span class="pre">add_label</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">number</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.add_label"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.add_label" title="Link to this definition">#</a></dt>
+<dd><p>Put the label on <code class="docutils literal notranslate"><span class="pre">number</span></code>, creating the label first if the repository has none of that name.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.children">
+<span class="sig-name descname"><span class="pre">children</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">branch</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.children"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.children" title="Link to this definition">#</a></dt>
+<dd><p>The numbers of the open pull requests whose base is <code class="docutils literal notranslate"><span class="pre">branch</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.close">
+<span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">number</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.close"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.close" title="Link to this definition">#</a></dt>
+<dd><p>Close pull request <code class="docutils literal notranslate"><span class="pre">number</span></code> without merging.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.comment">
+<span class="sig-name descname"><span class="pre">comment</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">number</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.comment"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.comment" title="Link to this definition">#</a></dt>
+<dd><p>Comment <code class="docutils literal notranslate"><span class="pre">body</span></code> on <code class="docutils literal notranslate"><span class="pre">number</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.comments">
+<span class="sig-name descname"><span class="pre">comments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">number</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.comments"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.comments" title="Link to this definition">#</a></dt>
+<dd><p>The bodies of every comment on pull request <code class="docutils literal notranslate"><span class="pre">number</span></code>, oldest first.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.default_branch">
+<span class="sig-name descname"><span class="pre">default_branch</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.default_branch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.default_branch" title="Link to this definition">#</a></dt>
+<dd><p>The name of the repository’s default branch.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.delete_branch">
+<span class="sig-name descname"><span class="pre">delete_branch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">branch</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.delete_branch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.delete_branch" title="Link to this definition">#</a></dt>
+<dd><p>Delete the remote branch <code class="docutils literal notranslate"><span class="pre">branch</span></code>; one that is already gone is not an error.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.pr">
+<span class="sig-name descname"><span class="pre">pr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">number</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.pr"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.pr" title="Link to this definition">#</a></dt>
+<dd><p>The pull request <code class="docutils literal notranslate"><span class="pre">number</span></code> as <code class="docutils literal notranslate"><span class="pre">gh</span></code> JSON.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.queued">
+<span class="sig-name descname"><span class="pre">queued</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">label</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.queued"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.queued" title="Link to this definition">#</a></dt>
+<dd><p>The open pull requests carrying <code class="docutils literal notranslate"><span class="pre">label</span></code>, as <code class="docutils literal notranslate"><span class="pre">gh</span></code> JSON (at most 200).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.remove_label">
+<span class="sig-name descname"><span class="pre">remove_label</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">number</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.remove_label"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.remove_label" title="Link to this definition">#</a></dt>
+<dd><p>Take the label off <code class="docutils literal notranslate"><span class="pre">number</span></code>; a label that is not there is not an error.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.retarget">
+<span class="sig-name descname"><span class="pre">retarget</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">number</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.retarget"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.retarget" title="Link to this definition">#</a></dt>
+<dd><p>Change the base branch of pull request <code class="docutils literal notranslate"><span class="pre">number</span></code> to <code class="docutils literal notranslate"><span class="pre">base</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="crowsnest.lander.GhForge.run">
 <span class="sig-name descname"><span class="pre">run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">input</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#crowsnest.lander.GhForge.run" title="Link to this definition">#</a></dt>
 <dd><p>stdout of <code class="docutils literal notranslate"><span class="pre">argv</span></code>; <a class="reference internal" href="#crowsnest.lander.LanderError" title="crowsnest.lander.LanderError"><code class="xref py py-class docutils literal notranslate"><span class="pre">LanderError</span></code></a> with its stderr when it fails.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.set_variable">
+<span class="sig-name descname"><span class="pre">set_variable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.set_variable"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.set_variable" title="Link to this definition">#</a></dt>
+<dd><p>Set the repository variable <code class="docutils literal notranslate"><span class="pre">name</span></code> to <code class="docutils literal notranslate"><span class="pre">value</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.squash">
+<span class="sig-name descname"><span class="pre">squash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">number</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">head_sha</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subject</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.squash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.squash" title="Link to this definition">#</a></dt>
+<dd><p>Squash-merge <code class="docutils literal notranslate"><span class="pre">number</span></code> with the title <code class="docutils literal notranslate"><span class="pre">subject</span></code> and message <code class="docutils literal notranslate"><span class="pre">body</span></code>, only if its head is still <code class="docutils literal notranslate"><span class="pre">head_sha</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.lander.GhForge.variable">
+<span class="sig-name descname"><span class="pre">variable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GhForge.variable"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GhForge.variable" title="Link to this definition">#</a></dt>
+<dd><p>The value of the repository variable <code class="docutils literal notranslate"><span class="pre">name</span></code>; <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> if it is not set.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -517,6 +709,48 @@ not configurable per machine.</p>
 <p>One open PR carrying the label, with what the tick learned about it.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.lander.Queued.base">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">base</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.lander.Queued.base" title="Link to this definition">#</a></dt>
+<dd><p>The base branch name.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.lander.Queued.branch">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">branch</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.lander.Queued.branch" title="Link to this definition">#</a></dt>
+<dd><p>The head branch name.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.lander.Queued.handed_at">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">handed_at</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.lander.Queued.handed_at" title="Link to this definition">#</a></dt>
+<dd><p>When it was handed to the lander (the handoff’s <code class="docutils literal notranslate"><span class="pre">at</span></code>), or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.lander.Queued.head">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">head</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.lander.Queued.head" title="Link to this definition">#</a></dt>
+<dd><p>The head commit id.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.lander.Queued.id">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.lander.Queued.id" title="Link to this definition">#</a></dt>
+<dd><p>The number as <code class="docutils literal notranslate"><span class="pre">#N</span></code>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.lander.Queued.number">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">number</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#crowsnest.lander.Queued.number" title="Link to this definition">#</a></dt>
+<dd><p>The pull request’s number.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.lander.Queued.title">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">title</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.lander.Queued.title" title="Link to this definition">#</a></dt>
+<dd><p>The pull request’s title.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py data">
@@ -813,6 +1047,17 @@ alone; it also runs on a repository that is not enrolled, over the PRs in <code 
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.lander.tree_of">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">tree_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">checkout</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#tree_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.tree_of" title="Link to this definition">#</a></dt>
+<dd><p>The tree object id of <code class="docutils literal notranslate"><span class="pre">ref</span></code> in <code class="docutils literal notranslate"><span class="pre">checkout</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.lander.why_dropped">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">why_dropped</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">change_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">analysis</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">landed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_checked</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#why_dropped"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.why_dropped" title="Link to this definition">#</a></dt>
 <dd><p>Why mergeset kept <code class="docutils literal notranslate"><span class="pre">change_id</span></code> out, in one sentence, or <code class="docutils literal notranslate"><span class="pre">''</span></code> when it was not
@@ -868,7 +1113,7 @@ textual conflict) with other changes only when every one of them landed.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e2a2ee30"></script>
+      <script src="../_static/documentation_options.js?v=46da6a29"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

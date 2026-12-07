@@ -144,6 +144,13 @@ The one-line form ([`format_line()`](#crowsnest.usage.format_line)).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+#### to_dict(, now=None)
+
+The window as JSON-ready data: times as `YYYY-MM-DD HH:MM` text, with `hours_to_reset` and `headroom_per_day` as of `now`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### crowsnest.usage.current(rows, , reset_drop=30.0, reset_confirm=3, stale_margin=3)
 
 `(pct, reset_suspected, resets_at)` from parsed rows, oldest first (see the module docstring).
@@ -178,7 +185,7 @@ process runs as, so it may only take the name the process itself states (#396).
 
 `tw  seven_day=63%  five_hour=absent  resets_at=2026-11-24 09:00 (61h)  reading 4m old`.
 
-From a reading’s `Reading.to_dict()`, so a JSON-able result prints the same way.
+From a reading’s [`Reading.to_dict()`](#crowsnest.usage.Reading.to_dict), so a JSON-able result prints the same way.
 
 ```pycon
 >>> format_line({'profile': 'tw', 'pct': 63.0, 'five_hour': None, 'resets_at': '2026-11-24 09:00',

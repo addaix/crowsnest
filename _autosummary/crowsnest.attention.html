@@ -158,10 +158,16 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.attention.DONE"><code class="docutils literal notranslate"><span class="pre">DONE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.attention.HIDDEN"><code class="docutils literal notranslate"><span class="pre">HIDDEN</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.attention.LATER"><code class="docutils literal notranslate"><span class="pre">LATER</span></code></a></li>
-<li><a class="reference internal" href="#crowsnest.attention.Later"><code class="docutils literal notranslate"><span class="pre">Later</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.attention.Later"><code class="docutils literal notranslate"><span class="pre">Later</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.attention.Later.from_dict"><code class="docutils literal notranslate"><span class="pre">Later.from_dict()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#crowsnest.attention.NAMESPACE"><code class="docutils literal notranslate"><span class="pre">NAMESPACE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.attention.NEW"><code class="docutils literal notranslate"><span class="pre">NEW</span></code></a></li>
-<li><a class="reference internal" href="#crowsnest.attention.Note"><code class="docutils literal notranslate"><span class="pre">Note</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.attention.Note"><code class="docutils literal notranslate"><span class="pre">Note</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.attention.Note.from_dict"><code class="docutils literal notranslate"><span class="pre">Note.from_dict()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#crowsnest.attention.QUESTION"><code class="docutils literal notranslate"><span class="pre">QUESTION</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.attention.Record"><code class="docutils literal notranslate"><span class="pre">Record</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.attention.Record.as_dict"><code class="docutils literal notranslate"><span class="pre">Record.as_dict()</span></code></a></li>
@@ -172,7 +178,10 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.attention.SNOOZED"><code class="docutils literal notranslate"><span class="pre">SNOOZED</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.attention.STALE"><code class="docutils literal notranslate"><span class="pre">STALE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.attention.STUCK"><code class="docutils literal notranslate"><span class="pre">STUCK</span></code></a></li>
-<li><a class="reference internal" href="#crowsnest.attention.SeenAs"><code class="docutils literal notranslate"><span class="pre">SeenAs</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.attention.SeenAs"><code class="docutils literal notranslate"><span class="pre">SeenAs</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.attention.SeenAs.from_dict"><code class="docutils literal notranslate"><span class="pre">SeenAs.from_dict()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#crowsnest.attention.UNCLASSIFIED"><code class="docutils literal notranslate"><span class="pre">UNCLASSIFIED</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.attention.UNMOVED"><code class="docutils literal notranslate"><span class="pre">UNMOVED</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.attention.WOKE"><code class="docutils literal notranslate"><span class="pre">WOKE</span></code></a></li>
@@ -507,6 +516,17 @@ data dir; an S3 mapping</p></td>
 been put off; <code class="docutils literal notranslate"><span class="pre">plan</span></code> is the optional one-line next step.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.attention.Later.from_dict">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_dict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/attention.html#Later.from_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.attention.Later.from_dict" title="Link to this definition">#</a></dt>
+<dd><p>A <code class="docutils literal notranslate"><span class="pre">Later</span></code> from a stored document; a wrong-typed field is a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#crowsnest.attention.Later" title="crowsnest.attention.Later"><code class="xref py py-class docutils literal notranslate"><span class="pre">Later</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py data">
@@ -535,6 +555,17 @@ store, a page’s <code class="docutils literal notranslate"><span class="pre">d
 <p>The person’s note on an item: never read as an instruction, never a change of state.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.attention.Note.from_dict">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_dict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/attention.html#Note.from_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.attention.Note.from_dict" title="Link to this definition">#</a></dt>
+<dd><p>A <code class="docutils literal notranslate"><span class="pre">Note</span></code> from a stored document; a wrong-typed field is a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#crowsnest.attention.Note" title="crowsnest.attention.Note"><code class="xref py py-class docutils literal notranslate"><span class="pre">Note</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py data">
@@ -629,6 +660,17 @@ anyone who can open the page can read.</p>
 </div>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.attention.SeenAs.from_dict">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_dict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/attention.html#SeenAs.from_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.attention.SeenAs.from_dict" title="Link to this definition">#</a></dt>
+<dd><p>A <code class="docutils literal notranslate"><span class="pre">SeenAs</span></code> from a stored document; a wrong-typed field is a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#crowsnest.attention.SeenAs" title="crowsnest.attention.SeenAs"><code class="xref py py-class docutils literal notranslate"><span class="pre">SeenAs</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py data">
@@ -1233,7 +1275,7 @@ overwrite a broken file would leave that item stuck for good.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e2a2ee30"></script>
+      <script src="../_static/documentation_options.js?v=46da6a29"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

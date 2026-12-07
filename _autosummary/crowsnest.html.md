@@ -112,11 +112,25 @@ when `tail_complete` is true, and a floor otherwise. `locators` are the typed
 references openloops found in the window – issues, pull requests – each a dict with
 `type`, `url` and `text`, oldest first.
 
+#### as_dict()
+
+The activity as a plain dict.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### *class* crowsnest.LiveSession(pid, session_id, name, cwd, kind, status, waiting_for, status_since, started_at, remote_control, version, transcript, home='', bridge_session_id='', socket='', proc_start='', pid_domain='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One running session, as the registry describes it. Flat and JSON-shaped.
+
+#### as_dict()
+
+The record as a plain dict, with its `project` and `label` added.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 #### *property* label *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
@@ -159,6 +173,13 @@ Claude Code) or the record comes from another machine, whose socket is not here.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One exchange: a human prompt, what the assistant did, and its last words.
+
+#### as_dict()
+
+The turn as a plain dict.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### crowsnest.backfill_lineage(, home=None, all_homes=False, config=None, lineage_path=None, events_path=None, ledger_dir=None, write=True)
 

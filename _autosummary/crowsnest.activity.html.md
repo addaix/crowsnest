@@ -63,6 +63,13 @@ when `tail_complete` is true, and a floor otherwise. `locators` are the typed
 references openloops found in the window – issues, pull requests – each a dict with
 `type`, `url` and `text`, oldest first.
 
+#### as_dict()
+
+The activity as a plain dict.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### crowsnest.activity.QUESTION_TOOL *= 'AskUserQuestion'*
 
 The tool Claude Code uses to put a structured question to its human. A call to it with
@@ -83,6 +90,13 @@ few milliseconds. The window doubles until it holds a human prompt.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One exchange: a human prompt, what the assistant did, and its last words.
+
+#### as_dict()
+
+The turn as a plain dict.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### crowsnest.activity.describe_tool(name, inputs, , limit=80)
 

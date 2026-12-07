@@ -38,6 +38,13 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One installable thing: a skill directory or a subagent file.
 
+#### destination(host)
+
+Where this asset is installed under the agent host `host`, by its kind.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
 ### crowsnest.skills.bundled()
 
 Every skill and subagent this package ships, discovered from the directories.

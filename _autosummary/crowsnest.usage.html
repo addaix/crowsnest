@@ -167,6 +167,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.usage.Reading.headroom_per_day"><code class="docutils literal notranslate"><span class="pre">Reading.headroom_per_day()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.Reading.hours_to_reset"><code class="docutils literal notranslate"><span class="pre">Reading.hours_to_reset()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.Reading.line"><code class="docutils literal notranslate"><span class="pre">Reading.line()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.usage.Reading.to_dict"><code class="docutils literal notranslate"><span class="pre">Reading.to_dict()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#crowsnest.usage.current"><code class="docutils literal notranslate"><span class="pre">current()</span></code></a></li>
@@ -444,6 +445,17 @@ status-line script’s own input) and <code class="docutils literal notranslate"
 </dl>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.usage.Reading.to_dict">
+<span class="sig-name descname"><span class="pre">to_dict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#Reading.to_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.Reading.to_dict" title="Link to this definition">#</a></dt>
+<dd><p>The window as JSON-ready data: times as <code class="docutils literal notranslate"><span class="pre">YYYY-MM-DD</span> <span class="pre">HH:MM</span></code> text, with <code class="docutils literal notranslate"><span class="pre">hours_to_reset</span></code> and <code class="docutils literal notranslate"><span class="pre">headroom_per_day</span></code> as of <code class="docutils literal notranslate"><span class="pre">now</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py function">
@@ -485,7 +497,7 @@ process runs as, so it may only take the name the process itself states (#396).<
 <dt class="sig sig-object py" id="crowsnest.usage.format_line">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">format_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">d</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#format_line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.format_line" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">tw</span>&#160; <span class="pre">seven_day=63%</span>&#160; <span class="pre">five_hour=absent</span>&#160; <span class="pre">resets_at=2026-11-24</span> <span class="pre">09:00</span> <span class="pre">(61h)</span>&#160; <span class="pre">reading</span> <span class="pre">4m</span> <span class="pre">old</span></code>.</p>
-<p>From a reading’s <code class="xref py py-meth docutils literal notranslate"><span class="pre">Reading.to_dict()</span></code>, so a JSON-able result prints the same way.</p>
+<p>From a reading’s <a class="reference internal" href="#crowsnest.usage.Reading.to_dict" title="crowsnest.usage.Reading.to_dict"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Reading.to_dict()</span></code></a>, so a JSON-able result prints the same way.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">format_line</span><span class="p">({</span><span class="s1">'profile'</span><span class="p">:</span> <span class="s1">'tw'</span><span class="p">,</span> <span class="s1">'pct'</span><span class="p">:</span> <span class="mf">63.0</span><span class="p">,</span> <span class="s1">'five_hour'</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s1">'resets_at'</span><span class="p">:</span> <span class="s1">'2026-11-24 09:00'</span><span class="p">,</span>
 </span><span data-line="2"><span class="gp">... </span>             <span class="s1">'hours_to_reset'</span><span class="p">:</span> <span class="mf">61.0</span><span class="p">,</span> <span class="s1">'age_min'</span><span class="p">:</span> <span class="mf">4.0</span><span class="p">,</span> <span class="s1">'reset_suspected'</span><span class="p">:</span> <span class="kc">False</span><span class="p">})</span>
 </span><span data-line="3"><span class="go">'tw  seven_day=63%  five_hour=absent  resets_at=2026-11-24 09:00 (61h)  reading 4m old'</span>
@@ -663,7 +675,7 @@ account has room. Both are <code class="docutils literal notranslate"><span clas
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e2a2ee30"></script>
+      <script src="../_static/documentation_options.js?v=46da6a29"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

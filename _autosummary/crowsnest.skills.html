@@ -153,7 +153,10 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#crowsnest.skills.Asset"><code class="docutils literal notranslate"><span class="pre">Asset</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.skills.Asset"><code class="docutils literal notranslate"><span class="pre">Asset</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.skills.Asset.destination"><code class="docutils literal notranslate"><span class="pre">Asset.destination()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#crowsnest.skills.bundled"><code class="docutils literal notranslate"><span class="pre">bundled()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.skills.install_skills"><code class="docutils literal notranslate"><span class="pre">install_skills()</span></code></a></li>
 </ul>
@@ -242,6 +245,17 @@ where symlinks are unavailable, a copy, and the plan says which happened.</p>
 <p>One installable thing: a skill directory or a subagent file.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.skills.Asset.destination">
+<span class="sig-name descname"><span class="pre">destination</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">host</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/skills.html#Asset.destination"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.skills.Asset.destination" title="Link to this definition">#</a></dt>
+<dd><p>Where this asset is installed under the agent host <code class="docutils literal notranslate"><span class="pre">host</span></code>, by its kind.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py function">
@@ -316,7 +330,7 @@ the plan: one row per asset with its action – <code class="docutils literal no
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e2a2ee30"></script>
+      <script src="../_static/documentation_options.js?v=46da6a29"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

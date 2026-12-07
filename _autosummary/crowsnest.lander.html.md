@@ -97,7 +97,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`stacks_of`](#crowsnest.lander.stacks_of)(ready, \*, default)                     | `ready` grouped into stacks, parents first; a change based on a branch that is neither `default` nor a ready change's is left out (it waits for its parent).                                           |
 | [`switch`](#crowsnest.lander.switch)(repo, on, \*[, forge, tell])               | Turn `repo`'s lander on or off: one variable on the repository.                                                                                                                                        |
 | [`tick`](#crowsnest.lander.tick)(repo, \*[, settings, forge, analyze, ...])   | One pass of the lander over `repo`: collect, validate one batch, land, reply.                                                                                                                          |
-| `tree_of`(checkout, ref)                                                                           |                                                                                                                                                                                                        |
+| [`tree_of`](#crowsnest.lander.tree_of)(checkout, ref)                            | The tree object id of `ref` in `checkout`.                                                                                                                                                             |
 | [`why_dropped`](#crowsnest.lander.why_dropped)(change_id, analysis, \*[, ...])       | Why mergeset kept `change_id` out, in one sentence, or `''` when it was not proven bad against what landed: then the change stays queued.                                                              |
 
 ### Classes
@@ -130,6 +130,13 @@ A forge that reads through `forge` and records every write instead of doing it.
 `only`: these PR numbers stand for the queue, labelled or not, so a repository can
 be measured before it is enrolled.
 
+#### queued(label)
+
+The pull requests in `only` if any, else the forge’s queue for `label`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
 ### *class* crowsnest.lander.GhForge(repo, run=<function \_run>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -139,9 +146,107 @@ The forge through the `gh` CLI, for one repository `owner/name`.
 Every write goes through the REST API (`gh api`), never `gh pr edit`, which can
 exit 1 on the Projects (classic) deprecation and change nothing.
 
+#### add_label(number, label)
+
+Put the label on `number`, creating the label first if the repository has none of that name.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### children(branch)
+
+The numbers of the open pull requests whose base is `branch`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+#### close(number)
+
+Close pull request `number` without merging.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### comment(number, body)
+
+Comment `body` on `number`.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### comments(number)
+
+The bodies of every comment on pull request `number`, oldest first.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### default_branch()
+
+The name of the repository’s default branch.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### delete_branch(branch)
+
+Delete the remote branch `branch`; one that is already gone is not an error.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### pr(number)
+
+The pull request `number` as `gh` JSON.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### queued(label)
+
+The open pull requests carrying `label`, as `gh` JSON (at most 200).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+#### remove_label(number, label)
+
+Take the label off `number`; a label that is not there is not an error.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### retarget(number, base)
+
+Change the base branch of pull request `number` to `base`.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 #### run(, cwd=None, input=None)
 
 stdout of `argv`; [`LanderError`](#crowsnest.lander.LanderError) with its stderr when it fails.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### set_variable(name, value)
+
+Set the repository variable `name` to `value`.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### squash(number, , head_sha, subject, body='')
+
+Squash-merge `number` with the title `subject` and message `body`, only if its head is still `head_sha`.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### variable(name)
+
+The value of the repository variable `name`; `""` if it is not set.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -182,6 +287,34 @@ The PR fields the lander reads.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One open PR carrying the label, with what the tick learned about it.
+
+#### *property* base *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The base branch name.
+
+#### *property* branch *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The head branch name.
+
+#### *property* handed_at *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+When it was handed to the lander (the handoff’s `at`), or `""`.
+
+#### *property* head *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The head commit id.
+
+#### *property* id *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The number as `#N`.
+
+#### *property* number *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+The pull request’s number.
+
+#### *property* title *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The pull request’s title.
 
 ### crowsnest.lander.RED_RECHECK_HOURS *= 2.0*
 
@@ -407,6 +540,13 @@ alone; it also runs on a repository that is not enrolled, over the PRs in `only`
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.lander.tree_of(checkout, ref)
+
+The tree object id of `ref` in `checkout`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.lander.why_dropped(change_id, analysis, , landed=(), base_checked=True)
 

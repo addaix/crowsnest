@@ -128,6 +128,13 @@ A deferral: wake at `until` (`None`: no time), or on a change when `on_change`.
 `rev_at` is the revision it was put off at; `count` is how often this item has
 been put off; `plan` is the optional one-line next step.
 
+#### *classmethod* from_dict(doc)
+
+A `Later` from a stored document; a wrong-typed field is a `ValueError`.
+
+* **Return type:**
+  [`Later`](#crowsnest.attention.Later)
+
 ### crowsnest.attention.NAMESPACE *= UUID('24eeea57-b566-5e57-9d7b-db0884fa9768')*
 
 every id already in a
@@ -146,6 +153,13 @@ What [`present()`](#crowsnest.attention.present) returns besides the two hidden 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 The person’s note on an item: never read as an instruction, never a change of state.
+
+#### *classmethod* from_dict(doc)
+
+A `Note` from a stored document; a wrong-typed field is a `ValueError`.
+
+* **Return type:**
+  [`Note`](#crowsnest.attention.Note)
 
 ### crowsnest.attention.QUESTION *= 'question'*
 
@@ -221,6 +235,13 @@ anyone who can open the page can read.
 >>> SeenAs.from_dict({'group': 'needs_you', 'why': 'question'})
 SeenAs(group='needs_you', why='question')
 ```
+
+#### *classmethod* from_dict(doc)
+
+A `SeenAs` from a stored document; a wrong-typed field is a `ValueError`.
+
+* **Return type:**
+  [`SeenAs`](#crowsnest.attention.SeenAs)
 
 ### crowsnest.attention.UNCLASSIFIED *= 'unclassified'*
 

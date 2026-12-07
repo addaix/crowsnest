@@ -64,6 +64,13 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One running session, as the registry describes it. Flat and JSON-shaped.
 
+#### as_dict()
+
+The record as a plain dict, with its `project` and `label` added.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 #### *property* label *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 The name the user gave the session, else the head of its id.

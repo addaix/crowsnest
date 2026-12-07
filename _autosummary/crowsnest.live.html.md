@@ -96,7 +96,7 @@ never claims to be fresher than what it holds.
 
 One session’s entry in `live/roster`: [`LIVE_FIELDS`](#crowsnest.live.LIVE_FIELDS), each sanitised.
 
-`row` is a roster row (`crowsnest.registry.LiveSession.as_dict()`, with an
+`row` is a roster row ([`crowsnest.registry.LiveSession.as_dict()`](crowsnest.registry.html.md#crowsnest.registry.LiveSession.as_dict), with an
 `activity` when its tail was read). `since` is when the registry says the session
 entered its status, `''` when it does not say.
 
@@ -142,7 +142,7 @@ Whether a session in `status` has its tail read for the call in flight.
 
 Five sanitised lines about one session, each item with the time of its own source.
 
-`session` is the registry record (`crowsnest.registry.LiveSession.as_dict()`),
+`session` is the registry record ([`crowsnest.registry.LiveSession.as_dict()`](crowsnest.registry.html.md#crowsnest.registry.LiveSession.as_dict)),
 `activity` what [`crowsnest.activity.read_activity()`](crowsnest.activity.html.md#crowsnest.activity.read_activity) read of its tail (as a dict),
 and `digest` openloops’ digest of it (`openloops.tools.show()`), or `None`.
 The lines, in order: status; what it was asked last; what it said last; what is in

@@ -153,8 +153,12 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#crowsnest.Activity"><code class="docutils literal notranslate"><span class="pre">Activity</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.Activity"><code class="docutils literal notranslate"><span class="pre">Activity</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.Activity.as_dict"><code class="docutils literal notranslate"><span class="pre">Activity.as_dict()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#crowsnest.LiveSession"><code class="docutils literal notranslate"><span class="pre">LiveSession</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.LiveSession.as_dict"><code class="docutils literal notranslate"><span class="pre">LiveSession.as_dict()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.LiveSession.label"><code class="docutils literal notranslate"><span class="pre">LiveSession.label</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.LiveSession.pid_domain"><code class="docutils literal notranslate"><span class="pre">LiveSession.pid_domain</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.LiveSession.proc_start"><code class="docutils literal notranslate"><span class="pre">LiveSession.proc_start</span></code></a></li>
@@ -163,7 +167,10 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.LiveSession.socket"><code class="docutils literal notranslate"><span class="pre">LiveSession.socket</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#crowsnest.Turn"><code class="docutils literal notranslate"><span class="pre">Turn</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.Turn"><code class="docutils literal notranslate"><span class="pre">Turn</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.Turn.as_dict"><code class="docutils literal notranslate"><span class="pre">Turn.as_dict()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#crowsnest.backfill_lineage"><code class="docutils literal notranslate"><span class="pre">backfill_lineage()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.brief"><code class="docutils literal notranslate"><span class="pre">brief()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.events"><code class="docutils literal notranslate"><span class="pre">events()</span></code></a></li>
@@ -349,6 +356,17 @@ references openloops found in the window – issues, pull requests – each a di
 <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">url</span></code> and <code class="docutils literal notranslate"><span class="pre">text</span></code>, oldest first.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.Activity.as_dict">
+<span class="sig-name descname"><span class="pre">as_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/activity.html#Activity.as_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.Activity.as_dict" title="Link to this definition">#</a></dt>
+<dd><p>The activity as a plain dict.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -358,6 +376,17 @@ references openloops found in the window – issues, pull requests – each a di
 <p>One running session, as the registry describes it. Flat and JSON-shaped.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.LiveSession.as_dict">
+<span class="sig-name descname"><span class="pre">as_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/registry.html#LiveSession.as_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.LiveSession.as_dict" title="Link to this definition">#</a></dt>
+<dd><p>The record as a plain dict, with its <code class="docutils literal notranslate"><span class="pre">project</span></code> and <code class="docutils literal notranslate"><span class="pre">label</span></code> added.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="crowsnest.LiveSession.label">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">label</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.LiveSession.label" title="Link to this definition">#</a></dt>
@@ -419,6 +448,17 @@ Claude Code) or the record comes from another machine, whose socket is not here.
 <p>One exchange: a human prompt, what the assistant did, and its last words.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.Turn.as_dict">
+<span class="sig-name descname"><span class="pre">as_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/activity.html#Turn.as_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.Turn.as_dict" title="Link to this definition">#</a></dt>
+<dd><p>The turn as a plain dict.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py function">
@@ -1009,7 +1049,7 @@ silently wrote nothing would be worse than a stack trace.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e2a2ee30"></script>
+      <script src="../_static/documentation_options.js?v=46da6a29"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
