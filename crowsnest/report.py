@@ -2735,6 +2735,10 @@ def _fetched_note(safe: _Sanitizer, envelope: Mapping) -> str:
     return note
 
 
+#: A repository as a Check button takes it: ASCII owner/name, no leading dash or dot.
+_CHECK_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
 def _check_button(row: Mapping) -> str:
     """The Check button of one Owed row (#512): empty unless the page is interactive and
     asked for it (``owed_check``). Its ``data-text`` is openloops' fixed check brief for
@@ -2743,14 +2747,22 @@ def _check_button(row: Mapping) -> str:
     reference openloops cannot parse gets no button, and neither does one whose brief
     cannot be made.
     """
-    if not _owed_check.get():
-        return ""
+    if not _owed_check.get() or row.get("state") == "discharged":
+        return ""  # nothing to check on a row that is already done
+    repo, number = row.get("repo"), row.get("number")
+    if (
+        not isinstance(repo, str)
+        or not _CHECK_REPO.fullmatch(repo)
+        or type(number) is not int
+        or number < 1
+        or str(row.get("url") or "") != f"https://github.com/{repo}/issues/{number}"
+    ):
+        return ""  # the link and the button must name the same issue
     try:
         from openloops.checks import check_brief
 
-        number = int(row.get("number"))
-        brief = check_brief(f"{row.get('repo') or ''!s}#{number}")
-    except (ImportError, ValueError, TypeError, KeyError):
+        brief = check_brief(f"{repo}#{number}")
+    except (ImportError, ValueError):
         return ""
     return (
         ' <button type="button" class="owed-check" data-check data-console hidden'

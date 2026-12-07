@@ -50,7 +50,7 @@ def test_a_static_page_has_no_button_even_when_asked_for():
 
 def test_one_button_per_owed_row_with_the_fixed_brief_for_that_issue():
     got = buttons(page(owed_check=True))
-    assert len(got) == 3  # one per row of the fixture
+    assert len(got) == 2  # the open rows of the fixture; the done one has none
     import html as _html
 
     first = next(b for b in got if "o/r#7" in _html.unescape(b))
@@ -63,11 +63,32 @@ def test_one_button_per_owed_row_with_the_fixed_brief_for_that_issue():
     assert "secret" not in _html.unescape(text)
 
 
-def test_a_row_openloops_cannot_name_gets_no_button():
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("number", "seven"),
+        ("number", 7.9),
+        ("number", True),
+        ("number", 0),
+        ("repo", "-R/x"),
+        ("repo", "--force/x"),
+        ("repo", "../.."),
+        ("repo", "\u043e/r"),  # a Cyrillic look-alike
+        ("url", "https://github.com/o/other/issues/7"),  # the link names another issue
+    ],
+)
+def test_a_row_that_cannot_be_named_plainly_gets_no_button(field, value):
     env = envelope()
-    env["rows"][0]["number"] = "seven"
-    got = buttons(page(owed=env, owed_check=True))
-    assert len(got) == 2
+    env["rows"][0][field] = value
+    assert len(buttons(page(owed=env, owed_check=True))) == 1  # the other open row
+
+
+def test_a_done_row_gets_no_button():
+    env = envelope()
+    done = [r for r in env["rows"] if r["state"] == "discharged"]
+    assert done and len(buttons(page(owed=env, owed_check=True))) == len(
+        env["rows"]
+    ) - len(done)
 
 
 def test_the_source_is_not_the_pages_own():
@@ -97,7 +118,7 @@ def test_the_courier_holds_a_check_for_the_owners_tap_then_the_lookout_gets_it(
         "c1",
         {
             "kind": "ask",
-            "session": "fixer",
+            "session": report.CHECK_TARGET,
             "home": "",
             "text": brief,
             "status": "queued",
