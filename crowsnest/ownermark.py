@@ -54,7 +54,7 @@ MAX_AGE = timedelta(hours=24)
 #: How far in the future a mark's time may be, for clocks that differ a little.
 SKEW = timedelta(minutes=5)
 
-_MARK = re.compile(r"^1\.(\d{8}T\d{6}Z)\.([0-9a-f]{32})\.([A-Za-z0-9_-]{86})$")
+_MARK = re.compile(r"^1\.(\d{8}T\d{6}Z)\.([0-9a-f]{32})\.([A-Za-z0-9_-]{86})\Z")
 _STAMP = "%Y%m%dT%H%M%SZ"
 _FIELDS = ("kind", "session", "home", "text", "source")
 

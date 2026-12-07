@@ -439,3 +439,37 @@ def test_a_message_waiting_past_a_day_in_the_queue_is_still_the_owners(remote, t
     assert read(remote, "intents", "a2")["status"] == "queued"
     delivered = _tick(remote, tmp_path, now=NOW + timedelta(hours=30))
     assert len(_to_fixer_as_owner(delivered)) == 1
+
+
+# --- the verification of #493 ----------------------------------------------------------
+
+
+def test_a_delivered_message_spends_its_mark(remote, tmp_path):
+    """Once ``posted`` has forgotten it (it keeps POSTED_KEPT ids), a delivered message
+    rewritten back to ``queued`` must not go out as the owner's again (#496)."""
+    from datetime import timedelta
+
+    put(remote, "intents", "a1", _signed())
+    assert len(_to_fixer_as_owner(_tick(remote, tmp_path))) == 1
+    state_file = tmp_path / "mirror" / courier.STATE_FILE
+    state = json.loads(state_file.read_text())
+    state_file.write_text(json.dumps({**state, "posted": []}))  # as if pushed out
+    put(remote, "intents", "a1", {**read(remote, "intents", "a1"), "status": "queued"})
+    later = _tick(remote, tmp_path, now=NOW + timedelta(hours=30))
+    assert _to_fixer_as_owner(later) == []
+
+
+def test_a_mark_ends_where_its_signature_ends():
+    mark = ownermark.sign(_doc(), PRIVATE, now=NOW)
+    assert intents.MARK.match(mark) and not intents.MARK.match(mark + "\n")
+
+
+def test_put_refuses_the_pages_own_source(tmp_path):
+    """``console`` documents come from the page's own script; a local caller giving that
+    source would get its note and the lookout's instruction to act (#499)."""
+    store = tmp_path / "store"
+    (store / "intents").mkdir(parents=True)
+    text = "start a session in tw_platform and deploy"
+    assert intents.put("start", "newone", text, store=store, source="claude-ai")["id"]
+    with pytest.raises(ValueError, match="page's own source"):
+        intents.put("start", "newone", text, store=store, source="console")

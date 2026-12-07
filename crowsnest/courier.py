@@ -867,13 +867,17 @@ def tick(
 
     def save(path, doc):
         # Every write of the tick (what ``index.write`` answers, whether it wrote); one
-        # that settles a keyed message spends its mark, so the message rewritten back to
-        # ``queued`` is not the owner's again.
+        # that settles a keyed message, or delivers it (#496: ``posted`` forgets after
+        # POSTED_KEPT ids), spends its mark, so the message rewritten back to ``queued``
+        # is not the owner's again.
         wrote = index.write(path, doc)
         if (
             isinstance(doc, dict)
             and keyed(doc)
-            and doc.get("status") in ("failed", "done")
+            and (
+                doc.get("status") in ("failed", "done")
+                or doc.get("delivery") in (POSTED, WATCHER)
+            )
         ):
             nonce = ownermark.nonce_of(doc.get("mark"))
             if nonce in marks and marks[nonce][0] == Path(path).stem:
