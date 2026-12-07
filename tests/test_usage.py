@@ -43,6 +43,18 @@ def test_an_off_cycle_reset_is_flagged_and_reads_the_low_values(tmp_path):
     assert got.reset_suspected and got.pct == 2
 
 
+def test_a_run_of_mid_readings_under_one_week_is_not_a_reset(tmp_path):
+    """Another account's lines interleave mid readings: a reset restarts near zero."""
+    lines = [_line(p) for p in (81, 82, 52, 82, 52, 53, 52, 82)]
+    got = usage.read_usage("tw", usage_dir_=tmp_path_with(tmp_path, lines), now=NOW)
+    assert not got.reset_suspected and got.pct == 82
+    # the floor is a seam: with it raised the same run reads as a reset
+    raised = usage.read_usage(
+        "tw", usage_dir_=tmp_path, now=NOW, reset_floor=60, reset_drop=25
+    )
+    assert raised.reset_suspected and raised.pct == 53
+
+
 def tmp_path_with(tmp_path, lines):
     return _log(tmp_path, "tw", *lines)
 
