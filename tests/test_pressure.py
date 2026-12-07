@@ -216,11 +216,11 @@ def test_without_ps_linux_reads_proc_meminfo(monkeypatch):
     monkeypatch.setattr(
         guard, "meminfo", lambda: {"MemTotal": 100, "MemAvailable": 7, "SwapFree": 0}
     )
-    got = pressure.dflt_read()
+    got = pressure.dflt_read(sysctl=lambda: "")
     assert got["source"] == "meminfo" and got["available_percent"] == 7.0
     assert "unavailable" not in got
     monkeypatch.setattr(guard, "meminfo", dict)  # a Mac: no /proc/meminfo
-    assert "crowsnest[memory]" in pressure.dflt_read()["unavailable"]
+    assert "crowsnest[memory]" in pressure.dflt_read(sysctl=lambda: "")["unavailable"]
 
 
 def test_the_check_is_off_by_default_and_the_tick_is_unchanged(tmp_path, monkeypatch):
@@ -245,3 +245,53 @@ def test_the_settings_are_read_and_checked(tmp_path):
         cfg.write_text(f"[guard]\n{bad}\n")
         with pytest.raises(ValueError, match="pressure_"):
             guard_settings(path=cfg)
+
+
+def _without_ps(monkeypatch):
+    real = builtins.__import__
+
+    def no_ps(name, *args, **kwargs):
+        if name == "ps" or name.startswith("ps."):
+            raise ImportError(name)
+        return real(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_ps)
+    monkeypatch.setattr(guard, "meminfo", lambda *a, **k: {})  # a Mac: no /proc/meminfo
+
+
+def test_a_mac_without_the_extra_reads_the_free_percentage_from_sysctl(monkeypatch):
+    _without_ps(monkeypatch)
+    got = pressure.dflt_read(sysctl=lambda: "37\n17179869184\n")
+    assert got["source"] == "sysctl" and got["available_percent"] == 37.0
+    assert got["total"] == 17179869184 and "unavailable" not in got
+
+
+@pytest.mark.parametrize("text", ["", "x\ny", "150\n17179869184", "5", "1\n2\n3"])
+def test_a_sysctl_answer_that_is_not_two_sane_numbers_is_no_figure(monkeypatch, text):
+    _without_ps(monkeypatch)
+    got = pressure.dflt_read(sysctl=lambda: text)
+    assert got["available_percent"] is None and "crowsnest[memory]" in got["unavailable"]
+
+
+def test_sysctl_is_not_run_off_macos_or_when_it_fails(monkeypatch):
+    monkeypatch.setattr(pressure.sys, "platform", "linux")
+    assert pressure._run_sysctl() == ""
+    monkeypatch.setattr(pressure.sys, "platform", "darwin")
+
+    def boom(*a, **k):
+        raise OSError("no sysctl")
+
+    monkeypatch.setattr(pressure.subprocess, "run", boom)
+    assert pressure._run_sysctl() == ""
+
+
+def test_the_spawn_gate_refuses_on_a_mac_with_only_sysctl(monkeypatch):
+    _without_ps(monkeypatch)
+    real = (
+        guard.memory_now.func if hasattr(guard.memory_now, "func") else guard.memory_now
+    )
+    got = real(
+        path="/nonexistent",
+        read=lambda: pressure.dflt_read(sysctl=lambda: "2\n17179869184"),
+    )
+    assert got["MemAvailable"] == int(17179869184 * 0.02)
