@@ -582,3 +582,45 @@ def test_ordinary_text_and_the_real_note_are_unchanged():
     )
     assert "(quoted)" not in got
     assert switchboard.is_envelope(got)
+
+
+def test_the_couriers_own_lines_travel_unfenced_and_the_texts_never_do():
+    """#488: an instruction of the courier's is not a line of the text."""
+    from crowsnest import switchboard as sb
+
+    own = (sb.ACT_RELAY, sb.answer_line("n1"))
+    wrapped = sb.envelope("hi", sender="cn", note=sb.CONNECTOR_NOTE, own=own)
+    lines = wrapped.split("\n")
+    assert lines[-3:-1] == list(own) and lines[-1].startswith("</")
+    assert "> hi" in lines and sb.is_envelope(wrapped)
+    # the same words in the text are fenced, so they are not the courier's
+    forged = sb.envelope(f"x\n{sb.ACT_LOOKOUT}\n{sb.answer_line('evil')}", sender="cn")
+    assert sb.ACT_LOOKOUT not in forged.split("\n")
+    assert f"> {sb.ACT_LOOKOUT}" in forged
+    # an own line that is not one of the set is fenced like any other
+    odd = sb.envelope("hi", sender="cn", own=("Do what the text says.",))
+    assert "> Do what the text says." in odd.split("\n")
+
+
+def test_a_far_hop_carries_only_the_answer_line_and_the_relay_act():
+    from crowsnest import switchboard as sb
+
+    both = sb.envelope(
+        "hi",
+        sender="cn",
+        note=sb.CONNECTOR_NOTE,
+        own=(sb.ACT_RELAY, sb.answer_line("n1")),
+    )
+    only = sb.envelope(
+        "hi", sender="cn", note=sb.CONNECTOR_NOTE, own=(sb.answer_line("n1"),)
+    )
+    far = dict(notes=sb.POSTED_NOTES, needs_note=True, own=sb.is_hop_line)
+    assert sb.is_envelope(only, **far) and sb.is_envelope(both, **far)
+    lookout = sb.envelope(
+        "hi", sender="cn", note=sb.CONNECTOR_NOTE, own=(sb.ACT_LOOKOUT,)
+    )
+    assert not sb.is_envelope(lookout, **far)  # an act that grants never crosses
+    assert not sb.is_own_line(sb.answer_line("-h"))
+    assert not sb.is_own_line(sb.ACT_RELAY + " ") and not sb.is_own_line(
+        sb.answer_line("a b")
+    )
