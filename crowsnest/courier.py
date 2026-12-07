@@ -273,13 +273,20 @@ def is_ambiguous(exc: BaseException) -> bool:
     True
     >>> is_ambiguous(KeyError("no live session matches 'x'"))
     False
+
+    The name a message quotes is not its words (#476):
+
+    >>> is_ambiguous(KeyError("'ambiguous-fixer' is the whole name or id of no live session"))
+    False
     """
     from crowsnest.tools import AmbiguousSession
 
     if isinstance(exc, AmbiguousSession):
         return True
-    # a resolver that is not ours (a test's, a remote one) says it in words
-    return type(exc) is KeyError and any(word in str(exc) for word in AMBIGUOUS_WORDS)
+    # a resolver that is not ours (a test's, a remote one) says it in words, outside quotes
+    text = str(exc.args[0]) if exc.args else ""  # str(KeyError) adds its own quotes
+    said = re.sub(r"'[^']*'|\"[^\"]*\"", "''", text)
+    return type(exc) is KeyError and any(word in said for word in AMBIGUOUS_WORDS)
 
 
 AMBIGUOUS_SESSION = "no recap: that name belongs to more than one session"
@@ -1048,7 +1055,9 @@ def tick(
             if hopped.get(intent) != why:
                 hopped[intent] = why
                 remember()
-        elif hopped.pop(intent, None) is not None:
+        # kept while the intent waits (a tick that holds without hopping, #475), so the
+        # retry sends the same words and the far side answers the repeat as done
+        elif routed["counted"] != "held" and hopped.pop(intent, None) is not None:
             remember()
         if routed.get("logged") and intent not in logged:
             logged.append(intent)
@@ -1594,12 +1603,10 @@ def tick(
         if bursting and not snapshot().burst_room(source):
             return  # its source's burst is spent: it waits for its session still
         # (A far hop that may have posted is tried again first: #452's retry, not a send.)
-        ruled = (
-            bool(limiter)
-            and limited(doc)
-            and doc.get("to") != WATCHER
-            and intent not in hopped
-        )
+        # A retried hop is not asked again, but its delivery is still counted (#476): the
+        # hold gave its count back, so the rule would otherwise never see it.
+        counted = bool(limiter) and limited(doc) and doc.get("to") != WATCHER
+        ruled = counted and intent not in hopped
         give_up = ""
         if ruled:
             w = Waiting(intent, MappingProxyType(dict(doc)), target_for(doc))
@@ -1615,11 +1622,11 @@ def tick(
                 # that stayed busy, so nothing is delivered stale or strands.
                 give_up = "a limit kept it back past its hold"
         routed = route(intent, doc, path, give_up=give_up)
-        if routed["counted"] in WENT_OUT and (bursting or ruled):
+        if routed["counted"] in WENT_OUT and (bursting or counted):
             if bursting:
                 bursts.setdefault(source, []).append(stamp)
-            if ruled and routed["counted"] == "delivered":  # not one the watcher took
-                reach(source, w.target)
+            if counted and routed["counted"] == "delivered":  # not one the watcher took
+                reach(source, target_for(doc))
             remember()
 
     # #446: with a burst limit, a message held for a session that is free again goes

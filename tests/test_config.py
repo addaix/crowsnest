@@ -181,3 +181,21 @@ def test_a_checkout_that_holds_another_is_refused_and_home_parents_are_too(tmp_p
         cfg.write_text(f'[guard]\ndrop_zones = ["{zone}"]\n')
         with pytest.raises(ValueError, match="drop_zones"):
             guard_settings(path=cfg)
+
+
+def test_a_drop_zone_whose_submodule_points_into_its_own_git_is_accepted(tmp_path):
+    """A submodule is part of the zone's checkout, not another one (#472); a nested
+    checkout of its own, or a .git file pointing elsewhere, is still refused."""
+    from crowsnest.config import guard_settings
+
+    site = tmp_path / "site"
+    _repo(site)
+    (site / ".git" / "modules" / "lib").mkdir(parents=True)
+    (site / "vendor" / "lib").mkdir(parents=True)
+    (site / "vendor" / "lib" / ".git").write_text("gitdir: ../../.git/modules/lib\n")
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(f'[guard]\ndrop_zones = ["{site.as_posix()}"]\n')
+    assert guard_settings(path=cfg).drop_zones == (site.as_posix(),)
+    (site / "vendor" / "lib" / ".git").write_text(f"gitdir: {tmp_path}/elsewhere/.git\n")
+    with pytest.raises(ValueError, match="other git checkouts"):
+        guard_settings(path=cfg)
