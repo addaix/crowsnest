@@ -183,3 +183,81 @@ def test_the_courier_table_turns_taps_on(remote, tmp_path, monkeypatch):
     config.write_text(f"[courier]\nremote = '{remote}'\nnew_sessions_tap = true\n")
     with pytest.raises(ValueError, match="new_sessions"):
         courier_settings(path=config)
+
+
+# --- From the review of #473 ----------------------------------------------------------------
+
+
+def _unpinned(remote, doc_id, at, *, to="fixer", kind="tell"):
+    put(
+        remote,
+        "intents",
+        doc_id,
+        {
+            "kind": kind,
+            "session": to,
+            "text": f"payload-{doc_id}",
+            "status": "queued",
+            "source": "claude-ai",
+            "at": at,
+        },
+    )
+
+
+def test_a_message_without_a_rate_pin_meets_the_tap_too(remote, tmp_path):
+    _unpinned(remote, "n0", "2026-02-01T11:59:00Z")
+    _, sent = _tick(remote, tmp_path, limiter=(_rule(),), **TAPPABLE)
+    assert sent == [] and _is_held_for_a_tap(remote, "n0")
+    _unpinned(remote, "n1", "2026-02-01T12:00:10Z")  # while that tap waits
+    _, sent = _tick(
+        remote, tmp_path, at=NOW + timedelta(seconds=30), limiter=(_rule(),), **TAPPABLE
+    )
+    assert sent == [] and read(remote, "intents", "n1")["status"] == "queued"
+
+
+@pytest.mark.parametrize("pinned", [False, True])
+def test_a_held_message_rewritten_in_the_store_is_held_again(remote, tmp_path, pinned):
+    _msg(remote, "a", "2026-02-01T11:59:00Z", to="fixer")
+    _tick(remote, tmp_path, limiter=(_rule(),), **TAPPABLE)
+    held = read(remote, "intents", "a")
+    forged = {k: v for k, v in held.items() if k != "approval"}
+    if not pinned:
+        forged.pop("rate", None)
+    forged.update(status="handed", delivery="pending", held_since="2026-01-01T00:00:00Z")
+    put(remote, "intents", "a", forged)
+    _, sent = _tick(
+        remote, tmp_path, at=NOW + timedelta(seconds=30), limiter=(_rule(),), **TAPPABLE
+    )
+    assert sent == [] and _is_held_for_a_tap(remote, "a")
+    assert "a" in _state(tmp_path)["tapping"]
+
+
+def test_the_approved_first_message_counts_for_its_session(remote, tmp_path):
+    rule = courier.per_session(1, minutes=10, new_per_minute=1, tap_new=True)
+    _msg(remote, "a", "2026-02-01T11:59:00Z", to="fixer")
+    _tick(remote, tmp_path, limiter=(rule,), **TAPPABLE)
+    _approve(remote, "t1", "a")
+    _, sent = _tick(
+        remote, tmp_path, at=NOW + timedelta(seconds=30), limiter=(rule,), **TAPPABLE
+    )
+    assert sent == ["a"]
+    _msg(remote, "b", "2026-02-01T12:00:40Z", to="fixer")
+    _, sent = _tick(
+        remote, tmp_path, at=NOW + timedelta(seconds=50), limiter=(rule,), **TAPPABLE
+    )
+    assert sent == []  # one to a session in 10 minutes: a reached it
+
+
+def test_a_message_to_no_live_session_costs_no_card(remote, tmp_path):
+    _msg(remote, "g", "2026-02-01T11:59:00Z", to="fixr")
+    _tick(remote, tmp_path, limiter=(_rule(),), **TAPPABLE)
+    assert read(remote, "intents", "g").get("delivery") != "approval"
+    assert not _state(tmp_path).get("tapping")
+
+
+def test_a_start_is_never_held_for_a_tap(remote, tmp_path):
+    _unpinned(remote, "s", "2026-02-01T11:59:00Z", to="fixer", kind="start")
+    doc = read(remote, "intents", "s")
+    put(remote, "intents", "s", {**doc, "rate": {"per_hour": 10}})
+    _tick(remote, tmp_path, limiter=(_rule(),), **TAPPABLE)
+    assert read(remote, "intents", "s").get("delivery") != "approval"

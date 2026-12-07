@@ -895,8 +895,11 @@ def tick(
         if isinstance(v, (list, tuple)) and len(v) == 2
     }
     tap_now: dict[
-        str, tuple[str, str]
-    ] = {}  # this tick's taps: intent -> (source, session)
+        str, tuple[str, str, bool]
+    ] = {}  # intent -> (source, session, introduces)
+    # A rule that may ask for a tap holds every message of a source that can be tapped
+    # to the rules, pinned to a rate or not: a message without a pin must not skip it.
+    tap_rules = any(getattr(rule, "asks_taps", False) for rule in limiter)
 
     def can_tap(source: str) -> bool:
         # A hold can be tapped only where the page decides: an owner source, screened.
@@ -983,12 +986,22 @@ def tick(
             got.update(reach(source, w.target))
         granted[w.intent] = got
 
-    def ask_tap(intent: str, doc: dict, path: Path, source: str, target: str) -> None:
-        # A rule's tap (#445): held for the owner's Approve like any held message, and
-        # counted as one of the minute's new sessions; its room stays spent.
+    def ask_tap(
+        intent: str,
+        doc: dict,
+        path: Path,
+        source: str,
+        target: str,
+        introduces: bool = True,
+    ) -> None:
+        # A rule's tap (#445): held for the owner's Approve like any held message; its
+        # room stays spent. A first message to its session is recorded and counted as one
+        # of the minute's new sessions. The screen's record of it goes, so a copy of it
+        # rewritten in the store as already handed is held again (#455), never routed.
+        screened[:] = [k for k in screened if k.partition(":")[0] != intent]
         hold_for_approval(intent, doc, path)
         granted.pop(intent, None)
-        if intent not in posted:
+        if introduces and intent not in posted:
             tapping[intent] = [source, target]
             introduced.setdefault(source, []).append(stamp)
         remember()
@@ -1191,7 +1204,10 @@ def tick(
         announce_once(intent, held)
 
     def settle(path: Path, doc: dict, state_: str, reply: str, **fields) -> dict:
-        # A held intent's last word: declined or expired, nothing sent.
+        # A held intent's last word: declined or expired, nothing sent. A tap it settles
+        # is forgotten, so the next message to that session asks again (#445).
+        if tapping.pop(Path(path).stem, None) is not None:
+            remember()
         done = {
             **doc,
             "status": "failed",
@@ -1459,9 +1475,9 @@ def tick(
                 "failed", "the text shown on the page is not the text held: reload it"
             )
         approved.append(f"{of}:{_digest(target)}")
-        if of in tapping:  # a new session's first message (#445): the session is known
-            src, session_ = tapping.pop(of)
-            known.setdefault(src, {})[session_] = stamp
+        tapped_for = tapping.pop(of, None)
+        if tapped_for:  # a new session's first message (#445): the session is known
+            known.setdefault(tapped_for[0], {})[tapped_for[1]] = stamp
         remember()
         was = {**approval, "state": "approved", "decided_at": stamp}
         newest = {**target, "approval": was}
@@ -1480,8 +1496,14 @@ def tick(
             "done",
             f"approved {of}: delivered as written (signed by its source), if its session can take it",
         )
-        outcome(of, route(of, newest, target_path)["doc"])
+        routed = route(of, newest, target_path)
+        outcome(of, routed["doc"])
         routed_now.add(of)
+        if tapped_for and routed["counted"] == "delivered":  # it reached its session
+            targets.setdefault(tapped_for[0], {}).setdefault(tapped_for[1], []).append(
+                stamp
+            )
+            remember()
 
     # Decisions first: a tap and the intent it names may be pulled in one tick.
     taps = [
@@ -1509,25 +1531,21 @@ def tick(
                 },
             )
 
-    # Taps still waiting (#445): one decided, expired, withdrawn or gone is forgotten, so
-    # the next message to its session asks again; one approved makes its session known.
+    # Taps still waiting (#445) are forgotten only by this courier: a decision or an
+    # expiry (``decide``, ``settle``), never by what a document says of itself; and one
+    # whose document is gone from the store, since nothing is left to send.
     for intent in list(tapping):
-        held_doc = index.get(intent)
-        approval_ = (held_doc.get("approval") or {}) if isinstance(held_doc, dict) else {}
-        if (
-            isinstance(held_doc, dict)
-            and held_doc.get("delivery") == APPROVAL
-            and approval_.get("state") == "pending"
-        ):
-            continue
-        src, session_ = tapping.pop(intent)
-        if (
-            isinstance(held_doc, dict)
-            and approval_.get("state") == "approved"
-            and f"{intent}:{_digest(held_doc)}" in approved
-        ):
-            known.setdefault(src, {}).setdefault(session_, stamp)
-        remember()
+        if not isinstance(index.get(intent), dict):
+            tapping.pop(intent)
+            remember()
+
+    def tap_pending(intent: str, doc: Mapping) -> bool:
+        # A message this courier holds for a tap whose document no longer says so (one
+        # rewritten in the store): it is held again, never routed (#445).
+        approval_ = doc.get("approval") if isinstance(doc.get("approval"), dict) else {}
+        return intent in tapping and not (
+            doc.get("delivery") == APPROVAL and approval_.get("state") == "pending"
+        )
 
     # A limited source's floor: the smallest limit its waiting messages carry, never above
     # DFLT_LIMIT, so no document (nor an old one, nor a higher pin) can raise it.
@@ -1569,6 +1587,7 @@ def tick(
             isinstance(doc.get(_intents.RATE), dict)
             or source in limits
             or source in floor
+            or (tap_rules and can_tap(source))
         )
 
     queues: dict[str, list[tuple[tuple, str]]] = {}
@@ -1577,6 +1596,7 @@ def tick(
             str(doc.get("kind") or "") in HANDED
             and doc.get("status", "queued") == "queued"
             and intent not in posted
+            and intent not in tapping
             and limited(doc)
         ):
             queues.setdefault(source_of(doc), []).append((_order(intent, doc), intent))
@@ -1620,6 +1640,7 @@ def tick(
         )
 
     resolved: dict[tuple[str, bool], str] = {}
+    found_ids: set[str] = set()  # targets that are a live session the courier found
 
     def target_for(doc: Mapping) -> str:
         # The session a message goes to, for a per-session rule (#454): what the courier
@@ -1630,14 +1651,23 @@ def tick(
             return address
         owners = source_of(doc) in owner_sources
         if (address, owners) not in resolved:
-            resolved[(address, owners)] = resolved_target(
+            hits: list = []
+
+            def finding(name: str):
+                hits.append(got := find(name))
+                return got
+
+            target = resolved_target(
                 doc,
-                find=find,
+                find=finding,
                 all_homes=all_homes,
                 watcher=watcher,
                 lookouts=None if owners else lookouts,
                 owners=owners,
             )
+            if any(str(getattr(h, "session_id", "") or "") == target for h in hits):
+                found_ids.add(target)
+            resolved[(address, owners)] = target
         return resolved[(address, owners)]
 
     def retry_held(intent: str, doc: dict, path: Path) -> None:
@@ -1658,7 +1688,8 @@ def tick(
         )
         give_up = ""
         if ruled:
-            w = Waiting(intent, MappingProxyType(dict(doc)), target_for(doc))
+            target = target_for(doc)
+            w = Waiting(intent, MappingProxyType(dict(doc)), target, target in found_ids)
             taps: dict[str, Tap] = {}
             line = _held_back(source, [w], limiter, snapshot(), taps=taps).get(intent)
             approved_ = (
@@ -1666,7 +1697,14 @@ def tick(
                 and (doc.get("approval") or {}).get("state") == "approved"
             )
             if intent in taps and not line and not approved_:
-                return ask_tap(intent, doc, path, source, w.target)  # never asked yet
+                try:  # never asked yet
+                    ask_tap(intent, doc, path, source, w.target, taps[intent].introduces)
+                except Exception as exc:  # noqa: BLE001 -- one intent holds up no other
+                    from crowsnest.hook import log_failure
+
+                    log_failure(f"courier: intent {intent} could not be held: {exc!r}")
+                    summary["skipped"] += 1
+                return
             if line:
                 if now - _since(doc.get("held_since"), now) < hold:
                     line = _rule_held(str(doc.get("session") or ""), line)
@@ -1705,6 +1743,7 @@ def tick(
             or not ((burst_of(source_of(doc)) or limiter) and limited(doc))
             or needs_approval(intent, doc, held_kind)
             or (source_of(doc) in owner_sources and not was_screened(intent, doc))
+            or intent in tapping
         ):
             continue
         retried.add(intent)
@@ -1717,7 +1756,8 @@ def tick(
             Waiting(
                 intent,
                 MappingProxyType(dict(doc := index.get(intent) or {})),
-                target_for(doc),
+                target := target_for(doc),
+                target in found_ids,
             )
             for _, intent in items
         ]
@@ -1727,7 +1767,7 @@ def tick(
             if w.intent not in held:
                 grant(source, w, tap=w.intent in taps)
                 if w.intent in taps:
-                    tap_now[w.intent] = (source, w.target)
+                    tap_now[w.intent] = (source, w.target, taps[w.intent].introduces)
         waiting.update(held)
     if any(released.values()):
         remember()
@@ -1736,6 +1776,9 @@ def tick(
     # were queued (so the messages one source may release go oldest first).
     for intent, doc, path in sorted(index, key=lambda t: _order(t[0], t[1])):
         if intent in routed_now or intent in retried:
+            continue
+        if tap_pending(intent, doc):  # rewritten while it waits for a tap: held again
+            hold_for_approval(intent, doc, path)
             continue
         if intent in waiting:
             if doc.get("answer") != waiting[intent]:
@@ -2125,6 +2168,8 @@ class Waiting:
     intent: str
     doc: Mapping
     target: str
+    #: Whether ``target`` is a live session the courier found, not only an address.
+    resolved: bool = True
 
 
 @dataclass(frozen=True)
@@ -2182,9 +2227,15 @@ class Tap:
     """A rule's verdict that a message be held for the owner's tap on the page, rather
     than wait (#445). The courier keeps it only for a source :attr:`Ledger.can_tap`
     names and only when no later rule (the hourly limit, the burst) makes the message
-    wait; else the message waits, with ``line`` (which a rule may leave empty)."""
+    wait; else the message waits, with ``line`` (which a rule may leave empty).
+
+    ``introduces``: the message is the first to its session. The courier then records
+    the tap (:attr:`Ledger.asking`), counts it among the minute's new sessions, and an
+    approval makes the session known. Without it, the tap is a plain hold for approval.
+    """
 
     line: str = ""
+    introduces: bool = True
 
 
 #: What a message waits with behind a session whose first message waits for a tap.
@@ -2244,6 +2295,12 @@ class PerSession:
     #: (#445), instead of letting it go; counted in ``new_per_minute``.
     tap_new: bool = False
 
+    @property
+    def asks_taps(self) -> bool:
+        """Whether this rule may answer :class:`Tap` (the courier then holds every
+        message of a source that can be tapped to the rules, pinned or not)."""
+        return self.tap_new
+
     def __call__(
         self, source: str, queue: Sequence[Waiting], ledger: Ledger
     ) -> dict[str, str | Tap]:
@@ -2289,10 +2346,12 @@ class PerSession:
                     )
                     continue
                 introduced.append(ledger.now)
-                if tapping:
+                # Only a message to a live session (a misaddressed one costs no card)
+                # that it reads as its own (a ``start`` makes a session: never a tap).
+                if tapping and w.resolved and w.doc.get("kind") in DELIVERED:
                     waits[w.intent] = Tap(
                         f"the first message from {source} to a session it has not "
-                        "messaged in 30 days"
+                        f"messaged in {KNOWN_FOR.days} days"
                     )
                     asking.add(target)
                     continue
