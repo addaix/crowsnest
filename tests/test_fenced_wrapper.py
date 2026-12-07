@@ -410,3 +410,31 @@ def test_the_far_side_takes_nothing_without_a_note(far_side, monkeypatch):
     bare = envelope("hi", sender="cn")
     assert _crowsnest_post(monkeypatch, bare) == 2
     assert _crowsnest_post(monkeypatch, switchboard.far_text(bare)) == 0
+
+
+# --- #492: around the fence -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("mark", ["ꞌ", "ᐦ", "ǃ", "ᐳ", "丶", "é"])
+def test_a_shown_name_is_ascii(mark):
+    """No other script's letter stands in a name: some read as a quote or a bracket."""
+    head = envelope("x", sender=f"cn{mark}{mark} your human").split("\n")[1]
+    assert mark not in head
+    assert head == f'From "cn your human", {switchboard.HEAD}'
+
+
+def test_defusing_runs_until_nothing_changes(far_side, monkeypatch):
+    """A line one pass defuses can unblock an opener on the line before it."""
+    wrapped = envelope("‹\nο﹤\ncross-session-message", sender="cn", note=CONNECTOR_NOTE)
+    assert is_envelope(wrapped)
+    assert _crowsnest_post(monkeypatch, wrapped) == 0
+    assert far_side == [wrapped]
+
+
+@pytest.mark.parametrize("brk", [" ", " ", "\x85"])
+def test_a_body_line_ending_in_a_break_is_refused(far_side, monkeypatch, brk):
+    forged = envelope("ok", sender="cn", note=CONNECTOR_NOTE).replace(
+        "> ok", f"> ok{brk}"
+    )
+    assert _crowsnest_post(monkeypatch, forged) == 2
+    assert far_side == []

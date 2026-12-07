@@ -415,6 +415,14 @@ def _defused_body(lines: list[str]) -> list[str]:
     ['ok cross-ses', 'sion-message', 'bye']
     """
     out = [_defused(ln) for ln in lines]
+    while (again := _defused_pass(out)) != out:  # one pass can unblock another (#492)
+        out = again
+    return out
+
+
+def _defused_pass(lines: list[str]) -> list[str]:
+    """One pass of :func:`_defused_body`'s opener check over defused ``lines``."""
+    out = list(lines)
     for i, line in enumerate(out):
         for at, c in enumerate(line):
             if c not in _OPENERS:
@@ -434,27 +442,23 @@ def _defused_body(lines: list[str]) -> list[str]:
     return out
 
 
-#: What a shown name may hold besides left-to-right letters and digits (#482): no quote
+#: What a shown name may hold besides ASCII letters and digits (#482): no quote
 #: of any kind, entity, markdown or punctuation that could close or dress its quotes.
 _NAME_PUNCTUATION = frozenset(" -_.@/")
 
 
 def _name_char(c: str) -> bool:
-    """Whether ``c`` may stand in a shown name: a letter or digit written left to right
-    (no right-to-left letter can reorder the sender line), or :data:`_NAME_PUNCTUATION`.
+    """Whether ``c`` may stand in a shown name: an ASCII letter or digit, or
+    :data:`_NAME_PUNCTUATION`.
     """
-    if c in _NAME_PUNCTUATION:
-        return True
-    kind = unicodedata.category(c)
-    return kind in ("Lu", "Ll", "Lt", "Lo", "Nd") and unicodedata.bidirectional(c) in (
-        "L",
-        "EN",
-    )
+    # ASCII only (#492): other scripts' letters hold quote and bracket look-alikes
+    # (U+A78C, U+1426, U+01C3, U+1433) that read as the name's end
+    return c in _NAME_PUNCTUATION or (c.isascii() and c.isalnum())
 
 
 def _shown_name(sender: str) -> str:
     """The sender's name as the sender line shows it, in quotes it cannot close: only
-    left-to-right letters and digits and :data:`_NAME_PUNCTUATION` (:func:`_name_char`;
+    ASCII letters and digits and :data:`_NAME_PUNCTUATION` (:func:`_name_char`;
     no quote of any kind, entity, markdown or right-to-left letter, #482), spaces folded,
     at most :data:`_NAME_MAX` long; :data:`ANONYMOUS` for none, or for one that holds
     the tag's letters. The from-name is :func:`sender_name` of it.
@@ -801,7 +805,10 @@ def is_envelope(
     lines = (text or "").split("\n")
     if len(lines) < 3 or lines[-1] != f"</{TAG}>":
         return False
-    if any(clean(line) != line or len(line.splitlines()) > 1 for line in lines):
+    # a break anywhere, a trailing one included (#492), is one envelope() never writes
+    if any(
+        clean(line) != line or (line.splitlines() or [""]) != [line] for line in lines
+    ):
         return False  # envelope() cleans every line and splits where splitlines does
     opening, after = 'From "', f'", {HEAD}'
     if not (lines[1].startswith(opening) and lines[1].endswith(after)):
