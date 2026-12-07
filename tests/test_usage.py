@@ -19,6 +19,10 @@ def _line(pct, *, t="2026-12-05 18:00:00", resets=WEEK, five=None):
     return json.dumps({"t": t, "rate_limits": limits})
 
 
+def _homed(pct, home, **kw):
+    return json.dumps({**json.loads(_line(pct, **kw)), "home": str(home)})
+
+
 def _log(tmp_path, profile, *lines):
     (tmp_path / f"{profile}.jsonl").write_text("\n".join(lines) + "\n")
     return tmp_path
@@ -245,3 +249,33 @@ def test_a_probe_never_writes_into_a_log_it_only_guessed_at(tmp_path, monkeypatc
     monkeypatch.setenv("CLAUDE_PROFILE", "tw")
     ok = tools.usage(None, usage_dir=log, probe=True, runner=runner, now=NOW)
     assert ok["errors"] == {} and len(ran) == 1
+
+
+def test_lines_written_under_another_accounts_home_are_dropped(tmp_path):
+    """#490: a status line with a wrong label wrote its account's reading into this log."""
+    mine, other = tmp_path / "mine", tmp_path / "other"
+    mine.mkdir(), other.mkdir()
+    lines = [_homed(p, h) for p, h in ((40, mine), (82, other), (41, mine), (81, other))]
+    _log(tmp_path, "tw", *lines)
+    got = usage.read_usage("tw", usage_dir_=tmp_path, now=NOW, home=mine)
+    assert got.pct == 41 and got.lines == 2
+    # lines without a home (the older logger) are kept, and so is everything when the
+    # profile's home is not known
+    _log(tmp_path, "old", _line(40), _line(46))
+    assert usage.read_usage("old", usage_dir_=tmp_path, now=NOW, home=mine).pct == 46
+    assert usage.read_usage("tw", usage_dir_=tmp_path, now=NOW).pct == 82
+
+
+def test_the_profiles_home_is_read_from_the_configured_homes(tmp_path):
+    mine, other = tmp_path / "mine", tmp_path / "other"
+    mine.mkdir(), other.mkdir()
+    config = tmp_path / "config.toml"
+    config.write_text(f'[[homes]]\nname = "tw"\npath = "{mine.as_posix()}"\n')
+    _log(tmp_path, "tw", _homed(40, mine), _homed(82, other))
+    got = usage.read_usage("tw", usage_dir_=tmp_path, now=NOW, config=config)
+    assert got.pct == 40
+
+
+def test_the_logger_records_the_config_dir_it_runs_under():
+    assert 'HOME_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"' in usage.LOGGER_SNIPPET
+    assert "home:$h" in usage.LOGGER_SNIPPET

@@ -74,11 +74,14 @@ LOGGER_SNIPPET = """\
 # crowsnest usage logger: add to your status-line script, where $input is its JSON payload
 # and PROFILE names the account this status line runs under (an account, not a machine).
 PROFILE="${CLAUDE_PROFILE:-main}"
+# the config dir this status line really runs under, recorded per line (#490): a reader
+# drops lines whose home is not the profile's, so a wrong label cannot mix accounts
+HOME_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 USAGE_DIR="${CLAUDE_USAGE_DIR:-$HOME/.local/state/claude-usage}"
 limits=$(printf '%s' "$input" | jq -c '.rate_limits // empty')
 if [ -n "$limits" ]; then
   mkdir -p "$USAGE_DIR"
-  line=$(jq -nc --arg t "$(date '+%Y-%m-%d %H:%M:%S')" --argjson r "$limits" '{t:$t, rate_limits:$r}')
+  line=$(jq -nc --arg t "$(date '+%Y-%m-%d %H:%M:%S')" --arg h "$HOME_DIR" --argjson r "$limits" '{t:$t, home:$h, rate_limits:$r}')
   if [ "$line" != "$(cat "$USAGE_DIR/$PROFILE.json" 2>/dev/null)" ]; then
     printf '%s\\n' "$line" > "$USAGE_DIR/$PROFILE.json"
     printf '%s\\n' "$line" >> "$USAGE_DIR/$PROFILE.jsonl"
@@ -188,7 +191,33 @@ def parse_line(line: str) -> dict | None:
         t = datetime.strptime(j.get("t", ""), "%Y-%m-%d %H:%M:%S")
     except ValueError:
         t = None
-    return {"t": t, "pct": pct, "resets_at": week.get("resets_at"), "five_hour": five}
+    home = j.get("home")
+    return {
+        "t": t,
+        "pct": pct,
+        "resets_at": week.get("resets_at"),
+        "five_hour": five,
+        "home": home if isinstance(home, str) and home else None,
+    }
+
+
+def _same_home(a: str | Path, b: str | Path) -> bool:
+    """Whether two config dirs are the same folder (``~`` and links resolved)."""
+    try:
+        return Path(a).expanduser().resolve() == Path(b).expanduser().resolve()
+    except OSError:
+        return str(a) == str(b)
+
+
+def _profile_home(profile: str, config: str | Path | None) -> Path | None:
+    """The config dir the profile name means on this machine, ``None`` when it is unknown
+    (then no line is dropped: nothing says which account the name is)."""
+    try:
+        from crowsnest.account import profile_home
+
+        return profile_home(profile, config=config)
+    except Exception:  # noqa: BLE001 -- an unknown name or unreadable config drops nothing
+        return None
 
 
 def current(
@@ -277,6 +306,8 @@ def read_usage(
     reset_floor: float = DFLT_RESET_FLOOR,
     reset_confirm: int = DFLT_RESET_CONFIRM,
     now: datetime | None = None,
+    home: str | Path | None = None,
+    config: str | Path | None = None,
 ) -> Reading:
     """The current reading for ``profile`` from the last ``window`` log lines, at most ``max_age_h`` older than the newest.
 
@@ -294,6 +325,12 @@ def read_usage(
             f"Logged here: {profiles(usage_dir_=folder) or 'none'}"
         )
     rows = [r for r in map(parse_line, path.read_text().splitlines()[-window:]) if r]
+    # A line that names the config dir it was written under, and not this profile's, is
+    # another account's reading under a wrong label (#490). Lines without one (the older
+    # logger) stay; so does everything when the profile's home is not known.
+    mine = home if home is not None else _profile_home(profile, config)
+    if mine is not None:
+        rows = [r for r in rows if r.get("home") is None or _same_home(r["home"], mine)]
     if not rows:
         raise ValueError(f"{path}: no weekly reading in its last {window} lines")
     if rows[-1]["t"]:
