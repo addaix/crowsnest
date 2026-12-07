@@ -88,14 +88,14 @@ One session’s claim, as its comment says it.
 
 #### as_dict()
 
-The claim as plain data.
+The claim as a plain dict.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### live(now)
 
-Whether the claim is still held at `now` (claimed, and not lapsed).
+Whether the claim is still held at `now`: claimed, and its `until` has not passed.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -165,13 +165,6 @@ post on cannot be read or written.
 Each session’s latest claim among `comments` (GitHub’s issue-comment dicts),
 oldest comment first. With `author`, only that login’s comments count.
 
-```pycon
->>> c = {'id': 1, 'user': {'login': 'stranger'}, 'body': render(
-...     {'session': 'x', 'state': 'claimed', 'at': '', 'until': ''}, private=False)}
->>> len(claims_in([c])), len(claims_in([c], author='me'))
-(1, 0)
-```
-
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Claim`](#crowsnest.ghclaims.Claim)]
 
@@ -198,10 +191,7 @@ times out or prints something that is not JSON. A `GET` of comments is read whol
 Who holds the issue, first-come first: each live claim; else, when the status
 says someone has it (`category` `started`, or by name), no claim still marked
 claimed explains it, and the issue changed within `stale_after` hours, one
-`{'session': '', 'why': ...}`. A released claim explains nothing (its release
-would have reset a status it set), and a lapsed one explains its own status. An
-unexplained status on an issue quiet for longer is stale. A closed issue is held by
-nobody.
+`{'session': '', 'why': ...}`. A closed issue is held by nobody.
 
 ```pycon
 >>> t = datetime(2026, 12, 4, tzinfo=timezone.utc)
@@ -214,13 +204,10 @@ nobody.
 []
 >>> holders([], status='In progress', updated_at='2026-11-01T00:00:00Z', now=t)
 []
->>> r = Claim('a', 'released', '', '', 1)
->>> holders([r], status='In progress', now=t)[0]['session']
-''
 ```
 
 * **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### crowsnest.ghclaims.local_claims(store=None, , now=None)
 
@@ -263,7 +250,7 @@ True
 ```
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.ghclaims.parse_target(text)
 
