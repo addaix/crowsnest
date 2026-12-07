@@ -713,6 +713,8 @@ class PublishSettings:
     owed: bool = False
     blocked: bool = False
     questions: bool = False
+    #: A Check button on each Owed row (#512): needs ``owed`` and a console.
+    owed_check: bool = False
 
 
 def publish_settings(*, path: str | Path | None = None) -> PublishSettings:
@@ -728,6 +730,7 @@ def publish_settings(*, path: str | Path | None = None) -> PublishSettings:
         # actions = true               # write a generated action line per Needs-you item
         # owed = true                  # an Owed register: openloops' manual-task issues
         # blocked = true               # a Free to proceed register: issues whose blockers closed
+        # owed_check = true            # a Check button per Owed row (held ask; needs owed, console)
 
     A key the table does not know is an error, as in ``[attention]``, and so is giving
     both: which one wins would be a guess.
@@ -760,7 +763,7 @@ def publish_settings(*, path: str | Path | None = None) -> PublishSettings:
             f"{file}: [{PUBLISH_KEY}] console must be a string, not {console!r}"
         )
     flags = {}
-    for flag in ("refs", "actions", "owed", "blocked", "questions"):
+    for flag in ("refs", "actions", "owed", "blocked", "questions", "owed_check"):
         flags[flag] = table.get(flag, False)
         if not isinstance(flags[flag], bool):
             raise ValueError(  # noqa: TRY004

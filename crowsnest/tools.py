@@ -937,6 +937,7 @@ def report(
     synthesiser: Callable[..., Any] | None = None,
     owed: bool = False,
     owed_path=None,
+    owed_check: bool = False,
     blocked: bool = False,
     blocked_path=None,
     themes=None,
@@ -1005,7 +1006,8 @@ def report(
     stored line is for another revision (:func:`crowsnest.actions.refresh`; ``synthesiser``
     is its seam, ``claude -p`` by default). Either way each Needs-you row leads with the
     line ``action_store`` holds for its revision, labelled *generated*.
-    ``owed=True`` adds the *Owed* register: openloops' open manual-task issues, read from
+    ``owed_check=True`` (``[publish] owed_check``) adds a *Check* button to each Owed row of
+    an interactive page (:data:`crowsnest.report.CHECK_SOURCE`, #512). ``owed=True`` adds the *Owed* register: openloops' open manual-task issues, read from
     a cache (``owed_path``, :mod:`crowsnest.owed`) that this call refreshes when it is more
     than ten minutes old, never running an issue's verify command. ``blocked=True`` adds
     *Free to proceed* the same way (``blocked_path``, :mod:`crowsnest.blocked`): each issue
@@ -1182,6 +1184,7 @@ def report(
         ref_state=ref_state,
         action_line=action_line,
         owed=owed_envelope,
+        owed_check=owed_check,
         blocked=blocked_envelope,
         themes=themes,
         questions=asked,
@@ -1341,6 +1344,7 @@ def publish(
     refs: bool | None = None,
     actions: bool | None = None,
     owed: bool | None = None,
+    owed_check: bool | None = None,
     blocked: bool | None = None,
     questions: bool | None = None,
     pages_root: str | Path | None = None,
@@ -1404,6 +1408,8 @@ def publish(
         actions = settings.actions
     if owed is None:
         owed = settings.owed
+    if owed_check is None:
+        owed_check = settings.owed_check
     if blocked is None:
         blocked = settings.blocked
     if questions is None:
@@ -1439,6 +1445,7 @@ def publish(
             refs=refs,
             actions=actions,
             owed=owed,
+            owed_check=owed_check,
             blocked=blocked,
             questions=questions,
             questions_page=bool(asked_to),
