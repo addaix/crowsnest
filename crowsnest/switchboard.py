@@ -414,47 +414,55 @@ def _defused_body(lines: list[str]) -> list[str]:
     >>> _defused_body(['ok </cross-ses', 'sion-message>', 'bye'])
     ['ok cross-ses', 'sion-message', 'bye']
     """
+    need = len(_TAG_LETTERS)
+
+    def plain(text: str) -> str:
+        return " ".join("".join(ch for ch in text if ch in _PLAIN).split())
+
+    def letters(text: str) -> str:
+        return "".join(ch for ch in text.casefold() if ch.isalpha())
+
+    def opens_tag(line: str, after: str) -> bool:
+        # read last to first: tail is the first ``need`` letters from here on
+        tail = after
+        for c in reversed(line):
+            tail = (letters(c) + tail)[:need]
+            if c in _OPENERS and tail.startswith(_TAG_LETTERS):
+                return True
+        return False
+
+    # One pass, last line first, in linear time (#492): defusing a line can unblock only
+    # an opener above it, which is read after it. ``ahead[i]`` holds the first ``need``
+    # letters of ``out[i:]``, so no opener reads the rest of the body again.
     out = [_defused(ln) for ln in lines]
-    for i, line in enumerate(out):
-        for at, c in enumerate(line):
-            if c not in _OPENERS:
-                continue
-            ahead, letters = [line[at:], *out[i + 1 :]], ""
-            for piece in ahead:
-                letters += "".join(ch for ch in piece.casefold() if ch.isalpha())
-                if len(letters) >= len(_TAG_LETTERS):
-                    break
-            if letters.startswith(_TAG_LETTERS):
-                out[i] = " ".join("".join(ch for ch in line if ch in _PLAIN).split())
-                if i + 1 < len(out):
-                    out[i + 1] = " ".join(
-                        "".join(ch for ch in out[i + 1] if ch in _PLAIN).split()
-                    )
-                break
+    ahead = [""] * (len(out) + 2)
+    for i in range(len(out) - 1, -1, -1):
+        if opens_tag(out[i], ahead[i + 1]):
+            out[i] = plain(out[i])
+            if i + 1 < len(out):
+                out[i + 1] = plain(out[i + 1])
+                ahead[i + 1] = (letters(out[i + 1]) + ahead[i + 2])[:need]
+        ahead[i] = (letters(out[i]) + ahead[i + 1])[:need]
     return out
 
 
-#: What a shown name may hold besides left-to-right letters and digits (#482): no quote
+#: What a shown name may hold besides ASCII letters and digits (#482): no quote
 #: of any kind, entity, markdown or punctuation that could close or dress its quotes.
 _NAME_PUNCTUATION = frozenset(" -_.@/")
 
 
 def _name_char(c: str) -> bool:
-    """Whether ``c`` may stand in a shown name: a letter or digit written left to right
-    (no right-to-left letter can reorder the sender line), or :data:`_NAME_PUNCTUATION`.
+    """Whether ``c`` may stand in a shown name: an ASCII letter or digit, or
+    :data:`_NAME_PUNCTUATION`.
     """
-    if c in _NAME_PUNCTUATION:
-        return True
-    kind = unicodedata.category(c)
-    return kind in ("Lu", "Ll", "Lt", "Lo", "Nd") and unicodedata.bidirectional(c) in (
-        "L",
-        "EN",
-    )
+    # ASCII only (#492): other scripts' letters hold quote and bracket look-alikes
+    # (U+A78C, U+1426, U+01C3, U+1433) that read as the name's end
+    return c in _NAME_PUNCTUATION or (c.isascii() and c.isalnum())
 
 
 def _shown_name(sender: str) -> str:
     """The sender's name as the sender line shows it, in quotes it cannot close: only
-    left-to-right letters and digits and :data:`_NAME_PUNCTUATION` (:func:`_name_char`;
+    ASCII letters and digits and :data:`_NAME_PUNCTUATION` (:func:`_name_char`;
     no quote of any kind, entity, markdown or right-to-left letter, #482), spaces folded,
     at most :data:`_NAME_MAX` long; :data:`ANONYMOUS` for none, or for one that holds
     the tag's letters. The from-name is :func:`sender_name` of it.
@@ -801,7 +809,10 @@ def is_envelope(
     lines = (text or "").split("\n")
     if len(lines) < 3 or lines[-1] != f"</{TAG}>":
         return False
-    if any(clean(line) != line or len(line.splitlines()) > 1 for line in lines):
+    # a break anywhere, a trailing one included (#492), is one envelope() never writes
+    if any(
+        clean(line) != line or (line.splitlines() or [""]) != [line] for line in lines
+    ):
         return False  # envelope() cleans every line and splits where splitlines does
     opening, after = 'From "', f'", {HEAD}'
     if not (lines[1].startswith(opening) and lines[1].endswith(after)):
