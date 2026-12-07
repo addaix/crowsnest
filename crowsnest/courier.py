@@ -640,6 +640,7 @@ def tick(
     approve_reveal: bool = False,
     owner_sources: Iterable[str] = (),
     owner_keys: Mapping[str, str] | None = None,
+    page_key: str = "",
     screen: Callable[[Mapping], str] | None = None,
     burst: int | Mapping[str, int] = 0,
     limiter: Sequence[Rule] = (),
@@ -1548,6 +1549,13 @@ def tick(
             return withdraw(of, doc, close)
         if source_of(doc) != CONSOLE_SOURCE:
             return close("failed", "only the page itself can approve or decline")
+        if page_key and kind == "approve":
+            # An approve sends a held message under the owner's note, so with the page's key
+            # it must carry the mark only the page server can make, over this decision's
+            # fields and the intent it names (#494). A decline and a withdraw only stop.
+            proof = ownermark.check(doc, page_key, now=now)
+            if not proof:
+                return close("failed", f"not the page's own approval: {proof.why}")
         if of in posted:
             return close("failed", f"{of} was already delivered: nothing was sent again")
         if not DOC_ID.match(of):

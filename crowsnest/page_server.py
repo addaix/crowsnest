@@ -120,6 +120,7 @@ def mk_app(
     max_docs_per_collection: int = MAX_DOCS_PER_COLLECTION,
     session_page_headers: dict[str, str] | None = None,
     title: str = "crow's nest",
+    page_key: str | None = None,
 ):
     """The page server, as a FastAPI app.
 
@@ -138,11 +139,24 @@ def mk_app(
     :param max_docs_per_collection: the most documents a collection may hold (507 past it).
     :param session_page_headers: the headers on every session-page answer (ADR-0033 by default).
     :param title: the app's title.
+    :param page_key: the page's private key (``$CROWSNEST_PAGE_KEY``), 32 bytes in base64.
+        With one, an ``approve`` posted to ``intents`` is signed with it (an
+        :mod:`crowsnest.ownermark` mark over its fields and the intent it names), which a
+        courier configured with ``[courier] page_key`` requires before it sends a held
+        message under the owner's note (#494). The key never leaves this process; without
+        it nothing is signed. Signing needs the ``marks`` extra.
     """
     from fastapi import Depends, FastAPI, HTTPException, Request
     from fastapi.responses import FileResponse, HTMLResponse
 
     hosts_arg, page_arg, store_arg, sessions_arg = hosts, page, store, sessions
+    signing_key = (
+        page_key if page_key is not None else os.environ.get("CROWSNEST_PAGE_KEY")
+    )
+    if signing_key:
+        from crowsnest import ownermark
+
+        ownermark.public_key_of(signing_key)  # refuses a key that is not one, or no extra
     data_root = Path(root).expanduser() if root is not None else DFLT_ROOT
     session_headers = dict(
         SESSION_PAGE_HEADERS if session_page_headers is None else session_page_headers
@@ -277,7 +291,14 @@ def mk_app(
             raise HTTPException(403, "the page may not write here")
         d = _collection_dir(c, host=host)
         doc_id = _new_id()
-        _write_doc(d / f"{doc_id}.json", await _json_object_body(request), new=True)
+        body = await _json_object_body(request)
+        if signing_key and c == "intents" and body.get("kind") == "approve":
+            from crowsnest import ownermark
+
+            # the page's path says so: its own source, and the mark that proves it (#494)
+            body = {**body, "source": "console"}
+            body["mark"] = ownermark.sign(body, signing_key)
+        _write_doc(d / f"{doc_id}.json", body, new=True)
         return {"id": doc_id}
 
     # -- routes -------------------------------------------------------------------

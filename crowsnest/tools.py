@@ -1783,6 +1783,7 @@ def courier(
         approve_reveal=settings.approve_reveal,
         owner_sources=settings.owner_sources,
         owner_keys=settings.owner_keys,
+        page_key=settings.page_key,
         screen=_courier_screen(settings),
         burst=settings.burst_per_minute,
         limiter=(
