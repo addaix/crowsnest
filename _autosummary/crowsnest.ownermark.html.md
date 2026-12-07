@@ -107,6 +107,8 @@ which source, with the mark’s time and nonce, as one canonical JSON line.
 ```pycon
 >>> payload({'kind': 'tell', 'session': 'cn', 'text': 'hi'}, at='t', nonce='n')
 b'{"at":"t","home":"","kind":"tell","nonce":"n","session":"cn","source":"","text":"hi","v":"1"}'
+>>> b'"of":"i1"' in payload({'kind': 'approve', 'of': 'i1'}, at='t', nonce='n')
+True
 ```
 
 * **Return type:**

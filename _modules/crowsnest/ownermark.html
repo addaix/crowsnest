@@ -253,166 +253,172 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="65">
 </span><span data-line="66"><span class="sd">    &gt;&gt;&gt; payload({'kind': 'tell', 'session': 'cn', 'text': 'hi'}, at='t', nonce='n')</span>
 </span><span data-line="67"><span class="sd">    b'{"at":"t","home":"","kind":"tell","nonce":"n","session":"cn","source":"","text":"hi","v":"1"}'</span>
-</span><span data-line="68"><span class="sd">    """</span>
-</span><span data-line="69">    <span class="n">body</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_FIELDS</span><span class="p">}</span>
-</span><span data-line="70">    <span class="n">body</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">v</span><span class="o">=</span><span class="n">VERSION</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="n">nonce</span><span class="p">)</span>
-</span><span data-line="71">    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
-</span><span data-line="72">        <span class="n">body</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">":"</span><span class="p">)</span>
-</span><span data-line="73">    <span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span></div>
+</span><span data-line="68"><span class="sd">    &gt;&gt;&gt; b'"of":"i1"' in payload({'kind': 'approve', 'of': 'i1'}, at='t', nonce='n')</span>
+</span><span data-line="69"><span class="sd">    True</span>
+</span><span data-line="70"><span class="sd">    """</span>
+</span><span data-line="71">    <span class="n">body</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_FIELDS</span><span class="p">}</span>
+</span><span data-line="72">    <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+</span><span data-line="73">        <span class="s2">"of"</span>
+</span><span data-line="74">    <span class="p">):</span>  <span class="c1"># a decision names the intent it decides (#494); no other kind has it</span>
+</span><span data-line="75">        <span class="n">body</span><span class="p">[</span><span class="s2">"of"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="p">[</span><span class="s2">"of"</span><span class="p">])</span>
+</span><span data-line="76">    <span class="n">body</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">v</span><span class="o">=</span><span class="n">VERSION</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="n">nonce</span><span class="p">)</span>
+</span><span data-line="77">    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+</span><span data-line="78">        <span class="n">body</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">":"</span><span class="p">)</span>
+</span><span data-line="79">    <span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span></div>
 
-</span><span data-line="74">
-</span><span data-line="75">
-</span><span data-line="76"><span class="k">def</span><span class="w"> </span><span class="nf">_ed25519</span><span class="p">():</span>
-</span><span data-line="77">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="78">        <span class="kn">from</span><span class="w"> </span><span class="nn">cryptography.hazmat.primitives.asymmetric</span><span class="w"> </span><span class="kn">import</span> <span class="n">ed25519</span>
-</span><span data-line="79">    <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># pragma: no cover -- the marks extra is missing</span>
-</span><span data-line="80">        <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-</span><span data-line="81">            <span class="s2">"checking an owner mark needs the cryptography package: "</span>
-</span><span data-line="82">            <span class="s2">"pip install 'crowsnest[marks]'"</span>
-</span><span data-line="83">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
-</span><span data-line="84">    <span class="k">return</span> <span class="n">ed25519</span>
-</span><span data-line="85">
-</span><span data-line="86">
-</span><span data-line="87"><span class="k">def</span><span class="w"> </span><span class="nf">key_bytes</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
-</span><span data-line="88">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="89">        <span class="n">raw</span> <span class="o">=</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64decode</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">validate</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="90">    <span class="k">except</span> <span class="p">(</span><span class="n">binascii</span><span class="o">.</span><span class="n">Error</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="91">        <span class="n">raw</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">""</span>
-</span><span data-line="92">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">32</span><span class="p">:</span>
-</span><span data-line="93">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> is 32 bytes in standard base64, not </span><span class="si">{</span><span class="n">text</span><span class="si">!r:</span><span class="s2">.20</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="94">    <span class="k">return</span> <span class="n">raw</span>
-</span><span data-line="95">
-</span><span data-line="96">
+</span><span data-line="80">
+</span><span data-line="81">
+</span><span data-line="82"><span class="k">def</span><span class="w"> </span><span class="nf">_ed25519</span><span class="p">():</span>
+</span><span data-line="83">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="84">        <span class="kn">from</span><span class="w"> </span><span class="nn">cryptography.hazmat.primitives.asymmetric</span><span class="w"> </span><span class="kn">import</span> <span class="n">ed25519</span>
+</span><span data-line="85">    <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># pragma: no cover -- the marks extra is missing</span>
+</span><span data-line="86">        <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
+</span><span data-line="87">            <span class="s2">"checking an owner mark needs the cryptography package: "</span>
+</span><span data-line="88">            <span class="s2">"pip install 'crowsnest[marks]'"</span>
+</span><span data-line="89">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+</span><span data-line="90">    <span class="k">return</span> <span class="n">ed25519</span>
+</span><span data-line="91">
+</span><span data-line="92">
+</span><span data-line="93"><span class="k">def</span><span class="w"> </span><span class="nf">key_bytes</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+</span><span data-line="94">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="95">        <span class="n">raw</span> <span class="o">=</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64decode</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">validate</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="96">    <span class="k">except</span> <span class="p">(</span><span class="n">binascii</span><span class="o">.</span><span class="n">Error</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="97">        <span class="n">raw</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">""</span>
+</span><span data-line="98">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">32</span><span class="p">:</span>
+</span><span data-line="99">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> is 32 bytes in standard base64, not </span><span class="si">{</span><span class="n">text</span><span class="si">!r:</span><span class="s2">.20</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="100">    <span class="k">return</span> <span class="n">raw</span>
+</span><span data-line="101">
+</span><span data-line="102">
 <div class="viewcode-block" id="new_key">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ownermark.html#crowsnest.ownermark.new_key">[docs]</a>
-</span><span data-line="97"><span class="k">def</span><span class="w"> </span><span class="nf">new_key</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="98"><span class="w">    </span><span class="sd">"""A new key pair, ``(private, public)``, each 32 bytes in standard base64."""</span>
-</span><span data-line="99">    <span class="kn">from</span><span class="w"> </span><span class="nn">cryptography.hazmat.primitives</span><span class="w"> </span><span class="kn">import</span> <span class="n">serialization</span>
-</span><span data-line="100">
-</span><span data-line="101">    <span class="n">key</span> <span class="o">=</span> <span class="n">_ed25519</span><span class="p">()</span><span class="o">.</span><span class="n">Ed25519PrivateKey</span><span class="o">.</span><span class="n">generate</span><span class="p">()</span>
-</span><span data-line="102">    <span class="n">private</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">private_bytes</span><span class="p">(</span>
-</span><span data-line="103">        <span class="n">serialization</span><span class="o">.</span><span class="n">Encoding</span><span class="o">.</span><span class="n">Raw</span><span class="p">,</span>
-</span><span data-line="104">        <span class="n">serialization</span><span class="o">.</span><span class="n">PrivateFormat</span><span class="o">.</span><span class="n">Raw</span><span class="p">,</span>
-</span><span data-line="105">        <span class="n">serialization</span><span class="o">.</span><span class="n">NoEncryption</span><span class="p">(),</span>
-</span><span data-line="106">    <span class="p">)</span>
-</span><span data-line="107">    <span class="k">return</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64encode</span><span class="p">(</span><span class="n">private</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(),</span> <span class="n">public_key_of</span><span class="p">(</span>
-</span><span data-line="108">        <span class="n">base64</span><span class="o">.</span><span class="n">b64encode</span><span class="p">(</span><span class="n">private</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span>
-</span><span data-line="109">    <span class="p">)</span></div>
+</span><span data-line="103"><span class="k">def</span><span class="w"> </span><span class="nf">new_key</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="104"><span class="w">    </span><span class="sd">"""A new key pair, ``(private, public)``, each 32 bytes in standard base64."""</span>
+</span><span data-line="105">    <span class="kn">from</span><span class="w"> </span><span class="nn">cryptography.hazmat.primitives</span><span class="w"> </span><span class="kn">import</span> <span class="n">serialization</span>
+</span><span data-line="106">
+</span><span data-line="107">    <span class="n">key</span> <span class="o">=</span> <span class="n">_ed25519</span><span class="p">()</span><span class="o">.</span><span class="n">Ed25519PrivateKey</span><span class="o">.</span><span class="n">generate</span><span class="p">()</span>
+</span><span data-line="108">    <span class="n">private</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">private_bytes</span><span class="p">(</span>
+</span><span data-line="109">        <span class="n">serialization</span><span class="o">.</span><span class="n">Encoding</span><span class="o">.</span><span class="n">Raw</span><span class="p">,</span>
+</span><span data-line="110">        <span class="n">serialization</span><span class="o">.</span><span class="n">PrivateFormat</span><span class="o">.</span><span class="n">Raw</span><span class="p">,</span>
+</span><span data-line="111">        <span class="n">serialization</span><span class="o">.</span><span class="n">NoEncryption</span><span class="p">(),</span>
+</span><span data-line="112">    <span class="p">)</span>
+</span><span data-line="113">    <span class="k">return</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64encode</span><span class="p">(</span><span class="n">private</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(),</span> <span class="n">public_key_of</span><span class="p">(</span>
+</span><span data-line="114">        <span class="n">base64</span><span class="o">.</span><span class="n">b64encode</span><span class="p">(</span><span class="n">private</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span>
+</span><span data-line="115">    <span class="p">)</span></div>
 
-</span><span data-line="110">
-</span><span data-line="111">
+</span><span data-line="116">
+</span><span data-line="117">
 <div class="viewcode-block" id="public_key_of">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ownermark.html#crowsnest.ownermark.public_key_of">[docs]</a>
-</span><span data-line="112"><span class="k">def</span><span class="w"> </span><span class="nf">public_key_of</span><span class="p">(</span><span class="n">private</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="113"><span class="w">    </span><span class="sd">"""The public key that checks what ``private`` signs."""</span>
-</span><span data-line="114">    <span class="kn">from</span><span class="w"> </span><span class="nn">cryptography.hazmat.primitives</span><span class="w"> </span><span class="kn">import</span> <span class="n">serialization</span>
-</span><span data-line="115">
-</span><span data-line="116">    <span class="n">key</span> <span class="o">=</span> <span class="n">_ed25519</span><span class="p">()</span><span class="o">.</span><span class="n">Ed25519PrivateKey</span><span class="o">.</span><span class="n">from_private_bytes</span><span class="p">(</span>
-</span><span data-line="117">        <span class="n">key_bytes</span><span class="p">(</span><span class="n">private</span><span class="p">,</span> <span class="s2">"a private key"</span><span class="p">)</span>
-</span><span data-line="118">    <span class="p">)</span>
-</span><span data-line="119">    <span class="n">public</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">public_key</span><span class="p">()</span><span class="o">.</span><span class="n">public_bytes</span><span class="p">(</span>
-</span><span data-line="120">        <span class="n">serialization</span><span class="o">.</span><span class="n">Encoding</span><span class="o">.</span><span class="n">Raw</span><span class="p">,</span> <span class="n">serialization</span><span class="o">.</span><span class="n">PublicFormat</span><span class="o">.</span><span class="n">Raw</span>
-</span><span data-line="121">    <span class="p">)</span>
-</span><span data-line="122">    <span class="k">return</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64encode</span><span class="p">(</span><span class="n">public</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span></div>
+</span><span data-line="118"><span class="k">def</span><span class="w"> </span><span class="nf">public_key_of</span><span class="p">(</span><span class="n">private</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="119"><span class="w">    </span><span class="sd">"""The public key that checks what ``private`` signs."""</span>
+</span><span data-line="120">    <span class="kn">from</span><span class="w"> </span><span class="nn">cryptography.hazmat.primitives</span><span class="w"> </span><span class="kn">import</span> <span class="n">serialization</span>
+</span><span data-line="121">
+</span><span data-line="122">    <span class="n">key</span> <span class="o">=</span> <span class="n">_ed25519</span><span class="p">()</span><span class="o">.</span><span class="n">Ed25519PrivateKey</span><span class="o">.</span><span class="n">from_private_bytes</span><span class="p">(</span>
+</span><span data-line="123">        <span class="n">key_bytes</span><span class="p">(</span><span class="n">private</span><span class="p">,</span> <span class="s2">"a private key"</span><span class="p">)</span>
+</span><span data-line="124">    <span class="p">)</span>
+</span><span data-line="125">    <span class="n">public</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">public_key</span><span class="p">()</span><span class="o">.</span><span class="n">public_bytes</span><span class="p">(</span>
+</span><span data-line="126">        <span class="n">serialization</span><span class="o">.</span><span class="n">Encoding</span><span class="o">.</span><span class="n">Raw</span><span class="p">,</span> <span class="n">serialization</span><span class="o">.</span><span class="n">PublicFormat</span><span class="o">.</span><span class="n">Raw</span>
+</span><span data-line="127">    <span class="p">)</span>
+</span><span data-line="128">    <span class="k">return</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64encode</span><span class="p">(</span><span class="n">public</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span></div>
 
-</span><span data-line="123">
-</span><span data-line="124">
+</span><span data-line="129">
+</span><span data-line="130">
 <div class="viewcode-block" id="sign">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ownermark.html#crowsnest.ownermark.sign">[docs]</a>
-</span><span data-line="125"><span class="k">def</span><span class="w"> </span><span class="nf">sign</span><span class="p">(</span><span class="n">doc</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">private</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="126"><span class="w">    </span><span class="sd">"""The mark for ``doc`` (its fields as :func:`crowsnest.intents.put` stores them),</span>
-</span><span data-line="127"><span class="sd">    made with ``private``: what the source's own writer adds, never the courier."""</span>
-</span><span data-line="128">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span data-line="129">    <span class="n">at</span> <span class="o">=</span> <span class="n">moment</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="n">_STAMP</span><span class="p">)</span>
-</span><span data-line="130">    <span class="n">nonce</span> <span class="o">=</span> <span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
-</span><span data-line="131">    <span class="n">key</span> <span class="o">=</span> <span class="n">_ed25519</span><span class="p">()</span><span class="o">.</span><span class="n">Ed25519PrivateKey</span><span class="o">.</span><span class="n">from_private_bytes</span><span class="p">(</span>
-</span><span data-line="132">        <span class="n">key_bytes</span><span class="p">(</span><span class="n">private</span><span class="p">,</span> <span class="s2">"a private key"</span><span class="p">)</span>
-</span><span data-line="133">    <span class="p">)</span>
-</span><span data-line="134">    <span class="n">signature</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">payload</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="n">nonce</span><span class="p">))</span>
-</span><span data-line="135">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">VERSION</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">at</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">nonce</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">base64</span><span class="o">.</span><span class="n">urlsafe_b64encode</span><span class="p">(</span><span class="n">signature</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'='</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span></div>
+</span><span data-line="131"><span class="k">def</span><span class="w"> </span><span class="nf">sign</span><span class="p">(</span><span class="n">doc</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">private</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="132"><span class="w">    </span><span class="sd">"""The mark for ``doc`` (its fields as :func:`crowsnest.intents.put` stores them),</span>
+</span><span data-line="133"><span class="sd">    made with ``private``: what the source's own writer adds, never the courier."""</span>
+</span><span data-line="134">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="135">    <span class="n">at</span> <span class="o">=</span> <span class="n">moment</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="n">_STAMP</span><span class="p">)</span>
+</span><span data-line="136">    <span class="n">nonce</span> <span class="o">=</span> <span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+</span><span data-line="137">    <span class="n">key</span> <span class="o">=</span> <span class="n">_ed25519</span><span class="p">()</span><span class="o">.</span><span class="n">Ed25519PrivateKey</span><span class="o">.</span><span class="n">from_private_bytes</span><span class="p">(</span>
+</span><span data-line="138">        <span class="n">key_bytes</span><span class="p">(</span><span class="n">private</span><span class="p">,</span> <span class="s2">"a private key"</span><span class="p">)</span>
+</span><span data-line="139">    <span class="p">)</span>
+</span><span data-line="140">    <span class="n">signature</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">payload</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="n">nonce</span><span class="p">))</span>
+</span><span data-line="141">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">VERSION</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">at</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">nonce</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">base64</span><span class="o">.</span><span class="n">urlsafe_b64encode</span><span class="p">(</span><span class="n">signature</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'='</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span></div>
 
-</span><span data-line="136">
-</span><span data-line="137">
+</span><span data-line="142">
+</span><span data-line="143">
 <div class="viewcode-block" id="nonce_of">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ownermark.html#crowsnest.ownermark.nonce_of">[docs]</a>
-</span><span data-line="138"><span class="k">def</span><span class="w"> </span><span class="nf">nonce_of</span><span class="p">(</span><span class="n">mark</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="139"><span class="w">    </span><span class="sd">"""The nonce of a mark in this module's shape, else ``""``.</span>
-</span><span data-line="140">
-</span><span data-line="141"><span class="sd">    &gt;&gt;&gt; nonce_of('1.20260101T000000Z.' + 'a' * 32 + '.' + 'A' * 86) == 'a' * 32</span>
-</span><span data-line="142"><span class="sd">    True</span>
-</span><span data-line="143"><span class="sd">    """</span>
-</span><span data-line="144">    <span class="n">got</span> <span class="o">=</span> <span class="n">_MARK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">mark</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mark</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="145">    <span class="k">return</span> <span class="n">got</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="k">if</span> <span class="n">got</span> <span class="k">else</span> <span class="s2">""</span></div>
-
+</span><span data-line="144"><span class="k">def</span><span class="w"> </span><span class="nf">nonce_of</span><span class="p">(</span><span class="n">mark</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="145"><span class="w">    </span><span class="sd">"""The nonce of a mark in this module's shape, else ``""``.</span>
 </span><span data-line="146">
-</span><span data-line="147">
+</span><span data-line="147"><span class="sd">    &gt;&gt;&gt; nonce_of('1.20260101T000000Z.' + 'a' * 32 + '.' + 'A' * 86) == 'a' * 32</span>
+</span><span data-line="148"><span class="sd">    True</span>
+</span><span data-line="149"><span class="sd">    """</span>
+</span><span data-line="150">    <span class="n">got</span> <span class="o">=</span> <span class="n">_MARK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">mark</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mark</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="151">    <span class="k">return</span> <span class="n">got</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="k">if</span> <span class="n">got</span> <span class="k">else</span> <span class="s2">""</span></div>
+
+</span><span data-line="152">
+</span><span data-line="153">
 <div class="viewcode-block" id="Checked">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ownermark.html#crowsnest.ownermark.Checked">[docs]</a>
-</span><span data-line="148"><span class="k">class</span><span class="w"> </span><span class="nc">Checked</span><span class="p">(</span><span class="nb">tuple</span><span class="p">):</span>
-</span><span data-line="149"><span class="w">    </span><span class="sd">"""What :func:`check` found: ``(nonce, why)``. ``why`` is empty when the mark holds."""</span>
-</span><span data-line="150">
-</span><span data-line="151">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">()</span>
-</span><span data-line="152">
-</span><span data-line="153">    <span class="k">def</span><span class="w"> </span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">nonce</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">):</span>
-</span><span data-line="154">        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="p">(</span><span class="n">nonce</span><span class="p">,</span> <span class="n">why</span><span class="p">))</span>
-</span><span data-line="155">
-</span><span data-line="156">    <span class="nd">@property</span>
-</span><span data-line="157">    <span class="k">def</span><span class="w"> </span><span class="nf">nonce</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="158">        <span class="k">return</span> <span class="bp">self</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="159">
-</span><span data-line="160">    <span class="nd">@property</span>
-</span><span data-line="161">    <span class="k">def</span><span class="w"> </span><span class="nf">why</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="162">        <span class="k">return</span> <span class="bp">self</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-</span><span data-line="163">
-</span><span data-line="164">    <span class="k">def</span><span class="w"> </span><span class="fm">__bool__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="165">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nonce</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">why</span></div>
+</span><span data-line="154"><span class="k">class</span><span class="w"> </span><span class="nc">Checked</span><span class="p">(</span><span class="nb">tuple</span><span class="p">):</span>
+</span><span data-line="155"><span class="w">    </span><span class="sd">"""What :func:`check` found: ``(nonce, why)``. ``why`` is empty when the mark holds."""</span>
+</span><span data-line="156">
+</span><span data-line="157">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="158">
+</span><span data-line="159">    <span class="k">def</span><span class="w"> </span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">nonce</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">):</span>
+</span><span data-line="160">        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="p">(</span><span class="n">nonce</span><span class="p">,</span> <span class="n">why</span><span class="p">))</span>
+</span><span data-line="161">
+</span><span data-line="162">    <span class="nd">@property</span>
+</span><span data-line="163">    <span class="k">def</span><span class="w"> </span><span class="nf">nonce</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="164">        <span class="k">return</span> <span class="bp">self</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="165">
+</span><span data-line="166">    <span class="nd">@property</span>
+</span><span data-line="167">    <span class="k">def</span><span class="w"> </span><span class="nf">why</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="168">        <span class="k">return</span> <span class="bp">self</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+</span><span data-line="169">
+</span><span data-line="170">    <span class="k">def</span><span class="w"> </span><span class="fm">__bool__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="171">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nonce</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">why</span></div>
 
-</span><span data-line="166">
-</span><span data-line="167">
+</span><span data-line="172">
+</span><span data-line="173">
 <div class="viewcode-block" id="check">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ownermark.html#crowsnest.ownermark.check">[docs]</a>
-</span><span data-line="168"><span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="n">doc</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">public</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Checked</span><span class="p">:</span>
-</span><span data-line="169"><span class="w">    </span><span class="sd">"""Whether ``doc``'s ``mark`` was made for exactly these fields with the private key</span>
-</span><span data-line="170"><span class="sd">    of ``public``, at most :data:`MAX_AGE` before ``now``: a :class:`Checked`, true when</span>
-</span><span data-line="171"><span class="sd">    it holds. Never raises; every reason it refuses is a short phrase.</span>
-</span><span data-line="172">
-</span><span data-line="173"><span class="sd">    &gt;&gt;&gt; check({'kind': 'tell', 'session': 'cn', 'text': 'hi'}, 'AAAA').why</span>
-</span><span data-line="174"><span class="sd">    'no owner mark'</span>
-</span><span data-line="175"><span class="sd">    """</span>
-</span><span data-line="176">    <span class="n">mark</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mark"</span><span class="p">)</span>
-</span><span data-line="177">    <span class="k">if</span> <span class="ow">not</span> <span class="n">mark</span><span class="p">:</span>
-</span><span data-line="178">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">why</span><span class="o">=</span><span class="s2">"no owner mark"</span><span class="p">)</span>
-</span><span data-line="179">    <span class="n">got</span> <span class="o">=</span> <span class="n">_MARK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">mark</span><span class="p">))</span>
-</span><span data-line="180">    <span class="k">if</span> <span class="n">got</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="181">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">why</span><span class="o">=</span><span class="s2">"an owner mark this courier cannot read"</span><span class="p">)</span>
-</span><span data-line="182">    <span class="n">at</span><span class="p">,</span> <span class="n">nonce</span><span class="p">,</span> <span class="n">signature</span> <span class="o">=</span> <span class="n">got</span><span class="o">.</span><span class="n">groups</span><span class="p">()</span>
-</span><span data-line="183">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="184">        <span class="n">made</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">strptime</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">_STAMP</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="185">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="186">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">why</span><span class="o">=</span><span class="s2">"an owner mark this courier cannot read"</span><span class="p">)</span>
-</span><span data-line="187">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span data-line="188">    <span class="k">if</span> <span class="n">made</span> <span class="o">&gt;</span> <span class="n">moment</span> <span class="o">+</span> <span class="n">SKEW</span><span class="p">:</span>
-</span><span data-line="189">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">nonce</span><span class="p">,</span> <span class="s2">"an owner mark made in the future"</span><span class="p">)</span>
-</span><span data-line="190">    <span class="k">if</span> <span class="n">moment</span> <span class="o">-</span> <span class="n">made</span> <span class="o">&gt;</span> <span class="n">MAX_AGE</span><span class="p">:</span>
-</span><span data-line="191">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">nonce</span><span class="p">,</span> <span class="s2">"an owner mark too old to take"</span><span class="p">)</span>
-</span><span data-line="192">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="193">        <span class="n">ed25519</span> <span class="o">=</span> <span class="n">_ed25519</span><span class="p">()</span>
-</span><span data-line="194">        <span class="kn">from</span><span class="w"> </span><span class="nn">cryptography.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">InvalidSignature</span>
-</span><span data-line="195">
-</span><span data-line="196">        <span class="n">key</span> <span class="o">=</span> <span class="n">ed25519</span><span class="o">.</span><span class="n">Ed25519PublicKey</span><span class="o">.</span><span class="n">from_public_bytes</span><span class="p">(</span>
-</span><span data-line="197">            <span class="n">key_bytes</span><span class="p">(</span><span class="n">public</span><span class="p">,</span> <span class="s2">"a public key"</span><span class="p">)</span>
-</span><span data-line="198">        <span class="p">)</span>
-</span><span data-line="199">        <span class="n">key</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span>
-</span><span data-line="200">            <span class="n">base64</span><span class="o">.</span><span class="n">urlsafe_b64decode</span><span class="p">(</span><span class="n">signature</span> <span class="o">+</span> <span class="s2">"=="</span><span class="p">),</span>
-</span><span data-line="201">            <span class="n">payload</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="n">nonce</span><span class="p">),</span>
-</span><span data-line="202">        <span class="p">)</span>
-</span><span data-line="203">    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
-</span><span data-line="204">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">nonce</span><span class="p">,</span> <span class="s2">"owner marks cannot be checked here (crowsnest[marks])"</span><span class="p">)</span>
-</span><span data-line="205">    <span class="k">except</span> <span class="n">InvalidSignature</span><span class="p">:</span>
-</span><span data-line="206">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">nonce</span><span class="p">,</span> <span class="s2">"an owner mark that does not match this message"</span><span class="p">)</span>
-</span><span data-line="207">    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="n">binascii</span><span class="o">.</span><span class="n">Error</span><span class="p">):</span>
-</span><span data-line="208">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">nonce</span><span class="p">,</span> <span class="s2">"an owner key this courier cannot read"</span><span class="p">)</span>
-</span><span data-line="209">    <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">nonce</span><span class="p">)</span></div>
+</span><span data-line="174"><span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="n">doc</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">public</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Checked</span><span class="p">:</span>
+</span><span data-line="175"><span class="w">    </span><span class="sd">"""Whether ``doc``'s ``mark`` was made for exactly these fields with the private key</span>
+</span><span data-line="176"><span class="sd">    of ``public``, at most :data:`MAX_AGE` before ``now``: a :class:`Checked`, true when</span>
+</span><span data-line="177"><span class="sd">    it holds. Never raises; every reason it refuses is a short phrase.</span>
+</span><span data-line="178">
+</span><span data-line="179"><span class="sd">    &gt;&gt;&gt; check({'kind': 'tell', 'session': 'cn', 'text': 'hi'}, 'AAAA').why</span>
+</span><span data-line="180"><span class="sd">    'no owner mark'</span>
+</span><span data-line="181"><span class="sd">    """</span>
+</span><span data-line="182">    <span class="n">mark</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mark"</span><span class="p">)</span>
+</span><span data-line="183">    <span class="k">if</span> <span class="ow">not</span> <span class="n">mark</span><span class="p">:</span>
+</span><span data-line="184">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">why</span><span class="o">=</span><span class="s2">"no owner mark"</span><span class="p">)</span>
+</span><span data-line="185">    <span class="n">got</span> <span class="o">=</span> <span class="n">_MARK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">mark</span><span class="p">))</span>
+</span><span data-line="186">    <span class="k">if</span> <span class="n">got</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="187">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">why</span><span class="o">=</span><span class="s2">"an owner mark this courier cannot read"</span><span class="p">)</span>
+</span><span data-line="188">    <span class="n">at</span><span class="p">,</span> <span class="n">nonce</span><span class="p">,</span> <span class="n">signature</span> <span class="o">=</span> <span class="n">got</span><span class="o">.</span><span class="n">groups</span><span class="p">()</span>
+</span><span data-line="189">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="190">        <span class="n">made</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">strptime</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">_STAMP</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="191">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="192">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">why</span><span class="o">=</span><span class="s2">"an owner mark this courier cannot read"</span><span class="p">)</span>
+</span><span data-line="193">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="194">    <span class="k">if</span> <span class="n">made</span> <span class="o">&gt;</span> <span class="n">moment</span> <span class="o">+</span> <span class="n">SKEW</span><span class="p">:</span>
+</span><span data-line="195">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">nonce</span><span class="p">,</span> <span class="s2">"an owner mark made in the future"</span><span class="p">)</span>
+</span><span data-line="196">    <span class="k">if</span> <span class="n">moment</span> <span class="o">-</span> <span class="n">made</span> <span class="o">&gt;</span> <span class="n">MAX_AGE</span><span class="p">:</span>
+</span><span data-line="197">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">nonce</span><span class="p">,</span> <span class="s2">"an owner mark too old to take"</span><span class="p">)</span>
+</span><span data-line="198">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="199">        <span class="n">ed25519</span> <span class="o">=</span> <span class="n">_ed25519</span><span class="p">()</span>
+</span><span data-line="200">        <span class="kn">from</span><span class="w"> </span><span class="nn">cryptography.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">InvalidSignature</span>
+</span><span data-line="201">
+</span><span data-line="202">        <span class="n">key</span> <span class="o">=</span> <span class="n">ed25519</span><span class="o">.</span><span class="n">Ed25519PublicKey</span><span class="o">.</span><span class="n">from_public_bytes</span><span class="p">(</span>
+</span><span data-line="203">            <span class="n">key_bytes</span><span class="p">(</span><span class="n">public</span><span class="p">,</span> <span class="s2">"a public key"</span><span class="p">)</span>
+</span><span data-line="204">        <span class="p">)</span>
+</span><span data-line="205">        <span class="n">key</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span>
+</span><span data-line="206">            <span class="n">base64</span><span class="o">.</span><span class="n">urlsafe_b64decode</span><span class="p">(</span><span class="n">signature</span> <span class="o">+</span> <span class="s2">"=="</span><span class="p">),</span>
+</span><span data-line="207">            <span class="n">payload</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="n">nonce</span><span class="p">),</span>
+</span><span data-line="208">        <span class="p">)</span>
+</span><span data-line="209">    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+</span><span data-line="210">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">nonce</span><span class="p">,</span> <span class="s2">"owner marks cannot be checked here (crowsnest[marks])"</span><span class="p">)</span>
+</span><span data-line="211">    <span class="k">except</span> <span class="n">InvalidSignature</span><span class="p">:</span>
+</span><span data-line="212">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">nonce</span><span class="p">,</span> <span class="s2">"an owner mark that does not match this message"</span><span class="p">)</span>
+</span><span data-line="213">    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="n">binascii</span><span class="o">.</span><span class="n">Error</span><span class="p">):</span>
+</span><span data-line="214">        <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">nonce</span><span class="p">,</span> <span class="s2">"an owner key this courier cannot read"</span><span class="p">)</span>
+</span><span data-line="215">    <span class="k">return</span> <span class="n">Checked</span><span class="p">(</span><span class="n">nonce</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -441,7 +447,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=1cc5c4d2"></script>
+      <script src="../../_static/documentation_options.js?v=f4df6710"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

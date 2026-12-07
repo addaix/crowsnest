@@ -358,6 +358,8 @@ it holds. Never raises; every reason it refuses is a short phrase.</p>
 which source, with the mark’s time and nonce, as one canonical JSON line.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">payload</span><span class="p">({</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'tell'</span><span class="p">,</span> <span class="s1">'session'</span><span class="p">:</span> <span class="s1">'cn'</span><span class="p">,</span> <span class="s1">'text'</span><span class="p">:</span> <span class="s1">'hi'</span><span class="p">},</span> <span class="n">at</span><span class="o">=</span><span class="s1">'t'</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="s1">'n'</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">b'{"at":"t","home":"","kind":"tell","nonce":"n","session":"cn","source":"","text":"hi","v":"1"}'</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="sa">b</span><span class="s1">'"of":"i1"'</span> <span class="ow">in</span> <span class="n">payload</span><span class="p">({</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'approve'</span><span class="p">,</span> <span class="s1">'of'</span><span class="p">:</span> <span class="s1">'i1'</span><span class="p">},</span> <span class="n">at</span><span class="o">=</span><span class="s1">'t'</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="s1">'n'</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">True</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -432,7 +434,7 @@ made with <code class="docutils literal notranslate"><span class="pre">private</
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=1cc5c4d2"></script>
+      <script src="../_static/documentation_options.js?v=f4df6710"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

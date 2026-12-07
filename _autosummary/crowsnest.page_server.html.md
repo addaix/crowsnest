@@ -52,7 +52,7 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 | [`mk_app`](#crowsnest.page_server.mk_app)(\*[, root, page, store, hosts, ...])   | The page server, as a FastAPI app.   |
 |------------------------------------------------------------------------------------------------|--------------------------------------|
 
-### crowsnest.page_server.mk_app(, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest")
+### crowsnest.page_server.mk_app(, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None)
 
 The page server, as a FastAPI app.
 
@@ -72,3 +72,12 @@ request, so a test or a running process may change the environment.
   * **max_docs_per_collection** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – the most documents a collection may hold (507 past it).
   * **session_page_headers** ([`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the headers on every session-page answer (ADR-0033 by default).
   * **title** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – the app’s title.
+  * **page_key** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – 
+
+    the page’s private key (`$CROWSNEST_PAGE_KEY`), 32 bytes in base64.
+    With one, an `approve` posted to `intents` is signed with it (an
+    [`crowsnest.ownermark`](crowsnest.ownermark.html.md#module-crowsnest.ownermark) mark over its fields and the intent it names), which a
+    > courier configured with `[courier] page_key` requires before it sends a held
+    > message under the owner’s note (#494). The key never leaves this process; without
+    > it nothing is signed. Signing needs the `marks` extra (`crowsnest[server,marks]`), and
+    > the key protects only if no session user can read this process’s environment.
