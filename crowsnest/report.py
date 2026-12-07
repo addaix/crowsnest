@@ -168,6 +168,20 @@ _owed: contextvars.ContextVar = contextvars.ContextVar(
     "crowsnest_report_owed", default=None
 )
 
+#: Whether the Owed register draws a Check button per row (#512), for one call.
+_owed_check: contextvars.ContextVar = contextvars.ContextVar(
+    "crowsnest_report_owed_check", default=False
+)
+
+#: The source of a Check button's intent. It is not ``console``: the page's own taps speak
+#: for the owner, a check is a request to a session. A courier that lists it in
+#: ``approve_sources`` holds each one in Approvals for the owner's tap, then the lookout
+#: gets it; unlisted, it reaches the lookout as a relayed request, never as the owner's.
+CHECK_SOURCE = "owed-check"
+
+#: What a Check button asks: the lookout, since the check is a worker's to dispatch.
+CHECK_TARGET = "lookout"
+
 #: What is free to proceed, for one :func:`render_report` call: openloops' blocked envelope
 #: (:mod:`crowsnest.blocked`), or ``None`` for a page without the register.
 _blocked: contextvars.ContextVar = contextvars.ContextVar(
@@ -964,6 +978,17 @@ CONSOLE_SCRIPT = r"""
   });
   const refresh = document.querySelector("[data-kind=refresh]");
   if (refresh) refresh.addEventListener("click", () => submit("refresh", "", "", ""));
+  // A Check button on an Owed row (#512): one ask with the fixed brief the page was
+  // rendered with, from its own source so the courier can hold it for the owner's tap.
+  document.querySelectorAll("button[data-check]").forEach((b) => b.addEventListener("click", async () => {
+    b.disabled = true;
+    const at = new Date().toISOString();
+    try {
+      await intents.add({ kind: "ask", session: b.dataset.target || "", home: "", text: b.dataset.text || "",
+        at, status: "queued", source: b.dataset.source || "" });
+      say("queued a check at " + at.slice(11, 19) + " UTC: it waits in Approvals if the courier holds it");
+    } catch (e) { b.disabled = false; say("could not queue: " + codeOf(e)); }
+  }));
   const log = document.getElementById("console-log");
 
   // Held voice messages (#137): an intent the courier is holding for this page's owner,
@@ -2710,6 +2735,31 @@ def _fetched_note(safe: _Sanitizer, envelope: Mapping) -> str:
     return note
 
 
+def _check_button(row: Mapping) -> str:
+    """The Check button of one Owed row (#512): empty unless the page is interactive and
+    asked for it (``owed_check``). Its ``data-text`` is openloops' fixed check brief for
+    the row's issue, built here from the row's own ``repo`` and ``number`` (never from
+    typed text, never from the title), so a tap queues exactly that ask. A row whose
+    reference openloops cannot parse gets no button, and neither does one whose brief
+    cannot be made.
+    """
+    if not _owed_check.get():
+        return ""
+    try:
+        from openloops.checks import check_brief
+
+        number = int(row.get("number"))
+        brief = check_brief(f"{row.get('repo') or ''!s}#{number}")
+    except (ImportError, ValueError, TypeError, KeyError):
+        return ""
+    return (
+        ' <button type="button" class="owed-check" data-check data-console hidden'
+        f' data-target="{_html.escape(CHECK_TARGET, quote=True)}"'
+        f' data-source="{_html.escape(CHECK_SOURCE, quote=True)}"'
+        f' data-text="{_html.escape(brief, quote=True)}">Check</button>'
+    )
+
+
 #: How an owed issue's state reads, and where it sorts: done first (a click finishes it),
 #: then open, then what could not be checked.
 _OWED_STATES = {"discharged": ("done", 0), "open": ("open", 1), "unknown": ("?", 2)}
@@ -2770,7 +2820,8 @@ def _owed_register(
             f'<span class="thin-age">{_days(r, "age_days")}d</span>'
             f'<p class="thin-ask">{link} <span class="owed-title">'
             f"{safe.text(str(r.get('title') or ''))}</span>"
-            f' <span class="owed-state">{safe.text(word)}</span>{by}</p></li>'
+            f' <span class="owed-state">{safe.text(word)}</span>{by}'
+            f"{_check_button(r)}</p></li>"
         )
     body = (
         f'<ul class="thins">{"".join(items)}</ul>'
@@ -5181,6 +5232,7 @@ def render_report(
     ref_state=None,
     action_line=None,
     owed=None,
+    owed_check: bool = False,
     blocked=None,
     themes=None,
     questions=None,
@@ -5320,6 +5372,7 @@ def render_report(
     ref_token = _ref_state.set(ref_state)
     action_token = _action_line.set(action_line)
     owed_token = _owed.set(owed)
+    owed_check_token = _owed_check.set(bool(owed_check) and interactive)
     blocked_token = _blocked.set(blocked)
     table = themes if isinstance(themes, _themes.Themes) else _themes.Themes.of(themes)
     theme_token = _theme_of.set(
@@ -5361,6 +5414,7 @@ def render_report(
         _ref_state.reset(ref_token)
         _action_line.reset(action_token)
         _owed.reset(owed_token)
+        _owed_check.reset(owed_check_token)
         _blocked.reset(blocked_token)
         _theme_of.reset(theme_token)
         _open_helper.reset(helper_token)
