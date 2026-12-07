@@ -39,6 +39,9 @@ def test_a_closed_session_is_recorded_with_how_to_find_it_and_get_back(tmp_path)
         state="done: the CSV parser handles quoted commas",
         open_questions="should empty rows be kept?",
     )
+    from crowsnest.ledger import record_session
+
+    record_session("parser", "sid-7", home="main")
     store = {}
     s = _session(7, name="parser", cwd=str(tmp_path))
     _close(tmp_path, [s], days=30, store=store)
@@ -175,3 +178,106 @@ def test_the_config_reads_and_checks_recent_days(tmp_path):
         config.write_text(f"[guard]\nrecent_days = {bad}\n")
         with pytest.raises(ValueError, match="recent_days"):
             guard_settings(path=config)
+
+
+# --- review round: order, ownership, edges --------------------------------------------
+
+
+def test_the_resume_line_is_logged_before_the_record_is_written(tmp_path):
+    log = tmp_path / "reaped.jsonl"
+
+    class Watch(dict):
+        def __setitem__(self, key, value):
+            assert log.exists() and key in log.read_text(), "record before the log"
+            super().__setitem__(key, value)
+
+    store = Watch()
+    _close(tmp_path, [_session(1), _session(2)], days=30, store=store)
+    assert set(store) == {"sid-1", "sid-2"}
+
+
+def test_a_failed_record_is_noted_on_the_result_never_on_the_log(tmp_path):
+    class Broken(dict):
+        def __setitem__(self, key, value):
+            raise OSError("disk full")
+
+    _close(tmp_path, [_session(1)], days=30, store=Broken())
+    (line,) = (tmp_path / "reaped.jsonl").read_text().splitlines()
+    assert "recent" not in json.loads(line)
+
+
+def test_off_the_result_and_log_carry_no_recent_key(tmp_path):
+    out = _close(tmp_path, [_session(1)], days=0, store={})
+    assert "recent" not in out[0]
+    assert "recent" not in json.loads((tmp_path / "reaped.jsonl").read_text())
+
+
+def test_an_inherited_ledger_is_not_taken_for_this_sessions_work(tmp_path):
+    from crowsnest.ledger import record_session
+
+    update_ledger("parser", state="done: someone else's work")
+    record_session("parser", "sid-other", home="main")
+    store = {}
+    _close(tmp_path, [_session(7, name="parser")], days=30, store=store)
+    assert store["sid-7"]["did"] == "" and store["sid-7"]["open"] == ""
+    record_session("parser", "sid-7", home="main")
+    _close(tmp_path, [_session(7, name="parser")], days=30, store=store)
+    assert "someone else" in store["sid-7"]["did"]
+
+
+def test_no_reply_text_is_recorded(tmp_path):
+    from crowsnest.ledger import record_session
+
+    update_ledger("parser", state="done", last_said="REPLY TEXT FROM THE TRANSCRIPT")
+    record_session("parser", "sid-7", home="main")
+    store = {}
+    _close(tmp_path, [_session(7, name="parser")], days=30, store=store)
+    assert "REPLY TEXT" not in json.dumps(store)
+
+
+def test_reap_and_close_hand_the_store_on():
+    import inspect
+
+    for verb in (guard.reap, guard.close):
+        assert "recent_store" in inspect.signature(verb).parameters
+
+
+def test_ranking_puts_more_words_above_newer():
+    now = time.time()
+    store = _store_with(now)
+    got = recent.find("quoted commas blog", store=store, days=30, now=now)
+    assert [d["session_id"] for d in got] == ["a", "b"]  # a holds 2, b (newer) holds 1
+
+
+def test_a_query_of_one_letter_words_matches_nothing():
+    now = time.time()
+    assert recent.find("x y", store=_store_with(now), days=30, now=now) == []
+
+
+def test_a_record_dated_in_the_future_is_neither_shown_nor_kept():
+    now = time.time()
+    store = {"f": {"session_id": "f", "closed_at": recent.stamp(now + 3 * DAY)}}
+    assert recent.find(store=store, days=30, now=now) == []
+    recent.prune(store, days=30, now=now)
+    assert store == {}
+
+
+def test_negative_days_or_limit_are_refused():
+    with pytest.raises(ValueError):
+        recent.find(store={}, days=-1)
+    with pytest.raises(ValueError):
+        recent.find(store={}, limit=-1)
+
+
+def test_prune_on_the_file_store_skips_stray_files(tmp_path):
+    folder = recent.recent_dir()
+    folder.mkdir(parents=True)
+    (folder / "notes.txt").write_text("hi")
+    (folder / "bad.json").write_text("{not json")
+    store = recent.dflt_store()
+    store["old"] = {
+        "session_id": "old",
+        "closed_at": recent.stamp(time.time() - 90 * DAY),
+    }
+    recent.prune(store, days=30)
+    assert sorted(p.name for p in folder.iterdir()) == ["bad.json", "notes.txt"]

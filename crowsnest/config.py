@@ -1816,12 +1816,11 @@ class GuardSettings:
             ):
                 top = " to 100" if key == "pressure_below_percent" else ""
                 raise ValueError(f"{key} must be a number from {low}{top}, not {value!r}")
-        if (
-            not _is_int(self.recent_days)
-            or not 0 <= self.recent_days <= 365  # crowsnest.recent.MAX_DAYS
-        ):
+        from crowsnest.recent import MAX_DAYS
+
+        if not _is_int(self.recent_days) or not 0 <= self.recent_days <= MAX_DAYS:
             raise ValueError(
-                "recent_days must be a whole number of days from 0 to 365, "
+                f"recent_days must be a whole number of days from 0 to {MAX_DAYS}, "
                 f"not {self.recent_days!r}"
             )
         if not isinstance(self.require_done, bool):

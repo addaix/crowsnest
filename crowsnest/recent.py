@@ -1,16 +1,18 @@
 """Recent sessions (#514): one record per closed session, to find it again and go back.
 
 A session closed by the reaper or by name (:func:`crowsnest.guard._close_each`, the one
-loop that ends sessions) is written here first, when ``[guard] recent_days`` is above 0:
-who and where it was, what its ledger says it did and left open, and how to get back to
-it (the resume line, the resume id, the claude.ai link). Records older than the window
-are dropped at each write. A finder reads this small window (:func:`find`, ``crowsnest
+loop that ends sessions) is recorded here once every close of the run is logged, when
+``[guard] recent_days`` is above 0: who and where it was, what its ledger says it did and
+left open (only when the ledger names this session last: a ledger is keyed by name, and
+a new session inherits it), and how to get back to it (the resume line, the resume id,
+the claude.ai link). Records older than the window are dropped once per run. A finder reads this small window (:func:`find`, ``crowsnest
 recent QUERY``) before any deep search over transcripts.
 
 The store is a ``MutableMapping[str, dict]`` keyed by session id (``store=`` on every
 function), by default one JSON file per session under ``data_dir()/recent/``. A record
-holds the ledger's words and metadata, never transcript text. Off by default
-(``recent_days = 0``): nothing is written.
+holds the session's own ledger judgements (``state``, ``open_questions``) and metadata,
+never transcript text: not the ledger's ``last_said``, which the hook copies from the
+last reply. Off by default (``recent_days = 0``): nothing is written.
 """
 
 from __future__ import annotations
@@ -41,6 +43,7 @@ __all__ = [
     "record_of",
     "remember",
     "stamp",
+    "words",
 ]
 
 #: The window a reader uses when the config names none.
@@ -50,8 +53,9 @@ MAX_DAYS = 365
 #: A key that may become a file name: a session id.
 _KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
 _STAMP = "%Y-%m-%dT%H:%M:%SZ"
-#: The fields a query is matched against.
-_SEARCHED = ("name", "home", "cwd", "repo", "did", "said", "open", "files")
+#: The fields a query is matched against (``cwd`` by its last two parts, so a word every
+#: path holds, such as the user's folder, matches nothing).
+_SEARCHED = ("name", "repo", "did", "open", "files")
 
 
 def stamp(epoch: float) -> str:
@@ -140,6 +144,14 @@ def _ledger(name: str) -> Mapping:
     return read_ledger(name)["fields"] if name else {}
 
 
+def _own(fields: Mapping, session_id: str) -> bool:
+    """Whether a ledger's words are this session's: the last session it names is it."""
+    from crowsnest.ledger import session_entries
+
+    entries = session_entries(str(fields.get("sessions") or ""))
+    return bool(entries) and entries[-1]["id"] == session_id
+
+
 def record_of(
     session: LiveSession,
     closed: Mapping,
@@ -151,6 +163,8 @@ def record_of(
     from crowsnest.questions import bridge_url
 
     fields = ledger_of(session.name) or {}
+    if not _own(fields, session.session_id):
+        fields = {}  # another session's ledger, or none: say nothing rather than mislead
     record = {
         "v": 1,
         "session_id": session.session_id,
@@ -161,7 +175,6 @@ def record_of(
         "closed_at": str(closed.get("at") or stamp(time.time())),
         "by": str(closed.get("by") or ""),
         "did": str(fields.get("state") or ""),
-        "said": str(fields.get("last_said") or ""),
         "open": str(fields.get("open_questions") or ""),
         "files": str(fields.get("files_touched") or ""),
         "resume": str(closed.get("resume") or ""),
@@ -184,7 +197,7 @@ def prune(
             when = _epoch(store[key].get("closed_at"))
         except (KeyError, AttributeError):
             continue
-        if when is not None and now - when > days * 86400:
+        if when is not None and not 0 <= now - when <= days * 86400:
             with contextlib.suppress(KeyError):
                 del store[key]
             gone.append(key)
@@ -195,20 +208,19 @@ def remember(
     session: LiveSession,
     closed: Mapping,
     *,
-    days: float,
     store: MutableMapping[str, dict] | None = None,
-    now: float | None = None,
     **record_kwargs,
 ) -> dict:
-    """Write ``session``'s record and drop what has left the window; the record."""
+    """Write ``session``'s record (:func:`record_of`); the record. :func:`prune` is the
+    caller's, once per run."""
     store = dflt_store() if store is None else store
     record = record_of(session, closed, **record_kwargs)
     store[session.session_id] = record
-    prune(store, days=days, now=now)
     return record
 
 
-def _words(text: str) -> list[str]:
+def words(text: str) -> list[str]:
+    """The words of ``text`` a query matches by: lower case, two letters or more."""
     return [w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 1]
 
 
@@ -223,11 +235,16 @@ def find(
     """The records closed within ``days``, newest first; with a ``query``, only those
     holding at least one of its words, most words first, each with its ``match`` count.
 
-    A record that cannot be read or dated is skipped.
+    A record that cannot be read or dated, or is dated in the future, is skipped. A query
+    with no word of two letters or more matches nothing (it never lists everything).
     """
+    if days < 0 or (limit is not None and limit < 0):
+        raise ValueError("days and limit are numbers of at least 0")
     store = dflt_store() if store is None else store
     now = time.time() if now is None else now
-    wanted = sorted(set(_words(query)))
+    wanted = sorted(set(words(query)))
+    if query.strip() and not wanted:
+        return []
     found = []
     for key in list(store):
         try:
@@ -235,10 +252,12 @@ def find(
         except (KeyError, TypeError, ValueError):
             continue
         when = _epoch(doc.get("closed_at"))
-        if when is None or now - when > days * 86400:
+        if when is None or not 0 <= now - when <= days * 86400:
             continue
         if wanted:
-            held = set(_words(" ".join(str(doc.get(f) or "") for f in _SEARCHED)))
+            place = "/".join(str(doc.get("cwd") or "").rstrip("/").split("/")[-2:])
+            text = " ".join([place, *(str(doc.get(f) or "") for f in _SEARCHED)])
+            held = set(words(text))
             doc["match"] = sum(1 for w in wanted if w in held)
             if not doc["match"]:
                 continue

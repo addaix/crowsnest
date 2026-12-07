@@ -2609,12 +2609,16 @@ def recent(*query: str, days: float = 0, limit: int = 0, json: bool = False) -> 
     them, most first; else the window, newest first. Read this before searching every
     transcript. `--days N` widens or narrows the window (default: `recent_days`, else 30).
     """
+    if float(days) < 0 or int(limit) < 0:
+        raise ValueError("--days and --limit are numbers of at least 0")
     result = tools.recent(
         " ".join(query), days=float(days) if days else None, limit=int(limit) or None
     )
     if json:
         return _json.dumps(result, indent=2)
     found = result["sessions"]
+    if result["query"].strip() and not result["words"]:
+        return f"no words to match in {result['query']!r} (two letters or more)."
     if not found:
         where = f" matching {result['query']!r}" if result["query"] else ""
         return f"no session closed in the last {result['days']:g} days{where}."

@@ -3160,6 +3160,7 @@ def recent(
     days: float | None = None,
     limit: int | None = None,
     config: str | Path | None = None,
+    store: Mapping[str, dict] | None = None,
 ) -> dict:
     """The sessions closed within ``days`` (else ``[guard] recent_days``, else 30), newest
     first, or ranked by how many of ``query``'s words each holds (#514): ``{days, query,
@@ -3177,7 +3178,8 @@ def recent(
     return {
         "days": window,
         "query": query,
-        "sessions": _recent.find(query, days=window, limit=limit),
+        "words": bool(_recent.words(query)),
+        "sessions": _recent.find(query, days=window, limit=limit, store=store),
     }
 
 
