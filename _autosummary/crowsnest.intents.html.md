@@ -98,7 +98,7 @@ The document, in the store’s `console` collection, where the courier publishes
 hourly limits the owner set (`{"limits": {source: {"per_hour", "at"}}}`), so a
 sender on another machine counts against the limit in force, not only its own pin.
 
-### crowsnest.intents.MARK *= re.compile('^1\\\\.\\\\d{8}T\\\\d{6}Z\\\\.[0-9a-f]{32}\\\\.[A-Za-z0-9_-]{86}$')*
+### crowsnest.intents.MARK *= re.compile('^1\\\\.\\\\d{8}T\\\\d{6}Z\\\\.[0-9a-f]{32}\\\\.[A-Za-z0-9_-]{86}\\\\Z')*
 
 What a mark looks like ([`crowsnest.ownermark`](crowsnest.ownermark.html.md#module-crowsnest.ownermark)), checked before it is stored.
 

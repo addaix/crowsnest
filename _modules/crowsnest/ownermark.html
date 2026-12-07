@@ -240,7 +240,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="54"><span class="c1">#: How far in the future a mark's time may be, for clocks that differ a little.</span>
 </span><span data-line="55"><span class="n">SKEW</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">minutes</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
 </span><span data-line="56">
-</span><span data-line="57"><span class="n">_MARK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^1\.(\d</span><span class="si">{8}</span><span class="s2">T\d</span><span class="si">{6}</span><span class="s2">Z)\.([0-9a-f]</span><span class="si">{32}</span><span class="s2">)\.([A-Za-z0-9_-]</span><span class="si">{86}</span><span class="s2">)$"</span><span class="p">)</span>
+</span><span data-line="57"><span class="n">_MARK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^1\.(\d</span><span class="si">{8}</span><span class="s2">T\d</span><span class="si">{6}</span><span class="s2">Z)\.([0-9a-f]</span><span class="si">{32}</span><span class="s2">)\.([A-Za-z0-9_-]</span><span class="si">{86}</span><span class="s2">)\Z"</span><span class="p">)</span>
 </span><span data-line="58"><span class="n">_STAMP</span> <span class="o">=</span> <span class="s2">"%Y%m</span><span class="si">%d</span><span class="s2">T%H%M%SZ"</span>
 </span><span data-line="59"><span class="n">_FIELDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"session"</span><span class="p">,</span> <span class="s2">"home"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">)</span>
 </span><span data-line="60">
@@ -441,7 +441,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=8f45caa1"></script>
+      <script src="../../_static/documentation_options.js?v=b8bd40cb"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

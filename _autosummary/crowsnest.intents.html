@@ -371,7 +371,7 @@ sender on another machine counts against the limit in force, not only its own pi
 
 <dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.intents.MARK">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">MARK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('^1\\.\\d{8}T\\d{6}Z\\.[0-9a-f]{32}\\.[A-Za-z0-9_-]{86}$')</span></span><a class="headerlink" href="#crowsnest.intents.MARK" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">MARK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('^1\\.\\d{8}T\\d{6}Z\\.[0-9a-f]{32}\\.[A-Za-z0-9_-]{86}\\Z')</span></span><a class="headerlink" href="#crowsnest.intents.MARK" title="Link to this definition">#</a></dt>
 <dd><p>What a mark looks like (<a class="reference internal" href="crowsnest.ownermark.html#module-crowsnest.ownermark" title="crowsnest.ownermark"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.ownermark</span></code></a>), checked before it is stored.</p>
 </dd></dl>
 
@@ -724,7 +724,7 @@ twice reuses the first document (its id is derived from the intent’s), whose
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=8f45caa1"></script>
+      <script src="../_static/documentation_options.js?v=b8bd40cb"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
