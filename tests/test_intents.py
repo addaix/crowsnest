@@ -396,7 +396,7 @@ def test_the_budget_line_warns_then_offers_to_batch():
 
 
 def test_limit_writes_a_request_the_courier_applies(store):
-    got = intents.limit("claude-ai", 15, store=store, by="console", now=NOW)
+    got = intents.limit("claude-ai", 15, store=store, by="muse", now=NOW)
     doc = got["doc"]
     assert doc["kind"] == "limit" and doc["limit"] == {
         "source": "claude-ai",
@@ -408,6 +408,8 @@ def test_limit_writes_a_request_the_courier_applies(store):
             intents.limit("claude-ai", bad, store=store)
     with pytest.raises(ValueError):
         intents.limit("Not A Source", 3, store=store)
+    with pytest.raises(ValueError, match="page's own source"):  # #501
+        intents.limit("claude-ai", 3, store=store, by="console")
     with pytest.raises(ValueError):
         intents.put("limit", "", "x", store=store)  # only limit() writes one
 
@@ -476,3 +478,32 @@ def test_no_link_for_a_retry_or_a_source_this_machine_does_not_hold(
     monkeypatch.setattr("sys.stdin", io.StringIO("same"))
     main(args)  # a retry: the first call's id alone, no claim about where it is now
     assert len(capsys.readouterr().out.strip().splitlines()) == 1
+
+
+def test_the_command_line_never_writes_a_console_withdraw(store):
+    """#501: ``console`` is the page's mark; withdrawing from here is as the sender."""
+    intents.put("tell", "fixer", text="hi", store=store, source="claude-ai")
+    (path,) = (store / "intents").glob("*.json")
+    with pytest.raises(ValueError, match="page's own source"):
+        intents.withdraw(path.stem, store=store, source="console")
+    got = intents.withdraw(path.stem, store=store)
+    assert got["doc"]["source"] == "claude-ai"
+
+
+def test_a_message_with_no_source_cannot_be_withdrawn_from_the_command_line(store):
+    intents.put("tell", "fixer", text="hi", store=store)
+    (path,) = (store / "intents").glob("*.json")
+    with pytest.raises(ValueError, match="no source"):
+        intents.withdraw(path.stem, store=store)
+
+
+def test_a_page_message_cannot_be_withdrawn_from_the_command_line(store):
+    """The review of #501: no console-sourced withdraw by copying the target's source."""
+    folder = store / "intents"
+    folder.mkdir(exist_ok=True)
+    (folder / "p1.json").write_text(
+        '{"kind": "tell", "session": "s", "text": "hi", "status": "queued", '
+        '"source": "console"}'
+    )
+    with pytest.raises(ValueError, match="from the page"):
+        intents.withdraw("p1", store=store)

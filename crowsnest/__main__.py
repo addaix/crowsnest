@@ -1697,7 +1697,8 @@ def intent_withdraw(intent: str, *, store: str | None = None, source: str | None
     then `failed` with "withdrawn by its sender", and nothing is sent. Only the source
     that queued it (`--source`, as given to `intent put`) or the page may withdraw it; a
     message already delivered cannot be. `intent status ID` then says what became of
-    it. With no `--source` it is the page's own twin.
+    it. With no `--source` it withdraws as the message's own sender (never as the page, which
+    only the page's buttons are).
     """
     got = tools.intent_withdraw(intent, store=store, source=source)
     if got["reused"] and got["doc"].get("status") not in (None, "queued"):
