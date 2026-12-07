@@ -721,3 +721,35 @@ def test_a_held_session_named_by_name_and_by_id_is_one_session_when_it_frees(
         limiter=(rule,),
     )
     assert _texts(delivered) == ["m0"]
+
+
+def test_a_retried_far_hop_counts_for_the_per_session_rule(remote, tmp_path, monkeypatch):
+    """A far hop that failed is retried without asking the rule again, but its delivery
+    is counted (#476): the next message to that session waits its window."""
+    import dataclasses
+
+    from test_courier import _session
+
+    from crowsnest import switchboard
+
+    monkeypatch.setattr(switchboard, "via_hosts", lambda hosts, local, command: local)
+    _msg(remote, "m0", "2026-02-01T11:59:00Z")
+    _msg(remote, "m1", "2026-02-01T11:59:01Z")
+    fails, sent = {"m0"}, []
+
+    def find(name):
+        return dataclasses.replace(_session(name.split("@")[0]), home="far")
+
+    def deliver(session, text):
+        doc_id = re.search(r"payload-([\w-]+)", text).group(1)
+        if doc_id in fails:
+            fails.discard(doc_id)
+            raise switchboard.Refused("hop failed")
+        sent.append(doc_id)
+
+    rule = courier.per_session(1, minutes=10)
+    for minute in range(3):
+        _tick(remote, tmp_path, NOW + timedelta(minutes=minute), find=find,
+              deliver=deliver, limiter=(rule,), deliver_hosts={"far": "box"})  # fmt: skip
+    assert sent == ["m0"]
+    assert read(remote, "intents", "m1")["status"] == "queued"

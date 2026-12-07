@@ -159,6 +159,17 @@ def test_a_monitor_past_its_timeout_has_expired(tmp_path):
     assert _open(tmp_path, [*rows, _result(31, "toolu_x", "ok")]) == []
 
 
+def test_a_persistent_monitor_never_expires(tmp_path):
+    """The lookout's watch is ``persistent`` (the crowsnest skill arms it so): Claude Code
+    ignores its ``timeout_ms`` and runs it until stopped or the session ends (#477)."""
+    launch = _launch(0, "toolu_p", name="Monitor", command="crowsnest watch",
+                     description="session events", persistent=True)  # fmt: skip
+    started = _result(0, "toolu_p", "Monitor started (task p1, persistent).")
+    rows = [launch, started, _notice(20, "p1"), _result(56, "toolu_x", "ok")]
+    assert _open(tmp_path, rows) == ["p1"]
+    assert _open(tmp_path, [*rows, _stop(57, "p1")]) == []
+
+
 def test_a_re_armed_lookout_has_one_watcher_open(tmp_path):
     rows = [
         *_monitor(0, "toolu_m1", "m1"),

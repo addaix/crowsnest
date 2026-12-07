@@ -640,7 +640,9 @@ def via_hosts(
                 f"{session.label} runs on another machine; its inbox is not here"
             )
         if session.home in down:
-            raise Refused(f"{session.home} did not answer earlier; tried again later")
+            # not asked this tick: an earlier hop to it may have posted, so this one holds
+            # as long as a lost answer does (#475)
+            raise Unanswered(f"{session.home} did not answer earlier; tried again later")
         if not SESSION_ID.fullmatch(session.session_id or ""):
             raise Refused(f"{session.label}: {session.session_id!r} is not a session id")
         far = [command, "post", session.session_id]

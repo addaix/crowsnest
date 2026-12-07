@@ -793,3 +793,55 @@ def test_only_a_hop_that_may_have_posted_is_unanswered(runner, lost):
     with pytest.raises(switchboard.Refused) as exc:
         deliver(REMOTE, _env())
     assert isinstance(exc.value, switchboard.Unanswered) is lost
+
+
+def test_a_lost_hop_keeps_its_long_hold_when_its_home_is_down(
+    remote, tmp_path, monkeypatch
+):
+    """Another hop to the same home timing out first must not undo the lost one's
+    doubled hold (#475): the first hop may have posted."""
+    from test_courier import NOW, put, read
+
+    _queue(remote)  # far1 -> far-fixer
+    lost = Runner(exc=subprocess.TimeoutExpired(["ssh"], 15))
+    hold = timedelta(minutes=5)
+    _tick(remote, tmp_path, monkeypatch, {"far-fixer": REMOTE}, lost, NOW, hold=hold)
+    put(remote, "intents", "aaa0", {"kind": "tell", "session": "far-two", "text": "x",
+        "status": "queued", "source": "console", "at": "2026-02-01T11:58:00Z"})  # fmt: skip
+    two = replace(
+        REMOTE, name="far-two", session_id="abcdefab-0000-1111-2222-333333333333"
+    )
+    still = Runner(exc=subprocess.TimeoutExpired(["ssh"], 15))
+    sessions = {"far-fixer": replace(REMOTE, status="busy"), "far-two": two}
+    _tick(
+        remote,
+        tmp_path,
+        monkeypatch,
+        sessions,
+        still,
+        NOW + timedelta(minutes=7),
+        hold=hold,
+    )
+    assert read(remote, "intents", "far1")["delivery"] == courier.PENDING
+
+
+def test_a_retry_after_a_tick_that_held_sends_the_same_words(
+    remote, tmp_path, monkeypatch
+):
+    """The hop record outlives a tick that holds without hopping (#475), so the far side
+    reads the retry as the repeat it already posted."""
+    from test_courier import NOW
+
+    _queue(remote)  # for a session with no live record: it goes to the watcher
+    lookout = replace(REMOTE, name="cn", status="busy")
+    lost = Runner(exc=subprocess.TimeoutExpired(["ssh"], 15))
+    _tick(remote, tmp_path, monkeypatch, {"cn": lookout}, lost, NOW, watcher=("cn",))
+    waiting = Runner()
+    _tick(remote, tmp_path, monkeypatch, {"cn": replace(lookout, status="waiting")},
+          waiting, NOW + timedelta(minutes=1), watcher=("cn",))  # fmt: skip
+    assert waiting.calls == []
+    again = Runner()
+    _tick(remote, tmp_path, monkeypatch, {"cn": lookout}, again,
+          NOW + timedelta(minutes=2), watcher=("cn",))  # fmt: skip
+    ((_, first),), ((_, retry),) = lost.calls, again.calls
+    assert first["input"] == retry["input"]

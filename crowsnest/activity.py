@@ -377,7 +377,8 @@ def read_turns(
 # Watchers still armed (#347): what a kill took from a session that looked idle
 
 #: What a ``Monitor`` runs for when its call names no ``timeout_ms``, and at most: Claude
-#: Code caps it at 30 minutes, so a monitor launched earlier than that has ended.
+#: Code caps it at 30 minutes, so a monitor launched earlier than that has ended. A
+#: ``persistent`` one has no deadline: it runs until stopped or the session ends.
 MONITOR_DFLT_MS = 300_000
 MONITOR_MAX_MS = 1_800_000
 
@@ -504,8 +505,10 @@ def armed_tasks(
                     "task_id": "",
                     "background": _flag(inputs.get("run_in_background")),
                     "at": _stamp(record),
+                    # a persistent monitor runs until stopped or the session ends:
+                    # Claude Code ignores its timeout_ms (#477)
                     "until": at + _timeout_s(inputs.get("timeout_ms"))
-                    if name == "Monitor"
+                    if name == "Monitor" and not _flag(inputs.get("persistent"))
                     else None,
                 }
             elif block.get("type") == "tool_result":
