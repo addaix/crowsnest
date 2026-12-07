@@ -20,7 +20,7 @@ here prints, exits, or knows which surface called it.
 | [`brief`](#crowsnest.tools.brief)(session, \*[, home, all_homes, config, ...]) | openloops' digest for one live session: what it has been doing, dated, in its words.                                                                                                                                                      |
 | [`close`](#crowsnest.tools.close)(names, \*[, apply, archivable, home, ...])   | Close the named sessions (whole name or id), each through the reaper's checks.                                                                                                                                                            |
 | [`done`](#crowsnest.tools.done)(session, \*[, home, all_homes, config, ...])  | Mark `session`'s item handled: hidden until what it asks for changes.                                                                                                                                                                     |
-| [`finished`](#crowsnest.tools.finished)(\*[, idle_hours, home, config, progress]) | Which sessions look finished (ledger says done) and which to review (it says nothing), with the `crowsnest close` line for the finished.                                                                                                  |
+| [`finished`](#crowsnest.tools.finished)(\*[, idle_hours, home, config, ...])      | Which sessions look finished (ledger says done) and which to review (it says nothing), with the `crowsnest close` line for the finished.                                                                                                  |
 | [`guard_tick`](#crowsnest.tools.guard_tick)(\*[, home, config])                     | The OOM pass, then the reaper in the mode `[guard] reap` names (report by default).                                                                                                                                                       |
 | [`guard_units`](#crowsnest.tools.guard_units)(\*[, to])                              | The systemd units that run the guard, rendered for this machine; written to `to` (a directory, e.g. `/etc/systemd/system`) when given.                                                                                                    |
 | [`later`](#crowsnest.tools.later)(session[, preset, until, plan, ...])         | Put `session`'s item off until a preset time, or until it changes, whichever first.                                                                                                                                                       |
@@ -29,7 +29,7 @@ here prints, exits, or knows which surface called it.
 | [`log`](#crowsnest.tools.log)(\*[, since, sessions, events, limit, ...])     | The event log's records, oldest first: `{"path", "files", "records"}`.                                                                                                                                                                    |
 | [`note`](#crowsnest.tools.note)(session, text, \*[, home, all_homes, ...])    | Set the note on `session`'s item; empty text removes it.                                                                                                                                                                                  |
 | [`publish`](#crowsnest.tools.publish)(\*[, to, command, publisher, home, ...])   | Render the report as a whole page and deliver it where its owner reads it.                                                                                                                                                                |
-| [`reap`](#crowsnest.tools.reap)(\*[, apply, home, config, why])               | Which sessions the reaper would close, and why every other one is kept.                                                                                                                                                                   |
+| [`reap`](#crowsnest.tools.reap)(\*[, apply, home, config, why, peek])         | Which sessions the reaper would close, and why every other one is kept.                                                                                                                                                                   |
 | [`recap`](#crowsnest.tools.recap)(session, \*[, home, all_homes, config, ...]) | Five lines about one live session, read from disk: the answer to a `recap` intent.                                                                                                                                                        |
 | [`repo_url`](#crowsnest.tools.repo_url)(cwd)                                      | The browser URL of the repository at `cwd`'s `origin`, or `''`.                                                                                                                                                                           |
 | [`report`](#crowsnest.tools.report)(\*[, home, all_homes, config, ...])         | The roster as one self-contained HTML page: [`crowsnest.report.render_report()`](crowsnest.report.html.md#crowsnest.report.render_report) over what [`roster()`](#crowsnest.tools.roster) returns. |
@@ -102,9 +102,12 @@ state for a session started minutes ago – and `why` says so.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.close(names, , apply=True, archivable=False, home=None, config=None, with_children=False)
+### crowsnest.tools.close(names, , apply=True, archivable=False, home=None, config=None, with_children=False, peek=None)
 
 Close the named sessions (whole name or id), each through the reaper’s checks.
+
+`peek` (#381): the pane reader, as for [`reap()`](#crowsnest.tools.reap); the default closer’s re-read
+uses it too.
 
 `with_children=True` (#381) first closes their live children through the same checks
 ([`crowsnest.guard.close()`](crowsnest.guard.html.md#crowsnest.guard.close)); off by default.
@@ -124,10 +127,12 @@ Mark `session`’s item handled: hidden until what it asks for changes.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.finished(, idle_hours=None, home=None, config=None, progress=None)
+### crowsnest.tools.finished(, idle_hours=None, home=None, config=None, progress=None, peek=None)
 
 Which sessions look finished (ledger says done) and which to review (it says
 nothing), with the `crowsnest close` line for the finished. Closes nothing.
+
+`peek` (#381): the pane reader, as for [`reap()`](#crowsnest.tools.reap).
 
 See [`crowsnest.guard.finished()`](crowsnest.guard.html.md#crowsnest.guard.finished).
 
@@ -260,9 +265,12 @@ so the last one sent can be looked at locally.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.reap(, apply=False, home=None, config=None, why='')
+### crowsnest.tools.reap(, apply=False, home=None, config=None, why='', peek=None)
 
 Which sessions the reaper would close, and why every other one is kept.
+
+`peek` (#381): the pane reader for the unsent-prompt check, `(session) -> pane text |
+None`, default this machine’s tmux; another host’s pane reader goes here.
 
 `apply=True` closes them (at most `[guard] max_closes`), each re-verified first,
 with SIGTERM; the default only reports. `why` names what started the run and is

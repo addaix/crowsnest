@@ -190,9 +190,12 @@ A registry file outlives a session that was OOM-killed, and its pid is reused; s
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.guard.close(names, , apply=True, home=None, config=None, settings=None, sessions=None, ctx=None, checks=None, archivable=False, closer=None, log_path=None, recent_store=None, with_children=False, edges=None)
+### crowsnest.guard.close(names, , apply=True, home=None, config=None, settings=None, sessions=None, ctx=None, checks=None, archivable=False, closer=None, log_path=None, recent_store=None, with_children=False, edges=None, peek=None)
 
 Close the sessions a person names, through the reaper’s own checks and closer.
+
+`peek` (#381) is the pane reader for the unsent-prompt check and for the default
+closer’s re-read: `(session) -> pane text | None`, default this machine’s tmux.
 
 `with_children=True` (#381, off by default) first closes the named sessions’ live
 children, deepest first, each through the same checks and closer, and plans again
@@ -220,9 +223,12 @@ the triage group, for the person to see what they are overriding.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.finished(\*, idle_hours=None, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_prompt_empty>, <function check_nothing_unlanded>), claimed_checks=(<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>), words=<function last_words>, workers=8, timeout=120.0, progress=None)
+### crowsnest.guard.finished(\*, idle_hours=None, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_prompt_empty>, <function check_nothing_unlanded>), claimed_checks=(<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>), words=<function last_words>, workers=8, timeout=120.0, progress=None, peek=None)
 
 Propose what to close: the sessions that pass every check but the ledger’s, sorted.
+
+`peek` (#381) is the pane reader for the unsent-prompt check (default this machine’s
+tmux); another host’s pane reader goes here.
 
 The sessions are checked `workers` at a time, one whose checks outlast `timeout`
 seconds is kept, and `progress(done, total)` reports each finished (#228).
@@ -346,9 +352,13 @@ inherited when the lookout’s tree started it, and passed to every pane opened 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.plan(\*, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>), is_alive=None, workers=8, timeout=120.0, progress=None)
+### crowsnest.guard.plan(\*, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>), is_alive=None, workers=8, timeout=120.0, progress=None, peek=None)
 
 Every live session, each `{"session": row, "close": bool, "keep_because": [...]}`.
+
+`peek` (#381) reads a session’s pane for the unsent-prompt check: `(session) -> pane
+text | None`, default this machine’s tmux; another host’s pane reader goes here. It
+replaces the context’s own when both are given.
 
 `close` only when no check found a reason to keep it. `checks` is the seam; each is
 `(session, ctx) -> reason | None`. The sessions are checked `workers` at a time,
@@ -359,9 +369,12 @@ reports each one finished.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.guard.reap(\*, apply=False, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>), closer=None, log_path=None, why='', recent_store=None)
+### crowsnest.guard.reap(\*, apply=False, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>), closer=None, log_path=None, why='', recent_store=None, peek=None)
 
 The plan, and – only with `apply=True` – the closes, at most `max_closes`.
+
+`peek` is the pane reader of [`plan()`](#crowsnest.guard.plan), and the default closer’s re-read uses it
+too (#381).
 
 `why` names what started the run (a timer’s `nightly`, mem-guard’s `memory`);
 it is recorded with each close.
