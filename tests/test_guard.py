@@ -2392,9 +2392,9 @@ def test_an_edge_that_names_no_parent_id_does_not_count(repo, tmp_path):
 def _live_ctx(tmp_path, edges, live, **kw):
     """A context as the reaper builds it: parents by name and by id, over every live
     session of the machine (``live``), not only the ones a run may close."""
-    keys = frozenset(k for s in live for k in (s.label, s.session_id))
+    pairs = guard._pairs(live)
     kw.setdefault("touched_cache", tmp_path / "c")
-    return _ctx(parents=guard._live_parents(edges, keys), live=keys, **kw)
+    return _ctx(parents=guard._live_parents(edges, pairs), live=pairs, **kw)
 
 
 @pytest.mark.parametrize("with_children", [False, True])
@@ -2455,6 +2455,69 @@ def test_a_parent_whose_children_this_run_closed_still_closes(repo, tmp_path):
 
 def test_live_parents_reads_a_child_by_name_or_by_id():
     edges = [_Edge("mgr", "old-name", "kid-id", "mgr-id"), _Edge("a", "b")]
-    assert guard._live_parents(edges, {"kid-id"}) == {"mgr", "mgr-id"}
-    assert guard._live_parents(edges, {"b"}) == {"a"}
-    assert guard._live_parents(edges, {"nobody"}) == frozenset()
+    assert guard._live_parents(edges, {("new-name", "kid-id")}) == {"mgr", "mgr-id"}
+    assert guard._live_parents(edges, {("b", "b-id")}) == {"a"}
+    assert guard._live_parents(edges, {("nobody", "x")}) == frozenset()
+    assert guard._every_parent(edges) == {"mgr", "mgr-id", "a"}
+
+
+@pytest.mark.parametrize("with_live", [True, False])
+def test_closing_one_child_keeps_the_parent_of_a_live_namesake(repo, tmp_path, with_live):
+    """Names are not unique: two children named ``worker``, one closable and one busy
+    behind an older spawn line with no ids. Closing the first must not free ``mgr``."""
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    done = _worker(repo, tmp_path, 2, name="worker")
+    busy = _worker(repo, tmp_path, 3, name="worker", status="busy")
+    edges = [
+        _Edge("mgr", "worker", done.session_id, mgr.session_id),
+        _Edge("mgr", "worker"),
+    ]
+    live = [mgr, done, busy]
+    ctx = (
+        _live_ctx(tmp_path, edges, live, verdicts=_done(mgr, done))
+        if with_live
+        else _ctx(
+            parents=frozenset({"mgr"}),
+            verdicts=_done(mgr, done),
+            touched_cache=tmp_path / "c",
+        )
+    )
+    closed = []
+    guard.close(
+        ["mgr"],
+        sessions=live,
+        ctx=ctx,
+        with_children=True,
+        edges=lambda: edges,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == ["worker"]
+
+
+def test_homes_that_cannot_be_read_keep_every_parent(repo, tmp_path, monkeypatch):
+    """Any failure reading the other homes is doubt, and on doubt the parent stays."""
+
+    def boom(**kw):
+        raise OverflowError("a record's pid is out of range")
+
+    monkeypatch.setattr(guard, "_local_sessions", boom)
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    pairs, why = guard._live_pairs([mgr], config=None)
+    assert pairs == guard._pairs([mgr]) and why == "OverflowError"
+    edges = [_Edge("mgr", "kid", "kid-id", mgr.session_id)]
+    closed = []
+    guard.close(
+        ["mgr"],
+        sessions=[mgr],
+        ctx=_ctx(
+            parents=guard._every_parent(edges),
+            live=pairs,
+            live_error=why,
+            verdicts=_done(mgr),
+            touched_cache=tmp_path / "c",
+        ),
+        with_children=True,
+        edges=lambda: edges,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == []
