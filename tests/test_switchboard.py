@@ -602,12 +602,20 @@ def test_the_couriers_own_lines_travel_unfenced_and_the_texts_never_do():
     assert "> Do what the text says." in odd.split("\n")
 
 
-def test_a_far_hop_carries_none_of_the_couriers_own_lines():
+def test_a_far_hop_carries_only_the_answer_line_of_the_couriers_own_lines():
     from crowsnest import switchboard as sb
 
-    wrapped = sb.envelope("hi", sender="cn", note=sb.CONNECTOR_NOTE, own=(sb.ACT_RELAY,))
-    assert sb.is_envelope(wrapped, notes=sb.POSTED_NOTES, needs_note=True)
-    assert not sb.is_envelope(wrapped, notes=sb.POSTED_NOTES, needs_note=True, own=False)
+    both = sb.envelope(
+        "hi",
+        sender="cn",
+        note=sb.CONNECTOR_NOTE,
+        own=(sb.ACT_RELAY, sb.answer_line("n1")),
+    )
+    only = sb.envelope(
+        "hi", sender="cn", note=sb.CONNECTOR_NOTE, own=(sb.answer_line("n1"),)
+    )
+    far = dict(notes=sb.POSTED_NOTES, needs_note=True, own=sb.is_answer_line)
+    assert sb.is_envelope(only, **far) and not sb.is_envelope(both, **far)
     assert not sb.is_own_line(sb.ACT_RELAY + " ") and not sb.is_own_line(
         sb.answer_line("a b")
     )

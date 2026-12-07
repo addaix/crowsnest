@@ -349,6 +349,17 @@ def answer_line(intent: str) -> str:
     return f'{_ANSWER_HEAD}{intent} "<your answer>"'
 
 
+def is_answer_line(line: str) -> bool:
+    """Whether ``line`` is an :func:`answer_line` for some intent: the one own line a far
+    hop carries (how to answer), since the receiver is on another machine and the courier
+    here has no other way to tell it.
+
+    >>> is_answer_line(answer_line('n1')), is_answer_line(ACT_RELAY)
+    (True, False)
+    """
+    return bool(_ANSWER_LINE.fullmatch(line))
+
+
 def is_own_line(line: str) -> bool:
     """Whether ``line`` is one of the courier's own instructions: :data:`ACT_LOOKOUT`,
     :data:`ACT_RELAY` or an :func:`answer_line` (exactly, never a word of it).
@@ -850,7 +861,7 @@ def is_envelope(
     *,
     notes: tuple[str, ...] = NOTES,
     needs_note: bool = False,
-    own: bool = True,
+    own: Callable[[str], bool] = lambda line: True,
 ) -> bool:
     r"""Whether ``text`` is one message in crowsnest's wrapper, exactly as
     :func:`envelope` writes it: the opening line, the sender line naming in quotes the
@@ -891,8 +902,8 @@ def is_envelope(
     elif needs_note:
         return False  # the far side takes nothing without a note saying what it is
     while rest and is_own_line(rest[-1]):
-        if not own:
-            return False  # a far hop carries no instruction of the courier's (#488)
+        if not own(rest[-1]):
+            return False  # a hop carries only what ``own`` takes of the courier's (#488)
         rest = rest[:-1]
     if not all(line.startswith(FENCE) for line in rest):
         return False
@@ -948,7 +959,7 @@ def post_here(
         raise Refused("a message needs some text")
     if len(text) > MAX_POSTED:
         raise Refused(f"a posted message is at most {MAX_POSTED} characters")
-    if not is_envelope(text, notes=POSTED_NOTES, needs_note=True, own=False):
+    if not is_envelope(text, notes=POSTED_NOTES, needs_note=True, own=is_answer_line):
         raise Refused(
             "only a message in crowsnest's own wrapper is posted (switchboard.envelope), "
             "with no note that speaks for the owner or the page: it says who sent it, so "
