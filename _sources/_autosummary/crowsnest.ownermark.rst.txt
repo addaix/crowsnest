@@ -11,12 +11,14 @@ crowsnest.ownermark
       VERSION
       MAX_AGE
       SKEW
+      DEST
    
    .. rubric:: Functions
 
    .. autosummary::
    
       check
+      destination
       key_bytes
       new_key
       nonce_of

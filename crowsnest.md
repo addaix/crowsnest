@@ -1,4 +1,4 @@
-> built 2026-12-07 08:18 UTC from ba49ed4 (main) · crowsnest 0.0.283. Details: build_info.json
+> built 2026-12-07 08:42 UTC from bb6e548 (main) · crowsnest 0.0.284. Details: build_info.json
 
 # index.html.md
 
@@ -555,6 +555,10 @@ crowsnest intent put tell SESSION --source claude-ai --mark MARK < text
 ```
 
 with `owner_keys = {claude-ai = "<public key>"}` in `[courier]`. The courier then takes a `claude-ai` message as the owner’s only when its mark was made with that key for exactly this kind, session, text and source, at most a day before the courier first saw it, and never used before. Anything else goes to the watching session, saying why. The courier holds only the public key, so nothing on its machine can make a mark; whoever can read the private key can, so keep it with the connector’s process alone. A source with no key is taken on its field, as before. Checking needs the `marks` extra (‘crowsnest[marks]’).
+
+**A mark is for one courier (#510).** Without more, a mark proves who made it but not which courier it is for, so one made for this courier could be copied into another courier’s store that holds the same public key. Give each courier a name, `mark_destination = "mac"` in `[courier]`, and have the writer make its marks for that name (`crowsnest intent mark ... --dest mac`; the page server’s approvals with `$CROWSNEST_MARK_DEST`). The name is signed but not written into the mark, so the mark’s shape does not change. A courier with a name takes only marks made for it; one without takes marks made for none, as before, and refuses one made for a name. So switch the writers and the courier together, best while nothing waits in the queue: a message signed the old way, queued, waiting for a busy session or approved on a held card, is checked again at every tick, and after the switch it goes to the watching session (the safe side: nothing is lost, and nothing is delivered as the owner’s). Turn it on only once every writer of a keyed source can sign for the name. It protects only between couriers that each have a name of their own: give every courier that holds the same key a different one, and the page server’s `$CROWSNEST_MARK_DEST` the name of the courier that reads its store. A name with no `owner_keys` or `page_key` does nothing.
+
+**What a mark does not prove.** It proves the writer’s process made the message: for `claude-ai`, that the connector’s tool was called. It does not prove the owner agreed to it: text a session plants where the assistant reads it can lead it to call the tool. Only a hold for the owner’s tap closes that (`approve_sources`).
 
 ### Sessions on another machine (#284)
 
@@ -3725,7 +3729,7 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), owner_keys=None, page_key='', screen=None, burst=0, limiter=(), deliver_hosts=None, deliver_command='crowsnest')
+### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), owner_keys=None, page_key='', mark_destination='', screen=None, burst=0, limiter=(), deliver_hosts=None, deliver_command='crowsnest')
 
 Carry the console store at `remote` both ways once; the summary of what moved.
 
@@ -3993,7 +3997,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_4a37142e-b8df-4657-99e2-3607184609d3', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1271', 'RUNNER_NAME': 'GitHub Actions 1000011508', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_4a37142e-b8df-4657-99e2-3607184609d3', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2152', 'GITHUB_SHA': 'ba49ed4b9f9fec297c1b21dbc3206d3ecdc4cd7e', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_03cc15e5-b0a5-44ee-93fe-b001634b4a19', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_4a37142e-b8df-4657-99e2-3607184609d3', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_4a37142e-b8df-4657-99e2-3607184609d3', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'd11bfda5f7d648b791dccc64beca1a5c', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47778640517', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_4a37142e-b8df-4657-99e2-3607184609d3', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'e4a46728-9c5d-8c4d-8b24-1fa8f2d9560b.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_4a37142e-b8df-4657-99e2-3607184609d3', 'GITHUB_WORKFLOW_SHA': 'ba49ed4b9f9fec297c1b21dbc3206d3ecdc4cd7e', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13969', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_4a37142e-b8df-4657-99e2-3607184609d3', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-07T08:18:52Z", "package": {"name": "crowsnest", "version": "0.0.283", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "ba49ed4b9f9fec297c1b21dbc3206d3ecdc4cd7e", "short_commit": "ba49ed4", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/ba49ed4b9f9fec297c1b21dbc3206d3ecdc4cd7e", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "ba49ed4b9f9fec297c1b21dbc3206d3ecdc4cd7e", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47778640517", "run_url": "https://github.com/addaix/crowsnest/actions/runs/47778640517", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.283", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout ba49ed4b9f9fec297c1b21dbc3206d3ecdc4cd7e\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_da554c75-acd8-4424-90c6-c259f14b8e74', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1276', 'RUNNER_NAME': 'GitHub Actions 1000011577', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_da554c75-acd8-4424-90c6-c259f14b8e74', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2162', 'GITHUB_SHA': 'bb6e5487da5019dd4e0c2c3fa995e821ceac76f7', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_deacca41-0a14-4df7-8549-6d0cddaabc47', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_da554c75-acd8-4424-90c6-c259f14b8e74', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_da554c75-acd8-4424-90c6-c259f14b8e74', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '51db4e7c64af452eb098859697bdf2dc', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47782349945', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_da554c75-acd8-4424-90c6-c259f14b8e74', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'b336b3c6-6008-85c4-af40-b816c0a8cf80.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_da554c75-acd8-4424-90c6-c259f14b8e74', 'GITHUB_WORKFLOW_SHA': 'bb6e5487da5019dd4e0c2c3fa995e821ceac76f7', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:14744', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_da554c75-acd8-4424-90c6-c259f14b8e74', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-07T08:42:56Z", "package": {"name": "crowsnest", "version": "0.0.284", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "bb6e5487da5019dd4e0c2c3fa995e821ceac76f7", "short_commit": "bb6e548", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/bb6e5487da5019dd4e0c2c3fa995e821ceac76f7", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "bb6e5487da5019dd4e0c2c3fa995e821ceac76f7", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47782349945", "run_url": "https://github.com/addaix/crowsnest/actions/runs/47782349945", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.285", "relation": "behind", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout bb6e5487da5019dd4e0c2c3fa995e821ceac76f7\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": false, "notes": ["The documented version (0.0.284) is behind the latest release on PyPI (0.0.285): \`pip install crowsnest\` gives newer code than these docs describe."]}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -6647,7 +6651,7 @@ offer to batch further requests into one message to the lookout.
 | [`limit`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limit)(source, per_hour, \*, store[, by, now])    | Ask the courier to set `source`'s hourly limit to `per_hour`; the record.                                                                                                                                                                                                                          |
 | [`limit_text`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limit_text)(source, per_hour)                     | What a limit request says, on the owner's card: the courier applies only one whose words are exactly these.                                                                                                                                                                                        |
 | [`limits_in_force`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limits_in_force)(store)                           | The hourly limits the owner set, per source, as the courier last published them in the store ([`LIMITS_DOC`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.LIMITS_DOC)); `{}` when it has published none.                                                                                                       |
-| [`mark`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.mark)(kind, session[, text, now])                 | The owner's mark for the intent [`put()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put) would store from the same arguments, signed with `private` (#486): what an owner source's own writer adds as `--mark`.                                                                                      |
+| [`mark`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.mark)(kind, session[, text, now, dest])           | The owner's mark for the intent [`put()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put) would store from the same arguments, signed with `private` (#486): what an owner source's own writer adds as `--mark`.                                                                                      |
 | [`page_base`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.page_base)(page)                                  | `page` (the address people open) ready to take a fragment: whatever follows a `#` dropped, and a path that ends in `/`; `""` when no page is named.                                                                                                                                                |
 | [`put`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                                                                                                                                                                                                                   |
 | [`queued`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.queued)(\*, store[, source])                      | The messages waiting behind their source's hourly or burst limit, oldest first (#435): what [`held()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.held) is for the ones waiting for a tap, so a sender that lost an id can find it and [`withdraw()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.withdraw) it. |
@@ -6833,10 +6837,12 @@ A value that is not a whole number from 0 to `MAX_LIMIT` is ignored.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### crowsnest.intents.mark(kind, session, text='', , source, private, now=None)
+### crowsnest.intents.mark(kind, session, text='', , source, private, now=None, dest='')
 
 The owner’s mark for the intent [`put()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put) would store from the same arguments,
 signed with `private` (#486): what an owner source’s own writer adds as `--mark`.
+`dest` names the courier it is for (its `[courier] mark_destination`): a courier
+with another destination, or none, refuses it (#510).
 
 The mark covers the fields as [`put()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put) stores them (the session split from its
 home, the text stripped), so a mark made here checks for the document put writes.
@@ -9766,6 +9772,13 @@ over [`payload()`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.
 courier takes a mark at most [`MAX_AGE`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.MAX_AGE) old when it first sees it, and each nonce
 once ([`check()`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.check) reports the nonce; the courier keeps the ones it took).
 
+A mark may also name the courier it is for (`dest`, #510): the name
+goes into the signed bytes, never into the mark’s text, so the mark’s shape is the same.
+A courier with `[courier] mark_destination` checks every mark over its own name, so a
+mark made for another courier holding the same public key, or for none, does not check
+there; one with no destination checks as before, and refuses a mark made for a name.
+With no destination, [`payload()`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.payload) is byte for byte what it always was.
+
 Keys are 32 raw bytes, written as standard base64: [`new_key()`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.new_key) makes a pair. The
 signing needs the `cryptography` package (`pip install crowsnest[marks]`); without
 it [`check()`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.check) answers why, so an unchecked mark is never taken for a good one.
@@ -9776,17 +9789,19 @@ it [`check()`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.chec
 |------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------|
 | [`MAX_AGE`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.MAX_AGE)   | long enough for a machine that slept overnight, short enough that the nonces it keeps cover every mark it can take. |
 | [`SKEW`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.SKEW)      | How far in the future a mark's time may be, for clocks that differ a little.                                        |
+| [`DEST`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.DEST)      | what `[courier] mark_destination` and a signer's `dest` hold.                                                       |
 
 ### Functions
 
-| [`check`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.check)(doc, public, \*[, now])   | Whether `doc`'s `mark` was made for exactly these fields with the private key of `public`, at most [`MAX_AGE`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.MAX_AGE) before `now`: a [`Checked`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.Checked), true when it holds.   |
-|----------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `key_bytes`(text, what)                                                          |                                                                                                                                                                                                                                                             |
-| [`new_key`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.new_key)()                       | A new key pair, `(private, public)`, each 32 bytes in standard base64.                                                                                                                                                                                      |
-| [`nonce_of`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.nonce_of)(mark)                  | The nonce of a mark in this module's shape, else `""`.                                                                                                                                                                                                      |
-| [`payload`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.payload)(doc, \*, at, nonce)     | The bytes a mark signs: the intent's fields that say what it asks of whom, and from which source, with the mark's time and nonce, as one canonical JSON line.                                                                                               |
-| [`public_key_of`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.public_key_of)(private)          | The public key that checks what `private` signs.                                                                                                                                                                                                            |
-| [`sign`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.sign)(doc, private, \*[, now])   | The mark for `doc` (its fields as [`crowsnest.intents.put()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put) stores them), made with `private`: what the source's own writer adds, never the courier.                                   |
+| [`check`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.check)(doc, public, \*[, now, dest])   | Whether `doc`'s `mark` was made for exactly these fields with the private key of `public`, at most [`MAX_AGE`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.MAX_AGE) before `now`, for the courier `dest` names (`""`: a mark made for none): a [`Checked`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.Checked), true when it holds.   |
+|----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`destination`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.destination)(name)                     | `name` as a destination (`""`: none), or a ValueError saying what one is.                                                                                                                                                                                                                                              |
+| `key_bytes`(text, what)                                                                |                                                                                                                                                                                                                                                                                                                        |
+| [`new_key`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.new_key)()                             | A new key pair, `(private, public)`, each 32 bytes in standard base64.                                                                                                                                                                                                                                                 |
+| [`nonce_of`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.nonce_of)(mark)                        | The nonce of a mark in this module's shape, else `""`.                                                                                                                                                                                                                                                                 |
+| [`payload`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.payload)(doc, \*, at, nonce[, dest])   | The bytes a mark signs: the intent's fields that say what it asks of whom, and from which source, with the mark's time and nonce, as one canonical JSON line.                                                                                                                                                          |
+| [`public_key_of`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.public_key_of)(private)                | The public key that checks what `private` signs.                                                                                                                                                                                                                                                                       |
+| [`sign`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.sign)(doc, private, \*[, now, dest])   | The mark for `doc` (its fields as [`crowsnest.intents.put()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put) stores them), made with `private`: what the source's own writer adds, never the courier.                                                                                              |
 
 ### Classes
 
@@ -9798,6 +9813,13 @@ it [`check()`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.chec
 Bases: [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
 
 What [`check()`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.check) found: `(nonce, why)`. `why` is empty when the mark holds.
+
+### crowsnest.ownermark.DEST *= re.compile('[a-z0-9][a-z0-9_.@-]{0,63}\\\\Z')*
+
+what `[courier] mark_destination` and a signer’s `dest` hold.
+
+* **Type:**
+  A destination’s name
 
 ### crowsnest.ownermark.MAX_AGE *= datetime.timedelta(days=1)*
 
@@ -9815,11 +9837,12 @@ How far in the future a mark’s time may be, for clocks that differ a little.
 
 The mark’s format; a mark of another version never checks.
 
-### crowsnest.ownermark.check(doc, public, , now=None)
+### crowsnest.ownermark.check(doc, public, , now=None, dest='')
 
 Whether `doc`’s `mark` was made for exactly these fields with the private key
-of `public`, at most [`MAX_AGE`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.MAX_AGE) before `now`: a [`Checked`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.Checked), true when
-it holds. Never raises; every reason it refuses is a short phrase.
+of `public`, at most [`MAX_AGE`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.MAX_AGE) before `now`, for the courier `dest` names
+(`""`: a mark made for none): a [`Checked`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.Checked), true when it holds. Never raises;
+every reason it refuses is a short phrase.
 
 ```pycon
 >>> check({'kind': 'tell', 'session': 'cn', 'text': 'hi'}, 'AAAA').why
@@ -9828,6 +9851,18 @@ it holds. Never raises; every reason it refuses is a short phrase.
 
 * **Return type:**
   [`Checked`](_autosummary/crowsnest.ownermark.html.md#crowsnest.ownermark.Checked)
+
+### crowsnest.ownermark.destination(name)
+
+`name` as a destination (`""`: none), or a ValueError saying what one is.
+
+```pycon
+>>> destination("mac"), destination("")
+('mac', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.ownermark.new_key()
 
@@ -9848,7 +9883,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.ownermark.payload(doc, , at, nonce)
+### crowsnest.ownermark.payload(doc, , at, nonce, dest='')
 
 The bytes a mark signs: the intent’s fields that say what it asks of whom, and from
 which source, with the mark’s time and nonce, as one canonical JSON line.
@@ -9857,6 +9892,8 @@ which source, with the mark’s time and nonce, as one canonical JSON line.
 >>> payload({'kind': 'tell', 'session': 'cn', 'text': 'hi'}, at='t', nonce='n')
 b'{"at":"t","home":"","kind":"tell","nonce":"n","session":"cn","source":"","text":"hi","v":"1"}'
 >>> b'"of":"i1"' in payload({'kind': 'approve', 'of': 'i1'}, at='t', nonce='n')
+True
+>>> b'"dest":"mac"' in payload({'kind': 'tell'}, at='t', nonce='n', dest='mac')
 True
 ```
 
@@ -9870,10 +9907,11 @@ The public key that checks what `private` signs.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.ownermark.sign(doc, private, , now=None)
+### crowsnest.ownermark.sign(doc, private, , now=None, dest='')
 
 The mark for `doc` (its fields as [`crowsnest.intents.put()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put) stores them),
 made with `private`: what the source’s own writer adds, never the courier.
+`dest` names the courier it is for (`[courier] mark_destination`).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -10243,7 +10281,7 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 | [`mk_app`](_autosummary/crowsnest.page_server.html.md#crowsnest.page_server.mk_app)(\*[, root, page, store, hosts, ...])   | The page server, as a FastAPI app.   |
 |------------------------------------------------------------------------------------------------|--------------------------------------|
 
-### crowsnest.page_server.mk_app(, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None)
+### crowsnest.page_server.mk_app(, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None, mark_destination=None)
 
 The page server, as a FastAPI app.
 
@@ -10272,6 +10310,9 @@ request, so a test or a running process may change the environment.
     > message under the owner’s note (#494). The key never leaves this process; without
     > it nothing is signed. Signing needs the `marks` extra (`crowsnest[server,marks]`), and
     > the key protects only if no session user can read this process’s environment.
+  * **mark_destination** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the courier its approvals are for (`$CROWSNEST_MARK_DEST`),
+    that courier’s `[courier] mark_destination`: a mark made for it counts nowhere
+    else (#510). Empty: made for none, as before.
 
 
 # _autosummary/crowsnest.paths.html.md
@@ -15997,16 +16038,18 @@ How many wait in `place`, as a notification title or a heading says it.
 
 # About this build
 
-This documentation was built on **2026-12-07 08:18 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/ba49ed4b9f9fec297c1b21dbc3206d3ecdc4cd7e"><code>ba49ed4</code></a> on branch <code>main</code>, for **crowsnest 0.0.283** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 08:42 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/bb6e5487da5019dd4e0c2c3fa995e821ceac76f7"><code>bb6e548</code></a> on branch <code>main</code>, for **crowsnest 0.0.284** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.284) is behind the latest release on PyPI (0.0.285): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/crowsnest/commit/ba49ed4b9f9fec297c1b21dbc3206d3ecdc4cd7e"><code>ba49ed4b9f9fec297c1b21dbc3206d3ecdc4cd7e</code></a> |
+| Commit              | <a href="https://github.com/addaix/crowsnest/commit/bb6e5487da5019dd4e0c2c3fa995e821ceac76f7"><code>bb6e5487da5019dd4e0c2c3fa995e821ceac76f7</code></a> |
 | Branch              | <code>main</code>                                                                                                                                       |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -16017,9 +16060,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/crowsnest</code>                                                              |
-| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/47778640517">47778640517</a>     |
+| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/47782349945">47782349945</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>ba49ed4b9f9fec297c1b21dbc3206d3ecdc4cd7e</code> (in the history of the built commit) |
+| Event commit | <code>bb6e5487da5019dd4e0c2c3fa995e821ceac76f7</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -16044,13 +16087,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.283/">0.0.283</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.285/">0.0.285</a>, newer than the documented version (0.0.284).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout ba49ed4b9f9fec297c1b21dbc3206d3ecdc4cd7e
+git checkout bb6e5487da5019dd4e0c2c3fa995e821ceac76f7
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -52,7 +52,7 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 | [`mk_app`](#crowsnest.page_server.mk_app)(\*[, root, page, store, hosts, ...])   | The page server, as a FastAPI app.   |
 |------------------------------------------------------------------------------------------------|--------------------------------------|
 
-### crowsnest.page_server.mk_app(, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None)
+### crowsnest.page_server.mk_app(, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None, mark_destination=None)
 
 The page server, as a FastAPI app.
 
@@ -81,3 +81,6 @@ request, so a test or a running process may change the environment.
     > message under the owner’s note (#494). The key never leaves this process; without
     > it nothing is signed. Signing needs the `marks` extra (`crowsnest[server,marks]`), and
     > the key protects only if no session user can read this process’s environment.
+  * **mark_destination** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the courier its approvals are for (`$CROWSNEST_MARK_DEST`),
+    that courier’s `[courier] mark_destination`: a mark made for it counts nowhere
+    else (#510). Empty: made for none, as before.

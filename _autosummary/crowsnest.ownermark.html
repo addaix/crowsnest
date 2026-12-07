@@ -155,10 +155,12 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#crowsnest.ownermark.Checked"><code class="docutils literal notranslate"><span class="pre">Checked</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ownermark.DEST"><code class="docutils literal notranslate"><span class="pre">DEST</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownermark.MAX_AGE"><code class="docutils literal notranslate"><span class="pre">MAX_AGE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownermark.SKEW"><code class="docutils literal notranslate"><span class="pre">SKEW</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownermark.VERSION"><code class="docutils literal notranslate"><span class="pre">VERSION</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownermark.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ownermark.destination"><code class="docutils literal notranslate"><span class="pre">destination()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownermark.new_key"><code class="docutils literal notranslate"><span class="pre">new_key()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownermark.nonce_of"><code class="docutils literal notranslate"><span class="pre">nonce_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownermark.payload"><code class="docutils literal notranslate"><span class="pre">payload()</span></code></a></li>
@@ -218,6 +220,12 @@ over <a class="reference internal" href="#crowsnest.ownermark.payload" title="cr
 <code class="docutils literal notranslate"><span class="pre">source</span></code> as <a class="reference internal" href="crowsnest.intents.html#crowsnest.intents.put" title="crowsnest.intents.put"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.intents.put()</span></code></a> stores them, with the time and the nonce. The
 courier takes a mark at most <a class="reference internal" href="#crowsnest.ownermark.MAX_AGE" title="crowsnest.ownermark.MAX_AGE"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_AGE</span></code></a> old when it first sees it, and each nonce
 once (<a class="reference internal" href="#crowsnest.ownermark.check" title="crowsnest.ownermark.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">check()</span></code></a> reports the nonce; the courier keeps the ones it took).</p>
+<p>A mark may also name the courier it is for (<code class="docutils literal notranslate"><span class="pre">dest</span></code>, #510): the name
+goes into the signed bytes, never into the mark’s text, so the mark’s shape is the same.
+A courier with <code class="docutils literal notranslate"><span class="pre">[courier]</span> <span class="pre">mark_destination</span></code> checks every mark over its own name, so a
+mark made for another courier holding the same public key, or for none, does not check
+there; one with no destination checks as before, and refuses a mark made for a name.
+With no destination, <a class="reference internal" href="#crowsnest.ownermark.payload" title="crowsnest.ownermark.payload"><code class="xref py py-func docutils literal notranslate"><span class="pre">payload()</span></code></a> is byte for byte what it always was.</p>
 <p>Keys are 32 raw bytes, written as standard base64: <a class="reference internal" href="#crowsnest.ownermark.new_key" title="crowsnest.ownermark.new_key"><code class="xref py py-func docutils literal notranslate"><span class="pre">new_key()</span></code></a> makes a pair. The
 signing needs the <code class="docutils literal notranslate"><span class="pre">cryptography</span></code> package (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">crowsnest[marks]</span></code>); without
 it <a class="reference internal" href="#crowsnest.ownermark.check" title="crowsnest.ownermark.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">check()</span></code></a> answers why, so an unchecked mark is never taken for a good one.</p>
@@ -234,6 +242,9 @@ it <a class="reference internal" href="#crowsnest.ownermark.check" title="crowsn
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ownermark.SKEW" title="crowsnest.ownermark.SKEW"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SKEW</span></code></a></p></td>
 <td><p>How far in the future a mark's time may be, for clocks that differ a little.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ownermark.DEST" title="crowsnest.ownermark.DEST"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEST</span></code></a></p></td>
+<td><p>what <code class="docutils literal notranslate"><span class="pre">[courier]</span> <span class="pre">mark_destination</span></code> and a signer's <code class="docutils literal notranslate"><span class="pre">dest</span></code> hold.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -241,25 +252,28 @@ it <a class="reference internal" href="#crowsnest.ownermark.check" title="crowsn
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ownermark.check" title="crowsnest.ownermark.check"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check</span></code></a>(doc, public, *[, now])</p></td>
-<td><p>Whether <code class="docutils literal notranslate"><span class="pre">doc</span></code>'s <code class="docutils literal notranslate"><span class="pre">mark</span></code> was made for exactly these fields with the private key of <code class="docutils literal notranslate"><span class="pre">public</span></code>, at most <a class="reference internal" href="#crowsnest.ownermark.MAX_AGE" title="crowsnest.ownermark.MAX_AGE"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_AGE</span></code></a> before <code class="docutils literal notranslate"><span class="pre">now</span></code>: a <a class="reference internal" href="#crowsnest.ownermark.Checked" title="crowsnest.ownermark.Checked"><code class="xref py py-class docutils literal notranslate"><span class="pre">Checked</span></code></a>, true when it holds.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ownermark.check" title="crowsnest.ownermark.check"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check</span></code></a>(doc, public, *[, now, dest])</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">doc</span></code>'s <code class="docutils literal notranslate"><span class="pre">mark</span></code> was made for exactly these fields with the private key of <code class="docutils literal notranslate"><span class="pre">public</span></code>, at most <a class="reference internal" href="#crowsnest.ownermark.MAX_AGE" title="crowsnest.ownermark.MAX_AGE"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_AGE</span></code></a> before <code class="docutils literal notranslate"><span class="pre">now</span></code>, for the courier <code class="docutils literal notranslate"><span class="pre">dest</span></code> names (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: a mark made for none): a <a class="reference internal" href="#crowsnest.ownermark.Checked" title="crowsnest.ownermark.Checked"><code class="xref py py-class docutils literal notranslate"><span class="pre">Checked</span></code></a>, true when it holds.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">key_bytes</span></code>(text, what)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ownermark.destination" title="crowsnest.ownermark.destination"><code class="xref py py-obj docutils literal notranslate"><span class="pre">destination</span></code></a>(name)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">name</span></code> as a destination (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: none), or a ValueError saying what one is.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">key_bytes</span></code>(text, what)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ownermark.new_key" title="crowsnest.ownermark.new_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">new_key</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ownermark.new_key" title="crowsnest.ownermark.new_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">new_key</span></code></a>()</p></td>
 <td><p>A new key pair, <code class="docutils literal notranslate"><span class="pre">(private,</span> <span class="pre">public)</span></code>, each 32 bytes in standard base64.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ownermark.nonce_of" title="crowsnest.ownermark.nonce_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nonce_of</span></code></a>(mark)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ownermark.nonce_of" title="crowsnest.ownermark.nonce_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nonce_of</span></code></a>(mark)</p></td>
 <td><p>The nonce of a mark in this module's shape, else <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ownermark.payload" title="crowsnest.ownermark.payload"><code class="xref py py-obj docutils literal notranslate"><span class="pre">payload</span></code></a>(doc, *, at, nonce)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ownermark.payload" title="crowsnest.ownermark.payload"><code class="xref py py-obj docutils literal notranslate"><span class="pre">payload</span></code></a>(doc, *, at, nonce[, dest])</p></td>
 <td><p>The bytes a mark signs: the intent's fields that say what it asks of whom, and from which source, with the mark's time and nonce, as one canonical JSON line.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ownermark.public_key_of" title="crowsnest.ownermark.public_key_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">public_key_of</span></code></a>(private)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ownermark.public_key_of" title="crowsnest.ownermark.public_key_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">public_key_of</span></code></a>(private)</p></td>
 <td><p>The public key that checks what <code class="docutils literal notranslate"><span class="pre">private</span></code> signs.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ownermark.sign" title="crowsnest.ownermark.sign"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sign</span></code></a>(doc, private, *[, now])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ownermark.sign" title="crowsnest.ownermark.sign"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sign</span></code></a>(doc, private, *[, now, dest])</p></td>
 <td><p>The mark for <code class="docutils literal notranslate"><span class="pre">doc</span></code> (its fields as <a class="reference internal" href="crowsnest.intents.html#crowsnest.intents.put" title="crowsnest.intents.put"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.intents.put()</span></code></a> stores them), made with <code class="docutils literal notranslate"><span class="pre">private</span></code>: what the source's own writer adds, never the courier.</p></td>
 </tr>
 </tbody>
@@ -281,6 +295,17 @@ it <a class="reference internal" href="#crowsnest.ownermark.check" title="crowsn
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a></p>
 <p>What <a class="reference internal" href="#crowsnest.ownermark.check" title="crowsnest.ownermark.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">check()</span></code></a> found: <code class="docutils literal notranslate"><span class="pre">(nonce,</span> <span class="pre">why)</span></code>. <code class="docutils literal notranslate"><span class="pre">why</span></code> is empty when the mark holds.</p>
 <dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.ownermark.DEST">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ownermark.</span></span><span class="sig-name descname"><span class="pre">DEST</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('[a-z0-9][a-z0-9_.&#64;-]{0,63}\\Z')</span></span><a class="headerlink" href="#crowsnest.ownermark.DEST" title="Link to this definition">#</a></dt>
+<dd><p>what <code class="docutils literal notranslate"><span class="pre">[courier]</span> <span class="pre">mark_destination</span></code> and a signer’s <code class="docutils literal notranslate"><span class="pre">dest</span></code> hold.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A destination’s name</p>
+</dd>
 </dl>
 </dd></dl>
 
@@ -310,10 +335,11 @@ slept overnight, short enough that the nonces it keeps cover every mark it can t
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.ownermark.check">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.ownermark.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">public</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownermark.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownermark.check" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ownermark.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">public</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownermark.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownermark.check" title="Link to this definition">#</a></dt>
 <dd><p>Whether <code class="docutils literal notranslate"><span class="pre">doc</span></code>’s <code class="docutils literal notranslate"><span class="pre">mark</span></code> was made for exactly these fields with the private key
-of <code class="docutils literal notranslate"><span class="pre">public</span></code>, at most <a class="reference internal" href="#crowsnest.ownermark.MAX_AGE" title="crowsnest.ownermark.MAX_AGE"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_AGE</span></code></a> before <code class="docutils literal notranslate"><span class="pre">now</span></code>: a <a class="reference internal" href="#crowsnest.ownermark.Checked" title="crowsnest.ownermark.Checked"><code class="xref py py-class docutils literal notranslate"><span class="pre">Checked</span></code></a>, true when
-it holds. Never raises; every reason it refuses is a short phrase.</p>
+of <code class="docutils literal notranslate"><span class="pre">public</span></code>, at most <a class="reference internal" href="#crowsnest.ownermark.MAX_AGE" title="crowsnest.ownermark.MAX_AGE"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_AGE</span></code></a> before <code class="docutils literal notranslate"><span class="pre">now</span></code>, for the courier <code class="docutils literal notranslate"><span class="pre">dest</span></code> names
+(<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: a mark made for none): a <a class="reference internal" href="#crowsnest.ownermark.Checked" title="crowsnest.ownermark.Checked"><code class="xref py py-class docutils literal notranslate"><span class="pre">Checked</span></code></a>, true when it holds. Never raises;
+every reason it refuses is a short phrase.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">check</span><span class="p">({</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'tell'</span><span class="p">,</span> <span class="s1">'session'</span><span class="p">:</span> <span class="s1">'cn'</span><span class="p">,</span> <span class="s1">'text'</span><span class="p">:</span> <span class="s1">'hi'</span><span class="p">},</span> <span class="s1">'AAAA'</span><span class="p">)</span><span class="o">.</span><span class="n">why</span>
 </span><span data-line="2"><span class="go">'no owner mark'</span>
 </span></pre></div>
@@ -321,6 +347,21 @@ it holds. Never raises; every reason it refuses is a short phrase.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#crowsnest.ownermark.Checked" title="crowsnest.ownermark.Checked"><code class="xref py py-class docutils literal notranslate"><span class="pre">Checked</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.ownermark.destination">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ownermark.</span></span><span class="sig-name descname"><span class="pre">destination</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownermark.html#destination"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownermark.destination" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">name</span></code> as a destination (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: none), or a ValueError saying what one is.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">destination</span><span class="p">(</span><span class="s2">"mac"</span><span class="p">),</span> <span class="n">destination</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">('mac', '')</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -353,13 +394,15 @@ it holds. Never raises; every reason it refuses is a short phrase.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.ownermark.payload">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.ownermark.</span></span><span class="sig-name descname"><span class="pre">payload</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nonce</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownermark.html#payload"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownermark.payload" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ownermark.</span></span><span class="sig-name descname"><span class="pre">payload</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nonce</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownermark.html#payload"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownermark.payload" title="Link to this definition">#</a></dt>
 <dd><p>The bytes a mark signs: the intent’s fields that say what it asks of whom, and from
 which source, with the mark’s time and nonce, as one canonical JSON line.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">payload</span><span class="p">({</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'tell'</span><span class="p">,</span> <span class="s1">'session'</span><span class="p">:</span> <span class="s1">'cn'</span><span class="p">,</span> <span class="s1">'text'</span><span class="p">:</span> <span class="s1">'hi'</span><span class="p">},</span> <span class="n">at</span><span class="o">=</span><span class="s1">'t'</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="s1">'n'</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">b'{"at":"t","home":"","kind":"tell","nonce":"n","session":"cn","source":"","text":"hi","v":"1"}'</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="sa">b</span><span class="s1">'"of":"i1"'</span> <span class="ow">in</span> <span class="n">payload</span><span class="p">({</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'approve'</span><span class="p">,</span> <span class="s1">'of'</span><span class="p">:</span> <span class="s1">'i1'</span><span class="p">},</span> <span class="n">at</span><span class="o">=</span><span class="s1">'t'</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="s1">'n'</span><span class="p">)</span>
 </span><span data-line="4"><span class="go">True</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="sa">b</span><span class="s1">'"dest":"mac"'</span> <span class="ow">in</span> <span class="n">payload</span><span class="p">({</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'tell'</span><span class="p">},</span> <span class="n">at</span><span class="o">=</span><span class="s1">'t'</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="s1">'n'</span><span class="p">,</span> <span class="n">dest</span><span class="o">=</span><span class="s1">'mac'</span><span class="p">)</span>
+</span><span data-line="6"><span class="go">True</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -382,9 +425,10 @@ which source, with the mark’s time and nonce, as one canonical JSON line.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.ownermark.sign">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.ownermark.</span></span><span class="sig-name descname"><span class="pre">sign</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">private</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownermark.html#sign"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownermark.sign" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ownermark.</span></span><span class="sig-name descname"><span class="pre">sign</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">private</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownermark.html#sign"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownermark.sign" title="Link to this definition">#</a></dt>
 <dd><p>The mark for <code class="docutils literal notranslate"><span class="pre">doc</span></code> (its fields as <a class="reference internal" href="crowsnest.intents.html#crowsnest.intents.put" title="crowsnest.intents.put"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.intents.put()</span></code></a> stores them),
-made with <code class="docutils literal notranslate"><span class="pre">private</span></code>: what the source’s own writer adds, never the courier.</p>
+made with <code class="docutils literal notranslate"><span class="pre">private</span></code>: what the source’s own writer adds, never the courier.
+<code class="docutils literal notranslate"><span class="pre">dest</span></code> names the courier it is for (<code class="docutils literal notranslate"><span class="pre">[courier]</span> <span class="pre">mark_destination</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -434,7 +478,7 @@ made with <code class="docutils literal notranslate"><span class="pre">private</
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=9536674a"></script>
+      <script src="../_static/documentation_options.js?v=5ebff787"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

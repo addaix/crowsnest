@@ -710,6 +710,8 @@ data-aria-dark="Switch to auto color mode">
 </span></pre></div>
 </div>
 <p>with <code class="docutils literal notranslate"><span class="pre">owner_keys</span> <span class="pre">=</span> <span class="pre">{claude-ai</span> <span class="pre">=</span> <span class="pre">&quot;&lt;public</span> <span class="pre">key&gt;&quot;}</span></code> in <code class="docutils literal notranslate"><span class="pre">[courier]</span></code>. The courier then takes a <code class="docutils literal notranslate"><span class="pre">claude-ai</span></code> message as the owner’s only when its mark was made with that key for exactly this kind, session, text and source, at most a day before the courier first saw it, and never used before. Anything else goes to the watching session, saying why. The courier holds only the public key, so nothing on its machine can make a mark; whoever can read the private key can, so keep it with the connector’s process alone. A source with no key is taken on its field, as before. Checking needs the <code class="docutils literal notranslate"><span class="pre">marks</span></code> extra (‘crowsnest[marks]’).</p>
+<p><strong>A mark is for one courier (#510).</strong> Without more, a mark proves who made it but not which courier it is for, so one made for this courier could be copied into another courier’s store that holds the same public key. Give each courier a name, <code class="docutils literal notranslate"><span class="pre">mark_destination</span> <span class="pre">=</span> <span class="pre">&quot;mac&quot;</span></code> in <code class="docutils literal notranslate"><span class="pre">[courier]</span></code>, and have the writer make its marks for that name (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">intent</span> <span class="pre">mark</span> <span class="pre">...</span> <span class="pre">--dest</span> <span class="pre">mac</span></code>; the page server’s approvals with <code class="docutils literal notranslate"><span class="pre">$CROWSNEST_MARK_DEST</span></code>). The name is signed but not written into the mark, so the mark’s shape does not change. A courier with a name takes only marks made for it; one without takes marks made for none, as before, and refuses one made for a name. So switch the writers and the courier together, best while nothing waits in the queue: a message signed the old way, queued, waiting for a busy session or approved on a held card, is checked again at every tick, and after the switch it goes to the watching session (the safe side: nothing is lost, and nothing is delivered as the owner’s). Turn it on only once every writer of a keyed source can sign for the name. It protects only between couriers that each have a name of their own: give every courier that holds the same key a different one, and the page server’s <code class="docutils literal notranslate"><span class="pre">$CROWSNEST_MARK_DEST</span></code> the name of the courier that reads its store. A name with no <code class="docutils literal notranslate"><span class="pre">owner_keys</span></code> or <code class="docutils literal notranslate"><span class="pre">page_key</span></code> does nothing.</p>
+<p><strong>What a mark does not prove.</strong> It proves the writer’s process made the message: for <code class="docutils literal notranslate"><span class="pre">claude-ai</span></code>, that the connector’s tool was called. It does not prove the owner agreed to it: text a session plants where the assistant reads it can lead it to call the tool. Only a hold for the owner’s tap closes that (<code class="docutils literal notranslate"><span class="pre">approve_sources</span></code>).</p>
 </section>
 <section id="sessions-on-another-machine-284">
 <h3>Sessions on another machine (#284)<a class="headerlink" href="#sessions-on-another-machine-284" title="Link to this heading">#</a></h3>
@@ -841,7 +843,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 08:18 UTC from <a href="https://github.com/addaix/crowsnest/commit/ba49ed4b9f9fec297c1b21dbc3206d3ecdc4cd7e">ba49ed4</a> (main) · crowsnest 0.0.283 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 08:42 UTC from <a href="https://github.com/addaix/crowsnest/commit/bb6e5487da5019dd4e0c2c3fa995e821ceac76f7">bb6e548</a> (main) · crowsnest 0.0.284 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -876,7 +878,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=9536674a"></script>
+      <script src="_static/documentation_options.js?v=5ebff787"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
