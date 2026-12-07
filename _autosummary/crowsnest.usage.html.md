@@ -120,7 +120,7 @@ The usage at which the account a session is spawned on is warned about (#298) �
 
 How many of the log’s last lines a reading looks at.
 
-### crowsnest.usage.LOGGER_SNIPPET *= '# crowsnest usage logger: add to your status-line script, where $input is its JSON payload\\n# and PROFILE names the account this status line runs under (an account, not a machine).\\nPROFILE="${CLAUDE_PROFILE:-main}"\\nUSAGE_DIR="${CLAUDE_USAGE_DIR:-$HOME/.local/state/claude-usage}"\\nlimits=$(printf \\'%s\\' "$input" | jq -c \\'.rate_limits // empty\\')\\nif [ -n "$limits" ]; then\\n  mkdir -p "$USAGE_DIR"\\n  line=$(jq -nc --arg t "$(date \\'+%Y-%m-%d %H:%M:%S\\')" --argjson r "$limits" \\'{t:$t, rate_limits:$r}\\')\\n  if [ "$line" != "$(cat "$USAGE_DIR/$PROFILE.json" 2>/dev/null)" ]; then\\n    printf \\'%s\\\\n\\' "$line" > "$USAGE_DIR/$PROFILE.json"\\n    printf \\'%s\\\\n\\' "$line" >> "$USAGE_DIR/$PROFILE.jsonl"\\n  fi\\nfi\\n'*
+### crowsnest.usage.LOGGER_SNIPPET *= '# crowsnest usage logger: add to your status-line script, where $input is its JSON payload\\n# and PROFILE names the account this status line runs under (an account, not a machine).\\nPROFILE="${CLAUDE_PROFILE:-main}"\\n# the config dir this status line really runs under, recorded per line (#490): a reader\\n# drops lines whose home is not the profile\\'s, so a wrong label cannot mix accounts\\nHOME_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"\\nUSAGE_DIR="${CLAUDE_USAGE_DIR:-$HOME/.local/state/claude-usage}"\\nlimits=$(printf \\'%s\\' "$input" | jq -c \\'.rate_limits // empty\\')\\nif [ -n "$limits" ]; then\\n  mkdir -p "$USAGE_DIR"\\n  line=$(jq -nc --arg t "$(date \\'+%Y-%m-%d %H:%M:%S\\')" --arg h "$HOME_DIR" --argjson r "$limits" \\'{t:$t, home:$h, rate_limits:$r}\\')\\n  if [ "$line" != "$(cat "$USAGE_DIR/$PROFILE.json" 2>/dev/null)" ]; then\\n    printf \\'%s\\\\n\\' "$line" > "$USAGE_DIR/$PROFILE.json"\\n    printf \\'%s\\\\n\\' "$line" >> "$USAGE_DIR/$PROFILE.jsonl"\\n  fi\\nfi\\n'*
 
 The status-line block that writes the log. `jq` reads the payload on stdin (the
 status-line script’s own input) and `PROFILE` names the account.
@@ -266,7 +266,7 @@ Every logged profile’s reading, or the reason it has none (a string).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Reading`](#crowsnest.usage.Reading) | [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.usage.read_usage(profile, , usage_dir_=None, window=20, max_age_h=6.0, reset_drop=30.0, reset_floor=20.0, reset_confirm=3, now=None)
+### crowsnest.usage.read_usage(profile, , usage_dir_=None, window=20, max_age_h=6.0, reset_drop=30.0, reset_floor=20.0, reset_confirm=3, now=None, home=None, config=None)
 
 The current reading for `profile` from the last `window` log lines, at most `max_age_h` older than the newest.
 
