@@ -3443,6 +3443,8 @@ def killed_sessions(
     from_events: bool = True,
     events_path: str | Path | None = None,
     events_since: str = "3d",
+    armed: bool = False,
+    armed_of: Callable[[str | Path], list[dict]] | None = None,
 ) -> list[dict]:
     """The sessions a kill (a reboot, an OOM) left behind: a registry record whose process
     is gone, in a status of ``statuses``, that is not running again under its session id or
@@ -3458,6 +3460,15 @@ def killed_sessions(
     model_source}``: the model and effort it last ran on, read from its transcript
     (:func:`crowsnest.spawn.original_record`). ``home`` narrows to one account, as in
     :func:`crowsnest.guard.reap`; else every local home. Read-only.
+
+    With ``armed``, an ``idle`` session (when ``statuses`` leaves idle out) counts too
+    if its transcript ends with a watcher still armed (:func:`crowsnest.activity.armed_tasks`:
+    a ``Monitor`` or a background task that never reported), since that watcher died
+    with it (#347): a lookout running ``crowsnest watch``, a paced loop. Its entry adds
+    ``armed``, ``[{tool, description}]``. Off (the default), the list is what it was, and
+    on, it only adds to it. ``armed_of`` is that reading, ``(transcript) -> [{tool,
+    description}]``, default :func:`_armed_of`: a record kept elsewhere (a hook's) can
+    stand in for the transcript.
     """
     from crowsnest import guard
     from crowsnest.registry import live_sessions as _live
@@ -3482,16 +3493,23 @@ def killed_sessions(
                     running_names.add(s.name)
             else:
                 records.append((root, s))
+    reader = (armed_of or _armed_of) if armed else None
+    watching = reader is not None and "idle" not in statuses
     out: dict[str, dict] = {}
     for root, s in sorted(records, key=lambda r: -r[1].status_since):
         if (
-            s.status not in statuses
+            not (s.status in statuses or (watching and s.status == "idle"))
             or assistant_marker(s.cwd) is not None  # its host opens its own
             or s.session_id in running_ids
             or s.session_id in out
             or (s.name and s.name in running_names)
         ):
             continue
+        open_tasks: list[dict] = []
+        if s.status not in statuses:  # idle: only with a watcher armed (read last)
+            open_tasks = reader(s.transcript) if s.transcript else []
+            if not open_tasks:
+                continue
         was = original_record(s.session_id, cwd=s.cwd, home=root)
         out[s.session_id] = {
             "session_id": s.session_id,
@@ -3503,13 +3521,24 @@ def killed_sessions(
             "model": was["model"],
             "effort": was["effort"],
             "model_source": was["source"],
+            **({"armed": open_tasks} if open_tasks else {}),
         }
     if from_events:
-        for k in _killed_from_events(
-            roots, statuses, events_path, events_since, running_ids, running_names
-        ):
-            if k["session_id"] not in out:
-                out[k["session_id"]] = k
+        passes = [(tuple(statuses), None)]
+        if watching:  # a pass of its own, so it only adds to the default's list
+            passes.append((("idle",), reader))
+        for wanted, armed_reader in passes:
+            for k in _killed_from_events(
+                roots,
+                wanted,
+                events_path,
+                events_since,
+                running_ids,
+                running_names,
+                armed_of=armed_reader,
+            ):
+                if k["session_id"] not in out:
+                    out[k["session_id"]] = k
     return list(out.values())
 
 
@@ -3551,14 +3580,34 @@ def _event_epoch(event) -> float | None:
     return at.timestamp() if at else None
 
 
+def _armed_of(transcript: str | Path | None) -> list[dict]:
+    """The watchers a dead session's transcript left armed, as an entry shows them."""
+    from crowsnest.activity import armed_tasks
+
+    if not transcript:
+        return []
+    return [
+        {"tool": t["tool"], "description": t["description"]}
+        for t in armed_tasks(transcript)
+    ]
+
+
 def _killed_from_events(
-    roots, statuses, events_path, since, running_ids, running_names
+    roots,
+    statuses,
+    events_path,
+    since,
+    running_ids,
+    running_names,
+    *,
+    armed_of: Callable[[str | Path], list[dict]] | None = None,
 ) -> list[dict]:
     """:func:`killed_sessions`' second source: the event log's batch of registry exits (#347).
 
     The log has a name and an id but no directory, so each is placed by its transcript,
     searched for in every root; one with no transcript left cannot be resumed and is left
-    out, as is one running again under its id or name.
+    out, as is one running again under its id or name. With ``armed_of``, a session counts
+    only when it finds a watcher still armed (for the idle pass, :func:`killed_sessions`).
     """
     from crowsnest import eventlog, guard
     from crowsnest.registry import transcript_path
@@ -3600,6 +3649,9 @@ def _killed_from_events(
             path = transcript_path("", k["session_id"], home=root)
             cwd = _transcript_cwd(path) if path.is_file() else ""
             if cwd and assistant_marker(cwd) is None:
+                open_tasks = armed_of(path) if armed_of is not None else []
+                if armed_of is not None and not open_tasks:
+                    break  # it died with nothing armed: not this pass's
                 was = original_record(k["session_id"], cwd=cwd, home=root)
                 at = eventlog._at(k)
                 found.append(
@@ -3614,6 +3666,7 @@ def _killed_from_events(
                         "effort": was["effort"],
                         "model_source": was["source"],
                         "source": "events",
+                        **({"armed": open_tasks} if open_tasks else {}),
                     }
                 )
                 break
@@ -3631,6 +3684,8 @@ def revive_killed(
     resume_prompt: str = DFLT_RESUME_PROMPT,
     spawner: Callable[..., Any] | None = None,
     is_alive: Callable[..., Any] | None = None,
+    armed: bool = False,
+    armed_of: Callable[[str | Path], list[dict]] | None = None,
 ) -> dict:
     """Resume every unfinished session a reboot killed, each on its own model and effort.
 
@@ -3640,13 +3695,19 @@ def revive_killed(
     list again afterwards. ``dry_run`` only lists. ``model``/``effort`` override every
     session's own, as on ``crowsnest revive``. Sessions are resumed one at a time through
     the spawn gate, so a machine that cannot hold them all stops at the cap: the rest are
-    ``refused`` and a second run takes them.
+    ``refused`` and a second run takes them. ``armed`` (with ``armed_of``) also takes an
+    idle session that died with a watcher armed (:func:`killed_sessions`).
     """
     from crowsnest.guard import SpawnRefused
     from crowsnest.spawn import spawn as _spawn_session
 
     found = killed_sessions(
-        home=home, config=config, statuses=statuses, is_alive=is_alive
+        home=home,
+        config=config,
+        statuses=statuses,
+        is_alive=is_alive,
+        armed=armed,
+        armed_of=armed_of,
     )
     out = {"before": found, "started": [], "failed": [], "refused": [], "after": []}
     if dry_run:
@@ -3677,7 +3738,12 @@ def revive_killed(
             {**row, "pid": started["pid"], "how": started.get("how", "")}
         )
     out["after"] = killed_sessions(
-        home=home, config=config, statuses=statuses, is_alive=is_alive
+        home=home,
+        config=config,
+        statuses=statuses,
+        is_alive=is_alive,
+        armed=armed,
+        armed_of=armed_of,
     )
     return out
 
