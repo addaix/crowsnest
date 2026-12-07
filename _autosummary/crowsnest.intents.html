@@ -599,8 +599,8 @@ home, the text stripped), so a mark made here checks for the document put writes
 another home (<code class="docutils literal notranslate"><span class="pre">refresh</span></code> takes none: pass <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>). Returns <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;doc&quot;,</span>
 <span class="pre">&quot;reused&quot;}</span></code>; <code class="docutils literal notranslate"><span class="pre">reused</span></code> is true when <code class="docutils literal notranslate"><span class="pre">idempotency_key</span></code> found an intent already
 queued with it, whose id is returned and nothing is written.</p>
-<p><code class="docutils literal notranslate"><span class="pre">source</span></code> says who wrote it (<code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.courier.SOURCE</span></code>; none for the page’s
-own CLI twin), and decides whether the courier may post it straight to its session
+<p><code class="docutils literal notranslate"><span class="pre">source</span></code> says who wrote it (<code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.courier.SOURCE</span></code>; none from the command
+line, never <code class="docutils literal notranslate"><span class="pre">console</span></code>, which only the page writes), and decides whether the courier may post it straight to its session
 (<code class="docutils literal notranslate"><span class="pre">[courier]</span> <span class="pre">deliver_sources</span></code>). <code class="docutils literal notranslate"><span class="pre">max_per_hour</span></code> is that source’s hourly limit,
 pinned on the intent (<code class="xref py py-data docutils literal notranslate"><span class="pre">RATE</span></code>); it needs a <code class="docutils literal notranslate"><span class="pre">source</span></code>. The courier releases the
 source’s messages oldest first within it, so a message past the limit waits its turn
@@ -670,8 +670,8 @@ one, else <code class="xref py py-data docutils literal notranslate"><span class
 <dd><p>Queue the withdrawal of a message still waiting; <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;doc&quot;,</span> <span class="pre">&quot;reused&quot;}</span></code>.</p>
 <p>The courier’s next tick settles <code class="docutils literal notranslate"><span class="pre">intent</span></code> as <code class="docutils literal notranslate"><span class="pre">withdrawn</span></code> (status <code class="docutils literal notranslate"><span class="pre">failed</span></code>, nothing
 sent), provided it is then still queued or waiting for the owner’s tap, and that
-<code class="docutils literal notranslate"><span class="pre">source</span></code> is the source that queued it (<code class="docutils literal notranslate"><span class="pre">None</span></code> is the page’s own CLI twin, written
-as <code class="docutils literal notranslate"><span class="pre">console</span></code>, which may withdraw anything the page could). Checked here so the
+<code class="docutils literal notranslate"><span class="pre">source</span></code> is the source that queued it (<code class="docutils literal notranslate"><span class="pre">None</span></code> is the message’s own sender, whose
+source it is given; never <code class="docutils literal notranslate"><span class="pre">console</span></code>, the page’s, #501). Checked here so the
 caller hears why at once, and again by the courier, which alone decides. Withdrawing
 twice reuses the first document (its id is derived from the intent’s), whose
 <code class="docutils literal notranslate"><span class="pre">status</span></code> then says whether that one was applied.</p>
@@ -724,7 +724,7 @@ twice reuses the first document (its id is derived from the intent’s), whose
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=b8bd40cb"></script>
+      <script src="../_static/documentation_options.js?v=1cc5c4d2"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -289,8 +289,8 @@ another home (`refresh` takes none: pass `""`). Returns `{"id", "doc",
 "reused"}`; `reused` is true when `idempotency_key` found an intent already
 queued with it, whose id is returned and nothing is written.
 
-`source` says who wrote it (`crowsnest.courier.SOURCE`; none for the page’s
-own CLI twin), and decides whether the courier may post it straight to its session
+`source` says who wrote it (`crowsnest.courier.SOURCE`; none from the command
+line, never `console`, which only the page writes), and decides whether the courier may post it straight to its session
 (`[courier] deliver_sources`). `max_per_hour` is that source’s hourly limit,
 pinned on the intent (`RATE`); it needs a `source`. The courier releases the
 source’s messages oldest first within it, so a message past the limit waits its turn
@@ -349,8 +349,8 @@ Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.
 
 The courier’s next tick settles `intent` as `withdrawn` (status `failed`, nothing
 sent), provided it is then still queued or waiting for the owner’s tap, and that
-`source` is the source that queued it (`None` is the page’s own CLI twin, written
-as `console`, which may withdraw anything the page could). Checked here so the
+`source` is the source that queued it (`None` is the message’s own sender, whose
+source it is given; never `console`, the page’s, #501). Checked here so the
 caller hears why at once, and again by the courier, which alone decides. Withdrawing
 twice reuses the first document (its id is derived from the intent’s), whose
 `status` then says whether that one was applied.
