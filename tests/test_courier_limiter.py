@@ -684,3 +684,40 @@ def test_a_rule_that_fails_strands_no_held_message(remote, tmp_path):
     assert "could not be checked" in read(remote, "intents", "m0")["answer"]
     _tick(remote, tmp_path, at=NOW + timedelta(minutes=31), limiter=(broken,), hold=hold)
     assert read(remote, "intents", "m0")["delivery"] == courier.WATCHER
+
+
+def test_a_held_session_named_by_name_and_by_id_is_one_session_when_it_frees(
+    remote, tmp_path
+):
+    # #454's resolved target is the key on the again-path too (#453).
+    from test_courier import _session
+
+    def board(status):
+        fixer = _session("fixer", status=status)
+        found = {"fixer": fixer, fixer.session_id: fixer}
+        delivered = []
+
+        def find(name):
+            if name not in found:
+                raise KeyError(f"no live session matches {name!r}")
+            return found[name]
+
+        return find, delivered, lambda session, text: delivered.append((0, text))
+
+    rule = courier.per_session(1, minutes=10)
+    _msg(remote, "m0", "2026-02-01T11:59:00Z", to="fixer")
+    _msg(remote, "m1", "2026-02-01T11:59:01Z", to="id-fixer")
+    for minute in range(2):
+        find, _, deliver = board("busy")
+        at = NOW + timedelta(minutes=minute)
+        _tick(remote, tmp_path, at=at, find=find, deliver=deliver, limiter=(rule,))
+    find, delivered, deliver = board("idle")
+    _tick(
+        remote,
+        tmp_path,
+        at=NOW + timedelta(minutes=2),
+        find=find,
+        deliver=deliver,
+        limiter=(rule,),
+    )
+    assert _texts(delivered) == ["m0"]
