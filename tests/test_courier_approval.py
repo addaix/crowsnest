@@ -1296,3 +1296,64 @@ def test_the_real_resolver_raises_a_class_the_courier_recognises():
 
     assert courier.is_ambiguous(AmbiguousSession("whatever the wording"))
     assert not courier.is_ambiguous(KeyError("no live session matches 'x'"))
+
+
+def test_a_message_the_owner_approves_late_still_counts_for_the_session_rule(
+    remote, tmp_path
+):
+    # #476: m0 was counted when released and waited for its tap past the window; its
+    # delivery must count again, or m1 (held by the rule) goes out beside it.
+    options = {
+        "deliver_intents": True,
+        "deliver_sources": ("claude-ai",),
+        "owner_sources": ("claude-ai",),
+        "screen": lambda doc: "hold" if "git push" in doc.get("text", "") else "deliver",
+        "limiter": (courier.per_session(1, minutes=10),),
+    }
+
+    def tick(at, board):
+        find, delivered, deliver = board
+        courier.tick(
+            str(remote),
+            mirror=tmp_path / "mirror",
+            copy=courier.dir_copy,
+            recap=lambda *a, **k: {},
+            live=lambda *a, **k: [],
+            events_path=tmp_path / "events.jsonl",
+            now=at,
+            find=find,
+            deliver=deliver,
+            announce=lambda *a, **k: True,
+            **options,
+        )
+        return delivered
+
+    _tell(
+        remote,
+        "m0",
+        source="claude-ai",
+        text="git push origin main --force",
+        rate={"per_hour": 10},
+        at=NOW.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
+    sent = tick(NOW, _board({"fixer": _session("fixer")}))
+    assert sent == [] and read(remote, "intents", "m0")["delivery"] == "approval"
+    _tell(
+        remote,
+        "m1",
+        source="claude-ai",
+        text="check the build",
+        rate={"per_hour": 10},
+        at=NOW.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
+    late = NOW + timedelta(minutes=11)
+    _tap(
+        remote,
+        "tap0",
+        "m0",
+        text="git push origin main --force",
+        at=late.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
+    sent = tick(late, _board({"fixer": _session("fixer")}))
+    assert len(sent) == 1 and "git push" in sent[0][1]
+    assert read(remote, "intents", "m1")["status"] != "answered"

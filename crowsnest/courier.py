@@ -1513,6 +1513,46 @@ def tick(
                 stamp
             )
             remember()
+        elif limiter and routed["counted"] == "delivered":
+            # A message held for a tap by the screen (or a source that needs one) was
+            # counted when it was released, and may be long out of the window: the rules
+            # count it again where it reaches its session (#476; a count still in the window
+            # makes it count twice, the safe side of the bound).
+            targets.setdefault(source_of(newest), {}).setdefault(
+                target_for(newest), []
+            ).append(stamp)
+            remember()
+
+    resolved: dict[tuple[str, bool], str] = {}
+    found_ids: set[str] = set()  # targets that are a live session the courier found
+
+    def target_for(doc: Mapping) -> str:
+        # The session a message goes to, for a per-session rule (#454): what the courier
+        # resolves it to, so a name, a name@home and the lookout's aliases are one session.
+        # Only with a rule given; without one the address is the key, as it was.
+        address = target_of(doc, homes=all_homes)
+        if not limiter:
+            return address
+        owners = source_of(doc) in owner_sources
+        if (address, owners) not in resolved:
+            hits: list = []
+
+            def finding(name: str):
+                hits.append(got := find(name))
+                return got
+
+            target = resolved_target(
+                doc,
+                find=finding,
+                all_homes=all_homes,
+                watcher=watcher,
+                lookouts=None if owners else lookouts,
+                owners=owners,
+            )
+            if any(str(getattr(h, "session_id", "") or "") == target for h in hits):
+                found_ids.add(target)
+            resolved[(address, owners)] = target
+        return resolved[(address, owners)]
 
     # Decisions first: a tap and the intent it names may be pulled in one tick.
     taps = [
@@ -1647,37 +1687,6 @@ def tick(
                 and (doc.get("approval") or {}).get("state") == "approved"
             )
         )
-
-    resolved: dict[tuple[str, bool], str] = {}
-    found_ids: set[str] = set()  # targets that are a live session the courier found
-
-    def target_for(doc: Mapping) -> str:
-        # The session a message goes to, for a per-session rule (#454): what the courier
-        # resolves it to, so a name, a name@home and the lookout's aliases are one session.
-        # Only with a rule given; without one the address is the key, as it was.
-        address = target_of(doc, homes=all_homes)
-        if not limiter:
-            return address
-        owners = source_of(doc) in owner_sources
-        if (address, owners) not in resolved:
-            hits: list = []
-
-            def finding(name: str):
-                hits.append(got := find(name))
-                return got
-
-            target = resolved_target(
-                doc,
-                find=finding,
-                all_homes=all_homes,
-                watcher=watcher,
-                lookouts=None if owners else lookouts,
-                owners=owners,
-            )
-            if any(str(getattr(h, "session_id", "") or "") == target for h in hits):
-                found_ids.add(target)
-            resolved[(address, owners)] = target
-        return resolved[(address, owners)]
 
     def retry_held(intent: str, doc: dict, path: Path) -> None:
         # A message held for its own session (or the watcher) is tried again: it goes
