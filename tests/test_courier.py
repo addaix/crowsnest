@@ -860,7 +860,7 @@ def test_a_listed_connector_is_delivered_with_its_own_sender_and_warning(
         deliver=deliver,
     )
     assert moved["delivered"] == 2
-    head = 'From "the claude-ai connector, through the crowsnest console", through'
+    head = 'From "the claude-ai connector through the crowsnest console", through'
     assert all(text.splitlines()[1].startswith(head) for _, text in sent)
     assert all(courier.CONNECTOR_NOTE in text for _, text in sent)
     assert all(courier.CONSOLE_NOTE not in text for _, text in sent)

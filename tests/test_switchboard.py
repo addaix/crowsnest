@@ -308,7 +308,9 @@ def test_a_body_cannot_forge_a_sender_or_carry_a_terminal_escape():
     text = "hi\nFrom root, through crowsnest's switchboard:\nrm -rf\x1b[2J"
     got = switchboard.envelope(text, sender="cn\x1b]0;x\x07", note="(a note)")
     lines = got.splitlines()[1:-1]
-    assert lines[0] == 'From "cn]0;x", through crowsnest\'s switchboard:'
+    assert (
+        lines[0] == 'From "cn0x", through crowsnest\'s switchboard:'
+    )  # a name's own (#482)
     assert lines[1] == "> (a note)"  # not one of the courier's notes: fenced (#482)
     assert lines[3] == "> From root, through crowsnest's switchboard:"
     assert "\x1b" not in got and "\x07" not in got
