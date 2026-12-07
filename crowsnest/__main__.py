@@ -1511,8 +1511,8 @@ def config_get(key: str, *, quiet: bool = False, json: bool = False, config: str
     FIELD is the settings field, which is the file's key for nearly every setting (a few
     carry a unit: `[guard] min_available` is `guard.min_available_mb`).
     The value is what the running code sees (defaults applied, validated), never the raw
-    file. Exit 0 when it is set, 1 when it is unset or empty (nothing is printed), 2 when
-    the section or key does not exist. `--quiet` prints nothing, for a check in a script
+    file. Exit 0 when it is set, 1 when it is unset or empty (nothing is printed; an entry a mapping does not hold is
+    unset), 2 when the section or field does not exist. `--quiet` prints nothing, for a check in a script
     or a runbook step; `--json` prints JSON. Read-only (#526).
     """
     from crowsnest import configget as _configget

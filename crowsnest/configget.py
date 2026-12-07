@@ -52,11 +52,17 @@ SECTIONS: dict[str, Callable[..., Any]] = {
 
 
 def _step(node: Any, part: str, trail: str) -> Any:
-    """One step of the path: a mapping key or an attribute; ``KeyError`` when neither exists."""
+    """One step of the path: a mapping key or an attribute.
+
+    A key a mapping does not hold is **unset** (``None``: the mapping is data, such as
+    ``owner_keys`` by source, and a check asks whether an entry is there); a field the
+    settings do not have is a ``KeyError``, since that is a typo or a setting that is not
+    there."""
     if isinstance(node, Mapping):
-        if part in node:
-            return node[part]
-    elif part and not part.startswith("_") and hasattr(node, part):
+        return node.get(part)
+    if node is None:
+        return None
+    if part and not part.startswith("_") and hasattr(node, part):
         return getattr(node, part)
     raise KeyError(f"no setting {trail!r}")
 
