@@ -3154,6 +3154,33 @@ def reaped(*, hours: float = 24.0) -> dict:
     return guard.reaped(hours=hours)
 
 
+def recent(
+    query: str = "",
+    *,
+    days: float | None = None,
+    limit: int | None = None,
+    config: str | Path | None = None,
+) -> dict:
+    """The sessions closed within ``days`` (else ``[guard] recent_days``, else 30), newest
+    first, or ranked by how many of ``query``'s words each holds (#514): ``{days, query,
+    sessions}``. Each carries its resume line and claude.ai link. See
+    :mod:`crowsnest.recent`.
+    """
+    from crowsnest import recent as _recent
+    from crowsnest.config import guard_settings
+
+    window = (
+        days
+        if days is not None
+        else (guard_settings(path=config).recent_days or _recent.DFLT_DAYS)
+    )
+    return {
+        "days": window,
+        "query": query,
+        "sessions": _recent.find(query, days=window, limit=limit),
+    }
+
+
 def close(
     names: Iterable[str],
     *,

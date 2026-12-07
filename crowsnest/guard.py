@@ -51,7 +51,7 @@ import re
 import signal
 import subprocess
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -1293,6 +1293,7 @@ def _close_each(
     log_path: str | Path | None,
     by: str,
     why: str = "",
+    recent_store: MutableMapping[str, dict] | None = None,
 ) -> list[dict]:
     """Close each session, log its resume line, and push the closes to ``[guard] notify``.
 
@@ -1301,6 +1302,11 @@ def _close_each(
     appends ``{at, name, session_id, cwd, resume, result, by}`` to
     ``data_dir()/guard/reaped.jsonl``, plus ``why`` (what started the run: ``nightly``,
     ``memory``) when given.
+
+    With ``[guard] recent_days`` above 0, each session closed is first recorded in the
+    recent-sessions store (:mod:`crowsnest.recent`, ``recent_store``, default its files):
+    a record that cannot be written is noted on the entry (``recent``) and never stops a
+    close (#514).
     """
     if closer is None:
         closer = functools.partial(sigterm_closer, peek=peek_tmux())
@@ -1321,6 +1327,13 @@ def _close_each(
             "by": by,
             **({"why": why} if why else {}),
         }
+        if result == "closed" and settings.recent_days:
+            from crowsnest import recent
+
+            try:
+                recent.remember(s, entry, days=settings.recent_days, store=recent_store)
+            except Exception as exc:  # noqa: BLE001 -- a record never stops a close
+                entry["recent"] = f"not recorded: {type(exc).__name__}: {exc}"
         closed.append(entry)
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as f:
