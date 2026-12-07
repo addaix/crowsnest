@@ -16,6 +16,7 @@ crowsnest.activity
 
    .. autosummary::
    
+      armed_tasks
       describe_tool
       load_records
       read_activity

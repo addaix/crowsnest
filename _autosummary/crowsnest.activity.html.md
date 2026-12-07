@@ -34,12 +34,13 @@ turn of the watched session’s own context asking it.
 
 ### Functions
 
-| [`describe_tool`](#crowsnest.activity.describe_tool)(name, inputs, \*[, limit])          | One line naming a tool call: the tool, and the argument that says what it did.                   |
-|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
-| [`load_records`](#crowsnest.activity.load_records)(path, \*[, loads])                   | Every record in a transcript, tolerating blank and malformed lines.                              |
-| [`read_activity`](#crowsnest.activity.read_activity)(path, \*[, session_id, ...])        | Read the tail of a transcript into an [`Activity`](#crowsnest.activity.Activity). |
-| [`read_turns`](#crowsnest.activity.read_turns)(path, \*[, last, before])              | The last `last` turns of a transcript, oldest first; `before=N` pages back.                      |
-| [`tail_records`](#crowsnest.activity.tail_records)(path, \*[, tail_bytes, enough, ...]) | The records in the last `tail_bytes` of a transcript, widening until `enough`.                   |
+| [`armed_tasks`](#crowsnest.activity.armed_tasks)(path, \*[, look_back_s, loads])       | The background tasks a transcript's session left armed: `[{tool, description, task_id, at}]`, oldest first.   |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| [`describe_tool`](#crowsnest.activity.describe_tool)(name, inputs, \*[, limit])          | One line naming a tool call: the tool, and the argument that says what it did.                                |
+| [`load_records`](#crowsnest.activity.load_records)(path, \*[, loads])                   | Every record in a transcript, tolerating blank and malformed lines.                                           |
+| [`read_activity`](#crowsnest.activity.read_activity)(path, \*[, session_id, ...])        | Read the tail of a transcript into an [`Activity`](#crowsnest.activity.Activity).              |
+| [`read_turns`](#crowsnest.activity.read_turns)(path, \*[, last, before])              | The last `last` turns of a transcript, oldest first; `before=N` pages back.                                   |
+| [`tail_records`](#crowsnest.activity.tail_records)(path, \*[, tail_bytes, enough, ...]) | The records in the last `tail_bytes` of a transcript, widening until `enough`.                                |
 
 ### Classes
 
@@ -97,6 +98,35 @@ The turn as a plain dict.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.activity.armed_tasks(path, \*, look_back_s=86400.0, loads=<function loads>)
+
+The background tasks a transcript’s session left armed: `[{tool, description,
+task_id, at}]`, oldest first. For a session whose process is gone, these are the
+watchers that died with it (#347): a lookout’s `crowsnest watch` under `Monitor`,
+a paced loop’s background wait, a subagent sent to the background.
+
+A launch is a main-thread `Monitor`, a call with `run_in_background` (`true` or
+`"true"`), or an `Agent`, within `look_back_s` of the transcript’s last record,
+whose result confirms it started by naming its task (`_TASK_ID`): a launch
+refused by a hook or a permission rule, or failed, never started. It has ended when
+a `<task-notification>` naming its task id or call id carries a `<status>` (a
+monitor’s events carry none; one notice may stop several tasks), when `TaskStop`
+names its task, or, for a monitor, when its `timeout_ms` (capped at
+`MONITOR_MAX_MS`) ran out before the last record. Only record metadata is read:
+tool names, ids, timestamps, and the description a call gave itself; never a
+command’s output. A transcript that cannot be read has nothing armed.
+
+A shell command left running counts whatever it was (a wait, a dev server): the list
+says what each was, by its description.
+
+```pycon
+>>> armed_tasks('/nonexistent-file-for-doctest')
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### crowsnest.activity.describe_tool(name, inputs, , limit=80)
 

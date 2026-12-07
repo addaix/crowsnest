@@ -164,6 +164,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.activity.Turn.as_dict"><code class="docutils literal notranslate"><span class="pre">Turn.as_dict()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#crowsnest.activity.armed_tasks"><code class="docutils literal notranslate"><span class="pre">armed_tasks()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.activity.describe_tool"><code class="docutils literal notranslate"><span class="pre">describe_tool()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.activity.load_records"><code class="docutils literal notranslate"><span class="pre">load_records()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.activity.read_activity"><code class="docutils literal notranslate"><span class="pre">read_activity()</span></code></a></li>
@@ -249,19 +250,22 @@ turn of the watched session’s own context asking it.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.activity.describe_tool" title="crowsnest.activity.describe_tool"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_tool</span></code></a>(name, inputs, *[, limit])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.activity.armed_tasks" title="crowsnest.activity.armed_tasks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">armed_tasks</span></code></a>(path, *[, look_back_s, loads])</p></td>
+<td><p>The background tasks a transcript's session left armed: <code class="docutils literal notranslate"><span class="pre">[{tool,</span> <span class="pre">description,</span> <span class="pre">task_id,</span> <span class="pre">at}]</span></code>, oldest first.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.activity.describe_tool" title="crowsnest.activity.describe_tool"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_tool</span></code></a>(name, inputs, *[, limit])</p></td>
 <td><p>One line naming a tool call: the tool, and the argument that says what it did.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.activity.load_records" title="crowsnest.activity.load_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_records</span></code></a>(path, *[, loads])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.activity.load_records" title="crowsnest.activity.load_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_records</span></code></a>(path, *[, loads])</p></td>
 <td><p>Every record in a transcript, tolerating blank and malformed lines.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.activity.read_activity" title="crowsnest.activity.read_activity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_activity</span></code></a>(path, *[, session_id, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.activity.read_activity" title="crowsnest.activity.read_activity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_activity</span></code></a>(path, *[, session_id, ...])</p></td>
 <td><p>Read the tail of a transcript into an <a class="reference internal" href="#crowsnest.activity.Activity" title="crowsnest.activity.Activity"><code class="xref py py-class docutils literal notranslate"><span class="pre">Activity</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.activity.read_turns" title="crowsnest.activity.read_turns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_turns</span></code></a>(path, *[, last, before])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.activity.read_turns" title="crowsnest.activity.read_turns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_turns</span></code></a>(path, *[, last, before])</p></td>
 <td><p>The last <code class="docutils literal notranslate"><span class="pre">last</span></code> turns of a transcript, oldest first; <code class="docutils literal notranslate"><span class="pre">before=N</span></code> pages back.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.activity.tail_records" title="crowsnest.activity.tail_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tail_records</span></code></a>(path, *[, tail_bytes, enough, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.activity.tail_records" title="crowsnest.activity.tail_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tail_records</span></code></a>(path, *[, tail_bytes, enough, ...])</p></td>
 <td><p>The records in the last <code class="docutils literal notranslate"><span class="pre">tail_bytes</span></code> of a transcript, widening until <code class="docutils literal notranslate"><span class="pre">enough</span></code>.</p></td>
 </tr>
 </tbody>
@@ -348,6 +352,36 @@ few milliseconds. The window doubles until it holds a human prompt.</p>
 </dl>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.activity.armed_tasks">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.activity.</span></span><span class="sig-name descname"><span class="pre">armed_tasks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">look_back_s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">86400.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">loads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">loads&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/activity.html#armed_tasks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.activity.armed_tasks" title="Link to this definition">#</a></dt>
+<dd><p>The background tasks a transcript’s session left armed: <code class="docutils literal notranslate"><span class="pre">[{tool,</span> <span class="pre">description,</span>
+<span class="pre">task_id,</span> <span class="pre">at}]</span></code>, oldest first. For a session whose process is gone, these are the
+watchers that died with it (#347): a lookout’s <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span></code> under <code class="docutils literal notranslate"><span class="pre">Monitor</span></code>,
+a paced loop’s background wait, a subagent sent to the background.</p>
+<p>A launch is a main-thread <code class="docutils literal notranslate"><span class="pre">Monitor</span></code>, a call with <code class="docutils literal notranslate"><span class="pre">run_in_background</span></code> (<code class="docutils literal notranslate"><span class="pre">true</span></code> or
+<code class="docutils literal notranslate"><span class="pre">&quot;true&quot;</span></code>), or an <code class="docutils literal notranslate"><span class="pre">Agent</span></code>, within <code class="docutils literal notranslate"><span class="pre">look_back_s</span></code> of the transcript’s last record,
+whose result confirms it started by naming its task (<code class="xref py py-data docutils literal notranslate"><span class="pre">_TASK_ID</span></code>): a launch
+refused by a hook or a permission rule, or failed, never started. It has ended when
+a <code class="docutils literal notranslate"><span class="pre">&lt;task-notification&gt;</span></code> naming its task id or call id carries a <code class="docutils literal notranslate"><span class="pre">&lt;status&gt;</span></code> (a
+monitor’s events carry none; one notice may stop several tasks), when <code class="docutils literal notranslate"><span class="pre">TaskStop</span></code>
+names its task, or, for a monitor, when its <code class="docutils literal notranslate"><span class="pre">timeout_ms</span></code> (capped at
+<code class="xref py py-data docutils literal notranslate"><span class="pre">MONITOR_MAX_MS</span></code>) ran out before the last record. Only record metadata is read:
+tool names, ids, timestamps, and the description a call gave itself; never a
+command’s output. A transcript that cannot be read has nothing armed.</p>
+<p>A shell command left running counts whatever it was (a wait, a dev server): the list
+says what each was, by its description.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">armed_tasks</span><span class="p">(</span><span class="s1">'/nonexistent-file-for-doctest'</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">[]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -467,7 +501,7 @@ line of a window that starts mid-file is a fragment and is dropped.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=17fb0042"></script>
+      <script src="../_static/documentation_options.js?v=20038a28"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

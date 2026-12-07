@@ -422,7 +422,7 @@ Returns `{"action": "alive"|"resumed"|"fresh"|"failed", "name", "pid",
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.revive_killed(, home=None, config=None, statuses=('busy', 'waiting', 'shell'), dry_run=False, model=None, effort='', resume_prompt='You were restarted (your process had exited, probably killed). Anything you were watching died with it: re-arm your watchers, then carry on.', spawner=None, is_alive=None)
+### crowsnest.tools.revive_killed(, home=None, config=None, statuses=('busy', 'waiting', 'shell'), dry_run=False, model=None, effort='', resume_prompt='You were restarted (your process had exited, probably killed). Anything you were watching died with it: re-arm your watchers, then carry on.', spawner=None, is_alive=None, armed=False, armed_of=None)
 
 Resume every unfinished session a reboot killed, each on its own model and effort.
 
@@ -432,7 +432,8 @@ started (with the model and effort passed and where they were read from), and th
 list again afterwards. `dry_run` only lists. `model`/`effort` override every
 session’s own, as on `crowsnest revive`. Sessions are resumed one at a time through
 the spawn gate, so a machine that cannot hold them all stops at the cap: the rest are
-`refused` and a second run takes them.
+`refused` and a second run takes them. `armed` (with `armed_of`) also takes an
+idle session that died with a watcher armed (`killed_sessions()`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

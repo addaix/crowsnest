@@ -564,7 +564,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="5"><span class="n">notify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://ntfy.sh/&lt;topic&gt;"</span><span class="w">   </span><span class="c1"># closes, and a lookout's new link, are pushed here</span>
 </span></pre></div>
 </div>
-<p>After a reboot, <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">revive-killed</span></code> lists every unfinished session whose process is gone (<code class="docutils literal notranslate"><span class="pre">--status</span></code>, by default busy, waiting and shell: what was in flight) and resumes each on the model and effort it last ran on, read from its transcript, through the spawn gate; a machine too full to hold them all stops at its cap, and <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> only lists. A session the reaper or <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">close</span></code> ended on purpose is never counted as killed, however late the registry notices the exit.</p>
+<p>After a reboot, <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">revive-killed</span></code> lists every unfinished session whose process is gone (<code class="docutils literal notranslate"><span class="pre">--status</span></code>, by default busy, waiting and shell: what was in flight) and resumes each on the model and effort it last ran on, read from its transcript, through the spawn gate; a machine too full to hold them all stops at its cap, and <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> only lists. A session the reaper or <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">close</span></code> ended on purpose is never counted as killed, however late the registry notices the exit. <code class="docutils literal notranslate"><span class="pre">--armed</span></code> also takes an idle session whose transcript ends with a watcher still armed (a <code class="docutils literal notranslate"><span class="pre">Monitor</span></code>, a subagent sent to the background, or a background command that never reported, such as a lookout’s <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span></code>): it was idle only between events, and the watcher died with it. The list then says what each was watching.</p>
 <p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">revive</span> <span class="pre">NAME</span> <span class="pre">--cwd</span> <span class="pre">DIR</span> <span class="pre">-p</span> <span class="pre">BRIEF</span></code> is the watchdog’s restart. If the session is live, it does nothing. Otherwise it <strong>resumes</strong> the last session that had that name, which keeps its Remote Control link, so a phone still open on it reconnects instead of facing a dead link. Only when there is nothing recent to resume does it start fresh with the brief, and then it pushes the new link to <code class="docutils literal notranslate"><span class="pre">notify</span></code>. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">spawn</span> <span class="pre">--resume</span> <span class="pre">SESSION_ID</span></code> does the same resume for one session.</p>
 </section>
 <section id="the-ledger-what-a-session-leaves-behind">
@@ -833,7 +833,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 01:18 UTC from <a href="https://github.com/addaix/crowsnest/commit/2218f588ce8a7473588f98d798f85802d7a91946">2218f58</a> (main) · crowsnest 0.0.261 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 01:46 UTC from <a href="https://github.com/addaix/crowsnest/commit/3ec2c99ece74725a313021ff1fe98e9977634a98">3ec2c99</a> (main) · crowsnest 0.0.262 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -868,7 +868,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=17fb0042"></script>
+      <script src="_static/documentation_options.js?v=20038a28"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
