@@ -101,6 +101,20 @@ def test_a_mark_does_not_carry_to_another_intent_or_text(remote, tmp_path):
     assert read(remote, "intents", "tap1")["status"] == "failed"
 
 
+def test_a_copied_approve_is_a_replay_and_never_approves_later(remote, tmp_path):
+    """Review of #494: the nonce is spent when the mark first checks, even when the tap
+    failed, so a copy cannot undo a later decline."""
+    _hold(remote, tmp_path)
+    _approve(remote, "tap1", key=PRIVATE, text="not the held text")  # fails: text differs
+    assert _tick(remote, tmp_path) == []
+    first = read(remote, "intents", "tap1")
+    assert first["status"] == "failed" and "text shown" in first["answer"]
+    put(remote, "intents", "tap2", {**first, "status": "queued", "answer": ""})
+    assert _tick(remote, tmp_path) == []
+    again = read(remote, "intents", "tap2")
+    assert again["status"] == "failed" and "already used" in again["answer"]
+
+
 def test_without_a_page_key_an_approve_is_taken_as_before(remote, tmp_path):
     _hold(remote, tmp_path)
     _approve(remote, "tap1")

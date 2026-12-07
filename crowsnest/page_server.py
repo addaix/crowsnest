@@ -144,7 +144,8 @@ def mk_app(
         :mod:`crowsnest.ownermark` mark over its fields and the intent it names), which a
         courier configured with ``[courier] page_key`` requires before it sends a held
         message under the owner's note (#494). The key never leaves this process; without
-        it nothing is signed. Signing needs the ``marks`` extra.
+        it nothing is signed. Signing needs the ``marks`` extra (``crowsnest[server,marks]``), and
+        the key protects only if no session user can read this process's environment.
     """
     from fastapi import Depends, FastAPI, HTTPException, Request
     from fastapi.responses import FileResponse, HTMLResponse

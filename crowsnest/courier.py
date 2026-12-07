@@ -1556,6 +1556,12 @@ def tick(
             proof = ownermark.check(doc, page_key, now=now)
             if not proof:
                 return close("failed", f"not the page's own approval: {proof.why}")
+            if proof.nonce in marks:
+                # Spent the first time it checks, whatever came of it: a copy of a tap
+                # that failed or met a declined intent must not approve it later.
+                return close("failed", "not the page's own approval: mark already used")
+            marks[proof.nonce] = [of, stamp, True]
+            remember()
         if of in posted:
             return close("failed", f"{of} was already delivered: nothing was sent again")
         if not DOC_ID.match(of):
