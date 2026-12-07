@@ -537,6 +537,37 @@ def test_per_session_counts_the_lookout_under_each_of_its_names_once(remote, tmp
 # --- #454 item 5: the off path, pinned -----------------------------------------------------
 
 
+GOLDEN: dict = {}
+
+
+def _answers(remote):
+    return {i: read(remote, "intents", i).get("answer") for i in ("m0", "m1", "m2")}
+
+
+def _assert_golden():
+    """#476: with no rule and no burst every status line, summary and state key is pinned,
+    not just which messages went out (a mutated answer must fail)."""
+    for name, (moved, answers, state) in GOLDEN.items():
+        assert set(state) <= {
+            "exported",
+            "ticked",
+            "screened",
+            "posted",
+            "released",
+            "notified",
+            "approved",
+            "bursts",
+            "hopped",
+        }, name
+        assert "targets" not in state and "known" not in state, name  # no rule: none kept
+    assert GOLDEN["first"][1]["m0"].startswith("refused by the courier's screen")
+    assert GOLDEN["second"][1]["m1"].startswith("delivered to fixer at 12:00 UTC")
+    assert GOLDEN["third"][1]["m2"].startswith("delivered to fixer at 13:01 UTC")
+    for name, (moved, _, _) in GOLDEN.items():
+        assert moved["delivered"] == {"first": 0, "second": 1, "third": 1}[name], moved
+    GOLDEN.clear()
+
+
 def test_off_the_hourly_limit_alone_decides_and_a_refused_release_gives_its_slot_back(
     remote, tmp_path
 ):
@@ -550,15 +581,21 @@ def test_off_the_hourly_limit_alone_decides_and_a_refused_release_gives_its_slot
     def refuse_m0(doc):
         return "refuse" if "payload-m0" in str(doc.get("text")) else "deliver"
 
-    _, sent = _tick(remote, tmp_path, screen=refuse_m0)
+    moved, sent = _tick(remote, tmp_path, screen=refuse_m0)
     assert sent == []  # m0 was released and refused; its slot came back at the end
     assert read(remote, "intents", "m0")["delivery"] == "refused"
+    GOLDEN.update(first=(moved, _answers(remote), _state(tmp_path)))
     # before the settlement m1 would have waited for the hour; now it goes next tick
-    _, again = _tick(remote, tmp_path, at=NOW + timedelta(seconds=30), screen=refuse_m0)
+    moved, again = _tick(
+        remote, tmp_path, at=NOW + timedelta(seconds=30), screen=refuse_m0
+    )
     assert again == ["m1"]
+    GOLDEN.update(second=(moved, _answers(remote), _state(tmp_path)))
     assert intents.QUEUE_MARK in read(remote, "intents", "m2")["answer"]
-    _, later = _tick(remote, tmp_path, at=NOW + timedelta(minutes=61))
+    moved, later = _tick(remote, tmp_path, at=NOW + timedelta(minutes=61))
     assert later == ["m2"]
+    GOLDEN.update(third=(moved, _answers(remote), _state(tmp_path)))
+    _assert_golden()
 
 
 # --- #453: the per-session rule bounds deliveries, not releases ----------------------------
