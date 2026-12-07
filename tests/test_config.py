@@ -196,6 +196,18 @@ def test_a_drop_zone_whose_submodule_points_into_its_own_git_is_accepted(tmp_pat
     cfg = tmp_path / "config.toml"
     cfg.write_text(f'[guard]\ndrop_zones = ["{site.as_posix()}"]\n')
     assert guard_settings(path=cfg).drop_zones == (site.as_posix(),)
+    _repo(site / "vendor" / "lib" / "inner")  # a real clone inside the submodule
+    with pytest.raises(ValueError, match="other git checkouts"):
+        guard_settings(path=cfg)
+    inner_git = site / "vendor" / "lib" / "inner" / ".git"
+    inner_git.rename(site / "vendor" / "lib" / "inner" / "was-git")
+    assert guard_settings(path=cfg).drop_zones == (site.as_posix(),)
+    (site / ".git" / "worktrees" / "wt").mkdir(parents=True)  # a linked worktree
+    (site / "wt").mkdir()
+    (site / "wt" / ".git").write_text("gitdir: ../.git/worktrees/wt\n")
+    with pytest.raises(ValueError, match="other git checkouts"):
+        guard_settings(path=cfg)
+    (site / "wt" / ".git").rename(site / "wt" / "was-git")
     (site / "vendor" / "lib" / ".git").write_text(f"gitdir: {tmp_path}/elsewhere/.git\n")
     with pytest.raises(ValueError, match="other git checkouts"):
         guard_settings(path=cfg)

@@ -1847,10 +1847,11 @@ def _checkouts_below(zone: str) -> list[str]:
             path = os.path.join(here, name)
             if not os.path.isdir(path) or os.path.islink(path):
                 continue
-            if os.path.exists(os.path.join(path, ".git")):
-                if not (own and _submodule_of(path, zone)):
-                    found.append(path)
-            elif depth + 1 < ZONE_SCAN_DEPTH:
+            if os.path.exists(os.path.join(path, ".git")) and not (
+                own and _submodule_of(path, zone)
+            ):
+                found.append(path)
+            elif depth + 1 < ZONE_SCAN_DEPTH:  # a submodule is looked into, like a folder
                 stack.append((path, depth + 1))
     allowed = 0 if own else ZONE_MAX_CHECKOUTS
     return found if len(found) > allowed else []
@@ -1858,7 +1859,8 @@ def _checkouts_below(zone: str) -> list[str]:
 
 def _submodule_of(path: str, zone: str) -> bool:
     """Whether ``path`` is a submodule of the checkout ``zone``: its ``.git`` is a file
-    whose ``gitdir`` is inside ``zone``'s own ``.git`` (#472), so it is part of the zone.
+    whose ``gitdir`` is inside ``zone``'s own ``.git/modules`` (#472), so it is part of the
+    zone. A linked worktree (``.git/worktrees``) is not.
 
     >>> _submodule_of('/no/such/sub', '/no/such')
     False
@@ -1871,8 +1873,10 @@ def _submodule_of(path: str, zone: str) -> bool:
     if not first.startswith("gitdir:"):
         return False
     target = os.path.realpath(os.path.join(path, first[len("gitdir:") :].strip()))
-    own = os.path.realpath(os.path.join(zone, ".git"))
-    return target.startswith(own + os.sep)
+    # under .git/modules/ only: a linked worktree's gitdir is under .git/worktrees/, and
+    # it is a checkout of its own branch, with unlanded work of its own
+    modules = os.path.join(os.path.realpath(os.path.join(zone, ".git")), "modules")
+    return target.startswith(modules + os.sep)
 
 
 def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
