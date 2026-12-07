@@ -464,7 +464,8 @@ def armed_tasks(
 
     With ``since`` (an epoch), launches before it are ignored: a resume appends to the same
     transcript, and what an earlier process armed died with it, so a caller that knows when
-    the process began says so (#477).
+    the process began says so (#477). The event log's records carry no process start, so
+    its fallback reads the whole look-back.
 
     A shell command left running counts whatever it was (a wait, a dev server): the list
     says what each was, by its description.
