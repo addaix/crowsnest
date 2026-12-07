@@ -361,18 +361,20 @@ terminal that prints it.</p>
 <span class="sig-prename descclassname"><span class="pre">crowsnest.switchboard.</span></span><span class="sig-name descname"><span class="pre">envelope</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sender</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reply</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/switchboard.html#envelope"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.switchboard.envelope" title="Link to this definition">#</a></dt>
 <dd><p>The text as the receiving session reads it, in Claude Code’s own wrapper
 (<code class="xref py py-data docutils literal notranslate"><span class="pre">TAG</span></code>, with the sender as <code class="docutils literal notranslate"><span class="pre">from-name</span></code>), so the Claude apps show it as one
-line, “Received message from &lt;sender&gt; via crowsnest”, that opens to the whole of it. Inside: who
-sent it and by which route, a <code class="docutils literal notranslate"><span class="pre">note</span></code> on what the text is, the message, then how to
-answer when there is a way. A body line shaped like the first line is marked as
-quoted, so a body cannot forge a second sender, and any line holding the wrapper’s
-tag is defused (<code class="xref py py-func docutils literal notranslate"><span class="pre">_defused()</span></code>).</p>
+line, “Received message from &lt;sender&gt; via crowsnest”, that opens to the whole of it.</p>
+<p>Inside, crowsnest writes the sender line, with the sender’s name in quotes it cannot
+contain, and the courier’s <code class="docutils literal notranslate"><span class="pre">note</span></code> (one of <code class="xref py py-data docutils literal notranslate"><span class="pre">NOTES</span></code>) as they are; every line of
+the text and the <code class="docutils literal notranslate"><span class="pre">reply</span></code> (and a <code class="docutils literal notranslate"><span class="pre">note</span></code> that is not one of the courier’s) starts
+with <code class="xref py py-data docutils literal notranslate"><span class="pre">FENCE</span></code> (#482). So no text, whatever its letters or words, can stand as a
+second sender line, a note or the end of the wrapper. A line holding the tag’s
+letters is also defused (<code class="xref py py-func docutils literal notranslate"><span class="pre">_defused()</span></code>), for Claude Code’s own parser.</p>
 <p>The receiving harness still adds its own paragraph on peer messages for the model;
 only what the person sees changes. No <code class="docutils literal notranslate"><span class="pre">from-mode</span></code> is claimed: a process that
 asserts no permission class is held or delivered exactly as before.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">envelope</span><span class="p">(</span><span class="s1">'Rebase on main.'</span><span class="p">,</span> <span class="n">sender</span><span class="o">=</span><span class="s1">'cn'</span><span class="p">))</span>
 </span><span data-line="2"><span class="go">&lt;cross-session-message from-name="cn via crowsnest"&gt;</span>
-</span><span data-line="3"><span class="go">From cn, through crowsnest's switchboard:</span>
-</span><span data-line="4"><span class="go">Rebase on main.</span>
+</span><span data-line="3"><span class="go">From "cn", through crowsnest's switchboard:</span>
+</span><span data-line="4"><span class="go">&gt; Rebase on main.</span>
 </span><span data-line="5"><span class="go">&lt;/cross-session-message&gt;</span>
 </span></pre></div>
 </div>
@@ -568,7 +570,7 @@ checked here, never from the text. <code class="docutils literal notranslate"><s
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=d74c541f"></script>
+      <script src="../_static/documentation_options.js?v=7334d006"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -5,17 +5,17 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-07 03:44 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/0baa8b39e15fbac2a4508919d3822017d00375ce"><code>0baa8b3</code></a> on branch <code>main</code>, for **crowsnest 0.0.270** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 04:12 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/9296ec07266cfa4f0af055e95b9cc71871d6bb67"><code>9296ec0</code></a> on branch <code>main</code>, for **crowsnest 0.0.271** (from <code>pyproject.toml</code>).
 
 :::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI (PyPI was not checked).
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/crowsnest/commit/0baa8b39e15fbac2a4508919d3822017d00375ce"><code>0baa8b39e15fbac2a4508919d3822017d00375ce</code></a> |
+| Commit | <a href="https://github.com/addaix/crowsnest/commit/9296ec07266cfa4f0af055e95b9cc71871d6bb67"><code>9296ec07266cfa4f0af055e95b9cc71871d6bb67</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/crowsnest</code> |
-| Run | <a href="https://github.com/addaix/crowsnest/actions/runs/47744057036">47744057036</a> |
+| Run | <a href="https://github.com/addaix/crowsnest/actions/runs/47747299814">47747299814</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>b7ab783964d9d0b4b3334107830479bca8513779</code> (in the history of the built commit) |
+| Event commit | <code>9296ec07266cfa4f0af055e95b9cc71871d6bb67</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Not checked (TimeoutError: no answer within 3s).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.271/">0.0.271</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 0baa8b39e15fbac2a4508919d3822017d00375ce
+git checkout 9296ec07266cfa4f0af055e95b9cc71871d6bb67
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -118,11 +118,14 @@ Why `session`’s status keeps a message from it now, or `''` when it can take o
 
 The text as the receiving session reads it, in Claude Code’s own wrapper
 (`TAG`, with the sender as `from-name`), so the Claude apps show it as one
-line, “Received message from <sender> via crowsnest”, that opens to the whole of it. Inside: who
-sent it and by which route, a `note` on what the text is, the message, then how to
-answer when there is a way. A body line shaped like the first line is marked as
-quoted, so a body cannot forge a second sender, and any line holding the wrapper’s
-tag is defused (`_defused()`).
+line, “Received message from <sender> via crowsnest”, that opens to the whole of it.
+
+Inside, crowsnest writes the sender line, with the sender’s name in quotes it cannot
+contain, and the courier’s `note` (one of `NOTES`) as they are; every line of
+the text and the `reply` (and a `note` that is not one of the courier’s) starts
+with `FENCE` (#482). So no text, whatever its letters or words, can stand as a
+second sender line, a note or the end of the wrapper. A line holding the tag’s
+letters is also defused (`_defused()`), for Claude Code’s own parser.
 
 The receiving harness still adds its own paragraph on peer messages for the model;
 only what the person sees changes. No `from-mode` is claimed: a process that
@@ -131,8 +134,8 @@ asserts no permission class is held or delivered exactly as before.
 ```pycon
 >>> print(envelope('Rebase on main.', sender='cn'))
 <cross-session-message from-name="cn via crowsnest">
-From cn, through crowsnest's switchboard:
-Rebase on main.
+From "cn", through crowsnest's switchboard:
+> Rebase on main.
 </cross-session-message>
 ```
 
