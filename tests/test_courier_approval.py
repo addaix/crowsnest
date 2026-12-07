@@ -1262,3 +1262,30 @@ def test_an_approved_message_of_an_owner_source_is_not_held_again_while_its_sess
     find, delivered, deliver = _board({"fixer": _session("fixer")})
     run(remote, tmp_path, find=find, deliver=deliver, **both)
     assert len(delivered) == 1 and "go" in delivered[0][1]
+
+
+def test_an_ambiguous_lookout_name_is_not_guessed_with_the_real_error_text(
+    remote, tmp_path
+):
+    # #460: two live sessions named "lookout": the error `tools.resolve(exact=True)`
+    # raises says "more than one live session", never "ambiguous".
+    _hold_for(remote, tmp_path, "lookout")
+    find, delivered, deliver = _lookout_board(["cn-mac"])
+
+    def two_lookouts(name):
+        if name == "lookout":
+            raise KeyError(
+                f"{name!r} is the whole name or id of more than one live session"
+            )
+        return find(name)
+
+    run(
+        remote,
+        tmp_path,
+        find=two_lookouts,
+        deliver=deliver,
+        watcher=("cn-mac",),
+        **HELD,
+    )
+    assert delivered == []
+    assert read(remote, "intents", "v1")["delivery"] == "undelivered"
