@@ -68,6 +68,7 @@ class RowContext:
     material: Callable[[Mapping], Iterable] | None = None
 
     def __post_init__(self) -> None:
+        """Check that ``resolvers`` and ``verdicts`` are tuples (or unset)."""
         for name in ("resolvers", "verdicts"):
             value = getattr(self, name)
             if value is None or isinstance(value, tuple):

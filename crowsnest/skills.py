@@ -43,6 +43,7 @@ class Asset:
     source: Path
 
     def destination(self, host: Path) -> Path:
+        """Where this asset is installed under the agent host ``host``, by its kind."""
         directory = host / _HOST_SUBDIR[self.kind]
         return (
             directory / self.name
