@@ -1791,11 +1791,68 @@ def _check_drop_zone(zone: str) -> None:
     real = os.path.realpath(path)
     home = os.path.realpath(os.path.expanduser("~"))
     root = os.path.dirname(real) == real  # '/', or a drive's root
-    if root or home == real or home.startswith(real.rstrip(os.sep) + os.sep):
+    if (
+        root
+        or home == real
+        or home.startswith(real.rstrip(os.sep) + os.sep)
+        or real in _HOME_PARENTS
+        or os.path.normpath(path) in _HOME_PARENTS  # /home is a link on a Mac
+    ):
         raise ValueError(
             f"drop_zones: {zone!r} holds the home folder, so it would exempt every "
             "checkout there"
         )
+    held = _checkouts_below(real)
+    if held:
+        raise ValueError(
+            f"drop_zones: {zone!r} holds {len(held)} other git checkouts "
+            f"({', '.join(held[:3])}), so it would exempt them all from the unlanded-work "
+            "check: name the one deploy checkout instead"
+        )
+
+
+#: The folders every account's home sits in, refused whole as a zone whichever process
+#: reads the config (a job running as root has ``/root`` as its home, not ``/home``).
+_HOME_PARENTS = ("/home", "/Users", "/root")
+#: How far below a zone, and how many folders, :func:`_checkouts_below` looks.
+ZONE_SCAN_DEPTH = 3
+ZONE_SCAN_LIMIT = 2000
+#: A zone may hold this many checkouts besides the one it is (a deploy folder is one).
+ZONE_MAX_CHECKOUTS = 1
+
+
+def _checkouts_below(zone: str) -> list[str]:
+    """The git checkouts below ``zone`` beyond what a deploy folder holds (#414): none
+    when ``zone`` is itself a checkout and holds no other, else the ones found when it
+    holds more than :data:`ZONE_MAX_CHECKOUTS`. Bounded by :data:`ZONE_SCAN_DEPTH` and
+    :data:`ZONE_SCAN_LIMIT` folders; a folder it cannot read is skipped.
+
+    >>> _checkouts_below('/no/such/folder')
+    []
+    """
+    own = os.path.exists(os.path.join(zone, ".git"))
+    found: list[str] = []
+    seen = 0
+    stack = [(zone, 0)]
+    while stack and seen < ZONE_SCAN_LIMIT:
+        here, depth = stack.pop()
+        try:
+            names = sorted(os.listdir(here))
+        except OSError:
+            continue
+        for name in names:
+            seen += 1
+            if name in (".git", "node_modules") or name.startswith("."):
+                continue
+            path = os.path.join(here, name)
+            if not os.path.isdir(path) or os.path.islink(path):
+                continue
+            if os.path.exists(os.path.join(path, ".git")):
+                found.append(path)
+            elif depth + 1 < ZONE_SCAN_DEPTH:
+                stack.append((path, depth + 1))
+    allowed = 0 if own else ZONE_MAX_CHECKOUTS
+    return found if len(found) > allowed else []
 
 
 def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
