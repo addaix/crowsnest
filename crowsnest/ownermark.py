@@ -38,6 +38,7 @@ __all__ = [
     "check",
     "key_bytes",
     "new_key",
+    "nonce_of",
     "payload",
     "public_key_of",
     "sign",
@@ -132,6 +133,16 @@ def sign(doc: Mapping, private: str, *, now: datetime | None = None) -> str:
     )
     signature = key.sign(payload(doc, at=at, nonce=nonce))
     return f"{VERSION}.{at}.{nonce}.{base64.urlsafe_b64encode(signature).decode().rstrip('=')}"
+
+
+def nonce_of(mark: object) -> str:
+    """The nonce of a mark in this module's shape, else ``""``.
+
+    >>> nonce_of('1.20260101T000000Z.' + 'a' * 32 + '.' + 'A' * 86) == 'a' * 32
+    True
+    """
+    got = _MARK.match(mark) if isinstance(mark, str) else None
+    return got.group(2) if got else ""
 
 
 class Checked(tuple):

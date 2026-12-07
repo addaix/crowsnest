@@ -1486,7 +1486,10 @@ def intent_mark(kind: str, session: str, *, source: str = "", key_file: str = ""
 
     if not source or not key_file:
         raise ValueError("`intent mark` needs --source and --key-file")
-    private = Path(key_file).expanduser().read_text(encoding="utf-8").strip()
+    path = Path(key_file).expanduser()
+    if _os.name == "posix" and path.stat().st_mode & 0o077:
+        raise ValueError(f"{path} is readable by others: chmod 600 it first")
+    private = path.read_text(encoding="utf-8").strip()
     return mark(kind, session, _intent_text(), source=source, private=private)
 
 

@@ -206,6 +206,8 @@ def mark(
     """
     from crowsnest import ownermark
 
+    if kind not in HANDED:
+        raise ValueError(f"a mark is made for a message ({', '.join(HANDED)}), not {kind!r}")
     if not SOURCE.match(source or ""):
         raise ValueError(f"a mark is made for a source ([a-z][a-z0-9-]*), not {source!r}")
     session, home = _address(session, kind)
