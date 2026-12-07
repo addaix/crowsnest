@@ -34,7 +34,7 @@ Before choosing any work. Two accounts burning into the same repositories make c
 | **held** | a lane in the backlog's delegation file belongs to another account | ask first; the entry may be stale, say so |
 | **unseen** | a machine or account whose ledgers do not reach this one | ask the owner; do not guess |
 
-Sources, in order of cost:
+Sources, in order of cost. First, always: the backlog's work policy (`python -m backlog policy`, or `burn policy` from any folder): the owner's standing rows of what planners may not pick (`block`, `hold`, `wait`) and the collaborator or client lanes where only fixes go (`care`). Its rows are **hard** in the table; a `care` row is a lane with the care rule in its brief. When the owner says "don't work on X", "only fixes there", "not now" or "waiting on someone", record it there (`policy-set`), never only in a burn's skip list or a memory.
 
 1. `crowsnest --all-homes --brief` on this machine (every home, registry only).
 2. Mirrored ledgers of other machines (the ledger-hosts directory): list those modified in the last 48 hours, tag each by the account in its `sessions:` lines, and count the repositories each one names. This is the best record of what the other account has been doing; read it with a script, not by eye.
@@ -57,7 +57,7 @@ Order of preference, always from the owner's words first:
 
 **Owner themes are dated and outlive a burn.** Record each theme the owner names in the lookout's own memory (never in this public file or a public repository) with the date said and the order given. Read them at the start of every burn and slow burn, and re-ask when the newest is about two weeks old.
 
-Refresh the backlog DAG first (sweep, then triage the new nodes in Sonnet batches), claim the lanes you will use for the burn's owner name in the delegation file, and return them when the burn closes. Skip anything the owner has parked: a package whose design awaits the owner's feedback stays untouched however ready its issues look.
+Refresh the backlog DAG first (sweep, then triage the new nodes in Sonnet batches), claim the lanes you will use for the burn's owner name in the delegation file, and return them when the burn closes. Skip anything the owner has parked: a package whose design awaits the owner's feedback stays untouched however ready its issues look, and it goes into the work policy as a `hold` or `wait` row so the next planner skips it too.
 
 ## 4. Shape the waves
 
