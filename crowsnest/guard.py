@@ -51,7 +51,14 @@ import re
 import signal
 import subprocess
 import time
-from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterable,
+    Mapping,
+    MutableMapping,
+    Sequence,
+)
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -655,7 +662,11 @@ class ReapContext:
     """What every check reads, gathered once per run.
 
     ``verdicts`` maps a session id to its triage verdict (``group``, ``said_at``);
-    ``parents`` holds the names of sessions that spawned a live one; ``callers`` the
+    ``parents`` holds the names and ids of sessions that spawned a live one, in any of
+    this machine's homes (:func:`_live_parents`; ``live`` is those sessions'
+    ``(label, id)`` pairs, which ``close --with-children`` recomputes from as it closes;
+    ``live_error`` says why the other homes could not be read, and then every parent
+    an edge names is kept); ``callers`` the
     session ids of whoever runs this; ``is_landed`` is :func:`unlanded`'s (ancestry);
     ``prs(slug, branch)`` lists a branch's pull requests, by default
     :func:`crowsnest.ownwork.gh_prs` (squash merges and stated holds, #198); ``memo``
@@ -670,6 +681,8 @@ class ReapContext:
     now: float = field(default_factory=time.time)
     verdicts: Mapping[str, Mapping] = field(default_factory=dict)
     parents: frozenset[str] = frozenset()
+    live: frozenset[tuple[str, str]] = frozenset()
+    live_error: str = ""
     callers: frozenset[str] = frozenset()
     argv_of: Callable[[int], list[str] | None] = lambda pid: None
     touched_cache: Path | None = None
@@ -734,7 +747,7 @@ def check_protected(session: LiveSession, ctx: ReapContext) -> str | None:
         return "protected ([guard] protect)"
     if session.session_id in ctx.callers:
         return "it is the session running the reaper"
-    if session.label in ctx.parents:
+    if session.label in ctx.parents or session.session_id in ctx.parents:
         return "it spawned a session that is still alive"
     return None
 
@@ -987,6 +1000,49 @@ def _reasons_each(
     return out
 
 
+def _pairs(sessions: Iterable[LiveSession]) -> frozenset[tuple[str, str]]:
+    return frozenset((s.label, s.session_id) for s in sessions)
+
+
+def _live_pairs(
+    sessions: Sequence[LiveSession], *, config: str | Path | None
+) -> tuple[frozenset[tuple[str, str]], str]:
+    """The ``(label, id)`` of ``sessions`` and of every live session in this machine's
+    local homes, so a parent is kept for a child in another account's home too (#529);
+    and why the other homes could not be read (``""`` when they were)."""
+    try:
+        found = _local_sessions(home=None, config=config, is_alive=claude_alive)
+    except Exception as exc:  # noqa: BLE001 -- on doubt every parent is kept
+        return _pairs(sessions), f"{type(exc).__name__}"
+    return _pairs([*sessions, *found]), ""
+
+
+def _live_parents(
+    edges: Iterable[Any], live: Collection[tuple[str, str]]
+) -> frozenset[str]:
+    """The names and ids of the parents of a session in ``live`` (``(label, id)``
+    pairs): by the child's id as well as its name, so a parent renamed since is still
+    its parent, and a name only while some live session still has it."""
+    names = {label for label, _ in live} - {""}
+    ids = {sid for _, sid in live} - {""}
+    out: set[str] = set()
+    for e in edges:
+        child_id = str(getattr(e, "child_session_id", "") or "")
+        if e.child in names or child_id in ids:
+            out.add(e.parent)
+            out.add(str(getattr(e, "parent_session_id", "") or ""))
+    return frozenset(out - {""})
+
+
+def _every_parent(edges: Iterable[Any]) -> frozenset[str]:
+    """Every parent an edge names, by name and by id: what is kept on doubt."""
+    out: set[str] = set()
+    for e in edges:
+        out.add(e.parent)
+        out.add(str(getattr(e, "parent_session_id", "") or ""))
+    return frozenset(out - {""})
+
+
 def _context(
     *,
     settings: GuardSettings,
@@ -1012,13 +1068,15 @@ def _context(
                     "group": group,
                     "said_at": str(row.get("said_at") or ""),
                 }
-    live_names = {s.label for s in sessions}
-    parents = frozenset(e.parent for e in from_records() if e.child in live_names)
+    live, live_error = _live_pairs(sessions, config=config)
+    edges = list(from_records())
     me = current_session()  # the caller is in its own home, whatever home is scoped
     return ReapContext(
         settings=settings,
         verdicts=verdicts,
-        parents=parents,
+        parents=_every_parent(edges) if live_error else _live_parents(edges, live),
+        live=live,
+        live_error=live_error,
         callers=frozenset({me["session_id"]} - {""}),
         argv_of=_process_argv,
         peek=peek_tmux(),
@@ -1680,11 +1738,14 @@ def archive_context(
     from crowsnest.spawn import _process_argv
 
     settings = guard_settings(path=config) if settings is None else settings
-    live_names = {s.label for s in sessions}
+    live, live_error = _live_pairs(sessions, config=config)
+    edges = list(from_records())
     me = current_session()
     return ReapContext(
         settings=settings,
-        parents=frozenset(e.parent for e in from_records() if e.child in live_names),
+        parents=_every_parent(edges) if live_error else _live_parents(edges, live),
+        live=live,
+        live_error=live_error,
         callers=frozenset({me["session_id"]} - {""}),
         argv_of=_process_argv,
         peek=peek_tmux(),
@@ -1923,14 +1984,20 @@ def _close_with_children(
     would: list[str] = []
     children: list[str] = []
 
+    shut: set[str] = set()  # ids of the sessions this run closed
+    started = ctx.live or _pairs(remaining)
+
     def run(layer: list[LiveSession], *, child: bool, checks: Sequence) -> None:
-        names = {s.label for s in remaining}
-        known = {e.parent for e in found}
-        now = replace(
-            ctx,
-            parents=(ctx.parents - known)
-            | frozenset(e.parent for e in found if e.child in names),
-        )
+        # Recomputed from every session live when the run began (other homes' too),
+        # less the ones this run closed, by id: a name another live session still
+        # has stays live. Unread homes (``live_error``): every parent stays.
+        now = ctx
+        if not ctx.live_error:
+            live = {(label, sid) for label, sid in started if sid not in shut}
+            now = replace(
+                ctx,
+                parents=(ctx.parents - _every_parent(found)) | _live_parents(found, live),
+            )
         rows = plan(sessions=layer, settings=settings, ctx=now, checks=checks)
         for row in rows:
             row["ledger"] = _ledger_group(row["session"]["session_id"], now)
@@ -1953,6 +2020,7 @@ def _close_with_children(
             )
             closed.extend(done)
             gone = {s.pid for s, c in zip(go, done) if c["result"] == "closed"}
+        shut.update(s.session_id for s in remaining if s.pid in gone)
         remaining[:] = [s for s in remaining if s.pid not in gone]
 
     layers = _layers(picked, sessions, found)

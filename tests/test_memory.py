@@ -92,3 +92,18 @@ def test_the_roster_has_rss_mb_only_when_asked_for(monkeypatch):
 def test_the_text_lines_end_with_the_total():
     out = memory.lines(listed(), limit=1)
     assert out[0].startswith("b  4 MB") and out[-2].startswith("total 8 MB over 3")
+
+
+def test_the_roster_measures_no_session_of_another_machine(monkeypatch):
+    """A remote home's pid is another machine's: this process table says nothing of it
+    (review of #521)."""
+    from dataclasses import replace
+
+    far = replace(session(10, "far"), pid_domain="linux:boot0:pid:[1]")
+    monkeypatch.setattr(tools, "sessions", lambda **kw: [far, session(20, "b")])
+    monkeypatch.setattr(memory, "dflt_ps", ps)
+    by = {
+        r["label"]: r.get("rss_mb")
+        for r in tools.roster(activity=False, memory=True)["sessions"]
+    }
+    assert by == {"far": None, "b": 4.0}

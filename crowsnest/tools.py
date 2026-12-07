@@ -372,8 +372,11 @@ def roster(
                 row["archive"] = states[s.session_id]
     if memory:
         from crowsnest import memory as _memory
+        from crowsnest.registry import is_local
 
-        sizes = _memory.rss_by_session(sessions=lambda: found)
+        # this machine's process table only: a remote pid is another machine's (#521)
+        here = [s for s in found if is_local(s.pid_domain)]
+        sizes = _memory.rss_by_session(sessions=lambda: here)
         for s, row in zip(found, rows):
             if s.session_id in sizes:
                 row["rss_mb"] = sizes[s.session_id]
