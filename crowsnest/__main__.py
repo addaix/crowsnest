@@ -141,8 +141,12 @@ def roster(
     width: int = 110,
     json: bool = False,
     links: bool = False,
+    memory: bool = False,
 ):
     """Who is alive, most urgent first: waiting on you, then busy, then idle.
+
+    `--memory` adds each session's memory (`rss_mb` in `--json`, `[512 MB]` after the row):
+    the resident size of its process tree, from one `ps` call (#516).
 
     `--links` puts each session's claude.ai (Remote Control) link under its row, for a
     reader on a phone or in the desktop app, which have no search by name (#252).
@@ -182,6 +186,7 @@ def roster(
         all_homes=all_homes,
         activity=not brief,
         archive=not brief,
+        memory=memory,
         background=(
             None
             if home
@@ -208,6 +213,8 @@ def roster(
             registry = row.get("said_at_basis") == _said.REGISTRY
             when = "" if registry else f"{_when(row.get('said_at', ''))} "
             mark = _archive_mark(row) + _claims_mark(row)
+            if row.get("rss_mb") is not None:
+                mark += f" [{row['rss_mb']:.0f} MB]"
             room = max(20, width - len(head) - len(when) - len(mark))
             quoted = _row_detail(row, room)
             detail = mark + (when + quoted if quoted else "")
@@ -3204,6 +3211,20 @@ def lander_off(repo: str) -> str:
     return f"{repo}: the lander is off; sent back: {sent}"
 
 
+def memory(*, top: int = 0, json: bool = False) -> str:
+    """What each live session on this machine holds in memory: its process tree's RSS,
+    the largest children by command, the total and the machine's figure (read-only).
+
+    `--top N` lists only the N largest sessions; `--json` prints the whole report.
+    """
+    from crowsnest import memory as _memory
+
+    report = tools.memory()
+    if json:
+        return _json.dumps(report, indent=2)
+    return "\n".join(_memory.lines(report, limit=top))
+
+
 def queue(name: str = "", *, json: bool = False) -> str:
     """Every lander's and cadence's status: one line each; STOPPED when its tick is late (#201)."""
     from crowsnest.queues import line
@@ -3503,6 +3524,7 @@ _commands = [
     claims,
     land,
     queue,
+    memory,
     open,
     init,
     install_skills,
