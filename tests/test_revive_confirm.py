@@ -149,6 +149,10 @@ def test_confirm_is_finite_and_bounded(tmp_path, bad):
         tools.revive_killed(home=tmp_path / "home", dry_run=True, confirm=bad)
 
 
+@pytest.mark.skipif(
+    not hasattr(__import__("os"), "WNOHANG"),
+    reason="a zombie child is POSIX's: Windows has no waitpid(WNOHANG) to reap one",
+)
 def test_an_exited_child_of_this_process_reads_as_gone():
     import subprocess
     import sys
