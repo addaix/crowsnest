@@ -430,7 +430,7 @@ def test_a_task_armed_before_the_process_began_is_not_armed_after_a_resume(tmp_p
     path = _write(tmp_path, rows)
     from datetime import datetime
 
-    began = datetime.fromisoformat(_at(20)).timestamp()
+    began = datetime.fromisoformat(_at(20).replace("Z", "+00:00")).timestamp()
     assert [t["task_id"] for t in activity.armed_tasks(path)] == ["bOLD", "bNEW"]
     after = [t["task_id"] for t in activity.armed_tasks(path, since=began)]
     assert after == ["bNEW"]
