@@ -22,6 +22,30 @@ TODAY = NOW.isoformat(timespec="seconds")
 LAST_WEEK = (NOW - timedelta(days=7)).isoformat(timespec="seconds")
 
 
+class _Clock(datetime):
+    """``datetime`` whose ``now`` is a fixed instant, so a line is drawn at the time the
+    module's ``NOW`` was taken and never across a midnight in between (#463)."""
+
+    at = NOW
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls.at if tz is None else cls.at.astimezone(tz)
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock(monkeypatch):
+    monkeypatch.setattr(_Clock, "at", NOW)
+    monkeypatch.setattr(watch, "datetime", _Clock)
+
+
+def test_a_line_is_dated_only_when_it_is_drawn_on_another_day(monkeypatch):
+    # The dependence the flake exposed: "today" is the clock at draw time (#463).
+    assert not re.match(r"\*\*\d{4}-", watch.line(event()))
+    monkeypatch.setattr(_Clock, "at", NOW + timedelta(days=1, hours=1))
+    assert re.match(r"\*\*\d{4}-\d\d-\d\d \d\d:\d\d\*\* ", watch.line(event()))
+
+
 def event(**over):
     base = {
         "at": TODAY,
