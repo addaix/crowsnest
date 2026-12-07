@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.recent - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.records" href="crowsnest.records.html" /><link rel="prev" title="crowsnest.queues" href="crowsnest.queues.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.recent"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.recent.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.agents.html">crowsnest.agents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cards.html">crowsnest.cards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.changeset.html">crowsnest.changeset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.digest.html">crowsnest.digest</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.modelscreen.html">crowsnest.modelscreen</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownermark.html">crowsnest.ownermark</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pace.html">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pressure.html">crowsnest.pressure</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.prompt.html">crowsnest.prompt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.recent</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.records.html">crowsnest.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.schedule.html">crowsnest.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.standing.html">crowsnest.standing</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.recent.DFLT_DAYS"><code class="docutils literal notranslate"><span class="pre">DFLT_DAYS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.recent.MAX_DAYS"><code class="docutils literal notranslate"><span class="pre">MAX_DAYS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.recent.dflt_store"><code class="docutils literal notranslate"><span class="pre">dflt_store()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.recent.find"><code class="docutils literal notranslate"><span class="pre">find()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.recent.prune"><code class="docutils literal notranslate"><span class="pre">prune()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.recent.recent_dir"><code class="docutils literal notranslate"><span class="pre">recent_dir()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.recent.record_of"><code class="docutils literal notranslate"><span class="pre">record_of()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.recent.remember"><code class="docutils literal notranslate"><span class="pre">remember()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.recent.stamp"><code class="docutils literal notranslate"><span class="pre">stamp()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.recent.words"><code class="docutils literal notranslate"><span class="pre">words()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.recent</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.recent">
+<span id="crowsnest-recent"></span><h1>crowsnest.recent<a class="headerlink" href="#module-crowsnest.recent" title="Link to this heading">#</a></h1>
+<p>Recent sessions (#514): one record per closed session, to find it again and go back.</p>
+<p>A session closed by the reaper or by name (<code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard._close_each()</span></code>, the one
+loop that ends sessions) is recorded here once every close of the run is logged, when
+<code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">recent_days</span></code> is above 0: who and where it was, what its ledger says it did and
+left open (only when the ledger names this session last: a ledger is keyed by name, and
+a new session inherits it), and how to get back to it (the resume line, the resume id,
+the claude.ai link). Records older than the window are dropped once per run. A finder reads this small window (<a class="reference internal" href="#crowsnest.recent.find" title="crowsnest.recent.find"><code class="xref py py-func docutils literal notranslate"><span class="pre">find()</span></code></a>, <code class="docutils literal notranslate"><span class="pre">crowsnest</span>
+<span class="pre">recent</span> <span class="pre">QUERY</span></code>) before any deep search over transcripts.</p>
+<p>The store is a <code class="docutils literal notranslate"><span class="pre">MutableMapping[str,</span> <span class="pre">dict]</span></code> keyed by session id (<code class="docutils literal notranslate"><span class="pre">store=</span></code> on every
+function), by default one JSON file per session under <code class="docutils literal notranslate"><span class="pre">data_dir()/recent/</span></code>. A record
+holds the session’s own ledger judgements (<code class="docutils literal notranslate"><span class="pre">state</span></code>, <code class="docutils literal notranslate"><span class="pre">open_questions</span></code>) and metadata,
+never transcript text: not the ledger’s <code class="docutils literal notranslate"><span class="pre">last_said</span></code>, which the hook copies from the
+last reply. Off by default (<code class="docutils literal notranslate"><span class="pre">recent_days</span> <span class="pre">=</span> <span class="pre">0</span></code>): nothing is written.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.recent.DFLT_DAYS" title="crowsnest.recent.DFLT_DAYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_DAYS</span></code></a></p></td>
+<td><p>The window a reader uses when the config names none.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.recent.MAX_DAYS" title="crowsnest.recent.MAX_DAYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_DAYS</span></code></a></p></td>
+<td><p>The longest window <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">recent_days</span></code> takes.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.recent.dflt_store" title="crowsnest.recent.dflt_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_store</span></code></a>([root])</p></td>
+<td><p>The records on this machine: one JSON file per session id under <a class="reference internal" href="#crowsnest.recent.recent_dir" title="crowsnest.recent.recent_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">recent_dir()</span></code></a>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.recent.find" title="crowsnest.recent.find"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find</span></code></a>([query, days, store, now, limit])</p></td>
+<td><p>The records closed within <code class="docutils literal notranslate"><span class="pre">days</span></code>, newest first; with a <code class="docutils literal notranslate"><span class="pre">query</span></code>, only those holding at least one of its words, most words first, each with its <code class="docutils literal notranslate"><span class="pre">match</span></code> count.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.recent.prune" title="crowsnest.recent.prune"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prune</span></code></a>(store, *, days[, now])</p></td>
+<td><p>Drop the records closed more than <code class="docutils literal notranslate"><span class="pre">days</span></code> ago; the keys dropped.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.recent.recent_dir" title="crowsnest.recent.recent_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recent_dir</span></code></a>([root])</p></td>
+<td><p>Where the default store keeps its files: <code class="docutils literal notranslate"><span class="pre">data_dir()/recent</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.recent.record_of" title="crowsnest.recent.record_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_of</span></code></a>(session, closed, *[, repo_of, ...])</p></td>
+<td><p>The record for <code class="docutils literal notranslate"><span class="pre">session</span></code>, closed as <code class="docutils literal notranslate"><span class="pre">closed</span></code> says (an entry of <code class="docutils literal notranslate"><span class="pre">reaped.jsonl</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.recent.remember" title="crowsnest.recent.remember"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remember</span></code></a>(session, closed, *[, store])</p></td>
+<td><p>Write <code class="docutils literal notranslate"><span class="pre">session</span></code>'s record (<a class="reference internal" href="#crowsnest.recent.record_of" title="crowsnest.recent.record_of"><code class="xref py py-func docutils literal notranslate"><span class="pre">record_of()</span></code></a>); the record.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.recent.stamp" title="crowsnest.recent.stamp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stamp</span></code></a>(epoch)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">epoch</span></code> as the UTC text a record keeps.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.recent.words" title="crowsnest.recent.words"><code class="xref py py-obj docutils literal notranslate"><span class="pre">words</span></code></a>(text)</p></td>
+<td><p>The words of <code class="docutils literal notranslate"><span class="pre">text</span></code> a query matches by: lower case, two letters or more.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.recent.DFLT_DAYS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.recent.</span></span><span class="sig-name descname"><span class="pre">DFLT_DAYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">30</span></span><a class="headerlink" href="#crowsnest.recent.DFLT_DAYS" title="Link to this definition">#</a></dt>
+<dd><p>The window a reader uses when the config names none.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.recent.MAX_DAYS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.recent.</span></span><span class="sig-name descname"><span class="pre">MAX_DAYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">365</span></span><a class="headerlink" href="#crowsnest.recent.MAX_DAYS" title="Link to this definition">#</a></dt>
+<dd><p>The longest window <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">recent_days</span></code> takes.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.recent.dflt_store">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.recent.</span></span><span class="sig-name descname"><span class="pre">dflt_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/recent.html#dflt_store"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.recent.dflt_store" title="Link to this definition">#</a></dt>
+<dd><p>The records on this machine: one JSON file per session id under <a class="reference internal" href="#crowsnest.recent.recent_dir" title="crowsnest.recent.recent_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">recent_dir()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.recent.find">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.recent.</span></span><span class="sig-name descname"><span class="pre">find</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">query</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/recent.html#find"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.recent.find" title="Link to this definition">#</a></dt>
+<dd><p>The records closed within <code class="docutils literal notranslate"><span class="pre">days</span></code>, newest first; with a <code class="docutils literal notranslate"><span class="pre">query</span></code>, only those
+holding at least one of its words, most words first, each with its <code class="docutils literal notranslate"><span class="pre">match</span></code> count.</p>
+<p>A record that cannot be read or dated, or is dated in the future, is skipped. A query
+with no word of two letters or more matches nothing (it never lists everything).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.recent.prune">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.recent.</span></span><span class="sig-name descname"><span class="pre">prune</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">days</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/recent.html#prune"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.recent.prune" title="Link to this definition">#</a></dt>
+<dd><p>Drop the records closed more than <code class="docutils literal notranslate"><span class="pre">days</span></code> ago; the keys dropped. A record whose
+time cannot be read is kept: it is never guessed old.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.recent.recent_dir">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.recent.</span></span><span class="sig-name descname"><span class="pre">recent_dir</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/recent.html#recent_dir"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.recent.recent_dir" title="Link to this definition">#</a></dt>
+<dd><p>Where the default store keeps its files: <code class="docutils literal notranslate"><span class="pre">data_dir()/recent</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.recent.record_of">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.recent.</span></span><span class="sig-name descname"><span class="pre">record_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_repo&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ledger_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_ledger&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/recent.html#record_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.recent.record_of" title="Link to this definition">#</a></dt>
+<dd><p>The record for <code class="docutils literal notranslate"><span class="pre">session</span></code>, closed as <code class="docutils literal notranslate"><span class="pre">closed</span></code> says (an entry of <code class="docutils literal notranslate"><span class="pre">reaped.jsonl</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.recent.remember">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.recent.</span></span><span class="sig-name descname"><span class="pre">remember</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">record_kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/recent.html#remember"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.recent.remember" title="Link to this definition">#</a></dt>
+<dd><p>Write <code class="docutils literal notranslate"><span class="pre">session</span></code>’s record (<a class="reference internal" href="#crowsnest.recent.record_of" title="crowsnest.recent.record_of"><code class="xref py py-func docutils literal notranslate"><span class="pre">record_of()</span></code></a>); the record. <a class="reference internal" href="#crowsnest.recent.prune" title="crowsnest.recent.prune"><code class="xref py py-func docutils literal notranslate"><span class="pre">prune()</span></code></a> is the
+caller’s, once per run.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.recent.stamp">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.recent.</span></span><span class="sig-name descname"><span class="pre">stamp</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">epoch</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/recent.html#stamp"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.recent.stamp" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">epoch</span></code> as the UTC text a record keeps.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">stamp</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">'1970-01-01T00:00:00Z'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.recent.words">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.recent.</span></span><span class="sig-name descname"><span class="pre">words</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/recent.html#words"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.recent.words" title="Link to this definition">#</a></dt>
+<dd><p>The words of <code class="docutils literal notranslate"><span class="pre">text</span></code> a query matches by: lower case, two letters or more.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.queues.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.queues</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.records.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.records</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=cd3ff9f4"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

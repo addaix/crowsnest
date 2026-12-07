@@ -1,0 +1,26 @@
+crowsnest.recent
+================
+
+.. automodule:: crowsnest.recent
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_DAYS
+      MAX_DAYS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      dflt_store
+      find
+      prune
+      recent_dir
+      record_of
+      remember
+      stamp
+      words
+   

@@ -117,6 +117,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.question_pages.html">crowsnest.question_pages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.questions.html">crowsnest.questions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.recent.html">crowsnest.recent</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.records.html">crowsnest.records</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.refstate.html">crowsnest.refstate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.registry.html">crowsnest.registry</a></li>
@@ -550,6 +551,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li><p><strong>Closing by name</strong> (#193). Most ledgers never say “done”, so the reaper alone closes little. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">close</span> <span class="pre">--finished</span></code> closes nothing: it sorts every session that passes the reaper’s other checks into <em>finished</em> (its ledger says done) and <em>review</em> (its ledger says nothing; shown with the opening and end of its last reply), and prints the <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">close</span> <span class="pre">--</span> <span class="pre">&lt;ids&gt;</span></code> line for the finished ones (by id: by the time someone answers, a name may belong to a new session). <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">close</span> <span class="pre">NAME...</span></code> then closes exactly those sessions (whole names or ids, never a prefix). Naming a session stands in for the idle-age and ledger checks and nothing else: a protected session, the caller, a parent of a live session, one that is busy, waiting or running a shell, and one with unlanded work are still kept. It is not capped by <code class="docutils literal notranslate"><span class="pre">max_closes</span></code>, <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> only plans, and every close is logged like a reap’s, with a resume line that always states the session’s account home (<code class="docutils literal notranslate"><span class="pre">CLAUDE_CONFIG_DIR</span></code>), so it works whatever account the terminal runs. One close that fails never stops the others.</p></li>
+<li><p><strong>Recent sessions</strong> (#514). With <code class="docutils literal notranslate"><span class="pre">recent_days</span> <span class="pre">=</span> <span class="pre">30</span></code> in <code class="docutils literal notranslate"><span class="pre">[guard]</span></code> (default <code class="docutils literal notranslate"><span class="pre">0</span></code>: off), every session the reaper or <code class="docutils literal notranslate"><span class="pre">close</span></code> ends is first recorded under the data folder’s <code class="docutils literal notranslate"><span class="pre">recent/</span></code>: its name, folder, repository, what its ledger says it did and left open and the files it touched (only when the ledger names that session last: a new session inherits a ledger by name), its resume line and its claude.ai link. It never holds transcript text, not even the ledger’s last reply. The record is written after the close’s resume line is logged, and records older than the window go once per run. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">recent</span> <span class="pre">csv</span> <span class="pre">parser</span></code> lists the closed sessions holding those words, most first (no words: the window, newest first; <code class="docutils literal notranslate"><span class="pre">--days</span></code>, <code class="docutils literal notranslate"><span class="pre">--json</span></code>): read it before searching every transcript. A record that cannot be written never stops a close; the close’s log line says so.</p></li>
 <li><p><strong>OOM tiers.</strong> On Linux, every session’s process tree gets an <code class="docutils literal notranslate"><span class="pre">oom_score_adj</span></code> matching its state: protected −300, busy 300, waiting 500, idle 800. When memory does run out, the kernel takes an idle worker first and the lookout last.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">guard</span> <span class="pre">tick</span></code> runs the OOM pass and then the reaper, in the mode <code class="docutils literal notranslate"><span class="pre">reap</span></code> names: <code class="docutils literal notranslate"><span class="pre">report</span></code> (the default, which only plans), <code class="docutils literal notranslate"><span class="pre">apply</span></code>, or <code class="docutils literal notranslate"><span class="pre">off</span></code>. A systemd timer runs it every five minutes:</p>
@@ -843,7 +845,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 10:02 UTC from <a href="https://github.com/addaix/crowsnest/commit/8aa16410f144d95b8efe90e1d194c1f9af4d780d">8aa1641</a> (main) · crowsnest 0.0.285 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 10:13 UTC from <a href="https://github.com/addaix/crowsnest/commit/714dbe86738b5ec69f4ffeb1f0cbc39e1d0cb047">714dbe8</a> (main) · crowsnest 0.0.286 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -878,7 +880,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=fac7739e"></script>
+      <script src="_static/documentation_options.js?v=cd3ff9f4"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
