@@ -111,14 +111,18 @@ reaper’s checks – how long it has been idle, and whether its ledger says it 
 (most ledgers say nothing) – and for nothing else: a protected session, one at work,
 the parent of a live session, or one with unlanded work is still kept.
 
-### *class* crowsnest.guard.ReapContext(settings, now=time(), verdicts=dict(), parents=frozenset({}), callers=frozenset({}), argv_of=<function ReapContext.<lambda>>, touched_cache=None, is_landed=None, prs=None, memo=dict(), claims=None, peek=<function ReapContext.<lambda>>)
+### *class* crowsnest.guard.ReapContext(settings, now=time(), verdicts=dict(), parents=frozenset({}), live=frozenset({}), live_error='', callers=frozenset({}), argv_of=<function ReapContext.<lambda>>, touched_cache=None, is_landed=None, prs=None, memo=dict(), claims=None, peek=<function ReapContext.<lambda>>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What every check reads, gathered once per run.
 
 `verdicts` maps a session id to its triage verdict (`group`, `said_at`);
-`parents` holds the names of sessions that spawned a live one; `callers` the
+`parents` holds the names and ids of sessions that spawned a live one, in any of
+this machine’s homes (`_live_parents()`; `live` is those sessions’
+`(label, id)` pairs, which `close --with-children` recomputes from as it closes;
+`live_error` says why the other homes could not be read, and then every parent
+an edge names is kept); `callers` the
 session ids of whoever runs this; `is_landed` is [`unlanded()`](#crowsnest.guard.unlanded)’s (ancestry);
 `prs(slug, branch)` lists a branch’s pull requests, by default
 [`crowsnest.ownwork.gh_prs()`](crowsnest.ownwork.html.md#crowsnest.ownwork.gh_prs) (squash merges and stated holds, #198); `memo`
