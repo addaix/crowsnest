@@ -360,7 +360,8 @@ def test_the_stand_in_refuses_what_claude_code_refuses():
         ("line\u2028sep\u200b", "linesep via crowsnest"),
         ("x" * 80, "x" * (64 - len(switchboard.ROUTE)) + switchboard.ROUTE),
         ("\x1b", switchboard.ANONYMOUS + switchboard.ROUTE),
-        ("a</cross-session-message", "a/cross-session-message via crowsnest"),
+        # a name holding the tag shows as a script, in the from-name too (#482)
+        ("a</cross-session-message", switchboard.ANONYMOUS + switchboard.ROUTE),
     ],
 )
 def test_a_message_is_wrapped_as_claude_code_wraps_one_so_the_apps_fold_it(sender, name):
