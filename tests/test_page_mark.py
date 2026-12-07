@@ -203,3 +203,33 @@ def test_a_signed_approval_held_for_a_busy_session_still_goes_as_approved(
     assert delivered == []
     later = _tick(remote, tmp_path)
     assert len(later) == 1 and courier.APPROVED_NOTE in later[0][1]
+
+
+def test_an_approval_its_approve_no_longer_proves_is_asked_again(remote, tmp_path):
+    """An approve older than a day no longer checks; the message it approved, still held
+    for a busy session, goes back to the owner for a tap: never to the watching session,
+    and never out without the approved note (review of #508)."""
+    from datetime import timedelta
+
+    _hold(remote, tmp_path)
+    _approve(remote, "a1", key=PRIVATE)
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    run(remote, tmp_path, find=find, deliver=deliver, **HELD)
+    assert delivered == []
+    find, later, deliver = _board({"fixer": _session("fixer")})
+    courier.tick(
+        str(remote),
+        mirror=tmp_path / "mirror",
+        copy=courier.dir_copy,
+        recap=fake_recap,
+        live=fake_live,
+        events_path=tmp_path / "events.jsonl",
+        now=NOW + timedelta(hours=25),
+        find=find,
+        deliver=deliver,
+        **HELD,
+    )
+    assert later == []
+    held = read(remote, "intents", "v1")
+    assert held["delivery"] == courier.APPROVAL
+    assert held["approval"]["state"] == "pending"

@@ -1824,10 +1824,9 @@ def tick(
         return (
             kind in HANDED
             and source_of(doc) in approve_sources
-            and not (
-                f"{intent}:{_digest(doc)}" in approved
-                and (doc.get("approval") or {}).get("state") == "approved"
-            )
+            and not owner_approved(
+                intent, doc
+            )  # one an approve no longer proves: ask again
         )
 
     def retry_held(intent: str, doc: dict, path: Path) -> None:
@@ -1850,11 +1849,7 @@ def tick(
             w = Waiting(intent, MappingProxyType(dict(doc)), target, target in found_ids)
             taps: dict[str, Tap] = {}
             line = _held_back(source, [w], limiter, snapshot(), taps=taps).get(intent)
-            approved_ = (
-                f"{intent}:{_digest(doc)}" in approved
-                and (doc.get("approval") or {}).get("state") == "approved"
-            )
-            if intent in taps and not line and not approved_:
+            if intent in taps and not line and not owner_approved(intent, doc):
                 try:  # never asked yet
                     ask_tap(intent, doc, path, source, w.target, taps[intent].introduces)
                 except Exception as exc:  # noqa: BLE001 -- one intent holds up no other
@@ -1948,8 +1943,13 @@ def tick(
                 doc.get("approval") if isinstance(doc.get("approval"), dict) else {}
             )
             if approval.get("state") == "approved":
-                if not owner_approved(intent, doc) or intent in posted:
+                if intent in posted:
                     pass
+                elif not owner_approved(intent, doc):
+                    if f"{intent}:{_digest(doc)}" in approved:
+                        # kept here, but no page-signed approve proves it now (a day
+                        # old, or written into the state): the owner is asked again (#508)
+                        hold_for_approval(intent, doc, path)
                 elif str(doc.get("kind") or "") == _intents.LIMIT:
                     set_limit(intent, doc, path, how="approved on the page")
                 else:
