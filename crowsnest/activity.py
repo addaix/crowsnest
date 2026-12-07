@@ -386,24 +386,30 @@ ARMED_LOOK_BACK_S = 24 * 3600.0
 
 #: The calls that end a background task by its id (``TaskStop``; older names before it).
 _STOPS = ("TaskStop", "KillShell", "KillBash")
-#: A launch's result names its task: ``... in background with ID: X``, ``(task X, ...``.
-_TASK_ID = re.compile(r"(?:with ID:|\(task)\s+([A-Za-z0-9_-]+)")
+#: A launch that started confirms it in its result, naming its task: ``... in background
+#: with ID: X`` (a shell command), ``Monitor started (task X, ...`` or ``agentId: X`` (an
+#: agent sent to the background). A launch refused or failed names none.
+_TASK_ID = re.compile(r"(?:with ID:|\(task|agentId:)\s+([A-Za-z0-9_-]+)")
 _NOTICE = re.compile(r"<task-notification>(.*?)</task-notification>", re.DOTALL)
-_NOTICE_FIELD = re.compile(r"<(task-id|tool-use-id|status)>([^<]*)</")
+_NOTICE_IDS = re.compile(r"<(?:task-id|tool-use-id)>([^<]*)</")
+_NOTICE_STATUS = re.compile(r"<status>([^<]*)</")
 #: The records a notification reaches the session in (never the API request copies).
 _NOTICE_RECORDS = ("user", "attachment", "queue-operation")
 
 
 def _epoch(record: dict) -> float:
-    from datetime import datetime
+    from datetime import datetime, timezone
 
     stamp = _stamp(record)
     if not stamp:
         return 0.0
     try:
-        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+        when = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
     except ValueError:
         return 0.0
+    if when.tzinfo is None:  # a stamp without a zone is the transcript's UTC
+        when = when.replace(tzinfo=timezone.utc)
+    return when.timestamp()
 
 
 def _result_text(content) -> str:
@@ -412,6 +418,24 @@ def _result_text(content) -> str:
     if isinstance(content, list):
         return " ".join(str(b.get("text") or "") for b in content if isinstance(b, dict))
     return ""
+
+
+def _flag(value) -> bool:
+    """A call's ``run_in_background``: ``true``, or the string ``"true"`` some write."""
+    return value is True or (isinstance(value, str) and value.strip().lower() == "true")
+
+
+def _timeout_s(value) -> float:
+    """A monitor's ``timeout_ms`` in seconds, a number or a numeric string, capped as
+    Claude Code caps it; the default when it cannot be read."""
+    if isinstance(value, str):
+        try:
+            value = float(value.strip())
+        except ValueError:
+            value = None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+        value = MONITOR_DFLT_MS
+    return min(value, MONITOR_MAX_MS) / 1000
 
 
 def armed_tasks(
@@ -423,16 +447,21 @@ def armed_tasks(
     """The background tasks a transcript's session left armed: ``[{tool, description,
     task_id, at}]``, oldest first. For a session whose process is gone, these are the
     watchers that died with it (#347): a lookout's ``crowsnest watch`` under ``Monitor``,
-    a paced loop's background wait.
+    a paced loop's background wait, a subagent sent to the background.
 
-    A launch is a main-thread call with ``run_in_background`` or a ``Monitor``, within
-    ``look_back_s`` of the transcript's last record; its result names its task. It has
-    ended when a ``<task-notification>`` for its task id or call id carries a
-    ``<status>`` (a monitor's events carry none), when ``TaskStop`` names its task, or,
-    for a monitor, when its ``timeout_ms`` (capped at :data:`MONITOR_MAX_MS`) ran out
-    before the last record. Only record metadata is read: tool names, ids, timestamps,
-    and the description a call gave itself; never a command's output. A transcript that
-    cannot be read has nothing armed.
+    A launch is a main-thread ``Monitor``, a call with ``run_in_background`` (``true`` or
+    ``"true"``), or an ``Agent``, within ``look_back_s`` of the transcript's last record,
+    whose result confirms it started by naming its task (:data:`_TASK_ID`): a launch
+    refused by a hook or a permission rule, or failed, never started. It has ended when
+    a ``<task-notification>`` naming its task id or call id carries a ``<status>`` (a
+    monitor's events carry none; one notice may stop several tasks), when ``TaskStop``
+    names its task, or, for a monitor, when its ``timeout_ms`` (capped at
+    :data:`MONITOR_MAX_MS`) ran out before the last record. Only record metadata is read:
+    tool names, ids, timestamps, and the description a call gave itself; never a
+    command's output. A transcript that cannot be read has nothing armed.
+
+    A shell command left running counts whatever it was (a wait, a dev server): the list
+    says what each was, by its description.
 
     >>> armed_tasks('/nonexistent-file-for-doctest')
     []
@@ -443,12 +472,13 @@ def armed_tasks(
         return bool(stamps) and min(stamps) <= max(stamps) - look_back_s
 
     records, _ = tail_records(path, enough=reaches, loads=loads)
-    main = _main_thread(records)
-    stamps = [t for r in main if (t := _epoch(r))]
-    if not stamps:
+    main = sorted(
+        (r for r in records if not r.get("isSidechain") and _epoch(r)), key=_epoch
+    )
+    if not main:
         return []
-    last = max(stamps)
-    launched: dict[str, dict] = {}  # call id -> the task it started
+    last = _epoch(main[-1])
+    launched: dict[str, dict] = {}  # call id -> the task it started, once confirmed
     ended: set[str] = set()  # call ids and task ids
     for record in main:
         at = _epoch(record)
@@ -460,29 +490,35 @@ def armed_tasks(
                 if name in _STOPS:
                     ended.add(str(inputs.get("task_id") or inputs.get("shell_id") or ""))
                     continue
-                if not (inputs.get("run_in_background") is True or name == "Monitor"):
+                if name not in ("Monitor", "Agent") and not _flag(
+                    inputs.get("run_in_background")
+                ):
                     continue
-                if not at or at < last - look_back_s:
+                if at < last - look_back_s:
                     continue
-                until = None
-                if name == "Monitor":
-                    ms = inputs.get("timeout_ms")
-                    if isinstance(ms, bool) or not isinstance(ms, (int, float)):
-                        ms = MONITOR_DFLT_MS
-                    until = at + min(ms, MONITOR_MAX_MS) / 1000
                 launched[str(block.get("id") or "")] = {
                     "tool": name,
                     "description": " ".join(str(inputs.get("description") or "").split())[
                         :200
                     ],
                     "task_id": "",
+                    "background": _flag(inputs.get("run_in_background")),
                     "at": _stamp(record),
-                    "until": until,
+                    "until": at + _timeout_s(inputs.get("timeout_ms"))
+                    if name == "Monitor"
+                    else None,
                 }
             elif block.get("type") == "tool_result":
                 task = launched.get(str(block.get("tool_use_id") or ""))
-                if task is not None and not task["task_id"]:
-                    found = _TASK_ID.search(_result_text(block.get("content")))
+                if task is not None and not task["task_id"] and not block.get("is_error"):
+                    said = _result_text(block.get("content"))
+                    found = _TASK_ID.search(said)
+                    # an agent's report in the foreground names its id too: only one
+                    # sent to the background is a task that outlives the call
+                    if task["tool"] == "Agent" and not (
+                        task["background"] or "async agent" in said.casefold()
+                    ):
+                        found = None
                     task["task_id"] = found.group(1) if found else ""
         if record.get("type") in _NOTICE_RECORDS:
             text = json.dumps(
@@ -491,13 +527,14 @@ def armed_tasks(
             if "<task-notification" not in text:
                 continue
             for notice in _NOTICE.finditer(text):
-                fields = dict(_NOTICE_FIELD.findall(notice.group(1)))
-                if fields.get("status", "running") != "running":
-                    ended.update(v for k, v in fields.items() if k != "status" and v)
+                status = _NOTICE_STATUS.search(notice.group(1))
+                if status and status.group(1).strip() not in ("", "running"):
+                    ended.update(i for i in _NOTICE_IDS.findall(notice.group(1)) if i)
     return [
         {k: task[k] for k in ("tool", "description", "task_id", "at")}
         for call, task in launched.items()
-        if call not in ended
-        and not (task["task_id"] and task["task_id"] in ended)
+        if task["task_id"]  # it started
+        and call not in ended
+        and task["task_id"] not in ended
         and (task["until"] is None or task["until"] > last)
     ]

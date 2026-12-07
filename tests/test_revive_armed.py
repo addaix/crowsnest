@@ -275,3 +275,136 @@ def test_the_cli_flag_reaches_revive_killed(monkeypatch):
     monkeypatch.setattr(tools, "revive_killed", fake)
     out = cli.revive_killed(dry_run=True, armed=True)
     assert seen["armed"] is True and "killed, unfinished: 0" in out
+
+
+# --- shapes found in real transcripts (the review of #471) --------------------------------
+
+
+def _error(minutes, tool_use_id, text):
+    row = _result(minutes, tool_use_id, text)
+    row["message"]["content"][0]["is_error"] = True
+    return row
+
+
+def test_a_launch_refused_by_a_hook_or_a_rule_never_started(tmp_path):
+    launch = _launch(0, "toolu_1", command="x", description="d", run_in_background=True)
+    rows = [launch, _error(0, "toolu_1", "PreToolUse:Bash hook error: blocked")]
+    assert _open(tmp_path, [*rows, _result(3, "toolu_9", "later")]) == []
+    # nor one whose result names no task at all
+    rows = [launch, _result(0, "toolu_1", "Permission denied by the auto mode")]
+    assert _open(tmp_path, rows) == []
+
+
+def test_a_subagent_sent_to_the_background_is_armed_until_it_reports(tmp_path):
+    for flag in ("true", True, None):
+        inputs = {"description": "review", "prompt": "p"}
+        if flag is not None:
+            inputs["run_in_background"] = flag
+        rows = [
+            _launch(0, "toolu_a", name="Agent", **inputs),
+            _result(0, "toolu_a", "Async agent launched successfully. agentId: a123"),
+        ]
+        assert _open(tmp_path, rows) == ["a123"], flag
+        done = _notice(5, "a123", tool_use_id="toolu_a", status="completed")
+        assert _open(tmp_path, [*rows, done]) == []
+
+
+def test_an_agent_that_answered_in_the_foreground_is_no_watcher(tmp_path):
+    rows = [
+        _launch(0, "toolu_a", name="Agent", description="look", prompt="p"),
+        _result(0, "toolu_a", "Found it.\nagentId: a9 (use SendMessage to continue)"),
+    ]
+    assert _open(tmp_path, rows) == []
+
+
+def test_one_notice_that_stops_several_tasks_ends_each(tmp_path):
+    body = (
+        "<task-notification>\n<task-id>b1</task-id>\n<task-id>b2</task-id>\n"
+        "<task-id>__orphan_summary__:shell</task-id>\n<status>stopped</status>\n"
+        "<summary>2 background shell tasks stopped</summary>\n</task-notification>"
+    )
+    rows = [
+        *_bash(0, "toolu_1", "b1"),
+        *_bash(1, "toolu_2", "b2"),
+        {
+            "type": "user",
+            "timestamp": _at(5),
+            "message": {"role": "user", "content": body},
+        },
+    ]
+    assert _open(tmp_path, rows) == []
+
+
+def test_a_monitors_timeout_given_as_text_is_read(tmp_path):
+    rows = [*_monitor(0, "toolu_m", "m1", timeout_ms="1800000")]
+    assert _open(tmp_path, [*rows, _result(10, "toolu_x", "x")]) == ["m1"]
+    assert _open(tmp_path, [*rows, _result(31, "toolu_x", "x")]) == []
+
+
+def test_a_stamp_with_another_offset_is_placed_by_its_instant(tmp_path):
+    rows = [*_monitor(0, "toolu_m", "m1")]  # 09:00Z, for 30 minutes
+    late = {"type": "user", "timestamp": "2026-12-05T10:31:00+01:00", "message": {}}
+    assert _open(tmp_path, [*rows, late]) == []
+
+
+def test_armed_of_is_the_seam_a_recorded_source_plugs_into(tmp_path):
+    home = tmp_path / "home"
+    cfg = tmp_path / "none.toml"
+    _dead_idle(home, 901, "look", "lookout", [])  # its transcript shows nothing
+    asked = []
+
+    def recorded(transcript):
+        asked.append(transcript)
+        return [{"tool": "Monitor", "description": "from a hook's record"}]
+
+    (k,) = tools.killed_sessions(
+        home=home, config=cfg, is_alive=lambda pid: False, armed=True, armed_of=recorded
+    )
+    assert k["armed"][0]["description"] == "from a hook's record" and len(asked) == 1
+
+
+def test_a_session_running_again_is_never_read(tmp_path):
+    home = tmp_path / "home"
+    cfg = tmp_path / "none.toml"
+    _dead_idle(home, 901, "look", "lookout", [*_monitor(0, "toolu_m", "m1")])
+    write_registry(home, registry_record(5001, "new", name="lookout", status="idle"))
+    asked = []
+
+    def reader(transcript):
+        asked.append(transcript)
+        return [{"tool": "Monitor", "description": "x"}]
+
+    got = tools.killed_sessions(
+        home=home,
+        config=cfg,
+        is_alive=lambda pid: pid == 5001,
+        armed=True,
+        armed_of=reader,
+    )
+    assert got == [] and asked == []
+
+
+def test_armed_only_adds_an_idle_exit_never_hides_a_busy_one(tmp_path):
+    """An idle exit of s0 in a newer batch must not shadow its busy exit in an older one."""
+    home = tmp_path / "home"
+    (home / "sessions").mkdir(parents=True)
+    log = tmp_path / "events.jsonl"
+    older = [
+        _exit_line(f"s{i}", f"w{i}", f"2026-12-04T10:00:{i:02d}+00:00") for i in range(5)
+    ]
+    newer = [
+        _exit_line(f"s{i}", f"w{i}", f"2026-12-05T10:00:{i:02d}+00:00", status="idle")
+        for i in (0, 5, 6, 7, 8)
+    ]
+    log.write_text("\n".join(json.dumps(r) for r in older + newer) + "\n")
+    for i in range(9):
+        _transcript(home, f"s{i}", {"type": "user", "cwd": CWD}, _request("m", "high"))
+    cfg = tmp_path / "none.toml"
+    since = "2026-12-01T00:00:00Z"
+    off = tools.killed_sessions(
+        home=home, config=cfg, events_path=log, events_since=since
+    )
+    on = tools.killed_sessions(
+        home=home, config=cfg, events_path=log, events_since=since, armed=True
+    )
+    assert {k["session_id"] for k in off} <= {k["session_id"] for k in on}
