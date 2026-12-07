@@ -2817,7 +2817,7 @@ def revive(
     resume_within_hours: float = 168.0,
     resume_prompt: str = tools.DFLT_RESUME_PROMPT,
     home: str | None = None,
-    confirm: float = 0.0,
+    confirm: float = tools.DFLT_CONFIRM_S,
 ) -> str:
     """Make sure a session named NAME runs: resume the last one under that name, else start one.
 
@@ -2837,7 +2837,8 @@ def revive(
     to fix many sessions. Revive them instead, which passes each its own.
 
     `--confirm N` watches a resumed process N seconds before saying it resumed: one that
-    exits is resumed once more, and one that exits again counts as not resumed (#347).
+    exits is resumed once more, and one that exits again fails, saying why, and starts
+    nothing fresh, so its link is kept for the next try (#347). At most 120.
     """
     if not cwd:
         raise ValueError("revive requires --cwd <dir>")
@@ -2881,7 +2882,7 @@ def revive_killed(
     resume_prompt: str = tools.DFLT_RESUME_PROMPT,
     home: str | None = None,
     armed: bool = False,
-    confirm: float = 0.0,
+    confirm: float = tools.DFLT_CONFIRM_S,
 ) -> str:
     """Reboot recovery: resume every unfinished session whose process is gone, each on its own model and effort.
 
@@ -2925,7 +2926,12 @@ def revive_killed(
     if dry_run:
         return "\n".join(lines + ["(dry run: nothing started)"])
     lines.append(f"started: {len(got['started'])}")
-    lines += [f"  {r['name']} pid {r['pid']}{_settings_line(r)}" for r in got["started"]]
+    lines += [
+        f"  {r['name']} pid {r['pid']}"
+        + (f" (on a second try: pid {r['retried']} exited)" if r.get("retried") else "")
+        + _settings_line(r)
+        for r in got["started"]
+    ]
     lines += [f"  FAILED {r['name']}: {r['how']}" for r in got["failed"]]
     lines += [f"  REFUSED {r['name']}: {r['why']}" for r in got["refused"]]
     lines.append(f"still down: {len(got['after'])}")

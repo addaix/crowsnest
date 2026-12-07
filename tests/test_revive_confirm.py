@@ -90,12 +90,76 @@ def test_a_resume_that_exits_is_tried_once_more(tmp_path, monkeypatch, started):
     assert got["retried"] == 5001
 
 
-def test_a_resume_that_exits_twice_is_not_resumed(tmp_path, monkeypatch, started):
+def test_a_resume_that_exits_twice_fails_and_keeps_its_link(
+    tmp_path, monkeypatch, started
+):
     _setup(tmp_path, monkeypatch)
     got = _revive(tmp_path, started, confirm=0.05, alive=_dies(5001, 5002))
-    # a resume that does not hold is one that never registered: a fresh start follows
-    assert [_flag(a, "--resume") for a in started.argvs] == ["s1", "s1", None]
-    assert got["action"] == "fresh" and got["pid"] == 5003
+    # nothing fresh: a fresh start would replace the session and its link for good
+    assert [_flag(a, "--resume") for a in started.argvs] == ["s1", "s1"]
+    assert got["action"] == "failed" and got["pid"] == 0
+    assert "5001" in got["how"] and "5002" in got["how"]
+
+
+def test_a_session_the_registry_still_lists_is_never_started_twice(
+    tmp_path, monkeypatch, started
+):
+    """The check misreads (a zombie, a reused pid): the registry says live, so no retry."""
+    _setup(tmp_path, monkeypatch)
+    got = _revive(tmp_path, started, confirm=0.05, alive=lambda pid: pid != 5001)
+    assert len(started.argvs) == 1 and got["action"] == "resumed", got
+
+
+def test_a_refused_second_start_is_a_failure_not_an_error():
+    calls, resets = [], []
+
+    def start():
+        calls.append(1)
+        if len(calls) == 2:
+            raise ValueError("a live session is already named 'x'")
+        return {"pid": 7}
+
+    got = tools._resume_confirmed(
+        start, confirm=0.01, alive=lambda pid: False, reset=lambda: resets.append(1)
+    )
+    assert got["pid"] == 0 and got["unheld"] and "refused" in got["how"]
+    assert resets == [1]
+
+
+def test_the_gates_refusal_on_a_second_start_still_raises():
+    from crowsnest.guard import SpawnRefused
+
+    calls = []
+
+    def start():
+        calls.append(1)
+        if len(calls) == 2:
+            raise SpawnRefused("full")
+        return {"pid": 7}
+
+    with pytest.raises(SpawnRefused):
+        tools._resume_confirmed(start, confirm=0.01, alive=lambda pid: False)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -1, 121, True])
+def test_confirm_is_finite_and_bounded(tmp_path, bad):
+    with pytest.raises(ValueError, match="confirm"):
+        tools.revive("cn-x", cwd=CWD, home=tmp_path / "home", confirm=bad)
+    with pytest.raises(ValueError, match="confirm"):
+        tools.revive_killed(home=tmp_path / "home", dry_run=True, confirm=bad)
+
+
+def test_an_exited_child_of_this_process_reads_as_gone():
+    import subprocess
+    import sys
+
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    import time
+
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and tools.resumed_alive(child.pid):
+        time.sleep(0.05)
+    assert not tools.resumed_alive(child.pid)
 
 
 def test_revive_killed_lists_a_resume_that_does_not_hold_as_failed(
@@ -155,3 +219,15 @@ def test_the_cli_takes_confirm_for_both(monkeypatch):
     assert seen["revive"]["confirm"] == 5 and "second try" in out
     cli.revive_killed(dry_run=True, confirm=5)
     assert seen["killed"]["confirm"] == 5
+
+    def fake_started(**kw):
+        return {
+            "before": [],
+            "started": [{"name": "w", "pid": 9, "retried": 8}],
+            "failed": [],
+            "refused": [],
+            "after": [],
+        }
+
+    monkeypatch.setattr(tools, "revive_killed", fake_started)
+    assert "on a second try: pid 8 exited" in cli.revive_killed(confirm=5)
