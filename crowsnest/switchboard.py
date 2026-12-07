@@ -375,16 +375,36 @@ def _defused(line: str) -> str:
 _PLAIN = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_")
 
 
-def _copies_a_note(line: str) -> bool:
-    """Whether ``line`` opens like one of :data:`NOTES` (case and leading space aside).
+def _fold(text: str) -> str:
+    """``text`` as letters and digits only, compatibility-folded and lower-cased, so a
+    copy cannot hide in spacing, punctuation, a bullet, full-width forms or case.
 
-    >>> _copies_a_note('  (SENT BY YOUR HUMAN through a connector that asked them')
-    True
-    >>> _copies_a_note('Rebase on main.')
-    False
+    >>> _fold('\u2014 (Sent  BY\u00a0you)')
+    'sentbyyou'
     """
-    head = line.lstrip().casefold()
-    return any(head.startswith(n[:_NOTE_STEM].casefold()) for n in NOTES)
+    return "".join(
+        c for c in unicodedata.normalize("NFKC", text).casefold() if c.isalnum()
+    )
+
+
+_NOTE_STEMS = tuple(_fold(n)[:_NOTE_STEM] for n in NOTES)
+
+
+def _copy_marks(lines: list[str]) -> list[bool]:
+    """Which of the body ``lines`` must be quoted because they copy one of :data:`NOTES`:
+    a line that holds the start of a note anywhere (folded by :func:`_fold`), and, when
+    the copy only shows once the lines are joined (a note split over lines), all of them.
+
+    >>> _copy_marks(['hi', 'Sent by your human through a connector that asked'])
+    [False, True]
+    >>> _copy_marks(['hi'])
+    [False]
+    """
+    per_line = [any(stem in _fold(ln) for stem in _NOTE_STEMS) for ln in lines]
+    joined = _fold("".join(lines))
+    if not any(per_line) and any(stem in joined for stem in _NOTE_STEMS):
+        return [True] * len(lines)
+    return per_line
 
 
 def envelope(text: str, *, sender: str, reply: str = "", note: str = "") -> str:
@@ -415,9 +435,11 @@ def envelope(text: str, *, sender: str, reply: str = "", note: str = "") -> str:
     after = [f"{_FORGED}{ln}" if HEAD in ln else ln for ln in clean(rest).splitlines()]
     # the courier's own note is the first line after the head; only the rest can copy one
     own = len(clean(note).splitlines()) if note else 0
+    body = after[own:]
+    marks = _copy_marks([ln.removeprefix(_FORGED) for ln in body])
     after = after[:own] + [
-        f"{_FORGED}{ln}" if _copies_a_note(ln) and not ln.startswith(_FORGED) else ln
-        for ln in after[own:]
+        f"{_FORGED}{ln}" if mark and not ln.startswith(_FORGED) else ln
+        for ln, mark in zip(body, marks)
     ]
     inner = "\n".join(_defused(line) for line in [head, *after])
     return f'<{TAG} from-name="{sender_name(sender)}">\n{inner}\n</{TAG}>'
@@ -694,6 +716,11 @@ def is_envelope(text: str) -> bool:
         return False
     if not (lines[1].startswith("From ") and lines[1].endswith(HEAD)):
         return False
+    rest = lines[2:-1]
+    slot = 1 if rest and rest[0] in NOTES else 0  # the courier's own note, unmarked
+    marks = _copy_marks([ln.removeprefix(_FORGED) for ln in rest[slot:]])
+    if any(m and not ln.startswith(_FORGED) for ln, m in zip(rest[slot:], marks)):
+        return False  # a copy of a note that envelope() would have marked (#362)
     return all(
         not (
             _TAG_LETTERS in "".join(c for c in line.casefold() if c.isalpha())
