@@ -2739,6 +2739,32 @@ def _fetched_note(safe: _Sanitizer, envelope: Mapping) -> str:
 _CHECK_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
+def _last_checked(safe: _Sanitizer, row: Mapping) -> str:
+    """An Owed row's "last checked <date>: <verdict>" (#512), only on a page that asked
+    for the Check button, and only for a row that carries ``checked_at`` (openloops'
+    ``ol owed --checks``). A row with the fields but no check reads *never checked*; one
+    without them (an older cache) shows nothing. A verdict openloops does not define is
+    never drawn: the words come from its own table.
+    """
+    if not _owed_check.get() or "checked_at" not in row:
+        return ""
+    when = str(row.get("checked_at") or "")
+    if not when:
+        return ' <span class="owed-checked">never checked</span>'
+    try:
+        from openloops.checks import VERDICTS
+
+        said = VERDICTS.get(str(row.get("verdict") or ""))
+    except ImportError:
+        said = None
+    if not said or len(when) < 10 or not when[:10].replace("-", "").isdigit():
+        return ""
+    return (
+        f' <span class="owed-checked">last checked {safe.text(when[:10])}: '
+        f"{safe.text(said)}</span>"
+    )
+
+
 def _check_button(row: Mapping) -> str:
     """The Check button of one Owed row (#512): empty unless the page is interactive and
     asked for it (``owed_check``). Its ``data-text`` is openloops' fixed check brief for
@@ -2833,7 +2859,7 @@ def _owed_register(
             f'<p class="thin-ask">{link} <span class="owed-title">'
             f"{safe.text(str(r.get('title') or ''))}</span>"
             f' <span class="owed-state">{safe.text(word)}</span>{by}'
-            f"{_check_button(r)}</p></li>"
+            f"{_last_checked(safe, r)}{_check_button(r)}</p></li>"
         )
     body = (
         f'<ul class="thins">{"".join(items)}</ul>'
