@@ -402,7 +402,7 @@ prefix: an id that happens to begin another session’s id would otherwise be am
 * **Return type:**
   [`LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession)
 
-### crowsnest.tools.revive(name, , cwd, prompt='', model=None, effort='', resume_within_hours=168.0, resume_prompt='You were restarted (your process had exited, probably killed). Anything you were watching died with it: re-arm your watchers, then carry on.', home=None, config=None, spawner=None)
+### crowsnest.tools.revive(name, , cwd, prompt='', model=None, effort='', resume_within_hours=168.0, resume_prompt='You were restarted (your process had exited, probably killed). Anything you were watching died with it: re-arm your watchers, then carry on.', home=None, config=None, spawner=None, confirm=0.0, alive=None)
 
 Make sure a session named `name` runs – the one it was, when that is possible.
 
@@ -416,13 +416,20 @@ closed), a fresh session starts in `cwd` with `prompt`; its new link is pushed t
 `[guard] notify`. A restart is never refused by the memory gate: it replaces a
 session, it does not add one.
 
+`confirm` (seconds, `DFLT_CONFIRM_S` = off, at most `MAX_CONFIRM_S`)
+watches a resumed pid that long (`alive`, default `resumed_alive()`): one that
+exits is resumed once more, and one that exits again is `failed` with `how`,
+nothing fresh started, so the link is kept for the next try (#347). `retried`
+names the pid that exited first.
+
 Returns `{"action": "alive"|"resumed"|"fresh"|"failed", "name", "pid",
-"session_id", "session_url", "same_link"}`.
+"session_id", "session_url", "same_link"}`, with `retried` for a resume that held
+on its second try and `how` for a failure.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.revive_killed(, home=None, config=None, statuses=('busy', 'waiting', 'shell'), dry_run=False, model=None, effort='', resume_prompt='You were restarted (your process had exited, probably killed). Anything you were watching died with it: re-arm your watchers, then carry on.', spawner=None, is_alive=None, armed=False, armed_of=None)
+### crowsnest.tools.revive_killed(, home=None, config=None, statuses=('busy', 'waiting', 'shell'), dry_run=False, model=None, effort='', resume_prompt='You were restarted (your process had exited, probably killed). Anything you were watching died with it: re-arm your watchers, then carry on.', spawner=None, is_alive=None, armed=False, armed_of=None, confirm=0.0, alive=None)
 
 Resume every unfinished session a reboot killed, each on its own model and effort.
 
@@ -433,7 +440,9 @@ list again afterwards. `dry_run` only lists. `model`/`effort` override every
 session’s own, as on `crowsnest revive`. Sessions are resumed one at a time through
 the spawn gate, so a machine that cannot hold them all stops at the cap: the rest are
 `refused` and a second run takes them. `armed` (with `armed_of`) also takes an
-idle session that died with a watcher armed (`killed_sessions()`).
+idle session that died with a watcher armed (`killed_sessions()`). `confirm`
+and `alive` watch each resumed pid, as [`revive()`](#crowsnest.tools.revive) does: a resume that does not
+hold on its second try is `failed`, saying so.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
