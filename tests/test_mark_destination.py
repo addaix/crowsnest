@@ -165,6 +165,77 @@ def test_the_page_server_signs_its_approve_for_the_destination(tmp_path, monkeyp
     assert ownermark.check(stored, PUBLIC, dest="mac")
 
 
+# --- the courier checks the page's approvals for its destination ------------------------
+
+
+def _approve_for(remote, dest):
+    doc = {
+        "kind": "approve",
+        "of": "v1",
+        "session": "fixer",
+        "home": "",
+        "text": "ship it",
+        "status": "queued",
+        "source": "console",
+    }
+    put(
+        remote,
+        "intents",
+        "tap1",
+        {**doc, "mark": ownermark.sign(doc, PRIVATE, now=NOW, dest=dest)},
+    )
+
+
+def _held(remote, tmp_path, **options):
+    from test_courier import _board, _session, _tell, run
+
+    _tell(remote, "v1", source="claude-ai", text="ship it")
+    find, _delivered, deliver = _board({"fixer": _session("fixer")})
+    run(remote, tmp_path, find=find, deliver=deliver, **options)
+    assert read(remote, "intents", "v1")["delivery"] == "approval"
+
+    def tick(**more):
+        find, delivered, deliver = _board({"fixer": _session("fixer")})
+        run(remote, tmp_path, find=find, deliver=deliver, **{**options, **more})
+        return delivered
+
+    return tick
+
+
+PAGE = {"approve_sources": ("claude-ai",), "page_key": PUBLIC, "mark_destination": "mac"}
+
+
+def test_the_pages_approve_for_this_courier_sends_the_held_message(remote, tmp_path):
+    tick = _held(remote, tmp_path, **PAGE)
+    _approve_for(remote, "mac")
+    assert len(tick()) == 1
+
+
+@pytest.mark.parametrize("dest", ["iq", ""])
+def test_the_pages_approve_for_another_courier_or_none_is_refused(remote, tmp_path, dest):
+    tick = _held(remote, tmp_path, **PAGE)
+    _approve_for(remote, dest)
+    assert tick() == []
+    got = read(remote, "intents", "tap1")
+    assert got["status"] == "failed" and "not the page's own approval" in got["answer"]
+    assert read(remote, "intents", "v1")["delivery"] == "approval"  # still held
+
+
+def test_an_approval_taken_before_the_switch_is_asked_again_after_it(remote, tmp_path):
+    """The send-time check (an approval is re-proven every tick) uses the destination too:
+    an approve that proved the hold for a courier with no name proves nothing for "mac"."""
+    tick = _held(remote, tmp_path, **PAGE)
+    _approve_for(remote, "")
+    from test_courier import _board, _session, run
+
+    # approved with no destination while the session is busy, so the message waits
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    run(remote, tmp_path, find=find, deliver=deliver, **{**PAGE, "mark_destination": ""})
+    assert delivered == []
+    # the courier gets its name: the waiting approval no longer proves the hold
+    assert tick() == []
+
+
 # --- the switch ----------------------------------------------------------------------
 
 

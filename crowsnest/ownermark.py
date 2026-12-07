@@ -251,7 +251,8 @@ def check(
     except InvalidSignature:
         if dest and _verifies(key, raw, payload(doc, at=at, nonce=nonce)):
             return Checked(nonce, "an owner mark that names no destination")
-        return Checked(nonce, "an owner mark that does not match this message")
+        why = "an owner mark that does not match this message"
+        return Checked(nonce, f"{why} or this courier" if dest else why)
     except (ValueError, binascii.Error):
         return Checked(nonce, "an owner key this courier cannot read")
     return Checked(nonce)
