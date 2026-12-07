@@ -2795,8 +2795,13 @@ def close(
     idle_hours: float | None = None,
     home: str | None = None,
     json: bool = False,
+    with_children: bool = False,
 ) -> str:
     """Close the sessions you name; `--finished` lists what to name, and closes nothing.
+
+    `--with-children` (#381) first closes the named sessions' live children, deepest first,
+    each through the same checks (a child that a check keeps stays, and keeps its parent):
+    the way to close a session that spawned others without naming each. Only you run it.
 
     NAMES are whole session names or ids, never a prefix (an id is safer: a name passes to
     the next session that takes it). Naming a session stands in for
@@ -2829,7 +2834,13 @@ def close(
         return _json.dumps(result, indent=2) if json else _finished_page(result)
     if not names:
         raise ValueError("name the sessions to close, or pass --finished to list them")
-    result = tools.close(names, apply=not dry_run, archivable=archivable, home=home)
+    result = tools.close(
+        names,
+        apply=not dry_run,
+        archivable=archivable,
+        home=home,
+        with_children=with_children,
+    )
     if json:
         return _json.dumps(result, indent=2)
     lines = [f"?     {n:<20} {why}" for n, why in result["unknown"].items()]

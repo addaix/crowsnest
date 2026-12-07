@@ -3224,8 +3224,12 @@ def close(
     archivable: bool = False,
     home: str | Path | None = None,
     config: str | Path | None = None,
+    with_children: bool = False,
 ) -> dict:
     """Close the named sessions (whole name or id), each through the reaper's checks.
+
+    ``with_children=True`` (#381) first closes their live children through the same checks
+    (:func:`crowsnest.guard.close`); off by default.
 
     Naming a session stands in for the reaper's idle-age and ledger checks; a protected
     session, one at work, a parent of a live session or one with unlanded work is kept.
@@ -3235,7 +3239,12 @@ def close(
     from crowsnest import guard
 
     return guard.close(
-        list(names), apply=apply, archivable=archivable, home=home, config=config
+        list(names),
+        apply=apply,
+        archivable=archivable,
+        home=home,
+        config=config,
+        with_children=with_children,
     )
 
 

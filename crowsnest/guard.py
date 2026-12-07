@@ -1756,8 +1756,20 @@ def close(
     closer: Callable[[LiveSession], str] | None = None,
     log_path: str | Path | None = None,
     recent_store: MutableMapping[str, dict] | None = None,
+    with_children: bool = False,
+    edges: Callable[[], Iterable[Any]] | None = None,
 ) -> dict:
     """Close the sessions a person names, through the reaper's own checks and closer.
+
+    ``with_children=True`` (#381, off by default) first closes the named sessions' live
+    children, deepest first, each through the same checks and closer, and plans again
+    after each layer (a parent is kept while a child lives, so the parent can only close
+    once its children did). A child is found by the lineage's ``spawn`` edges (``edges``,
+    default :func:`crowsnest.lineage.from_records`) and only when exactly one live session
+    of this machine bears its name: a name two sessions answer to is skipped, never
+    guessed, and its parent then stays kept. A child kept by a check stays, with its
+    reason in ``plan``; nothing closes past a check. Each child closed is listed in
+    ``children`` and in ``closed``.
 
     ``archivable=True`` closes only those whose "can be archived" claim still holds now
     (:data:`ARCHIVE_CHECKS`, #303): the line :func:`finished` proposes for them, which a
@@ -1784,6 +1796,20 @@ def close(
         # Built over every live session, not only the named ones: a named session's live
         # child is what makes it a parent.
         ctx = _context(settings=settings, home=home, config=config, sessions=sessions)
+    if with_children and picked:
+        return _close_with_children(
+            picked,
+            unknown,
+            sessions=sessions,
+            ctx=ctx,
+            checks=checks,
+            settings=settings,
+            apply=apply,
+            closer=closer,
+            log_path=log_path,
+            recent_store=recent_store,
+            edges=edges,
+        )
     rows = plan(sessions=picked, settings=settings, ctx=ctx, checks=checks)
     for row in rows:
         row["ledger"] = _ledger_group(row["session"]["session_id"], ctx)
@@ -1807,6 +1833,115 @@ def close(
         "closed": closed,
         "plan": rows,
         "unknown": unknown,
+    }
+
+
+def _layers(
+    picked: Sequence[LiveSession],
+    sessions: Sequence[LiveSession],
+    edges: Iterable[Any],
+) -> list[list[LiveSession]]:
+    """The live descendants of ``picked`` by spawn edge, one list per depth, deepest first.
+
+    A child is taken only when exactly one live session bears its name; the descent stops
+    at one it cannot name, and a session is listed once, at its deepest depth.
+    """
+    by_label: dict[str, list[LiveSession]] = {}
+    for s in sessions:
+        by_label.setdefault(s.label, []).append(s)
+    kids: dict[str, list[str]] = {}
+    for e in edges:
+        kids.setdefault(e.parent, []).append(e.child)
+    chosen = {s.pid for s in picked}
+    depth: dict[int, int] = {}
+    frontier = list(picked)
+    level = 0
+    while frontier and level < MAX_CHILD_DEPTH:
+        level += 1
+        nxt: list[LiveSession] = []
+        for parent in frontier:
+            for name in dict.fromkeys(kids.get(parent.label, ())):
+                hits = by_label.get(name, [])
+                if len(hits) != 1 or hits[0].pid in chosen:
+                    continue
+                depth[hits[0].pid] = level
+                nxt.append(hits[0])
+        frontier = nxt
+    by_pid = {s.pid: s for s in sessions}
+    deepest = max(depth.values(), default=0)
+    return [
+        [by_pid[pid] for pid, d in depth.items() if d == lvl]
+        for lvl in range(deepest, 0, -1)
+    ]
+
+
+#: How many generations of children ``close --with-children`` follows.
+MAX_CHILD_DEPTH = 5
+
+
+def _close_with_children(
+    picked: list[LiveSession],
+    unknown: dict[str, str],
+    *,
+    sessions: Sequence[LiveSession],
+    ctx: ReapContext,
+    checks: Sequence[Callable[[LiveSession, ReapContext], str | None]],
+    settings: GuardSettings,
+    apply: bool,
+    closer: Callable[[LiveSession], str] | None,
+    log_path: str | Path | None,
+    recent_store: MutableMapping[str, dict] | None,
+    edges: Callable[[], Iterable[Any]] | None,
+) -> dict:
+    """:func:`close` with the named sessions' children first (#381), layer by layer."""
+    from dataclasses import replace
+
+    if edges is None:
+        from crowsnest.lineage import from_records as edges
+    found = list(edges())
+    remaining = list(sessions)
+    plans: list[dict] = []
+    closed: list[dict] = []
+    would: list[str] = []
+    children: list[str] = []
+
+    def run(layer: list[LiveSession], *, child: bool) -> None:
+        names = {s.label for s in remaining}
+        now = replace(ctx, parents=frozenset(e.parent for e in found if e.child in names))
+        rows = plan(sessions=layer, settings=settings, ctx=now, checks=checks)
+        for row in rows:
+            row["ledger"] = _ledger_group(row["session"]["session_id"], now)
+            row["child"] = child
+        by_pid = {s.pid: s for s in layer}
+        go = [by_pid[r["session"]["pid"]] for r in rows if r["close"]]
+        plans.extend(rows)
+        would.extend(s.label for s in go)
+        if child:
+            children.extend(s.label for s in go)
+        gone = {s.pid for s in go}
+        if apply and go:
+            done = _close_each(
+                go,
+                settings=settings,
+                closer=closer,
+                log_path=log_path,
+                by="close",
+                recent_store=recent_store,
+            )
+            closed.extend(done)
+            gone = {s.pid for s, c in zip(go, done) if c["result"] == "closed"}
+        remaining[:] = [s for s in remaining if s.pid not in gone]
+
+    for layer in _layers(picked, sessions, found):
+        run(layer, child=True)
+    run(picked, child=False)
+    return {
+        "applied": apply,
+        "would_close": would,
+        "closed": closed,
+        "plan": plans,
+        "unknown": unknown,
+        "children": children,
     }
 
 
