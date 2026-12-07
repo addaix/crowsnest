@@ -2600,6 +2600,43 @@ def reaped(*, hours: float = 24.0, json: bool = False) -> str:
     return "\n".join(lines)
 
 
+def recent(*query: str, days: float = 0, limit: int = 0, json: bool = False) -> str:
+    """Sessions closed recently, to find one again and go back (#514).
+
+    Each closed session (by the reaper or by `close`) is recorded when `[guard]
+    recent_days` is above 0: its name, folder, repository, what its ledger says it did
+    and left open, and how to resume it. With QUERY words, only the sessions holding
+    them, most first; else the window, newest first. Read this before searching every
+    transcript. `--days N` widens or narrows the window (default: `recent_days`, else 30).
+    """
+    if float(days) < 0 or int(limit) < 0:
+        raise ValueError("--days and --limit are numbers of at least 0")
+    result = tools.recent(
+        " ".join(query), days=float(days) if days else None, limit=int(limit) or None
+    )
+    if json:
+        return _json.dumps(result, indent=2)
+    found = result["sessions"]
+    if result["query"].strip() and not result["words"]:
+        return f"no words to match in {result['query']!r} (two letters or more)."
+    if not found:
+        where = f" matching {result['query']!r}" if result["query"] else ""
+        return f"no session closed in the last {result['days']:g} days{where}."
+    lines = []
+    for doc in found:
+        head = f"{doc.get('closed_at', '')[:16]}  {doc.get('name', '')}"
+        if doc.get("repo"):
+            head += f"  {doc['repo']}"
+        lines.append(head)
+        for label, key in (("did", "did"), ("open", "open")):
+            if doc.get(key):
+                lines.append(f"    {label}: {' '.join(str(doc[key]).split())[:160]}")
+        lines.append(f"    resume: {doc.get('resume', '')}")
+        if doc.get("link"):
+            lines.append(f"    link: {doc['link']}")
+    return "\n".join(lines)
+
+
 def archivable(*evidence: str, json: bool = False):
     """Say that this session can be archived: run it from inside the session (#303).
 
@@ -3458,6 +3495,7 @@ _commands = [
     revive_killed,
     reap,
     reaped,
+    recent,
     close,
     archivable,
     claim,

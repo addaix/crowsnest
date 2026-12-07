@@ -51,7 +51,7 @@ import re
 import signal
 import subprocess
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -1293,6 +1293,7 @@ def _close_each(
     log_path: str | Path | None,
     by: str,
     why: str = "",
+    recent_store: MutableMapping[str, dict] | None = None,
 ) -> list[dict]:
     """Close each session, log its resume line, and push the closes to ``[guard] notify``.
 
@@ -1301,6 +1302,12 @@ def _close_each(
     appends ``{at, name, session_id, cwd, resume, result, by}`` to
     ``data_dir()/guard/reaped.jsonl``, plus ``why`` (what started the run: ``nightly``,
     ``memory``) when given.
+
+    With ``[guard] recent_days`` above 0, once every close is logged and pushed, each
+    session closed is recorded in the recent-sessions store (:mod:`crowsnest.recent`,
+    ``recent_store``, default its files) and the store is pruned once: a record that
+    cannot be written is noted on the returned entry (``recent``), never on the log, and
+    never stops a close (#514).
     """
     if closer is None:
         closer = functools.partial(sigterm_closer, peek=peek_tmux())
@@ -1332,7 +1339,41 @@ def _close_each(
             f"crowsnest {by} closed {len(done)} session(s)",
             "\n".join(f"{c['name']}: {c['resume']}" for c in done),
         )
+    if done and settings.recent_days:
+        _record_recent(sessions, closed, days=settings.recent_days, store=recent_store)
     return closed
+
+
+def _record_recent(
+    sessions: Sequence[LiveSession],
+    closed: list[dict],
+    *,
+    days: int,
+    store: MutableMapping[str, dict] | None,
+) -> None:
+    """Record each session ``closed`` says was closed, then prune once (#514). Runs after
+    the log and the push, so a slow or failing store costs no resume line; a failure is
+    noted on the entry and never raised."""
+    try:
+        from crowsnest import recent
+
+        store = recent.dflt_store() if store is None else store
+    except Exception as exc:  # noqa: BLE001 -- a record never stops a close
+        for entry in closed:
+            if entry["result"] == "closed":
+                entry["recent"] = f"not recorded: {type(exc).__name__}: {exc}"
+        return
+    for s, entry in zip(sessions, closed):
+        if entry["result"] != "closed":
+            continue
+        try:
+            recent.remember(s, entry, store=store)
+        except Exception as exc:  # noqa: BLE001
+            entry["recent"] = f"not recorded: {type(exc).__name__}: {exc}"
+    try:
+        recent.prune(store, days=days)
+    except Exception:  # noqa: BLE001, S110 -- the next run prunes again
+        pass
 
 
 def reaped(
@@ -1380,6 +1421,7 @@ def reap(
     closer: Callable[[LiveSession], str] | None = None,
     log_path: str | Path | None = None,
     why: str = "",
+    recent_store: MutableMapping[str, dict] | None = None,
 ) -> dict:
     """The plan, and -- only with ``apply=True`` -- the closes, at most ``max_closes``.
 
@@ -1414,6 +1456,7 @@ def reap(
             log_path=log_path,
             by="reap",
             why=why,
+            recent_store=recent_store,
         )
     return {
         "applied": apply,
@@ -1712,6 +1755,7 @@ def close(
     archivable: bool = False,
     closer: Callable[[LiveSession], str] | None = None,
     log_path: str | Path | None = None,
+    recent_store: MutableMapping[str, dict] | None = None,
 ) -> dict:
     """Close the sessions a person names, through the reaper's own checks and closer.
 
@@ -1752,6 +1796,7 @@ def close(
             closer=closer,
             log_path=log_path,
             by="close",
+            recent_store=recent_store,
         )
         if apply
         else []

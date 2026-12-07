@@ -1767,6 +1767,7 @@ class GuardSettings:
     drop_zones: tuple[str, ...] = ()
     pressure_below_percent: float = 0.0
     pressure_every_hours: float = 6.0
+    recent_days: int = 0
     oom: dict = field(default_factory=lambda: dict(DFLT_OOM_TIERS))
 
     def __post_init__(self) -> None:
@@ -1815,6 +1816,13 @@ class GuardSettings:
             ):
                 top = " to 100" if key == "pressure_below_percent" else ""
                 raise ValueError(f"{key} must be a number from {low}{top}, not {value!r}")
+        from crowsnest.recent import MAX_DAYS
+
+        if not _is_int(self.recent_days) or not 0 <= self.recent_days <= MAX_DAYS:
+            raise ValueError(
+                f"recent_days must be a whole number of days from 0 to {MAX_DAYS}, "
+                f"not {self.recent_days!r}"
+            )
         if not isinstance(self.require_done, bool):
             # ValueError: `crowsnest` reports bad config cleanly only as ValueError.
             raise ValueError(  # noqa: TRY004
@@ -1967,6 +1975,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         drop_zones = ["~/deploys/site"]  # checkouts a deploy rewrites: their dirt is never a session's work (#321)
         pressure_below_percent = 10  # tick proposes closing finished sessions below this; 0 (default) = off (#216)
         pressure_every_hours = 6     # at most one such proposal this often
+        recent_days = 30           # record each closed session for a finder; 0 (default) = off (#514)
 
         [guard.oom]
         protected = -300
@@ -2002,6 +2011,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "drop_zones",
         "pressure_below_percent",
         "pressure_every_hours",
+        "recent_days",
         "oom",
     }
     unknown = sorted(set(table) - known)
