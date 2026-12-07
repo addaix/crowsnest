@@ -34,13 +34,13 @@ turn of the watched session’s own context asking it.
 
 ### Functions
 
-| [`armed_tasks`](#crowsnest.activity.armed_tasks)(path, \*[, look_back_s, loads])       | The background tasks a transcript's session left armed: `[{tool, description, task_id, at}]`, oldest first.   |
-|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
-| [`describe_tool`](#crowsnest.activity.describe_tool)(name, inputs, \*[, limit])          | One line naming a tool call: the tool, and the argument that says what it did.                                |
-| [`load_records`](#crowsnest.activity.load_records)(path, \*[, loads])                   | Every record in a transcript, tolerating blank and malformed lines.                                           |
-| [`read_activity`](#crowsnest.activity.read_activity)(path, \*[, session_id, ...])        | Read the tail of a transcript into an [`Activity`](#crowsnest.activity.Activity).              |
-| [`read_turns`](#crowsnest.activity.read_turns)(path, \*[, last, before])              | The last `last` turns of a transcript, oldest first; `before=N` pages back.                                   |
-| [`tail_records`](#crowsnest.activity.tail_records)(path, \*[, tail_bytes, enough, ...]) | The records in the last `tail_bytes` of a transcript, widening until `enough`.                                |
+| [`armed_tasks`](#crowsnest.activity.armed_tasks)(path, \*[, look_back_s, loads, since])   | The background tasks a transcript's session left armed: `[{tool, description, task_id, at}]`, oldest first.   |
+|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| [`describe_tool`](#crowsnest.activity.describe_tool)(name, inputs, \*[, limit])             | One line naming a tool call: the tool, and the argument that says what it did.                                |
+| [`load_records`](#crowsnest.activity.load_records)(path, \*[, loads])                      | Every record in a transcript, tolerating blank and malformed lines.                                           |
+| [`read_activity`](#crowsnest.activity.read_activity)(path, \*[, session_id, ...])           | Read the tail of a transcript into an [`Activity`](#crowsnest.activity.Activity).              |
+| [`read_turns`](#crowsnest.activity.read_turns)(path, \*[, last, before])                 | The last `last` turns of a transcript, oldest first; `before=N` pages back.                                   |
+| [`tail_records`](#crowsnest.activity.tail_records)(path, \*[, tail_bytes, enough, ...])    | The records in the last `tail_bytes` of a transcript, widening until `enough`.                                |
 
 ### Classes
 
@@ -99,7 +99,7 @@ The turn as a plain dict.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.activity.armed_tasks(path, \*, look_back_s=86400.0, loads=<function loads>)
+### crowsnest.activity.armed_tasks(path, \*, look_back_s=86400.0, loads=<function loads>, since=None)
 
 The background tasks a transcript’s session left armed: `[{tool, description,
 task_id, at}]`, oldest first. For a session whose process is gone, these are the
@@ -116,6 +116,11 @@ names its task, or, for a monitor, when its `timeout_ms` (capped at
 `MONITOR_MAX_MS`) ran out before the last record. Only record metadata is read:
 tool names, ids, timestamps, and the description a call gave itself; never a
 command’s output. A transcript that cannot be read has nothing armed.
+
+With `since` (an epoch), launches before it are ignored: a resume appends to the same
+transcript, and what an earlier process armed died with it, so a caller that knows when
+the process began says so (#477). The event log’s records carry no process start, so
+its fallback reads the whole look-back.
 
 A shell command left running counts whatever it was (a wait, a dev server): the list
 says what each was, by its description.
