@@ -372,7 +372,6 @@ def roster(
                 row["archive"] = states[s.session_id]
     if memory:
         from crowsnest import memory as _memory
-
         from crowsnest.registry import is_local
 
         # this machine's process table only: a remote pid is another machine's (#521)
