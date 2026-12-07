@@ -24,6 +24,8 @@ turn of the watched session's own context asking it.
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -38,6 +40,7 @@ __all__ = [
     "TAIL_BYTES",
     "Activity",
     "Turn",
+    "armed_tasks",
     "describe_tool",
     "load_records",
     "read_activity",
@@ -368,3 +371,133 @@ def read_turns(
     if before is not None:
         turns = [t for t in turns if t.index < before]
     return turns[-last:] if last > 0 else turns
+
+
+# --------------------------------------------------------------------------------------
+# Watchers still armed (#347): what a kill took from a session that looked idle
+
+#: What a ``Monitor`` runs for when its call names no ``timeout_ms``, and at most: Claude
+#: Code caps it at 30 minutes, so a monitor launched earlier than that has ended.
+MONITOR_DFLT_MS = 300_000
+MONITOR_MAX_MS = 1_800_000
+
+#: How far before a transcript's last record :func:`armed_tasks` looks for a launch.
+ARMED_LOOK_BACK_S = 24 * 3600.0
+
+#: The calls that end a background task by its id (``TaskStop``; older names before it).
+_STOPS = ("TaskStop", "KillShell", "KillBash")
+#: A launch's result names its task: ``... in background with ID: X``, ``(task X, ...``.
+_TASK_ID = re.compile(r"(?:with ID:|\(task)\s+([A-Za-z0-9_-]+)")
+_NOTICE = re.compile(r"<task-notification>(.*?)</task-notification>", re.DOTALL)
+_NOTICE_FIELD = re.compile(r"<(task-id|tool-use-id|status)>([^<]*)</")
+#: The records a notification reaches the session in (never the API request copies).
+_NOTICE_RECORDS = ("user", "attachment", "queue-operation")
+
+
+def _epoch(record: dict) -> float:
+    from datetime import datetime
+
+    stamp = _stamp(record)
+    if not stamp:
+        return 0.0
+    try:
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def _result_text(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return " ".join(str(b.get("text") or "") for b in content if isinstance(b, dict))
+    return ""
+
+
+def armed_tasks(
+    path: str | Path,
+    *,
+    look_back_s: float = ARMED_LOOK_BACK_S,
+    loads: Callable = _loads,
+) -> list[dict]:
+    """The background tasks a transcript's session left armed: ``[{tool, description,
+    task_id, at}]``, oldest first. For a session whose process is gone, these are the
+    watchers that died with it (#347): a lookout's ``crowsnest watch`` under ``Monitor``,
+    a paced loop's background wait.
+
+    A launch is a main-thread call with ``run_in_background`` or a ``Monitor``, within
+    ``look_back_s`` of the transcript's last record; its result names its task. It has
+    ended when a ``<task-notification>`` for its task id or call id carries a
+    ``<status>`` (a monitor's events carry none), when ``TaskStop`` names its task, or,
+    for a monitor, when its ``timeout_ms`` (capped at :data:`MONITOR_MAX_MS`) ran out
+    before the last record. Only record metadata is read: tool names, ids, timestamps,
+    and the description a call gave itself; never a command's output. A transcript that
+    cannot be read has nothing armed.
+
+    >>> armed_tasks('/nonexistent-file-for-doctest')
+    []
+    """
+
+    def reaches(records: list[dict]) -> bool:
+        stamps = [t for r in records if (t := _epoch(r))]
+        return bool(stamps) and min(stamps) <= max(stamps) - look_back_s
+
+    records, _ = tail_records(path, enough=reaches, loads=loads)
+    main = _main_thread(records)
+    stamps = [t for r in main if (t := _epoch(r))]
+    if not stamps:
+        return []
+    last = max(stamps)
+    launched: dict[str, dict] = {}  # call id -> the task it started
+    ended: set[str] = set()  # call ids and task ids
+    for record in main:
+        at = _epoch(record)
+        for block in _blocks(record):
+            if block.get("type") == "tool_use":
+                name = str(block.get("name") or "")
+                inputs = block.get("input")
+                inputs = inputs if isinstance(inputs, dict) else {}
+                if name in _STOPS:
+                    ended.add(str(inputs.get("task_id") or inputs.get("shell_id") or ""))
+                    continue
+                if not (inputs.get("run_in_background") is True or name == "Monitor"):
+                    continue
+                if not at or at < last - look_back_s:
+                    continue
+                until = None
+                if name == "Monitor":
+                    ms = inputs.get("timeout_ms")
+                    if isinstance(ms, bool) or not isinstance(ms, (int, float)):
+                        ms = MONITOR_DFLT_MS
+                    until = at + min(ms, MONITOR_MAX_MS) / 1000
+                launched[str(block.get("id") or "")] = {
+                    "tool": name,
+                    "description": " ".join(str(inputs.get("description") or "").split())[
+                        :200
+                    ],
+                    "task_id": "",
+                    "at": _stamp(record),
+                    "until": until,
+                }
+            elif block.get("type") == "tool_result":
+                task = launched.get(str(block.get("tool_use_id") or ""))
+                if task is not None and not task["task_id"]:
+                    found = _TASK_ID.search(_result_text(block.get("content")))
+                    task["task_id"] = found.group(1) if found else ""
+        if record.get("type") in _NOTICE_RECORDS:
+            text = json.dumps(
+                [record.get("message"), record.get("attachment"), record.get("content")]
+            )
+            if "<task-notification" not in text:
+                continue
+            for notice in _NOTICE.finditer(text):
+                fields = dict(_NOTICE_FIELD.findall(notice.group(1)))
+                if fields.get("status", "running") != "running":
+                    ended.update(v for k, v in fields.items() if k != "status" and v)
+    return [
+        {k: task[k] for k in ("tool", "description", "task_id", "at")}
+        for call, task in launched.items()
+        if call not in ended
+        and not (task["task_id"] and task["task_id"] in ended)
+        and (task["until"] is None or task["until"] > last)
+    ]

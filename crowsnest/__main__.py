@@ -2873,6 +2873,7 @@ def revive_killed(
     effort: str = "",
     resume_prompt: str = tools.DFLT_RESUME_PROMPT,
     home: str | None = None,
+    armed: bool = False,
 ) -> str:
     """Reboot recovery: resume every unfinished session whose process is gone, each on its own model and effort.
 
@@ -2886,6 +2887,10 @@ def revive_killed(
     five or more registry `exited` lines within three minutes of each other (needs
     `[courier] record_registry = true`) are a kill, and each such session whose transcript
     is still there is resumed from it (#347).
+
+    `--armed` also takes an idle session whose transcript ends with a watcher still armed
+    (a `Monitor` or a background task that never reported, such as a lookout's
+    `crowsnest watch`): it was idle only between events, and its watcher died with it.
     """
     statuses = tuple(x.strip() for x in status.split(",") if x.strip())
     got = tools.revive_killed(
@@ -2895,11 +2900,14 @@ def revive_killed(
         model=model,
         effort=effort,
         resume_prompt=resume_prompt,
+        armed=armed,
     )
 
     def row(k: dict) -> str:
         was = f"{k['model'] or '?'} / {k['effort'] or '?'}"
-        return f"  {k['name']} ({k['status']}) {was}  {k['cwd']}"
+        watched = ", ".join(a["description"] or a["tool"] for a in k.get("armed", ()))
+        status = f"{k['status']}, watching: {watched}" if watched else k["status"]
+        return f"  {k['name']} ({status}) {was}  {k['cwd']}"
 
     lines = [f"killed, unfinished: {len(got['before'])}"]
     lines += [row(k) for k in got["before"]]
