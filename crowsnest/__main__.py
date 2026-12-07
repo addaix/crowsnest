@@ -1456,6 +1456,58 @@ def intent_answer(intent: str, text: str, *, failed: bool = False):
     return f"answered {intent}: {doc['status']}"
 
 
+def _intent_text() -> str:
+    """An intent's text from stdin, bounded and UTF-8; empty when stdin is a terminal."""
+    from crowsnest.intents import MAX_DOC_BYTES
+
+    if sys.stdin is None or sys.stdin.isatty():
+        return ""
+    stream = getattr(sys.stdin, "buffer", None)
+    raw = stream.read(MAX_DOC_BYTES + 1) if stream else sys.stdin.read(MAX_DOC_BYTES + 1)
+    if len(raw) > MAX_DOC_BYTES:
+        raise ValueError(f"an intent's text is at most {MAX_DOC_BYTES} bytes")
+    if isinstance(raw, bytes):
+        try:
+            raw = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            raise ValueError("an intent's text must be UTF-8") from None
+    return raw
+
+
+def intent_mark(kind: str, session: str, *, source: str = "", key_file: str = ""):
+    """Print the owner's mark for a message, made with the private key in KEY_FILE (#486).
+
+    What an owner source's own writer (the connector's process, which holds the key)
+    runs before `crowsnest intent put KIND SESSION --source SOURCE --mark M`, with the
+    same text on stdin. The courier checks the mark with the public key in
+    `[courier] owner_keys`; it holds no private key, so it can never make one.
+    """
+    from crowsnest.intents import mark
+
+    if not source or not key_file:
+        raise ValueError("`intent mark` needs --source and --key-file")
+    private = Path(key_file).expanduser().read_text(encoding="utf-8").strip()
+    return mark(kind, session, _intent_text(), source=source, private=private)
+
+
+def intent_mark_key(*, out: str = ""):
+    """Make an owner-mark key pair: the private key goes to OUT (made 0600, never
+    overwritten), and the public key is printed, for `[courier] owner_keys` (#486).
+
+    Keep OUT where only the source's writer reads it; the courier needs only the public key.
+    """
+    from crowsnest.ownermark import new_key
+
+    if not out:
+        raise ValueError("`intent mark-key` needs --out FILE for the private key")
+    target = Path(out).expanduser()
+    private, public = new_key()
+    fd = _os.open(target, _os.O_WRONLY | _os.O_CREAT | _os.O_EXCL, 0o600)
+    with _os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(private + "\n")
+    return public
+
+
 def intent_put(
     kind: str,
     session: str,
@@ -1465,6 +1517,7 @@ def intent_put(
     source: str | None = None,
     max_per_hour: int | None = None,
     approve_url: str | None = None,
+    mark: str | None = None,
 ):
     """Queue an intent in the console store, as a page button does; prints its id.
 
@@ -1485,26 +1538,14 @@ def intent_put(
     page's approvals link, e.g. `https://host/crowsnest/all/#approvals`) adds a second line
     with the link to this message's own card, for a sender whose messages wait for a tap;
     with a `--source` and no flag, the config file's `[courier] approve_url` gives it.
+    `--mark M` is the owner's mark the source's own writer made for this message with
+    `crowsnest intent mark` (#486): a source named in `[courier] owner_keys` is taken as
+    the owner's only with a mark that checks.
     """
     from crowsnest.courier import approval_link
-    from crowsnest.intents import MAX_DOC_BYTES, QUEUE_MARK, budget_line
+    from crowsnest.intents import QUEUE_MARK, budget_line
 
-    text = ""
-    if sys.stdin is not None and not sys.stdin.isatty():
-        stream = getattr(sys.stdin, "buffer", None)
-        raw = (
-            stream.read(MAX_DOC_BYTES + 1)
-            if stream
-            else sys.stdin.read(MAX_DOC_BYTES + 1)
-        )
-        if len(raw) > MAX_DOC_BYTES:
-            raise ValueError(f"an intent's text is at most {MAX_DOC_BYTES} bytes")
-        if isinstance(raw, bytes):
-            try:
-                raw = raw.decode("utf-8")
-            except UnicodeDecodeError:
-                raise ValueError("an intent's text must be UTF-8") from None
-        text = raw
+    text = _intent_text()
     put = tools.intent_put(
         kind,
         session,
@@ -1513,6 +1554,7 @@ def intent_put(
         idempotency_key=idempotency_key,
         source=source,
         max_per_hour=None if max_per_hour is None else int(max_per_hour),
+        mark=mark,
     )
     if put["reused"]:
         print(
@@ -3431,6 +3473,8 @@ _groups = {
         "queued": intent_queued,
         "limit": intent_limit,
         "put": intent_put,
+        "mark": intent_mark,
+        "mark-key": intent_mark_key,
         "status": intent_status,
         "withdraw": intent_withdraw,
     },

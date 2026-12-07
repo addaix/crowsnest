@@ -958,6 +958,11 @@ class CourierSettings:
     #: session's own permission rules still apply). The owner's choice for voice, where a
     #: second tap on a page cannot be made.
     owner_screen: bool = True
+    #: Each owner source's public key (#486), ``{claude-ai = "<32 bytes, base64>"}``: a
+    #: message that claims such a source is the owner's only when its writer signed it
+    #: (``crowsnest intent mark``); without a valid mark it goes to the watching session.
+    #: A source with no key here is taken on its ``source`` field alone, as before.
+    owner_keys: dict = field(default_factory=dict)
     #: At most this many of a limited source's messages released in any minute (#290):
     #: the rest wait in the hourly limit's queue, oldest first. ``0``: off. A message held
     #: back waits rather than asking for a tap, so it protects a voice setup too, and it
@@ -1070,6 +1075,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         approve_reveal = false   # the push names the target and the text's start
         owner_sources = []       # e.g. ["claude-ai"]: its messages are the owner's words
         owner_screen = true      # false: their card is the only yes, nothing held
+        owner_keys = {}          # e.g. {claude-ai = "<public key>"}: needs its mark (#486)
         burst_per_minute = 0     # e.g. 3, or {claude-ai = 3}: past it, a limited source waits (#290)
         per_session = 0          # e.g. 3: at most that many to one session in ... (#435)
         per_session_minutes = 10 # ... this many minutes (at most 60)
@@ -1108,6 +1114,29 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
             f"{config_path(path)}: [{COURIER_KEY}] owner_sources {stray} must also be "
             "in deliver_sources, or their messages go to the watching session"
         )
+    keys = got.owner_keys
+    if not isinstance(keys, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in keys.items()
+    ):
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}] owner_keys maps a source to its "
+            "public key, both text"
+        )
+    stray = sorted(set(keys) - set(got.owner_sources))
+    if stray:
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}] owner_keys names {stray}, not in "
+            "owner_sources: a key proves an owner source only"
+        )
+    for source, key in keys.items():
+        from crowsnest.ownermark import key_bytes
+
+        try:
+            key_bytes(key, "a public key")
+        except ValueError as exc:
+            raise ValueError(
+                f"{config_path(path)}: [{COURIER_KEY}] owner_keys {source}: {exc}"
+            ) from None
     both = [s for s in got.owner_sources if s in got.approve_sources]
     if both:
         raise ValueError(

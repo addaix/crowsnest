@@ -72,6 +72,7 @@ __all__ = [
     "HELD_FIELDS",
     "KINDS",
     "LIMITS_DOC",
+    "MARK",
     "STATUSES",
     "approval_link",
     "approvals",
@@ -83,6 +84,7 @@ __all__ = [
     "limit",
     "limit_text",
     "limits_in_force",
+    "mark",
     "page_base",
     "put",
     "queued",
@@ -183,6 +185,40 @@ def keyed_id(key: str) -> str:
     return KEYED_PREFIX + hashlib.sha256(key.encode("utf-8")).hexdigest()[:32]
 
 
+#: What a mark looks like (:mod:`crowsnest.ownermark`), checked before it is stored.
+MARK = re.compile(r"^1\.\d{8}T\d{6}Z\.[0-9a-f]{32}\.[A-Za-z0-9_-]{86}$")
+
+
+def mark(
+    kind: str,
+    session: str,
+    text: str = "",
+    *,
+    source: str,
+    private: str,
+    now: datetime | None = None,
+) -> str:
+    """The owner's mark for the intent :func:`put` would store from the same arguments,
+    signed with ``private`` (#486): what an owner source's own writer adds as ``--mark``.
+
+    The mark covers the fields as :func:`put` stores them (the session split from its
+    home, the text stripped), so a mark made here checks for the document put writes.
+    """
+    from crowsnest import ownermark
+
+    if not SOURCE.match(source or ""):
+        raise ValueError(f"a mark is made for a source ([a-z][a-z0-9-]*), not {source!r}")
+    session, home = _address(session, kind)
+    doc = {
+        "kind": kind,
+        "session": session,
+        "home": home,
+        "text": str(text or "").strip(),
+        "source": source,
+    }
+    return ownermark.sign(doc, private, now=now)
+
+
 def put(
     kind: str,
     session: str,
@@ -192,6 +228,7 @@ def put(
     idempotency_key: str | None = None,
     source: str | None = None,
     max_per_hour: int | None = None,
+    mark: str | None = None,
     now: datetime | None = None,
 ) -> dict:
     """Queue one intent in the console store at ``store``, as the page would; its record.
@@ -209,6 +246,9 @@ def put(
     (``waits`` in the record is true when the last hour's count already reached it). It is
     refused only when :data:`QUEUE_HOURS` times the limit already wait. A retry that finds
     its keyed intent is never refused.
+
+    ``mark`` is the owner's mark its source's writer made for exactly this intent
+    (:func:`mark`, #486), stored as it is: the courier checks it, never this function.
     """
     if kind not in KINDS:
         raise ValueError(f"an intent's kind is one of {', '.join(KINDS)}, not {kind!r}")
@@ -224,6 +264,10 @@ def put(
     if source is not None and not SOURCE.match(source):
         raise ValueError(
             f"a source is a short lowercase name ([a-z][a-z0-9-]*), not {source!r}"
+        )
+    if mark is not None and (source is None or not MARK.match(mark)):
+        raise ValueError(
+            "--mark needs a --source and a mark as `crowsnest intent mark` prints one"
         )
     if max_per_hour is not None and (
         source is None or not 1 <= max_per_hour <= MAX_LIMIT
@@ -245,6 +289,8 @@ def put(
     }
     if source is not None:
         doc["source"] = source
+    if mark is not None:
+        doc["mark"] = mark
     if max_per_hour is not None:
         doc[RATE] = {"per_hour": max_per_hour}
     if idempotency_key is not None:

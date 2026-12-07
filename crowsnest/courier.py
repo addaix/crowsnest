@@ -47,6 +47,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
+from crowsnest import ownermark
 from crowsnest.config import CONSOLE_SOURCE, DFLT_DELIVER_SOURCES, SOURCE
 from crowsnest.live import publishable
 from crowsnest.publish import (
@@ -57,7 +58,7 @@ from crowsnest.publish import (
     ssh_command,
     try_lock,
 )
-from crowsnest.switchboard import (  # the notes are the switchboard's: it marks copies
+from crowsnest.switchboard import (  # the notes are the switchboard's: it fences copies
     APPROVED_NOTE,
     CONNECTOR_NOTE,
     CONSOLE_NOTE,
@@ -629,6 +630,7 @@ def tick(
     approve_url: str = "",
     approve_reveal: bool = False,
     owner_sources: Iterable[str] = (),
+    owner_keys: Mapping[str, str] | None = None,
     screen: Callable[[Mapping], str] | None = None,
     burst: int | Mapping[str, int] = 0,
     limiter: Sequence[Rule] = (),
@@ -747,6 +749,9 @@ def tick(
     if isinstance(owner_sources, str):
         raise TypeError("owner_sources is a collection of source names, not one string")
     owner_sources = tuple(owner_sources)
+    owner_keys = dict(owner_keys or {})
+    if not all(isinstance(k, str) and isinstance(v, str) for k, v in owner_keys.items()):
+        raise TypeError("owner_keys maps a source's name to its public key, both text")
     if callable(limiter) or isinstance(limiter, (str, bytes)):
         raise TypeError("limiter is a collection of rules, not one rule")
     limiter = tuple(limiter)
@@ -846,6 +851,45 @@ def tick(
             key in approved and (doc.get("approval") or {}).get("state") == "approved"
         )
 
+    # Owner marks this courier took (#486): intent -> [nonce, digest of what it covers,
+    # when taken], kept while a mark that old could still be offered, so a nonce is taken
+    # once. Only with ``owner_keys``: without, no source needs a mark and nothing is kept.
+    proven: dict[str, list] = {
+        str(i): v
+        for i, v in (state.get("proven") or {}).items()
+        if isinstance(v, list)
+        and len(v) == 3
+        and str(v[2]) >= _iso(now - 2 * ownermark.MAX_AGE)
+    }
+
+    def unproven(intent: str, doc: Mapping) -> str:
+        # Why a document that claims an owner source is not the owner's: empty when it
+        # is (its mark checked, now or on an earlier tick), or when its source needs none.
+        source = source_of(doc)
+        if source not in owner_sources or source not in owner_keys:
+            return ""
+        # What the mark covers, as the screen leaves it: the courier's own rewrite of
+        # the text (screened_text) keeps the proof, anyone else's loses it.
+        form = _digest({**doc, "text": screened_text(str(doc.get("text") or ""))})
+        if intent in proven:
+            return (
+                ""
+                if proven[intent][1] == form
+                else "rewritten after its mark was checked"
+            )
+        got = ownermark.check(doc, owner_keys[source], now=now)
+        if not got:
+            return got.why
+        if any(was[0] == got.nonce for was in proven.values()):
+            return "an owner mark already used"
+        proven[intent] = [got.nonce, form, stamp]
+        return ""
+
+    def owner(intent: str, doc: Mapping) -> bool:
+        # Whether a document speaks for the owner: an owner source, with its mark when
+        # its source has a key (#486).
+        return source_of(doc) in owner_sources and not unproven(intent, doc)
+
     notified: list[str] = list(state.get("notified") or [])[-POSTED_KEPT:]
     # The hourly limit (#288): the owner's limit per source, the limit documents already
     # applied, and when each source's messages were released, all kept here, so no
@@ -919,6 +963,7 @@ def tick(
             **({"known": known} if known or "known" in state else {}),
             **({"introduced": introduced} if introduced or "introduced" in state else {}),
             **({"tapping": tapping} if tapping or "tapping" in state else {}),
+            **({"proven": proven} if proven or "proven" in state else {}),
             **({"limits": limits} if limits or "limits" in state else {}),
             **(
                 {"applied": applied[-POSTED_KEPT:]}
@@ -1057,6 +1102,7 @@ def tick(
                 intent,
                 doc,
                 give_up=give_up,
+                unproven=unproven(intent, doc),
                 deliver_intents=deliver_intents,
                 deliver_sources=deliver_sources,
                 owner_sources=owner_sources,
@@ -1762,7 +1808,7 @@ def tick(
             )
             or not ((burst_of(source_of(doc)) or limiter) and limited(doc))
             or needs_approval(intent, doc, held_kind)
-            or (source_of(doc) in owner_sources and not was_screened(intent, doc))
+            or (owner(intent, doc) and not was_screened(intent, doc))
             or intent in tapping
         ):
             continue
@@ -1848,7 +1894,7 @@ def tick(
             elif (
                 again
                 and intent not in posted
-                and source_of(doc) in owner_sources
+                and owner(intent, doc)
                 and not was_screened(intent, doc)
             ):
                 hold_for_approval(intent, doc, path)  # never screened here: a tap decides
@@ -1861,7 +1907,7 @@ def tick(
         session = str(doc.get("session") or "")
         where = str(doc.get("home") or "")
         verdict = "deliver"
-        if source_of(doc) in owner_sources and kind in HANDED:
+        if owner(intent, doc) and kind in HANDED:
             # Screened, held and delivered as the session will read it: one text for all.
             text = screened_text(str(doc.get("text") or ""))
             if text != doc.get("text"):
@@ -2911,6 +2957,7 @@ def _route(
     far: frozenset[str] = frozenset(),
     rehop: str | None = None,
     give_up: str = "",
+    unproven: str = "",
 ) -> dict:
     """Where an ``ask``, ``tell`` or ``start`` intent goes this tick: ``{"doc", "counted"}``,
     plus ``logged`` when the event log has its line now and ``posted`` when it was posted
@@ -2954,6 +3001,10 @@ def _route(
     status, and judges anything else as it always does (#452). A hop whose answer was
     lost (:class:`~crowsnest.switchboard.Unanswered`) is held for up to twice ``hold``,
     so a retry can still learn that it posted before the message goes to the watcher.
+
+    ``unproven`` says why a message that claims an owner source is not the owner's (its
+    mark is missing or does not check, #486): it then goes to the watching session,
+    never straight to its session, unless the owner approved it on the page.
     """
     from crowsnest import switchboard
     from crowsnest.hook import append_event
@@ -3131,6 +3182,10 @@ def _route(
                 f"from {source}, read by the watching session first"
                 if source
                 else "no known source, read by the watching session first"
+            )
+        if unproven:
+            return to_watcher(
+                f"from {source}, but {unproven}: read by the watching session first"
             )
     owners = not approved and source in owner_sources
     alias = (
