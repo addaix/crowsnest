@@ -34,7 +34,7 @@ status line to render. The reading is appended to the log in the log’s own for
 
 Seams (keyword arguments): `usage_dir` (default `$CLAUDE_USAGE_DIR` or
 `~/.local/state/claude-usage`), `window`, `max_age_h`, `reset_drop`,
-`reset_confirm`, `now`; for `probe`: `runner` (`(argv, env) -> stdout`, default
+`reset_floor`, `reset_confirm`, `now`; for `probe`: `runner` (`(argv, env) -> stdout`, default
 a subprocess), `model`, `binary`, `timeout`.
 
 ### Module Attributes
@@ -44,6 +44,7 @@ a subprocess), `model`, `binary`, `timeout`.
 | [`DFLT_WINDOW`](#crowsnest.usage.DFLT_WINDOW)        | How many of the log's last lines a reading looks at.                                |
 | [`DFLT_MAX_AGE_H`](#crowsnest.usage.DFLT_MAX_AGE_H)     | How much older than the newest line a line may be and still count, in hours.        |
 | [`DFLT_RESET_DROP`](#crowsnest.usage.DFLT_RESET_DROP)    | A reading this many points under the max (and after it) is a candidate for a reset. |
+| [`DFLT_RESET_FLOOR`](#crowsnest.usage.DFLT_RESET_FLOOR)   | the first low reading of a run has to be at or under this to count as one.          |
 | [`DFLT_RESET_CONFIRM`](#crowsnest.usage.DFLT_RESET_CONFIRM) | How many such readings confirm an off-cycle reset.                                  |
 | [`LOGGER_SNIPPET`](#crowsnest.usage.LOGGER_SNIPPET)     | The status-line block that writes the log.                                          |
 | [`DFLT_WARN_PCT`](#crowsnest.usage.DFLT_WARN_PCT)      | The usage at which the account a session is spawned on is warned about (#298) ...   |
@@ -53,18 +54,18 @@ a subprocess), `model`, `binary`, `timeout`.
 
 ### Functions
 
-| [`current`](#crowsnest.usage.current)(rows, \*[, reset_drop, ...])               | `(pct, reset_suspected, resets_at)` from parsed rows, oldest first (see the module docstring).                               |
-|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| [`default_profile`](#crowsnest.usage.default_profile)(\*[, usage_dir_, config, strict])  | The current account's profile: `$CLAUDE_PROFILE`, else the `[[homes]]` name of the running home, else the only log there is. |
-| [`format_line`](#crowsnest.usage.format_line)(d)                                     | `tw  seven_day=63%  five_hour=absent  resets_at=2026-11-24 09:00 (61h)  reading 4m old`.                                     |
-| [`parse_line`](#crowsnest.usage.parse_line)(line)                                   | One log line as `dict(t, pct, resets_at, five_hour)`, or `None` when it holds no weekly reading.                             |
-| [`parse_probe`](#crowsnest.usage.parse_probe)(stream)                                | `{pct, resets_at, status}` from a `--output-format stream-json` stream.                                                      |
-| [`probe`](#crowsnest.usage.probe)(profile, \*[, home, usage_dir_, model, ...]) | Measure the weekly usage with a headless call, and (`record`) append it to the log (#350).                                   |
-| [`profiles`](#crowsnest.usage.profiles)(\*[, usage_dir_])                         | The accounts this machine logs usage for.                                                                                    |
-| [`read_all`](#crowsnest.usage.read_all)(\*\*kw)                                   | Every logged profile's reading, or the reason it has none (a string).                                                        |
-| [`read_usage`](#crowsnest.usage.read_usage)(profile, \*[, usage_dir_, window, ...]) | The current reading for `profile` from the last `window` log lines, at most `max_age_h` older than the newest.               |
-| [`spawn_note`](#crowsnest.usage.spawn_note)(readings, \*[, target, warn_pct, ...])  | `(line, warning)` for a spawn: every account's usage, and a warning on `target` (#298).                                      |
-| [`usage_dir`](#crowsnest.usage.usage_dir)([path])                                  | Where the logs are: `path`, else `$CLAUDE_USAGE_DIR`, else [`DFLT_USAGE_DIR`](#crowsnest.usage.DFLT_USAGE_DIR).  |
+| [`current`](#crowsnest.usage.current)(rows, \*[, reset_drop, reset_floor, ...])   | `(pct, reset_suspected, resets_at)` from parsed rows, oldest first (see the module docstring).                               |
+|------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
+| [`default_profile`](#crowsnest.usage.default_profile)(\*[, usage_dir_, config, strict])   | The current account's profile: `$CLAUDE_PROFILE`, else the `[[homes]]` name of the running home, else the only log there is. |
+| [`format_line`](#crowsnest.usage.format_line)(d)                                      | `tw  seven_day=63%  five_hour=absent  resets_at=2026-11-24 09:00 (61h)  reading 4m old`.                                     |
+| [`parse_line`](#crowsnest.usage.parse_line)(line)                                    | One log line as `dict(t, pct, resets_at, five_hour)`, or `None` when it holds no weekly reading.                             |
+| [`parse_probe`](#crowsnest.usage.parse_probe)(stream)                                 | `{pct, resets_at, status}` from a `--output-format stream-json` stream.                                                      |
+| [`probe`](#crowsnest.usage.probe)(profile, \*[, home, usage_dir_, model, ...])  | Measure the weekly usage with a headless call, and (`record`) append it to the log (#350).                                   |
+| [`profiles`](#crowsnest.usage.profiles)(\*[, usage_dir_])                          | The accounts this machine logs usage for.                                                                                    |
+| [`read_all`](#crowsnest.usage.read_all)(\*\*kw)                                    | Every logged profile's reading, or the reason it has none (a string).                                                        |
+| [`read_usage`](#crowsnest.usage.read_usage)(profile, \*[, usage_dir_, window, ...])  | The current reading for `profile` from the last `window` log lines, at most `max_age_h` older than the newest.               |
+| [`spawn_note`](#crowsnest.usage.spawn_note)(readings, \*[, target, warn_pct, ...])   | `(line, warning)` for a spawn: every account's usage, and a warning on `target` (#298).                                      |
+| [`usage_dir`](#crowsnest.usage.usage_dir)([path])                                   | Where the logs are: `path`, else `$CLAUDE_USAGE_DIR`, else [`DFLT_USAGE_DIR`](#crowsnest.usage.DFLT_USAGE_DIR).  |
 
 ### Classes
 
@@ -93,6 +94,15 @@ How many such readings confirm an off-cycle reset.
 ### crowsnest.usage.DFLT_RESET_DROP *= 30.0*
 
 A reading this many points under the max (and after it) is a candidate for a reset.
+
+### crowsnest.usage.DFLT_RESET_FLOOR *= 20.0*
+
+the first low reading of a run has to be at or
+under this to count as one. Mid readings (52 among 82s) are another account’s lines
+or stale payloads, not a reset.
+
+* **Type:**
+  A reset restarts the week near zero
 
 ### crowsnest.usage.DFLT_USAGE_DIR *= '~/.local/state/claude-usage'*
 
@@ -151,13 +161,15 @@ The window as JSON-ready data: times as `YYYY-MM-DD HH:MM` text, with `hours_to_
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.usage.current(rows, , reset_drop=30.0, reset_confirm=3, stale_margin=3)
+### crowsnest.usage.current(rows, , reset_drop=30.0, reset_floor=20.0, reset_confirm=3, stale_margin=3)
 
 `(pct, reset_suspected, resets_at)` from parsed rows, oldest first (see the module docstring).
 
 Within the current week the truth only climbs, and stale lines read low, so the value
 is the max. An off-cycle reset is a run of `reset_confirm` readings `reset_drop`
-below the max that come *after* it (low lines before the max are just the climb). After
+below the max that come *after* it (low lines before the max are just the climb), the first
+of which is at or under `reset_floor`: a week restarts near zero, so a run of mid readings
+is another account’s lines or stale payloads, not a reset. After
 a reset the value is the max of the later readings that are not old-week stale highs
 (within `stale_margin` of the old max); erring high only makes a guard stop early.
 
@@ -254,7 +266,7 @@ Every logged profile’s reading, or the reason it has none (a string).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Reading`](#crowsnest.usage.Reading) | [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.usage.read_usage(profile, , usage_dir_=None, window=20, max_age_h=6.0, reset_drop=30.0, reset_confirm=3, now=None)
+### crowsnest.usage.read_usage(profile, , usage_dir_=None, window=20, max_age_h=6.0, reset_drop=30.0, reset_floor=20.0, reset_confirm=3, now=None)
 
 The current reading for `profile` from the last `window` log lines, at most `max_age_h` older than the newest.
 

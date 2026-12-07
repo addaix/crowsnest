@@ -12,6 +12,7 @@ crowsnest.usage
       DFLT_WINDOW
       DFLT_MAX_AGE_H
       DFLT_RESET_DROP
+      DFLT_RESET_FLOOR
       DFLT_RESET_CONFIRM
       LOGGER_SNIPPET
       DFLT_WARN_PCT
