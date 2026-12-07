@@ -1474,13 +1474,17 @@ def _intent_text() -> str:
     return raw
 
 
-def intent_mark(kind: str, session: str, *, source: str = "", key_file: str = ""):
+def intent_mark(
+    kind: str, session: str, *, source: str = "", key_file: str = "", dest: str = ""
+):
     """Print the owner's mark for a message, made with the private key in KEY_FILE (#486).
 
     What an owner source's own writer (the connector's process, which holds the key)
     runs before `crowsnest intent put KIND SESSION --source SOURCE --mark M`, with the
     same text on stdin. The courier checks the mark with the public key in
     `[courier] owner_keys`; it holds no private key, so it can never make one.
+    `--dest NAME` makes it for the courier whose `[courier] mark_destination` is NAME,
+    and for no other (#510).
     """
     from crowsnest.intents import mark
 
@@ -1490,7 +1494,7 @@ def intent_mark(kind: str, session: str, *, source: str = "", key_file: str = ""
     if _os.name == "posix" and path.stat().st_mode & 0o077:
         raise ValueError(f"{path} is readable by others: chmod 600 it first")
     private = path.read_text(encoding="utf-8").strip()
-    return mark(kind, session, _intent_text(), source=source, private=private)
+    return mark(kind, session, _intent_text(), source=source, private=private, dest=dest)
 
 
 def intent_mark_key(*, out: str = ""):

@@ -968,6 +968,12 @@ class CourierSettings:
     #: (``CROWSNEST_PAGE_KEY``), so a document any local process wrote cannot send a held
     #: message under the owner's note. Empty: an approve is taken on its ``source`` alone.
     page_key: str = ""
+    #: This courier's name for marks (#510), e.g. ``"mac"``: with one, a
+    #: mark (``owner_keys``, ``page_key``) counts only when its writer made it for this
+    #: name (``crowsnest intent mark --dest``, ``$CROWSNEST_MARK_DEST`` for the page), so a
+    #: mark made for another courier holding the same key cannot be replayed here. Empty:
+    #: marks are checked as before, and one made for a name is refused.
+    mark_destination: str = ""
     #: At most this many of a limited source's messages released in any minute (#290):
     #: the rest wait in the hourly limit's queue, oldest first. ``0``: off. A message held
     #: back waits rather than asking for a tap, so it protects a voice setup too, and it
@@ -1082,6 +1088,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         owner_screen = true      # false: their card is the only yes, nothing held
         owner_keys = {}          # e.g. {claude-ai = "<public key>"}: needs its mark (#486)
         page_key = ""            # the page server's public key: an approve needs its mark (#494)
+        mark_destination = ""    # e.g. "mac": a mark counts only when made for this name
         burst_per_minute = 0     # e.g. 3, or {claude-ai = 3}: past it, a limited source waits (#290)
         per_session = 0          # e.g. 3: at most that many to one session in ... (#435)
         per_session_minutes = 10 # ... this many minutes (at most 60)
@@ -1151,6 +1158,15 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         except (ValueError, TypeError) as exc:
             raise ValueError(
                 f"{config_path(path)}: [{COURIER_KEY}] page_key: {exc}"
+            ) from None
+    if got.mark_destination:
+        from crowsnest.ownermark import destination
+
+        try:
+            destination(got.mark_destination)
+        except ValueError as exc:
+            raise ValueError(
+                f"{config_path(path)}: [{COURIER_KEY}] mark_destination: {exc}"
             ) from None
     both = [s for s in got.owner_sources if s in got.approve_sources]
     if both:

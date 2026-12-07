@@ -641,6 +641,7 @@ def tick(
     owner_sources: Iterable[str] = (),
     owner_keys: Mapping[str, str] | None = None,
     page_key: str = "",
+    mark_destination: str = "",
     screen: Callable[[Mapping], str] | None = None,
     burst: int | Mapping[str, int] = 0,
     limiter: Sequence[Rule] = (),
@@ -762,6 +763,7 @@ def tick(
     owner_keys = dict(owner_keys or {})
     if not all(isinstance(k, str) and isinstance(v, str) for k, v in owner_keys.items()):
         raise TypeError("owner_keys maps a source's name to its public key, both text")
+    mark_destination = ownermark.destination(mark_destination)
     if callable(limiter) or isinstance(limiter, (str, bytes)):
         raise TypeError("limiter is a collection of rules, not one rule")
     limiter = tuple(limiter)
@@ -838,7 +840,12 @@ def tick(
         nonce = ownermark.nonce_of(doc.get("mark"))
         was = marks.get(nonce) if nonce else None
         first = _parse_iso(str(was[1])) if was else now
-        got = ownermark.check(signed(doc), owner_keys[source_of(doc)], now=first or now)
+        got = ownermark.check(
+            signed(doc),
+            owner_keys[source_of(doc)],
+            now=first or now,
+            dest=mark_destination,
+        )
         if not got:
             return got.why
         if was is None or was[0] != intent:
@@ -858,7 +865,7 @@ def tick(
     shown: dict[str, list[str]] = {}
     for intent, doc, _ in index:
         if keyed(doc) and ownermark.check(
-            signed(doc), owner_keys[source_of(doc)], now=now
+            signed(doc), owner_keys[source_of(doc)], now=now, dest=mark_destination
         ):
             nonce = ownermark.nonce_of(doc.get("mark"))
             if nonce not in marks:
@@ -950,7 +957,7 @@ def tick(
             and source_of(other) == CONSOLE_SOURCE
             and str(other.get("of") or "") == intent
             and all((other.get(f) or "") == (doc.get(f) or "") for f in _APPROVED)
-            and ownermark.check(other, page_key, now=now)
+            and ownermark.check(other, page_key, now=now, dest=mark_destination)
             for _, other, _ in index
         )
 
@@ -1566,7 +1573,7 @@ def tick(
             # An approve sends a held message under the owner's note, so with the page's key
             # it must carry the mark only the page server can make, over this decision's
             # fields and the intent it names (#494). A decline and a withdraw only stop.
-            proof = ownermark.check(doc, page_key, now=now)
+            proof = ownermark.check(doc, page_key, now=now, dest=mark_destination)
             if not proof:
                 return close("failed", f"not the page's own approval: {proof.why}")
             if proof.nonce in marks:

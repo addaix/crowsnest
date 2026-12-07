@@ -197,9 +197,12 @@ def mark(
     source: str,
     private: str,
     now: datetime | None = None,
+    dest: str = "",
 ) -> str:
     """The owner's mark for the intent :func:`put` would store from the same arguments,
     signed with ``private`` (#486): what an owner source's own writer adds as ``--mark``.
+    ``dest`` names the courier it is for (its ``[courier] mark_destination``): a courier
+    with another destination, or none, refuses it (#510).
 
     The mark covers the fields as :func:`put` stores them (the session split from its
     home, the text stripped), so a mark made here checks for the document put writes.
@@ -220,7 +223,7 @@ def mark(
         "text": str(text or "").strip(),
         "source": source,
     }
-    return ownermark.sign(doc, private, now=now)
+    return ownermark.sign(doc, private, now=now, dest=dest)
 
 
 def put(

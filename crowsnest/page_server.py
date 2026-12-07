@@ -121,6 +121,7 @@ def mk_app(
     session_page_headers: dict[str, str] | None = None,
     title: str = "crow's nest",
     page_key: str | None = None,
+    mark_destination: str | None = None,
 ):
     """The page server, as a FastAPI app.
 
@@ -146,6 +147,9 @@ def mk_app(
         message under the owner's note (#494). The key never leaves this process; without
         it nothing is signed. Signing needs the ``marks`` extra (``crowsnest[server,marks]``), and
         the key protects only if no session user can read this process's environment.
+    :param mark_destination: the courier its approvals are for (``$CROWSNEST_MARK_DEST``),
+        that courier's ``[courier] mark_destination``: a mark made for it counts nowhere
+        else (#510). Empty: made for none, as before.
     """
     from fastapi import Depends, FastAPI, HTTPException, Request
     from fastapi.responses import FileResponse, HTMLResponse
@@ -158,6 +162,15 @@ def mk_app(
         from crowsnest import ownermark
 
         ownermark.public_key_of(signing_key)  # refuses a key that is not one, or no extra
+    dest = (
+        mark_destination
+        if mark_destination is not None
+        else os.environ.get("CROWSNEST_MARK_DEST", "")
+    )
+    if dest:
+        from crowsnest import ownermark
+
+        ownermark.destination(dest)  # a name that is not one fails at start
     data_root = Path(root).expanduser() if root is not None else DFLT_ROOT
     session_headers = dict(
         SESSION_PAGE_HEADERS if session_page_headers is None else session_page_headers
@@ -298,7 +311,7 @@ def mk_app(
 
             # the page's path says so: its own source, and the mark that proves it (#494)
             body = {**body, "source": "console"}
-            body["mark"] = ownermark.sign(body, signing_key)
+            body["mark"] = ownermark.sign(body, signing_key, dest=dest)
         _write_doc(d / f"{doc_id}.json", body, new=True)
         return {"id": doc_id}
 
