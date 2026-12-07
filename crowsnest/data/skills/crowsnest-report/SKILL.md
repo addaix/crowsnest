@@ -191,8 +191,8 @@ Start arrive as an `intent` line in `crowsnest watch`: act on it and answer with
 `crowsnest intent answer <id> "<one line>"`. No `/loop` is needed for such a page.
 
 **Queueing an intent without the page** (#192), on the machine that holds the store:
-`echo "<text>" | crowsnest intent put KIND SESSION` writes exactly what a button writes
-and prints its id (text on stdin only; `--idempotency-key K` makes a retry return the
+`echo "<text>" | crowsnest intent put KIND SESSION` writes what a button writes, except the page's own
+`source: console` mark (a button's alone: the command line writes no source, or the one given), and prints its id (text on stdin only; `--idempotency-key K` makes a retry return the
 first id), and `crowsnest intent status <id>` prints one fixed line, `STATUS: ANSWER`
 (`--json` for `{id, status, answer}`). `put` wakes a session, so a confined surface pins `--store` (or leaves it to `[courier]`) and offers
 `status` freely and `put` only behind its own confirmation.

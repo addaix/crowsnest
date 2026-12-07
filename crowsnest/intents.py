@@ -402,6 +402,10 @@ def limit(
         raise ValueError("the page's own messages are never limited")
     if by is not None and not SOURCE.match(by):
         raise ValueError(f"a source is a short lowercase name, not {by!r}")
+    if by == CONSOLE_SOURCE:  # the page's own: its decisions speak for the owner (#501)
+        raise ValueError(
+            f"{CONSOLE_SOURCE!r} is the crowsnest page's own source; it is not given here"
+        )
     try:
         per_hour = int(per_hour)
     except (TypeError, ValueError):
@@ -791,8 +795,8 @@ def withdraw(
 
     The courier's next tick settles ``intent`` as ``withdrawn`` (status ``failed``, nothing
     sent), provided it is then still queued or waiting for the owner's tap, and that
-    ``source`` is the source that queued it (``None`` is the page's own CLI twin, written
-    as ``console``, which may withdraw anything the page could). Checked here so the
+    ``source`` is the source that queued it (``None`` is the message's own sender, whose
+    source it is given; never ``console``, the page's, #501). Checked here so the
     caller hears why at once, and again by the courier, which alone decides. Withdrawing
     twice reuses the first document (its id is derived from the intent's), whose
     ``status`` then says whether that one was applied.
@@ -806,6 +810,10 @@ def withdraw(
     if source is not None and not SOURCE.match(source):
         raise ValueError(
             f"a source is a short lowercase name ([a-z][a-z0-9-]*), not {source!r}"
+        )
+    if source == CONSOLE_SOURCE:  # the page's own: only the page writes it (#501)
+        raise ValueError(
+            f"{CONSOLE_SOURCE!r} is the crowsnest page's own source; it is not given here"
         )
     folder = _intents(store, create=True)
     name = f"{WITHDRAW}-{intent}"
@@ -821,6 +829,14 @@ def withdraw(
         raise ValueError(
             f"{intent} was not queued by {source}: only its sender can withdraw it"
         )
+    if source is None:
+        # The command line is not the page: it withdraws as the message's own sender, never
+        # as ``console`` (#501). A message that has no source has no sender to be.
+        source = source_of(target)
+        if not source:
+            raise ValueError(
+                f"{intent} has no source, so only the page can withdraw it from here"
+            )
     approval = target.get("approval") if isinstance(target.get("approval"), dict) else {}
     waiting = target.get("delivery") == APPROVAL and approval.get("state") == "pending"
     if not (waiting or target.get("status", "queued") == "queued"):
@@ -835,7 +851,7 @@ def withdraw(
         .isoformat(timespec="milliseconds")
         .replace("+00:00", "Z"),
         "status": "queued",
-        "source": source if source is not None else "console",
+        "source": source,
     }
     if sum(1 for _ in folder.glob("*.json")) >= MAX_DOCS:
         raise ValueError(f"the store's intents are full ({MAX_DOCS}); nothing was queued")

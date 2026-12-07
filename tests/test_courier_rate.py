@@ -10,6 +10,7 @@ their place as their status line. A ``limit`` document changes a source's limit:
 # ruff: noqa: F811  (the fixtures are imported by name, as pytest finds them)
 from __future__ import annotations
 
+import json
 import re
 from datetime import timedelta
 
@@ -33,6 +34,16 @@ OWNER = {
     "deliver_sources": ("console", "claude-ai"),
     "owner_sources": ("claude-ai",),
 }
+
+
+def _page_limit(remote, source, per_hour, **kw):
+    """A limit as the page writes it (its own ``console`` source), which the command line
+    no longer can (#501)."""
+    got = intents.limit(source, per_hour, store=remote, **kw)
+    path = remote / "intents" / f"{got['id']}.json"
+    doc = {**json.loads(path.read_text()), "source": "console"}
+    path.write_text(json.dumps(doc))
+    return {**got, "doc": doc}
 
 
 def _msg(remote, doc_id, at, *, per_hour=2, source="claude-ai", text=None):
@@ -144,7 +155,7 @@ def test_lowering_applies_at_once_and_zero_pauses(remote, tmp_path):
     assert "paused" in read(remote, "intents", "m0")["answer"]
     assert any("limit" in title.lower() for title, _ in pushes)
     # resuming to the old value is a raise from 0: it needs the owner's tap
-    resume = intents.limit("claude-ai", 10, store=remote, by="console", now=NOW)
+    resume = _page_limit(remote, "claude-ai", 10, now=NOW)
     _, delivered, _ = _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
     assert delivered == []
     held = intents.status(resume["id"], store=remote)
@@ -155,7 +166,7 @@ def test_a_raise_waits_for_the_pages_approve_and_only_that_applies_it(remote, tm
     for i in range(4):
         _msg(remote, f"m{i}", f"2026-02-01T11:00:0{i}Z", per_hour=1)
     _tick(remote, tmp_path)  # one released, three wait
-    raise_ = intents.limit("claude-ai", 3, store=remote, by="console", now=NOW)
+    raise_ = _page_limit(remote, "claude-ai", 3, now=NOW)
     _, delivered, pushes = _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
     assert delivered == []
     (row,) = intents.held(store=remote)
@@ -373,7 +384,7 @@ def test_a_pause_holds_messages_that_carry_no_rate(remote, tmp_path):
 
 def test_a_limit_rewritten_after_its_card_is_not_applied(remote, tmp_path):
     _msg(remote, "m0", "2026-02-01T11:00:00Z", per_hour=1)
-    raise_ = intents.limit("claude-ai", 15, store=remote, by="console", now=NOW)
+    raise_ = _page_limit(remote, "claude-ai", 15, now=NOW)
     _tick(remote, tmp_path)
     path = remote / "intents" / f"{raise_['id']}.json"
     held = read(remote, "intents", raise_["id"])
@@ -416,7 +427,7 @@ def test_a_limit_rewritten_after_its_card_is_not_applied(remote, tmp_path):
 def test_an_applied_limit_is_never_applied_again(remote, tmp_path):
     for i in range(3):
         _msg(remote, f"m{i}", f"2026-02-01T11:00:0{i}Z", per_hour=1)
-    raise_ = intents.limit("claude-ai", 3, store=remote, by="console", now=NOW)
+    raise_ = _page_limit(remote, "claude-ai", 3, now=NOW)
     _tick(remote, tmp_path)
     held = read(remote, "intents", raise_["id"])
     put(
@@ -611,7 +622,7 @@ def test_the_owners_request_replaces_a_waiting_card_and_a_failed_apply_says_so(
     _msg(remote, "m0", "2026-02-01T11:00:00Z", per_hour=1)
     theirs = intents.limit("claude-ai", 50, store=remote, by="claude-ai", now=NOW)
     _tick(remote, tmp_path)
-    mine = intents.limit("claude-ai", 30, store=remote, now=NOW + timedelta(minutes=1))
+    mine = _page_limit(remote, "claude-ai", 30, now=NOW + timedelta(minutes=1))
     _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
     assert "superseded" in intents.status(theirs["id"], store=remote)["answer"]
     assert intents.status(mine["id"], store=remote)["status"] == "handed"
@@ -998,3 +1009,15 @@ def test_a_clock_step_back_holds_a_burst_for_a_minute_not_for_the_step(remote, t
     assert _texts(during) == []
     _, after, _ = _tick(remote, tmp_path, at=back + timedelta(seconds=61), burst=1)
     assert _texts(after) == ["c1"]
+
+
+def test_a_raise_from_the_command_line_does_not_replace_the_owners_card(remote, tmp_path):
+    """#501: a limit with no source is not the page's: it queues behind a waiting raise."""
+    _msg(remote, "m0", "2026-02-01T11:00:00Z", per_hour=1)
+    page = _page_limit(remote, "claude-ai", 30, now=NOW)
+    _tick(remote, tmp_path)
+    cli = intents.limit("claude-ai", 40, store=remote, now=NOW + timedelta(minutes=1))
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
+    assert intents.status(page["id"], store=remote)["status"] == "handed"
+    assert "superseded" not in intents.status(page["id"], store=remote)["answer"]
+    assert intents.status(cli["id"], store=remote)["status"] != "handed"

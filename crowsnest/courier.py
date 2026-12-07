@@ -1456,7 +1456,7 @@ def tick(
         current = effective(source)
         if per_hour == 0 or (current is not None and per_hour <= current):
             set_limit(intent, doc, path, how=f"lowered at {stamp[11:16]} UTC")
-        elif source_of(doc) in ("", CONSOLE_SOURCE) and (
+        elif source_of(doc) == CONSOLE_SOURCE and (
             cards := limit_cards(source, but=intent)
         ):
             # The owner's own request replaces a waiting one (theirs or another's).

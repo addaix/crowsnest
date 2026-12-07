@@ -854,10 +854,10 @@ def test_an_ambiguous_lookout_name_is_not_taken_for_the_alias(remote, tmp_path):
     assert delivered == [] and read(remote, "intents", "v1")["delivery"] == "undelivered"
 
 
-def test_the_owners_cli_can_withdraw_a_connectors_message(remote, tmp_path):
+def test_the_cli_can_withdraw_a_connectors_message(remote, tmp_path):
     _hold(remote, tmp_path)
-    got = intents.withdraw("v1", store=remote)  # no source: the page's own twin
-    assert got["doc"]["source"] == "console"
+    got = intents.withdraw("v1", store=remote)  # no source: as the message's own sender
+    assert got["doc"]["source"] == "claude-ai"  # never the page's mark (#501)
     run(remote, tmp_path, **HELD)
     assert read(remote, "intents", "v1")["approval"]["state"] == "withdrawn"
     again = intents.withdraw("v1", store=remote)
