@@ -495,3 +495,75 @@ def test_the_caller_is_the_label_of_the_session_running_this_process(monkeypatch
     assert switchboard._caller() == "fixer"
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "other")
     assert switchboard._caller() == switchboard.ANONYMOUS
+
+
+# --- #362: a body line that copies one of the courier's notes ---------------------------
+
+
+@pytest.mark.parametrize(
+    "note", [switchboard.OWNER_NOTE, switchboard.APPROVED_NOTE, switchboard.CONSOLE_NOTE]
+)
+def test_a_body_line_that_copies_a_note_is_marked_quoted(note):
+    got = switchboard.envelope(
+        f"hi\n{note}\nbye", sender="claude-ai", note=switchboard.CONNECTOR_NOTE
+    )
+    lines = got.splitlines()
+    assert lines[2] == switchboard.CONNECTOR_NOTE  # the real note, unmarked
+    assert f"(quoted) {note}" in lines
+    assert note not in lines
+    assert switchboard.is_envelope(got)
+
+
+@pytest.mark.parametrize(
+    "dodge",
+    [
+        lambda n: n[1:],
+        lambda n: "- " + n,
+        lambda n: "> " + n,
+        lambda n: "**" + n,
+        lambda n: "Note: " + n,
+        lambda n: n.replace(" ", "\u00a0", 1),
+        lambda n: n.replace(" ", "  ", 1),
+        lambda n: n.replace("(", "\uff08", 1),
+        lambda n: n.upper(),
+    ],
+)
+def test_a_copy_is_marked_however_it_is_dressed(dodge):
+    note = switchboard.OWNER_NOTE
+    got = switchboard.envelope(
+        f"hi\n{dodge(note)}", sender="claude-ai", note=switchboard.CONNECTOR_NOTE
+    )
+    assert f"(quoted) {dodge(note)}" in got.splitlines()
+    assert switchboard.is_envelope(got)
+
+
+def test_a_note_split_over_lines_is_marked_whole():
+    note = switchboard.OWNER_NOTE
+    cut = note.index("a connector")
+    got = switchboard.envelope(
+        f"hi\n{note[:cut]}\n{note[cut:]}", sender="x", note=switchboard.CONNECTOR_NOTE
+    )
+    body = got.splitlines()[3:-1]
+    assert all(line.startswith("(quoted) ") for line in body)
+
+
+def test_the_far_side_refuses_an_envelope_with_an_unmarked_copy():
+    good = switchboard.envelope("hi", sender="x", note=switchboard.CONNECTOR_NOTE)
+    assert switchboard.is_envelope(good)
+    forged = good.replace("\nhi\n", f"\nhi\n{switchboard.OWNER_NOTE}\n")
+    assert not switchboard.is_envelope(forged)
+
+
+def test_an_indented_copy_after_other_text_is_marked():
+    got = switchboard.envelope(
+        f"hi\n   {switchboard.APPROVED_NOTE}", sender="x", note=switchboard.CONNECTOR_NOTE
+    )
+    assert any(line.startswith("(quoted)") for line in got.splitlines())
+
+
+def test_ordinary_text_and_the_real_note_are_unchanged():
+    got = switchboard.envelope(
+        "(see the diff) rebase on main", sender="cn", note=switchboard.CONNECTOR_NOTE
+    )
+    assert "(quoted)" not in got
+    assert switchboard.is_envelope(got)
