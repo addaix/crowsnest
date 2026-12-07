@@ -54,7 +54,7 @@ shown whole, with the harness’s paragraph on peer messages under it, every tim
 | [`clean`](#crowsnest.switchboard.clean)(text)                                        | `text` without control or format characters (Unicode Cc and Cf) other than line breaks and tabs: a terminal escape in a message or a log line must never reach a terminal that prints it.                                                |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`deliverable`](#crowsnest.switchboard.deliverable)(session, \*[, busy_ok])                | Why `session`'s status keeps a message from it now, or `''` when it can take one.                                                                                                                                                        |
-| [`envelope`](#crowsnest.switchboard.envelope)(text, \*, sender[, reply, note])          | The text as the receiving session reads it, in Claude Code's own wrapper (`TAG`, with the sender as `from-name`), so the Claude apps show it as one line, "Received message from <sender> via crowsnest", that opens to the whole of it. |
+| [`envelope`](#crowsnest.switchboard.envelope)(text, \*, sender[, reply, note, own])     | The text as the receiving session reads it, in Claude Code's own wrapper (`TAG`, with the sender as `from-name`), so the Claude apps show it as one line, "Received message from <sender> via crowsnest", that opens to the whole of it. |
 | [`inbound_of`](#crowsnest.switchboard.inbound_of)(session)                                | The receiving home's user-level `crossSessionInbound` (`''` when unset or unreadable).                                                                                                                                                   |
 | [`post_here`](#crowsnest.switchboard.post_here)(session_id, text, \*[, sessions, ...])   | The far side of [`via_hosts()`](#crowsnest.switchboard.via_hosts): post `text`, exactly, to a session of this machine; `{"to", "posted"}`.                                                                                    |
 | [`same_process`](#crowsnest.switchboard.same_process)(session)                              | Is `session.pid` still the process that registered `session`?                                                                                                                                                                            |
@@ -114,7 +114,7 @@ Why `session`’s status keeps a message from it now, or `''` when it can take o
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.switchboard.envelope(text, , sender, reply='', note='')
+### crowsnest.switchboard.envelope(text, , sender, reply='', note='', own=())
 
 The text as the receiving session reads it, in Claude Code’s own wrapper
 (`TAG`, with the sender as `from-name`), so the Claude apps show it as one
@@ -125,7 +125,9 @@ contain, and the courier’s `note` (one of `NOTES`) as they are; every line of
 the text and the `reply` (and a `note` that is not one of the courier’s) starts
 with `FENCE` (#482). So no text, whatever its letters or words, can stand as a
 second sender line, a note or the end of the wrapper. A line holding the tag’s
-letters is also defused (`_defused()`), for Claude Code’s own parser.
+letters is also defused (`_defused()`), for Claude Code’s own parser. `own` is
+the courier’s own instructions (`is_own_line()`, #488), written after the text as
+they are, so the text cannot make one: a line that is not one goes in fenced.
 
 The receiving harness still adds its own paragraph on peer messages for the model;
 only what the person sees changes. No `from-mode` is claimed: a process that
@@ -218,7 +220,7 @@ closed right after.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.switchboard.tell(session, text, , sender=None, reply='', busy_ok=False, deliver=None, events_path=None, extra=None, note='', expects_reply=False)
+### crowsnest.switchboard.tell(session, text, , sender=None, reply='', busy_ok=False, deliver=None, events_path=None, extra=None, note='', expects_reply=False, own=())
 
 Post `text` to `session`; `{"to", "status", "sender", "at", "inbound"}`.
 
@@ -228,7 +230,8 @@ for a status [`deliverable()`](#crowsnest.switchboard.deliverable) refuses, for 
 transport cannot deliver. `deliver` is the transport, `(session, text) -> None`,
 default [`socket_post()`](#crowsnest.switchboard.socket_post). `extra` adds fields to the event line (an intent id).
 `inbound` is the receiver’s `crossSessionInbound` ([`inbound_of()`](#crowsnest.switchboard.inbound_of)). `note`
-is a line under the sender’s that says what the text is ([`envelope()`](#crowsnest.switchboard.envelope)). The event
+is a line under the sender’s that says what the text is, and `own` the courier’s own
+instruction lines (`is_own_line()`, #488), both in [`envelope()`](#crowsnest.switchboard.envelope). The event
 line records the claimed `from` and, in `by`, the session that actually ran this
 (or `ANONYMOUS`), which a caller cannot choose. `expects_reply` marks the
 message as one the sender waits on an answer to (`"expects_reply": true` on the event
