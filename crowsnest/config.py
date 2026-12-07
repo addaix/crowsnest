@@ -169,6 +169,7 @@ class Home:
     account: str = ""
 
     def __post_init__(self) -> None:
+        """Default ``liveness`` to ``fresh`` for a remote home and ``pid`` for a local one; any other liveness implies a remote home."""
         if not self.liveness:
             object.__setattr__(self, "liveness", "fresh" if self.remote else "pid")
         if self.liveness != "pid" and not self.remote:
@@ -399,6 +400,7 @@ class AttentionSettings:
     stuck_after: timedelta = DFLT_STUCK_AFTER
 
     def __post_init__(self) -> None:
+        """Refuse an hour of the day out of range and the other malformed attention settings."""
         for key in ("evening_hour", "morning_hour"):
             value = getattr(self, key)
             if not _is_int(value) or not 0 <= value < _HOURS_IN_A_DAY:
@@ -1700,6 +1702,7 @@ class GuardSettings:
     oom: dict = field(default_factory=lambda: dict(DFLT_OOM_TIERS))
 
     def __post_init__(self) -> None:
+        """Refuse a ``reap`` mode that is not one of ``REAP_MODES`` and other malformed guard settings."""
         if self.reap not in REAP_MODES:
             raise ValueError(
                 f"reap must be one of {', '.join(REAP_MODES)}, not {self.reap!r}"

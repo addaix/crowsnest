@@ -133,6 +133,7 @@ class ConsoleStore:
     tick_seconds: int = 60
 
     def __post_init__(self):
+        """Refuse an empty ``url`` and non-positive ``poll_seconds`` or ``tick_seconds``."""
         if not str(self.url).strip():
             raise ValueError("a console store needs a url")
         if self.poll_seconds <= 0 or self.tick_seconds <= 0:

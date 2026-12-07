@@ -243,6 +243,7 @@ class Activity:
     locators: tuple[dict, ...] = ()
 
     def as_dict(self) -> dict:
+        """The activity as a plain dict."""
         return asdict(self)
 
 
@@ -300,6 +301,7 @@ class Turn:
     tools: tuple[str, ...]
 
     def as_dict(self) -> dict:
+        """The turn as a plain dict."""
         return asdict(self)
 
 

@@ -119,6 +119,7 @@ class Unreproducible(LanderError):
     ``change_id`` is the change at which it goes wrong."""
 
     def __init__(self, change_id: str, why: str) -> None:
+        """Keep the ``change_id`` at which the squashes stop reproducing the validated tree, with ``why``."""
         super().__init__(f"{change_id} {why}")
         self.change_id = change_id
 
@@ -203,6 +204,7 @@ class GhForge:
         return self.run(["gh", "api", *args], input=input)
 
     def variable(self, name: str) -> str:
+        """The value of the repository variable ``name``; ``""`` if it is not set."""
         try:
             out = self.run(["gh", "variable", "get", name, "-R", self.repo])
         except LanderError as exc:
@@ -212,12 +214,15 @@ class GhForge:
         return out.strip()
 
     def set_variable(self, name: str, value: str) -> None:
+        """Set the repository variable ``name`` to ``value``."""
         self.run(["gh", "variable", "set", name, "-R", self.repo, "--body", value])
 
     def default_branch(self) -> str:
+        """The name of the repository's default branch."""
         return self._api(f"repos/{self.repo}", "--jq", ".default_branch").strip()
 
     def queued(self, label: str) -> list[dict]:
+        """The open pull requests carrying ``label``, as ``gh`` JSON (at most 200)."""
         out = self.run(
             [
                 "gh",
@@ -238,12 +243,14 @@ class GhForge:
         return json.loads(out or "[]")
 
     def pr(self, number: int) -> dict:
+        """The pull request ``number`` as ``gh`` JSON."""
         out = self.run(
             ["gh", "pr", "view", str(number), "-R", self.repo, "--json", PR_FIELDS]
         )
         return json.loads(out)
 
     def comments(self, number: int) -> list[str]:
+        """The bodies of every comment on pull request ``number``, oldest first."""
         out = self._api(
             "--paginate",
             "--slurp",
@@ -253,6 +260,7 @@ class GhForge:
         return [str(c.get("body") or "") for page in pages for c in page]
 
     def add_label(self, number: int, label: str) -> None:
+        """Put the label on ``number``, creating the label first if the repository has none of that name."""
         try:
             self._api(
                 f"repos/{self.repo}/labels",
@@ -268,6 +276,7 @@ class GhForge:
         self._api(f"repos/{self.repo}/issues/{number}/labels", "-f", f"labels[]={label}")
 
     def remove_label(self, number: int, label: str) -> None:
+        """Take the label off ``number``; a label that is not there is not an error."""
         try:
             self._api(
                 "-X",
@@ -279,21 +288,25 @@ class GhForge:
                 raise
 
     def comment(self, number: int, body: str) -> None:
+        """Comment ``body`` on ``number``."""
         self._api(
             f"repos/{self.repo}/issues/{number}/comments", "-F", "body=@-", input=body
         )
 
     def retarget(self, number: int, base: str) -> None:
+        """Change the base branch of pull request ``number`` to ``base``."""
         self._api(
             "-X", "PATCH", f"repos/{self.repo}/pulls/{number}", "-f", f"base={base}"
         )
 
     def close(self, number: int) -> None:
+        """Close pull request ``number`` without merging."""
         self._api(
             "-X", "PATCH", f"repos/{self.repo}/pulls/{number}", "-f", "state=closed"
         )
 
     def children(self, branch: str) -> list[int]:
+        """The numbers of the open pull requests whose base is ``branch``."""
         out = self.run(
             [
                 "gh",
@@ -314,6 +327,7 @@ class GhForge:
         return json.loads(out or "[]")
 
     def squash(self, number: int, *, head_sha: str, subject: str, body: str = "") -> None:
+        """Squash-merge ``number`` with the title ``subject`` and message ``body``, only if its head is still ``head_sha``."""
         self._api(
             "-X",
             "PUT",
@@ -329,6 +343,7 @@ class GhForge:
         )
 
     def delete_branch(self, branch: str) -> None:
+        """Delete the remote branch ``branch``; one that is already gone is not an error."""
         try:
             self._api(
                 "-X",
@@ -359,16 +374,19 @@ class DryForge:
     )
 
     def __init__(self, forge, *, only: Iterable[int] = ()) -> None:
+        """Wrap ``forge``: reads pass through and writes are only recorded in ``writes``; ``only`` names PR numbers that stand for the queue."""
         self.forge = forge
         self.only = [int(n) for n in only]
         self.writes: list[tuple] = []
 
     def queued(self, label: str) -> list[dict]:
+        """The pull requests in ``only`` if any, else the forge's queue for ``label``."""
         if self.only:
             return [self.forge.pr(n) for n in self.only]
         return self.forge.queued(label)
 
     def __getattr__(self, name):
+        """Record a write call in ``writes`` without making it; pass any other attribute to the wrapped forge."""
         if name in self._WRITES:
             return lambda *a, **kw: self.writes.append((name, a, kw))
         return getattr(self.forge, name)
@@ -383,6 +401,7 @@ def git(checkout: str, *args: str) -> str:
 
 
 def tree_of(checkout: str, ref: str) -> str:
+    """The tree object id of ``ref`` in ``checkout``."""
     return git(checkout, "rev-parse", f"{ref}^{{tree}}")
 
 
@@ -531,30 +550,37 @@ class Queued:
 
     @property
     def number(self) -> int:
+        """The pull request's number."""
         return int(self.pr["number"])
 
     @property
     def id(self) -> str:
+        """The number as ``#N``."""
         return f"#{self.number}"
 
     @property
     def head(self) -> str:
+        """The head commit id."""
         return str(self.pr.get("headRefOid") or "")
 
     @property
     def branch(self) -> str:
+        """The head branch name."""
         return str(self.pr.get("headRefName") or "")
 
     @property
     def base(self) -> str:
+        """The base branch name."""
         return str(self.pr.get("baseRefName") or "")
 
     @property
     def title(self) -> str:
+        """The pull request's title."""
         return str(self.pr.get("title") or "")
 
     @property
     def handed_at(self) -> str:
+        """When it was handed to the lander (the handoff's ``at``), or ``""``."""
         return str(self.handoff.get("at") or "")
 
 

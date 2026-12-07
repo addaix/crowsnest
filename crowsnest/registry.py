@@ -188,6 +188,7 @@ class LiveSession:
         return self.name or self.session_id[:8]
 
     def as_dict(self) -> dict:
+        """The record as a plain dict, with its ``project`` and ``label`` added."""
         d = asdict(self)
         d["project"] = self.project
         d["label"] = self.label

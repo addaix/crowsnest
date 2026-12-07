@@ -546,6 +546,7 @@ class Later:
     plan: str = ""
 
     def __post_init__(self) -> None:
+        """Refuse a ``Later`` with a malformed ``until`` and one that wakes on neither a time nor a change."""
         if self.until is not None:
             _stored_instant(self.until, "until")
         if self.until is None and not self.on_change:
@@ -564,6 +565,7 @@ class Later:
 
     @classmethod
     def from_dict(cls, doc: Mapping) -> Later:
+        """A ``Later`` from a stored document; a wrong-typed field is a ``ValueError``."""
         doc = _mapping(doc, "later")
         return cls(
             until=_field(doc, "until", str, None),
@@ -582,11 +584,13 @@ class Note:
     updated_at: str
 
     def __post_init__(self) -> None:
+        """Refuse a malformed ``updated_at`` time."""
         if self.updated_at:
             _stored_instant(self.updated_at, "note.updated_at")
 
     @classmethod
     def from_dict(cls, doc: Mapping) -> Note:
+        """A ``Note`` from a stored document; a wrong-typed field is a ``ValueError``."""
         doc = _mapping(doc, "note")
         return cls(
             text=_field(doc, "text", str, ""),
@@ -612,6 +616,7 @@ class SeenAs:
     why: str = ""
 
     def __post_init__(self) -> None:
+        """Refuse an empty ``group`` and a ``why`` that is not text."""
         if not isinstance(self.group, str) or not self.group:
             raise ValueError(
                 f"seen_as.group must be a non-empty string, not {self.group!r}"
@@ -624,6 +629,7 @@ class SeenAs:
 
     @classmethod
     def from_dict(cls, doc: Mapping) -> SeenAs:
+        """A ``SeenAs`` from a stored document; a wrong-typed field is a ``ValueError``."""
         doc = _mapping(doc, "seen_as")
         return cls(group=_field(doc, "group", str, ""), why=_field(doc, "why", str, ""))
 
@@ -652,6 +658,7 @@ class Record:
     seen_as: SeenAs | None = None
 
     def __post_init__(self) -> None:
+        """Refuse a ``seen_as`` without a ``seen_rev`` to describe and an unknown ``state``, among other inconsistent records."""
         if self.seen_as is not None and self.seen_rev is None:
             raise ValueError("seen_as describes seen_rev: a record never seen has none")
         if self.state not in STATES:

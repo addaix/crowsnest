@@ -120,6 +120,7 @@ class Reading:
         return round((100 - self.pct) / (max(hours, 1.0) / 24), 1)
 
     def to_dict(self, *, now: datetime | None = None) -> dict:
+        """The window as JSON-ready data: times as ``YYYY-MM-DD HH:MM`` text, with ``hours_to_reset`` and ``headroom_per_day`` as of ``now``."""
         d = asdict(self)
         for k in ("resets_at", "t"):
             d[k] = d[k].strftime("%Y-%m-%d %H:%M") if d[k] else None
