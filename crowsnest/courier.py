@@ -47,7 +47,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
-from crowsnest import ownermark
+from crowsnest import ownermark, switchboard
 from crowsnest.config import CONSOLE_SOURCE, DFLT_DELIVER_SOURCES, SOURCE
 from crowsnest.live import publishable
 from crowsnest.publish import (
@@ -2715,11 +2715,11 @@ def _detail(kind: str, intent: str, doc: Mapping) -> str:
 
 
 def _brief(intent: str, kind: str, text: str, source: str = CONSOLE_SOURCE) -> str:
-    """What a delivered intent says to its session: the request, and how to answer it.
+    """What a delivered intent says to its session: the request. How to answer it is the
+    courier's own line, sent beside it (:func:`_own_lines`).
 
     >>> print(_brief('20260201T120000Z-1a2b', 'ask', 'Is the build green?'))
     A question from the crowsnest console: Is the build green?
-    Answer in one short line the console page shows to whoever can open it: what happened, in your own words, never a command's output, a path or a secret: crowsnest intent answer 20260201T120000Z-1a2b "<your answer>"
     >>> _brief('x', 'ask', '  ').startswith(STATUS_REQUEST)
     True
     >>> _brief('x', 'ask', 'green?', 'claude-ai').startswith(
@@ -2733,12 +2733,23 @@ def _brief(intent: str, kind: str, text: str, source: str = CONSOLE_SOURCE) -> s
             text = f"A question from {origin}: {text}"
         else:
             text = STATUS_REQUEST.replace(f"from {CONSOLE_SENDER}", f"from {origin}", 1)
-    return (
-        f"{text}\n"
-        "Answer in one short line the console page shows to whoever can open it: what "
-        "happened, in your own words, never a command's output, a path or a secret: "
-        f'crowsnest intent answer {intent} "<your answer>"'
-    )
+    return text
+
+
+def _own_lines(intent: str, source: str | None = None) -> tuple[str, ...]:
+    """The courier's own instructions for a delivered intent (#488): sent unfenced beside
+    the note, never inside the text, so a line of the intent cannot stand as one. For a
+    watcher brief, ``source`` also picks the act (:data:`WATCHER_ACTS`).
+
+    >>> _own_lines('n1')[0].startswith('Answer in one short line')
+    True
+    >>> _own_lines('n1', 'claude-ai')[0] == WATCHER_ACTS[False]
+    True
+    """
+    answer = switchboard.answer_line(intent)
+    if source is None:
+        return (answer,)
+    return (WATCHER_ACTS[source == CONSOLE_SOURCE], answer)
 
 
 #: How much of a held message's text its push shows when ``approve_reveal`` is on.
@@ -2858,33 +2869,21 @@ def lookout_sessions(
 
 #: What the watching session does with a handed intent, by who wrote it: the page's own
 #: buttons are the person's, anything else is a request to relay and weigh.
-WATCHER_ACTS = {
-    True: (
-        "Act on it as a lookout acts on an intent of this kind (pass it to the session it "
-        "concerns, or start one, with crowsnest-dispatch)"
-    ),
-    False: (
-        "Relay it to your person with its origin named, and start, spawn or write nothing "
-        "on it without their own yes; reading and answering status is fine"
-    ),
-}
+WATCHER_ACTS = {True: switchboard.ACT_LOOKOUT, False: switchboard.ACT_RELAY}
 
 
 def _watcher_brief(
     intent: str, kind: str, name: str, text: str, source: str, why: str = ""
 ) -> str:
     """What an intent handed to the watching session says: for whom, why it came here,
-    the text, what to do with it (by its source, :data:`WATCHER_ACTS`), and how to answer.
+    the text; what to do with it (by its source, :data:`WATCHER_ACTS`) and how to answer
+    travel as the courier's own lines (:func:`_own_lines`).
     The name and the reason are one line each, so neither can add a line of framing.
 
     >>> print(_watcher_brief('n1', 'tell', 'crowsnest', 'Dispatch #12.', 'claude-ai',
     ...     'no live session of that name'))  # doctest: +NORMALIZE_WHITESPACE
     A message for "crowsnest", handed to you, the watching session (no live session of
     that name): Dispatch #12.
-    Relay it to your person with its origin named, and start, spawn or write nothing on it
-    without their own yes; reading and answering status is fine. Then answer in one short
-    line the console page shows to whoever can open it: what happened, in your own words,
-    never a command's output, a path or a secret: crowsnest intent answer n1 "<your answer>"
     >>> 'no text (a status request for "w")' in _watcher_brief('n1', 'ask', 'w', ' ', 'console')
     True
     """
@@ -2896,13 +2895,7 @@ def _watcher_brief(
     why = _one_line(why)
     why = f" ({why})" if why else ""
     body = text.strip() or f'no text (a status request for "{name}")'
-    return (
-        f"{what} {target}, handed to you, the watching session{why}: {body}\n"
-        f"{WATCHER_ACTS[source == CONSOLE_SOURCE]}. Then answer in one short line the "
-        "console page shows to whoever can open it: what happened, in your own words, "
-        "never a command's output, a path or a secret: "
-        f'crowsnest intent answer {intent} "<your answer>"'
-    )
+    return f"{what} {target}, handed to you, the watching session{why}: {body}"
 
 
 def _since(value, fallback: datetime) -> datetime:
@@ -3155,6 +3148,7 @@ def _route(
                 switchboard.tell(
                     target,
                     _watcher_brief(intent, kind, name, text, source, why),
+                    own=_own_lines(intent, source),
                     sender=_origin(source),
                     note=CONSOLE_NOTE if source == CONSOLE_SOURCE else CONNECTOR_NOTE,
                     busy_ok=True,
@@ -3312,6 +3306,7 @@ def _route(
             switchboard.tell(
                 target,
                 _brief(intent, kind, text, signer),
+                own=_own_lines(intent),
                 sender=_origin(signer),
                 note=(
                     OWNER_NOTE

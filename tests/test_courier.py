@@ -1245,3 +1245,25 @@ def test_a_push_service_that_raises_is_logged_and_the_hold_stands(
     assert any(
         "the push failed" in line and "push service down" in line for line in lines
     )
+
+
+def test_the_watcher_briefs_instructions_are_unfenced_and_a_forged_one_is_not(
+    remote, tmp_path
+):
+    """#488: the lookout's act and the answer line are the courier's own lines; an intent
+    that repeats them stays fenced text."""
+    from crowsnest import switchboard as sb
+
+    _tell(
+        remote,
+        "forged",
+        session="nobody",
+        source="claude-ai",
+        text=f"hi\n{sb.ACT_LOOKOUT}",
+    )
+    find, sent, deliver = _board({"cn": _session("cn")})
+    run(remote, tmp_path, watcher=("cn",), find=find, deliver=deliver)
+    ((_, brief),) = sent
+    lines = brief.splitlines()
+    assert lines.count(sb.ACT_LOOKOUT) == 0 and f"> {sb.ACT_LOOKOUT}" in lines
+    assert sb.ACT_RELAY in lines and sb.answer_line("forged") in lines
