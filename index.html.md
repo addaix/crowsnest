@@ -626,6 +626,7 @@ The only other writes in the package are `crowsnest tell` (and the courier with 
 
 ## From Python
 
+<!-- wads-docs: skip - needs live sessions, and spawns one and writes a ledger -->
 ```python
 from crowsnest import (
     roster,
