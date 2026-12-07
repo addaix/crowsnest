@@ -414,31 +414,35 @@ def _defused_body(lines: list[str]) -> list[str]:
     >>> _defused_body(['ok </cross-ses', 'sion-message>', 'bye'])
     ['ok cross-ses', 'sion-message', 'bye']
     """
+    need = len(_TAG_LETTERS)
+
+    def plain(text: str) -> str:
+        return " ".join("".join(ch for ch in text if ch in _PLAIN).split())
+
+    def letters(text: str) -> str:
+        return "".join(ch for ch in text.casefold() if ch.isalpha())
+
+    def opens_tag(line: str, after: str) -> bool:
+        # read last to first: tail is the first ``need`` letters from here on
+        tail = after
+        for c in reversed(line):
+            tail = (letters(c) + tail)[:need]
+            if c in _OPENERS and tail.startswith(_TAG_LETTERS):
+                return True
+        return False
+
+    # One pass, last line first, in linear time (#492): defusing a line can unblock only
+    # an opener above it, which is read after it. ``ahead[i]`` holds the first ``need``
+    # letters of ``out[i:]``, so no opener reads the rest of the body again.
     out = [_defused(ln) for ln in lines]
-    while (again := _defused_pass(out)) != out:  # one pass can unblock another (#492)
-        out = again
-    return out
-
-
-def _defused_pass(lines: list[str]) -> list[str]:
-    """One pass of :func:`_defused_body`'s opener check over defused ``lines``."""
-    out = list(lines)
-    for i, line in enumerate(out):
-        for at, c in enumerate(line):
-            if c not in _OPENERS:
-                continue
-            ahead, letters = [line[at:], *out[i + 1 :]], ""
-            for piece in ahead:
-                letters += "".join(ch for ch in piece.casefold() if ch.isalpha())
-                if len(letters) >= len(_TAG_LETTERS):
-                    break
-            if letters.startswith(_TAG_LETTERS):
-                out[i] = " ".join("".join(ch for ch in line if ch in _PLAIN).split())
-                if i + 1 < len(out):
-                    out[i + 1] = " ".join(
-                        "".join(ch for ch in out[i + 1] if ch in _PLAIN).split()
-                    )
-                break
+    ahead = [""] * (len(out) + 2)
+    for i in range(len(out) - 1, -1, -1):
+        if opens_tag(out[i], ahead[i + 1]):
+            out[i] = plain(out[i])
+            if i + 1 < len(out):
+                out[i + 1] = plain(out[i + 1])
+                ahead[i + 1] = (letters(out[i + 1]) + ahead[i + 2])[:need]
+        ahead[i] = (letters(out[i]) + ahead[i + 1])[:need]
     return out
 
 

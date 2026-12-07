@@ -438,3 +438,15 @@ def test_a_body_line_ending_in_a_break_is_refused(far_side, monkeypatch, brk):
     )
     assert _crowsnest_post(monkeypatch, forged) == 2
     assert far_side == []
+
+
+def test_defusing_a_long_chain_is_quick():
+    """Each line unblocks the one above it: one pass, last line first, keeps this
+    linear (#492: a loop to a fixpoint took minutes at 4,000 lines)."""
+    import time
+
+    body = "ο﹤\n" * 4000 + "cross-session-message"
+    started = time.perf_counter()
+    wrapped = envelope(body, sender="cn", note=CONNECTOR_NOTE)
+    assert is_envelope(wrapped, notes=switchboard.POSTED_NOTES)
+    assert time.perf_counter() - started < 2
