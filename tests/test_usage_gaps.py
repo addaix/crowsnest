@@ -4,6 +4,7 @@ the probe's subprocess runner, a stream with no reading, and the account-name gu
 from __future__ import annotations
 
 import json
+import os
 import sys
 from datetime import datetime
 
@@ -24,7 +25,7 @@ def _line(pct, *, resets, t="2026-12-05 18:00:00"):
 
 
 def _reading(**kw):
-    base = dict(profile="a", pct=40.0, resets_at=None, t=None, age_min=None)
+    base = {"profile": "a", "pct": 40.0, "resets_at": None, "t": None, "age_min": None}
     return usage.Reading(**{**base, **kw})
 
 
@@ -57,7 +58,9 @@ def test_a_log_line_with_a_bad_time_still_gives_its_reading():
 
 
 def test_current_with_no_reset_time_anywhere_takes_the_highest_reading():
-    rows = [dict(pct=p, resets_at=None, t=None, five_hour=None) for p in (10, 30, 20)]
+    rows = [
+        {"pct": p, "resets_at": None, "t": None, "five_hour": None} for p in (10, 30, 20)
+    ]
     pct, _suspected, week = usage.current(rows)
     assert pct == 30 and week is None
 
@@ -102,7 +105,9 @@ def test_read_all_reports_a_profile_it_cannot_read_as_text(tmp_path):
 
 def test_the_subprocess_runner_returns_stdout_from_an_empty_directory():
     code = "import os,sys; print(len(os.listdir('.')), sys.argv[1:])"
-    out = usage._subprocess_runner([sys.executable, "-c", code, "x"], {}, 30.0)
+    out = usage._subprocess_runner(
+        [sys.executable, "-c", code, "x"], {**os.environ}, 30.0
+    )
     assert out.strip() == "0 ['x']"
 
 
@@ -178,7 +183,7 @@ def test_the_account_is_found_by_its_home_in_the_config(tmp_path, monkeypatch):
     home = tmp_path / "home-b"
     home.mkdir()
     cfg = tmp_path / "crowsnest.toml"
-    cfg.write_text(f'[[homes]]\nname = "b"\npath = "{home}"\n')
+    cfg.write_text(f'[[homes]]\nname = "b"\npath = "{home.as_posix()}"\n')
     monkeypatch.delenv("CLAUDE_PROFILE", raising=False)
     monkeypatch.setenv(registry.HOME_ENV_VAR, str(home))
     assert usage.default_profile(usage_dir_=tmp_path, config=cfg) == "b"
