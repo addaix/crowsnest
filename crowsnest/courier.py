@@ -937,13 +937,27 @@ def tick(
     # routed (#455). An entry from before the digest (a bare id) matches nothing.
     screened: list[str] = list(state.get("screened") or [])[-POSTED_KEPT:]
 
+    def owner_approved(intent: str, doc: Mapping) -> bool:
+        # Approved on the page: kept in this state, and with the page's key, also a
+        # page-signed approve of exactly these words in the store (#508): the state file
+        # is not the page's, so an entry written into it alone approves nothing.
+        if f"{intent}:{_digest(doc)}" not in approved:
+            return False
+        if (doc.get("approval") or {}).get("state") != "approved":
+            return False
+        return not page_key or any(
+            other.get("kind") == "approve"
+            and source_of(other) == CONSOLE_SOURCE
+            and str(other.get("of") or "") == intent
+            and all((other.get(f) or "") == (doc.get(f) or "") for f in _APPROVED)
+            and ownermark.check(other, page_key, now=now)
+            for _, other, _ in index
+        )
+
     def was_screened(intent: str, doc: Mapping) -> bool:
         # The screen saw this text, or the owner approved it (a tap on a card that shows
         # the text covers it, so a busy session never sends it back to the owner).
-        key = f"{intent}:{_digest(doc)}"
-        return key in screened or (
-            key in approved and (doc.get("approval") or {}).get("state") == "approved"
-        )
+        return f"{intent}:{_digest(doc)}" in screened or owner_approved(intent, doc)
 
     notified: list[str] = list(state.get("notified") or [])[-POSTED_KEPT:]
     # The hourly limit (#288): the owner's limit per source, the limit documents already
@@ -1172,8 +1186,7 @@ def tick(
                 lookouts=lookouts,
                 logged=intent in logged,
                 rehop=hopped.get(intent),
-                approved=f"{intent}:{_digest(doc)}" in approved
-                and (doc.get("approval") or {}).get("state") == "approved",
+                approved=owner_approved(intent, doc),
             )
         except Exception as exc:  # noqa: BLE001
             from crowsnest.hook import log_failure
@@ -1590,10 +1603,7 @@ def tick(
             )
             outcome(of, done)
             return close("done", f"declined {of}: nothing was sent")
-        if any(
-            (doc.get(f) or "") != (target.get(f) or "")
-            for f in ("text", "session", "home")
-        ):
+        if any((doc.get(f) or "") != (target.get(f) or "") for f in _APPROVED):
             return close(
                 "failed", "the text shown on the page is not the text held: reload it"
             )
@@ -1814,10 +1824,9 @@ def tick(
         return (
             kind in HANDED
             and source_of(doc) in approve_sources
-            and not (
-                f"{intent}:{_digest(doc)}" in approved
-                and (doc.get("approval") or {}).get("state") == "approved"
-            )
+            and not owner_approved(
+                intent, doc
+            )  # one an approve no longer proves: ask again
         )
 
     def retry_held(intent: str, doc: dict, path: Path) -> None:
@@ -1840,11 +1849,7 @@ def tick(
             w = Waiting(intent, MappingProxyType(dict(doc)), target, target in found_ids)
             taps: dict[str, Tap] = {}
             line = _held_back(source, [w], limiter, snapshot(), taps=taps).get(intent)
-            approved_ = (
-                f"{intent}:{_digest(doc)}" in approved
-                and (doc.get("approval") or {}).get("state") == "approved"
-            )
-            if intent in taps and not line and not approved_:
+            if intent in taps and not line and not owner_approved(intent, doc):
                 try:  # never asked yet
                     ask_tap(intent, doc, path, source, w.target, taps[intent].introduces)
                 except Exception as exc:  # noqa: BLE001 -- one intent holds up no other
@@ -1938,8 +1943,13 @@ def tick(
                 doc.get("approval") if isinstance(doc.get("approval"), dict) else {}
             )
             if approval.get("state") == "approved":
-                if f"{intent}:{_digest(doc)}" not in approved or intent in posted:
+                if intent in posted:
                     pass
+                elif not owner_approved(intent, doc):
+                    if f"{intent}:{_digest(doc)}" in approved:
+                        # kept here, but no page-signed approve proves it now (a day
+                        # old, or written into the state): the owner is asked again (#508)
+                        hold_for_approval(intent, doc, path)
                 elif str(doc.get("kind") or "") == _intents.LIMIT:
                     set_limit(intent, doc, path, how="approved on the page")
                 else:
@@ -2937,6 +2947,10 @@ def _order(intent: str, doc: Mapping) -> tuple:
     """The order intents are handled in: when they were queued (any ISO offset), then id;
     one with no readable time first."""
     return (_moment(doc.get("at")) or _EPOCH, intent)
+
+
+#: What an approve repeats of the held message it names, and must match.
+_APPROVED = ("text", "session", "home")
 
 
 def _digest(doc: Mapping) -> str:
