@@ -1790,6 +1790,7 @@ def courier(
                     settings.per_session,
                     minutes=settings.per_session_minutes,
                     new_per_minute=settings.new_sessions_per_minute,
+                    tap_new=settings.new_sessions_tap,
                 ),
             )
             if settings.per_session or settings.new_sessions_per_minute

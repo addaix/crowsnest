@@ -887,6 +887,23 @@ def tick(
         kept = _recent(stamps, now, _intents.BURST_WINDOW)
         if kept:
             introduced[str(src)] = kept
+    # The first messages to new sessions held for the owner's tap by a rule (#445): each
+    # intent's source and session, kept here so no document can claim or clear one.
+    tapping: dict[str, list[str]] = {
+        str(i): [str(v[0]), str(v[1])]
+        for i, v in (state.get("tapping") or {}).items()
+        if isinstance(v, (list, tuple)) and len(v) == 2
+    }
+    tap_now: dict[
+        str, tuple[str, str, bool]
+    ] = {}  # intent -> (source, session, introduces)
+    # A rule that may ask for a tap holds every message of a source that can be tapped
+    # to the rules, pinned to a rate or not: a message without a pin must not skip it.
+    tap_rules = any(getattr(rule, "asks_taps", False) for rule in limiter)
+
+    def can_tap(source: str) -> bool:
+        # A hold can be tapped only where the page decides: an owner source, screened.
+        return source in owner_sources and screen is not no_screen
 
     def kept_extra() -> dict:
         return {
@@ -894,6 +911,7 @@ def tick(
             **({"targets": targets} if targets or "targets" in state else {}),
             **({"known": known} if known or "known" in state else {}),
             **({"introduced": introduced} if introduced or "introduced" in state else {}),
+            **({"tapping": tapping} if tapping or "tapping" in state else {}),
             **({"limits": limits} if limits or "limits" in state else {}),
             **(
                 {"applied": applied[-POSTED_KEPT:]}
@@ -957,15 +975,36 @@ def tick(
         seen[target] = stamp
         return got
 
-    def grant(source: str, w: Waiting) -> None:
-        # Stamp a release: the hour, the burst, and (with a rule) its session.
+    def grant(source: str, w: Waiting, *, tap: bool = False) -> None:
+        # Stamp a release: the hour, the burst, and (with a rule) its session. One held
+        # for a tap (#445) reaches no session yet: its session is stamped when it is asked.
         released.setdefault(source, []).append(stamp)
         got = {"source": source, "burst": bool(burst_of(source)), "target": None}
         if got["burst"]:
             bursts.setdefault(source, []).append(stamp)
-        if limiter:
+        if limiter and not tap:
             got.update(reach(source, w.target))
         granted[w.intent] = got
+
+    def ask_tap(
+        intent: str,
+        doc: dict,
+        path: Path,
+        source: str,
+        target: str,
+        introduces: bool = True,
+    ) -> None:
+        # A rule's tap (#445): held for the owner's Approve like any held message; its
+        # room stays spent. A first message to its session is recorded and counted as one
+        # of the minute's new sessions. The screen's record of it goes, so a copy of it
+        # rewritten in the store as already handed is held again (#455), never routed.
+        screened[:] = [k for k in screened if k.partition(":")[0] != intent]
+        hold_for_approval(intent, doc, path)
+        granted.pop(intent, None)
+        if introduces and intent not in posted:
+            tapping[intent] = [source, target]
+            introduced.setdefault(source, []).append(stamp)
+        remember()
 
     def spent(intent: str, counted: str) -> None:
         # #288's review: a release whose message went out keeps every stamp. One held for
@@ -1165,7 +1204,10 @@ def tick(
         announce_once(intent, held)
 
     def settle(path: Path, doc: dict, state_: str, reply: str, **fields) -> dict:
-        # A held intent's last word: declined or expired, nothing sent.
+        # A held intent's last word: declined or expired, nothing sent. A tap it settles
+        # is forgotten, so the next message to that session asks again (#445).
+        if tapping.pop(Path(path).stem, None) is not None:
+            remember()
         done = {
             **doc,
             "status": "failed",
@@ -1433,6 +1475,9 @@ def tick(
                 "failed", "the text shown on the page is not the text held: reload it"
             )
         approved.append(f"{of}:{_digest(target)}")
+        tapped_for = tapping.pop(of, None)
+        if tapped_for:  # a new session's first message (#445): the session is known
+            known.setdefault(tapped_for[0], {})[tapped_for[1]] = stamp
         remember()
         was = {**approval, "state": "approved", "decided_at": stamp}
         newest = {**target, "approval": was}
@@ -1451,8 +1496,14 @@ def tick(
             "done",
             f"approved {of}: delivered as written (signed by its source), if its session can take it",
         )
-        outcome(of, route(of, newest, target_path)["doc"])
+        routed = route(of, newest, target_path)
+        outcome(of, routed["doc"])
         routed_now.add(of)
+        if tapped_for and routed["counted"] == "delivered":  # it reached its session
+            targets.setdefault(tapped_for[0], {}).setdefault(tapped_for[1], []).append(
+                stamp
+            )
+            remember()
 
     # Decisions first: a tap and the intent it names may be pulled in one tick.
     taps = [
@@ -1479,6 +1530,22 @@ def tick(
                     "answered_at": stamp,
                 },
             )
+
+    # Taps still waiting (#445) are forgotten only by this courier: a decision or an
+    # expiry (``decide``, ``settle``), never by what a document says of itself; and one
+    # whose document is gone from the store, since nothing is left to send.
+    for intent in list(tapping):
+        if not isinstance(index.get(intent), dict):
+            tapping.pop(intent)
+            remember()
+
+    def tap_pending(intent: str, doc: Mapping) -> bool:
+        # A message this courier holds for a tap whose document no longer says so (one
+        # rewritten in the store): it is held again, never routed (#445).
+        approval_ = doc.get("approval") if isinstance(doc.get("approval"), dict) else {}
+        return intent in tapping and not (
+            doc.get("delivery") == APPROVAL and approval_.get("state") == "pending"
+        )
 
     # A limited source's floor: the smallest limit its waiting messages carry, never above
     # DFLT_LIMIT, so no document (nor an old one, nor a higher pin) can raise it.
@@ -1520,6 +1587,7 @@ def tick(
             isinstance(doc.get(_intents.RATE), dict)
             or source in limits
             or source in floor
+            or (tap_rules and can_tap(source))
         )
 
     queues: dict[str, list[tuple[tuple, str]]] = {}
@@ -1528,6 +1596,7 @@ def tick(
             str(doc.get("kind") or "") in HANDED
             and doc.get("status", "queued") == "queued"
             and intent not in posted
+            and intent not in tapping
             and limited(doc)
         ):
             queues.setdefault(source_of(doc), []).append((_order(intent, doc), intent))
@@ -1549,6 +1618,13 @@ def tick(
                 {k: MappingProxyType(dict(v)) for k, v in known.items()}
             ),
             introduced=frozen(introduced),
+            can_tap=can_tap,
+            asking=MappingProxyType(
+                {
+                    src: frozenset(t for s_, t in tapping.values() if s_ == src)
+                    for src in {s_ for s_, _ in tapping.values()}
+                }
+            ),
         )
 
     def needs_approval(intent: str, doc: Mapping, kind: str) -> bool:
@@ -1564,6 +1640,7 @@ def tick(
         )
 
     resolved: dict[tuple[str, bool], str] = {}
+    found_ids: set[str] = set()  # targets that are a live session the courier found
 
     def target_for(doc: Mapping) -> str:
         # The session a message goes to, for a per-session rule (#454): what the courier
@@ -1574,14 +1651,23 @@ def tick(
             return address
         owners = source_of(doc) in owner_sources
         if (address, owners) not in resolved:
-            resolved[(address, owners)] = resolved_target(
+            hits: list = []
+
+            def finding(name: str):
+                hits.append(got := find(name))
+                return got
+
+            target = resolved_target(
                 doc,
-                find=find,
+                find=finding,
                 all_homes=all_homes,
                 watcher=watcher,
                 lookouts=None if owners else lookouts,
                 owners=owners,
             )
+            if any(str(getattr(h, "session_id", "") or "") == target for h in hits):
+                found_ids.add(target)
+            resolved[(address, owners)] = target
         return resolved[(address, owners)]
 
     def retry_held(intent: str, doc: dict, path: Path) -> None:
@@ -1602,8 +1688,24 @@ def tick(
         )
         give_up = ""
         if ruled:
-            w = Waiting(intent, MappingProxyType(dict(doc)), target_for(doc))
-            if line := _held_back(source, [w], limiter, snapshot()).get(intent):
+            target = target_for(doc)
+            w = Waiting(intent, MappingProxyType(dict(doc)), target, target in found_ids)
+            taps: dict[str, Tap] = {}
+            line = _held_back(source, [w], limiter, snapshot(), taps=taps).get(intent)
+            approved_ = (
+                f"{intent}:{_digest(doc)}" in approved
+                and (doc.get("approval") or {}).get("state") == "approved"
+            )
+            if intent in taps and not line and not approved_:
+                try:  # never asked yet
+                    ask_tap(intent, doc, path, source, w.target, taps[intent].introduces)
+                except Exception as exc:  # noqa: BLE001 -- one intent holds up no other
+                    from crowsnest.hook import log_failure
+
+                    log_failure(f"courier: intent {intent} could not be held: {exc!r}")
+                    summary["skipped"] += 1
+                return
+            if line:
                 if now - _since(doc.get("held_since"), now) < hold:
                     line = _rule_held(str(doc.get("session") or ""), line)
                     if doc.get("answer") != line:
@@ -1641,6 +1743,7 @@ def tick(
             or not ((burst_of(source_of(doc)) or limiter) and limited(doc))
             or needs_approval(intent, doc, held_kind)
             or (source_of(doc) in owner_sources and not was_screened(intent, doc))
+            or intent in tapping
         ):
             continue
         retried.add(intent)
@@ -1653,14 +1756,18 @@ def tick(
             Waiting(
                 intent,
                 MappingProxyType(dict(doc := index.get(intent) or {})),
-                target_for(doc),
+                target := target_for(doc),
+                target in found_ids,
             )
             for _, intent in items
         ]
-        held = _held_back(source, queue, (*limiter, rate_rule), snapshot())
+        taps: dict[str, Tap] = {}
+        held = _held_back(source, queue, (*limiter, rate_rule), snapshot(), taps=taps)
         for w in queue:
             if w.intent not in held:
-                grant(source, w)
+                grant(source, w, tap=w.intent in taps)
+                if w.intent in taps:
+                    tap_now[w.intent] = (source, w.target, taps[w.intent].introduces)
         waiting.update(held)
     if any(released.values()):
         remember()
@@ -1669,6 +1776,9 @@ def tick(
     # were queued (so the messages one source may release go oldest first).
     for intent, doc, path in sorted(index, key=lambda t: _order(t[0], t[1])):
         if intent in routed_now or intent in retried:
+            continue
+        if tap_pending(intent, doc):  # rewritten while it waits for a tap: held again
+            hold_for_approval(intent, doc, path)
             continue
         if intent in waiting:
             if doc.get("answer") != waiting[intent]:
@@ -1759,6 +1869,15 @@ def tick(
                 },
             )
             summary["answered"] += 1
+            continue
+        if intent in tap_now and verdict != "refuse":
+            try:
+                ask_tap(intent, doc, path, *tap_now[intent])
+            except Exception as exc:  # noqa: BLE001 -- one intent holds up no other
+                from crowsnest.hook import log_failure
+
+                log_failure(f"courier: intent {intent} could not be held: {exc!r}")
+                summary["skipped"] += 1
             continue
         if verdict == "hold" or (
             source_of(doc) in approve_sources and _needs_a_tap(kind, session, doc)
@@ -2049,6 +2168,8 @@ class Waiting:
     intent: str
     doc: Mapping
     target: str
+    #: Whether ``target`` is a live session the courier found, not only an address.
+    resolved: bool = True
 
 
 @dataclass(frozen=True)
@@ -2060,7 +2181,8 @@ class Ledger:
     minute; ``targets`` each session's, per source, in the last :data:`TARGET_WINDOW`;
     ``known`` the sessions each source has messaged in :data:`KNOWN_FOR` (to the last
     time); ``introduced`` when each source's last minute of new sessions were first
-    messaged. The last three are kept only while a rule is given.
+    messaged (or asked about, with a tap). The last three are kept only while a rule is
+    given. ``can_tap`` and ``asking`` are for a rule that asks for a tap (#445).
     """
 
     now: datetime
@@ -2071,6 +2193,11 @@ class Ledger:
     targets: Mapping[str, Mapping[str, Sequence[str]]]
     known: Mapping[str, Mapping[str, str]]
     introduced: Mapping[str, Sequence[str]]
+    #: Whether a message of that source can be held for the owner's tap (#445): an owner
+    #: source with the owner screen on. A rule that answers :class:`Tap` asks only then.
+    can_tap: Callable[[str], bool] = lambda source: False
+    #: The sessions, per source, whose first message waits for the owner's tap (#445).
+    asking: Mapping[str, frozenset[str]] = MappingProxyType({})
 
     def within(self, stamps: Iterable[str], window: timedelta) -> list[datetime]:
         """The times in ``stamps`` that fall in the ``window`` before now, oldest first."""
@@ -2092,7 +2219,27 @@ class Ledger:
 #: again, one message at a time, before a message held for its busy session goes; so it
 #: must judge from the ledger (what reached each session), not from a message's place
 #: in the queue it is shown.
-Rule = Callable[[str, Sequence[Waiting], Ledger], Mapping[str, str]]
+Rule = Callable[[str, Sequence[Waiting], Ledger], Mapping[str, "str | Tap"]]
+
+
+@dataclass(frozen=True)
+class Tap:
+    """A rule's verdict that a message be held for the owner's tap on the page, rather
+    than wait (#445). The courier keeps it only for a source :attr:`Ledger.can_tap`
+    names and only when no later rule (the hourly limit, the burst) makes the message
+    wait; else the message waits, with ``line`` (which a rule may leave empty).
+
+    ``introduces``: the message is the first to its session. The courier then records
+    the tap (:attr:`Ledger.asking`), counts it among the minute's new sessions, and an
+    approval makes the session known. Without it, the tap is a plain hold for approval.
+    """
+
+    line: str = ""
+    introduces: bool = True
+
+
+#: What a message waits with behind a session whose first message waits for a tap.
+TAP_WAIT = "and the first message to that session, which waits for the owner's tap"
 
 
 def _rule_held(session: str, line: str) -> str:
@@ -2144,10 +2291,19 @@ class PerSession:
     messages: int = 0
     minutes: float = 10
     new_per_minute: int = 0
+    #: Hold a new session's first message for the owner's tap where one can be tapped
+    #: (#445), instead of letting it go; counted in ``new_per_minute``.
+    tap_new: bool = False
+
+    @property
+    def asks_taps(self) -> bool:
+        """Whether this rule may answer :class:`Tap` (the courier then holds every
+        message of a source that can be tapped to the rules, pinned or not)."""
+        return self.tap_new
 
     def __call__(
         self, source: str, queue: Sequence[Waiting], ledger: Ledger
-    ) -> dict[str, str]:
+    ) -> dict[str, str | Tap]:
         from crowsnest.intents import BURST_WINDOW, QUEUE_MARK
 
         window = timedelta(minutes=self.minutes)
@@ -2157,9 +2313,14 @@ class PerSession:
         minute = BURST_WINDOW - BURST_SLACK
         introduced = ledger.within(ledger.introduced.get(source, ()), minute)
         going: dict[str, int] = {}  # target -> how many of this queue go to it
-        waits: dict[str, str] = {}
+        waits: dict[str, str | Tap] = {}
+        tapping = self.tap_new and ledger.can_tap(source)
+        asking = set(ledger.asking.get(source, ())) if tapping else set()
         for w in queue:
             target = w.target
+            if target in asking:  # its first message waits for a tap: no second card
+                waits[w.intent] = f"{QUEUE_MARK} {TAP_WAIT}"
+                continue
             if self.messages:
                 times = ledger.within(sent.get(target, ()), window)
                 if len(times) + going.get(target, 0) >= self.messages:
@@ -2185,12 +2346,25 @@ class PerSession:
                     )
                     continue
                 introduced.append(ledger.now)
+                # Only a message to a live session (a misaddressed one costs no card)
+                # that it reads as its own (a ``start`` makes a session: never a tap).
+                if tapping and w.resolved and w.doc.get("kind") in DELIVERED:
+                    waits[w.intent] = Tap(
+                        f"the first message from {source} to a session it has not "
+                        f"messaged in {KNOWN_FOR.days} days"
+                    )
+                    asking.add(target)
+                    continue
             going[target] = going.get(target, 0) + 1
         return waits
 
 
 def per_session(
-    messages: int = 0, *, minutes: float = 10, new_per_minute: int = 0
+    messages: int = 0,
+    *,
+    minutes: float = 10,
+    new_per_minute: int = 0,
+    tap_new: bool = False,
 ) -> PerSession:
     """The per-session rule, its numbers checked (:func:`check_per_session`), with at
     least one of ``messages`` and ``new_per_minute`` on.
@@ -2198,19 +2372,31 @@ def per_session(
     >>> per_session(3).messages, per_session(new_per_minute=1).minutes
     (3, 10)
     """
-    check_per_session(messages, minutes=minutes, new_per_minute=new_per_minute)
+    check_per_session(
+        messages, minutes=minutes, new_per_minute=new_per_minute, tap_new=tap_new
+    )
     if not (messages or new_per_minute):
         raise ValueError(
             "per_session: limits nothing (messages and new_per_minute are 0)"
         )
-    return PerSession(messages, minutes, new_per_minute)
+    return PerSession(messages, minutes, new_per_minute, tap_new)
 
 
-def check_per_session(messages, *, minutes, new_per_minute) -> None:
+def check_per_session(messages, *, minutes, new_per_minute, tap_new=False) -> None:
     """Raise ``ValueError`` unless ``messages`` and ``new_per_minute`` are whole numbers,
     0 (off) to :data:`crowsnest.intents.MAX_LIMIT`, and ``minutes`` is over 0 and at most
-    an hour (:data:`TARGET_WINDOW`, how long the courier keeps each session's stamps)."""
+    an hour (:data:`TARGET_WINDOW`, how long the courier keeps each session's stamps);
+    and ``tap_new`` is a bool, on only with ``new_per_minute``, which bounds its taps."""
     from crowsnest.intents import MAX_LIMIT
+
+    if not isinstance(tap_new, bool):
+        raise ValueError(  # noqa: TRY004 -- the config file's errors are ValueErrors
+            f"per_session: tap_new is true or false, not {tap_new!r}"
+        )
+    if tap_new and not new_per_minute:
+        raise ValueError(
+            "per_session: tap_new needs new_per_minute above 0, the bound on its taps"
+        )
 
     def count(n) -> bool:
         return isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= MAX_LIMIT
@@ -2231,16 +2417,27 @@ def check_per_session(messages, *, minutes, new_per_minute) -> None:
 
 
 def _held_back(
-    source: str, queue: Sequence[Waiting], rules: Sequence[Rule], ledger: Ledger
+    source: str,
+    queue: Sequence[Waiting],
+    rules: Sequence[Rule],
+    ledger: Ledger,
+    *,
+    taps: dict[str, Tap] | None = None,
 ) -> dict[str, str]:
     """The messages of ``source``'s queue that wait this tick, each with its line: each
     rule in turn sees what the rules before it let through, and the first to hold a
     message back names its line. A rule that fails holds the rest back (fails closed),
     and a line always carries :data:`crowsnest.intents.QUEUE_MARK`, which the canary and
-    ``intent queued`` look for."""
+    ``intent queued`` look for.
+
+    A :class:`Tap` (#445) from a rule, for a source ``ledger.can_tap`` names, goes into
+    ``taps``: the message stays in the queue the later rules see (a tap takes the hourly
+    limit's and the burst's room), and a later rule that makes it wait wins. Without
+    ``taps``, or for a source that cannot be tapped, a tap is a wait."""
     from crowsnest.intents import QUEUE_MARK
 
     held: dict[str, str] = {}
+    tapped: dict[str, Tap] = {}
     for rule in rules:
         left = [w for w in queue if w.intent not in held]
         if not left:
@@ -2256,6 +2453,13 @@ def _held_back(
         for intent, line in said.items():
             if intent not in ids:
                 continue
+            if isinstance(line, Tap):
+                if intent in tapped:  # the first rule to ask for a tap names it
+                    continue
+                if taps is not None and ledger.can_tap(source):
+                    tapped[intent] = line
+                    continue
+                line = line.line or "a limit asked for a tap no one can give here"
             if not isinstance(line, str):
                 # Reserved for verdicts other than "wait" (a hold for a tap, #445): one
                 # this courier does not know waits, never goes.
@@ -2266,6 +2470,8 @@ def _held_back(
             held[intent] = (
                 line if line.startswith(QUEUE_MARK) else f"{QUEUE_MARK}: {line}"
             )
+    if taps is not None:
+        taps.update((i, t) for i, t in tapped.items() if i not in held)
     return held
 
 
