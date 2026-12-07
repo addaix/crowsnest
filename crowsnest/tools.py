@@ -3171,8 +3171,12 @@ def reap(
     home: str | Path | None = None,
     config: str | Path | None = None,
     why: str = "",
+    peek: Callable[..., Any] | None = None,
 ) -> dict:
     """Which sessions the reaper would close, and why every other one is kept.
+
+    ``peek`` (#381): the pane reader for the unsent-prompt check, ``(session) -> pane text |
+    None``, default this machine's tmux; another host's pane reader goes here.
 
     ``apply=True`` closes them (at most ``[guard] max_closes``), each re-verified first,
     with SIGTERM; the default only reports. ``why`` names what started the run and is
@@ -3180,7 +3184,7 @@ def reap(
     """
     from crowsnest import guard
 
-    return guard.reap(apply=apply, home=home, config=config, why=why)
+    return guard.reap(apply=apply, home=home, config=config, why=why, peek=peek)
 
 
 def reaped(*, hours: float = 24.0) -> dict:
@@ -3228,8 +3232,12 @@ def close(
     home: str | Path | None = None,
     config: str | Path | None = None,
     with_children: bool = False,
+    peek: Callable[..., Any] | None = None,
 ) -> dict:
     """Close the named sessions (whole name or id), each through the reaper's checks.
+
+    ``peek`` (#381): the pane reader, as for :func:`reap`; the default closer's re-read
+    uses it too.
 
     ``with_children=True`` (#381) first closes their live children through the same checks
     (:func:`crowsnest.guard.close`); off by default.
@@ -3248,6 +3256,7 @@ def close(
         home=home,
         config=config,
         with_children=with_children,
+        peek=peek,
     )
 
 
@@ -3319,16 +3328,23 @@ def finished(
     home: str | Path | None = None,
     config: str | Path | None = None,
     progress: Callable[..., Any] | None = None,
+    peek: Callable[..., Any] | None = None,
 ) -> dict:
     """Which sessions look finished (ledger says done) and which to review (it says
     nothing), with the ``crowsnest close`` line for the finished. Closes nothing.
+
+    ``peek`` (#381): the pane reader, as for :func:`reap`.
 
     See :func:`crowsnest.guard.finished`.
     """
     from crowsnest import guard
 
     return guard.finished(
-        idle_hours=idle_hours, home=home, config=config, progress=progress
+        idle_hours=idle_hours,
+        home=home,
+        config=config,
+        progress=progress,
+        peek=peek,
     )
 
 

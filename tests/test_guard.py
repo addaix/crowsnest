@@ -2521,3 +2521,100 @@ def test_homes_that_cannot_be_read_keep_every_parent(repo, tmp_path, monkeypatch
         **_closing(tmp_path, closed),
     )
     assert closed == []
+
+
+# --------------------------------------------------------------------------------------
+# peek= on the surfaces (#381): another host's pane reader reaches the checks and the closer
+
+
+def _typed(_session):
+    return PANE_WITH.format("half-written instructions")
+
+
+def test_close_reads_the_prompt_box_through_the_peek_it_is_given(repo, tmp_path):
+    s = _worker(repo, tmp_path)
+    closed = []
+    got = guard.close(
+        ["w101"],
+        sessions=[s],
+        ctx=_ctx(touched_cache=tmp_path / "c"),
+        peek=_typed,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == []
+    assert any("unsent" in r for r in got["plan"][0]["keep_because"])
+
+
+def test_a_peek_replaces_the_contexts_own_reader(repo, tmp_path):
+    s = _worker(repo, tmp_path)
+    closed = []
+    guard.close(
+        ["w101"],
+        sessions=[s],
+        ctx=_ctx(touched_cache=tmp_path / "c", peek=lambda _s: PANE_WITH.format("")),
+        peek=_typed,
+        **_closing(tmp_path, closed),
+    )
+    assert (
+        closed == []
+    )  # the given reader saw the typed text, not the context's empty box
+
+
+def test_without_a_peek_the_contexts_reader_stands(repo, tmp_path):
+    s = _worker(repo, tmp_path)
+    closed = []
+    guard.close(
+        ["w101"],
+        sessions=[s],
+        ctx=_ctx(touched_cache=tmp_path / "c", peek=lambda _s: PANE_WITH.format("")),
+        **_closing(tmp_path, closed),
+    )
+    assert closed == ["w101"]
+
+
+def test_plan_and_finished_read_through_the_peek(repo, tmp_path):
+    s = _worker(repo, tmp_path)
+    ctx = _ctx(touched_cache=tmp_path / "c", verdicts=_done(s))
+    rows = guard.plan(sessions=[s], ctx=ctx, peek=_typed)
+    assert rows[0]["close"] is False
+    assert any("unsent" in r for r in rows[0]["keep_because"])
+    got = guard.finished(sessions=[s], ctx=ctx, peek=_typed)
+    assert s.session_id not in got["finished"]
+    quiet = guard.finished(sessions=[s], ctx=ctx, peek=lambda _s: PANE_WITH.format(""))
+    assert s.session_id in quiet["finished"]
+
+
+def test_the_default_closer_re_reads_the_pane_through_the_given_peek(
+    tmp_path, monkeypatch
+):
+    seen = []
+    monkeypatch.setattr(
+        guard,
+        "sigterm_closer",
+        lambda session, **kw: seen.append(kw["peek"](session)) or "kept: test",
+    )
+    guard._close_each(
+        [_session(1)],
+        settings=GuardSettings(),
+        closer=None,
+        log_path=tmp_path / "reaped.jsonl",
+        by="test",
+        peek=_typed,
+    )
+    assert "half-written" in seen[0]
+
+
+def test_the_tools_surfaces_hand_the_peek_on(monkeypatch):
+    got = {}
+    for name in ("close", "reap", "finished"):
+        monkeypatch.setattr(
+            guard, name, lambda *a, _n=name, **kw: got.setdefault(_n, kw) or {}
+        )
+
+    def read(_s):
+        return None
+
+    tools.close(["x"], peek=read)
+    tools.reap(peek=read)
+    tools.finished(peek=read)
+    assert all(got[n]["peek"] is read for n in ("close", "reap", "finished"))
