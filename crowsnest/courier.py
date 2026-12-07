@@ -288,6 +288,28 @@ CONNECTOR_NOTE = (
 
 #: Fixed answers, in the terms the page already uses.
 NO_SUCH_SESSION = "no recap: that session is not on the roster"
+#: What a resolver's error says of a name that matches several sessions: the whole-name
+#: (``exact``) lookup says the first, the prefix lookup the second (#460).
+AMBIGUOUS_WORDS = ("more than one live session", "ambiguous")
+
+
+def is_ambiguous(exc: BaseException) -> bool:
+    """Whether a resolver's ``KeyError`` is for a name that matches several sessions, not
+    for one that matches none.
+
+    >>> is_ambiguous(KeyError("'x' is the whole name or id of more than one live session"))
+    True
+    >>> is_ambiguous(KeyError("no live session matches 'x'"))
+    False
+    """
+    from crowsnest.tools import AmbiguousSession
+
+    if isinstance(exc, AmbiguousSession):
+        return True
+    # a resolver that is not ours (a test's, a remote one) says it in words
+    return type(exc) is KeyError and any(word in str(exc) for word in AMBIGUOUS_WORDS)
+
+
 AMBIGUOUS_SESSION = "no recap: that name belongs to more than one session"
 REFRESHED = "the page is republished every minute: reload it for the newest"
 UNKNOWN_KIND = "not something this page can ask for"
@@ -1752,7 +1774,7 @@ def tick(
                 lines = recap(wanted, home=home, all_homes=all_homes, config=config)
                 reply, status = "\n".join(lines["lines"]), "done"
             except KeyError as exc:
-                ambiguous = "ambiguous" in str(exc)
+                ambiguous = is_ambiguous(exc)
                 reply = AMBIGUOUS_SESSION if ambiguous else NO_SUCH_SESSION
                 status = "failed"
             summary["answered"] += 1
@@ -1997,7 +2019,7 @@ def resolved_target(
     except KeyError as exc:
         found = None
         if (
-            "ambiguous" not in str(exc)
+            not is_ambiguous(exc)
             and not where
             and name.strip().casefold() in LOOKOUT_NAMES
         ):
@@ -2768,7 +2790,7 @@ def _route(
                 target = find(who)
             except KeyError as exc:  # gone, or a name that matches several
                 missed.append(_one_line(str(exc.args[0] if exc.args else exc)))
-                lasting += "ambiguous" in str(exc)
+                lasting += is_ambiguous(exc)
                 continue
             except Exception as exc:  # noqa: BLE001 -- the roster could not be read
                 missed.append(f"the roster could not be read for {who}")
@@ -2857,7 +2879,7 @@ def _route(
         alias = False  # a session really has that name: it is the target
     except KeyError as exc:
         # Only a name no session has is an alias: an ambiguous one stays undelivered.
-        if "ambiguous" in str(exc):
+        if is_ambiguous(exc):
             alias = False
         # An owner source's "lookout" is a named watcher only: never a guess.
         target = (
@@ -2865,7 +2887,9 @@ def _route(
         )
         if target is None:
             return miss(
-                "no lookout session is live to deliver to"
+                "that name belongs to more than one live session"
+                if is_ambiguous(exc)
+                else "no lookout session is live to deliver to"
                 if name.strip().casefold() in LOOKOUT_NAMES
                 else "no live session of that name to deliver to"
             )

@@ -202,6 +202,11 @@ def _home_to_pin(
     return claude_home(None if all_homes else home)
 
 
+class AmbiguousSession(KeyError):
+    """A name that matches several live sessions (still a ``KeyError``: one that matches
+    none is a plain one, and the courier tells the two apart, #460)."""
+
+
 def resolve(
     session: str,
     *,
@@ -235,8 +240,11 @@ def resolve(
         found = [s for s in candidates if wanted and wanted in (s.label, s.session_id)]
         if len(found) == 1:
             return found[0]
-        many = "more than one live session" if found else "no live session"
-        raise KeyError(f"{session!r} is the whole name or id of {many}")
+        if found:
+            raise AmbiguousSession(
+                f"{session!r} is the whole name or id of more than one live session"
+            )
+        raise KeyError(f"{session!r} is the whole name or id of no live session")
     sessions_ = candidates
     by_whole_id = [s for s in sessions_ if s.session_id == wanted]
     if len(by_whole_id) == 1:
@@ -252,7 +260,7 @@ def resolve(
             return group[0]
     matches = _candidates(exact + by_name + by_id + by_pid)
     if matches:
-        raise KeyError(f"{wanted!r} is ambiguous: {', '.join(matches)}")
+        raise AmbiguousSession(f"{wanted!r} is ambiguous: {', '.join(matches)}")
     raise KeyError(f"no live session matches {wanted!r}")
 
 
