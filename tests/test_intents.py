@@ -495,3 +495,15 @@ def test_a_message_with_no_source_cannot_be_withdrawn_from_the_command_line(stor
     (path,) = (store / "intents").glob("*.json")
     with pytest.raises(ValueError, match="no source"):
         intents.withdraw(path.stem, store=store)
+
+
+def test_a_page_message_cannot_be_withdrawn_from_the_command_line(store):
+    """The review of #501: no console-sourced withdraw by copying the target's source."""
+    folder = store / "intents"
+    folder.mkdir(exist_ok=True)
+    (folder / "p1.json").write_text(
+        '{"kind": "tell", "session": "s", "text": "hi", "status": "queued", '
+        '"source": "console"}'
+    )
+    with pytest.raises(ValueError, match="from the page"):
+        intents.withdraw("p1", store=store)

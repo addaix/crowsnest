@@ -1416,9 +1416,9 @@ def tick(
         if announce is not None:
             outcomes.append(("Message limit changed", line, ""))
         # A raise still waiting for a tap is out of date now: it would undo this change.
-        by_owner = source_of(doc) in ("", CONSOLE_SOURCE)
+        by_owner = source_of(doc) == CONSOLE_SOURCE  # only the page's mark (#501)
         for old, old_doc, old_path in limit_cards(source, but=intent):
-            if source_of(old_doc) in ("", CONSOLE_SOURCE) and not by_owner:
+            if source_of(old_doc) == CONSOLE_SOURCE and not by_owner:
                 continue  # the owner's own request stands until the owner changes it
             settle(
                 old_path,

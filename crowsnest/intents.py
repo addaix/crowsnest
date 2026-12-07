@@ -242,8 +242,8 @@ def put(
     "reused"}``; ``reused`` is true when ``idempotency_key`` found an intent already
     queued with it, whose id is returned and nothing is written.
 
-    ``source`` says who wrote it (:data:`crowsnest.courier.SOURCE`; none for the page's
-    own CLI twin), and decides whether the courier may post it straight to its session
+    ``source`` says who wrote it (:data:`crowsnest.courier.SOURCE`; none from the command
+    line, never ``console``, which only the page writes), and decides whether the courier may post it straight to its session
     (``[courier] deliver_sources``). ``max_per_hour`` is that source's hourly limit,
     pinned on the intent (:data:`RATE`); it needs a ``source``. The courier releases the
     source's messages oldest first within it, so a message past the limit waits its turn
@@ -833,6 +833,10 @@ def withdraw(
         # The command line is not the page: it withdraws as the message's own sender, never
         # as ``console`` (#501). A message that has no source has no sender to be.
         source = source_of(target)
+        if source == CONSOLE_SOURCE:
+            raise ValueError(
+                f"{intent} was sent from the page: it is withdrawn there, not from here"
+            )
         if not source:
             raise ValueError(
                 f"{intent} has no source, so only the page can withdraw it from here"

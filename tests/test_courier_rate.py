@@ -1021,3 +1021,16 @@ def test_a_raise_from_the_command_line_does_not_replace_the_owners_card(remote, 
     assert intents.status(page["id"], store=remote)["status"] == "handed"
     assert "superseded" not in intents.status(page["id"], store=remote)["answer"]
     assert intents.status(cli["id"], store=remote)["status"] != "handed"
+
+
+def test_a_lowering_with_no_source_leaves_the_owners_waiting_raise(remote, tmp_path):
+    """The review of #501: only the page's mark makes a limit the owner's, so a command-line
+    lowering (no source) is treated like a connector's: the owner's raise stands."""
+    _msg(remote, "m0", "2026-02-01T11:00:00Z", per_hour=1)
+    page = _page_limit(remote, "claude-ai", 30, now=NOW)
+    _tick(remote, tmp_path)
+    assert intents.status(page["id"], store=remote)["status"] == "handed"
+    intents.limit("claude-ai", 0, store=remote, now=NOW + timedelta(minutes=1))
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
+    got = intents.status(page["id"], store=remote)
+    assert got["status"] == "handed" and "superseded" not in got["answer"]
