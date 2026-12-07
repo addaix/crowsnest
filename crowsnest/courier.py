@@ -1513,15 +1513,8 @@ def tick(
                 stamp
             )
             remember()
-        elif limiter and routed["counted"] == "delivered":
-            # A message held for a tap by the screen (or a source that needs one) was
-            # counted when it was released, and may be long out of the window: the rules
-            # count it again where it reaches its session (#476; a count still in the window
-            # makes it count twice, the safe side of the bound).
-            targets.setdefault(source_of(newest), {}).setdefault(
-                target_for(newest), []
-            ).append(stamp)
-            remember()
+        elif routed["counted"] == "delivered":
+            count_approved(newest)
 
     resolved: dict[tuple[str, bool], str] = {}
     found_ids: set[str] = set()  # targets that are a live session the courier found
@@ -1553,6 +1546,17 @@ def tick(
                 found_ids.add(target)
             resolved[(address, owners)] = target
         return resolved[(address, owners)]
+
+    def count_approved(doc: Mapping) -> None:
+        # A message held for a tap by the screen (or a source that needs one) was counted
+        # when it was released, and may be long out of the window: the rules count it
+        # again where it reaches its session (#476; one still in the window counts twice,
+        # the safe side of the bound).
+        if limiter:
+            targets.setdefault(source_of(doc), {}).setdefault(target_for(doc), []).append(
+                stamp
+            )
+            remember()
 
     # Decisions first: a tap and the intent it names may be pulled in one tick.
     taps = [
@@ -1811,7 +1815,9 @@ def tick(
                 elif str(doc.get("kind") or "") == _intents.LIMIT:
                     set_limit(intent, doc, path, how="approved on the page")
                 else:
-                    route(intent, doc, path)  # approved but not yet sent: a tick died
+                    sent = route(intent, doc, path)  # approved, not yet sent: a tick died
+                    if sent["counted"] == "delivered":
+                        count_approved(doc)
             elif approval.get("state") == "pending":
                 until = _moment(approval.get("expires_at"))
                 if until is None or now >= until:
