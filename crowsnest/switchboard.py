@@ -594,7 +594,14 @@ def envelope(text: str, *, sender: str, reply: str = "", note: str = "") -> str:
 
 
 def _caller(home: str | Path | None = None) -> str:
-    """The label of the session running this process, or :data:`ANONYMOUS`."""
+    """The label of the session this process says it runs in, or :data:`ANONYMOUS`.
+
+    It reads ``CLAUDE_CODE_SESSION_ID`` and finds that session live, so it is a claim the
+    caller's environment makes, not a proof: whoever runs ``crowsnest tell`` or ``post``
+    can set the variable to another live session's id. It is a log label, never an
+    authority (an ``ssh`` caller is also marked ``via_ssh``); anything that must be
+    proved needs the registry record's pid to be an ancestor of the caller (#475).
+    """
     from crowsnest.registry import live_sessions
 
     me = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
@@ -942,7 +949,7 @@ def post_here(
     this machine's live sessions (default: every local home's), ``deliver`` is
     :func:`socket_post`, ``posted_path`` the memory of what was posted (in crowsnest's
     data directory). Each post is a ``message`` line in this machine's event log: ``from``
-    is the sender the wrapper names (claimed), ``by`` the session that really ran this
+    is the sender the wrapper names (claimed), ``by`` the session the caller's environment names (:func:`_caller`: advisory, not proof) that ran this
     (:func:`_caller`, else :data:`ANONYMOUS`), and ``via_ssh`` is set when it was reached
     over ssh. ``SSH_CONNECTION`` only says how a process was reached: every pane of a tmux
     server started from an ssh login has it, so it never names who ran it (#452). As for
@@ -1028,7 +1035,7 @@ def post_here(
                 "project": session.project,
                 "home": session.home,
                 "from": _claimed_sender(text),
-                "by": _caller(),  # never chosen by the environment: see the docstring
+                "by": _caller(),  # the session id the caller's environment names: advisory (#475)
                 **({"via_ssh": True} if os.environ.get("SSH_CONNECTION") else {}),
                 "detail": " ".join(clean(text).split())[:200],
             },
