@@ -1099,7 +1099,7 @@ def report(
     if owed:
         from crowsnest import owed as _owed
 
-        owed_envelope = _owed.refresh(path=owed_path)
+        owed_envelope = _owed.refresh(path=owed_path, checks=owed_check)
     blocked_envelope = None
     if blocked:
         from crowsnest import blocked as _blocked

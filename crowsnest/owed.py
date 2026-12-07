@@ -53,6 +53,7 @@ def refresh(
     now: datetime | None = None,
     every: timedelta = DFLT_EVERY,
     limit: int = DFLT_LIMIT,
+    checks: bool = False,
 ) -> dict:
     """Ask openloops for the owed list when the cache is older than ``every``; the
     envelope the page will read.
@@ -60,14 +61,16 @@ def refresh(
     ``lister`` is openloops' :func:`~openloops.tools.owed` by default, always called with
     ``verify=False``. A lister that raises -- or an openloops that cannot be imported --
     leaves the cache as it was, flagged ``refresh_error``, or is an unlisted envelope
-    saying why when there is no cache.
+    saying why when there is no cache. ``checks=True`` (off by default: the lister is then
+    called exactly as before) also asks for each row's last check, ``checked_at`` and
+    ``verdict`` (openloops ADR-021), read from the owner's own check comments.
     """
 
     def ask() -> Mapping:
         nonlocal lister
         if lister is None:
             from openloops.tools import owed as lister
-        return lister(verify=False, limit=limit)
+        return lister(verify=False, limit=limit, **({"checks": True} if checks else {}))
 
     return envelope_cache.refresh(
         name=CACHE_NAME, ask=ask, path=path, now=now, every=every

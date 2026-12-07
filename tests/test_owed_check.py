@@ -136,3 +136,49 @@ def test_the_courier_holds_a_check_for_the_owners_tap_then_the_lookout_gets_it(
     held = read(remote, "intents", "c1")
     assert held["delivery"] == "approval" and sent == []
     assert held["text"] == brief  # the card shows exactly the fixed brief
+
+
+def _with_checks():
+    env = envelope()
+    env["rows"][0].update(checked_at="2026-02-01T09:00:00+00:00", verdict="still-needed")
+    env["rows"][1].update(checked_at="", verdict="")
+    return env
+
+
+def test_last_checked_shows_the_date_and_openloops_words_for_the_verdict():
+    html = page(owed=_with_checks(), owed_check=True)
+    assert "last checked 2026-02-01: still needed" in html
+    assert html.count("never checked") == 1
+
+
+def test_last_checked_is_off_without_the_flag_and_on_a_static_page():
+    assert "last checked" not in page(owed=_with_checks())
+    assert "last checked" not in page(
+        owed=_with_checks(), owed_check=True, interactive=False
+    )
+
+
+def test_a_cache_without_the_fields_shows_nothing_and_an_unknown_verdict_is_not_drawn():
+    assert "owed-checked" not in page(owed_check=True)
+    env = envelope()
+    env["rows"][0].update(
+        checked_at="2026-02-01T09:00:00+00:00", verdict="<b>zzmarker</b>"
+    )
+    html = page(owed=env, owed_check=True)
+    assert (
+        "sure" not in html and "last checked" not in html and "owed-checked" not in html
+    )
+
+
+def test_refresh_asks_openloops_for_checks_only_when_told_to(tmp_path):
+    from crowsnest import owed
+
+    seen = []
+
+    def lister(**kw):
+        seen.append(kw)
+        return {"listed": True, "rows": []}
+
+    owed.refresh(path=tmp_path / "a.json", lister=lister)
+    owed.refresh(path=tmp_path / "b.json", lister=lister, checks=True)
+    assert "checks" not in seen[0] and seen[1]["checks"] is True
