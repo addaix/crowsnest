@@ -1504,6 +1504,25 @@ def intent_mark(
     return mark(kind, session, _intent_text(), source=source, private=private, dest=dest)
 
 
+def config_get(key: str, *, quiet: bool = False, json: bool = False, config: str = ""):
+    """Print one value from the config file: `crowsnest config get courier.deliver_hosts`.
+
+    KEY is `SECTION.FIELD` (a dotted path goes on into a mapping: `courier.owner_keys.NAME`).
+    FIELD is the settings field, which is the file's key for nearly every setting (a few
+    carry a unit: `[guard] min_available` is `guard.min_available_mb`).
+    The value is what the running code sees (defaults applied, validated), never the raw
+    file. Exit 0 when it is set, 1 when it is unset or empty (nothing is printed), 2 when
+    the section or key does not exist. `--quiet` prints nothing, for a check in a script
+    or a runbook step; `--json` prints JSON. Read-only (#526).
+    """
+    from crowsnest import configget as _configget
+
+    value = _configget.get(key, path=config or None)
+    if not _configget.is_set(value):
+        raise SystemExit(1)
+    return None if quiet else _configget.render(value, as_json=json)
+
+
 def intent_mark_key(*, out: str = ""):
     """Make an owner-mark key pair: the private key goes to OUT (made 0600, never
     overwritten), and the public key is printed, for `[courier] owner_keys` (#486).
@@ -3563,6 +3582,7 @@ _groups = {
         "status": intent_status,
         "withdraw": intent_withdraw,
     },
+    "config": {"get": config_get},
     "guard": {"tick": guard_tick, "units": guard_units},
     "lander": {"tick": lander_tick, "on": lander_on, "off": lander_off},
     "standing": {"add": standing_add, "ls": standing_ls, "rm": standing_rm},
