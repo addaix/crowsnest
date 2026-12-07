@@ -23,10 +23,10 @@ registers).
 
 ### Functions
 
-| [`cache_path`](#crowsnest.owed.cache_path)([path])                             | Where the list is kept: `path`, else `<data dir>/owed.json`.                                           |
-|-------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
-| [`load`](#crowsnest.owed.load)([path])                                   | The cached envelope, or `None` when there is none (or it cannot be read).                              |
-| [`refresh`](#crowsnest.owed.refresh)(\*[, path, lister, now, every, limit]) | Ask openloops for the owed list when the cache is older than `every`; the envelope the page will read. |
+| [`cache_path`](#crowsnest.owed.cache_path)([path])                           | Where the list is kept: `path`, else `<data dir>/owed.json`.                                           |
+|-----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
+| [`load`](#crowsnest.owed.load)([path])                                 | The cached envelope, or `None` when there is none (or it cannot be read).                              |
+| [`refresh`](#crowsnest.owed.refresh)(\*[, path, lister, now, every, ...]) | Ask openloops for the owed list when the cache is older than `every`; the envelope the page will read. |
 
 ### crowsnest.owed.DFLT_EVERY *= datetime.timedelta(seconds=600)*
 
@@ -50,7 +50,7 @@ The cached envelope, or `None` when there is none (or it cannot be read).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.owed.refresh(, path=None, lister=None, now=None, every=datetime.timedelta(seconds=600), limit=200)
+### crowsnest.owed.refresh(, path=None, lister=None, now=None, every=datetime.timedelta(seconds=600), limit=200, checks=False)
 
 Ask openloops for the owed list when the cache is older than `every`; the
 envelope the page will read.
@@ -58,7 +58,9 @@ envelope the page will read.
 `lister` is openloops’ `owed()` by default, always called with
 `verify=False`. A lister that raises – or an openloops that cannot be imported –
 leaves the cache as it was, flagged `refresh_error`, or is an unlisted envelope
-saying why when there is no cache.
+saying why when there is no cache. `checks=True` (off by default: the lister is then
+called exactly as before) also asks for each row’s last check, `checked_at` and
+`verdict` (openloops ADR-021), read from the owner’s own check comments.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

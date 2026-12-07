@@ -248,25 +248,28 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="53">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="54">    <span class="n">every</span><span class="p">:</span> <span class="n">timedelta</span> <span class="o">=</span> <span class="n">DFLT_EVERY</span><span class="p">,</span>
 </span><span data-line="55">    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_LIMIT</span><span class="p">,</span>
-</span><span data-line="56"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="57"><span class="w">    </span><span class="sd">"""Ask openloops for the owed list when the cache is older than ``every``; the</span>
-</span><span data-line="58"><span class="sd">    envelope the page will read.</span>
-</span><span data-line="59">
-</span><span data-line="60"><span class="sd">    ``lister`` is openloops' :func:`~openloops.tools.owed` by default, always called with</span>
-</span><span data-line="61"><span class="sd">    ``verify=False``. A lister that raises -- or an openloops that cannot be imported --</span>
-</span><span data-line="62"><span class="sd">    leaves the cache as it was, flagged ``refresh_error``, or is an unlisted envelope</span>
-</span><span data-line="63"><span class="sd">    saying why when there is no cache.</span>
-</span><span data-line="64"><span class="sd">    """</span>
-</span><span data-line="65">
-</span><span data-line="66">    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">:</span>
-</span><span data-line="67">        <span class="k">nonlocal</span> <span class="n">lister</span>
-</span><span data-line="68">        <span class="k">if</span> <span class="n">lister</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="69">            <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">owed</span> <span class="k">as</span> <span class="n">lister</span>
-</span><span data-line="70">        <span class="k">return</span> <span class="n">lister</span><span class="p">(</span><span class="n">verify</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
-</span><span data-line="71">
-</span><span data-line="72">    <span class="k">return</span> <span class="n">envelope_cache</span><span class="o">.</span><span class="n">refresh</span><span class="p">(</span>
-</span><span data-line="73">        <span class="n">name</span><span class="o">=</span><span class="n">CACHE_NAME</span><span class="p">,</span> <span class="n">ask</span><span class="o">=</span><span class="n">ask</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">every</span><span class="o">=</span><span class="n">every</span>
-</span><span data-line="74">    <span class="p">)</span></div>
+</span><span data-line="56">    <span class="n">checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="57"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="58"><span class="w">    </span><span class="sd">"""Ask openloops for the owed list when the cache is older than ``every``; the</span>
+</span><span data-line="59"><span class="sd">    envelope the page will read.</span>
+</span><span data-line="60">
+</span><span data-line="61"><span class="sd">    ``lister`` is openloops' :func:`~openloops.tools.owed` by default, always called with</span>
+</span><span data-line="62"><span class="sd">    ``verify=False``. A lister that raises -- or an openloops that cannot be imported --</span>
+</span><span data-line="63"><span class="sd">    leaves the cache as it was, flagged ``refresh_error``, or is an unlisted envelope</span>
+</span><span data-line="64"><span class="sd">    saying why when there is no cache. ``checks=True`` (off by default: the lister is then</span>
+</span><span data-line="65"><span class="sd">    called exactly as before) also asks for each row's last check, ``checked_at`` and</span>
+</span><span data-line="66"><span class="sd">    ``verdict`` (openloops ADR-021), read from the owner's own check comments.</span>
+</span><span data-line="67"><span class="sd">    """</span>
+</span><span data-line="68">
+</span><span data-line="69">    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">:</span>
+</span><span data-line="70">        <span class="k">nonlocal</span> <span class="n">lister</span>
+</span><span data-line="71">        <span class="k">if</span> <span class="n">lister</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="72">            <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">owed</span> <span class="k">as</span> <span class="n">lister</span>
+</span><span data-line="73">        <span class="k">return</span> <span class="n">lister</span><span class="p">(</span><span class="n">verify</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span> <span class="o">**</span><span class="p">({</span><span class="s2">"checks"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="k">if</span> <span class="n">checks</span> <span class="k">else</span> <span class="p">{}))</span>
+</span><span data-line="74">
+</span><span data-line="75">    <span class="k">return</span> <span class="n">envelope_cache</span><span class="o">.</span><span class="n">refresh</span><span class="p">(</span>
+</span><span data-line="76">        <span class="n">name</span><span class="o">=</span><span class="n">CACHE_NAME</span><span class="p">,</span> <span class="n">ask</span><span class="o">=</span><span class="n">ask</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">every</span><span class="o">=</span><span class="n">every</span>
+</span><span data-line="77">    <span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -295,7 +298,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=69477ded"></script>
+      <script src="../../_static/documentation_options.js?v=815dde2f"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

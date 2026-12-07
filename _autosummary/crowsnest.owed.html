@@ -235,7 +235,7 @@ registers).</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.owed.load" title="crowsnest.owed.load"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load</span></code></a>([path])</p></td>
 <td><p>The cached envelope, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is none (or it cannot be read).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.owed.refresh" title="crowsnest.owed.refresh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refresh</span></code></a>(*[, path, lister, now, every, limit])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.owed.refresh" title="crowsnest.owed.refresh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refresh</span></code></a>(*[, path, lister, now, every, ...])</p></td>
 <td><p>Ask openloops for the owed list when the cache is older than <code class="docutils literal notranslate"><span class="pre">every</span></code>; the envelope the page will read.</p></td>
 </tr>
 </tbody>
@@ -277,13 +277,15 @@ registers).</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.owed.refresh">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.owed.</span></span><span class="sig-name descname"><span class="pre">refresh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lister</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">every</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">datetime.timedelta(seconds=600)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/owed.html#refresh"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.owed.refresh" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.owed.</span></span><span class="sig-name descname"><span class="pre">refresh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lister</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">every</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">datetime.timedelta(seconds=600)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">checks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/owed.html#refresh"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.owed.refresh" title="Link to this definition">#</a></dt>
 <dd><p>Ask openloops for the owed list when the cache is older than <code class="docutils literal notranslate"><span class="pre">every</span></code>; the
 envelope the page will read.</p>
 <p><code class="docutils literal notranslate"><span class="pre">lister</span></code> is openloops’ <code class="xref py py-func docutils literal notranslate"><span class="pre">owed()</span></code> by default, always called with
 <code class="docutils literal notranslate"><span class="pre">verify=False</span></code>. A lister that raises – or an openloops that cannot be imported –
 leaves the cache as it was, flagged <code class="docutils literal notranslate"><span class="pre">refresh_error</span></code>, or is an unlisted envelope
-saying why when there is no cache.</p>
+saying why when there is no cache. <code class="docutils literal notranslate"><span class="pre">checks=True</span></code> (off by default: the lister is then
+called exactly as before) also asks for each row’s last check, <code class="docutils literal notranslate"><span class="pre">checked_at</span></code> and
+<code class="docutils literal notranslate"><span class="pre">verdict</span></code> (openloops ADR-021), read from the owner’s own check comments.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -333,7 +335,7 @@ saying why when there is no cache.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=69477ded"></script>
+      <script src="../_static/documentation_options.js?v=815dde2f"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
