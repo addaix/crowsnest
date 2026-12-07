@@ -1782,6 +1782,7 @@ def courier(
         ),
         approve_reveal=settings.approve_reveal,
         owner_sources=settings.owner_sources,
+        owner_keys=settings.owner_keys,
         screen=_courier_screen(settings),
         burst=settings.burst_per_minute,
         limiter=(
@@ -1922,6 +1923,7 @@ def intent_put(
     idempotency_key: str | None = None,
     source: str | None = None,
     max_per_hour: int | None = None,
+    mark: str | None = None,
     config: str | Path | None = None,
 ) -> dict:
     """Queue an intent in this machine's console store, as the page's buttons do (#192).
@@ -1940,6 +1942,7 @@ def intent_put(
         idempotency_key=idempotency_key,
         source=source,
         max_per_hour=max_per_hour,
+        mark=mark,
     )
 
 

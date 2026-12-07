@@ -541,6 +541,16 @@ A connector whose client asks the person before each call (claude.ai's approval 
 
 **The trade.** With the card off and `owner_screen = false`, anything that can make the client call the tool (a page or document the model read, telling it to) can message a live session, up to the hourly limit. What still bounds it: the limit, the note under every message, and each session's own permission rules and checks, which the message cannot raise. Keep the tool on "ask" unless that trade is the one you want.
 
+**Proof that a message came by that path (#486).** The `source` field is something any local process can fill in: `crowsnest intent put --source claude-ai`, or a file written into the store. To make an owner source's messages need proof, give the courier the source's public key, and have the connector's own process sign each message with the private key:
+
+```bash
+crowsnest intent mark-key --out ~/.config/<connector>/owner.key   # prints the public key
+crowsnest intent mark tell SESSION --source claude-ai --key-file ~/.config/<connector>/owner.key < text   # prints a mark
+crowsnest intent put tell SESSION --source claude-ai --mark MARK < text
+```
+
+with `owner_keys = {claude-ai = "<public key>"}` in `[courier]`. The courier then takes a `claude-ai` message as the owner's only when its mark was made with that key for exactly this kind, session, text and source, at most a day before the courier first saw it, and never used before. Anything else goes to the watching session, saying why. The courier holds only the public key, so nothing on its machine can make a mark; whoever can read the private key can, so keep it with the connector's process alone. A source with no key is taken on its field, as before. Checking needs the `marks` extra ('crowsnest[marks]').
+
 ### Sessions on another machine (#284)
 
 The courier runs on one machine, and by default it delivers only to sessions on that machine: a message for a session on another one goes to the watching session. To reach another machine's sessions, name its home (a `[[homes]]` entry with `remote = true`, the synced copy the roster reads) and the ssh destination of that machine:
