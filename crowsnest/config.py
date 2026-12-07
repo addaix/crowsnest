@@ -972,6 +972,12 @@ class CourierSettings:
     #: days; the rest wait, so a fan-out (one message to many sessions) is spread out.
     #: ``0``: off.
     new_sessions_per_minute: int = 0
+    #: Hold the first message to such a new session for the owner's tap on the page
+    #: instead (#445), counted in ``new_sessions_per_minute``, which must be on; only for
+    #: ``owner_sources`` with ``owner_screen`` on (elsewhere no tap can be made, and the
+    #: message waits as before). A further message to that session waits for the tap,
+    #: and an approved session is known afterwards. Off by default.
+    new_sessions_tap: bool = False
     #: Ask a model to look at each owner-source message the deterministic screen let
     #: through (#434), and hold it for the owner's tap unless the model says ``ok``. It can
     #: only tighten, and is useful only where a hold can be tapped, so it is ignored with
@@ -1068,6 +1074,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         per_session = 0          # e.g. 3: at most that many to one session in ... (#435)
         per_session_minutes = 10 # ... this many minutes (at most 60)
         new_sessions_per_minute = 0   # e.g. 1: a fan-out to new sessions is spread out
+        new_sessions_tap = false # true: a new session's first message waits for your tap (#445)
         model_screen = false     # true: a model also looks at owner-source text; holds unless ok (#434)
         deliver_hosts = {}       # e.g. {server = "ssh-alias"}: remote homes reached (#284)
         deliver_command = "crowsnest"   # the far side's, a bare name or an absolute path
@@ -1134,11 +1141,12 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
             # the window matters only while the per-session count is on
             minutes=got.per_session_minutes if got.per_session else 10,
             new_per_minute=got.new_sessions_per_minute,
+            tap_new=got.new_sessions_tap,
         )
     except ValueError as exc:
         raise ValueError(
             f"{config_path(path)}: [{COURIER_KEY}] per_session, per_session_minutes, "
-            f"new_sessions_per_minute: {exc}"
+            f"new_sessions_per_minute, new_sessions_tap: {exc}"
         ) from None
     if got.deliver_hosts:
         from crowsnest.switchboard import via_hosts
