@@ -65,8 +65,14 @@ def payload(doc: Mapping, *, at: str, nonce: str) -> bytes:
 
     >>> payload({'kind': 'tell', 'session': 'cn', 'text': 'hi'}, at='t', nonce='n')
     b'{"at":"t","home":"","kind":"tell","nonce":"n","session":"cn","source":"","text":"hi","v":"1"}'
+    >>> b'"of":"i1"' in payload({'kind': 'approve', 'of': 'i1'}, at='t', nonce='n')
+    True
     """
     body = {name: str(doc.get(name) or "") for name in _FIELDS}
+    if doc.get(
+        "of"
+    ):  # a decision names the intent it decides (#494); no other kind has it
+        body["of"] = str(doc["of"])
     body.update(v=VERSION, at=at, nonce=nonce)
     return json.dumps(
         body, ensure_ascii=False, sort_keys=True, separators=(",", ":")

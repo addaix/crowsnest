@@ -963,6 +963,11 @@ class CourierSettings:
     #: (``crowsnest intent mark``); without a valid mark it goes to the watching session.
     #: A source with no key here is taken on its ``source`` field alone, as before.
     owner_keys: dict = field(default_factory=dict)
+    #: The page's public key (#494), 32 bytes in base64: with one, an ``approve`` the courier
+    #: acts on must carry the mark the page server made with its private key
+    #: (``CROWSNEST_PAGE_KEY``), so a document any local process wrote cannot send a held
+    #: message under the owner's note. Empty: an approve is taken on its ``source`` alone.
+    page_key: str = ""
     #: At most this many of a limited source's messages released in any minute (#290):
     #: the rest wait in the hourly limit's queue, oldest first. ``0``: off. A message held
     #: back waits rather than asking for a tap, so it protects a voice setup too, and it
@@ -1076,6 +1081,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         owner_sources = []       # e.g. ["claude-ai"]: its messages are the owner's words
         owner_screen = true      # false: their card is the only yes, nothing held
         owner_keys = {}          # e.g. {claude-ai = "<public key>"}: needs its mark (#486)
+        page_key = ""            # the page server's public key: an approve needs its mark (#494)
         burst_per_minute = 0     # e.g. 3, or {claude-ai = 3}: past it, a limited source waits (#290)
         per_session = 0          # e.g. 3: at most that many to one session in ... (#435)
         per_session_minutes = 10 # ... this many minutes (at most 60)
@@ -1136,6 +1142,15 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         except ValueError as exc:
             raise ValueError(
                 f"{config_path(path)}: [{COURIER_KEY}] owner_keys {source}: {exc}"
+            ) from None
+    if got.page_key:
+        from crowsnest.ownermark import key_bytes
+
+        try:
+            key_bytes(got.page_key, "a public key")
+        except (ValueError, TypeError) as exc:
+            raise ValueError(
+                f"{config_path(path)}: [{COURIER_KEY}] page_key: {exc}"
             ) from None
     both = [s for s in got.owner_sources if s in got.approve_sources]
     if both:
