@@ -9,7 +9,7 @@ description: >-
   sessions doing', 'is anything waiting on me', 'which sessions need me', 'did X finish',
   'what is X doing', 'what did X say', 'was my question answered', 'what did X answer', 'repeat the answer',
   'I asked earlier', 'ask X what it is doing', 'watch my sessions', 'tell me when X is
-  done', 'monitor my sessions', 'what happened in X', 'catch me up on my sessions', 'be my
+  done', 'which session did X', 'what happened in X', 'catch me up on my sessions', 'be my
   crowsnest', 'act as my lookout'. Answers with `crowsnest triage` (what needs the user)
   and `crowsnest questions --all-homes` (their questions and replies). Read-only: it never closes, kills, or writes into another session.
 ---
@@ -79,7 +79,17 @@ crowsnest questions --all-homes   # the user's own questions and what each got b
 
 "Was my question answered", "what did X answer", "repeat that answer": `crowsnest
 questions` first, not `show` or `turns`; it reads the user's prompts and the replies
-to them across every account. Obligations are not sessions: manual tasks the user owes and
+to them across every account.
+
+**A session that is no longer open** ("the session that did X", "where did we work on
+Y", "which session fixed that"): `crowsnest recent <words>` first (#514). Each closed
+session is recorded with its name, folder, repository, what its ledger says it did and left
+open, and how to resume it, newest first, or ranked by the words you give. Only when it
+finds nothing, fall back to a deep search over every transcript. Show the resume line it
+gives (`--json` has it as a field) and **never resume a session yourself**: that starts a
+process and the user decides. The window holds only what was closed while `[guard]
+recent_days` was above 0; **when it is empty, say so** (and that the setting is what fills
+it) rather than concluding no such session existed. Obligations are not sessions: manual tasks the user owes and
 work blocked on another are `ol owed` and `ol blocked` (the `openloops` skill).
 
 `<session>` is the name the user gave the session (`-n name`), a unique prefix of one,

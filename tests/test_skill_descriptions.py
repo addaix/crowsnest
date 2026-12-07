@@ -25,3 +25,14 @@ def _description(text: str) -> str:
 @pytest.mark.parametrize("skill", SKILLS, ids=lambda p: p.parent.name)
 def test_a_skill_description_stays_under_the_limit(skill):
     assert len(_description(skill.read_text())) < 1024
+
+
+def test_the_crowsnest_skill_sends_a_search_for_a_closed_session_to_recent_first():
+    """#517: `crowsnest recent` before a deep search; never resume on its own; say when the
+    window is empty."""
+    text = (
+        Path(crowsnest.__file__).parent / "data" / "skills" / "crowsnest" / "SKILL.md"
+    ).read_text()
+    assert "crowsnest recent <words>" in text and "deep search" in text
+    assert "never resume a session yourself" in text
+    assert "recent_days" in text and "say so" in text
