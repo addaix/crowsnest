@@ -819,6 +819,23 @@ def test_a_remainder_after_a_comma_is_not_a_hand_off(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "done — the red is filed as #1892; I'm fixing it now",
+        "done — red is filed as #12, and #13 is mine",
+        "done — the red is filed as #12; I'll look tomorrow",
+        "done — PR is held for the owner's review",
+        "done — the change blocks the release",
+    ],
+)
+def test_work_still_in_a_hand_is_not_done(text):
+    """#356: fixing, I'm, I'll, mine, held, blocks and tomorrow take a status back."""
+    from crowsnest.triage import _stated_status
+
+    assert _stated_status(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "done — the night red is filed as #1892.",
         "done — red filed as #12",
         "done — the red is filed as #12, the audio failure is tracked in #13",
