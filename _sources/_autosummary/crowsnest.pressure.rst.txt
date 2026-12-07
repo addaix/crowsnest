@@ -10,6 +10,7 @@ crowsnest.pressure
    
       STRAINED_LEVELS
       FIELDS
+      SYSCTL_TIMEOUT_S
       RECHECK_HOURS
    
    .. rubric:: Functions

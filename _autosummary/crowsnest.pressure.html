@@ -159,6 +159,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.pressure.FIELDS"><code class="docutils literal notranslate"><span class="pre">FIELDS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.pressure.RECHECK_HOURS"><code class="docutils literal notranslate"><span class="pre">RECHECK_HOURS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.pressure.STRAINED_LEVELS"><code class="docutils literal notranslate"><span class="pre">STRAINED_LEVELS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.pressure.SYSCTL_TIMEOUT_S"><code class="docutils literal notranslate"><span class="pre">SYSCTL_TIMEOUT_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.pressure.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.pressure.close_line"><code class="docutils literal notranslate"><span class="pre">close_line()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.pressure.dflt_read"><code class="docutils literal notranslate"><span class="pre">dflt_read()</span></code></a></li>
@@ -216,7 +217,8 @@ line, oldest idle first. It closes nothing: closing is the person’s, or the re
 <dt>The reading</dt><dd><p><a class="reference internal" href="#crowsnest.pressure.reading" title="crowsnest.pressure.reading"><code class="xref py py-func docutils literal notranslate"><span class="pre">reading()</span></code></a> asks <code class="docutils literal notranslate"><span class="pre">ps.memory.system_memory()</span></code> (the <code class="docutils literal notranslate"><span class="pre">memory</span></code> extra): on macOS
 <code class="docutils literal notranslate"><span class="pre">kern.memorystatus_level</span></code> and the pressure level (1 normal, 2 warn, 4 critical), on
 Linux <code class="docutils literal notranslate"><span class="pre">MemAvailable</span> <span class="pre">/</span> <span class="pre">MemTotal</span></code>. Without <code class="docutils literal notranslate"><span class="pre">ps</span></code> it falls back to <code class="docutils literal notranslate"><span class="pre">/proc/meminfo</span></code>
-(<a class="reference internal" href="crowsnest.guard.html#crowsnest.guard.meminfo" title="crowsnest.guard.meminfo"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard.meminfo()</span></code></a>), so Linux needs no extra. Swap in use is <strong>not</strong> a
+(<a class="reference internal" href="crowsnest.guard.html#crowsnest.guard.meminfo" title="crowsnest.guard.meminfo"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard.meminfo()</span></code></a>), so Linux needs no extra, and on a Mac to
+<code class="docutils literal notranslate"><span class="pre">sysctl</span> <span class="pre">-n</span> <span class="pre">kern.memorystatus_level</span> <span class="pre">hw.memsize</span></code> (<code class="docutils literal notranslate"><span class="pre">sysctl=</span></code> seam), so neither needs one. Swap in use is <strong>not</strong> a
 signal: on macOS it stays high for hours after the pressure that filled it.</p>
 </dd>
 <dt>Strained</dt><dd><p><a class="reference internal" href="#crowsnest.pressure.strained" title="crowsnest.pressure.strained"><code class="xref py py-func docutils literal notranslate"><span class="pre">strained()</span></code></a>: available memory below <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">pressure_below_percent</span></code>, or a
@@ -245,7 +247,10 @@ future counts as expired.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.pressure.FIELDS" title="crowsnest.pressure.FIELDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIELDS</span></code></a></p></td>
 <td><p>The fields a reading carries.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.pressure.RECHECK_HOURS" title="crowsnest.pressure.RECHECK_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RECHECK_HOURS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.pressure.SYSCTL_TIMEOUT_S" title="crowsnest.pressure.SYSCTL_TIMEOUT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SYSCTL_TIMEOUT_S</span></code></a></p></td>
+<td><p>Seconds before a <code class="docutils literal notranslate"><span class="pre">sysctl</span></code> read is given up on.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.pressure.RECHECK_HOURS" title="crowsnest.pressure.RECHECK_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RECHECK_HOURS</span></code></a></p></td>
 <td><p>Hours before a strain that found nothing to close (or failed to look) looks again.</p></td>
 </tr>
 </tbody>
@@ -261,8 +266,8 @@ future counts as expired.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.pressure.close_line" title="crowsnest.pressure.close_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">close_line</span></code></a>(found)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">finished()</span></code>'s finished, not archivable sessions as one close line, oldest idle first.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.pressure.dflt_read" title="crowsnest.pressure.dflt_read"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_read</span></code></a>()</p></td>
-<td><p>This machine's reading: <code class="docutils literal notranslate"><span class="pre">ps.memory</span></code> when it imports and reads, else <code class="docutils literal notranslate"><span class="pre">/proc/meminfo</span></code>; <code class="docutils literal notranslate"><span class="pre">unavailable</span></code> says why when neither gives a figure (a Mac without the <code class="docutils literal notranslate"><span class="pre">memory</span></code> extra).</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.pressure.dflt_read" title="crowsnest.pressure.dflt_read"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_read</span></code></a>(*[, sysctl])</p></td>
+<td><p>This machine's reading: <code class="docutils literal notranslate"><span class="pre">ps.memory</span></code> when it imports and reads, else <code class="docutils literal notranslate"><span class="pre">/proc/meminfo</span></code>, else on a Mac <code class="docutils literal notranslate"><span class="pre">sysctl</span></code> (<code class="docutils literal notranslate"><span class="pre">kern.memorystatus_level</span></code>, which needs no extra, so the spawn gate works out of the box there); <code class="docutils literal notranslate"><span class="pre">unavailable</span></code> says why when none gives a figure.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.pressure.number" title="crowsnest.pressure.number"><code class="xref py py-obj docutils literal notranslate"><span class="pre">number</span></code></a>(value)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">value</span></code> as a finite float, or <code class="docutils literal notranslate"><span class="pre">None</span></code> (a bool, a string, NaN are no figure).</p></td>
@@ -292,6 +297,12 @@ future counts as expired.</p>
 <dt class="sig sig-object py" id="crowsnest.pressure.STRAINED_LEVELS">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.pressure.</span></span><span class="sig-name descname"><span class="pre">STRAINED_LEVELS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({2,</span> <span class="pre">4})</span></span><a class="headerlink" href="#crowsnest.pressure.STRAINED_LEVELS" title="Link to this definition">#</a></dt>
 <dd><p>macOS pressure levels (<code class="docutils literal notranslate"><span class="pre">kern.memorystatus_vm_pressure_level</span></code>) that count as strain.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.pressure.SYSCTL_TIMEOUT_S">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.pressure.</span></span><span class="sig-name descname"><span class="pre">SYSCTL_TIMEOUT_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5.0</span></span><a class="headerlink" href="#crowsnest.pressure.SYSCTL_TIMEOUT_S" title="Link to this definition">#</a></dt>
+<dd><p>Seconds before a <code class="docutils literal notranslate"><span class="pre">sysctl</span></code> read is given up on.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -329,10 +340,11 @@ the push went out); <code class="docutils literal notranslate"><span class="pre"
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.pressure.dflt_read">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.pressure.</span></span><span class="sig-name descname"><span class="pre">dflt_read</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/pressure.html#dflt_read"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.pressure.dflt_read" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.pressure.</span></span><span class="sig-name descname"><span class="pre">dflt_read</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sysctl</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/pressure.html#dflt_read"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.pressure.dflt_read" title="Link to this definition">#</a></dt>
 <dd><p>This machine’s reading: <code class="docutils literal notranslate"><span class="pre">ps.memory</span></code> when it imports and reads, else
-<code class="docutils literal notranslate"><span class="pre">/proc/meminfo</span></code>; <code class="docutils literal notranslate"><span class="pre">unavailable</span></code> says why when neither gives a figure (a Mac
-without the <code class="docutils literal notranslate"><span class="pre">memory</span></code> extra).</p>
+<code class="docutils literal notranslate"><span class="pre">/proc/meminfo</span></code>, else on a Mac <code class="docutils literal notranslate"><span class="pre">sysctl</span></code> (<code class="docutils literal notranslate"><span class="pre">kern.memorystatus_level</span></code>, which needs
+no extra, so the spawn gate works out of the box there); <code class="docutils literal notranslate"><span class="pre">unavailable</span></code> says why when
+none gives a figure.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -435,7 +447,7 @@ without the <code class="docutils literal notranslate"><span class="pre">memory<
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=6279b97d"></script>
+      <script src="../_static/documentation_options.js?v=55813317"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

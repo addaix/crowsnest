@@ -13,7 +13,8 @@ The reading
 : [`reading()`](#crowsnest.pressure.reading) asks `ps.memory.system_memory()` (the `memory` extra): on macOS
   `kern.memorystatus_level` and the pressure level (1 normal, 2 warn, 4 critical), on
   Linux `MemAvailable / MemTotal`. Without `ps` it falls back to `/proc/meminfo`
-  ([`crowsnest.guard.meminfo()`](crowsnest.guard.html.md#crowsnest.guard.meminfo)), so Linux needs no extra. Swap in use is **not** a
+  ([`crowsnest.guard.meminfo()`](crowsnest.guard.html.md#crowsnest.guard.meminfo)), so Linux needs no extra, and on a Mac to
+  `sysctl -n kern.memorystatus_level hw.memsize` (`sysctl=` seam), so neither needs one. Swap in use is **not** a
   signal: on macOS it stays high for hours after the pressure that filled it.
 
 Strained
@@ -39,17 +40,18 @@ Seams: `read=` (`() -> mapping` or a dataclass like `ps.memory.SystemMemory`),
 | [`STRAINED_LEVELS`](#crowsnest.pressure.STRAINED_LEVELS)   | macOS pressure levels (`kern.memorystatus_vm_pressure_level`) that count as strain.   |
 |--------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`FIELDS`](#crowsnest.pressure.FIELDS)            | The fields a reading carries.                                                         |
+| [`SYSCTL_TIMEOUT_S`](#crowsnest.pressure.SYSCTL_TIMEOUT_S)  | Seconds before a `sysctl` read is given up on.                                        |
 | [`RECHECK_HOURS`](#crowsnest.pressure.RECHECK_HOURS)     | Hours before a strain that found nothing to close (or failed to look) looks again.    |
 
 ### Functions
 
-| [`check`](#crowsnest.pressure.check)(\*, below_percent, every_hours[, read, ...])   | One pressure check, for `guard tick`: the reading, the strain, and any proposal.                                                                                            |
-|-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`close_line`](#crowsnest.pressure.close_line)(found)                                    | `finished()`'s finished, not archivable sessions as one close line, oldest idle first.                                                                                      |
-| [`dflt_read`](#crowsnest.pressure.dflt_read)()                                          | This machine's reading: `ps.memory` when it imports and reads, else `/proc/meminfo`; `unavailable` says why when neither gives a figure (a Mac without the `memory` extra). |
-| [`number`](#crowsnest.pressure.number)(value)                                        | `value` as a finite float, or `None` (a bool, a string, NaN are no figure).                                                                                                 |
-| [`reading`](#crowsnest.pressure.reading)(\*[, read])                                  | One reading, never an exception: `{"error": ...}` when it cannot be read.                                                                                                   |
-| [`strained`](#crowsnest.pressure.strained)(got, \*, below_percent)                     | Why the machine is short of memory, or `None`.                                                                                                                              |
+| [`check`](#crowsnest.pressure.check)(\*, below_percent, every_hours[, read, ...])   | One pressure check, for `guard tick`: the reading, the strain, and any proposal.                                                                                                                                                                              |
+|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`close_line`](#crowsnest.pressure.close_line)(found)                                    | `finished()`'s finished, not archivable sessions as one close line, oldest idle first.                                                                                                                                                                        |
+| [`dflt_read`](#crowsnest.pressure.dflt_read)(\*[, sysctl])                              | This machine's reading: `ps.memory` when it imports and reads, else `/proc/meminfo`, else on a Mac `sysctl` (`kern.memorystatus_level`, which needs no extra, so the spawn gate works out of the box there); `unavailable` says why when none gives a figure. |
+| [`number`](#crowsnest.pressure.number)(value)                                        | `value` as a finite float, or `None` (a bool, a string, NaN are no figure).                                                                                                                                                                                   |
+| [`reading`](#crowsnest.pressure.reading)(\*[, read])                                  | One reading, never an exception: `{"error": ...}` when it cannot be read.                                                                                                                                                                                     |
+| [`strained`](#crowsnest.pressure.strained)(got, \*, below_percent)                     | Why the machine is short of memory, or `None`.                                                                                                                                                                                                                |
 
 ### crowsnest.pressure.FIELDS *= ('available_percent', 'pressure', 'swap_used', 'total')*
 
@@ -62,6 +64,10 @@ Hours before a strain that found nothing to close (or failed to look) looks agai
 ### crowsnest.pressure.STRAINED_LEVELS *= frozenset({2, 4})*
 
 macOS pressure levels (`kern.memorystatus_vm_pressure_level`) that count as strain.
+
+### crowsnest.pressure.SYSCTL_TIMEOUT_S *= 5.0*
+
+Seconds before a `sysctl` read is given up on.
 
 ### crowsnest.pressure.check(, below_percent, every_hours, read=None, finished, notify=None, state_path, now=None)
 
@@ -90,11 +96,12 @@ the push went out); `cooling` when a proposal was made within `every_hours`.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### crowsnest.pressure.dflt_read()
+### crowsnest.pressure.dflt_read(, sysctl=None)
 
 This machine’s reading: `ps.memory` when it imports and reads, else
-`/proc/meminfo`; `unavailable` says why when neither gives a figure (a Mac
-without the `memory` extra).
+`/proc/meminfo`, else on a Mac `sysctl` (`kern.memorystatus_level`, which needs
+no extra, so the spawn gate works out of the box there); `unavailable` says why when
+none gives a figure.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
