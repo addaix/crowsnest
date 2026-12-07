@@ -11,7 +11,8 @@ The reading
     :func:`reading` asks ``ps.memory.system_memory()`` (the ``memory`` extra): on macOS
     ``kern.memorystatus_level`` and the pressure level (1 normal, 2 warn, 4 critical), on
     Linux ``MemAvailable / MemTotal``. Without ``ps`` it falls back to ``/proc/meminfo``
-    (:func:`crowsnest.guard.meminfo`), so Linux needs no extra. Swap in use is **not** a
+    (:func:`crowsnest.guard.meminfo`), so Linux needs no extra, and on a Mac to
+    ``sysctl -n kern.memorystatus_level hw.memsize`` (``sysctl=`` seam), so neither needs one. Swap in use is **not** a
     signal: on macOS it stays high for hours after the pressure that filled it.
 Strained
     :func:`strained`: available memory below ``[guard] pressure_below_percent``, or a
@@ -38,6 +39,8 @@ import json
 import math
 import os
 import shlex
+import subprocess
+import sys
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -47,6 +50,9 @@ STRAINED_LEVELS = frozenset({2, 4})
 
 #: The fields a reading carries.
 FIELDS = ("available_percent", "pressure", "swap_used", "total")
+
+#: Seconds before a ``sysctl`` read is given up on.
+SYSCTL_TIMEOUT_S = 5.0
 
 #: Hours before a strain that found nothing to close (or failed to look) looks again.
 RECHECK_HOURS = 1.0
@@ -77,10 +83,56 @@ def _from_meminfo(mem: Mapping[str, int]) -> dict:
     }
 
 
-def dflt_read() -> dict:
+def _run_sysctl() -> str:
+    """``kern.memorystatus_level`` then ``hw.memsize``, one per line; ``""`` off macOS or on any failure."""
+    if sys.platform != "darwin":
+        return ""
+    try:
+        done = subprocess.run(
+            ["sysctl", "-n", "kern.memorystatus_level", "hw.memsize"],
+            capture_output=True,
+            text=True,
+            timeout=SYSCTL_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
+def _from_sysctl(text: str) -> dict:
+    """A reading from the two ``sysctl`` lines: the free percentage, then the total bytes.
+
+    >>> _from_sysctl('42\\n17179869184\\n')['available_percent']
+    42.0
+    >>> _from_sysctl('')['available_percent'] is None
+    True
+    >>> _from_sysctl('142\\n17179869184')['available_percent'] is None
+    True
+    """
+    lines = text.split()
+    percent = total = None
+    if len(lines) == 2:
+        try:
+            percent, total = float(lines[0]), int(lines[1])
+        except ValueError:
+            percent = total = None
+    if percent is not None and not 0 <= percent <= 100:
+        percent = total = None
+    return {
+        "available_percent": percent,
+        "pressure": None,
+        "swap_used": None,
+        "total": total,
+        "source": "sysctl",
+    }
+
+
+def dflt_read(*, sysctl: Callable[[], str] | None = None) -> dict:
     """This machine's reading: ``ps.memory`` when it imports and reads, else
-    ``/proc/meminfo``; ``unavailable`` says why when neither gives a figure (a Mac
-    without the ``memory`` extra)."""
+    ``/proc/meminfo``, else on a Mac ``sysctl`` (``kern.memorystatus_level``, which needs
+    no extra, so the spawn gate works out of the box there); ``unavailable`` says why when
+    none gives a figure."""
     try:
         from ps.memory import system_memory
 
@@ -90,6 +142,8 @@ def dflt_read() -> dict:
         from crowsnest.guard import meminfo
 
         got = _from_meminfo(meminfo())
+    if got["available_percent"] is None:
+        got = _from_sysctl((sysctl or _run_sysctl)())
     if got["available_percent"] is None:
         got["unavailable"] = "no memory figure here: install crowsnest[memory]"
     return got
