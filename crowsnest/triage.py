@@ -495,7 +495,9 @@ _UNSAID = re.compile(
     r"|remaining|yet|but|except|open(?:ed)?|running|will|to be|after|partial(?:ly)?"
     r"|partly|mostly|only|phase \d+|\d+ of \d+|\d+/\d+|next|needs?|needed|for now|later"
     r"|tbd|follow-?up|fail(?:s|ed|ing|ures?)?|red|abandon(?:ed)?|revert(?:ed)?|gave up"
-    r"|manual|sign-?here|the (?:user|owner)|for (?:you|thor))\b"
+    r"|manual|sign-?here|the (?:user|owner)|for (?:you|thor)"
+    # work still in a hand: "I'm fixing it now", "#13 is mine", "held", "blocks the merge" (#356)
+    r"|fixing|i'm|i'll|mine|held|blocks|tomorrow)\b"
 )
 
 #: "No" or "nothing" in front of a word answers it: "no open PRs", "nothing pending",
