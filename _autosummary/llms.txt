@@ -19,6 +19,7 @@
 - [crowsnest.changeset](crowsnest.changeset.html.md): Cross-repository change sets: validate the set together before any of it lands (#314).
 - [crowsnest.claims](crowsnest.claims.html.md): A session’s own “I can be archived” signal, kept by session id (#303).
 - [crowsnest.config](crowsnest.config.html.md): The homes a roster covers, and the &#96;claude&#96; a spawn starts – what a config file says.
+- [crowsnest.configget](crowsnest.configget.html.md): Read one value from the config file, from a shell, read-only (#526).
 - [crowsnest.conflictwarn](crowsnest.conflictwarn.html.md): Early conflict warning: when a change opens as a PR, say what it will collide with (#305).
 - [crowsnest.courier](crowsnest.courier.html.md): The console’s courier with no LLM: carry an owner-served console store both ways.
 - [crowsnest.dependsguard](crowsnest.dependsguard.html.md): Land in order across repositories: refuse a merge whose declared dependencies are not in (#309).

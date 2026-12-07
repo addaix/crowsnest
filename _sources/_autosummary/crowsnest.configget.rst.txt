@@ -1,0 +1,20 @@
+crowsnest.configget
+===================
+
+.. automodule:: crowsnest.configget
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SECTIONS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      get
+      is_set
+      render
+   

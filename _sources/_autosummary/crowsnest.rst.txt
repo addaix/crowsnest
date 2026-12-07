@@ -50,6 +50,7 @@
    changeset
    claims
    config
+   configget
    conflictwarn
    courier
    dependsguard
