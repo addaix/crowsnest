@@ -202,7 +202,8 @@ def _here(tmp_path, *, inbound="accept", status="idle", domain=""):
 
 
 def _env(text="hi"):
-    return switchboard.envelope(text, sender="claude-ai")
+    """What a hop sends: the courier's wrapper as ``far_text`` leaves it (#482)."""
+    return switchboard.far_text(switchboard.envelope(text, sender="claude-ai"))
 
 
 def _post(tmp_path, session, text=None, *, now=None):
@@ -548,7 +549,7 @@ def test_the_far_side_logs_its_real_caller_even_under_an_ssh_login(tmp_path, mon
 
 
 def test_the_far_side_names_the_wrappers_sender_as_from(tmp_path):
-    _post(tmp_path, _here(tmp_path), switchboard.envelope("hi", sender="claude-ai"))
+    _post(tmp_path, _here(tmp_path), _env("hi"))
     (line,) = _events(tmp_path)
     assert line["from"] == "claude-ai"  # claimed, as a local tell's is
 
