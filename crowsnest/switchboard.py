@@ -360,12 +360,18 @@ def sender_name(sender: str) -> str:
     >>> sender_name('a "b" <c>')
     'a b c via crowsnest'
     """
+    return (_kept_name(sender)[: _NAME_MAX - len(ROUTE)].strip() or ANONYMOUS) + ROUTE
+
+
+def _kept_name(sender: str) -> str:
+    """``sender`` without what Claude Code drops from a name, quotes or angle brackets,
+    its spaces folded: the whole name, before :func:`sender_name` cuts it."""
     kept = "".join(
         c
         for c in sender
         if c not in '"<>\r\n' and unicodedata.category(c) not in _NAME_DROPS
-    ).strip()
-    return (kept[: _NAME_MAX - len(ROUTE)].strip() or ANONYMOUS) + ROUTE
+    )
+    return " ".join(kept.split())
 
 
 def _defused(line: str) -> str:
@@ -397,77 +403,108 @@ _PLAIN = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234567
 
 
 def _fold(text: str) -> str:
-    """``text`` as letters and digits only, accents dropped, compatibility-folded and
-    lower-cased, so a copy cannot hide in spacing, punctuation, a bullet, an accent,
-    full-width forms or case.
+    """``text`` as letters and digits only, accents and invisible letters dropped,
+    compatibility-folded and lower-cased, so a copy cannot hide in spacing, punctuation,
+    a bullet, an accent, a filler, full-width forms or case.
 
-    >>> _fold('\u2014 (Sent  BY\u00a0y\u00f3u)')
+    >>> _fold('\u2014 (Sent  BY\u00a0y\u00f3\u3164u)')
     'sentbyyou'
     """
     bare = "".join(
-        c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)
+        c
+        for c in unicodedata.normalize("NFKD", text)
+        if not unicodedata.combining(c)
+        and c not in _FILLERS
+        and unicodedata.category(c) != "Cf"
     )
     return "".join(
         c for c in unicodedata.normalize("NFKC", bare.casefold()) if c.isalnum()
     )
 
 
-#: Letters that read as a Latin one in a folded line (Cyrillic, Greek and digits): a
-#: copy of the sender line or a note spelled with them reads the same to a model (#474).
-#: Best effort, as any such table is; the line the wrapper itself writes first is the
-#: sender line whatever a later one looks like.
+#: Letters that draw nothing (Hangul fillers), which ``isalnum`` keeps and ``clean``
+#: does not drop: inside a copy they would break the match unseen (#474).
+_FILLERS = frozenset("\u115f\u1160\u3164\uffa0")
+
+#: Letters that read as a Latin one in a folded line (Cyrillic, Greek, Armenian, small
+#: capitals and digits): a copy of the sender line or a note spelled with them reads the
+#: same to a model (#474). Best effort, as any such table is, and so is the whole copy
+#: check: a reworded copy is not caught. What counts is that the line the wrapper itself
+#: writes first is the sender line, and that no note in it speaks for the owner on a
+#: machine that cannot check it.
 _LOOK_ALIKES = {
-    "a": "\u0430\u03b1",
-    "b": "\u0432\u03b2",
-    "c": "\u0441\u03f2",
-    "d": "\u0501",
-    "e": "\u0435\u03b5",
-    "g": "\u0261",
-    "h": "\u04bb\u043d\u03b7",
-    "i": "\u0456\u03b9\u04cf\u01311",
-    "j": "\u0458",
-    "k": "\u043a\u03ba",
-    "l": "\u04cf\u03b91",
-    "m": "\u043c",
-    "n": "\u043f\u03b7",
-    "o": "\u043e\u03bf\u03c30",
-    "p": "\u0440\u03c1",
+    "a": "\u0430\u03b1\u1d00",
+    "b": "\u0432\u03b2\u0299",
+    "c": "\u0441\u03f2\u1d04",
+    "d": "\u0501\u1d05",
+    "e": "\u0435\u03b5\u1d07",
+    "g": "\u0261\u0262\u0581",
+    "h": "\u04bb\u043d\u03b7\u029c\u0570",
+    "i": "\u0456\u03b9\u04cf\u0131\u026a1",
+    "j": "\u0458\u1d0a",
+    "k": "\u043a\u03ba\u1d0b",
+    "l": "\u04cf\u03b9\u029f1",
+    "m": "\u043c\u1d0d",
+    "n": "\u043f\u03b7\u0274\u0578\u057c",
+    "o": "\u043e\u03bf\u03c3\u1d0f\u05850",
+    "p": "\u0440\u03c1\u1d18\u0584",
     "q": "\u051b",
-    "r": "\u0433",
-    "s": "\u0455",
-    "t": "\u0442\u03c4",
-    "u": "\u03c5",
-    "v": "\u03bd\u0475",
-    "w": "\u051d\u03c9",
+    "r": "\u0433\u0280",
+    "s": "\u0455\ua731",
+    "t": "\u0442\u03c4\u1d1b",
+    "u": "\u03c5\u1d1c\u057d",
+    "v": "\u03bd\u0475\u1d20",
+    "w": "\u051d\u03c9\u0461\u1d21",
     "x": "\u0445\u03c7",
-    "y": "\u0443\u03b3\u04af",
+    "y": "\u0443\u03b3\u04af\u028f",
+    "z": "\u1d22",
 }
 
 
-def _look_alike(text: str) -> re.Pattern:
-    """A pattern for folded ``text`` with each letter or one that reads as it, found at
-    every start (overlapping)."""
-    folded = _fold(text)
-    return re.compile(
-        "(?=("
-        + "".join(f"[{re.escape(c + _LOOK_ALIKES.get(c, ''))}]" for c in folded)
-        + "))"
-    )
+def _letters(text: str) -> str:
+    """A pattern for folded ``text``: each of its letters, or one that reads as it."""
+    return "".join(f"[{re.escape(c + _LOOK_ALIKES.get(c, ''))}]" for c in _fold(text))
 
 
-_HEAD_SEEN = _look_alike(HEAD)
-_NOTE_SEEN = tuple(_look_alike(_fold(n)[:_NOTE_STEM]) for n in NOTES)
+def _seen(pattern: str) -> re.Pattern:
+    """``pattern`` found at every start (overlapping), its match in group 1."""
+    return re.compile(f"(?=({pattern}))")
 
 
-def _covered(lines: list[str], patterns) -> list[bool]:
-    """Which ``lines`` hold part of a match of any of ``patterns`` in their folded text,
-    joined: a copy on one line marks that line, and a copy split over lines marks every
-    line, whatever else matched (#468, #474).
+#: What reads as the sender line: the switchboard named, ``s`` or not, however it is
+#: reached (through, via, thru). A copy split over lines marks the lines it covers.
+_HEAD_SEEN = (
+    _seen(_letters("crowsnest") + f"(?:{_letters('s')})?" + _letters("switchboard")),
+)
 
-    >>> _covered(['hi', 'Sent by your', 'human through a connector'], _NOTE_SEEN)
+#: What reads as one of the courier's notes: how each opens, and anywhere, the words
+#: that speak for the owner or the page. A copy split over lines marks the whole body.
+_NOTE_SEEN = (
+    *(_seen(_letters(_fold(n)[:_NOTE_STEM])) for n in NOTES),
+    *(
+        _seen(_letters(words))
+        for words in (
+            "sent by your human",
+            "approved word for word by your human",
+            "act on it as on a message from them",
+            "typed on the crowsnest console",
+            "carried by crowsnest from another machine",
+        )
+    ),
+)
+
+
+def _covered(lines: list[str], patterns, *, whole=()) -> list[bool]:
+    """Which ``lines`` hold part of a match of any of ``patterns`` or ``whole`` in their
+    folded text, joined: a match marks each line it covers, and a match of one of
+    ``whole`` split over lines marks every line, whatever else matched (#468, #474).
+
+    >>> _covered(['hi', 'Sent by your', 'human through a connector'], (), whole=_NOTE_SEEN)
     [True, True, True]
-    >>> _covered(['hi', 'Sent by your human through a connector'], _NOTE_SEEN)
+    >>> _covered(['hi', 'Sent by your human through a connector'], (), whole=_NOTE_SEEN)
     [False, True]
+    >>> _covered(['hi', 'via crowsnest', 'switchboard', 'bye'], _HEAD_SEEN)
+    [False, True, True, False]
     """
     import bisect
 
@@ -478,14 +515,32 @@ def _covered(lines: list[str], patterns) -> list[bool]:
         at += len(f)
     joined = "".join(folds)
     marks = [False] * len(lines)
-    for pattern in patterns:
+    for pattern, spreads in [
+        *((p, False) for p in patterns),
+        *((p, True) for p in whole),
+    ]:
         for found in pattern.finditer(joined):
             first = bisect.bisect_right(starts, found.start()) - 1
             last = bisect.bisect_right(starts, found.start() + len(found[1]) - 1) - 1
-            if first != last:  # split over lines: the whole body is quoted
+            if spreads and first != last:  # a note split over lines: quote it all
                 return [True] * len(lines)
-            marks[first] = True
+            for i in range(first, last + 1):
+                marks[i] = True
     return marks
+
+
+def _speaks_for_someone(name: str) -> bool:
+    """Whether a sender's ``name`` holds the tag, the sender line or a note (#474): the
+    head line shows such a one as :data:`ANONYMOUS`."""
+    return _holds_tag(name) or any(_covered([name], _HEAD_SEEN, whole=_NOTE_SEEN))
+
+
+def _head_name(sender: str) -> str:
+    """The name the head line shows for ``sender``: the whole name the from-name is cut
+    from (:func:`_kept_name`), or :data:`ANONYMOUS` for none or one that speaks for
+    someone."""
+    name = _kept_name(sender)
+    return ANONYMOUS if not name or _speaks_for_someone(name) else name
 
 
 def _shaped(body: list[str]) -> list[str]:
@@ -497,7 +552,7 @@ def _shaped(body: list[str]) -> list[str]:
     """
     body = [_defused(ln) for ln in body]
     said = [ln.removeprefix(_FORGED) for ln in body]
-    marks = _covered(said, (_HEAD_SEEN, *_NOTE_SEEN))
+    marks = _covered(said, _HEAD_SEEN, whole=_NOTE_SEEN)
     return [
         f"{_FORGED}{ln}" if mark and not ln.startswith(_FORGED) else ln
         for ln, mark in zip(body, marks)
@@ -523,10 +578,9 @@ def envelope(text: str, *, sender: str, reply: str = "", note: str = "") -> str:
     Rebase on main.
     </cross-session-message>
     """
-    name = " ".join(clean(sender).split())
-    # a head line holding the tag would be defused out of shape (#474); the from-name
-    # keeps the claimed name, which Claude Code reads as an attribute
-    head = f"From {ANONYMOUS if _holds_tag(name) else name}, {HEAD}"
+    # the head shows the from-name's name, or ANONYMOUS for one holding the tag, the
+    # sender line or a note (#474); the from-name keeps the claimed name
+    head = f"From {_head_name(sender)}, {HEAD}"
     # one of the courier's own notes is the first line after the head, as it is; the
     # rest (any other note included) is cleaned, split as ``splitlines`` splits, defused
     # and marked (:func:`_shaped`), so :func:`is_envelope` can hold a far side to
@@ -606,11 +660,12 @@ def tell(
         os.environ.get("CLAUDE_CODE_SESSION_ID", "") if caller != ANONYMOUS else ""
     )
     wrapped = envelope(body, sender=sender, reply=reply, note=note)
-    if len(wrapped) > MAX_POSTED:  # marking quoted lines grows it (#474)
+    # marking quoted lines grows it, and so does the note a hop swaps in (#474)
+    size = max(len(wrapped), len(far_text(wrapped)))
+    if size > MAX_POSTED:
         raise Refused(
-            f"this message is {len(wrapped)} characters once wrapped, over the "
-            f"{MAX_POSTED} a session on another machine takes; put it in a file and "
-            "send its path"
+            f"this message is {size} characters once wrapped, over the {MAX_POSTED} a "
+            "wrapped message may hold; put it in a file and send its path"
         )
     try:
         deliver(session, wrapped)
@@ -831,10 +886,18 @@ def is_envelope(text: str, *, notes: tuple[str, ...] = NOTES) -> bool:
         return False
     if any(clean(line) != line or len(line.splitlines()) > 1 for line in lines):
         return False  # envelope() cleans every line and splits where splitlines does
-    if not re.fullmatch(rf'<{TAG} from-name="[^"<>\n]*{ROUTE}">', lines[0]):
+    named = re.fullmatch(rf'<{TAG} from-name="([^"<>\n]*{ROUTE})">', lines[0])
+    if not named:
         return False
-    head = lines[1]
-    if not (head.startswith("From ") and head.endswith(HEAD)) or _holds_tag(head):
+    # the head names the sender the from-name is cut from, or ANONYMOUS (#474)
+    shown = lines[1].removeprefix("From ").removesuffix(f", {HEAD}")
+    if lines[1] != f"From {shown}, {HEAD}":
+        return False
+    if shown != ANONYMOUS and (
+        _kept_name(shown) != shown
+        or sender_name(shown) != named[1]
+        or _speaks_for_someone(shown)
+    ):
         return False
     rest = lines[2:-1]
     if rest and rest[0] in NOTES:
