@@ -2969,6 +2969,7 @@ def revive(
     resume_prompt: str = tools.DFLT_RESUME_PROMPT,
     home: str | None = None,
     confirm: float = tools.DFLT_CONFIRM_S,
+    trust: bool = False,
 ) -> str:
     """Make sure a session named NAME runs: resume the last one under that name, else start one.
 
@@ -2990,6 +2991,8 @@ def revive(
     `--confirm N` watches a resumed process N seconds before saying it resumed: one that
     exits is resumed once more, and one that exits again fails, saying why, and starts
     nothing fresh, so its link is kept for the next try (#347). At most 120.
+    `--trust` accepts the folder's trust dialog, as `spawn --trust` does: a session that
+    ran in a worktree under bypass permissions never recorded it.
     """
     if not cwd:
         raise ValueError("revive requires --cwd <dir>")
@@ -3003,6 +3006,7 @@ def revive(
         resume_prompt=resume_prompt,
         home=home,
         confirm=confirm,
+        trust=trust,
     )
     link = r["session_url"] or "no Remote Control link"
     same = " (same link)" if r["action"] == "resumed" and r["same_link"] else ""
@@ -3034,6 +3038,7 @@ def revive_killed(
     home: str | None = None,
     armed: bool = False,
     confirm: float = tools.DFLT_CONFIRM_S,
+    trust: bool = False,
 ) -> str:
     """Reboot recovery: resume every unfinished session whose process is gone, each on its own model and effort.
 
@@ -3053,6 +3058,7 @@ def revive_killed(
     `crowsnest watch`): it was idle only between events, and its watcher died with it.
 
     `--confirm N` watches each resumed process N seconds, as `revive --confirm` does.
+    `--trust` accepts each folder's trust dialog, as `revive --trust` does.
     """
     statuses = tuple(x.strip() for x in status.split(",") if x.strip())
     got = tools.revive_killed(
@@ -3064,6 +3070,7 @@ def revive_killed(
         resume_prompt=resume_prompt,
         armed=armed,
         confirm=confirm,
+        trust=trust,
     )
 
     def row(k: dict) -> str:
