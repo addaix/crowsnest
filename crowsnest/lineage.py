@@ -173,6 +173,7 @@ SPAWN_VALUE_FLAGS = frozenset(
         "--resume",
         "--touches",
         "--reports-to",
+        "--max-live",
     }
 )
 

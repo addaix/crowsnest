@@ -168,9 +168,11 @@ def spawn_argv(
     model: str | None = None,
     effort: str = "",
     add_dirs: str = "",
+    max_live: int = 0,
     binary: str = "crowsnest",
 ) -> list[str]:
-    """The command one run executes. Values are joined to their flags.
+    """The command one run executes. Values are joined to their flags. ``max_live`` (0:
+    :data:`MAX_LIVE`) is how many runs may be open at once (#375).
 
     >>> spawn_argv('weekly-review', cwd='/w', prompt='-review', home='/h',
     ...            permission_mode='')  # doctest: +NORMALIZE_WHITESPACE
@@ -188,6 +190,8 @@ def spawn_argv(
         argv.append(f"--effort={effort}")
     if add_dirs:
         argv.append(f"--add-dirs={add_dirs}")
+    if max_live:
+        argv.append(f"--max-live={max_live}")
     return [*argv, f"--prompt={prompt}"]
 
 
@@ -228,12 +232,14 @@ def add(
     effort: str = "",
     add_dirs: str = "",
     confirmed_by: str = "",
+    max_live: int = 0,
     replace: bool = False,
     dry_run: bool = False,
     scheduler=None,
     binary: str = "crowsnest",
 ) -> dict:
     """Start session ``name`` in ``cwd`` with ``prompt`` every ``every`` (or on ``cron``).
+    ``max_live`` (0: :data:`MAX_LIVE`) caps the runs open at once.
 
     A schedule starts an agent unattended, so a real one (not ``dry_run``) needs
     ``confirmed_by``: who asked for it. Returns whenthen's answer (``echo``,
@@ -244,6 +250,8 @@ def add(
         raise ValueError("say when: exactly one of --every (1w, 1d) or --cron")
     if not prompt.strip():
         raise ValueError("a scheduled session needs its prompt")
+    if max_live < 0:
+        raise ValueError(f"--max-live is a count of open runs, not {max_live}")
     if not dry_run and not confirmed_by.strip():
         raise ValueError(
             "a schedule starts an agent unattended: say who asked for it with "
@@ -258,6 +266,7 @@ def add(
         model=model,
         effort=effort,
         add_dirs=add_dirs,
+        max_live=max_live,
         binary=binary,
     )
     job = job_name(name)
@@ -294,7 +303,9 @@ def schedule_of(
     name = target_of(argv)
     if name is None:
         return None
-    home = _value(crowsnest_args(argv) or [], "--home")
+    args = crowsnest_args(argv) or []
+    home = _value(args, "--home")
+    cap = _value(args, "--max-live")
     runs = list(shown.get("runs") or []) if runs is None else list(runs)
     newest = runs[0] if runs else {}
     ok_at = last_ok(runs)
@@ -311,6 +322,7 @@ def schedule_of(
         "last_at": newest.get("started_at") or newest.get("scheduled_for"),
         "last_ok_at": ok_at.isoformat(timespec="seconds") if ok_at else None,
         "open_runs": open_runs(name, sessions_of(home)),
+        "max_live": int(cap) if cap and cap.isdigit() and int(cap) else MAX_LIVE,
     }
 
 

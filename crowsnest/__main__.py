@@ -2324,6 +2324,7 @@ def spawn(
     touches: str = "",
     strict: bool = False,
     scheduled: bool = False,
+    max_live: int = 0,
     reports_to: str = "",
 ) -> str:
     """Start a named session in `--cwd`; waits for it to register, then prints its row.
@@ -2400,7 +2401,7 @@ def spawn(
     `--scheduled` makes this one run of schedule NAME (`crowsnest schedule add`, #225): the
     session is named `NAME-YYYYMMDD-HHMM`, and nothing starts (exit 79, `skipped: ...`)
     while an earlier run of NAME in that account is still at work or waiting, or while
-    two runs of it are open at all.
+    two runs of it are open at all (`--max-live N` raises that, as the schedule says).
     """
     if not cwd:
         raise ValueError("spawn requires --cwd <dir>")
@@ -2414,7 +2415,9 @@ def spawn(
         # One home for the check and the spawn: the check must read where it starts.
         where = account_home(home=home, profile=profile)
         home, profile = (str(where) if where is not None else None), ""
-        why = _schedule.blocked(name, tools.sessions(home=home))
+        why = _schedule.blocked(
+            name, tools.sessions(home=home), max_live=max_live or _schedule.MAX_LIVE
+        )
         if why:
             print(f"skipped: {why}")
             raise SystemExit(_schedule.EX_SKIPPED)
@@ -3434,6 +3437,7 @@ def schedule_add(
     profile: str = "",
     permission_mode: str | None = None,
     confirmed_by: str = "",
+    max_live: int = 0,
     replace: bool = False,
     dry_run: bool = False,
     json: bool = False,
@@ -3447,6 +3451,7 @@ def schedule_add(
     `spawn` would pick here). `--model` defaults as `spawn`'s does. The prompt is
     `--prompt`, `--prompt-file`, or stdin. A schedule starts an agent unattended:
     `--confirmed-by WHO` says who asked for it (`-d` first to read the echo line).
+    `--max-live N` lets N runs be open at once (default 2).
     `crowsnest schedule ls` lists them.
     """
     if not cwd:
@@ -3468,6 +3473,7 @@ def schedule_add(
         profile=profile,
         permission_mode=permission_mode,
         confirmed_by=confirmed_by,
+        max_live=max_live,
         replace=replace,
         dry_run=dry_run,
     )
