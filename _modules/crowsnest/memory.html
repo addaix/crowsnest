@@ -279,300 +279,407 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="85">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">4</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">[:</span><span class="mi">3</span><span class="p">]):</span>
 </span><span data-line="86">            <span class="k">continue</span>
 </span><span data-line="87">        <span class="n">pid</span><span class="p">,</span> <span class="n">ppid</span><span class="p">,</span> <span class="n">rss</span> <span class="o">=</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">[:</span><span class="mi">3</span><span class="p">])</span>
-</span><span data-line="88">        <span class="n">procs</span><span class="p">[</span><span class="n">pid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="89">            <span class="s2">"ppid"</span><span class="p">:</span> <span class="n">ppid</span><span class="p">,</span>
-</span><span data-line="90">            <span class="s2">"rss_kb"</span><span class="p">:</span> <span class="n">rss</span><span class="p">,</span>
-</span><span data-line="91">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">parts</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span>
-</span><span data-line="92">        <span class="p">}</span>
-</span><span data-line="93">    <span class="k">return</span> <span class="n">procs</span></div>
+</span><span data-line="88">        <span class="n">path</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="89">        <span class="n">procs</span><span class="p">[</span><span class="n">pid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="90">            <span class="s2">"ppid"</span><span class="p">:</span> <span class="n">ppid</span><span class="p">,</span>
+</span><span data-line="91">            <span class="s2">"rss_kb"</span><span class="p">:</span> <span class="n">rss</span><span class="p">,</span>
+</span><span data-line="92">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">path</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span>
+</span><span data-line="93">            <span class="s2">"path"</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span>
+</span><span data-line="94">        <span class="p">}</span>
+</span><span data-line="95">    <span class="k">return</span> <span class="n">procs</span></div>
 
-</span><span data-line="94">
-</span><span data-line="95">
+</span><span data-line="96">
+</span><span data-line="97">
 <div class="viewcode-block" id="tree_of">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.memory.html#crowsnest.memory.tree_of">[docs]</a>
-</span><span data-line="96"><span class="k">def</span><span class="w"> </span><span class="nf">tree_of</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">procs</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">top</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">TOP_CHILDREN</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="97"><span class="w">    </span><span class="sd">"""A process and its descendants: ``{rss_kb, self_kb, children_kb, children}``.</span>
-</span><span data-line="98">
-</span><span data-line="99"><span class="sd">    ``children`` is the ``top`` largest descendant command names, each</span>
-</span><span data-line="100"><span class="sd">    ``{name, count, rss_kb}``, biggest first. A root that is not in the listing counts 0.</span>
-</span><span data-line="101"><span class="sd">    A cycle in a (corrupt) listing is walked once.</span>
-</span><span data-line="102"><span class="sd">    """</span>
-</span><span data-line="103">    <span class="n">kids</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
-</span><span data-line="104">    <span class="k">for</span> <span class="n">pid</span><span class="p">,</span> <span class="n">proc</span> <span class="ow">in</span> <span class="n">procs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span data-line="105">        <span class="n">kids</span><span class="p">[</span><span class="n">proc</span><span class="p">[</span><span class="s2">"ppid"</span><span class="p">]]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
-</span><span data-line="106">    <span class="n">seen</span> <span class="o">=</span> <span class="p">{</span><span class="n">root</span><span class="p">}</span>
-</span><span data-line="107">    <span class="n">stack</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">kids</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="p">()))</span>
-</span><span data-line="108">    <span class="n">by_name</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="109">    <span class="k">while</span> <span class="n">stack</span><span class="p">:</span>
-</span><span data-line="110">        <span class="n">pid</span> <span class="o">=</span> <span class="n">stack</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
-</span><span data-line="111">        <span class="k">if</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
-</span><span data-line="112">            <span class="k">continue</span>
-</span><span data-line="113">        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
-</span><span data-line="114">        <span class="n">stack</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">kids</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="p">()))</span>
-</span><span data-line="115">        <span class="n">slot</span> <span class="o">=</span> <span class="n">by_name</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">procs</span><span class="p">[</span><span class="n">pid</span><span class="p">][</span><span class="s2">"name"</span><span class="p">],</span> <span class="p">{</span><span class="s2">"count"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"rss_kb"</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span>
-</span><span data-line="116">        <span class="n">slot</span><span class="p">[</span><span class="s2">"count"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="117">        <span class="n">slot</span><span class="p">[</span><span class="s2">"rss_kb"</span><span class="p">]</span> <span class="o">+=</span> <span class="n">procs</span><span class="p">[</span><span class="n">pid</span><span class="p">][</span><span class="s2">"rss_kb"</span><span class="p">]</span>
-</span><span data-line="118">    <span class="n">own</span> <span class="o">=</span> <span class="n">procs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rss_kb"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-</span><span data-line="119">    <span class="n">below</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="s2">"rss_kb"</span><span class="p">]</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">by_name</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
-</span><span data-line="120">    <span class="n">ranked</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">by_name</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="s2">"rss_kb"</span><span class="p">],</span> <span class="n">kv</span><span class="p">[</span><span class="mi">0</span><span class="p">]))[:</span><span class="n">top</span><span class="p">]</span>
-</span><span data-line="121">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="122">        <span class="s2">"rss_kb"</span><span class="p">:</span> <span class="n">own</span> <span class="o">+</span> <span class="n">below</span><span class="p">,</span>
-</span><span data-line="123">        <span class="s2">"self_kb"</span><span class="p">:</span> <span class="n">own</span><span class="p">,</span>
-</span><span data-line="124">        <span class="s2">"children_kb"</span><span class="p">:</span> <span class="n">below</span><span class="p">,</span>
-</span><span data-line="125">        <span class="s2">"children"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">n</span><span class="p">,</span> <span class="o">**</span><span class="n">v</span><span class="p">}</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">ranked</span><span class="p">],</span>
-</span><span data-line="126">    <span class="p">}</span></div>
+</span><span data-line="98"><span class="k">def</span><span class="w"> </span><span class="nf">tree_of</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">procs</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">top</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">TOP_CHILDREN</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="99"><span class="w">    </span><span class="sd">"""A process and its descendants: ``{rss_kb, self_kb, children_kb, children}``.</span>
+</span><span data-line="100">
+</span><span data-line="101"><span class="sd">    ``children`` is the ``top`` largest descendant command names, each</span>
+</span><span data-line="102"><span class="sd">    ``{name, count, rss_kb}``, biggest first. A root that is not in the listing counts 0.</span>
+</span><span data-line="103"><span class="sd">    A cycle in a (corrupt) listing is walked once.</span>
+</span><span data-line="104"><span class="sd">    """</span>
+</span><span data-line="105">    <span class="n">kids</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+</span><span data-line="106">    <span class="k">for</span> <span class="n">pid</span><span class="p">,</span> <span class="n">proc</span> <span class="ow">in</span> <span class="n">procs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="107">        <span class="n">kids</span><span class="p">[</span><span class="n">proc</span><span class="p">[</span><span class="s2">"ppid"</span><span class="p">]]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="108">    <span class="n">seen</span> <span class="o">=</span> <span class="p">{</span><span class="n">root</span><span class="p">}</span>
+</span><span data-line="109">    <span class="n">stack</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">kids</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="p">()))</span>
+</span><span data-line="110">    <span class="n">by_name</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="111">    <span class="k">while</span> <span class="n">stack</span><span class="p">:</span>
+</span><span data-line="112">        <span class="n">pid</span> <span class="o">=</span> <span class="n">stack</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+</span><span data-line="113">        <span class="k">if</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+</span><span data-line="114">            <span class="k">continue</span>
+</span><span data-line="115">        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="116">        <span class="n">stack</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">kids</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="p">()))</span>
+</span><span data-line="117">        <span class="n">slot</span> <span class="o">=</span> <span class="n">by_name</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">procs</span><span class="p">[</span><span class="n">pid</span><span class="p">][</span><span class="s2">"name"</span><span class="p">],</span> <span class="p">{</span><span class="s2">"count"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"rss_kb"</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span>
+</span><span data-line="118">        <span class="n">slot</span><span class="p">[</span><span class="s2">"count"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="119">        <span class="n">slot</span><span class="p">[</span><span class="s2">"rss_kb"</span><span class="p">]</span> <span class="o">+=</span> <span class="n">procs</span><span class="p">[</span><span class="n">pid</span><span class="p">][</span><span class="s2">"rss_kb"</span><span class="p">]</span>
+</span><span data-line="120">    <span class="n">own</span> <span class="o">=</span> <span class="n">procs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rss_kb"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="121">    <span class="n">below</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="s2">"rss_kb"</span><span class="p">]</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">by_name</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+</span><span data-line="122">    <span class="n">ranked</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">by_name</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="s2">"rss_kb"</span><span class="p">],</span> <span class="n">kv</span><span class="p">[</span><span class="mi">0</span><span class="p">]))[:</span><span class="n">top</span><span class="p">]</span>
+</span><span data-line="123">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="124">        <span class="s2">"rss_kb"</span><span class="p">:</span> <span class="n">own</span> <span class="o">+</span> <span class="n">below</span><span class="p">,</span>
+</span><span data-line="125">        <span class="s2">"self_kb"</span><span class="p">:</span> <span class="n">own</span><span class="p">,</span>
+</span><span data-line="126">        <span class="s2">"children_kb"</span><span class="p">:</span> <span class="n">below</span><span class="p">,</span>
+</span><span data-line="127">        <span class="s2">"children"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">n</span><span class="p">,</span> <span class="o">**</span><span class="n">v</span><span class="p">}</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">ranked</span><span class="p">],</span>
+</span><span data-line="128">    <span class="p">}</span></div>
 
-</span><span data-line="127">
-</span><span data-line="128">
-</span><span data-line="129"><span class="k">def</span><span class="w"> </span><span class="nf">_mb</span><span class="p">(</span><span class="n">kb</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span data-line="130">    <span class="k">return</span> <span class="nb">round</span><span class="p">(</span><span class="n">kb</span> <span class="o">/</span> <span class="mi">1024</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-</span><span data-line="131">
-</span><span data-line="132">
+</span><span data-line="129">
+</span><span data-line="130">
+</span><span data-line="131"><span class="k">def</span><span class="w"> </span><span class="nf">_mb</span><span class="p">(</span><span class="n">kb</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="132">    <span class="k">return</span> <span class="nb">round</span><span class="p">(</span><span class="n">kb</span> <span class="o">/</span> <span class="mi">1024</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+</span><span data-line="133">
+</span><span data-line="134">
 <div class="viewcode-block" id="measure">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.memory.html#crowsnest.memory.measure">[docs]</a>
-</span><span data-line="133"><span class="k">def</span><span class="w"> </span><span class="nf">measure</span><span class="p">(</span>
-</span><span data-line="134">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="135">    <span class="n">ps</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="136">    <span class="n">sessions</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="137">    <span class="n">machine</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="138">    <span class="n">top</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">TOP_CHILDREN</span><span class="p">,</span>
-</span><span data-line="139"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="140"><span class="w">    </span><span class="sd">"""The memory each live session of this machine holds, largest first.</span>
-</span><span data-line="141">
-</span><span data-line="142"><span class="sd">    ``{"sessions": [{session_id, label, pid, rss_mb, self_mb, children_mb, children}],</span>
-</span><span data-line="143"><span class="sd">    "total_mb", "machine"}``. ``machine`` is :func:`crowsnest.pressure.reading`'s mapping</span>
-</span><span data-line="144"><span class="sd">    (never an exception: ``{"error": ...}`` when it cannot be read). A session whose</span>
-</span><span data-line="145"><span class="sd">    process is not in the listing is listed with ``rss_mb`` 0 and ``gone: true``; a listing</span>
-</span><span data-line="146"><span class="sd">    that could not be read at all says so in ``error`` and lists no sizes.</span>
-</span><span data-line="147"><span class="sd">    """</span>
-</span><span data-line="148">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">pressure</span>
-</span><span data-line="149">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_local</span><span class="p">,</span> <span class="n">live_sessions</span><span class="p">,</span> <span class="n">pid_domain</span>
-</span><span data-line="150">
-</span><span data-line="151">    <span class="n">listing</span> <span class="o">=</span> <span class="p">(</span><span class="n">ps</span> <span class="ow">or</span> <span class="n">dflt_ps</span><span class="p">)()</span>
-</span><span data-line="152">    <span class="n">procs</span> <span class="o">=</span> <span class="n">parse_ps</span><span class="p">(</span><span class="n">listing</span><span class="p">)</span>
-</span><span data-line="153">    <span class="k">if</span> <span class="n">sessions</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="154">        <span class="n">here</span> <span class="o">=</span> <span class="n">pid_domain</span><span class="p">()</span>
-</span><span data-line="155">        <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live_sessions</span><span class="p">()</span> <span class="k">if</span> <span class="n">is_local</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">pid_domain</span><span class="p">,</span> <span class="n">here</span><span class="o">=</span><span class="n">here</span><span class="p">)]</span>
-</span><span data-line="156">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="157">        <span class="n">found</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">sessions</span><span class="p">())</span>
-</span><span data-line="158">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="159">    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
-</span><span data-line="160">        <span class="n">tree</span> <span class="o">=</span> <span class="n">tree_of</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span> <span class="n">procs</span><span class="p">,</span> <span class="n">top</span><span class="o">=</span><span class="n">top</span><span class="p">)</span>
-</span><span data-line="161">        <span class="n">row</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="162">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="163">            <span class="s2">"label"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
-</span><span data-line="164">            <span class="s2">"pid"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span>
-</span><span data-line="165">            <span class="s2">"rss_mb"</span><span class="p">:</span> <span class="n">_mb</span><span class="p">(</span><span class="n">tree</span><span class="p">[</span><span class="s2">"rss_kb"</span><span class="p">]),</span>
-</span><span data-line="166">            <span class="s2">"self_mb"</span><span class="p">:</span> <span class="n">_mb</span><span class="p">(</span><span class="n">tree</span><span class="p">[</span><span class="s2">"self_kb"</span><span class="p">]),</span>
-</span><span data-line="167">            <span class="s2">"children_mb"</span><span class="p">:</span> <span class="n">_mb</span><span class="p">(</span><span class="n">tree</span><span class="p">[</span><span class="s2">"children_kb"</span><span class="p">]),</span>
-</span><span data-line="168">            <span class="s2">"children"</span><span class="p">:</span> <span class="p">[</span>
-</span><span data-line="169">                <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">c</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="s2">"count"</span><span class="p">:</span> <span class="n">c</span><span class="p">[</span><span class="s2">"count"</span><span class="p">],</span> <span class="s2">"rss_mb"</span><span class="p">:</span> <span class="n">_mb</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s2">"rss_kb"</span><span class="p">])}</span>
-</span><span data-line="170">                <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">tree</span><span class="p">[</span><span class="s2">"children"</span><span class="p">]</span>
-</span><span data-line="171">            <span class="p">],</span>
-</span><span data-line="172">        <span class="p">}</span>
-</span><span data-line="173">        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">pid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">procs</span><span class="p">:</span>
-</span><span data-line="174">            <span class="n">row</span><span class="p">[</span><span class="s2">"gone"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="175">        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
-</span><span data-line="176">    <span class="n">rows</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="s2">"rss_mb"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]))</span>
-</span><span data-line="177">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="178">        <span class="s2">"sessions"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span>
-</span><span data-line="179">        <span class="s2">"total_mb"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"rss_mb"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">),</span> <span class="mi">1</span><span class="p">),</span>
-</span><span data-line="180">        <span class="s2">"machine"</span><span class="p">:</span> <span class="n">pressure</span><span class="o">.</span><span class="n">reading</span><span class="p">(</span><span class="n">read</span><span class="o">=</span><span class="n">machine</span><span class="p">),</span>
-</span><span data-line="181">    <span class="p">}</span>
-</span><span data-line="182">    <span class="k">if</span> <span class="ow">not</span> <span class="n">procs</span><span class="p">:</span>
-</span><span data-line="183">        <span class="n">out</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"the process listing could not be read"</span>
-</span><span data-line="184">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span data-line="135"><span class="k">def</span><span class="w"> </span><span class="nf">measure</span><span class="p">(</span>
+</span><span data-line="136">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="137">    <span class="n">ps</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="138">    <span class="n">sessions</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="139">    <span class="n">machine</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="140">    <span class="n">top</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">TOP_CHILDREN</span><span class="p">,</span>
+</span><span data-line="141"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="142"><span class="w">    </span><span class="sd">"""The memory each live session of this machine holds, largest first.</span>
+</span><span data-line="143">
+</span><span data-line="144"><span class="sd">    ``{"sessions": [{session_id, label, pid, rss_mb, self_mb, children_mb, children}],</span>
+</span><span data-line="145"><span class="sd">    "total_mb", "machine"}``. ``machine`` is :func:`crowsnest.pressure.reading`'s mapping</span>
+</span><span data-line="146"><span class="sd">    (never an exception: ``{"error": ...}`` when it cannot be read). A session whose</span>
+</span><span data-line="147"><span class="sd">    process is not in the listing is listed with ``rss_mb`` 0 and ``gone: true``; a listing</span>
+</span><span data-line="148"><span class="sd">    that could not be read at all says so in ``error`` and lists no sizes.</span>
+</span><span data-line="149"><span class="sd">    """</span>
+</span><span data-line="150">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">pressure</span>
+</span><span data-line="151">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_local</span><span class="p">,</span> <span class="n">live_sessions</span><span class="p">,</span> <span class="n">pid_domain</span>
+</span><span data-line="152">
+</span><span data-line="153">    <span class="n">listing</span> <span class="o">=</span> <span class="p">(</span><span class="n">ps</span> <span class="ow">or</span> <span class="n">dflt_ps</span><span class="p">)()</span>
+</span><span data-line="154">    <span class="n">procs</span> <span class="o">=</span> <span class="n">parse_ps</span><span class="p">(</span><span class="n">listing</span><span class="p">)</span>
+</span><span data-line="155">    <span class="k">if</span> <span class="n">sessions</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="156">        <span class="n">here</span> <span class="o">=</span> <span class="n">pid_domain</span><span class="p">()</span>
+</span><span data-line="157">        <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live_sessions</span><span class="p">()</span> <span class="k">if</span> <span class="n">is_local</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">pid_domain</span><span class="p">,</span> <span class="n">here</span><span class="o">=</span><span class="n">here</span><span class="p">)]</span>
+</span><span data-line="158">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="159">        <span class="n">found</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">sessions</span><span class="p">())</span>
+</span><span data-line="160">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="161">    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+</span><span data-line="162">        <span class="n">tree</span> <span class="o">=</span> <span class="n">tree_of</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span> <span class="n">procs</span><span class="p">,</span> <span class="n">top</span><span class="o">=</span><span class="n">top</span><span class="p">)</span>
+</span><span data-line="163">        <span class="n">row</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="164">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="165">            <span class="s2">"label"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
+</span><span data-line="166">            <span class="s2">"pid"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span>
+</span><span data-line="167">            <span class="s2">"rss_mb"</span><span class="p">:</span> <span class="n">_mb</span><span class="p">(</span><span class="n">tree</span><span class="p">[</span><span class="s2">"rss_kb"</span><span class="p">]),</span>
+</span><span data-line="168">            <span class="s2">"self_mb"</span><span class="p">:</span> <span class="n">_mb</span><span class="p">(</span><span class="n">tree</span><span class="p">[</span><span class="s2">"self_kb"</span><span class="p">]),</span>
+</span><span data-line="169">            <span class="s2">"children_mb"</span><span class="p">:</span> <span class="n">_mb</span><span class="p">(</span><span class="n">tree</span><span class="p">[</span><span class="s2">"children_kb"</span><span class="p">]),</span>
+</span><span data-line="170">            <span class="s2">"children"</span><span class="p">:</span> <span class="p">[</span>
+</span><span data-line="171">                <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">c</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="s2">"count"</span><span class="p">:</span> <span class="n">c</span><span class="p">[</span><span class="s2">"count"</span><span class="p">],</span> <span class="s2">"rss_mb"</span><span class="p">:</span> <span class="n">_mb</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s2">"rss_kb"</span><span class="p">])}</span>
+</span><span data-line="172">                <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">tree</span><span class="p">[</span><span class="s2">"children"</span><span class="p">]</span>
+</span><span data-line="173">            <span class="p">],</span>
+</span><span data-line="174">        <span class="p">}</span>
+</span><span data-line="175">        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">pid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">procs</span><span class="p">:</span>
+</span><span data-line="176">            <span class="n">row</span><span class="p">[</span><span class="s2">"gone"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="177">        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+</span><span data-line="178">    <span class="n">rows</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="s2">"rss_mb"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]))</span>
+</span><span data-line="179">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="180">        <span class="s2">"sessions"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span>
+</span><span data-line="181">        <span class="s2">"total_mb"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"rss_mb"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">),</span> <span class="mi">1</span><span class="p">),</span>
+</span><span data-line="182">        <span class="s2">"machine"</span><span class="p">:</span> <span class="n">pressure</span><span class="o">.</span><span class="n">reading</span><span class="p">(</span><span class="n">read</span><span class="o">=</span><span class="n">machine</span><span class="p">),</span>
+</span><span data-line="183">    <span class="p">}</span>
+</span><span data-line="184">    <span class="k">if</span> <span class="ow">not</span> <span class="n">procs</span><span class="p">:</span>
+</span><span data-line="185">        <span class="n">out</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"the process listing could not be read"</span>
+</span><span data-line="186">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span data-line="185">
-</span><span data-line="186">
-</span><span data-line="187"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="188"><span class="c1"># Orphans (#518): what a session left running after it exited. Proposed, never killed.</span>
-</span><span data-line="189">
-</span><span data-line="190"><span class="c1">#: The environment a Claude Code session gives every process it starts: its own pid and</span>
-</span><span data-line="191"><span class="c1">#: its session id. A process that still carries them after that pid is gone was left</span>
-</span><span data-line="192"><span class="c1">#: behind by a session that exited.</span>
-</span><span data-line="193"><span class="n">_CLAUDE_PID_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:^|[\s\0])CLAUDE_PID=(\d+)(?=[\s\0]|$)"</span><span class="p">)</span>
-</span><span data-line="194"><span class="n">_SESSION_ID_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-</span><span data-line="195">    <span class="sa">r</span><span class="s2">"(?:^|[\s\0])CLAUDE_CODE_SESSION_ID=([0-9A-Za-z-]{8,64})(?=[\s\0]|$)"</span>
-</span><span data-line="196"><span class="p">)</span>
-</span><span data-line="197">
-</span><span data-line="198"><span class="c1">#: Parents that adopt a process whose parent exited: init (Linux) and launchd (macOS).</span>
-</span><span data-line="199"><span class="n">_ADOPTERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="mi">1</span><span class="p">})</span>
-</span><span data-line="200">
-</span><span data-line="201">
+</span><span data-line="187">
+</span><span data-line="188">
+</span><span data-line="189"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="190"><span class="c1"># Orphans (#518): what a session left running after it exited. Proposed, never killed.</span>
+</span><span data-line="191">
+</span><span data-line="192"><span class="c1">#: The environment a Claude Code session gives every process it starts: its own pid and</span>
+</span><span data-line="193"><span class="c1">#: its session id. A process that still carries them after that pid is gone was left</span>
+</span><span data-line="194"><span class="c1">#: behind by a session that exited.</span>
+</span><span data-line="195"><span class="n">_CLAUDE_PID_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:^|[\s\0])CLAUDE_PID=(\d+)(?=[\s\0]|$)"</span><span class="p">)</span>
+</span><span data-line="196"><span class="n">_SESSION_ID_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="197">    <span class="sa">r</span><span class="s2">"(?:^|[\s\0])CLAUDE_CODE_SESSION_ID=([0-9A-Za-z-]{8,64})(?=[\s\0]|$)"</span>
+</span><span data-line="198"><span class="p">)</span>
+</span><span data-line="199">
+</span><span data-line="200"><span class="c1">#: Parents that adopt a process whose parent exited: init (Linux) and launchd (macOS).</span>
+</span><span data-line="201"><span class="n">_ADOPTERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="mi">1</span><span class="p">})</span>
+</span><span data-line="202">
+</span><span data-line="203"><span class="c1">#: Terminal multiplexers: a server started from inside a session keeps its</span>
+</span><span data-line="204"><span class="c1">#: ``CLAUDE_PID`` and outlives it by design, holding other sessions in its panes. Never</span>
+</span><span data-line="205"><span class="c1">#: an orphan, whatever its environment says (#547).</span>
+</span><span data-line="206"><span class="n">_MULTIPLEXERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+</span><span data-line="207">    <span class="p">{</span><span class="s2">"tmux"</span><span class="p">,</span> <span class="s2">"screen"</span><span class="p">,</span> <span class="s2">"zellij"</span><span class="p">,</span> <span class="s2">"dtach"</span><span class="p">,</span> <span class="s2">"abduco"</span><span class="p">,</span> <span class="s2">"mosh-server"</span><span class="p">,</span> <span class="s2">"ttyd"</span><span class="p">}</span>
+</span><span data-line="208"><span class="p">)</span>
+</span><span data-line="209"><span class="c1">#: Interpreters Claude Code may run under; their ``comm`` does not say what they run.</span>
+</span><span data-line="210"><span class="n">_RUNTIMES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"node"</span><span class="p">,</span> <span class="s2">"bun"</span><span class="p">})</span>
+</span><span data-line="211">
+</span><span data-line="212">
+</span><span data-line="213"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_command</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="214"><span class="w">    </span><span class="sd">"""A process's full command line, ``""`` when it cannot be read."""</span>
+</span><span data-line="215">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="216">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span data-line="217">            <span class="p">(</span><span class="s2">"ps"</span><span class="p">,</span> <span class="s2">"-wwo"</span><span class="p">,</span> <span class="s2">"command="</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">)),</span>
+</span><span data-line="218">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="219">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="220">            <span class="n">timeout</span><span class="o">=</span><span class="n">PS_TIMEOUT_S</span><span class="p">,</span>
+</span><span data-line="221">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="222">        <span class="p">)</span>
+</span><span data-line="223">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+</span><span data-line="224">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="225">    <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="226">
+</span><span data-line="227">
+</span><span data-line="228"><span class="k">def</span><span class="w"> </span><span class="nf">_is_claude</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">proc</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">command</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="229"><span class="w">    </span><span class="sd">"""Is this process Claude Code, as :func:`crowsnest.guard._is_claude` reads it (a</span>
+</span><span data-line="230"><span class="sd">    ``claude`` binary, a versioned install under a ``claude`` folder, node/bun running its</span>
+</span><span data-line="231"><span class="sd">    script)? The listing's name settles it when it is a path that says so (macOS);</span>
+</span><span data-line="232"><span class="sd">    otherwise the full command line is read, since Linux shows a versioned install as a</span>
+</span><span data-line="233"><span class="sd">    bare ``2.1.331`` and node/bun as ``node``. A command line that cannot be read counts</span>
+</span><span data-line="234"><span class="sd">    as Claude Code: this answer guards a kill line, so doubt keeps a process off it (#547).</span>
+</span><span data-line="235">
+</span><span data-line="236"><span class="sd">    &gt;&gt;&gt; _is_claude(1, {'name': '2.1.9', 'path': '/h/.local/share/claude/versions/2.1.9'}, str)</span>
+</span><span data-line="237"><span class="sd">    True</span>
+</span><span data-line="238"><span class="sd">    &gt;&gt;&gt; _is_claude(1, {'name': '2.1.331', 'path': '2.1.331'},</span>
+</span><span data-line="239"><span class="sd">    ...            lambda p: '/root/.local/share/claude/versions/2.1.331 --resume x')</span>
+</span><span data-line="240"><span class="sd">    True</span>
+</span><span data-line="241"><span class="sd">    &gt;&gt;&gt; _is_claude(1, {'name': 'node', 'path': 'node'}, lambda p: 'node server.js')</span>
+</span><span data-line="242"><span class="sd">    False</span>
+</span><span data-line="243"><span class="sd">    &gt;&gt;&gt; _is_claude(1, {'name': 'node', 'path': 'node'}, lambda p: '')</span>
+</span><span data-line="244"><span class="sd">    True</span>
+</span><span data-line="245"><span class="sd">    &gt;&gt;&gt; _is_claude(1, {'name': 'python', 'path': '/usr/bin/python'}, lambda p: '')</span>
+</span><span data-line="246"><span class="sd">    False</span>
+</span><span data-line="247"><span class="sd">    """</span>
+</span><span data-line="248">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">_is_claude</span> <span class="k">as</span> <span class="n">_argv_is_claude</span>
+</span><span data-line="249">
+</span><span data-line="250">    <span class="n">path</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">proc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="251">    <span class="k">if</span> <span class="n">_argv_is_claude</span><span class="p">([</span><span class="n">path</span><span class="o">.</span><span class="n">encode</span><span class="p">()]):</span>
+</span><span data-line="252">        <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="253">    <span class="k">if</span> <span class="s2">"/"</span> <span class="ow">in</span> <span class="n">path</span> <span class="ow">and</span> <span class="n">proc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_RUNTIMES</span><span class="p">:</span>
+</span><span data-line="254">        <span class="k">return</span> <span class="kc">False</span>  <span class="c1"># a full path (macOS) that is not Claude Code's: settled</span>
+</span><span data-line="255">    <span class="n">line</span> <span class="o">=</span> <span class="n">command</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="256">    <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>
+</span><span data-line="257">        <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="258">    <span class="k">if</span> <span class="n">proc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_RUNTIMES</span><span class="p">:</span>
+</span><span data-line="259">        <span class="k">return</span> <span class="s2">"claude"</span> <span class="ow">in</span> <span class="n">line</span>  <span class="c1"># a space in node's own path would split argv wrongly</span>
+</span><span data-line="260">    <span class="k">return</span> <span class="n">_argv_is_claude</span><span class="p">([</span><span class="n">a</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">()])</span>
+</span><span data-line="261">
+</span><span data-line="262">
+</span><span data-line="263"><span class="k">def</span><span class="w"> </span><span class="nf">_ancestors</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">procs</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+</span><span data-line="264"><span class="w">    </span><span class="sd">"""``pid`` and every process above it in the listing."""</span>
+</span><span data-line="265">    <span class="n">out</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+</span><span data-line="266">    <span class="k">while</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">procs</span> <span class="ow">and</span> <span class="n">pid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">out</span><span class="p">:</span>
+</span><span data-line="267">        <span class="n">out</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="268">        <span class="n">pid</span> <span class="o">=</span> <span class="n">procs</span><span class="p">[</span><span class="n">pid</span><span class="p">][</span><span class="s2">"ppid"</span><span class="p">]</span>
+</span><span data-line="269">    <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="270">
+</span><span data-line="271">
+</span><span data-line="272"><span class="k">def</span><span class="w"> </span><span class="nf">_descendants</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">procs</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+</span><span data-line="273"><span class="w">    </span><span class="sd">"""``root``'s descendants, nearest first; a cycle is walked once."""</span>
+</span><span data-line="274">    <span class="n">kids</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+</span><span data-line="275">    <span class="k">for</span> <span class="n">pid</span><span class="p">,</span> <span class="n">proc</span> <span class="ow">in</span> <span class="n">procs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="276">        <span class="n">kids</span><span class="p">[</span><span class="n">proc</span><span class="p">[</span><span class="s2">"ppid"</span><span class="p">]]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="277">    <span class="n">seen</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">queue</span> <span class="o">=</span> <span class="p">{</span><span class="n">root</span><span class="p">},</span> <span class="p">[],</span> <span class="nb">list</span><span class="p">(</span><span class="n">kids</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="p">()))</span>
+</span><span data-line="278">    <span class="k">while</span> <span class="n">queue</span><span class="p">:</span>
+</span><span data-line="279">        <span class="n">pid</span> <span class="o">=</span> <span class="n">queue</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+</span><span data-line="280">        <span class="k">if</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+</span><span data-line="281">            <span class="k">continue</span>
+</span><span data-line="282">        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="283">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="284">        <span class="n">queue</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">kids</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="p">()))</span>
+</span><span data-line="285">    <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="286">
+</span><span data-line="287">
 <div class="viewcode-block" id="dflt_env">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.memory.html#crowsnest.memory.dflt_env">[docs]</a>
-</span><span data-line="202"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_env</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="203"><span class="w">    </span><span class="sd">"""A process's environment as text, ``""`` when it cannot be read (another user's,</span>
-</span><span data-line="204"><span class="sd">    gone, or no reader on this system). Linux reads ``/proc/PID/environ``; macOS asks</span>
-</span><span data-line="205"><span class="sd">    ``ps -wwE`` (which appends the environment to the command, for your own processes)."""</span>
-</span><span data-line="206">    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"linux"</span><span class="p">):</span>
-</span><span data-line="207">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="208">            <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="sa">f</span><span class="s2">"/proc/</span><span class="si">{</span><span class="n">pid</span><span class="si">}</span><span class="s2">/environ"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span>
-</span><span data-line="209">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="210">            <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="211">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="212">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-</span><span data-line="213">            <span class="p">(</span><span class="s2">"ps"</span><span class="p">,</span> <span class="s2">"-wwE"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">),</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"command="</span><span class="p">),</span>
-</span><span data-line="214">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="215">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="216">            <span class="n">timeout</span><span class="o">=</span><span class="n">PS_TIMEOUT_S</span><span class="p">,</span>
-</span><span data-line="217">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="218">        <span class="p">)</span>
-</span><span data-line="219">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
-</span><span data-line="220">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="221">    <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span> <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">""</span></div>
+</span><span data-line="288"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_env</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="289"><span class="w">    </span><span class="sd">"""A process's environment as text, ``""`` when it cannot be read (another user's,</span>
+</span><span data-line="290"><span class="sd">    gone, or no reader on this system). Linux reads ``/proc/PID/environ``; macOS asks</span>
+</span><span data-line="291"><span class="sd">    ``ps -wwE`` (which appends the environment to the command, for your own processes)."""</span>
+</span><span data-line="292">    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"linux"</span><span class="p">):</span>
+</span><span data-line="293">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="294">            <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="sa">f</span><span class="s2">"/proc/</span><span class="si">{</span><span class="n">pid</span><span class="si">}</span><span class="s2">/environ"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span>
+</span><span data-line="295">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="296">            <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="297">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="298">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span data-line="299">            <span class="p">(</span><span class="s2">"ps"</span><span class="p">,</span> <span class="s2">"-wwE"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">),</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"command="</span><span class="p">),</span>
+</span><span data-line="300">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="301">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="302">            <span class="n">timeout</span><span class="o">=</span><span class="n">PS_TIMEOUT_S</span><span class="p">,</span>
+</span><span data-line="303">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="304">        <span class="p">)</span>
+</span><span data-line="305">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+</span><span data-line="306">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="307">    <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span> <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">""</span></div>
 
-</span><span data-line="222">
-</span><span data-line="223">
-</span><span data-line="224"><span class="k">def</span><span class="w"> </span><span class="nf">_claude_of</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="225"><span class="w">    </span><span class="sd">"""``(CLAUDE_PID, CLAUDE_CODE_SESSION_ID or "")`` from an environment, or ``None``."""</span>
-</span><span data-line="226">    <span class="n">m</span> <span class="o">=</span> <span class="n">_CLAUDE_PID_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">env</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="227">    <span class="k">if</span> <span class="ow">not</span> <span class="n">m</span><span class="p">:</span>
-</span><span data-line="228">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="229">    <span class="n">sid</span> <span class="o">=</span> <span class="n">_SESSION_ID_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
-</span><span data-line="230">    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)),</span> <span class="p">(</span><span class="n">sid</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">sid</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="231">
-</span><span data-line="232">
+</span><span data-line="308">
+</span><span data-line="309">
+</span><span data-line="310"><span class="k">def</span><span class="w"> </span><span class="nf">_claude_of</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="311"><span class="w">    </span><span class="sd">"""``(CLAUDE_PID, CLAUDE_CODE_SESSION_ID or "")`` from an environment, or ``None``."""</span>
+</span><span data-line="312">    <span class="n">m</span> <span class="o">=</span> <span class="n">_CLAUDE_PID_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">env</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="313">    <span class="k">if</span> <span class="ow">not</span> <span class="n">m</span><span class="p">:</span>
+</span><span data-line="314">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="315">    <span class="n">sid</span> <span class="o">=</span> <span class="n">_SESSION_ID_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+</span><span data-line="316">    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)),</span> <span class="p">(</span><span class="n">sid</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">sid</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="317">
+</span><span data-line="318">
 <div class="viewcode-block" id="orphans">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.memory.html#crowsnest.memory.orphans">[docs]</a>
-</span><span data-line="233"><span class="k">def</span><span class="w"> </span><span class="nf">orphans</span><span class="p">(</span>
-</span><span data-line="234">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="235">    <span class="n">ps</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="236">    <span class="n">env</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="237">    <span class="n">names</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="238">    <span class="n">me</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="239"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="240"><span class="w">    </span><span class="sd">"""The processes a session left running after it exited, largest first (#518).</span>
-</span><span data-line="241">
-</span><span data-line="242"><span class="sd">    A process counts when its parent is init/launchd (it was adopted: whoever started it</span>
-</span><span data-line="243"><span class="sd">    is gone), its environment still names a Claude Code session (``CLAUDE_PID``), and</span>
-</span><span data-line="244"><span class="sd">    that pid is no longer a live ``claude`` here. Its size is its whole process tree.</span>
-</span><span data-line="245"><span class="sd">    Nothing is killed: a dev server that outlived its session may be wanted, so the</span>
-</span><span data-line="246"><span class="sd">    result carries one ``kill`` line (SIGTERM) for a person to run or not.</span>
-</span><span data-line="247">
-</span><span data-line="248"><span class="sd">    ``{"orphans": [{pid, name, rss_mb, session_id, session}], "total_mb", "kill"}``;</span>
-</span><span data-line="249"><span class="sd">    ``session`` is the closed session's name from the recent-sessions record, ``""`` when</span>
-</span><span data-line="250"><span class="sd">    it holds none. Seams: ``ps`` (the listing), ``env`` (``pid -&gt; environment text``),</span>
-</span><span data-line="251"><span class="sd">    ``names`` (``session id -&gt; name``), ``me`` (this process, never listed).</span>
-</span><span data-line="252">
-</span><span data-line="253"><span class="sd">    &gt;&gt;&gt; listing = '1 0 1 launchd\\n50 1 9 claude\\n60 1 2048 node\\n61 60 1024 node\\n70 1 512 python'</span>
-</span><span data-line="254"><span class="sd">    &gt;&gt;&gt; envs = {60: 'PATH=/x CLAUDE_PID=40 CLAUDE_CODE_SESSION_ID=abcdef12-0000', 70: 'CLAUDE_PID=50'}</span>
-</span><span data-line="255"><span class="sd">    &gt;&gt;&gt; got = orphans(ps=lambda: listing, env=lambda p: envs.get(p, ''), names=lambda s: 'w1')</span>
-</span><span data-line="256"><span class="sd">    &gt;&gt;&gt; [(o['pid'], o['rss_mb'], o['session']) for o in got['orphans']], got['kill']</span>
-</span><span data-line="257"><span class="sd">    ([(60, 3.0, 'w1')], 'kill 60')</span>
-</span><span data-line="258"><span class="sd">    """</span>
-</span><span data-line="259">    <span class="n">procs</span> <span class="o">=</span> <span class="n">parse_ps</span><span class="p">((</span><span class="n">ps</span> <span class="ow">or</span> <span class="n">dflt_ps</span><span class="p">)())</span>
-</span><span data-line="260">    <span class="n">read_env</span> <span class="o">=</span> <span class="n">env</span> <span class="ow">or</span> <span class="n">dflt_env</span>
-</span><span data-line="261">    <span class="n">me</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">()</span> <span class="k">if</span> <span class="n">me</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">me</span>
-</span><span data-line="262">    <span class="n">name_of</span> <span class="o">=</span> <span class="n">names</span> <span class="ow">or</span> <span class="n">_recent_name</span>
-</span><span data-line="263">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="264">    <span class="k">for</span> <span class="n">pid</span><span class="p">,</span> <span class="n">proc</span> <span class="ow">in</span> <span class="n">procs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span data-line="265">        <span class="k">if</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"ppid"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_ADOPTERS</span> <span class="ow">or</span> <span class="n">pid</span> <span class="o">==</span> <span class="n">me</span> <span class="ow">or</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"claude"</span><span class="p">:</span>
-</span><span data-line="266">            <span class="k">continue</span>
-</span><span data-line="267">        <span class="n">found</span> <span class="o">=</span> <span class="n">_claude_of</span><span class="p">(</span><span class="n">read_env</span><span class="p">(</span><span class="n">pid</span><span class="p">))</span>
-</span><span data-line="268">        <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="269">            <span class="k">continue</span>
-</span><span data-line="270">        <span class="n">claude_pid</span><span class="p">,</span> <span class="n">session_id</span> <span class="o">=</span> <span class="n">found</span>
-</span><span data-line="271">        <span class="n">owner</span> <span class="o">=</span> <span class="n">procs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">claude_pid</span><span class="p">)</span>
-</span><span data-line="272">        <span class="k">if</span> <span class="n">owner</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">owner</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"claude"</span><span class="p">:</span>
-</span><span data-line="273">            <span class="k">continue</span>  <span class="c1"># its session still runs: not left behind</span>
-</span><span data-line="274">        <span class="n">tree</span> <span class="o">=</span> <span class="n">tree_of</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">procs</span><span class="p">,</span> <span class="n">top</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-</span><span data-line="275">        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="276">            <span class="p">{</span>
-</span><span data-line="277">                <span class="s2">"pid"</span><span class="p">:</span> <span class="n">pid</span><span class="p">,</span>
-</span><span data-line="278">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
-</span><span data-line="279">                <span class="s2">"rss_mb"</span><span class="p">:</span> <span class="n">_mb</span><span class="p">(</span><span class="n">tree</span><span class="p">[</span><span class="s2">"rss_kb"</span><span class="p">]),</span>
-</span><span data-line="280">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="281">                <span class="s2">"session"</span><span class="p">:</span> <span class="n">name_of</span><span class="p">(</span><span class="n">session_id</span><span class="p">)</span> <span class="k">if</span> <span class="n">session_id</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="282">            <span class="p">}</span>
-</span><span data-line="283">        <span class="p">)</span>
-</span><span data-line="284">    <span class="n">rows</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="s2">"rss_mb"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">]))</span>
-</span><span data-line="285">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="286">        <span class="s2">"orphans"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span>
-</span><span data-line="287">        <span class="s2">"total_mb"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"rss_mb"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">),</span> <span class="mi">1</span><span class="p">),</span>
-</span><span data-line="288">        <span class="s2">"kill"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"kill "</span> <span class="o">+</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">))</span> <span class="k">if</span> <span class="n">rows</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="289">    <span class="p">}</span></div>
+</span><span data-line="319"><span class="k">def</span><span class="w"> </span><span class="nf">orphans</span><span class="p">(</span>
+</span><span data-line="320">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="321">    <span class="n">ps</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="322">    <span class="n">env</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="323">    <span class="n">names</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="324">    <span class="n">me</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="325">    <span class="n">command</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="326"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="327"><span class="w">    </span><span class="sd">"""The processes a session left running after it exited, largest first (#518).</span>
+</span><span data-line="328">
+</span><span data-line="329"><span class="sd">    A process counts when its parent is init/launchd (it was adopted: whoever started it</span>
+</span><span data-line="330"><span class="sd">    is gone), its environment still names a Claude Code session (``CLAUDE_PID``), and</span>
+</span><span data-line="331"><span class="sd">    that pid is no longer a live Claude Code here (a versioned install and node/bun</span>
+</span><span data-line="332"><span class="sd">    running it count). Never listed (#547): Claude Code itself, a terminal multiplexer</span>
+</span><span data-line="333"><span class="sd">    server (tmux, screen), and any process with a live Claude Code among its</span>
+</span><span data-line="334"><span class="sd">    descendants, so the kill line can never end a running session. Its size is its whole</span>
+</span><span data-line="335"><span class="sd">    process tree, and the ``kill`` line names every process in it (a SIGTERM to the top</span>
+</span><span data-line="336"><span class="sd">    alone leaves its children re-adopted and running). Nothing is killed: a dev server that outlived its</span>
+</span><span data-line="337"><span class="sd">    session may be wanted, so the line (SIGTERM) is for a person to run or not.</span>
+</span><span data-line="338">
+</span><span data-line="339"><span class="sd">    ``{"orphans": [{pid, name, rss_mb, session_id, session}], "total_mb", "kill"}``;</span>
+</span><span data-line="340"><span class="sd">    ``session`` is the closed session's name from the recent-sessions record, ``""`` when</span>
+</span><span data-line="341"><span class="sd">    it holds none. Seams: ``ps`` (the listing), ``env`` (``pid -&gt; environment text``),</span>
+</span><span data-line="342"><span class="sd">    ``names`` (``session id -&gt; name``), ``me`` (this process: neither it nor any process</span>
+</span><span data-line="343"><span class="sd">    above it is listed), ``command`` (``pid -&gt; full command line``, read when the</span>
+</span><span data-line="344"><span class="sd">    listing's name does not settle whether a process is Claude Code).</span>
+</span><span data-line="345">
+</span><span data-line="346"><span class="sd">    &gt;&gt;&gt; listing = '1 0 1 launchd\\n50 1 9 claude\\n60 1 2048 node\\n61 60 1024 node\\n70 1 512 python'</span>
+</span><span data-line="347"><span class="sd">    &gt;&gt;&gt; envs = {60: 'PATH=/x CLAUDE_PID=40 CLAUDE_CODE_SESSION_ID=abcdef12-0000', 70: 'CLAUDE_PID=50'}</span>
+</span><span data-line="348"><span class="sd">    &gt;&gt;&gt; got = orphans(ps=lambda: listing, env=lambda p: envs.get(p, ''), names=lambda s: 'w1',</span>
+</span><span data-line="349"><span class="sd">    ...               command=lambda p: 'node server.js')</span>
+</span><span data-line="350"><span class="sd">    &gt;&gt;&gt; [(o['pid'], o['rss_mb'], o['session']) for o in got['orphans']], got['kill']</span>
+</span><span data-line="351"><span class="sd">    ([(60, 3.0, 'w1')], 'kill 60 61')</span>
+</span><span data-line="352"><span class="sd">    """</span>
+</span><span data-line="353">    <span class="n">procs</span> <span class="o">=</span> <span class="n">parse_ps</span><span class="p">((</span><span class="n">ps</span> <span class="ow">or</span> <span class="n">dflt_ps</span><span class="p">)())</span>
+</span><span data-line="354">    <span class="n">read_env</span> <span class="o">=</span> <span class="n">env</span> <span class="ow">or</span> <span class="n">dflt_env</span>
+</span><span data-line="355">    <span class="n">me</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">()</span> <span class="k">if</span> <span class="n">me</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">me</span>
+</span><span data-line="356">    <span class="n">name_of</span> <span class="o">=</span> <span class="n">names</span> <span class="ow">or</span> <span class="n">_recent_name</span>
+</span><span data-line="357">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="358">    <span class="n">read_command</span> <span class="o">=</span> <span class="n">command</span> <span class="ow">or</span> <span class="n">dflt_command</span>
+</span><span data-line="359">    <span class="n">mine</span> <span class="o">=</span> <span class="n">_ancestors</span><span class="p">(</span><span class="n">me</span><span class="p">,</span> <span class="n">procs</span><span class="p">)</span> <span class="o">|</span> <span class="p">{</span><span class="n">me</span><span class="p">}</span>
+</span><span data-line="360">    <span class="k">for</span> <span class="n">pid</span><span class="p">,</span> <span class="n">proc</span> <span class="ow">in</span> <span class="n">procs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="361">        <span class="k">if</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"ppid"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_ADOPTERS</span> <span class="ow">or</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">mine</span><span class="p">:</span>
+</span><span data-line="362">            <span class="k">continue</span>  <span class="c1"># not adopted, or the tree this very command runs in</span>
+</span><span data-line="363">        <span class="k">if</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">_MULTIPLEXERS</span><span class="p">:</span>
+</span><span data-line="364">            <span class="k">continue</span>
+</span><span data-line="365">        <span class="n">found</span> <span class="o">=</span> <span class="n">_claude_of</span><span class="p">(</span><span class="n">read_env</span><span class="p">(</span><span class="n">pid</span><span class="p">))</span>
+</span><span data-line="366">        <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">_is_claude</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">proc</span><span class="p">,</span> <span class="n">read_command</span><span class="p">):</span>
+</span><span data-line="367">            <span class="k">continue</span>
+</span><span data-line="368">        <span class="n">claude_pid</span><span class="p">,</span> <span class="n">session_id</span> <span class="o">=</span> <span class="n">found</span>
+</span><span data-line="369">        <span class="n">owner</span> <span class="o">=</span> <span class="n">procs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">claude_pid</span><span class="p">)</span>
+</span><span data-line="370">        <span class="k">if</span> <span class="n">owner</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_is_claude</span><span class="p">(</span><span class="n">claude_pid</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">read_command</span><span class="p">):</span>
+</span><span data-line="371">            <span class="k">continue</span>  <span class="c1"># its session still runs: not left behind</span>
+</span><span data-line="372">        <span class="n">below</span> <span class="o">=</span> <span class="n">_descendants</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">procs</span><span class="p">)</span>
+</span><span data-line="373">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">_is_claude</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">procs</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">read_command</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">below</span><span class="p">):</span>
+</span><span data-line="374">            <span class="k">continue</span>  <span class="c1"># a live session runs under it: ending it would end that</span>
+</span><span data-line="375">        <span class="n">tree</span> <span class="o">=</span> <span class="n">tree_of</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">procs</span><span class="p">,</span> <span class="n">top</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+</span><span data-line="376">        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="377">            <span class="p">{</span>
+</span><span data-line="378">                <span class="s2">"pid"</span><span class="p">:</span> <span class="n">pid</span><span class="p">,</span>
+</span><span data-line="379">                <span class="s2">"pids"</span><span class="p">:</span> <span class="p">[</span><span class="n">pid</span><span class="p">,</span> <span class="o">*</span><span class="n">below</span><span class="p">],</span>
+</span><span data-line="380">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
+</span><span data-line="381">                <span class="s2">"rss_mb"</span><span class="p">:</span> <span class="n">_mb</span><span class="p">(</span><span class="n">tree</span><span class="p">[</span><span class="s2">"rss_kb"</span><span class="p">]),</span>
+</span><span data-line="382">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="383">                <span class="s2">"session"</span><span class="p">:</span> <span class="n">name_of</span><span class="p">(</span><span class="n">session_id</span><span class="p">)</span> <span class="k">if</span> <span class="n">session_id</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="384">            <span class="p">}</span>
+</span><span data-line="385">        <span class="p">)</span>
+</span><span data-line="386">    <span class="n">rows</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="s2">"rss_mb"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">]))</span>
+</span><span data-line="387">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="388">        <span class="s2">"orphans"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span>
+</span><span data-line="389">        <span class="s2">"total_mb"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"rss_mb"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">),</span> <span class="mi">1</span><span class="p">),</span>
+</span><span data-line="390">        <span class="s2">"kill"</span><span class="p">:</span> <span class="p">(</span>
+</span><span data-line="391">            <span class="s2">"kill "</span> <span class="o">+</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pids"</span><span class="p">,</span> <span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">]]))</span>
+</span><span data-line="392">        <span class="p">)</span>
+</span><span data-line="393">        <span class="k">if</span> <span class="n">rows</span>
+</span><span data-line="394">        <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="395">    <span class="p">}</span></div>
 
-</span><span data-line="290">
-</span><span data-line="291">
-</span><span data-line="292"><span class="k">def</span><span class="w"> </span><span class="nf">_recent_name</span><span class="p">(</span><span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="293"><span class="w">    </span><span class="sd">"""The name the recent-sessions record holds for a closed session, ``""`` if none."""</span>
-</span><span data-line="294">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="295">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">recent</span>
-</span><span data-line="296">
-</span><span data-line="297">        <span class="k">return</span> <span class="nb">str</span><span class="p">((</span><span class="n">recent</span><span class="o">.</span><span class="n">dflt_store</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">session_id</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="298">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - a name is a decoration</span>
-</span><span data-line="299">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="300">
-</span><span data-line="301">
+</span><span data-line="396">
+</span><span data-line="397">
+</span><span data-line="398"><span class="k">def</span><span class="w"> </span><span class="nf">_recent_name</span><span class="p">(</span><span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="399"><span class="w">    </span><span class="sd">"""The name the recent-sessions record holds for a closed session, ``""`` if none."""</span>
+</span><span data-line="400">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="401">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">recent</span>
+</span><span data-line="402">
+</span><span data-line="403">        <span class="k">return</span> <span class="nb">str</span><span class="p">((</span><span class="n">recent</span><span class="o">.</span><span class="n">dflt_store</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">session_id</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="404">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - a name is a decoration</span>
+</span><span data-line="405">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="406">
+</span><span data-line="407">
 <div class="viewcode-block" id="orphan_lines">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.memory.html#crowsnest.memory.orphan_lines">[docs]</a>
-</span><span data-line="302"><span class="k">def</span><span class="w"> </span><span class="nf">orphan_lines</span><span class="p">(</span><span class="n">report</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="303"><span class="w">    </span><span class="sd">"""``report`` (:func:`orphans`) as text: one line per process, then the kill line.</span>
-</span><span data-line="304">
-</span><span data-line="305"><span class="sd">    &gt;&gt;&gt; orphan_lines({'orphans': [{'pid': 60, 'name': 'node', 'rss_mb': 3.0,</span>
-</span><span data-line="306"><span class="sd">    ...     'session_id': 'abcdef12-0000', 'session': 'w1'}], 'total_mb': 3.0, 'kill': 'kill 60'})[0]</span>
-</span><span data-line="307"><span class="sd">    '60  node  3 MB  from w1 (abcdef12)'</span>
-</span><span data-line="308"><span class="sd">    """</span>
-</span><span data-line="309">    <span class="n">rows</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"orphans"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
-</span><span data-line="310">    <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
-</span><span data-line="311">        <span class="k">return</span> <span class="p">[</span><span class="s2">"no process left behind by an exited session"</span><span class="p">]</span>
-</span><span data-line="312">    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="313">    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
-</span><span data-line="314">        <span class="n">who</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"a session no record names"</span>
-</span><span data-line="315">        <span class="n">sid</span> <span class="o">=</span> <span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="mi">8</span><span class="p">]</span>
-</span><span data-line="316">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="317">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'pid'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'rss_mb'</span><span class="p">]</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB  from </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="318">            <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">sid</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="319">        <span class="p">)</span>
-</span><span data-line="320">    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="321">        <span class="sa">f</span><span class="s2">"total </span><span class="si">{</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'total_mb'</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB over </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span><span class="si">}</span><span class="s2"> processes; "</span>
-</span><span data-line="322">        <span class="s2">"nothing was killed. To end them (SIGTERM), if none is wanted:"</span>
-</span><span data-line="323">    <span class="p">)</span>
-</span><span data-line="324">    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">report</span><span class="p">[</span><span class="s1">'kill'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="325">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span data-line="408"><span class="k">def</span><span class="w"> </span><span class="nf">orphan_lines</span><span class="p">(</span><span class="n">report</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="409"><span class="w">    </span><span class="sd">"""``report`` (:func:`orphans`) as text: one line per process, then the kill line.</span>
+</span><span data-line="410">
+</span><span data-line="411"><span class="sd">    &gt;&gt;&gt; orphan_lines({'orphans': [{'pid': 60, 'name': 'node', 'rss_mb': 3.0,</span>
+</span><span data-line="412"><span class="sd">    ...     'session_id': 'abcdef12-0000', 'session': 'w1'}], 'total_mb': 3.0, 'kill': 'kill 60'})[0]</span>
+</span><span data-line="413"><span class="sd">    '60  node  3 MB  from w1 (abcdef12)'</span>
+</span><span data-line="414"><span class="sd">    """</span>
+</span><span data-line="415">    <span class="n">rows</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"orphans"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+</span><span data-line="416">    <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="417">        <span class="k">return</span> <span class="p">[</span><span class="s2">"no process left behind by an exited session"</span><span class="p">]</span>
+</span><span data-line="418">    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="419">    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="420">        <span class="n">who</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"a session no record names"</span>
+</span><span data-line="421">        <span class="n">sid</span> <span class="o">=</span> <span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="mi">8</span><span class="p">]</span>
+</span><span data-line="422">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="423">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'pid'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'rss_mb'</span><span class="p">]</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB  from </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="424">            <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">sid</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="425">        <span class="p">)</span>
+</span><span data-line="426">    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="427">        <span class="sa">f</span><span class="s2">"total </span><span class="si">{</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'total_mb'</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB over </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span><span class="si">}</span><span class="s2"> processes; "</span>
+</span><span data-line="428">        <span class="s2">"nothing was killed. To end them (SIGTERM), if none is wanted, run this now "</span>
+</span><span data-line="429">        <span class="s2">"(a pid is reused once its process ends; list again before a later paste):"</span>
+</span><span data-line="430">    <span class="p">)</span>
+</span><span data-line="431">    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">report</span><span class="p">[</span><span class="s1">'kill'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="432">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span data-line="326">
-</span><span data-line="327">
-</span><span data-line="328"><span class="k">def</span><span class="w"> </span><span class="nf">rss_by_session</span><span class="p">(</span><span class="o">**</span><span class="n">seams</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-</span><span data-line="329"><span class="w">    </span><span class="sd">"""``{session id: rss_mb}`` for the roster's ``rss_mb`` field; ``{}`` on a failure.</span>
-</span><span data-line="330">
-</span><span data-line="331"><span class="sd">    A decoration: it never costs the roster its rows.</span>
-</span><span data-line="332"><span class="sd">    """</span>
-</span><span data-line="333">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="334">        <span class="k">return</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"rss_mb"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">measure</span><span class="p">(</span><span class="o">**</span><span class="n">seams</span><span class="p">)[</span><span class="s2">"sessions"</span><span class="p">]}</span>
-</span><span data-line="335">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
-</span><span data-line="336">        <span class="k">return</span> <span class="p">{}</span>
-</span><span data-line="337">
-</span><span data-line="338">
-</span><span data-line="339"><span class="k">def</span><span class="w"> </span><span class="nf">lines</span><span class="p">(</span><span class="n">report</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="340"><span class="w">    </span><span class="sd">"""``report`` (:func:`measure`) as text lines: one per session, then the total.</span>
-</span><span data-line="341">
-</span><span data-line="342"><span class="sd">    &gt;&gt;&gt; out = lines({'sessions': [{'label': 'a', 'rss_mb': 600.0, 'children_mb': 100.0,</span>
-</span><span data-line="343"><span class="sd">    ...     'children': [{'name': 'node', 'count': 2, 'rss_mb': 90.0}]}],</span>
-</span><span data-line="344"><span class="sd">    ...     'total_mb': 600.0, 'machine': {}})</span>
-</span><span data-line="345"><span class="sd">    &gt;&gt;&gt; out[0], out[-1]</span>
-</span><span data-line="346"><span class="sd">    ('a  600 MB  (children 100 MB: node x2 90 MB)', 'total 600 MB over 1 sessions')</span>
-</span><span data-line="347"><span class="sd">    """</span>
-</span><span data-line="348">    <span class="n">rows</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessions"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
-</span><span data-line="349">    <span class="n">shown</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[:</span><span class="n">limit</span><span class="p">]</span> <span class="k">if</span> <span class="n">limit</span> <span class="k">else</span> <span class="n">rows</span>
-</span><span data-line="350">    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="351">    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">shown</span><span class="p">:</span>
-</span><span data-line="352">        <span class="n">kids</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-</span><span data-line="353">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">c</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2"> x</span><span class="si">{</span><span class="n">c</span><span class="p">[</span><span class="s1">'count'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">c</span><span class="p">[</span><span class="s1">'rss_mb'</span><span class="p">]</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB"</span>
-</span><span data-line="354">            <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"children"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
-</span><span data-line="355">        <span class="p">)</span>
-</span><span data-line="356">        <span class="n">tail</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"  (children </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'children_mb'</span><span class="p">]</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB: </span><span class="si">{</span><span class="n">kids</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">kids</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="357">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'rss_mb'</span><span class="p">]</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB</span><span class="si">{</span><span class="n">tail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="358">    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"total </span><span class="si">{</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'total_mb'</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB over </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span><span class="si">}</span><span class="s2"> sessions"</span><span class="p">)</span>
-</span><span data-line="359">    <span class="n">machine</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"machine"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span data-line="360">    <span class="n">pct</span> <span class="o">=</span> <span class="n">machine</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"available_percent"</span><span class="p">)</span>
-</span><span data-line="361">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pct</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
-</span><span data-line="362">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"machine: </span><span class="si">{</span><span class="n">pct</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">% available"</span><span class="p">)</span>
-</span><span data-line="363">    <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error"</span><span class="p">):</span>
-</span><span data-line="364">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">report</span><span class="p">[</span><span class="s1">'error'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="365">    <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="433">
+</span><span data-line="434">
+</span><span data-line="435"><span class="k">def</span><span class="w"> </span><span class="nf">rss_by_session</span><span class="p">(</span><span class="o">**</span><span class="n">seams</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+</span><span data-line="436"><span class="w">    </span><span class="sd">"""``{session id: rss_mb}`` for the roster's ``rss_mb`` field; ``{}`` on a failure.</span>
+</span><span data-line="437">
+</span><span data-line="438"><span class="sd">    A decoration: it never costs the roster its rows.</span>
+</span><span data-line="439"><span class="sd">    """</span>
+</span><span data-line="440">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="441">        <span class="k">return</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"rss_mb"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">measure</span><span class="p">(</span><span class="o">**</span><span class="n">seams</span><span class="p">)[</span><span class="s2">"sessions"</span><span class="p">]}</span>
+</span><span data-line="442">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
+</span><span data-line="443">        <span class="k">return</span> <span class="p">{}</span>
+</span><span data-line="444">
+</span><span data-line="445">
+</span><span data-line="446"><span class="k">def</span><span class="w"> </span><span class="nf">lines</span><span class="p">(</span><span class="n">report</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="447"><span class="w">    </span><span class="sd">"""``report`` (:func:`measure`) as text lines: one per session, then the total.</span>
+</span><span data-line="448">
+</span><span data-line="449"><span class="sd">    &gt;&gt;&gt; out = lines({'sessions': [{'label': 'a', 'rss_mb': 600.0, 'children_mb': 100.0,</span>
+</span><span data-line="450"><span class="sd">    ...     'children': [{'name': 'node', 'count': 2, 'rss_mb': 90.0}]}],</span>
+</span><span data-line="451"><span class="sd">    ...     'total_mb': 600.0, 'machine': {}})</span>
+</span><span data-line="452"><span class="sd">    &gt;&gt;&gt; out[0], out[-1]</span>
+</span><span data-line="453"><span class="sd">    ('a  600 MB  (children 100 MB: node x2 90 MB)', 'total 600 MB over 1 sessions')</span>
+</span><span data-line="454"><span class="sd">    """</span>
+</span><span data-line="455">    <span class="n">rows</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessions"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+</span><span data-line="456">    <span class="n">shown</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[:</span><span class="n">limit</span><span class="p">]</span> <span class="k">if</span> <span class="n">limit</span> <span class="k">else</span> <span class="n">rows</span>
+</span><span data-line="457">    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="458">    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">shown</span><span class="p">:</span>
+</span><span data-line="459">        <span class="n">kids</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span data-line="460">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">c</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2"> x</span><span class="si">{</span><span class="n">c</span><span class="p">[</span><span class="s1">'count'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">c</span><span class="p">[</span><span class="s1">'rss_mb'</span><span class="p">]</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB"</span>
+</span><span data-line="461">            <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"children"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+</span><span data-line="462">        <span class="p">)</span>
+</span><span data-line="463">        <span class="n">tail</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"  (children </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'children_mb'</span><span class="p">]</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB: </span><span class="si">{</span><span class="n">kids</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">kids</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="464">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'rss_mb'</span><span class="p">]</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB</span><span class="si">{</span><span class="n">tail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="465">    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"total </span><span class="si">{</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'total_mb'</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB over </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span><span class="si">}</span><span class="s2"> sessions"</span><span class="p">)</span>
+</span><span data-line="466">    <span class="n">machine</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"machine"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span data-line="467">    <span class="n">pct</span> <span class="o">=</span> <span class="n">machine</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"available_percent"</span><span class="p">)</span>
+</span><span data-line="468">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pct</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
+</span><span data-line="469">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"machine: </span><span class="si">{</span><span class="n">pct</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">% available"</span><span class="p">)</span>
+</span><span data-line="470">    <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error"</span><span class="p">):</span>
+</span><span data-line="471">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">report</span><span class="p">[</span><span class="s1">'error'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="472">    <span class="k">return</span> <span class="n">out</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -600,7 +707,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=2748f99f"></script>
+      <script src="../../_static/documentation_options.js?v=83307d86"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

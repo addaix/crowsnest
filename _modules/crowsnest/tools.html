@@ -626,12 +626,12 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="425">    <span class="p">)</span>
 </span><span data-line="426">
 </span><span data-line="427">
-</span><span data-line="428"><span class="k">def</span><span class="w"> </span><span class="nf">memory_orphans</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">ps</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">names</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="428"><span class="k">def</span><span class="w"> </span><span class="nf">memory_orphans</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">ps</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">names</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">command</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 </span><span data-line="429"><span class="w">    </span><span class="sd">"""The processes sessions left running after they exited (#518), with one ``kill``</span>
 </span><span data-line="430"><span class="sd">    line to propose, never run. Read-only (:func:`crowsnest.memory.orphans`)."""</span>
 </span><span data-line="431">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">memory</span> <span class="k">as</span> <span class="n">_memory</span>
 </span><span data-line="432">
-</span><span data-line="433">    <span class="k">return</span> <span class="n">_memory</span><span class="o">.</span><span class="n">orphans</span><span class="p">(</span><span class="n">ps</span><span class="o">=</span><span class="n">ps</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">names</span><span class="o">=</span><span class="n">names</span><span class="p">)</span>
+</span><span data-line="433">    <span class="k">return</span> <span class="n">_memory</span><span class="o">.</span><span class="n">orphans</span><span class="p">(</span><span class="n">ps</span><span class="o">=</span><span class="n">ps</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">names</span><span class="o">=</span><span class="n">names</span><span class="p">,</span> <span class="n">command</span><span class="o">=</span><span class="n">command</span><span class="p">)</span>
 </span><span data-line="434">
 </span><span data-line="435">
 </span><span data-line="436"><span class="k">def</span><span class="w"> </span><span class="nf">_held_claims</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
@@ -5125,7 +5125,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=2748f99f"></script>
+      <script src="../../_static/documentation_options.js?v=83307d86"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
