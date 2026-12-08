@@ -406,6 +406,12 @@ def compact_note(session: str, *, scheduler=None, now: datetime | None = None) -
 #: times within its period, so a watch is not lost for a whole period (#373).
 TICK_RETRIES = 2
 
+#: The exit code a tick is retried on: ``crowsnest tell`` exits 2 when it was refused and
+#: sent nothing (the session waiting on its person, not found). Any other failure may
+#: come after the message went out, so it is not retried: a retry would send it twice
+#: (#547). whenthen's ``retry_on`` (addaix/whenthen#102) also leaves a timeout alone.
+TICK_RETRY_ON = "2"
+
 #: The longest wait before such a retry; a short period waits a third of itself instead.
 TICK_RETRY_AFTER_S = 600
 
@@ -476,8 +482,9 @@ def add(
     ``warnings`` say when nothing will run it) plus ``name`` and ``session``. ``home``
     is the session's Claude Code home, pinned into each tick. ``replace`` overwrites a
     watch of the same name, never another session's (:func:`_check_not_anothers`);
-    ``dry_run`` checks and stores nothing. A refused tick is retried within its period
-    (:data:`TICK_RETRIES`, :func:`retry_after` apart).
+    ``dry_run`` checks and stores nothing. A refused tick (exit 2, nothing sent) is
+    retried within its period (:data:`TICK_RETRIES`, :func:`retry_after` apart); any other
+    failure is not, since the message may have gone (:data:`TICK_RETRY_ON`).
     """
     from crowsnest.switchboard import MAX_TEXT
 
@@ -498,7 +505,11 @@ def add(
         command=shlex.join(tell_argv(session, text, home=home, binary=binary)),
         every=every,
         overlap="skip",
-        **({"retry": TICK_RETRIES, "retry_after": wait} if wait else {}),
+        **(
+            {"retry": TICK_RETRIES, "retry_after": wait, "retry_on": TICK_RETRY_ON}
+            if wait
+            else {}
+        ),
         replace=replace,
         dry_run=dry_run,
     )
