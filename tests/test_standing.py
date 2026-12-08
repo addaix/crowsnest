@@ -404,6 +404,8 @@ def test_a_tick_is_retried_within_its_period():
     standing.add("cn-mac", "a", every="30m", scheduler=sched)
     assert sched.added[-1]["retry"] == standing.TICK_RETRIES
     assert sched.added[-1]["retry_after"] == "600s"
+    # only a refused tell (exit 2, nothing sent) is retried: never a second send (#547)
+    assert sched.added[-1]["retry_on"] == "2"
 
 
 # --------------------------------------------------------------------------------------
