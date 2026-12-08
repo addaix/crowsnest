@@ -225,6 +225,47 @@ def dflt_command(pid: int) -> str:
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
+def _base36(n: int) -> str:
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    out = ""
+    while True:
+        n, r = divmod(n, 36)
+        out = digits[r] + out
+        if not n:
+            return out
+
+
+def dflt_started(pid: int) -> str:
+    """When ``pid`` started, as a short stamp; ``""`` when it cannot be read (#552).
+
+    Two processes that share a pid in turn never share a start, so the stamp names one
+    process. Linux: the start in clock ticks since boot (``/proc/PID/stat``, field 22);
+    elsewhere ``ps -o lstart=`` (to the second), as seconds since the epoch. Base 36.
+    """
+    if sys.platform.startswith("linux"):
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text()
+            return _base36(int(stat.rsplit(")", 1)[1].split()[19]))
+        except (OSError, IndexError, ValueError):
+            return ""
+    try:
+        done = subprocess.run(
+            ("ps", "-o", "lstart=", "-p", str(pid)),
+            capture_output=True,
+            text=True,
+            timeout=PS_TIMEOUT_S,
+            check=False,
+            env={**os.environ, "LC_ALL": "C", "TZ": "UTC"},  # one stamp anywhere
+        )
+        import calendar
+        import time
+
+        when = time.strptime(" ".join(done.stdout.split()), "%a %b %d %H:%M:%S %Y")
+        return _base36(int(calendar.timegm(when)))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return ""
+
+
 def _is_claude(pid: int, proc: Mapping, command: Callable[[int], str]) -> bool:
     """Is this process Claude Code, as :func:`crowsnest.guard._is_claude` reads it (a
     ``claude`` binary, a versioned install under a ``claude`` folder, node/bun running its
@@ -323,6 +364,7 @@ def orphans(
     names: Callable[[str], str] | None = None,
     me: int | None = None,
     command: Callable[[int], str] | None = None,
+    started: Callable[[int], str] | None = None,
 ) -> dict:
     """The processes a session left running after it exited, largest first (#518).
 
@@ -346,7 +388,7 @@ def orphans(
     >>> listing = '1 0 1 launchd\\n50 1 9 claude\\n60 1 2048 node\\n61 60 1024 node\\n70 1 512 python'
     >>> envs = {60: 'PATH=/x CLAUDE_PID=40 CLAUDE_CODE_SESSION_ID=abcdef12-0000', 70: 'CLAUDE_PID=50'}
     >>> got = orphans(ps=lambda: listing, env=lambda p: envs.get(p, ''), names=lambda s: 'w1',
-    ...               command=lambda p: 'node server.js')
+    ...               command=lambda p: 'node server.js', started=lambda p: '')
     >>> [(o['pid'], o['rss_mb'], o['session']) for o in got['orphans']], got['kill']
     ([(60, 3.0, 'w1')], 'crowsnest memory --orphans --kill 60:abcdef12,61:abcdef12')
     """
@@ -356,6 +398,7 @@ def orphans(
     name_of = names or _recent_name
     rows = []
     read_command = command or dflt_command
+    start_of = started or dflt_started
     mine = _ancestors(me, procs) | {me}
     for pid, proc in procs.items():
         if proc["ppid"] not in _ADOPTERS or pid in mine:
@@ -391,7 +434,9 @@ def orphans(
         "kill": (
             KILL_PREFIX
             + ",".join(
-                f"{p}:{token_of(r)}" for r in rows for p in r.get("pids", [r["pid"]])
+                f"{p}:{pid_token(p, r, started=start_of)}"
+                for r in rows
+                for p in r.get("pids", [r["pid"]])
             )
         )
         if rows
@@ -413,6 +458,20 @@ def token_of(row: Mapping) -> str:
     """
     sid = str(row.get("session_id") or "")
     return sid[:8] if sid else f"p{row.get('claude_pid', '')}"
+
+
+def pid_token(pid: int, row: Mapping, *, started: Callable[[int], str]) -> str:
+    """The kill line's token for one process: its session (:func:`token_of`) and, when
+    it can be read, its start stamp (``0e4a606e.lx3k9q``), so a pid reused by another
+    process, even one of the same session's, does not match (#552).
+
+    >>> pid_token(60, {'session_id': '0e4a606e-44'}, started=lambda p: 'lx3k9q')
+    '0e4a606e.lx3k9q'
+    >>> pid_token(60, {'claude_pid': 30}, started=lambda p: '')
+    'p30'
+    """
+    stamp = started(pid)
+    return f"{token_of(row)}.{stamp}" if stamp else token_of(row)
 
 
 def parse_kill(text: str) -> list[tuple[int, str]]:
@@ -450,14 +509,26 @@ def kill_orphans(
     >>> got = kill_orphans([(60, 'p30'), (61, 'p30'), (70, 'p30'), (60, 'p30')],
     ...     signal_with=lambda p, s: sent.append(p),
     ...     ps=lambda: listing, env=lambda p: 'CLAUDE_PID=30' if p == 60 else '',
-    ...     names=lambda s: '', command=lambda p: 'node x.js', me=999)
+    ...     names=lambda s: '', command=lambda p: 'node x.js', me=999, started=lambda p: '')
     >>> sent, sorted(got['kept'])
     ([60, 61], [70])
     """
     import signal
 
-    now = orphans(**seams)
-    allowed = {p: token_of(r) for r in now["orphans"] for p in r.get("pids", [r["pid"]])}
+    start_of = seams.pop("started", None) or dflt_started
+    seen: dict[int, str] = {}
+
+    def listed(pid: int) -> str:  # one read per pid for the listing
+        if pid not in seen:
+            seen[pid] = start_of(pid)
+        return seen[pid]
+
+    now = orphans(started=listed, **seams)
+    allowed = {
+        p: pid_token(p, r, started=listed)
+        for r in now["orphans"]
+        for p in r.get("pids", [r["pid"]])
+    }
     send = signal_with or os.kill
     killed: list[int] = []
     kept: dict[int, str] = {}
@@ -469,10 +540,21 @@ def kill_orphans(
             kept[pid] = "not a process left behind by an exited session now"
             continue
         if not token or token != allowed[pid]:
+            ours, theirs = "." in allowed[pid], "." in token
             kept[pid] = (
-                f"now a different process (expected {token or 'no token'}, "
-                f"found {allowed[pid]}): list again"
+                "no token: list again"
+                if not token
+                else "a line from an older crowsnest (no start time): list again"
+                if ours and not theirs and allowed[pid].startswith(token + ".")
+                else "its start time could not be read now: list again"
+                if theirs and not ours and token.startswith(allowed[pid] + ".")
+                else f"now a different process (expected {token}, found "
+                f"{allowed[pid]}): list again"
             )
+            continue
+        stamp = token.partition(".")[2]
+        if stamp and start_of(pid) != stamp:  # re-read at the last moment (#552)
+            kept[pid] = "it changed while this ran: list again"
             continue
         try:
             send(pid, signal.SIGTERM)

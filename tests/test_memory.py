@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from crowsnest import memory, tools
@@ -142,6 +144,7 @@ def _orphans(**kw):
     kw.setdefault("names", lambda sid: "cn-burn")
     kw.setdefault("me", 999)
     kw.setdefault("command", lambda pid: "node server.js")
+    kw.setdefault("started", lambda pid: "")
     return _orph.orphans(**kw)
 
 
@@ -315,6 +318,7 @@ def _kill(targets, **kw):
     kw.setdefault("names", lambda sid: "")
     kw.setdefault("command", lambda pid: "node server.js")
     kw.setdefault("me", 999)
+    kw.setdefault("started", lambda pid: "")
     return _orph.kill_orphans(targets, **kw)
 
 
@@ -340,6 +344,13 @@ def test_kill_keeps_a_pid_reused_by_another_sessions_leftover():
     assert "no token" in got["kept"][61]
 
 
+def test_a_token_from_an_older_crowsnest_is_named_as_such():
+    got = _kill(
+        [(60, "0e4a606e")], signal_with=lambda pid, sig: None, started={60: "aa1"}.get
+    )
+    assert "older crowsnest" in got["kept"][60]
+
+
 def test_kill_reports_a_pid_already_gone():
     def gone(pid, sig):
         raise ProcessLookupError
@@ -363,3 +374,58 @@ def test_the_cli_kill_needs_orphans_and_goes_through_the_recheck(monkeypatch, ca
     assert "sent SIGTERM to 60 61" in capsys.readouterr().out
     with pytest.raises((ValueError, SystemExit)):
         main(["memory", "--kill", "60"])
+
+
+# --- #552: the token names the process, not only its session -------------------------
+
+
+def test_the_kill_line_carries_each_processs_start():
+    stamps = {60: "aa1", 61: "bb2"}
+    got = _orphans(started=stamps.get)
+    assert got["kill"].endswith("--kill 60:0e4a606e.aa1,61:0e4a606e.bb2")
+
+
+def test_kill_keeps_a_pid_reused_by_the_same_session():
+    # 61 was listed as started at bb2; it is now another process of the same session
+    sent = []
+    got = _kill(
+        [(60, "0e4a606e.aa1"), (61, "0e4a606e.bb2")],
+        signal_with=lambda pid, sig: sent.append(pid),
+        started={60: "aa1", 61: "cc3"}.get,
+    )
+    assert sent == [60]
+    assert "now a different process" in got["kept"][61]
+
+
+def test_kill_rereads_the_start_just_before_the_signal():
+    reads = {60: iter(["aa1", "zz9"])}  # listed as aa1, replaced before the signal
+
+    def started(pid):
+        return next(reads[pid], "zz9") if pid in reads else ""
+
+    sent = []
+    got = _kill(
+        [(60, "0e4a606e.aa1")],
+        signal_with=lambda pid, sig: sent.append(pid),
+        started=started,
+    )
+    assert sent == [] and "changed while this ran" in got["kept"][60]
+
+
+def test_a_start_that_cannot_be_read_falls_back_to_the_session_token():
+    sent = []
+    _kill(
+        [(60, "0e4a606e")],
+        signal_with=lambda pid, sig: sent.append(pid),
+        started=lambda pid: "",
+    )
+    assert sent == [60]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no ps start time on Windows")
+def test_the_start_reader_names_this_process_and_nothing_for_a_missing_pid():
+    import os
+
+    mine = _orph.dflt_started(os.getpid())
+    assert mine and mine == _orph.dflt_started(os.getpid())
+    assert _orph.dflt_started(2**22 + 12345) == ""
