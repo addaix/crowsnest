@@ -255,7 +255,7 @@ def dflt_started(pid: int) -> str:
             text=True,
             timeout=PS_TIMEOUT_S,
             check=False,
-            env={**os.environ, "LC_ALL": "C"},
+            env={**os.environ, "LC_ALL": "C", "TZ": "UTC"},  # one stamp anywhere
         )
         import calendar
         import time
@@ -388,7 +388,7 @@ def orphans(
     >>> listing = '1 0 1 launchd\\n50 1 9 claude\\n60 1 2048 node\\n61 60 1024 node\\n70 1 512 python'
     >>> envs = {60: 'PATH=/x CLAUDE_PID=40 CLAUDE_CODE_SESSION_ID=abcdef12-0000', 70: 'CLAUDE_PID=50'}
     >>> got = orphans(ps=lambda: listing, env=lambda p: envs.get(p, ''), names=lambda s: 'w1',
-    ...               command=lambda p: 'node server.js')
+    ...               command=lambda p: 'node server.js', started=lambda p: '')
     >>> [(o['pid'], o['rss_mb'], o['session']) for o in got['orphans']], got['kill']
     ([(60, 3.0, 'w1')], 'crowsnest memory --orphans --kill 60:abcdef12,61:abcdef12')
     """
@@ -509,7 +509,7 @@ def kill_orphans(
     >>> got = kill_orphans([(60, 'p30'), (61, 'p30'), (70, 'p30'), (60, 'p30')],
     ...     signal_with=lambda p, s: sent.append(p),
     ...     ps=lambda: listing, env=lambda p: 'CLAUDE_PID=30' if p == 60 else '',
-    ...     names=lambda s: '', command=lambda p: 'node x.js', me=999)
+    ...     names=lambda s: '', command=lambda p: 'node x.js', me=999, started=lambda p: '')
     >>> sent, sorted(got['kept'])
     ([60, 61], [70])
     """
@@ -540,9 +540,16 @@ def kill_orphans(
             kept[pid] = "not a process left behind by an exited session now"
             continue
         if not token or token != allowed[pid]:
+            ours, theirs = "." in allowed[pid], "." in token
             kept[pid] = (
-                f"now a different process (expected {token or 'no token'}, "
-                f"found {allowed[pid]}): list again"
+                "no token: list again"
+                if not token
+                else "a line from an older crowsnest (no start time): list again"
+                if ours and not theirs and allowed[pid].startswith(token + ".")
+                else "its start time could not be read now: list again"
+                if theirs and not ours and token.startswith(allowed[pid] + ".")
+                else f"now a different process (expected {token}, found "
+                f"{allowed[pid]}): list again"
             )
             continue
         stamp = token.partition(".")[2]

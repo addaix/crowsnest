@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from crowsnest import memory, tools
@@ -342,6 +344,13 @@ def test_kill_keeps_a_pid_reused_by_another_sessions_leftover():
     assert "no token" in got["kept"][61]
 
 
+def test_a_token_from_an_older_crowsnest_is_named_as_such():
+    got = _kill(
+        [(60, "0e4a606e")], signal_with=lambda pid, sig: None, started={60: "aa1"}.get
+    )
+    assert "older crowsnest" in got["kept"][60]
+
+
 def test_kill_reports_a_pid_already_gone():
     def gone(pid, sig):
         raise ProcessLookupError
@@ -413,6 +422,7 @@ def test_a_start_that_cannot_be_read_falls_back_to_the_session_token():
     assert sent == [60]
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="no ps start time on Windows")
 def test_the_start_reader_names_this_process_and_nothing_for_a_missing_pid():
     import os
 
