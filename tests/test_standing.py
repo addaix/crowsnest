@@ -487,11 +487,18 @@ def test_replace_refuses_the_same_name_in_another_home():
     standing.add("lookout", "a", every="2h", home="/u/.claude", scheduler=sched)
     with pytest.raises(ValueError, match="another home"):
         standing.add(
-            "lookout", "b", every="2h", home="/u/.claude-iq", replace=True, scheduler=sched
+            "lookout",
+            "b",
+            every="2h",
+            home="/u/.claude-iq",
+            replace=True,
+            scheduler=sched,
         )
     (job,) = sched.jobs.values()
     assert job["task"]["argv"][-1] == "--text=a"
-    standing.add("lookout", "c", every="2h", home="/u/.claude", replace=True, scheduler=sched)
+    standing.add(
+        "lookout", "c", every="2h", home="/u/.claude", replace=True, scheduler=sched
+    )
     standing.add("lookout", "d", every="2h", replace=True, scheduler=sched)  # unpinned
     (job,) = sched.jobs.values()
     assert job["task"]["argv"][-1] == "--text=d"
