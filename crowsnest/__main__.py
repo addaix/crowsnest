@@ -3129,6 +3129,29 @@ def guard_tick(*, home: str | None = None) -> str:
     return "\n".join(lines)
 
 
+def guard_schedule(
+    *,
+    every: str = "5m",
+    confirmed_by: str = "",
+    replace: bool = False,
+    dry_run: bool = False,
+) -> str:
+    """Have whenthen run `crowsnest guard tick` every `--every` (5m): the guard on a Mac,
+    where `guard units` (systemd) does not apply.
+
+    In `[guard] reap = "apply"` mode a tick ends sessions, so the job needs
+    `--confirmed-by WHO` (who asked for it); `-d` (`--dry-run`) shows the echo line first.
+    `whenthen runs crowsnest-guard` lists its runs; `whenthen rm crowsnest-guard` stops it.
+    """
+    out = tools.guard_schedule(
+        every=every, confirmed_by=confirmed_by, replace=replace, dry_run=dry_run
+    )
+    said = ("(dry run) " if dry_run else "") + str(out.get("echo") or out["job"])
+    notes = [str(w) for w in out.get("warnings") or ()]
+    lines = [said, f"  runs: {out['command']}  (reap mode now: {out['mode']})"]
+    return "\n".join(lines + [f"  ! {n}" for n in notes])
+
+
 def guard_units(*, to: str = "") -> str:
     """Print the systemd units that run `crowsnest guard tick`; `--to DIR` writes them.
 
@@ -3612,7 +3635,7 @@ _groups = {
         "withdraw": intent_withdraw,
     },
     "config": {"get": config_get},
-    "guard": {"tick": guard_tick, "units": guard_units},
+    "guard": {"tick": guard_tick, "units": guard_units, "schedule": guard_schedule},
     "lander": {"tick": lander_tick, "on": lander_on, "off": lander_off},
     "standing": {"add": standing_add, "ls": standing_ls, "rm": standing_rm},
     "schedule": {"add": schedule_add, "ls": schedule_ls, "rm": schedule_rm},

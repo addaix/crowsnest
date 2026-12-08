@@ -2694,3 +2694,39 @@ def test_the_closer_accepts_shell_only_when_told():
         g.same_process = same
     assert kept == "kept: it became shell"
     assert done == "closed"
+
+
+# --------------------------------------------------------------------------------------
+# guard schedule (#381): the guard tick as a whenthen job, where systemd does not run it
+
+
+class _FakeScheduler:
+    def __init__(self):
+        self.added = []
+
+    def add(self, name, **kw):
+        self.added.append((name, kw))
+        return {"echo": f"{name}: every {kw['every']}", "warnings": []}
+
+
+def test_guard_schedule_adds_one_tick_job_every_five_minutes(tmp_path):
+    sched = _FakeScheduler()
+    cfg = tmp_path / "c.toml"
+    cfg.write_text('[guard]\nreap = "apply"\n')
+    out = guard.schedule_tick(confirmed_by="owner", scheduler=sched, config=cfg)
+    ((name, kw),) = sched.added
+    assert name == guard.GUARD_JOB == out["job"]
+    assert kw["command"] == "crowsnest guard tick" and kw["every"] == "5m"
+    assert kw["confirmed_by"] == "owner" and kw["overlap"] == "skip"
+    assert out["mode"] == "apply"
+
+
+def test_guard_schedule_needs_who_asked_unless_dry_run(tmp_path):
+    sched = _FakeScheduler()
+    cfg = tmp_path / "c.toml"
+    cfg.write_text("")
+    with pytest.raises(ValueError, match="--confirmed-by"):
+        guard.schedule_tick(scheduler=sched, config=cfg)
+    assert sched.added == []
+    guard.schedule_tick(dry_run=True, scheduler=sched, config=cfg)
+    assert sched.added[0][1]["dry_run"] is True
