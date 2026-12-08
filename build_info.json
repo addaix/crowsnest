@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-08T10:32:39Z",
+  "built_at": "2026-12-08T10:32:44Z",
   "package": {
     "name": "crowsnest",
     "version": "0.0.301",
@@ -21,12 +21,12 @@
   "ci": {
     "provider": "github",
     "repository": "addaix/crowsnest",
-    "sha": "c4518d9f8a87766e00f3093283ae6d81e14b3d9c",
+    "sha": "afe3e0b825358905b2591dace6a4da554a9a6d77",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "48040211531",
-    "run_url": "https://github.com/addaix/crowsnest/actions/runs/48040211531",
+    "run_id": "48040030335",
+    "run_url": "https://github.com/addaix/crowsnest/actions/runs/48040030335",
     "server_url": "https://github.com"
   },
   "tools": {
