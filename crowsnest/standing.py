@@ -317,6 +317,39 @@ def watches(
     return sorted(rows, key=lambda r: (not r["overdue"], -r["overdue_s"], r["name"]))
 
 
+def overdue_by_session(
+    *, scheduler=None, now: datetime | None = None
+) -> dict[str, list[str]]:
+    """``{session: [overdue watch names]}`` for the roster's mark (#373); ``{}`` when
+    whenthen is not installed or cannot be read, since a mark must never cost the roster.
+
+    One ``ls`` (cheap: it carries each job's command), then ``show`` and ``runs`` only for
+    the jobs that are standing watches, not for every whenthen job on the machine.
+    """
+    try:
+        sched = scheduler or dflt_scheduler()
+        out: dict[str, list[str]] = {}
+        for summary in sched.ls():
+            name, command = summary.get("name"), summary.get("command")
+            if not name or "error" in summary or not command:
+                continue
+            try:
+                if target_of(shlex.split(str(command))) is None:
+                    continue
+                shown = sched.show(name)
+                runs = (
+                    sched.runs(name, limit=RUNS_READ) if hasattr(sched, "runs") else None
+                )
+            except (ValueError, KeyError, OSError):
+                continue
+            row = watch_of(shown, runs=runs, now=now)
+            if row and row.get("overdue"):
+                out.setdefault(row["session"], []).append(row["name"])
+        return out
+    except Exception:  # noqa: BLE001 -- a decoration never fails the roster
+        return {}
+
+
 #: A tick refused (exit 2: the session waits on its person) is tried again this many
 #: times within its period, so a watch is not lost for a whole period (#373).
 TICK_RETRIES = 2

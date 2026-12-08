@@ -404,3 +404,51 @@ def test_a_tick_is_retried_within_its_period():
     standing.add("cn-mac", "a", every="30m", scheduler=sched)
     assert sched.added[-1]["retry"] == standing.TICK_RETRIES
     assert sched.added[-1]["retry_after"] == "600s"
+
+
+# --------------------------------------------------------------------------------------
+# #373: the roster's mark for an overdue watch
+
+
+class _ListingScheduler(FakeScheduler):
+    """whenthen's ``ls`` carries each job's command; this one counts the ``show`` calls."""
+
+    def __init__(self):
+        super().__init__()
+        self.shown: list[str] = []
+
+    def ls(self):
+        return [
+            {"name": n, "command": shlex.join(j["task"]["argv"])}
+            for n, j in self.jobs.items()
+        ]
+
+    def show(self, name):
+        self.shown.append(name)
+        return super().show(name)
+
+
+def test_overdue_by_session_names_each_sessions_late_watches_and_reads_only_watches():
+    sched = _ListingScheduler()
+    standing.add("cn-mac", "scan", every="2h", scheduler=sched)
+    standing.add("cn-tw", "scan", every="2h", scheduler=sched)
+    sched.jobs["nightly-backup"] = {
+        "name": "nightly-backup",
+        "trigger": {"kind": "every", "seconds": 7200},
+        "task": {"kind": "command", "argv": ["rsync", "-a", "x", "y"]},
+        "created_at": T0.isoformat(),
+    }
+    sched.history["standing-cn-tw"] = [
+        {"status": "ok", "started_at": (T0 + timedelta(hours=5)).isoformat()}
+    ]
+    late = standing.overdue_by_session(scheduler=sched, now=T0 + timedelta(hours=6))
+    assert late == {"cn-mac": ["standing-cn-mac"]}
+    assert "nightly-backup" not in sched.shown
+
+
+def test_overdue_by_session_never_fails_the_roster():
+    class Broken:
+        def ls(self):
+            raise RuntimeError("whenthen store unreadable")
+
+    assert standing.overdue_by_session(scheduler=Broken()) == {}

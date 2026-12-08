@@ -169,7 +169,8 @@ def roster(
     `[archivable]` when the closing check agrees, and `[said archivable; kept: ...]`
     when it keeps the session, for instance for unlanded work of its own (#303).
     `--brief` judges none. A session holding a claim on GitHub (`crowsnest claim`) is
-    marked `[on owner/name#N]`, from this machine's record.
+    marked `[on owner/name#N]`, from this machine's record. A session whose standing
+    watch is overdue (`crowsnest standing ls`) is marked `[watch late: NAME]`.
 
     A background session (`claude --bg`) that waits on you but holds no process is not in
     the registry; with no `--home`, the roster adds those from `claude agents --json`
@@ -187,6 +188,7 @@ def roster(
         activity=not brief,
         archive=not brief,
         memory=memory,
+        watches=not brief,
         background=(
             None
             if home
@@ -212,7 +214,7 @@ def roster(
             # A registry time is the status change the age column already shows.
             registry = row.get("said_at_basis") == _said.REGISTRY
             when = "" if registry else f"{_when(row.get('said_at', ''))} "
-            mark = _archive_mark(row) + _claims_mark(row)
+            mark = _archive_mark(row) + _claims_mark(row) + _watch_mark(row)
             if row.get("rss_mb") is not None:
                 mark += f" [{row['rss_mb']:.0f} MB]"
             room = max(20, width - len(head) - len(when) - len(mark))
@@ -262,6 +264,18 @@ def _archive_mark(row: dict) -> str:
         return ""
     why = _one_line(state.get("why") or "?", ARCHIVE_WHY_SHOWN)
     return f"[said archivable; kept: {why}] "
+
+
+def _watch_mark(row: dict) -> str:
+    """``[watch late: name] `` for a session whose standing watch is overdue (#373).
+
+    >>> _watch_mark({'watch_overdue': ['standing-cn-mac']})
+    '[watch late: standing-cn-mac] '
+    >>> _watch_mark({})
+    ''
+    """
+    late = row.get("watch_overdue") or ()
+    return f"[watch late: {', '.join(late)}] " if late else ""
 
 
 def _claims_mark(row: dict) -> str:
