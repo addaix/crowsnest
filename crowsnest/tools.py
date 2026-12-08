@@ -279,6 +279,8 @@ def roster(
     claims_store: MutableMapping[str, Any] | None = None,
     background=None,
     memory: bool = False,
+    watches: bool = False,
+    scheduler=None,
     _pages: dict | None = None,
 ) -> dict:
     """Every live session, most urgent first, each with a clipped view of its activity.
@@ -326,6 +328,10 @@ def roster(
     ``memory=True`` (#516, off by default: it costs one ``ps`` call) gives each session of
     this machine an ``rss_mb``, the resident size of its process tree
     (:mod:`crowsnest.memory`); a session on another machine gets none.
+
+    ``watches=True`` (#373, off by default: it reads whenthen) gives a session whose
+    standing watch is overdue a ``watch_overdue`` field, the names of those watches
+    (:func:`crowsnest.standing.overdue_by_session`; ``scheduler`` is its seam).
 
     A session holding a live claim on GitHub (:func:`claim`, ADR 0002) gets a ``claims``
     field, the URLs it holds, from this machine's record (``claims_store``); nothing is
@@ -381,6 +387,13 @@ def roster(
         for s, row in zip(found, rows):
             if s.session_id in sizes:
                 row["rss_mb"] = sizes[s.session_id]
+    if watches:
+        from crowsnest.standing import overdue_by_session
+
+        late = overdue_by_session(scheduler=scheduler)
+        for row in rows:
+            if late.get(row["label"]):
+                row["watch_overdue"] = late[row["label"]]
     held = _held_claims(claims_store)
     for s, row in zip(found, rows):
         if held.get(s.session_id):
