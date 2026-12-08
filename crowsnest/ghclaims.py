@@ -79,6 +79,7 @@ __all__ = [
     "Claim",
     "ClaimHeld",
     "ForgeError",
+    "NotOpen",
     "Target",
     "claim",
     "claims_in",
@@ -126,6 +127,10 @@ class ClaimHeld(RuntimeError):
         """``message`` says what to do about it; ``holder`` is who has the target."""
         super().__init__(message)
         self.holder = dict(holder)
+
+
+class NotOpen(ValueError):
+    """The issue or PR is closed (or merged): there is nothing to claim."""
 
 
 class ForgeError(RuntimeError):
@@ -520,7 +525,7 @@ def claim(
         _remember(store, me, target, entry)
         return {**result, **entry, "checked": False, "why": f"kept here; {exc}"}
     if seen["state"] != "open":
-        raise ValueError(f"{target.ref} is {seen['state']}: nothing to claim")
+        raise NotOpen(f"{target.ref} is {seen['state']}: nothing to claim")
     others = [h for h in seen["holders"] if h.get("session") != sid]
     if others and not take_over:
         raise ClaimHeld(_held_line(target, others[0]), others[0])
@@ -536,7 +541,10 @@ def claim(
         }
     private = info["private"]
     body = render(doc, private=private, who=me, resolver=resolver)
-    path = f"repos/{target.repo}/issues"
+    # Writes go through the canonical name: GitHub redirects a transferred repository's
+    # old name with a 307, which a PATCH or POST does not follow (reads do).
+    written = _renamed(target, info["full_name"])
+    path = f"repos/{written.repo}/issues"
     mine = next((c for c in seen["claims"] if c["session"] == sid), None)
     renewing = mine is not None and mine["state"] == "claimed"
     if renewing:
@@ -580,7 +588,7 @@ def claim(
         )
         raise ClaimHeld(_held_line(target, first), first)
     if target.kind == "issues" and not _held_status(seen):
-        entry["status_set"] = _set_status(target, CLAIM_STATUS, gh)
+        entry["status_set"] = _set_status(written, CLAIM_STATUS, gh)
         _remember(store, me, target, entry)
     return {**result, **entry, "checked": True}
 
@@ -612,6 +620,7 @@ def release(
         viewer = _viewer(gh)
         seen = claims_on(target, gh=gh, author=viewer, now=now)
         mine = next((c for c in seen["claims"] if c["session"] == sid), None)
+        written = _canonical(target, gh) if mine or record.get("status_set") else target
         if mine and mine["state"] == "claimed":
             private = bool(record.get("private"))
             body = render(
@@ -622,7 +631,7 @@ def release(
             )
             gh(
                 "PATCH",
-                f"repos/{target.repo}/issues/comments/{mine['comment_id']}",
+                f"repos/{written.repo}/issues/comments/{mine['comment_id']}",
                 {"body": body},
             )
             result["comment_url"] = mine["comment_url"]
@@ -633,7 +642,7 @@ def release(
             and target.kind == "issues"
             and not others
         ):
-            result["status_reset"] = _reset_status(target, gh)
+            result["status_reset"] = _reset_status(written, gh)
     if record or result.get("comment_url"):
         _remember(
             store,
@@ -730,6 +739,24 @@ def tick(
                     now=now,
                 )
                 out["renewed"].append(c["target"])
+        except NotOpen:
+            # It closed (a merged `Closes #N`) or vanished while claimed: finished, so let
+            # go of it, and leave the status, which GitHub moved on its own.
+            try:
+                release(
+                    c["target"],
+                    me,
+                    gh=gh,
+                    store=store,
+                    reset_status=False,
+                    resolver=resolver,
+                    now=now,
+                )
+                out["released"].append(c["target"])
+            except Exception as exc:  # noqa: BLE001 -- reported, never raised
+                out["errors"].append(
+                    {"target": c["target"], "error": f"{type(exc).__name__}: {exc}"}
+                )
         except ClaimHeld:
             # Someone took it over (on the owner's word): it is no longer ours. Say so
             # on GitHub, and leave the status, which is the new holder's now.
@@ -876,6 +903,25 @@ def recover(session_id: str, *, homes: Iterable[Path]) -> dict:
 
 def _held_status(seen: Mapping) -> bool:
     return seen.get("status") in HELD_STATUSES
+
+
+def _renamed(target: Target, full_name: str) -> Target:
+    """``target`` under the repository name GitHub gives as canonical (``owner/name``)."""
+    owner, _, name = str(full_name or "").partition("/")
+    if not (owner and name):
+        return target
+    return Target(owner, name, target.number, target.kind)
+
+
+def _canonical(target: Target, gh: Callable[..., Any]) -> Target:
+    """``target`` under its repository's canonical name, read from GitHub (a read follows
+    a transferred repository's redirect, a write does not); as it is when unreadable."""
+    try:
+        return _renamed(
+            target, (gh("GET", f"repos/{target.repo}") or {}).get("full_name")
+        )
+    except ForgeError:
+        return target
 
 
 def _set_status(target: Target, status: str, gh: Callable[..., Any]) -> bool:

@@ -32,7 +32,9 @@ def _status(name):
 class Forge:
     """Enough of GitHub's REST API for one repository's issues and their comments."""
 
-    def __init__(self, *, private=True, status="Backlog", state="open", statuses=True):
+    def __init__(
+        self, *, private=True, status="Backlog", state="open", statuses=True, moved_to=""
+    ):
         self.private = private
         self.issue = {"number": 7, "title": "t", "state": state}
         if statuses:
@@ -41,13 +43,18 @@ class Forge:
         self.ids = itertools.count(100)
         self.calls: list[tuple] = []
         self.before_reread = None  # a hook to post a racing comment
-        self.full_name = "o/r"
+        self.full_name = moved_to or "o/r"
+        self.moved_to = moved_to  # transferred: writes by the old name get a 307
 
     login = "me"
 
     def __call__(self, method, path, body=None):
         path = path.replace("repos/O/R", "repos/o/r")  # GitHub ignores case
         self.calls.append((method, path, body))
+        if self.moved_to:
+            if path.startswith("repos/o/r") and method != "GET":
+                raise ghclaims.ForgeError(f"gh api {method} {path}: gh: HTTP 307")
+            path = path.replace(f"repos/{self.moved_to}", "repos/o/r")
         if path == "user":
             return {"login": self.login}
         if path == "repos/o/r":
@@ -679,3 +686,33 @@ def test_setting_and_resetting_a_status_fail_soft():
         ghclaims._set_status(target, "Todo", lambda m, p, b=None: {"status": "Todo"})
         is False
     )
+
+
+# --- found by the first refresh of live claims ----------------------------------------
+
+
+def test_a_transferred_repository_is_written_through_its_new_name():
+    forge, store = Forge(private=False, moved_to="n/r"), {}
+    out = claim(URL, ME, repos=["o/*", "n/*"], gh=forge, store=store, now=NOW)
+    assert out["posted"] and forge.issue["status"]["name"] == "In progress"
+    renewed = claim(URL, ME, repos=["o/*", "n/*"], gh=forge, store=store, now=NOW)
+    assert renewed["posted"] and len(forge.comments) == 1
+    done = release(URL, ME, gh=forge, store=store, now=NOW)
+    assert "comment_url" in done and done.get("status_reset") is True
+    assert ghclaims.parse_body(forge.comments[0]["body"])["state"] == "released"
+    writes = [c for c in forge.calls if c[0] != "GET"]
+    assert writes and all(c[1].startswith("repos/n/r") for c in writes)
+
+
+def test_the_tick_releases_a_claim_whose_issue_closed():
+    forge, store = Forge(), {}
+    claim(URL, ME, **ALLOW, gh=forge, store=store, now=NOW)
+    forge.issue["state"] = "closed"
+    forge.issue["status"] = _status("Done")
+    later = NOW + timedelta(hours=13)
+    out = ghclaims.tick({ME["session_id"]}, **ALLOW, gh=forge, store=store, now=later)
+    assert out["released"] == [URL] and out["errors"] == []
+    assert ghclaims.parse_body(forge.comments[0]["body"])["state"] == "released"
+    assert forge.issue["status"]["name"] == "Done", "a closed issue's status is GitHub's"
+    again = ghclaims.tick({ME["session_id"]}, **ALLOW, gh=forge, store=store, now=later)
+    assert again == {"renewed": [], "released": [], "lost": [], "errors": []}
