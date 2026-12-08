@@ -295,3 +295,36 @@ def test_the_spawn_gate_refuses_on_a_mac_with_only_sysctl(monkeypatch):
         read=lambda: pressure.dflt_read(sysctl=lambda: "2\n17179869184"),
     )
     assert got["MemAvailable"] == int(17179869184 * 0.02)
+
+
+def _with_archive(found, ids):
+    return {
+        **found,
+        "archive_command": "crowsnest close --archivable -- " + " ".join(ids),
+    }
+
+
+def test_strain_also_proposes_the_archive_line_for_sessions_that_said_so(tmp_path):
+    found = _with_archive(_found(("a", 3), ("b", 5), archivable=["b"]), ["b"])
+    out, sent = _check(tmp_path, TIGHT, found)
+    assert out["proposed"] == "crowsnest close -- a"
+    assert out["archive"] == "crowsnest close --archivable -- b"
+    assert out["archivable"] == ["b"]
+    title, body = sent[0]
+    assert "2 finished" in title
+    assert "crowsnest close --archivable -- b" in body and body.endswith(
+        "crowsnest close -- a"
+    )
+
+
+def test_only_archivable_sessions_still_make_a_proposal(tmp_path):
+    found = _with_archive(_found(("b", 5), archivable=["b"]), ["b"])
+    out, sent = _check(tmp_path, TIGHT, found)
+    assert out["proposed"] == "" and out["archive"] == "crowsnest close --archivable -- b"
+    assert len(sent) == 1 and "1 finished" in sent[0][0]
+
+
+def test_an_archive_line_without_archivable_sessions_is_not_proposed(tmp_path):
+    found = {**_found(), "archive_command": "crowsnest close --archivable -- stale"}
+    out, sent = _check(tmp_path, TIGHT, found)
+    assert out["archive"] == "" and sent == []
