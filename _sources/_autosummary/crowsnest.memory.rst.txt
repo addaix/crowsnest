@@ -14,8 +14,11 @@ crowsnest.memory
 
    .. autosummary::
    
+      dflt_env
       dflt_ps
       measure
+      orphan_lines
+      orphans
       parse_ps
       tree_of
    
