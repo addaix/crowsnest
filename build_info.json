@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-08T10:36:05Z",
+  "built_at": "2026-12-08T10:55:06Z",
   "package": {
     "name": "crowsnest",
-    "version": "0.0.303",
+    "version": "0.0.304",
     "display_name": "crowsnest",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "f7e89d8c5bb0f698c99bee55d3a77290fa2beee5",
-    "short_commit": "f7e89d8",
+    "commit": "f4e3e32ea26716333504e1dca65a186f01e5709b",
+    "short_commit": "f4e3e32",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/crowsnest",
-    "commit_url": "https://github.com/addaix/crowsnest/commit/f7e89d8c5bb0f698c99bee55d3a77290fa2beee5",
+    "commit_url": "https://github.com/addaix/crowsnest/commit/f4e3e32ea26716333504e1dca65a186f01e5709b",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/crowsnest",
-    "sha": "b1406e76d41008dbc757002f72dd1266027759be",
+    "sha": "f4e3e32ea26716333504e1dca65a186f01e5709b",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "48040679484",
-    "run_url": "https://github.com/addaix/crowsnest/actions/runs/48040679484",
+    "run_id": "48043946808",
+    "run_url": "https://github.com/addaix/crowsnest/actions/runs/48043946808",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +60,14 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.302",
-    "relation": "ahead",
+    "latest": "0.0.304",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout f7e89d8c5bb0f698c99bee55d3a77290fa2beee5\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout f4e3e32ea26716333504e1dca65a186f01e5709b\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.303) is ahead of the latest release on PyPI (0.0.302): these docs describe unreleased code."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }
