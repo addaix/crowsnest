@@ -210,7 +210,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="21"><span class="sd">   to the existing hook arrays and removing nothing.</span>
 </span><span data-line="22">
 </span><span data-line="23"><span class="sd">&gt;&gt;&gt; [h['event'] for h in HOOKS]</span>
-</span><span data-line="24"><span class="sd">['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'SessionStart']</span>
+</span><span data-line="24"><span class="sd">['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'SessionStart', 'SessionStart']</span>
 </span><span data-line="25"><span class="sd">"""</span>
 </span><span data-line="26">
 </span><span data-line="27"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -334,327 +334,336 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="145">    <span class="p">},</span>
 </span><span data-line="146">    <span class="p">{</span>
 </span><span data-line="147">        <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"SessionStart"</span><span class="p">,</span>
-</span><span data-line="148">        <span class="s2">"matcher"</span><span class="p">:</span> <span class="s2">"startup|clear|compact"</span><span class="p">,</span>
-</span><span data-line="149">        <span class="s2">"command"</span><span class="p">:</span> <span class="s2">"crowsnest --brief"</span><span class="p">,</span>
+</span><span data-line="148">        <span class="s2">"matcher"</span><span class="p">:</span> <span class="s2">"compact"</span><span class="p">,</span>
+</span><span data-line="149">        <span class="s2">"command"</span><span class="p">:</span> <span class="s2">"crowsnest hook compacted"</span><span class="p">,</span>
 </span><span data-line="150">        <span class="s2">"async"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="151">        <span class="s2">"scope"</span><span class="p">:</span> <span class="s2">"project"</span><span class="p">,</span>
-</span><span data-line="152">        <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"re-print the roster after every start, clear and compaction"</span><span class="p">,</span>
-</span><span data-line="153">    <span class="p">},</span>
-</span><span data-line="154"><span class="p">)</span>
-</span><span data-line="155">
-</span><span data-line="156"><span class="n">_HOOK_FIELDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"event"</span><span class="p">,</span> <span class="s2">"matcher"</span><span class="p">,</span> <span class="s2">"command"</span><span class="p">,</span> <span class="s2">"async"</span><span class="p">,</span> <span class="s2">"scope"</span><span class="p">)</span>
-</span><span data-line="157">
-</span><span data-line="158">
-</span><span data-line="159"><span class="k">def</span><span class="w"> </span><span class="nf">hooks_for</span><span class="p">(</span><span class="n">scope</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">hooks</span><span class="o">=</span><span class="n">HOOKS</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
-</span><span data-line="160"><span class="w">    </span><span class="sd">"""The hook specs that belong in one settings file: ``user`` or ``project``.</span>
-</span><span data-line="161">
-</span><span data-line="162"><span class="sd">    &gt;&gt;&gt; [h['event'] for h in hooks_for('user')]</span>
-</span><span data-line="163"><span class="sd">    ['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse']</span>
-</span><span data-line="164"><span class="sd">    &gt;&gt;&gt; [h['event'] for h in hooks_for('project')]</span>
-</span><span data-line="165"><span class="sd">    ['SessionStart']</span>
-</span><span data-line="166"><span class="sd">    """</span>
-</span><span data-line="167">    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">h</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hooks</span> <span class="k">if</span> <span class="n">h</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"scope"</span><span class="p">)</span> <span class="o">==</span> <span class="n">scope</span><span class="p">)</span>
-</span><span data-line="168">
-</span><span data-line="169">
-</span><span data-line="170"><span class="k">def</span><span class="w"> </span><span class="nf">_checked</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
-</span><span data-line="171"><span class="w">    </span><span class="sd">"""``value``, when it is a ``kind``.</span>
-</span><span data-line="172">
-</span><span data-line="173"><span class="sd">    A settings file whose shape is wrong is a *value* problem -- the user typed something</span>
-</span><span data-line="174"><span class="sd">    into a JSON file -- and the CLI turns a ``ValueError`` into one clean line rather than</span>
-</span><span data-line="175"><span class="sd">    a traceback, so that is what this raises.</span>
-</span><span data-line="176"><span class="sd">    """</span>
-</span><span data-line="177">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">kind</span><span class="p">):</span>
-</span><span data-line="178">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>  <span class="c1"># noqa: TRY004</span>
-</span><span data-line="179">    <span class="k">return</span> <span class="n">value</span>
-</span><span data-line="180">
+</span><span data-line="151">        <span class="s2">"timeout"</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span>
+</span><span data-line="152">        <span class="s2">"scope"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span>
+</span><span data-line="153">        <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"after a compaction, name the session's standing watches (#373)"</span><span class="p">,</span>
+</span><span data-line="154">    <span class="p">},</span>
+</span><span data-line="155">    <span class="p">{</span>
+</span><span data-line="156">        <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"SessionStart"</span><span class="p">,</span>
+</span><span data-line="157">        <span class="s2">"matcher"</span><span class="p">:</span> <span class="s2">"startup|clear|compact"</span><span class="p">,</span>
+</span><span data-line="158">        <span class="s2">"command"</span><span class="p">:</span> <span class="s2">"crowsnest --brief"</span><span class="p">,</span>
+</span><span data-line="159">        <span class="s2">"async"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="160">        <span class="s2">"scope"</span><span class="p">:</span> <span class="s2">"project"</span><span class="p">,</span>
+</span><span data-line="161">        <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"re-print the roster after every start, clear and compaction"</span><span class="p">,</span>
+</span><span data-line="162">    <span class="p">},</span>
+</span><span data-line="163"><span class="p">)</span>
+</span><span data-line="164">
+</span><span data-line="165"><span class="n">_HOOK_FIELDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"event"</span><span class="p">,</span> <span class="s2">"matcher"</span><span class="p">,</span> <span class="s2">"command"</span><span class="p">,</span> <span class="s2">"async"</span><span class="p">,</span> <span class="s2">"scope"</span><span class="p">)</span>
+</span><span data-line="166">
+</span><span data-line="167">
+</span><span data-line="168"><span class="k">def</span><span class="w"> </span><span class="nf">hooks_for</span><span class="p">(</span><span class="n">scope</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">hooks</span><span class="o">=</span><span class="n">HOOKS</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+</span><span data-line="169"><span class="w">    </span><span class="sd">"""The hook specs that belong in one settings file: ``user`` or ``project``.</span>
+</span><span data-line="170">
+</span><span data-line="171"><span class="sd">    &gt;&gt;&gt; [h['event'] for h in hooks_for('user')]</span>
+</span><span data-line="172"><span class="sd">    ['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'SessionStart']</span>
+</span><span data-line="173"><span class="sd">    &gt;&gt;&gt; [h['event'] for h in hooks_for('project')]</span>
+</span><span data-line="174"><span class="sd">    ['SessionStart']</span>
+</span><span data-line="175"><span class="sd">    """</span>
+</span><span data-line="176">    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">h</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hooks</span> <span class="k">if</span> <span class="n">h</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"scope"</span><span class="p">)</span> <span class="o">==</span> <span class="n">scope</span><span class="p">)</span>
+</span><span data-line="177">
+</span><span data-line="178">
+</span><span data-line="179"><span class="k">def</span><span class="w"> </span><span class="nf">_checked</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+</span><span data-line="180"><span class="w">    </span><span class="sd">"""``value``, when it is a ``kind``.</span>
 </span><span data-line="181">
+</span><span data-line="182"><span class="sd">    A settings file whose shape is wrong is a *value* problem -- the user typed something</span>
+</span><span data-line="183"><span class="sd">    into a JSON file -- and the CLI turns a ``ValueError`` into one clean line rather than</span>
+</span><span data-line="184"><span class="sd">    a traceback, so that is what this raises.</span>
+</span><span data-line="185"><span class="sd">    """</span>
+</span><span data-line="186">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">kind</span><span class="p">):</span>
+</span><span data-line="187">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>  <span class="c1"># noqa: TRY004</span>
+</span><span data-line="188">    <span class="k">return</span> <span class="n">value</span>
+</span><span data-line="189">
+</span><span data-line="190">
 <div class="viewcode-block" id="template_path">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.init.html#crowsnest.init.template_path">[docs]</a>
-</span><span data-line="182"><span class="k">def</span><span class="w"> </span><span class="nf">template_path</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="183"><span class="w">    </span><span class="sd">"""The bundled ``CLAUDE.md`` a watching session is given."""</span>
-</span><span data-line="184">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span> <span class="o">/</span> <span class="s2">"templates"</span> <span class="o">/</span> <span class="s2">"CLAUDE.md"</span></div>
-
-</span><span data-line="185">
-</span><span data-line="186">
-<div class="viewcode-block" id="template_text">
-<a class="viewcode-back" href="../../_autosummary/crowsnest.init.html#crowsnest.init.template_text">[docs]</a>
-</span><span data-line="187"><span class="k">def</span><span class="w"> </span><span class="nf">template_text</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="188"><span class="w">    </span><span class="sd">"""The text of the bundled ``CLAUDE.md``.</span>
-</span><span data-line="189">
-</span><span data-line="190"><span class="sd">    &gt;&gt;&gt; template_text().splitlines()[0]</span>
-</span><span data-line="191"><span class="sd">    '# The lookout session'</span>
-</span><span data-line="192"><span class="sd">    """</span>
-</span><span data-line="193">    <span class="k">return</span> <span class="n">template_path</span><span class="p">()</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span></div>
+</span><span data-line="191"><span class="k">def</span><span class="w"> </span><span class="nf">template_path</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="192"><span class="w">    </span><span class="sd">"""The bundled ``CLAUDE.md`` a watching session is given."""</span>
+</span><span data-line="193">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span> <span class="o">/</span> <span class="s2">"templates"</span> <span class="o">/</span> <span class="s2">"CLAUDE.md"</span></div>
 
 </span><span data-line="194">
 </span><span data-line="195">
+<div class="viewcode-block" id="template_text">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.init.html#crowsnest.init.template_text">[docs]</a>
+</span><span data-line="196"><span class="k">def</span><span class="w"> </span><span class="nf">template_text</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="197"><span class="w">    </span><span class="sd">"""The text of the bundled ``CLAUDE.md``.</span>
+</span><span data-line="198">
+</span><span data-line="199"><span class="sd">    &gt;&gt;&gt; template_text().splitlines()[0]</span>
+</span><span data-line="200"><span class="sd">    '# The lookout session'</span>
+</span><span data-line="201"><span class="sd">    """</span>
+</span><span data-line="202">    <span class="k">return</span> <span class="n">template_path</span><span class="p">()</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span></div>
+
+</span><span data-line="203">
+</span><span data-line="204">
 <div class="viewcode-block" id="settings_snippet">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.init.html#crowsnest.init.settings_snippet">[docs]</a>
-</span><span data-line="196"><span class="k">def</span><span class="w"> </span><span class="nf">settings_snippet</span><span class="p">(</span><span class="n">hooks</span><span class="o">=</span><span class="n">HOOKS</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="197"><span class="w">    </span><span class="sd">"""The ``settings.json`` fragment these hooks amount to, for a human to paste.</span>
-</span><span data-line="198">
-</span><span data-line="199"><span class="sd">    &gt;&gt;&gt; settings_snippet(HOOKS[2:])['hooks']['SessionStart']</span>
-</span><span data-line="200"><span class="sd">    [{'matcher': 'startup|clear|compact', 'hooks': [{'type': 'command', 'command': 'crowsnest --brief'}]}]</span>
-</span><span data-line="201"><span class="sd">    """</span>
-</span><span data-line="202">    <span class="n">empty</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="203">    <span class="k">return</span> <span class="n">merged_hooks</span><span class="p">(</span><span class="n">empty</span><span class="p">,</span> <span class="n">hooks</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span></div>
+</span><span data-line="205"><span class="k">def</span><span class="w"> </span><span class="nf">settings_snippet</span><span class="p">(</span><span class="n">hooks</span><span class="o">=</span><span class="n">HOOKS</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="206"><span class="w">    </span><span class="sd">"""The ``settings.json`` fragment these hooks amount to, for a human to paste.</span>
+</span><span data-line="207">
+</span><span data-line="208"><span class="sd">    &gt;&gt;&gt; settings_snippet(HOOKS[-1:])['hooks']['SessionStart']</span>
+</span><span data-line="209"><span class="sd">    [{'matcher': 'startup|clear|compact', 'hooks': [{'type': 'command', 'command': 'crowsnest --brief'}]}]</span>
+</span><span data-line="210"><span class="sd">    """</span>
+</span><span data-line="211">    <span class="n">empty</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="212">    <span class="k">return</span> <span class="n">merged_hooks</span><span class="p">(</span><span class="n">empty</span><span class="p">,</span> <span class="n">hooks</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span></div>
 
-</span><span data-line="204">
-</span><span data-line="205">
+</span><span data-line="213">
+</span><span data-line="214">
 <div class="viewcode-block" id="merged_hooks">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.init.html#crowsnest.init.merged_hooks">[docs]</a>
-</span><span data-line="206"><span class="k">def</span><span class="w"> </span><span class="nf">merged_hooks</span><span class="p">(</span><span class="n">settings</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">hooks</span><span class="o">=</span><span class="n">HOOKS</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]:</span>
-</span><span data-line="207"><span class="w">    </span><span class="sd">"""A copy of ``settings`` with every hook present, and the ones that were added.</span>
-</span><span data-line="208">
-</span><span data-line="209"><span class="sd">    Additive by construction: an event's existing groups are kept, a group with the same</span>
-</span><span data-line="210"><span class="sd">    matcher gains one command, and a command already registered anywhere under that event</span>
-</span><span data-line="211"><span class="sd">    is not registered twice. Nothing is ever removed -- the file belongs to the user, and</span>
-</span><span data-line="212"><span class="sd">    the desktop notifier already on their ``Stop`` hook has to keep working.</span>
-</span><span data-line="213">
-</span><span data-line="214"><span class="sd">    &gt;&gt;&gt; settings, added = merged_hooks({}, HOOKS[1:2])</span>
-</span><span data-line="215"><span class="sd">    &gt;&gt;&gt; settings['hooks']['Stop'][0]['hooks']</span>
-</span><span data-line="216"><span class="sd">    [{'type': 'command', 'command': 'crowsnest hook stop', 'async': True}]</span>
-</span><span data-line="217"><span class="sd">    &gt;&gt;&gt; [h['command'] for h in added]</span>
-</span><span data-line="218"><span class="sd">    ['crowsnest hook stop']</span>
-</span><span data-line="219"><span class="sd">    &gt;&gt;&gt; merged_hooks(settings, HOOKS[1:2])[1]</span>
-</span><span data-line="220"><span class="sd">    []</span>
-</span><span data-line="221"><span class="sd">    """</span>
-</span><span data-line="222">    <span class="n">merged</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">settings</span><span class="p">))</span>
-</span><span data-line="223">    <span class="n">events</span> <span class="o">=</span> <span class="n">_checked</span><span class="p">(</span>
-</span><span data-line="224">        <span class="n">merged</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"hooks"</span><span class="p">,</span> <span class="p">{}),</span>
-</span><span data-line="225">        <span class="nb">dict</span><span class="p">,</span>
-</span><span data-line="226">        <span class="s2">"settings['hooks'] is not an object; fix it by hand first"</span><span class="p">,</span>
-</span><span data-line="227">    <span class="p">)</span>
-</span><span data-line="228">    <span class="n">added</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="229">    <span class="k">for</span> <span class="n">spec</span> <span class="ow">in</span> <span class="n">hooks</span><span class="p">:</span>
-</span><span data-line="230">        <span class="n">groups</span> <span class="o">=</span> <span class="n">_checked</span><span class="p">(</span>
-</span><span data-line="231">            <span class="n">events</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"event"</span><span class="p">],</span> <span class="p">[]),</span>
-</span><span data-line="232">            <span class="nb">list</span><span class="p">,</span>
-</span><span data-line="233">            <span class="sa">f</span><span class="s2">"settings['hooks'][</span><span class="si">{</span><span class="n">spec</span><span class="p">[</span><span class="s1">'event'</span><span class="p">]</span><span class="si">!r}</span><span class="s2">] is not a list; fix it by hand first"</span><span class="p">,</span>
-</span><span data-line="234">        <span class="p">)</span>
-</span><span data-line="235">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
-</span><span data-line="236">            <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"command"</span><span class="p">)</span> <span class="o">==</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"command"</span><span class="p">]</span>
-</span><span data-line="237">            <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">groups</span>
-</span><span data-line="238">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
-</span><span data-line="239">            <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">group</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hooks"</span><span class="p">,</span> <span class="p">[])</span>
-</span><span data-line="240">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
-</span><span data-line="241">        <span class="p">):</span>
-</span><span data-line="242">            <span class="k">continue</span>
-</span><span data-line="243">        <span class="n">entry</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"command"</span><span class="p">,</span> <span class="s2">"command"</span><span class="p">:</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"command"</span><span class="p">]}</span>
-</span><span data-line="244">        <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"if"</span><span class="p">):</span>
-</span><span data-line="245">            <span class="n">entry</span><span class="p">[</span><span class="s2">"if"</span><span class="p">]</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"if"</span><span class="p">]</span>
-</span><span data-line="246">        <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"async"</span><span class="p">):</span>
-</span><span data-line="247">            <span class="n">entry</span><span class="p">[</span><span class="s2">"async"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="248">        <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timeout"</span><span class="p">):</span>
-</span><span data-line="249">            <span class="n">entry</span><span class="p">[</span><span class="s2">"timeout"</span><span class="p">]</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"timeout"</span><span class="p">]</span>
-</span><span data-line="250">        <span class="n">same_matcher</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
-</span><span data-line="251">            <span class="p">(</span>
-</span><span data-line="252">                <span class="n">group</span>
-</span><span data-line="253">                <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">groups</span>
-</span><span data-line="254">                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">group</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"matcher"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="o">==</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"matcher"</span><span class="p">]</span>
-</span><span data-line="255">            <span class="p">),</span>
-</span><span data-line="256">            <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="257">        <span class="p">)</span>
-</span><span data-line="258">        <span class="k">if</span> <span class="n">same_matcher</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="259">            <span class="n">groups</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"matcher"</span><span class="p">:</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"matcher"</span><span class="p">],</span> <span class="s2">"hooks"</span><span class="p">:</span> <span class="p">[</span><span class="n">entry</span><span class="p">]})</span>
-</span><span data-line="260">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="261">            <span class="n">same_matcher</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"hooks"</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
-</span><span data-line="262">        <span class="n">added</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">spec</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_HOOK_FIELDS</span><span class="p">})</span>
-</span><span data-line="263">    <span class="k">return</span> <span class="n">merged</span><span class="p">,</span> <span class="n">added</span></div>
+</span><span data-line="215"><span class="k">def</span><span class="w"> </span><span class="nf">merged_hooks</span><span class="p">(</span><span class="n">settings</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">hooks</span><span class="o">=</span><span class="n">HOOKS</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]:</span>
+</span><span data-line="216"><span class="w">    </span><span class="sd">"""A copy of ``settings`` with every hook present, and the ones that were added.</span>
+</span><span data-line="217">
+</span><span data-line="218"><span class="sd">    Additive by construction: an event's existing groups are kept, a group with the same</span>
+</span><span data-line="219"><span class="sd">    matcher gains one command, and a command already registered anywhere under that event</span>
+</span><span data-line="220"><span class="sd">    is not registered twice. Nothing is ever removed -- the file belongs to the user, and</span>
+</span><span data-line="221"><span class="sd">    the desktop notifier already on their ``Stop`` hook has to keep working.</span>
+</span><span data-line="222">
+</span><span data-line="223"><span class="sd">    &gt;&gt;&gt; settings, added = merged_hooks({}, HOOKS[1:2])</span>
+</span><span data-line="224"><span class="sd">    &gt;&gt;&gt; settings['hooks']['Stop'][0]['hooks']</span>
+</span><span data-line="225"><span class="sd">    [{'type': 'command', 'command': 'crowsnest hook stop', 'async': True}]</span>
+</span><span data-line="226"><span class="sd">    &gt;&gt;&gt; [h['command'] for h in added]</span>
+</span><span data-line="227"><span class="sd">    ['crowsnest hook stop']</span>
+</span><span data-line="228"><span class="sd">    &gt;&gt;&gt; merged_hooks(settings, HOOKS[1:2])[1]</span>
+</span><span data-line="229"><span class="sd">    []</span>
+</span><span data-line="230"><span class="sd">    """</span>
+</span><span data-line="231">    <span class="n">merged</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">settings</span><span class="p">))</span>
+</span><span data-line="232">    <span class="n">events</span> <span class="o">=</span> <span class="n">_checked</span><span class="p">(</span>
+</span><span data-line="233">        <span class="n">merged</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"hooks"</span><span class="p">,</span> <span class="p">{}),</span>
+</span><span data-line="234">        <span class="nb">dict</span><span class="p">,</span>
+</span><span data-line="235">        <span class="s2">"settings['hooks'] is not an object; fix it by hand first"</span><span class="p">,</span>
+</span><span data-line="236">    <span class="p">)</span>
+</span><span data-line="237">    <span class="n">added</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="238">    <span class="k">for</span> <span class="n">spec</span> <span class="ow">in</span> <span class="n">hooks</span><span class="p">:</span>
+</span><span data-line="239">        <span class="n">groups</span> <span class="o">=</span> <span class="n">_checked</span><span class="p">(</span>
+</span><span data-line="240">            <span class="n">events</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"event"</span><span class="p">],</span> <span class="p">[]),</span>
+</span><span data-line="241">            <span class="nb">list</span><span class="p">,</span>
+</span><span data-line="242">            <span class="sa">f</span><span class="s2">"settings['hooks'][</span><span class="si">{</span><span class="n">spec</span><span class="p">[</span><span class="s1">'event'</span><span class="p">]</span><span class="si">!r}</span><span class="s2">] is not a list; fix it by hand first"</span><span class="p">,</span>
+</span><span data-line="243">        <span class="p">)</span>
+</span><span data-line="244">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+</span><span data-line="245">            <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"command"</span><span class="p">)</span> <span class="o">==</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"command"</span><span class="p">]</span>
+</span><span data-line="246">            <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">groups</span>
+</span><span data-line="247">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+</span><span data-line="248">            <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">group</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hooks"</span><span class="p">,</span> <span class="p">[])</span>
+</span><span data-line="249">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+</span><span data-line="250">        <span class="p">):</span>
+</span><span data-line="251">            <span class="k">continue</span>
+</span><span data-line="252">        <span class="n">entry</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"command"</span><span class="p">,</span> <span class="s2">"command"</span><span class="p">:</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"command"</span><span class="p">]}</span>
+</span><span data-line="253">        <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"if"</span><span class="p">):</span>
+</span><span data-line="254">            <span class="n">entry</span><span class="p">[</span><span class="s2">"if"</span><span class="p">]</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"if"</span><span class="p">]</span>
+</span><span data-line="255">        <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"async"</span><span class="p">):</span>
+</span><span data-line="256">            <span class="n">entry</span><span class="p">[</span><span class="s2">"async"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="257">        <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timeout"</span><span class="p">):</span>
+</span><span data-line="258">            <span class="n">entry</span><span class="p">[</span><span class="s2">"timeout"</span><span class="p">]</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"timeout"</span><span class="p">]</span>
+</span><span data-line="259">        <span class="n">same_matcher</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+</span><span data-line="260">            <span class="p">(</span>
+</span><span data-line="261">                <span class="n">group</span>
+</span><span data-line="262">                <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">groups</span>
+</span><span data-line="263">                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">group</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"matcher"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="o">==</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"matcher"</span><span class="p">]</span>
+</span><span data-line="264">            <span class="p">),</span>
+</span><span data-line="265">            <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="266">        <span class="p">)</span>
+</span><span data-line="267">        <span class="k">if</span> <span class="n">same_matcher</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="268">            <span class="n">groups</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"matcher"</span><span class="p">:</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"matcher"</span><span class="p">],</span> <span class="s2">"hooks"</span><span class="p">:</span> <span class="p">[</span><span class="n">entry</span><span class="p">]})</span>
+</span><span data-line="269">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="270">            <span class="n">same_matcher</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"hooks"</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+</span><span data-line="271">        <span class="n">added</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">spec</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_HOOK_FIELDS</span><span class="p">})</span>
+</span><span data-line="272">    <span class="k">return</span> <span class="n">merged</span><span class="p">,</span> <span class="n">added</span></div>
 
-</span><span data-line="264">
-</span><span data-line="265">
-</span><span data-line="266"><span class="k">def</span><span class="w"> </span><span class="nf">_read_settings</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="267">    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-</span><span data-line="268">        <span class="k">return</span> <span class="p">{}</span>
-</span><span data-line="269">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="270">        <span class="n">loaded</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"</span><span class="si">{}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="271">    <span class="k">except</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="272">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="273">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> is not valid JSON (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">); fix it by hand first"</span>
-</span><span data-line="274">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
-</span><span data-line="275">    <span class="k">return</span> <span class="n">_checked</span><span class="p">(</span><span class="n">loaded</span><span class="p">,</span> <span class="nb">dict</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> is not a JSON object; fix it by hand first"</span><span class="p">)</span>
-</span><span data-line="276">
-</span><span data-line="277">
-</span><span data-line="278"><span class="k">def</span><span class="w"> </span><span class="nf">_backup</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="279">    <span class="n">destination</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.backup-</span><span class="si">{</span><span class="n">now</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s1">'%Y%m</span><span class="si">%d</span><span class="s1">T%H%M%S'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="280">    <span class="n">destination</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-</span><span data-line="281">    <span class="k">return</span> <span class="n">destination</span>
-</span><span data-line="282">
-</span><span data-line="283">
-</span><span data-line="284"><span class="c1">#: How many directory levels below the lookout's directory ``init`` looks for repositories.</span>
-</span><span data-line="285"><span class="c1">#: A projects folder holds its repositories one or two levels down (``t/crowsnest``).</span>
-</span><span data-line="286"><span class="n">DFLT_REPO_DEPTH</span> <span class="o">=</span> <span class="mi">3</span>
-</span><span data-line="287">
-</span><span data-line="288">
+</span><span data-line="273">
+</span><span data-line="274">
+</span><span data-line="275"><span class="k">def</span><span class="w"> </span><span class="nf">_read_settings</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="276">    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span data-line="277">        <span class="k">return</span> <span class="p">{}</span>
+</span><span data-line="278">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="279">        <span class="n">loaded</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"</span><span class="si">{}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="280">    <span class="k">except</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="281">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="282">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> is not valid JSON (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">); fix it by hand first"</span>
+</span><span data-line="283">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+</span><span data-line="284">    <span class="k">return</span> <span class="n">_checked</span><span class="p">(</span><span class="n">loaded</span><span class="p">,</span> <span class="nb">dict</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> is not a JSON object; fix it by hand first"</span><span class="p">)</span>
+</span><span data-line="285">
+</span><span data-line="286">
+</span><span data-line="287"><span class="k">def</span><span class="w"> </span><span class="nf">_backup</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="288">    <span class="n">destination</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.backup-</span><span class="si">{</span><span class="n">now</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s1">'%Y%m</span><span class="si">%d</span><span class="s1">T%H%M%S'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="289">    <span class="n">destination</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</span><span data-line="290">    <span class="k">return</span> <span class="n">destination</span>
+</span><span data-line="291">
+</span><span data-line="292">
+</span><span data-line="293"><span class="c1">#: How many directory levels below the lookout's directory ``init`` looks for repositories.</span>
+</span><span data-line="294"><span class="c1">#: A projects folder holds its repositories one or two levels down (``t/crowsnest``).</span>
+</span><span data-line="295"><span class="n">DFLT_REPO_DEPTH</span> <span class="o">=</span> <span class="mi">3</span>
+</span><span data-line="296">
+</span><span data-line="297">
 <div class="viewcode-block" id="repos_beneath">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.init.html#crowsnest.init.repos_beneath">[docs]</a>
-</span><span data-line="289"><span class="k">def</span><span class="w"> </span><span class="nf">repos_beneath</span><span class="p">(</span><span class="n">directory</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">max_depth</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_REPO_DEPTH</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="290"><span class="w">    </span><span class="sd">"""How many git repositories lie strictly beneath ``directory``, ``max_depth`` levels down.</span>
-</span><span data-line="291">
-</span><span data-line="292"><span class="sd">    The search does not enter a repository it found, nor a hidden directory, nor follow a</span>
-</span><span data-line="293"><span class="sd">    symlink: the question is whether ``directory`` is an *ancestor* of sessions' working</span>
-</span><span data-line="294"><span class="sd">    directories (#116), and one repository answers it as well as its submodules would.</span>
-</span><span data-line="295"><span class="sd">    ``directory``'s own ``.git`` does not count.</span>
-</span><span data-line="296">
-</span><span data-line="297"><span class="sd">    &gt;&gt;&gt; repos_beneath('/no/such/directory')</span>
-</span><span data-line="298"><span class="sd">    0</span>
-</span><span data-line="299"><span class="sd">    """</span>
-</span><span data-line="300">    <span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="301">    <span class="n">frontier</span> <span class="o">=</span> <span class="p">[(</span><span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(),</span> <span class="mi">0</span><span class="p">)]</span>
-</span><span data-line="302">    <span class="k">while</span> <span class="n">frontier</span><span class="p">:</span>
-</span><span data-line="303">        <span class="n">folder</span><span class="p">,</span> <span class="n">depth</span> <span class="o">=</span> <span class="n">frontier</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
-</span><span data-line="304">        <span class="k">if</span> <span class="n">depth</span> <span class="o">&gt;=</span> <span class="n">max_depth</span><span class="p">:</span>
-</span><span data-line="305">            <span class="k">continue</span>
-</span><span data-line="306">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="307">            <span class="n">children</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="308">                <span class="n">c</span>
-</span><span data-line="309">                <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">iterdir</span><span class="p">()</span>
-</span><span data-line="310">                <span class="k">if</span> <span class="ow">not</span> <span class="n">c</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">c</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">()</span> <span class="ow">and</span> <span class="n">c</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
-</span><span data-line="311">            <span class="p">]</span>
-</span><span data-line="312">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="313">            <span class="k">continue</span>
-</span><span data-line="314">        <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span><span class="p">:</span>
-</span><span data-line="315">            <span class="k">if</span> <span class="p">(</span><span class="n">child</span> <span class="o">/</span> <span class="s2">".git"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-</span><span data-line="316">                <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="317">            <span class="k">else</span><span class="p">:</span>
-</span><span data-line="318">                <span class="n">frontier</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">child</span><span class="p">,</span> <span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
-</span><span data-line="319">    <span class="k">return</span> <span class="n">count</span></div>
+</span><span data-line="298"><span class="k">def</span><span class="w"> </span><span class="nf">repos_beneath</span><span class="p">(</span><span class="n">directory</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">max_depth</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_REPO_DEPTH</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="299"><span class="w">    </span><span class="sd">"""How many git repositories lie strictly beneath ``directory``, ``max_depth`` levels down.</span>
+</span><span data-line="300">
+</span><span data-line="301"><span class="sd">    The search does not enter a repository it found, nor a hidden directory, nor follow a</span>
+</span><span data-line="302"><span class="sd">    symlink: the question is whether ``directory`` is an *ancestor* of sessions' working</span>
+</span><span data-line="303"><span class="sd">    directories (#116), and one repository answers it as well as its submodules would.</span>
+</span><span data-line="304"><span class="sd">    ``directory``'s own ``.git`` does not count.</span>
+</span><span data-line="305">
+</span><span data-line="306"><span class="sd">    &gt;&gt;&gt; repos_beneath('/no/such/directory')</span>
+</span><span data-line="307"><span class="sd">    0</span>
+</span><span data-line="308"><span class="sd">    """</span>
+</span><span data-line="309">    <span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="310">    <span class="n">frontier</span> <span class="o">=</span> <span class="p">[(</span><span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(),</span> <span class="mi">0</span><span class="p">)]</span>
+</span><span data-line="311">    <span class="k">while</span> <span class="n">frontier</span><span class="p">:</span>
+</span><span data-line="312">        <span class="n">folder</span><span class="p">,</span> <span class="n">depth</span> <span class="o">=</span> <span class="n">frontier</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+</span><span data-line="313">        <span class="k">if</span> <span class="n">depth</span> <span class="o">&gt;=</span> <span class="n">max_depth</span><span class="p">:</span>
+</span><span data-line="314">            <span class="k">continue</span>
+</span><span data-line="315">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="316">            <span class="n">children</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="317">                <span class="n">c</span>
+</span><span data-line="318">                <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">iterdir</span><span class="p">()</span>
+</span><span data-line="319">                <span class="k">if</span> <span class="ow">not</span> <span class="n">c</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">c</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">()</span> <span class="ow">and</span> <span class="n">c</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+</span><span data-line="320">            <span class="p">]</span>
+</span><span data-line="321">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="322">            <span class="k">continue</span>
+</span><span data-line="323">        <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span><span class="p">:</span>
+</span><span data-line="324">            <span class="k">if</span> <span class="p">(</span><span class="n">child</span> <span class="o">/</span> <span class="s2">".git"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+</span><span data-line="325">                <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="326">            <span class="k">else</span><span class="p">:</span>
+</span><span data-line="327">                <span class="n">frontier</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">child</span><span class="p">,</span> <span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
+</span><span data-line="328">    <span class="k">return</span> <span class="n">count</span></div>
 
-</span><span data-line="320">
-</span><span data-line="321">
-</span><span data-line="322"><span class="k">def</span><span class="w"> </span><span class="nf">_claude_md_plan</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">wanted</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">repos</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="323">    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-</span><span data-line="324">        <span class="k">if</span> <span class="n">repos</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">force</span><span class="p">:</span>
-</span><span data-line="325">            <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="326">                <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"conflict"</span><span class="p">,</span>
-</span><span data-line="327">                <span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"would be an ancestor of </span><span class="si">{</span><span class="n">repos</span><span class="si">}</span><span class="s2"> repositories, and every "</span>
-</span><span data-line="328">                <span class="s2">"session started in one would load the lookout's rules; run init in a "</span>
-</span><span data-line="329">                <span class="s2">"directory with none beneath it, or pass --force"</span><span class="p">,</span>
-</span><span data-line="330">            <span class="p">}</span>
-</span><span data-line="331">        <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"write"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"not there yet"</span><span class="p">}</span>
-</span><span data-line="332">    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="o">==</span> <span class="n">wanted</span><span class="p">:</span>
-</span><span data-line="333">        <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"ok"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"already the template"</span><span class="p">}</span>
-</span><span data-line="334">    <span class="k">if</span> <span class="n">force</span><span class="p">:</span>
-</span><span data-line="335">        <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"write"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"replacing what was there (--force)"</span><span class="p">}</span>
-</span><span data-line="336">    <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"conflict"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"differs from the template; left as it is"</span><span class="p">}</span>
-</span><span data-line="337">
-</span><span data-line="338">
+</span><span data-line="329">
+</span><span data-line="330">
+</span><span data-line="331"><span class="k">def</span><span class="w"> </span><span class="nf">_claude_md_plan</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">wanted</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">repos</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="332">    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+</span><span data-line="333">        <span class="k">if</span> <span class="n">repos</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">force</span><span class="p">:</span>
+</span><span data-line="334">            <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="335">                <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"conflict"</span><span class="p">,</span>
+</span><span data-line="336">                <span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"would be an ancestor of </span><span class="si">{</span><span class="n">repos</span><span class="si">}</span><span class="s2"> repositories, and every "</span>
+</span><span data-line="337">                <span class="s2">"session started in one would load the lookout's rules; run init in a "</span>
+</span><span data-line="338">                <span class="s2">"directory with none beneath it, or pass --force"</span><span class="p">,</span>
+</span><span data-line="339">            <span class="p">}</span>
+</span><span data-line="340">        <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"write"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"not there yet"</span><span class="p">}</span>
+</span><span data-line="341">    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="o">==</span> <span class="n">wanted</span><span class="p">:</span>
+</span><span data-line="342">        <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"ok"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"already the template"</span><span class="p">}</span>
+</span><span data-line="343">    <span class="k">if</span> <span class="n">force</span><span class="p">:</span>
+</span><span data-line="344">        <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"write"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"replacing what was there (--force)"</span><span class="p">}</span>
+</span><span data-line="345">    <span class="k">return</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"conflict"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"differs from the template; left as it is"</span><span class="p">}</span>
+</span><span data-line="346">
+</span><span data-line="347">
 <div class="viewcode-block" id="init">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.init.html#crowsnest.init.init">[docs]</a>
-</span><span data-line="339"><span class="k">def</span><span class="w"> </span><span class="nf">init</span><span class="p">(</span>
-</span><span data-line="340">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="341">    <span class="n">directory</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="342">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="343">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="344">    <span class="n">hooks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="345">    <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="346">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="347">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="348"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="349"><span class="w">    </span><span class="sd">"""Set a directory up as a watching session's home. Idempotent; safe to re-run.</span>
-</span><span data-line="350">
-</span><span data-line="351"><span class="sd">    Writes ``CLAUDE.md`` into ``directory`` (default: the current one), creates the data</span>
-</span><span data-line="352"><span class="sd">    directory (``store``, else :func:`crowsnest.paths.data_dir`), and reports the hooks.</span>
-</span><span data-line="353"><span class="sd">    With ``hooks=True`` it also merges the ``user``-scope hooks into ``home``'s</span>
-</span><span data-line="354"><span class="sd">    ``settings.json`` (``home`` defaults to ``$CLAUDE_CONFIG_DIR`` or ``~/.claude``) and</span>
-</span><span data-line="355"><span class="sd">    the ``project``-scope ones into ``directory/.claude/settings.json``, each after a</span>
-</span><span data-line="356"><span class="sd">    backup. See :data:`HOOKS` for why the roster hook must not be user-wide.</span>
-</span><span data-line="357">
-</span><span data-line="358"><span class="sd">    Returns the plan: one row per thing, each with an ``action`` -- ``write`` / ``create``</span>
-</span><span data-line="359"><span class="sd">    / ``add`` when it changed, ``ok`` when it was already right, ``conflict`` when</span>
-</span><span data-line="360"><span class="sd">    something else was there, ``skipped`` when it was not asked for. ``settings`` is the</span>
-</span><span data-line="361"><span class="sd">    user file's row and ``project_settings`` the project file's.</span>
-</span><span data-line="362">
-</span><span data-line="363"><span class="sd">    ``repos_beneath`` counts the git repositories under ``directory``</span>
-</span><span data-line="364"><span class="sd">    (:func:`repos_beneath`). Claude Code loads ``CLAUDE.md`` from every ancestor of a</span>
-</span><span data-line="365"><span class="sd">    session's working directory, so a lookout above them hands its rules -- "never do</span>
-</span><span data-line="366"><span class="sd">    corpus work" -- to every session started in one (#116). A new ``CLAUDE.md`` is then</span>
-</span><span data-line="367"><span class="sd">    not written without ``force``; one already there is reported, never moved.</span>
-</span><span data-line="368"><span class="sd">    """</span>
-</span><span data-line="369">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">astimezone</span><span class="p">()</span>
-</span><span data-line="370">    <span class="n">where</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">directory</span> <span class="k">else</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
-</span><span data-line="371">    <span class="n">wanted</span> <span class="o">=</span> <span class="n">template_text</span><span class="p">()</span>
-</span><span data-line="372">
-</span><span data-line="373">    <span class="n">claude_md</span> <span class="o">=</span> <span class="n">where</span> <span class="o">/</span> <span class="s2">"CLAUDE.md"</span>
-</span><span data-line="374">    <span class="n">repos</span> <span class="o">=</span> <span class="n">repos_beneath</span><span class="p">(</span><span class="n">where</span><span class="p">)</span>
-</span><span data-line="375">    <span class="n">md</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="376">        <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">claude_md</span><span class="p">),</span>
-</span><span data-line="377">        <span class="o">**</span><span class="n">_claude_md_plan</span><span class="p">(</span><span class="n">claude_md</span><span class="p">,</span> <span class="n">wanted</span><span class="p">,</span> <span class="n">force</span><span class="o">=</span><span class="n">force</span><span class="p">,</span> <span class="n">repos</span><span class="o">=</span><span class="n">repos</span><span class="p">),</span>
-</span><span data-line="378">    <span class="p">}</span>
-</span><span data-line="379">    <span class="k">if</span> <span class="n">md</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"write"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dry_run</span><span class="p">:</span>
-</span><span data-line="380">        <span class="n">claude_md</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="381">        <span class="n">claude_md</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">wanted</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-</span><span data-line="382">
-</span><span data-line="383">    <span class="n">where_data</span> <span class="o">=</span> <span class="n">data_dir</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-</span><span data-line="384">    <span class="n">data</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="385">        <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">where_data</span><span class="p">),</span>
-</span><span data-line="386">        <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"ok"</span> <span class="k">if</span> <span class="n">where_data</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="k">else</span> <span class="s2">"create"</span><span class="p">,</span>
-</span><span data-line="387">        <span class="s2">"reason"</span><span class="p">:</span> <span class="p">(</span>
-</span><span data-line="388">            <span class="s2">"already there"</span>
-</span><span data-line="389">            <span class="k">if</span> <span class="n">where_data</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
-</span><span data-line="390">            <span class="k">else</span> <span class="s2">"the ledgers and the event log go here"</span>
-</span><span data-line="391">        <span class="p">),</span>
-</span><span data-line="392">    <span class="p">}</span>
-</span><span data-line="393">    <span class="k">if</span> <span class="n">data</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"create"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dry_run</span><span class="p">:</span>
-</span><span data-line="394">        <span class="n">where_data</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="395">
-</span><span data-line="396">    <span class="n">listed</span> <span class="o">=</span> <span class="p">[{</span><span class="n">k</span><span class="p">:</span> <span class="n">h</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_HOOK_FIELDS</span><span class="p">}</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">HOOKS</span><span class="p">]</span>
-</span><span data-line="397">    <span class="n">settings</span> <span class="o">=</span> <span class="n">_apply_hooks</span><span class="p">(</span>
-</span><span data-line="398">        <span class="n">claude_home</span><span class="p">(</span><span class="n">home</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"settings.json"</span><span class="p">,</span>
-</span><span data-line="399">        <span class="n">hooks_for</span><span class="p">(</span><span class="s2">"user"</span><span class="p">),</span>
-</span><span data-line="400">        <span class="n">wanted</span><span class="o">=</span><span class="n">hooks</span><span class="p">,</span>
-</span><span data-line="401">        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
-</span><span data-line="402">        <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
-</span><span data-line="403">    <span class="p">)</span>
-</span><span data-line="404">    <span class="n">project_settings</span> <span class="o">=</span> <span class="n">_apply_hooks</span><span class="p">(</span>
-</span><span data-line="405">        <span class="n">where</span> <span class="o">/</span> <span class="s2">".claude"</span> <span class="o">/</span> <span class="s2">"settings.json"</span><span class="p">,</span>
-</span><span data-line="406">        <span class="n">hooks_for</span><span class="p">(</span><span class="s2">"project"</span><span class="p">),</span>
-</span><span data-line="407">        <span class="n">wanted</span><span class="o">=</span><span class="n">hooks</span><span class="p">,</span>
-</span><span data-line="408">        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
-</span><span data-line="409">        <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
-</span><span data-line="410">    <span class="p">)</span>
-</span><span data-line="411">
-</span><span data-line="412">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="413">        <span class="s2">"directory"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">where</span><span class="p">),</span>
-</span><span data-line="414">        <span class="s2">"repos_beneath"</span><span class="p">:</span> <span class="n">repos</span><span class="p">,</span>
-</span><span data-line="415">        <span class="s2">"dry_run"</span><span class="p">:</span> <span class="n">dry_run</span><span class="p">,</span>
-</span><span data-line="416">        <span class="s2">"claude_md"</span><span class="p">:</span> <span class="n">md</span><span class="p">,</span>
-</span><span data-line="417">        <span class="s2">"data_dir"</span><span class="p">:</span> <span class="n">data</span><span class="p">,</span>
-</span><span data-line="418">        <span class="s2">"settings"</span><span class="p">:</span> <span class="n">settings</span><span class="p">,</span>
-</span><span data-line="419">        <span class="s2">"project_settings"</span><span class="p">:</span> <span class="n">project_settings</span><span class="p">,</span>
-</span><span data-line="420">        <span class="s2">"hooks"</span><span class="p">:</span> <span class="n">listed</span><span class="p">,</span>
-</span><span data-line="421">    <span class="p">}</span></div>
+</span><span data-line="348"><span class="k">def</span><span class="w"> </span><span class="nf">init</span><span class="p">(</span>
+</span><span data-line="349">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="350">    <span class="n">directory</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="351">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="352">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="353">    <span class="n">hooks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="354">    <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="355">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="356">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="357"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="358"><span class="w">    </span><span class="sd">"""Set a directory up as a watching session's home. Idempotent; safe to re-run.</span>
+</span><span data-line="359">
+</span><span data-line="360"><span class="sd">    Writes ``CLAUDE.md`` into ``directory`` (default: the current one), creates the data</span>
+</span><span data-line="361"><span class="sd">    directory (``store``, else :func:`crowsnest.paths.data_dir`), and reports the hooks.</span>
+</span><span data-line="362"><span class="sd">    With ``hooks=True`` it also merges the ``user``-scope hooks into ``home``'s</span>
+</span><span data-line="363"><span class="sd">    ``settings.json`` (``home`` defaults to ``$CLAUDE_CONFIG_DIR`` or ``~/.claude``) and</span>
+</span><span data-line="364"><span class="sd">    the ``project``-scope ones into ``directory/.claude/settings.json``, each after a</span>
+</span><span data-line="365"><span class="sd">    backup. See :data:`HOOKS` for why the roster hook must not be user-wide.</span>
+</span><span data-line="366">
+</span><span data-line="367"><span class="sd">    Returns the plan: one row per thing, each with an ``action`` -- ``write`` / ``create``</span>
+</span><span data-line="368"><span class="sd">    / ``add`` when it changed, ``ok`` when it was already right, ``conflict`` when</span>
+</span><span data-line="369"><span class="sd">    something else was there, ``skipped`` when it was not asked for. ``settings`` is the</span>
+</span><span data-line="370"><span class="sd">    user file's row and ``project_settings`` the project file's.</span>
+</span><span data-line="371">
+</span><span data-line="372"><span class="sd">    ``repos_beneath`` counts the git repositories under ``directory``</span>
+</span><span data-line="373"><span class="sd">    (:func:`repos_beneath`). Claude Code loads ``CLAUDE.md`` from every ancestor of a</span>
+</span><span data-line="374"><span class="sd">    session's working directory, so a lookout above them hands its rules -- "never do</span>
+</span><span data-line="375"><span class="sd">    corpus work" -- to every session started in one (#116). A new ``CLAUDE.md`` is then</span>
+</span><span data-line="376"><span class="sd">    not written without ``force``; one already there is reported, never moved.</span>
+</span><span data-line="377"><span class="sd">    """</span>
+</span><span data-line="378">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">astimezone</span><span class="p">()</span>
+</span><span data-line="379">    <span class="n">where</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">directory</span> <span class="k">else</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
+</span><span data-line="380">    <span class="n">wanted</span> <span class="o">=</span> <span class="n">template_text</span><span class="p">()</span>
+</span><span data-line="381">
+</span><span data-line="382">    <span class="n">claude_md</span> <span class="o">=</span> <span class="n">where</span> <span class="o">/</span> <span class="s2">"CLAUDE.md"</span>
+</span><span data-line="383">    <span class="n">repos</span> <span class="o">=</span> <span class="n">repos_beneath</span><span class="p">(</span><span class="n">where</span><span class="p">)</span>
+</span><span data-line="384">    <span class="n">md</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="385">        <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">claude_md</span><span class="p">),</span>
+</span><span data-line="386">        <span class="o">**</span><span class="n">_claude_md_plan</span><span class="p">(</span><span class="n">claude_md</span><span class="p">,</span> <span class="n">wanted</span><span class="p">,</span> <span class="n">force</span><span class="o">=</span><span class="n">force</span><span class="p">,</span> <span class="n">repos</span><span class="o">=</span><span class="n">repos</span><span class="p">),</span>
+</span><span data-line="387">    <span class="p">}</span>
+</span><span data-line="388">    <span class="k">if</span> <span class="n">md</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"write"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dry_run</span><span class="p">:</span>
+</span><span data-line="389">        <span class="n">claude_md</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="390">        <span class="n">claude_md</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">wanted</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</span><span data-line="391">
+</span><span data-line="392">    <span class="n">where_data</span> <span class="o">=</span> <span class="n">data_dir</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+</span><span data-line="393">    <span class="n">data</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="394">        <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">where_data</span><span class="p">),</span>
+</span><span data-line="395">        <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"ok"</span> <span class="k">if</span> <span class="n">where_data</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="k">else</span> <span class="s2">"create"</span><span class="p">,</span>
+</span><span data-line="396">        <span class="s2">"reason"</span><span class="p">:</span> <span class="p">(</span>
+</span><span data-line="397">            <span class="s2">"already there"</span>
+</span><span data-line="398">            <span class="k">if</span> <span class="n">where_data</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+</span><span data-line="399">            <span class="k">else</span> <span class="s2">"the ledgers and the event log go here"</span>
+</span><span data-line="400">        <span class="p">),</span>
+</span><span data-line="401">    <span class="p">}</span>
+</span><span data-line="402">    <span class="k">if</span> <span class="n">data</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"create"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dry_run</span><span class="p">:</span>
+</span><span data-line="403">        <span class="n">where_data</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="404">
+</span><span data-line="405">    <span class="n">listed</span> <span class="o">=</span> <span class="p">[{</span><span class="n">k</span><span class="p">:</span> <span class="n">h</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_HOOK_FIELDS</span><span class="p">}</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">HOOKS</span><span class="p">]</span>
+</span><span data-line="406">    <span class="n">settings</span> <span class="o">=</span> <span class="n">_apply_hooks</span><span class="p">(</span>
+</span><span data-line="407">        <span class="n">claude_home</span><span class="p">(</span><span class="n">home</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"settings.json"</span><span class="p">,</span>
+</span><span data-line="408">        <span class="n">hooks_for</span><span class="p">(</span><span class="s2">"user"</span><span class="p">),</span>
+</span><span data-line="409">        <span class="n">wanted</span><span class="o">=</span><span class="n">hooks</span><span class="p">,</span>
+</span><span data-line="410">        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+</span><span data-line="411">        <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
+</span><span data-line="412">    <span class="p">)</span>
+</span><span data-line="413">    <span class="n">project_settings</span> <span class="o">=</span> <span class="n">_apply_hooks</span><span class="p">(</span>
+</span><span data-line="414">        <span class="n">where</span> <span class="o">/</span> <span class="s2">".claude"</span> <span class="o">/</span> <span class="s2">"settings.json"</span><span class="p">,</span>
+</span><span data-line="415">        <span class="n">hooks_for</span><span class="p">(</span><span class="s2">"project"</span><span class="p">),</span>
+</span><span data-line="416">        <span class="n">wanted</span><span class="o">=</span><span class="n">hooks</span><span class="p">,</span>
+</span><span data-line="417">        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+</span><span data-line="418">        <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
+</span><span data-line="419">    <span class="p">)</span>
+</span><span data-line="420">
+</span><span data-line="421">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="422">        <span class="s2">"directory"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">where</span><span class="p">),</span>
+</span><span data-line="423">        <span class="s2">"repos_beneath"</span><span class="p">:</span> <span class="n">repos</span><span class="p">,</span>
+</span><span data-line="424">        <span class="s2">"dry_run"</span><span class="p">:</span> <span class="n">dry_run</span><span class="p">,</span>
+</span><span data-line="425">        <span class="s2">"claude_md"</span><span class="p">:</span> <span class="n">md</span><span class="p">,</span>
+</span><span data-line="426">        <span class="s2">"data_dir"</span><span class="p">:</span> <span class="n">data</span><span class="p">,</span>
+</span><span data-line="427">        <span class="s2">"settings"</span><span class="p">:</span> <span class="n">settings</span><span class="p">,</span>
+</span><span data-line="428">        <span class="s2">"project_settings"</span><span class="p">:</span> <span class="n">project_settings</span><span class="p">,</span>
+</span><span data-line="429">        <span class="s2">"hooks"</span><span class="p">:</span> <span class="n">listed</span><span class="p">,</span>
+</span><span data-line="430">    <span class="p">}</span></div>
 
-</span><span data-line="422">
-</span><span data-line="423">
-</span><span data-line="424"><span class="k">def</span><span class="w"> </span><span class="nf">_apply_hooks</span><span class="p">(</span>
-</span><span data-line="425">    <span class="n">settings_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">specs</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">wanted</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span>
-</span><span data-line="426"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="427"><span class="w">    </span><span class="sd">"""Merge ``specs`` into one settings file (or report what would happen)."""</span>
-</span><span data-line="428">    <span class="k">if</span> <span class="ow">not</span> <span class="n">wanted</span><span class="p">:</span>
-</span><span data-line="429">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="430">            <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">settings_path</span><span class="p">),</span>
-</span><span data-line="431">            <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"skipped"</span><span class="p">,</span>
-</span><span data-line="432">            <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"not asked for; pass --hooks to add them"</span><span class="p">,</span>
-</span><span data-line="433">            <span class="s2">"backup"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="434">            <span class="s2">"added"</span><span class="p">:</span> <span class="p">[],</span>
-</span><span data-line="435">        <span class="p">}</span>
-</span><span data-line="436">    <span class="n">current</span> <span class="o">=</span> <span class="n">_read_settings</span><span class="p">(</span><span class="n">settings_path</span><span class="p">)</span>
-</span><span data-line="437">    <span class="n">merged</span><span class="p">,</span> <span class="n">added</span> <span class="o">=</span> <span class="n">merged_hooks</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">specs</span><span class="p">)</span>
-</span><span data-line="438">    <span class="n">backup</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="439">    <span class="k">if</span> <span class="n">added</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dry_run</span><span class="p">:</span>
-</span><span data-line="440">        <span class="n">settings_path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="441">        <span class="k">if</span> <span class="n">settings_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-</span><span data-line="442">            <span class="n">backup</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">_backup</span><span class="p">(</span><span class="n">settings_path</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">))</span>
-</span><span data-line="443">        <span class="n">settings_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">merged</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-</span><span data-line="444">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="445">        <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">settings_path</span><span class="p">),</span>
-</span><span data-line="446">        <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"add"</span> <span class="k">if</span> <span class="n">added</span> <span class="k">else</span> <span class="s2">"ok"</span><span class="p">,</span>
-</span><span data-line="447">        <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"already registered"</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">added</span> <span class="k">else</span> <span class="s2">"merged, nothing removed"</span><span class="p">,</span>
-</span><span data-line="448">        <span class="s2">"backup"</span><span class="p">:</span> <span class="n">backup</span><span class="p">,</span>
-</span><span data-line="449">        <span class="s2">"added"</span><span class="p">:</span> <span class="n">added</span><span class="p">,</span>
-</span><span data-line="450">    <span class="p">}</span>
+</span><span data-line="431">
+</span><span data-line="432">
+</span><span data-line="433"><span class="k">def</span><span class="w"> </span><span class="nf">_apply_hooks</span><span class="p">(</span>
+</span><span data-line="434">    <span class="n">settings_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">specs</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">wanted</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span>
+</span><span data-line="435"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="436"><span class="w">    </span><span class="sd">"""Merge ``specs`` into one settings file (or report what would happen)."""</span>
+</span><span data-line="437">    <span class="k">if</span> <span class="ow">not</span> <span class="n">wanted</span><span class="p">:</span>
+</span><span data-line="438">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="439">            <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">settings_path</span><span class="p">),</span>
+</span><span data-line="440">            <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"skipped"</span><span class="p">,</span>
+</span><span data-line="441">            <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"not asked for; pass --hooks to add them"</span><span class="p">,</span>
+</span><span data-line="442">            <span class="s2">"backup"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="443">            <span class="s2">"added"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span data-line="444">        <span class="p">}</span>
+</span><span data-line="445">    <span class="n">current</span> <span class="o">=</span> <span class="n">_read_settings</span><span class="p">(</span><span class="n">settings_path</span><span class="p">)</span>
+</span><span data-line="446">    <span class="n">merged</span><span class="p">,</span> <span class="n">added</span> <span class="o">=</span> <span class="n">merged_hooks</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">specs</span><span class="p">)</span>
+</span><span data-line="447">    <span class="n">backup</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="448">    <span class="k">if</span> <span class="n">added</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dry_run</span><span class="p">:</span>
+</span><span data-line="449">        <span class="n">settings_path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="450">        <span class="k">if</span> <span class="n">settings_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span data-line="451">            <span class="n">backup</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">_backup</span><span class="p">(</span><span class="n">settings_path</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">))</span>
+</span><span data-line="452">        <span class="n">settings_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">merged</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</span><span data-line="453">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="454">        <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">settings_path</span><span class="p">),</span>
+</span><span data-line="455">        <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"add"</span> <span class="k">if</span> <span class="n">added</span> <span class="k">else</span> <span class="s2">"ok"</span><span class="p">,</span>
+</span><span data-line="456">        <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"already registered"</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">added</span> <span class="k">else</span> <span class="s2">"merged, nothing removed"</span><span class="p">,</span>
+</span><span data-line="457">        <span class="s2">"backup"</span><span class="p">:</span> <span class="n">backup</span><span class="p">,</span>
+</span><span data-line="458">        <span class="s2">"added"</span><span class="p">:</span> <span class="n">added</span><span class="p">,</span>
+</span><span data-line="459">    <span class="p">}</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -682,7 +691,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=60141ad4"></script>
+      <script src="../../_static/documentation_options.js?v=c46c9ecd"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

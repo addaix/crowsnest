@@ -531,85 +531,105 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="330">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ledger </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> sessions: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
 </span><span data-line="331">
 </span><span data-line="332">
-</span><span data-line="333"><span class="c1">#: Set to ``1`` in a session crowsnest starts for itself; its hooks then record nothing.</span>
-</span><span data-line="334"><span class="n">QUIET_ENV_VAR</span> <span class="o">=</span> <span class="s2">"CROWSNEST_QUIET_HOOKS"</span>
-</span><span data-line="335">
-</span><span data-line="336">
+</span><span data-line="333"><span class="k">def</span><span class="w"> </span><span class="nf">compacted</span><span class="p">(</span><span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="334"><span class="w">    </span><span class="sd">"""What ``crowsnest hook compacted`` prints (a ``SessionStart`` hook on ``compact``,</span>
+</span><span data-line="335"><span class="sd">    #373): the session's standing watches and a reminder that its own timers may be</span>
+</span><span data-line="336"><span class="sd">    gone (:func:`crowsnest.standing.compact_note`). ``""`` when it has no watch, or on any</span>
+</span><span data-line="337"><span class="sd">    failure: Claude Code puts this output in the session's context, so silence is cheap.</span>
+</span><span data-line="338"><span class="sd">    """</span>
+</span><span data-line="339">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="340">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.standing</span><span class="w"> </span><span class="kn">import</span> <span class="n">compact_note</span>
+</span><span data-line="341">
+</span><span data-line="342">        <span class="n">payload</span> <span class="o">=</span> <span class="n">payload</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="343">        <span class="n">session_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="344">        <span class="k">if</span> <span class="ow">not</span> <span class="n">session_id</span><span class="p">:</span>
+</span><span data-line="345">            <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="346">        <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_identify</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="347">        <span class="k">return</span> <span class="n">compact_note</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="n">scheduler</span><span class="p">)</span> <span class="k">if</span> <span class="n">name</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="348">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a hook may not break a session</span>
+</span><span data-line="349">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"compacted: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="350">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="351">
+</span><span data-line="352">
+</span><span data-line="353"><span class="c1">#: Set to ``1`` in a session crowsnest starts for itself; its hooks then record nothing.</span>
+</span><span data-line="354"><span class="n">QUIET_ENV_VAR</span> <span class="o">=</span> <span class="s2">"CROWSNEST_QUIET_HOOKS"</span>
+</span><span data-line="355">
+</span><span data-line="356">
 <div class="viewcode-block" id="handle">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.hook.html#crowsnest.hook.handle">[docs]</a>
-</span><span data-line="337"><span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span>
-</span><span data-line="338">    <span class="n">event</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="339">    <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
-</span><span data-line="340">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="341">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="342">    <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="343">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="344"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="345"><span class="w">    </span><span class="sd">"""Record one hook event: an event line always, a ledger update on ``stop``.</span>
-</span><span data-line="346">
-</span><span data-line="347"><span class="sd">    ``event`` is ``stop`` or ``notification`` (the ``hook_event_name`` spelling works</span>
-</span><span data-line="348"><span class="sd">    too; case does not matter). ``payload`` is the JSON Claude Code wrote on the hook's</span>
-</span><span data-line="349"><span class="sd">    stdin -- see the module docstring for which of its fields are read.</span>
-</span><span data-line="350">
-</span><span data-line="351"><span class="sd">    Returns a JSON-able dict: ``ok``, the ``record`` written, the ``events`` file it went</span>
-</span><span data-line="352"><span class="sd">    to, and the ``ledger`` path when one was updated. **Never raises**: a failure comes</span>
-</span><span data-line="353"><span class="sd">    back as ``ok=False`` with the reason, and is also one line in the hook log.</span>
-</span><span data-line="354"><span class="sd">    """</span>
-</span><span data-line="355">    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">QUIET_ENV_VAR</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"1"</span><span class="p">:</span>
-</span><span data-line="356">        <span class="c1"># A session crowsnest started for its own use (an action line, say) is not one</span>
-</span><span data-line="357">        <span class="c1"># anyone is watching: its turn ending must not wake the watcher.</span>
-</span><span data-line="358">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"skipped"</span><span class="p">:</span> <span class="n">QUIET_ENV_VAR</span><span class="p">}</span>
-</span><span data-line="359">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="360">        <span class="n">kind</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">event</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-</span><span data-line="361">        <span class="n">payload</span> <span class="o">=</span> <span class="n">payload</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="362">        <span class="n">session_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="363">        <span class="k">if</span> <span class="ow">not</span> <span class="n">session_id</span><span class="p">:</span>
-</span><span data-line="364">            <span class="c1"># Every hook payload carries one. Without it an "event" names nobody, and a</span>
-</span><span data-line="365">            <span class="c1"># line in the log saying so is worth more than a line in the stream.</span>
-</span><span data-line="366">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"hook payload has no session_id"</span><span class="p">)</span>
-</span><span data-line="367">        <span class="n">cwd</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="368">        <span class="n">name</span><span class="p">,</span> <span class="n">project</span> <span class="o">=</span> <span class="n">_identify</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="369">        <span class="n">activity</span> <span class="o">=</span> <span class="n">_activity</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">session_id</span><span class="p">)</span>
-</span><span data-line="370">        <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="371">            <span class="s2">"at"</span><span class="p">:</span> <span class="n">_now</span><span class="p">(),</span>
-</span><span data-line="372">            <span class="s2">"event"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
-</span><span data-line="373">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="374">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="375">            <span class="s2">"project"</span><span class="p">:</span> <span class="n">project</span><span class="p">,</span>
-</span><span data-line="376">            <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_detail</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">activity</span><span class="p">),</span>
-</span><span data-line="377">        <span class="p">}</span>
-</span><span data-line="378">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"notification"</span><span class="p">:</span>
-</span><span data-line="379">            <span class="n">record</span><span class="p">[</span><span class="s2">"notification_type"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"notification_type"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="380">        <span class="n">written</span> <span class="o">=</span> <span class="n">append_event</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">)</span>
-</span><span data-line="381">        <span class="n">asks</span> <span class="o">=</span> <span class="n">_asks_said</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">activity</span><span class="p">)</span>
-</span><span data-line="382">        <span class="k">if</span> <span class="n">asks</span><span class="p">:</span>
-</span><span data-line="383">            <span class="c1"># Its own line, so a watcher filtered to loud kinds still hears it (#141).</span>
-</span><span data-line="384">            <span class="n">append_event</span><span class="p">(</span>
-</span><span data-line="385">                <span class="p">{</span>
-</span><span data-line="386">                    <span class="o">**</span><span class="n">record</span><span class="p">,</span>
-</span><span data-line="387">                    <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"ask"</span><span class="p">,</span>
-</span><span data-line="388">                    <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_one_line</span><span class="p">(</span><span class="n">asks</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
-</span><span data-line="389">                    <span class="s2">"asks"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">asks</span><span class="p">),</span>
-</span><span data-line="390">                <span class="p">},</span>
-</span><span data-line="391">                <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
-</span><span data-line="392">            <span class="p">)</span>
-</span><span data-line="393">        <span class="n">ledger</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="394">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"stop"</span> <span class="ow">and</span> <span class="n">name</span><span class="p">:</span>
-</span><span data-line="395">            <span class="n">ledger</span> <span class="o">=</span> <span class="n">_write_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">activity</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
-</span><span data-line="396">            <span class="k">if</span> <span class="n">ledger</span><span class="p">:</span>
-</span><span data-line="397">                <span class="n">_record_session</span><span class="p">(</span>
-</span><span data-line="398">                    <span class="n">name</span><span class="p">,</span> <span class="n">session_id</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">record</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span>
-</span><span data-line="399">                <span class="p">)</span>
-</span><span data-line="400">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="401">            <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="402">            <span class="s2">"record"</span><span class="p">:</span> <span class="n">record</span><span class="p">,</span>
-</span><span data-line="403">            <span class="s2">"events"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">written</span><span class="p">),</span>
-</span><span data-line="404">            <span class="s2">"ledger"</span><span class="p">:</span> <span class="n">ledger</span><span class="p">,</span>
-</span><span data-line="405">            <span class="s2">"asks"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">asks</span><span class="p">),</span>
-</span><span data-line="406">        <span class="p">}</span>
-</span><span data-line="407">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a broken crowsnest may not break a session</span>
-</span><span data-line="408">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">event</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="409">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"event"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">event</span><span class="p">),</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">repr</span><span class="p">(</span><span class="n">exc</span><span class="p">)}</span></div>
+</span><span data-line="357"><span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span>
+</span><span data-line="358">    <span class="n">event</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="359">    <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+</span><span data-line="360">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="361">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="362">    <span class="n">ledger_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="363">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="364"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="365"><span class="w">    </span><span class="sd">"""Record one hook event: an event line always, a ledger update on ``stop``.</span>
+</span><span data-line="366">
+</span><span data-line="367"><span class="sd">    ``event`` is ``stop`` or ``notification`` (the ``hook_event_name`` spelling works</span>
+</span><span data-line="368"><span class="sd">    too; case does not matter). ``payload`` is the JSON Claude Code wrote on the hook's</span>
+</span><span data-line="369"><span class="sd">    stdin -- see the module docstring for which of its fields are read.</span>
+</span><span data-line="370">
+</span><span data-line="371"><span class="sd">    Returns a JSON-able dict: ``ok``, the ``record`` written, the ``events`` file it went</span>
+</span><span data-line="372"><span class="sd">    to, and the ``ledger`` path when one was updated. **Never raises**: a failure comes</span>
+</span><span data-line="373"><span class="sd">    back as ``ok=False`` with the reason, and is also one line in the hook log.</span>
+</span><span data-line="374"><span class="sd">    """</span>
+</span><span data-line="375">    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">QUIET_ENV_VAR</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"1"</span><span class="p">:</span>
+</span><span data-line="376">        <span class="c1"># A session crowsnest started for its own use (an action line, say) is not one</span>
+</span><span data-line="377">        <span class="c1"># anyone is watching: its turn ending must not wake the watcher.</span>
+</span><span data-line="378">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"skipped"</span><span class="p">:</span> <span class="n">QUIET_ENV_VAR</span><span class="p">}</span>
+</span><span data-line="379">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="380">        <span class="n">kind</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">event</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="381">        <span class="n">payload</span> <span class="o">=</span> <span class="n">payload</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="382">        <span class="n">session_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="383">        <span class="k">if</span> <span class="ow">not</span> <span class="n">session_id</span><span class="p">:</span>
+</span><span data-line="384">            <span class="c1"># Every hook payload carries one. Without it an "event" names nobody, and a</span>
+</span><span data-line="385">            <span class="c1"># line in the log saying so is worth more than a line in the stream.</span>
+</span><span data-line="386">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"hook payload has no session_id"</span><span class="p">)</span>
+</span><span data-line="387">        <span class="n">cwd</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="388">        <span class="n">name</span><span class="p">,</span> <span class="n">project</span> <span class="o">=</span> <span class="n">_identify</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="389">        <span class="n">activity</span> <span class="o">=</span> <span class="n">_activity</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">session_id</span><span class="p">)</span>
+</span><span data-line="390">        <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="391">            <span class="s2">"at"</span><span class="p">:</span> <span class="n">_now</span><span class="p">(),</span>
+</span><span data-line="392">            <span class="s2">"event"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
+</span><span data-line="393">            <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="394">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="395">            <span class="s2">"project"</span><span class="p">:</span> <span class="n">project</span><span class="p">,</span>
+</span><span data-line="396">            <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_detail</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">activity</span><span class="p">),</span>
+</span><span data-line="397">        <span class="p">}</span>
+</span><span data-line="398">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"notification"</span><span class="p">:</span>
+</span><span data-line="399">            <span class="n">record</span><span class="p">[</span><span class="s2">"notification_type"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"notification_type"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="400">        <span class="n">written</span> <span class="o">=</span> <span class="n">append_event</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">)</span>
+</span><span data-line="401">        <span class="n">asks</span> <span class="o">=</span> <span class="n">_asks_said</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">activity</span><span class="p">)</span>
+</span><span data-line="402">        <span class="k">if</span> <span class="n">asks</span><span class="p">:</span>
+</span><span data-line="403">            <span class="c1"># Its own line, so a watcher filtered to loud kinds still hears it (#141).</span>
+</span><span data-line="404">            <span class="n">append_event</span><span class="p">(</span>
+</span><span data-line="405">                <span class="p">{</span>
+</span><span data-line="406">                    <span class="o">**</span><span class="n">record</span><span class="p">,</span>
+</span><span data-line="407">                    <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"ask"</span><span class="p">,</span>
+</span><span data-line="408">                    <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_one_line</span><span class="p">(</span><span class="n">asks</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+</span><span data-line="409">                    <span class="s2">"asks"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">asks</span><span class="p">),</span>
+</span><span data-line="410">                <span class="p">},</span>
+</span><span data-line="411">                <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
+</span><span data-line="412">            <span class="p">)</span>
+</span><span data-line="413">        <span class="n">ledger</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="414">        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"stop"</span> <span class="ow">and</span> <span class="n">name</span><span class="p">:</span>
+</span><span data-line="415">            <span class="n">ledger</span> <span class="o">=</span> <span class="n">_write_ledger</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">activity</span><span class="p">,</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span><span class="p">)</span>
+</span><span data-line="416">            <span class="k">if</span> <span class="n">ledger</span><span class="p">:</span>
+</span><span data-line="417">                <span class="n">_record_session</span><span class="p">(</span>
+</span><span data-line="418">                    <span class="n">name</span><span class="p">,</span> <span class="n">session_id</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">record</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span> <span class="n">ledger_dir</span><span class="o">=</span><span class="n">ledger_dir</span>
+</span><span data-line="419">                <span class="p">)</span>
+</span><span data-line="420">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="421">            <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="422">            <span class="s2">"record"</span><span class="p">:</span> <span class="n">record</span><span class="p">,</span>
+</span><span data-line="423">            <span class="s2">"events"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">written</span><span class="p">),</span>
+</span><span data-line="424">            <span class="s2">"ledger"</span><span class="p">:</span> <span class="n">ledger</span><span class="p">,</span>
+</span><span data-line="425">            <span class="s2">"asks"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">asks</span><span class="p">),</span>
+</span><span data-line="426">        <span class="p">}</span>
+</span><span data-line="427">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a broken crowsnest may not break a session</span>
+</span><span data-line="428">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">event</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="429">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"event"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">event</span><span class="p">),</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">repr</span><span class="p">(</span><span class="n">exc</span><span class="p">)}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -638,7 +658,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=60141ad4"></script>
+      <script src="../../_static/documentation_options.js?v=c46c9ecd"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
