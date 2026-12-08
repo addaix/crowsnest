@@ -2716,7 +2716,7 @@ def _no_guard_job(real):
     """The real reader when a test hands it a store, else 'no whenthen guard job'."""
 
     def read(**kw):
-        return real(**kw) if "jobs" in kw else False
+        return real(**kw) if "jobs" in kw else ""
 
     return read
 
@@ -2855,42 +2855,49 @@ def test_a_named_session_below_another_named_one_keeps_its_overrides(repo, tmp_p
 
 
 def test_guard_units_warn_when_whenthen_already_runs_the_guard():
-    got = tools.guard_units(running=lambda: True)
+    got = tools.guard_units(running=lambda: "running")
     (warning,) = got["warnings"]
     assert "whenthen rm crowsnest-guard" in warning and got["units"]
-    assert tools.guard_units(running=lambda: False)["warnings"] == []
+    assert tools.guard_units(running=lambda: "")["warnings"] == []
 
 
 def test_guard_units_refuse_to_write_beside_a_whenthen_guard_unless_forced(tmp_path):
     with pytest.raises(ValueError, match="--force"):
-        tools.guard_units(to=str(tmp_path), running=lambda: True)
+        tools.guard_units(to=str(tmp_path), running=lambda: "running")
     assert list(tmp_path.iterdir()) == []
-    got = tools.guard_units(to=str(tmp_path), force=True, running=lambda: True)
+    got = tools.guard_units(to=str(tmp_path), force=True, running=lambda: "running")
     assert len(got["written"]) == 2 and got["warnings"]
 
 
 def test_the_guard_job_is_read_from_the_store():
     job = {"name": guard.GUARD_JOB}
     yes = lambda j: True  # noqa: E731
-    assert guard.whenthen_guard_job(jobs={guard.GUARD_JOB: job}, belongs=yes) is True
-    assert guard.whenthen_guard_job(jobs={}, belongs=yes) is False
+    assert guard.whenthen_guard_job(jobs={guard.GUARD_JOB: job}, belongs=yes) == "running"
+    assert guard.whenthen_guard_job(jobs={}, belongs=yes) == ""
     paused = {guard.GUARD_JOB: {**job, "paused": True}}
-    assert guard.whenthen_guard_job(jobs=paused, belongs=yes) is False
+    assert guard.whenthen_guard_job(jobs=paused, belongs=yes) == "paused"
     other = {guard.GUARD_JOB: job}
-    assert guard.whenthen_guard_job(jobs=other, belongs=lambda j: False) is False
+    assert guard.whenthen_guard_job(jobs=other, belongs=lambda j: False) == ""
 
     class Corrupt(dict):
         def __getitem__(self, key):
             raise ValueError("not JSON")
 
     corrupt = Corrupt({guard.GUARD_JOB: None})
-    assert guard.whenthen_guard_job(jobs=corrupt, belongs=yes) is True  # may still run
+    assert guard.whenthen_guard_job(jobs=corrupt, belongs=yes) == "running"
+    not_a_record = {guard.GUARD_JOB: []}  # valid JSON, not an object
+    assert guard.whenthen_guard_job(jobs=not_a_record, belongs=yes) == "running"
+
+
+def test_a_paused_guard_job_warns_but_does_not_refuse(tmp_path):
+    got = tools.guard_units(to=str(tmp_path), running=lambda: "paused")
+    assert len(got["written"]) == 2 and "paused" in got["warnings"][0]
 
 
 def test_the_cli_warns_on_stderr_and_keeps_stdout_pipe_safe(monkeypatch, capsys):
     from crowsnest.__main__ import main
 
-    monkeypatch.setattr(guard, "whenthen_guard_job", lambda **kw: True)
+    monkeypatch.setattr(guard, "whenthen_guard_job", lambda **kw: "running")
     main(["guard", "units"])
     out = capsys.readouterr()
     assert "warning: whenthen already runs the guard" in out.err

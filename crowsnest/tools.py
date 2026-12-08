@@ -4256,26 +4256,32 @@ def guard_units(*, to: str = "", force: bool = False, running=None) -> dict:
     (a directory, e.g. ``/etc/systemd/system``) when given.
 
     When whenthen already runs the guard here (:func:`crowsnest.guard.whenthen_guard_job`,
-    or the ``running`` seam), enabling the timer too would make two runners, each pushing
-    every alert (#552): ``warnings`` says so, and writing (``to``) is refused unless
-    ``force``. Run as root through ``sudo``, this reads root's whenthen store, not the
+    or the ``running`` seam, ``() -> "running" | "paused" | ""``), enabling the timer too
+    would make two runners, each pushing every alert (#552): ``warnings`` says so, and
+    writing (``to``) is refused unless ``force``. A paused job only warns. Run as root through ``sudo``, this reads root's whenthen store, not the
     user's who ran ``guard schedule``.
     """
     from crowsnest import guard
 
-    doubled = (running or guard.whenthen_guard_job)()
-    warnings = (
-        [
+    held = (running or guard.whenthen_guard_job)()
+    job = guard.GUARD_JOB
+    warnings = {
+        "running": [
             (
-                f"whenthen already runs the guard here (job {guard.GUARD_JOB!r}): "
-                f"`whenthen rm {guard.GUARD_JOB}` before enabling "
-                "crowsnest-guard.timer, or keep that job and skip the timer"
+                f"whenthen already runs the guard here (job {job!r}): `whenthen rm "
+                f"{job}` before enabling crowsnest-guard.timer, or keep that job and "
+                "skip the timer"
             )
-        ]
-        if doubled
-        else []
-    )
-    if doubled and to and not force:
+        ],
+        "paused": [
+            (
+                f"whenthen holds a paused guard job here ({job!r}): resuming it "
+                f"beside crowsnest-guard.timer would make two runners; "
+                f"`whenthen rm {job}`"
+            )
+        ],
+    }.get(held, [])
+    if held == "running" and to and not force:
         raise ValueError(warnings[0] + " (--force writes the units anyway)")
     rendered = guard.units()
     written = []

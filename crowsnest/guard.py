@@ -2552,12 +2552,13 @@ def systemd_timer_active(*, unit: str = "crowsnest-guard.timer") -> bool:
     return False
 
 
-def whenthen_guard_job(*, jobs=None, belongs=None) -> bool:
-    """Whether whenthen runs the guard job (:data:`GUARD_JOB`, :func:`schedule_tick`) on
-    this machine: present, not paused, and this machine's (#552). A job file that cannot
-    be read counts as present, since it may still run. ``False`` without whenthen.
-    ``jobs`` (the job store, ``whenthen.core.jobs_store()``) and ``belongs`` (``job ->
-    bool``, ``whenthen.core.belongs_here``) are the seams.
+def whenthen_guard_job(*, jobs=None, belongs=None) -> str:
+    """How whenthen holds the guard job (:data:`GUARD_JOB`, :func:`schedule_tick`) on this
+    machine (#552): ``"running"`` (present and this machine's, or a job file that cannot
+    be read, since it may still run), ``"paused"`` (a resume would make it run again), or
+    ``""`` (absent, another machine's, or no whenthen). ``jobs`` (the job store,
+    ``whenthen.core.jobs_store()``) and ``belongs`` (``job -> bool``,
+    ``whenthen.core.belongs_here``) are the seams.
     """
     try:
         if jobs is None or belongs is None:
@@ -2566,14 +2567,16 @@ def whenthen_guard_job(*, jobs=None, belongs=None) -> bool:
             jobs = _wt.jobs_store() if jobs is None else jobs
             belongs = _wt.belongs_here if belongs is None else belongs
         if GUARD_JOB not in jobs:
-            return False
+            return ""
     except Exception:  # noqa: BLE001 - no whenthen, no store: nothing runs it
-        return False
+        return ""
     try:
         job = jobs[GUARD_JOB]
+        if not belongs(job):
+            return ""
+        return "paused" if job.get("paused") else "running"
     except Exception:  # noqa: BLE001 - there but unreadable: it may still run
-        return True
-    return not job.get("paused") and bool(belongs(job))
+        return "running"
 
 
 def schedule_tick(
