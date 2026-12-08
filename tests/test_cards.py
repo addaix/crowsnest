@@ -612,3 +612,58 @@ def test_review_cases_of_the_card_rules():
                  "Run `make all` and don't forget to commit."):  # fmt: skip
         cmd = "gh pr merge 3 --squash" if "gh" in body else "make all"
         assert _kept({"command": cmd}, body)["command"] == cmd, body
+
+
+# --------------------------------------------------------------------------------------
+# #383: an issue already in the needs-human shape needs no model
+
+SHAPED = {
+    **ISSUE,
+    "body": "**Ask:** Rotate the signing key on the box.\n\n"
+    "**Verify:** `priv secrets check KEY --on tw`\n\n"
+    "**Recommendation:** rotate it now.\n\n"
+    "```bash\ntw-edit-secret KEY\n```\n\n"
+    "<details>\n<summary>What I found</summary>\n\n```\nTraceback: boom\n```\n</details>\n",
+}
+
+
+def _refresh(issue, model):
+    store = {}
+    got = cards.refresh(
+        _found("rotate o/r#3"), fetch=lambda u: issue, synthesiser=model, store=store
+    )
+    return got, cards.card_for(URL, store=store)
+
+
+def test_a_needs_human_issue_is_read_without_a_model_call():
+    model = Model(GOOD)
+    got, card = _refresh(SHAPED, model)
+    assert got["made"] == 1 and model.briefs == []
+    assert card["what"] == "Rotate the signing key on the box."
+    assert card["command"] == "tw-edit-secret KEY" and card["kind"] == "command"
+    assert card["recommendation"] == "rotate it now." and card["model"] == cards.TEMPLATE
+
+
+def test_two_shell_blocks_or_an_outsider_or_no_ask_line_go_to_the_model():
+    two = {**SHAPED, "body": SHAPED["body"] + "\n```sh\nrm -rf x\n```\n"}
+    outsider = {**SHAPED, "author_association": "NONE"}
+    no_ask = {**SHAPED, "body": SHAPED["body"].replace("**Ask:**", "**What:**")}
+    for issue in (two, outsider, no_ask):
+        model = Model(GOOD)
+        _refresh(issue, model)
+        assert len(model.briefs) == 1
+
+
+def test_an_ask_line_the_rules_refuse_goes_to_the_model():
+    linked = {
+        **SHAPED,
+        "body": SHAPED["body"].replace("Rotate the", "Rotate [the](https://x.example) "),
+    }
+    model = Model(GOOD)
+    _, card = _refresh(linked, model)
+    assert len(model.briefs) == 1 and card["what"] == GOOD["what"]
+
+
+def test_a_closed_shaped_issue_is_stale():
+    _, card = _refresh({**SHAPED, "state": "CLOSED"}, Model(GOOD))
+    assert card["stale"] is True
