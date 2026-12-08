@@ -3705,6 +3705,7 @@ def revive(
     spawner: Callable[..., Any] | None = None,
     confirm: float = DFLT_CONFIRM_S,
     alive: Callable[[int], bool] | None = None,
+    trust: bool = False,
 ) -> dict:
     """Make sure a session named ``name`` runs -- the one it was, when that is possible.
 
@@ -3722,7 +3723,9 @@ def revive(
     watches a resumed pid that long (``alive``, default :func:`resumed_alive`): one that
     exits is resumed once more, and one that exits again is ``failed`` with ``how``,
     nothing fresh started, so the link is kept for the next try (#347). ``retried``
-    names the pid that exited first.
+    names the pid that exited first. ``trust`` accepts the folder's trust dialog for
+    Claude Code, as ``spawn --trust`` does: a session that ran in a worktree under bypass
+    permissions never recorded it, and its resume is refused without it (#347).
 
     Returns ``{"action": "alive"|"resumed"|"fresh"|"failed", "name", "pid",
     "session_id", "session_url", "same_link"}``, with ``retried`` for a resume that held
@@ -3760,6 +3763,7 @@ def revive(
         "config": config,
         "spawner": spawner,
         "gate": _no_gate,
+        "trust": trust,
     }
     last = guard.last_session(name, home=home)
     running = {s.session_id: s for s in live}
@@ -4123,6 +4127,7 @@ def revive_killed(
     armed_of: Callable[[str | Path], list[dict]] | None = None,
     confirm: float = DFLT_CONFIRM_S,
     alive: Callable[[int], bool] | None = None,
+    trust: bool = False,
 ) -> dict:
     """Resume every unfinished session a reboot killed, each on its own model and effort.
 
@@ -4135,7 +4140,8 @@ def revive_killed(
     ``refused`` and a second run takes them. ``armed`` (with ``armed_of``) also takes an
     idle session that died with a watcher armed (:func:`killed_sessions`). ``confirm``
     and ``alive`` watch each resumed pid, as :func:`revive` does: a resume that does not
-    hold on its second try is ``failed``, saying so.
+    hold on its second try is ``failed``, saying so. ``trust`` is passed to each resume,
+    as on :func:`revive`.
     """
     from crowsnest.guard import SpawnRefused
     from crowsnest.spawn import spawn as _spawn_session
@@ -4169,6 +4175,7 @@ def revive_killed(
                     home=k["home"],
                     config=config,
                     spawner=spawner,
+                    trust=trust,
                 ),
                 confirm=confirm,
                 alive=alive or resumed_alive,
