@@ -23,12 +23,25 @@ only where it runs (:func:`crowsnest.registry.is_local`).
 
 from __future__ import annotations
 
+import os
+import re
 import subprocess
+import sys
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
-__all__ = ["TOP_CHILDREN", "dflt_ps", "measure", "parse_ps", "tree_of"]
+__all__ = [
+    "TOP_CHILDREN",
+    "dflt_env",
+    "dflt_ps",
+    "measure",
+    "orphan_lines",
+    "orphans",
+    "parse_ps",
+    "tree_of",
+]
 
 #: How many of a session's largest descendants (by command name) are listed.
 TOP_CHILDREN = 3
@@ -168,6 +181,147 @@ def measure(
     }
     if not procs:
         out["error"] = "the process listing could not be read"
+    return out
+
+
+# --------------------------------------------------------------------------------------
+# Orphans (#518): what a session left running after it exited. Proposed, never killed.
+
+#: The environment a Claude Code session gives every process it starts: its own pid and
+#: its session id. A process that still carries them after that pid is gone was left
+#: behind by a session that exited.
+_CLAUDE_PID_RE = re.compile(r"(?:^|[\s\0])CLAUDE_PID=(\d+)(?=[\s\0]|$)")
+_SESSION_ID_RE = re.compile(
+    r"(?:^|[\s\0])CLAUDE_CODE_SESSION_ID=([0-9A-Za-z-]{8,64})(?=[\s\0]|$)"
+)
+
+#: Parents that adopt a process whose parent exited: init (Linux) and launchd (macOS).
+_ADOPTERS = frozenset({1})
+
+
+def dflt_env(pid: int) -> str:
+    """A process's environment as text, ``""`` when it cannot be read (another user's,
+    gone, or no reader on this system). Linux reads ``/proc/PID/environ``; macOS asks
+    ``ps -wwE`` (which appends the environment to the command, for your own processes)."""
+    if sys.platform.startswith("linux"):
+        try:
+            return Path(f"/proc/{pid}/environ").read_bytes().decode(errors="replace")
+        except OSError:
+            return ""
+    try:
+        done = subprocess.run(
+            ("ps", "-wwE", "-p", str(pid), "-o", "command="),
+            capture_output=True,
+            text=True,
+            timeout=PS_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
+def _claude_of(env: str) -> tuple[int, str] | None:
+    """``(CLAUDE_PID, CLAUDE_CODE_SESSION_ID or "")`` from an environment, or ``None``."""
+    m = _CLAUDE_PID_RE.search(env or "")
+    if not m:
+        return None
+    sid = _SESSION_ID_RE.search(env)
+    return int(m.group(1)), (sid.group(1) if sid else "")
+
+
+def orphans(
+    *,
+    ps: Callable[[], str] | None = None,
+    env: Callable[[int], str] | None = None,
+    names: Callable[[str], str] | None = None,
+    me: int | None = None,
+) -> dict:
+    """The processes a session left running after it exited, largest first (#518).
+
+    A process counts when its parent is init/launchd (it was adopted: whoever started it
+    is gone), its environment still names a Claude Code session (``CLAUDE_PID``), and
+    that pid is no longer a live ``claude`` here. Its size is its whole process tree.
+    Nothing is killed: a dev server that outlived its session may be wanted, so the
+    result carries one ``kill`` line (SIGTERM) for a person to run or not.
+
+    ``{"orphans": [{pid, name, rss_mb, session_id, session}], "total_mb", "kill"}``;
+    ``session`` is the closed session's name from the recent-sessions record, ``""`` when
+    it holds none. Seams: ``ps`` (the listing), ``env`` (``pid -> environment text``),
+    ``names`` (``session id -> name``), ``me`` (this process, never listed).
+
+    >>> listing = '1 0 1 launchd\\n50 1 9 claude\\n60 1 2048 node\\n61 60 1024 node\\n70 1 512 python'
+    >>> envs = {60: 'PATH=/x CLAUDE_PID=40 CLAUDE_CODE_SESSION_ID=abcdef12-0000', 70: 'CLAUDE_PID=50'}
+    >>> got = orphans(ps=lambda: listing, env=lambda p: envs.get(p, ''), names=lambda s: 'w1')
+    >>> [(o['pid'], o['rss_mb'], o['session']) for o in got['orphans']], got['kill']
+    ([(60, 3.0, 'w1')], 'kill 60')
+    """
+    procs = parse_ps((ps or dflt_ps)())
+    read_env = env or dflt_env
+    me = os.getpid() if me is None else me
+    name_of = names or _recent_name
+    rows = []
+    for pid, proc in procs.items():
+        if proc["ppid"] not in _ADOPTERS or pid == me or proc["name"] == "claude":
+            continue
+        found = _claude_of(read_env(pid))
+        if found is None:
+            continue
+        claude_pid, session_id = found
+        owner = procs.get(claude_pid)
+        if owner is not None and owner["name"] == "claude":
+            continue  # its session still runs: not left behind
+        tree = tree_of(pid, procs, top=0)
+        rows.append(
+            {
+                "pid": pid,
+                "name": proc["name"],
+                "rss_mb": _mb(tree["rss_kb"]),
+                "session_id": session_id,
+                "session": name_of(session_id) if session_id else "",
+            }
+        )
+    rows.sort(key=lambda r: (-r["rss_mb"], r["pid"]))
+    return {
+        "orphans": rows,
+        "total_mb": round(sum(r["rss_mb"] for r in rows), 1),
+        "kill": ("kill " + " ".join(str(r["pid"]) for r in rows)) if rows else "",
+    }
+
+
+def _recent_name(session_id: str) -> str:
+    """The name the recent-sessions record holds for a closed session, ``""`` if none."""
+    try:
+        from crowsnest import recent
+
+        return str((recent.dflt_store().get(session_id) or {}).get("name") or "")
+    except Exception:  # noqa: BLE001 - a name is a decoration
+        return ""
+
+
+def orphan_lines(report: Mapping) -> Sequence[str]:
+    """``report`` (:func:`orphans`) as text: one line per process, then the kill line.
+
+    >>> orphan_lines({'orphans': [{'pid': 60, 'name': 'node', 'rss_mb': 3.0,
+    ...     'session_id': 'abcdef12-0000', 'session': 'w1'}], 'total_mb': 3.0, 'kill': 'kill 60'})[0]
+    '60  node  3 MB  from w1 (abcdef12)'
+    """
+    rows = list(report.get("orphans") or ())
+    if not rows:
+        return ["no process left behind by an exited session"]
+    out = []
+    for r in rows:
+        who = r.get("session") or "a session no record names"
+        sid = (r.get("session_id") or "")[:8]
+        out.append(
+            f"{r['pid']}  {r['name']}  {r['rss_mb']:.0f} MB  from {who}"
+            + (f" ({sid})" if sid else "")
+        )
+    out.append(
+        f"total {report.get('total_mb', 0):.0f} MB over {len(rows)} processes; "
+        "nothing was killed. To end them (SIGTERM), if none is wanted:"
+    )
+    out.append(f"  {report['kill']}")
     return out
 
 

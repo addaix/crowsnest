@@ -107,3 +107,72 @@ def test_the_roster_measures_no_session_of_another_machine(monkeypatch):
         for r in tools.roster(activity=False, memory=True)["sessions"]
     }
     assert by == {"far": None, "b": 4.0}
+
+
+# --------------------------------------------------------------------------------------
+# Orphans (#518)
+
+from crowsnest import memory as _orph
+
+# pid ppid rss command:
+#   40 a live session; 60 left by session 30 (gone), 61 its child (counted in its size);
+#   70 its session (40) still runs; 80 never started by a session; 90 still has its
+#   parent; 95 a claude process is never an orphan.
+_LISTING = """1 0 1 launchd
+40 1 9 claude
+60 1 2048 node
+61 60 1024 node
+70 1 512 python
+80 1 256 postgres
+90 5 128 node
+95 1 64 claude"""
+_ENVS = {
+    60: "PATH=/x CLAUDE_PID=30 CLAUDE_CODE_SESSION_ID=0e4a606e-4440-4408-9f34-571f1f59ef46",
+    70: "CLAUDE_PID=40",
+    90: "CLAUDE_PID=30",
+    95: "CLAUDE_PID=30",
+}
+
+
+def _orphans(**kw):
+    kw.setdefault("ps", lambda: _LISTING)
+    kw.setdefault("env", lambda pid: _ENVS.get(pid, ""))
+    kw.setdefault("names", lambda sid: "cn-burn")
+    kw.setdefault("me", 999)
+    return _orph.orphans(**kw)
+
+
+def test_an_adopted_process_whose_session_is_gone_is_listed_with_its_whole_tree():
+    got = _orphans()
+    assert [o["pid"] for o in got["orphans"]] == [60]
+    row = got["orphans"][0]
+    assert row["rss_mb"] == 3.0 and row["session"] == "cn-burn"
+    assert row["session_id"].startswith("0e4a606e")
+    assert got["kill"] == "kill 60"
+
+
+def test_nothing_left_behind_gives_no_kill_line():
+    got = _orphans(env=lambda pid: "")
+    assert got["orphans"] == [] and got["kill"] == ""
+    assert _orph.orphan_lines(got) == ["no process left behind by an exited session"]
+
+
+def test_the_caller_itself_is_never_listed():
+    assert _orphans(me=60)["orphans"] == []
+
+
+def test_a_session_with_no_record_is_said_so():
+    got = _orphans(names=lambda sid: "")
+    lines = _orph.orphan_lines(got)
+    assert "from a session no record names (0e4a606e)" in lines[0]
+    assert lines[-1] == "  kill 60" and "nothing was killed" in lines[-2]
+
+
+def test_an_environment_without_a_session_id_still_counts_by_pid():
+    got = _orphans(env=lambda pid: "CLAUDE_PID=30" if pid == 60 else "")
+    assert got["orphans"][0]["session_id"] == "" and got["orphans"][0]["session"] == ""
+
+
+def test_a_look_alike_variable_is_not_claude_pid():
+    got = _orphans(env=lambda pid: "MY_CLAUDE_PID=30" if pid == 60 else "")
+    assert got["orphans"] == []

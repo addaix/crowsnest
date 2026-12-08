@@ -412,6 +412,14 @@ def memory(*, top: int | None = None, ps=None, sessions=None, machine=None) -> d
     )
 
 
+def memory_orphans(*, ps=None, env=None, names=None) -> dict:
+    """The processes sessions left running after they exited (#518), with one ``kill``
+    line to propose, never run. Read-only (:func:`crowsnest.memory.orphans`)."""
+    from crowsnest import memory as _memory
+
+    return _memory.orphans(ps=ps, env=env, names=names)
+
+
 def _held_claims(store: MutableMapping[str, Any] | None = None) -> dict[str, list[str]]:
     """Each session's live claims by this machine's record; ``{}`` when unreadable."""
     from crowsnest import ghclaims
