@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-08T11:06:17Z",
+  "built_at": "2026-12-08T11:06:12Z",
   "package": {
     "name": "crowsnest",
     "version": "0.0.306",
@@ -21,12 +21,12 @@
   "ci": {
     "provider": "github",
     "repository": "addaix/crowsnest",
-    "sha": "4a107d65903a8bbbff1ec87eba414f85ab21b3b0",
+    "sha": "005e0bbe1134ee02809a996ca45eeab2ca27c80f",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "48045831287",
-    "run_url": "https://github.com/addaix/crowsnest/actions/runs/48045831287",
+    "run_id": "48045841825",
+    "run_url": "https://github.com/addaix/crowsnest/actions/runs/48045841825",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.306",
-    "relation": "same",
+    "latest": "0.0.307",
+    "relation": "behind",
     "error": null
   },
   "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout 005e0bbe1134ee02809a996ca45eeab2ca27c80f\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.306) is behind the latest release on PyPI (0.0.307): `pip install crowsnest` gives newer code than these docs describe."
+    ]
   }
 }

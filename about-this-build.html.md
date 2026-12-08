@@ -4,8 +4,10 @@
 
 This documentation was built on **2026-12-08 11:06 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/005e0bbe1134ee02809a996ca45eeab2ca27c80f"><code>005e0bb</code></a> on branch <code>main</code>, for **crowsnest 0.0.306** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.306) is behind the latest release on PyPI (0.0.307): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
@@ -22,9 +24,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/crowsnest</code>                                                              |
-| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48045831287">48045831287</a>     |
+| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48045841825">48045841825</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>4a107d65903a8bbbff1ec87eba414f85ab21b3b0</code> (in the history of the built commit) |
+| Event commit | <code>005e0bbe1134ee02809a996ca45eeab2ca27c80f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,7 +51,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.306/">0.0.306</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.307/">0.0.307</a>, newer than the documented version (0.0.306).
 
 ## Reproduce
 
