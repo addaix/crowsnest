@@ -2709,6 +2709,15 @@ class _FakeScheduler:
         return {"echo": f"{name}: every {kw['every']}", "warnings": []}
 
 
+_REAL_TIMER_ACTIVE = guard.systemd_timer_active
+
+
+@pytest.fixture(autouse=True)
+def _no_systemd_guard_timer(monkeypatch):
+    """No test may depend on whether this host runs crowsnest-guard.timer (#547)."""
+    monkeypatch.setattr(guard, "systemd_timer_active", lambda **kw: False)
+
+
 def test_guard_schedule_adds_one_tick_job_every_five_minutes(tmp_path):
     sched = _FakeScheduler()
     cfg = tmp_path / "c.toml"
@@ -2737,3 +2746,94 @@ def test_node_running_claude_after_flags_is_claude():
 
     assert _is_claude([b"node", b"--no-warnings", b"/x/claude-code/cli.js"])
     assert not _is_claude([b"node", b"--inspect", b"server.js"])
+
+
+def test_guard_schedule_is_refused_beside_the_systemd_timer(tmp_path):
+    # two guard runners would push every alert twice (#547)
+    sched = _FakeScheduler()
+    cfg = tmp_path / "c.toml"
+    cfg.write_text("")
+    with pytest.raises(ValueError, match="crowsnest-guard.timer"):
+        guard.schedule_tick(
+            confirmed_by="owner", scheduler=sched, config=cfg, timer_active=lambda: True
+        )
+    assert sched.added == []
+    out = guard.schedule_tick(
+        dry_run=True, scheduler=sched, config=cfg, timer_active=lambda: True
+    )
+    assert any("crowsnest-guard.timer" in w for w in out["warnings"])
+
+
+def test_no_systemctl_means_no_timer(monkeypatch):
+    monkeypatch.setattr("shutil.which", lambda name: None)
+    assert _REAL_TIMER_ACTIVE() is False
+
+
+def test_an_enabled_but_stopped_timer_counts(monkeypatch):
+    import subprocess as sp
+
+    monkeypatch.setattr("shutil.which", lambda name: "/bin/systemctl")
+    asked = []
+
+    def run(argv, **kw):
+        asked.append(argv[1])
+        return sp.CompletedProcess(argv, 0 if argv[1] == "is-enabled" else 3)
+
+    monkeypatch.setattr(guard.subprocess, "run", run)
+    assert _REAL_TIMER_ACTIVE() is True
+    assert asked == ["is-active", "is-enabled"]
+
+
+def test_include_shell_with_children_keeps_a_child_running_a_command(repo, tmp_path):
+    # the shell exception is for the sessions the person named, not their children (#547)
+    mgr, _kid, grandkid, edges = _family(repo, tmp_path)
+    kid = _worker(repo, tmp_path, 2, name="kid", status="shell")
+    live = [mgr, kid, grandkid]
+    closed = []
+    got = guard.close(
+        ["mgr"],
+        sessions=live,
+        ctx=_family_ctx(tmp_path, edges, live),
+        with_children=True,
+        include_shell=True,
+        edges=lambda: edges,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == ["grandkid"]  # kid keeps its command, so mgr stays its parent
+    kept = {r["session"]["name"] for r in got["plan"] if not r["close"]}
+    assert {"kid", "mgr"} <= kept
+
+
+def test_include_shell_still_closes_a_named_child_running_a_command(repo, tmp_path):
+    mgr, _kid, grandkid, edges = _family(repo, tmp_path)
+    kid = _worker(repo, tmp_path, 2, name="kid", status="shell")
+    live = [mgr, kid, grandkid]
+    closed = []
+    guard.close(
+        ["kid"],
+        sessions=live,
+        ctx=_family_ctx(tmp_path, edges, live),
+        with_children=True,
+        include_shell=True,
+        edges=lambda: edges,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == ["grandkid", "kid"]
+
+
+def test_a_named_session_below_another_named_one_keeps_its_overrides(repo, tmp_path):
+    # naming mgr and kid: kid is named, so the shell exception is its own (#547 review)
+    mgr, _kid, grandkid, edges = _family(repo, tmp_path)
+    kid = _worker(repo, tmp_path, 2, name="kid", status="shell")
+    live = [mgr, kid, grandkid]
+    closed = []
+    guard.close(
+        ["mgr", "kid"],
+        sessions=live,
+        ctx=_family_ctx(tmp_path, edges, live),
+        with_children=True,
+        include_shell=True,
+        edges=lambda: edges,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == ["grandkid", "kid", "mgr"]

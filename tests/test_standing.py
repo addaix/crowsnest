@@ -479,3 +479,19 @@ def test_compact_note_says_nothing_without_watches_or_whenthen():
 
     assert standing.compact_note("cn-mac", scheduler=_ListingScheduler()) == ""
     assert standing.compact_note("cn-mac", scheduler=Broken()) == ""
+
+
+def test_replace_refuses_the_same_name_in_another_home():
+    # two accounts, one session name: one job name; --replace would overwrite (#547)
+    sched = FakeScheduler()
+    standing.add("lookout", "a", every="2h", home="/u/.claude", scheduler=sched)
+    with pytest.raises(ValueError, match="another home"):
+        standing.add(
+            "lookout", "b", every="2h", home="/u/.claude-iq", replace=True, scheduler=sched
+        )
+    (job,) = sched.jobs.values()
+    assert job["task"]["argv"][-1] == "--text=a"
+    standing.add("lookout", "c", every="2h", home="/u/.claude", replace=True, scheduler=sched)
+    standing.add("lookout", "d", every="2h", replace=True, scheduler=sched)  # unpinned
+    (job,) = sched.jobs.values()
+    assert job["task"]["argv"][-1] == "--text=d"

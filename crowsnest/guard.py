@@ -1906,6 +1906,12 @@ def close(
     """
     if checks is None:
         checks = ARCHIVE_CHECKS if archivable else NAMED_CHECKS
+    # Children were not named by the person: they answer to the reaper's own checks, idle
+    # age and ledger included (unless the caller chose the checks), and the shell
+    # exception below is for named sessions only: a child running a command keeps it
+    # (#547).
+    kid_checks = DFLT_CHECKS if checks is NAMED_CHECKS else checks
+    kid_closer = closer
     if include_shell:
         checks = tuple(
             check_resting_or_done_shell if c is check_resting else c for c in checks
@@ -1941,6 +1947,8 @@ def close(
             recent_store=recent_store,
             edges=edges,
             peek=peek,
+            kid_checks=kid_checks,
+            kid_closer=kid_closer,
         )
     rows = plan(sessions=picked, settings=settings, ctx=ctx, checks=checks)
     for row in rows:
@@ -2044,8 +2052,12 @@ def _close_with_children(
     recent_store: MutableMapping[str, dict] | None,
     edges: Callable[[], Iterable[Any]] | None,
     peek: Callable[[LiveSession], str | None] | None = None,
+    kid_checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] | None = None,
+    kid_closer: Callable[[LiveSession], str] | None = None,
 ) -> dict:
-    """:func:`close` with the named sessions' children first (#381), layer by layer."""
+    """:func:`close` with the named sessions' children first (#381), layer by layer.
+    Children are planned with ``kid_checks`` and closed with ``kid_closer``: only a named
+    session gets the person's overrides (#547)."""
     from dataclasses import replace
 
     if edges is None:
@@ -2060,7 +2072,7 @@ def _close_with_children(
     shut: set[str] = set()  # ids of the sessions this run closed
     started = ctx.live or _pairs(remaining)
 
-    def run(layer: list[LiveSession], *, child: bool, checks: Sequence) -> None:
+    def run(layer: list[LiveSession], *, child: bool, checks: Sequence, closer) -> None:
         # Recomputed from every session live when the run began (other homes' too),
         # less the ones this run closed, by id: a name another live session still
         # has stays live. Unread homes (``live_error``): every parent stays.
@@ -2099,12 +2111,23 @@ def _close_with_children(
 
     layers = _layers(picked, sessions, found)
     below = {s.pid for layer in layers for s in layer}
-    # Children were not named by the person: they answer to the reaper's own checks, idle
-    # age and ledger included, unless the caller chose the checks.
-    kid_checks = DFLT_CHECKS if checks is NAMED_CHECKS else checks
+    if kid_checks is None:
+        kid_checks = DFLT_CHECKS if checks is NAMED_CHECKS else checks
+    named = {s.pid for s in picked}
     for layer in layers:
-        run(layer, child=True, checks=kid_checks)
-    run([s for s in picked if s.pid not in below], child=False, checks=checks)
+        # a session the person named keeps its overrides even below another named one
+        kids = [s for s in layer if s.pid not in named]
+        if kids:
+            run(kids, child=True, checks=kid_checks, closer=kid_closer)
+        mine = [s for s in layer if s.pid in named]
+        if mine:
+            run(mine, child=False, checks=checks, closer=closer)
+    run(
+        [s for s in picked if s.pid not in below],
+        child=False,
+        checks=checks,
+        closer=closer,
+    )
     return {
         "applied": apply,
         "would_close": would,
@@ -2507,6 +2530,28 @@ def tick_argv(*, binary: str = "crowsnest") -> list[str]:
     return [binary, "guard", "tick"]
 
 
+def systemd_timer_active(*, unit: str = "crowsnest-guard.timer") -> bool:
+    """Whether systemd runs the guard timer here, or will at the next boot (active or
+    enabled, :func:`units`); ``False`` without ``systemctl`` or on any failure."""
+    import shutil
+
+    if not shutil.which("systemctl"):
+        return False
+    for verb in ("is-active", "is-enabled"):  # enabled but stopped runs at next boot
+        try:
+            done = subprocess.run(
+                ["systemctl", verb, "--quiet", unit],
+                capture_output=True,
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if done.returncode == 0:
+            return True
+    return False
+
+
 def schedule_tick(
     *,
     every: str = GUARD_EVERY,
@@ -2516,9 +2561,12 @@ def schedule_tick(
     scheduler=None,
     binary: str = "crowsnest",
     config: str | Path | None = None,
+    timer_active: Callable[[], bool] | None = None,
 ) -> dict:
     """Have whenthen run ``crowsnest guard tick`` every ``every`` (#381): the guard on a
-    machine with no systemd (:func:`units` is the server's form).
+    machine with no systemd (:func:`units` is the server's form). Where the systemd
+    guard timer already runs (``timer_active``, :func:`systemd_timer_active`), a real add
+    is refused and a dry run warns: two guard runners would push every alert twice (#547).
 
     In ``[guard] reap = "apply"`` mode a tick ends sessions, so a real job (not
     ``dry_run``) needs ``confirmed_by``: who asked for it. Returns whenthen's answer
@@ -2531,6 +2579,12 @@ def schedule_tick(
         raise ValueError(
             'the guard tick closes sessions when [guard] reap = "apply": say who asked '
             "for the job with --confirmed-by <who> (try --dry-run first)"
+        )
+    doubled = (timer_active or systemd_timer_active)()
+    if doubled and not dry_run:
+        raise ValueError(
+            "the systemd guard timer (crowsnest-guard.timer) already runs the guard "
+            "here: a whenthen job would be a second runner"
         )
     mode = guard_settings(path=config).reap
     command = shlex.join(tick_argv(binary=binary))
@@ -2545,6 +2599,17 @@ def schedule_tick(
         replace=replace,
         dry_run=dry_run,
     )
+    if doubled:
+        out = {
+            **out,
+            "warnings": [
+                *(out.get("warnings") or []),
+                (
+                    "crowsnest-guard.timer already runs the guard here: adding this "
+                    "job would be refused"
+                ),
+            ],
+        }
     return {**out, "job": GUARD_JOB, "command": command, "mode": mode}
 
 

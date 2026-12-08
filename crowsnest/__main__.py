@@ -3322,7 +3322,9 @@ def lander_off(repo: str) -> str:
     return f"{repo}: the lander is off; sent back: {sent}"
 
 
-def memory(*, top: int = 0, json: bool = False, orphans: bool = False) -> str:
+def memory(
+    *, top: int = 0, json: bool = False, orphans: bool = False, kill: str = ""
+) -> str:
     """What each live session on this machine holds in memory: its process tree's RSS,
     the largest children by command, the total and the machine's figure (read-only).
 
@@ -3331,9 +3333,20 @@ def memory(*, top: int = 0, json: bool = False, orphans: bool = False) -> str:
     exited (adopted by init/launchd, still naming a session that is gone), with their
     size, the session's name when the recent-sessions record has it, and one `kill`
     line for you to run or not. Nothing is killed: a dev server may be wanted.
+    `--orphans --kill 60:0e4a606e,61:0e4a606e` is that line: it lists the orphans again
+    and sends SIGTERM only to a pid still among them as the same process (#547).
     """
     from crowsnest import memory as _memory
 
+    if kill:
+        if not orphans:
+            raise ValueError(
+                "--kill goes with --orphans: crowsnest memory --orphans --kill PIDS"
+            )
+        done = tools.memory_kill_orphans(_memory.parse_kill(kill))
+        return (
+            _json.dumps(done, indent=2) if json else "\n".join(_memory.kill_lines(done))
+        )
     if orphans:
         found = tools.memory_orphans()
         return (

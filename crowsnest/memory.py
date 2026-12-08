@@ -348,7 +348,7 @@ def orphans(
     >>> got = orphans(ps=lambda: listing, env=lambda p: envs.get(p, ''), names=lambda s: 'w1',
     ...               command=lambda p: 'node server.js')
     >>> [(o['pid'], o['rss_mb'], o['session']) for o in got['orphans']], got['kill']
-    ([(60, 3.0, 'w1')], 'kill 60 61')
+    ([(60, 3.0, 'w1')], 'crowsnest memory --orphans --kill 60:abcdef12,61:abcdef12')
     """
     procs = parse_ps((ps or dflt_ps)())
     read_env = env or dflt_env
@@ -380,6 +380,7 @@ def orphans(
                 "name": proc["name"],
                 "rss_mb": _mb(tree["rss_kb"]),
                 "session_id": session_id,
+                "claude_pid": claude_pid,
                 "session": name_of(session_id) if session_id else "",
             }
         )
@@ -388,11 +389,114 @@ def orphans(
         "orphans": rows,
         "total_mb": round(sum(r["rss_mb"] for r in rows), 1),
         "kill": (
-            "kill " + " ".join(str(p) for r in rows for p in r.get("pids", [r["pid"]]))
+            KILL_PREFIX
+            + ",".join(
+                f"{p}:{token_of(r)}" for r in rows for p in r.get("pids", [r["pid"]])
+            )
         )
         if rows
         else "",
     }
+
+
+#: The line :func:`orphans` proposes: it lists again before it signals (#547).
+KILL_PREFIX = "crowsnest memory --orphans --kill "
+
+
+def token_of(row: Mapping) -> str:
+    """Which left-behind process a pid on the kill line was: its session id's first 8
+    characters, else ``p`` and the gone session's pid. A pid reused by another process,
+    even another session's leftover, does not carry it (#547).
+
+    >>> token_of({'session_id': '0e4a606e-4440', 'claude_pid': 30}), token_of({'claude_pid': 30})
+    ('0e4a606e', 'p30')
+    """
+    sid = str(row.get("session_id") or "")
+    return sid[:8] if sid else f"p{row.get('claude_pid', '')}"
+
+
+def parse_kill(text: str) -> list[tuple[int, str]]:
+    """``[(pid, token)]`` from ``--kill``'s value; a bare pid gets token ``""``.
+
+    >>> parse_kill('60:0e4a606e,61:p30 70')
+    [(60, '0e4a606e'), (61, 'p30'), (70, '')]
+    """
+    out = []
+    for item in (text or "").replace(" ", ",").split(","):
+        if not item.strip():
+            continue
+        pid, _, token = item.strip().partition(":")
+        out.append((int(pid), token))
+    return out
+
+
+def kill_orphans(
+    targets: Iterable[tuple[int, str]],
+    *,
+    signal_with: Callable[[int, int], None] | None = None,
+    **seams: Any,
+) -> dict:
+    """SIGTERM each ``(pid, token)`` that is **still** the process :func:`orphans` listed
+    (#547). The proposed line is read on a phone and pasted later, when a pid may belong
+    to another process, even another session's leftover. So the orphans are listed again
+    (adopted, naming a session that is gone, no live Claude Code at or below it, not this
+    command's own tree), and a pid is signalled only when it is among them **and** its
+    token (:func:`token_of`) matches; a bare pid has none and is kept. What remains is
+    the moment between this listing and the signal. ``signal_with`` is ``os.kill``;
+    ``seams`` go to :func:`orphans`.
+
+    >>> listing = '1 0 1 launchd\\n60 1 2048 node\\n61 60 1 node\\n70 1 9 python'
+    >>> sent = []
+    >>> got = kill_orphans([(60, 'p30'), (61, 'p30'), (70, 'p30'), (60, 'p30')],
+    ...     signal_with=lambda p, s: sent.append(p),
+    ...     ps=lambda: listing, env=lambda p: 'CLAUDE_PID=30' if p == 60 else '',
+    ...     names=lambda s: '', command=lambda p: 'node x.js', me=999)
+    >>> sent, sorted(got['kept'])
+    ([60, 61], [70])
+    """
+    import signal
+
+    now = orphans(**seams)
+    allowed = {p: token_of(r) for r in now["orphans"] for p in r.get("pids", [r["pid"]])}
+    send = signal_with or os.kill
+    killed: list[int] = []
+    kept: dict[int, str] = {}
+    for pid, token in targets:
+        pid = int(pid)
+        if pid in killed or pid in kept:
+            continue  # named twice: answered once
+        if pid not in allowed:
+            kept[pid] = "not a process left behind by an exited session now"
+            continue
+        if not token or token != allowed[pid]:
+            kept[pid] = (
+                f"now a different process (expected {token or 'no token'}, "
+                f"found {allowed[pid]}): list again"
+            )
+            continue
+        try:
+            send(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            kept[pid] = "already gone"
+            continue
+        except OSError as exc:
+            kept[pid] = f"could not be signalled: {exc}"
+            continue
+        killed.append(pid)
+    return {"killed": killed, "kept": kept}
+
+
+def kill_lines(result: Mapping) -> Sequence[str]:
+    """:func:`kill_orphans`'s answer as text.
+
+    >>> kill_lines({'killed': [60], 'kept': {70: 'already gone'}})
+    ['sent SIGTERM to 60', 'kept 70: already gone']
+    """
+    out = []
+    if result.get("killed"):
+        out.append("sent SIGTERM to " + " ".join(map(str, result["killed"])))
+    out += [f"kept {pid}: {why}" for pid, why in (result.get("kept") or {}).items()]
+    return out or ["nothing to do"]
 
 
 def _recent_name(session_id: str) -> str:
@@ -409,7 +513,7 @@ def orphan_lines(report: Mapping) -> Sequence[str]:
     """``report`` (:func:`orphans`) as text: one line per process, then the kill line.
 
     >>> orphan_lines({'orphans': [{'pid': 60, 'name': 'node', 'rss_mb': 3.0,
-    ...     'session_id': 'abcdef12-0000', 'session': 'w1'}], 'total_mb': 3.0, 'kill': 'kill 60'})[0]
+    ...     'session_id': 'abcdef12-0000', 'session': 'w1'}], 'total_mb': 3.0, 'kill': 'k'})[0]
     '60  node  3 MB  from w1 (abcdef12)'
     """
     rows = list(report.get("orphans") or ())
@@ -425,8 +529,8 @@ def orphan_lines(report: Mapping) -> Sequence[str]:
         )
     out.append(
         f"total {report.get('total_mb', 0):.0f} MB over {len(rows)} processes; "
-        "nothing was killed. To end them (SIGTERM), if none is wanted, run this now "
-        "(a pid is reused once its process ends; list again before a later paste):"
+        "nothing was killed. To end them (SIGTERM), if none is wanted (it lists them "
+        "again first, and leaves any pid that is no longer one of them):"
     )
     out.append(f"  {report['kill']}")
     return out
