@@ -10,7 +10,8 @@ answer:**`` when it has one), the exact **command** when there is one to run, an
 It is :mod:`crowsnest.actions`' shape: a ``synthesiser=`` (local ``claude -p --model
 haiku``, hooks quiet, nothing persisted), a store of one JSON file per card, a revision
 so a card is remade only when the issue or the asks change, and a :func:`kept` that
-refuses what breaks the rules. :func:`refresh` runs when asked (``crowsnest digest
+refuses what breaks the rules. An issue already in the needs-human shape (``**Ask:**``,
+one shell block) is read by :func:`template_answer` instead, with no model call. :func:`refresh` runs when asked (``crowsnest digest
 --cards``); :func:`card_for` only reads, so a render never fetches or asks a model.
 
 The rule that matters: **a command is copied, never composed.** :func:`kept` keeps a
@@ -476,6 +477,93 @@ def kept(answer: Mapping, brief: Mapping) -> dict:
     }
 
 
+#: A labelled line of a needs-human body: ``**Ask:** ...`` (or ``**Do:**``).
+_FIELD = re.compile(
+    r"^\s*\*\*(?P<name>[A-Za-z][A-Za-z ]{1,40}?):\*\*\s*(?P<value>.*\S)\s*$"
+)
+_DETAILS = re.compile(r"<details>.*?</details>", re.IGNORECASE | re.DOTALL)
+_SHELLS = frozenset({"", "bash", "sh", "shell", "zsh", "console"})
+
+#: The ``model`` a card made by :func:`template_answer` records instead of a model's name.
+TEMPLATE = "template"
+
+
+def _fenced_blocks(text: str) -> list[tuple[str, list[str]]]:
+    """``(info string, lines)`` of every fenced block in ``text``, in order."""
+    blocks, fence, info, lines = [], None, "", []
+    for line in text.splitlines():
+        m = _FENCE.match(line)
+        if fence is None:
+            if m:
+                fence, info, lines = (
+                    m.group(1),
+                    line.strip()[len(m.group(1)) :].strip(),
+                    [],
+                )
+            continue
+        if (
+            m
+            and line.strip().startswith(fence[0] * len(fence))
+            and not line.strip()[len(fence) :].strip()
+        ):
+            blocks.append((info.lower(), lines))
+            fence = None
+            continue
+        lines.append(line)
+    return blocks
+
+
+def template_answer(brief: Mapping) -> dict | None:
+    """A card's answer read straight off an issue already written in the needs-human
+    shape, with no model call (#383); ``None`` when the issue is not in that shape.
+
+    The shape: a trusted author, an ``**Ask:**`` (or ``**Do:**``) line, and at most one
+    fenced shell block outside ``<details>`` (the command; two or more are left to the
+    model to choose from). ``**Recommendation:**`` or else ``**Default if no answer:**``
+    is the recommendation. The answer still goes through :func:`kept`.
+
+    >>> body = ('**Ask:** Set the token on the server.\\n\\n**Recommendation:** do it today.'
+    ...         '\\n\\n```bash\\npriv secrets push X --to tw\\n```\\n')
+    >>> got = template_answer({'ASKS': [], 'ISSUE': {'author': 'OWNER', 'body': body,
+    ...                        'state': 'OPEN'}})
+    >>> got['what'], got['kind'], got['command']
+    ('Set the token on the server.', 'command', 'priv secrets push X --to tw')
+    >>> template_answer({'ASKS': [], 'ISSUE': {'author': 'NONE', 'body': body}}) is None
+    True
+    """
+    if not _trusted(brief):
+        return None
+    issue = brief.get("ISSUE") or {}
+    body = _DETAILS.sub("", str(issue.get("body") or ""))
+    fields: dict[str, str] = {}
+    for line in body.splitlines():
+        m = _FIELD.match(line)
+        if m:
+            fields.setdefault(m.group("name").strip().lower(), m.group("value"))
+    what = fields.get("ask") or fields.get("do")
+    if not what:
+        return None
+    shells = [
+        lines
+        for info, lines in _fenced_blocks(body)
+        if (info.split() or [""])[0] in _SHELLS
+    ]
+    if len(shells) > 1:
+        return None
+    command = "\n".join(x for x in shells[0] if x.strip()) if shells else None
+    recommendation = fields.get("recommendation") or fields.get("default if no answer")
+    kind = "command" if command else ("decision" if recommendation else "other")
+    return {
+        "what": what,
+        "kind": kind,
+        "recommendation": recommendation,
+        "command": command,
+        "browser_steps": None,
+        "stale": str(issue.get("state") or "").lower() == "closed",
+        "model": TEMPLATE,
+    }
+
+
 def refresh(
     found: Mapping,
     *,
@@ -488,7 +576,8 @@ def refresh(
     """Make the card of each of the first ``limit`` cards in ``found["by_ref"]`` (the
     digest's order: most sessions first) whose stored card is for another revision.
 
-    One ``fetch`` per card considered; a synthesiser that fails leaves the store as it was,
+    One ``fetch`` per card considered. An issue in the needs-human shape is read with
+    :func:`template_answer` and costs no model call. A synthesiser that fails leaves the store as it was,
     and a fetch that fails writes only a back-off note (:data:`BACKOFF_HOURS`): the card is
     skipped, without using a slot of ``limit``, until it is over, but only when the issue
     itself cannot be read (:class:`IssueGone`, or an answer that is not JSON). An outage
@@ -537,8 +626,11 @@ def refresh(
         except KeyError:
             pass
         brief = brief_of(card, issue)
+        answer = template_answer(brief)
+        if answer is not None and not kept(answer, brief)["what"]:
+            answer = None  # the template's line did not survive the rules: ask the model
         try:
-            answer = synthesiser(brief)
+            answer = synthesiser(brief) if answer is None else answer
         except (OSError, ValueError, subprocess.SubprocessError):
             failed += 1
             continue
