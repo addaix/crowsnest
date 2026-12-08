@@ -31,6 +31,12 @@ explains who: that check *is* the “look before you take it”. After posting i
 again, and the earlier of two racing claims wins: a new claim is always a new comment,
 so comment ids follow the order claims were made.
 
+A claim comment may also link to a **resolver** (`[gh_claims] resolver`, a URL with
+`{session}`): a page behind the owner’s own login that turns the id into the session’s
+name, account, machine, state, claude.ai link and what it is working on. The comment
+itself still carries nothing but the id on a public repository; the page is built from
+the **cards** ([`session_cards()`](#crowsnest.ghclaims.session_cards)) each machine’s publisher pushes beside its page.
+
 Claims are posted only where the person’s `[gh_claims] repos` patterns allow the
 repository’s *canonical* name (a transferred repository answers to its new one), and
 never where `never` matches (team repositories). Elsewhere the claim is kept locally
@@ -55,7 +61,7 @@ transcript’s content.
 |------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`claims_in`](#crowsnest.ghclaims.claims_in)(comments, \*[, author])                   | Each session's latest claim among `comments` (GitHub's issue-comment dicts), oldest comment first.                                                                                                                                                                    |
 | [`claims_on`](#crowsnest.ghclaims.claims_on)(target, \*[, gh, author, ...])            | What GitHub says about `target`: its state, status, claims and holders.                                                                                                                                                                                               |
-| [`dflt_store`](#crowsnest.ghclaims.dflt_store)()                                        | This machine's claims, one JSON file per session id under `data_dir()/gh_claims/`: `{session_id, name, account, link, claims: {key: {url, state, at, until, ...}}}`.                                                                                                  |
+| [`dflt_store`](#crowsnest.ghclaims.dflt_store)()                                        | This machine's claims, one JSON file per session id under `data_dir()/gh_claims/`: `{session_id, name, account, link, home, cwd, claims: {key: {url, state, at, until, ...}}}`.                                                                                       |
 | [`gh_api`](#crowsnest.ghclaims.gh_api)(method, path[, body])                        | `gh api` as JSON.                                                                                                                                                                                                                                                     |
 | [`holders`](#crowsnest.ghclaims.holders)(claims, \*[, status, category, ...])        | Who holds the issue, first-come first: each live claim; else, when the status says someone has it (`category` `started`, or by name), no claim still marked claimed explains it, and the issue changed within `stale_after` hours, one `{'session': '', 'why': ...}`. |
 | [`local_claims`](#crowsnest.ghclaims.local_claims)([store, now])                          | Every claim this machine's sessions made, newest first: each entry with its session's `session_id`, `name`, `account`, `link`, its `target` (URL) and `live`.                                                                                                         |
@@ -64,8 +70,10 @@ transcript’s content.
 | [`parse_target`](#crowsnest.ghclaims.parse_target)(text)                                  | An issue or PR from its URL or `owner/name#N`.                                                                                                                                                                                                                        |
 | [`recover`](#crowsnest.ghclaims.recover)(session_id, \*, homes)                      | The session a public claim names: its transcript under one of `homes` and its claude.ai link (`''` when it ran without Remote Control).                                                                                                                               |
 | [`release`](#crowsnest.ghclaims.release)(target, me, \*[, gh, store, ...])           | Release `me`'s claim on `target`: its comment says *released*, and a status the claim set goes back to `Todo` when it still reads `In progress`, the issue is open, and nobody else holds it (`In review`, a closed issue, or another holder's status is left alone). |
-| [`release_all`](#crowsnest.ghclaims.release_all)(me, \*[, gh, store, deadline, now])     | Release every claim `me` still marks claimed by this machine's record, lapsed ones too (their comment and status are still on GitHub).                                                                                                                                |
-| [`render`](#crowsnest.ghclaims.render)(doc, \*, private[, who])                     | The comment for `doc` (`session`, `state`, `at`, `until`).                                                                                                                                                                                                            |
+| [`release_all`](#crowsnest.ghclaims.release_all)(me, \*[, gh, store, deadline, ...])     | Release every claim `me` still marks claimed by this machine's record, lapsed ones too (their comment and status are still on GitHub).                                                                                                                                |
+| [`render`](#crowsnest.ghclaims.render)(doc, \*, private[, who, resolver])           | The comment for `doc` (`session`, `state`, `at`, `until`).                                                                                                                                                                                                            |
+| [`resolver_url`](#crowsnest.ghclaims.resolver_url)(template, session_id)                  | The resolver's URL for `session_id`, or `''` when `template` is not an https URL with `{session}` (and nothing that could break out of a markdown link).                                                                                                              |
+| [`session_cards`](#crowsnest.ghclaims.session_cards)([store, status, now])                 | One card per session in this machine's claim record, keyed by session id: what the resolver page (`page_server`'s `/claims/<id>`) shows when someone follows a claim comment's "who is this?" link.                                                                   |
 | [`tick`](#crowsnest.ghclaims.tick)(alive, \*[, renew_within, hours, repos, ...])  | Keep this machine's claims true, so no session has to remember to.                                                                                                                                                                                                    |
 
 ### Classes
@@ -143,7 +151,7 @@ True
 
 The target’s GitHub URL.
 
-### crowsnest.ghclaims.claim(target, me, \*, repos=(), never=(), hours=24.0, take_over=False, gh=<function gh_api>, store=None, now=None)
+### crowsnest.ghclaims.claim(target, me, \*, repos=(), never=(), hours=24.0, take_over=False, resolver='', gh=<function gh_api>, store=None, now=None)
 
 Claim `target` for the session `me` (`session_id`, `name`, `account`,
 `link`). Renews a live claim it already holds.
@@ -179,7 +187,7 @@ What GitHub says about `target`: its state, status, claims and holders. Only
 ### crowsnest.ghclaims.dflt_store()
 
 This machine’s claims, one JSON file per session id under `data_dir()/gh_claims/`:
-`{session_id, name, account, link, claims: {key: {url, state, at, until, ...}}}`.
+`{session_id, name, account, link, home, cwd, claims: {key: {url, state, at, until, ...}}}`.
 
 ### crowsnest.ghclaims.gh_api(method, path, body=None)
 
@@ -275,7 +283,7 @@ no home here has it: try the machine and account it ran on.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.ghclaims.release(target, me, \*, gh=<function gh_api>, store=None, reset_status=True, now=None)
+### crowsnest.ghclaims.release(target, me, \*, gh=<function gh_api>, store=None, reset_status=True, resolver='', now=None)
 
 Release `me`’s claim on `target`: its comment says *released*, and a status
 the claim set goes back to `Todo` when it still reads `In progress`, the issue
@@ -286,7 +294,7 @@ machine’s record says it was never posted.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.ghclaims.release_all(me, \*, gh=<function gh_api>, store=None, deadline=90.0, now=None)
+### crowsnest.ghclaims.release_all(me, \*, gh=<function gh_api>, store=None, deadline=90.0, resolver='', now=None)
 
 Release every claim `me` still marks claimed by this machine’s record, lapsed
 ones too (their comment and status are still on GitHub). One failing is reported in
@@ -296,12 +304,22 @@ are reported as skipped. Never raises.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.ghclaims.render(doc, , private, who=None)
+### crowsnest.ghclaims.render(doc, , private, who=None, resolver='')
 
 The comment for `doc` (`session`, `state`, `at`, `until`).
 
 On a private repository `who` (`name`, `account`, `link`) is shown; on a
-public one nothing but the session id is, whatever `who` holds.
+public one nothing but the session id is, whatever `who` holds. `resolver` (a URL
+with `{session}`, [`resolver_url()`](#crowsnest.ghclaims.resolver_url)) adds a “who is this?” link beside the id on
+both: the page it opens is behind the owner’s login, so it names nothing here.
+
+```pycon
+>>> b = render({'session': 'sess-1', 'state': 'claimed', 'at': 'a', 'until': 'u'},
+...            private=False, who={'name': 'fixer'},
+...            resolver='https://example.org/claims/{session}')
+>>> 'https://example.org/claims/sess-1' in b, 'fixer' in b
+(True, False)
+```
 
 ```pycon
 >>> b = render({'session': 's', 'state': 'claimed', 'at': 'a', 'until': 'u'},
@@ -314,7 +332,47 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.ghclaims.tick(alive, \*, renew_within=12.0, hours=24.0, repos=(), never=(), gh=<function gh_api>, store=None, keep_days=7, now=None)
+### crowsnest.ghclaims.resolver_url(template, session_id)
+
+The resolver’s URL for `session_id`, or `''` when `template` is not an https
+URL with `{session}` (and nothing that could break out of a markdown link).
+
+```pycon
+>>> resolver_url('https://example.org/claims/{session}', 'abc-1')
+'https://example.org/claims/abc-1'
+>>> resolver_url('http://example.org/{session}', 'abc-1'), resolver_url('https://x/', 'a')
+('', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.ghclaims.session_cards(store=None, , status=None, now=None)
+
+One card per session in this machine’s claim record, keyed by session id: what the
+resolver page (`page_server`’s `/claims/<id>`) shows when someone follows a claim
+comment’s “who is this?” link.
+
+`status` maps the ids of this machine’s live sessions to their registry status;
+a session not in it has ended, and its card says how to resume it. A card holds the
+session’s name, account, claude.ai link, Claude home, working directory and its
+claims (each with its issue URL and state), never transcript text. Cards go only to
+the owner’s own server, behind their login: they name the session, which a public
+comment never does. An unreadable record is skipped.
+
+```pycon
+>>> store = {'sess-1': {'name': 'fixer', 'claims': {'o/r#1': {
+...     'url': 'https://github.com/o/r/issues/1', 'state': 'claimed',
+...     'at': '2026-12-08T10:00:00Z', 'until': '2099-01-01T00:00:00Z'}}}}
+>>> card = session_cards(store, status={'sess-1': 'busy'})['sess-1']
+>>> card['name'], card['live'], card['status'], card['claims'][0]['live']
+('fixer', True, 'busy', True)
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.ghclaims.tick(alive, \*, renew_within=12.0, hours=24.0, repos=(), never=(), gh=<function gh_api>, store=None, keep_days=7, resolver='', now=None)
 
 Keep this machine’s claims true, so no session has to remember to. A claim still
 marked claimed whose session is not in `alive` (this machine’s live session ids)

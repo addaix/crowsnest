@@ -32,13 +32,20 @@ Beside its page a machine may push `relations.html` (the map of its sessions), s
 `SESSION_PAGE_HEADERS`: they are the words of the owner’s sessions. There is no
 listing, share or token route.
 
+Beside its page a machine may also push `claims/card-<session id>.json`, one **card** per
+session that claimed an issue (`crowsnest publish` with `[gh_claims] resolver` set,
+ADR 0002). `/claims/<session id>` is the resolver a public claim comment links to: it
+finds the card on whichever host pushed it and shows who the session is, where it runs,
+what it holds, and the commands that check on it, message it or resume it. Its answers
+carry `SESSION_PAGE_HEADERS` too.
+
 Data directories resolve at request time: an explicit keyword argument wins, then the
 environment variable (`CROWSNEST_PAGE`, `CROWSNEST_STORE`, `CROWSNEST_HOSTS`,
 `CROWSNEST_SESSIONS`, `CROWSNEST_LEGACY_HOST`), then `~/.local/share/crowsnest_page`.
 
 Endpoints: GET /health · GET /hosts · GET /stamp · GET /page · GET /relations ·
 GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · GET
-/sessions/{name}, and the seven stamp-to-POST ones again under `/hosts/{host}/`.
+/sessions/{name} · GET /claims/{session_id}, and the seven stamp-to-POST ones again under `/hosts/{host}/`.
 
 ```pycon
 >>> sorted(COLLECTIONS)
@@ -49,8 +56,9 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 
 ### Functions
 
-| [`mk_app`](#crowsnest.page_server.mk_app)(\*[, root, page, store, hosts, ...])   | The page server, as a FastAPI app.   |
-|------------------------------------------------------------------------------------------------|--------------------------------------|
+| [`mk_app`](#crowsnest.page_server.mk_app)(\*[, root, page, store, hosts, ...])   | The page server, as a FastAPI app.                                             |
+|------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`render_card`](#crowsnest.page_server.render_card)(card, \*, host)                   | The resolver page for one session's card (`crowsnest.ghclaims.session_cards`). |
 
 ### crowsnest.page_server.mk_app(, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None, mark_destination=None)
 
@@ -84,3 +92,22 @@ request, so a test or a running process may change the environment.
   * **mark_destination** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the courier its approvals are for (`$CROWSNEST_MARK_DEST`),
     that courier’s `[courier] mark_destination`: a mark made for it counts nowhere
     else (#510). Empty: made for none, as before.
+
+### crowsnest.page_server.render_card(card, , host)
+
+The resolver page for one session’s card (`crowsnest.ghclaims.session_cards`).
+
+Every string is escaped; the only links are a claude.ai session link and GitHub issue
+or PR URLs of the exact shapes expected, so a card cannot carry a link elsewhere.
+
+```pycon
+>>> page = render_card({'session_id': 'abcd-1', 'name': '<b>fixer</b>', 'live': True,
+...     'status': 'busy', 'link': 'javascript:alert(1)', 'claims': [
+...     {'url': 'https://github.com/o/r/issues/7', 'state': 'claimed', 'live': True,
+...      'until': '2026-12-09T10:00:00Z'}]}, host='mac')
+>>> '&lt;b&gt;fixer' in page, 'javascript' in page, 'o/r#7' in page
+(True, False, True)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

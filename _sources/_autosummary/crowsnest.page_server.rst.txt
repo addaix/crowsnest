@@ -9,4 +9,5 @@ crowsnest.page\_server
    .. autosummary::
    
       mk_app
+      render_card
    

@@ -1,4 +1,4 @@
-> built 2026-12-07 17:03 UTC from 3d651d1 (main) · crowsnest 0.0.295. Details: build_info.json
+> built 2026-12-08 09:06 UTC from 1ab37ec (main) · crowsnest 0.0.296. Details: build_info.json
 
 # index.html.md
 
@@ -4085,7 +4085,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_792a5128-bee7-4a54-a166-f0a370bb8f1b', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1326', 'RUNNER_NAME': 'GitHub Actions 1000012362', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_792a5128-bee7-4a54-a166-f0a370bb8f1b', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2169', 'GITHUB_SHA': '3d651d1b2afb097e653e197bf1eaa3ff3eed4f21', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_bdcd029e-1307-40a1-b17f-fd2bbbb7f010', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_792a5128-bee7-4a54-a166-f0a370bb8f1b', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_792a5128-bee7-4a54-a166-f0a370bb8f1b', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '561d0a3949ab4d1dbe3297fcb756c2fd', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47873190006', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_792a5128-bee7-4a54-a166-f0a370bb8f1b', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'dcfe4ae8-25a1-8819-9818-34ce575a4351.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_792a5128-bee7-4a54-a166-f0a370bb8f1b', 'GITHUB_WORKFLOW_SHA': '3d651d1b2afb097e653e197bf1eaa3ff3eed4f21', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:15212', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_792a5128-bee7-4a54-a166-f0a370bb8f1b', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-07T17:03:08Z", "package": {"name": "crowsnest", "version": "0.0.295", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "3d651d1b2afb097e653e197bf1eaa3ff3eed4f21", "short_commit": "3d651d1", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/3d651d1b2afb097e653e197bf1eaa3ff3eed4f21", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "3d651d1b2afb097e653e197bf1eaa3ff3eed4f21", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47873190006", "run_url": "https://github.com/addaix/crowsnest/actions/runs/47873190006", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.295", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 3d651d1b2afb097e653e197bf1eaa3ff3eed4f21\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_8dbf4b70-1961-4849-8875-e055375740de', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1331', 'RUNNER_NAME': 'GitHub Actions 1000012491', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_8dbf4b70-1961-4849-8875-e055375740de', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1968', 'GITHUB_SHA': '1ab37ecf02d0feb2cd558a914044dc7d18fc096f', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_31bf8799-fffb-4032-bca9-6257ee97cf0a', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_8dbf4b70-1961-4849-8875-e055375740de', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_8dbf4b70-1961-4849-8875-e055375740de', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'aeb0e4ef7cd5465ca5d3c21b9084347e', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48025315927', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_8dbf4b70-1961-4849-8875-e055375740de', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'fb4811df-ba74-81e8-9c3f-99d92d6baff2.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_8dbf4b70-1961-4849-8875-e055375740de', 'GITHUB_WORKFLOW_SHA': '1ab37ecf02d0feb2cd558a914044dc7d18fc096f', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:16228', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_8dbf4b70-1961-4849-8875-e055375740de', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-08T09:06:01Z", "package": {"name": "crowsnest", "version": "0.0.296", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "1ab37ecf02d0feb2cd558a914044dc7d18fc096f", "short_commit": "1ab37ec", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/1ab37ecf02d0feb2cd558a914044dc7d18fc096f", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "1ab37ecf02d0feb2cd558a914044dc7d18fc096f", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48025315927", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48025315927", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.296", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 1ab37ecf02d0feb2cd558a914044dc7d18fc096f\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -4640,6 +4640,12 @@ explains who: that check *is* the “look before you take it”. After posting i
 again, and the earlier of two racing claims wins: a new claim is always a new comment,
 so comment ids follow the order claims were made.
 
+A claim comment may also link to a **resolver** (`[gh_claims] resolver`, a URL with
+`{session}`): a page behind the owner’s own login that turns the id into the session’s
+name, account, machine, state, claude.ai link and what it is working on. The comment
+itself still carries nothing but the id on a public repository; the page is built from
+the **cards** ([`session_cards()`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.session_cards)) each machine’s publisher pushes beside its page.
+
 Claims are posted only where the person’s `[gh_claims] repos` patterns allow the
 repository’s *canonical* name (a transferred repository answers to its new one), and
 never where `never` matches (team repositories). Elsewhere the claim is kept locally
@@ -4664,7 +4670,7 @@ transcript’s content.
 |------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`claims_in`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.claims_in)(comments, \*[, author])                   | Each session's latest claim among `comments` (GitHub's issue-comment dicts), oldest comment first.                                                                                                                                                                    |
 | [`claims_on`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.claims_on)(target, \*[, gh, author, ...])            | What GitHub says about `target`: its state, status, claims and holders.                                                                                                                                                                                               |
-| [`dflt_store`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.dflt_store)()                                        | This machine's claims, one JSON file per session id under `data_dir()/gh_claims/`: `{session_id, name, account, link, claims: {key: {url, state, at, until, ...}}}`.                                                                                                  |
+| [`dflt_store`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.dflt_store)()                                        | This machine's claims, one JSON file per session id under `data_dir()/gh_claims/`: `{session_id, name, account, link, home, cwd, claims: {key: {url, state, at, until, ...}}}`.                                                                                       |
 | [`gh_api`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.gh_api)(method, path[, body])                        | `gh api` as JSON.                                                                                                                                                                                                                                                     |
 | [`holders`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.holders)(claims, \*[, status, category, ...])        | Who holds the issue, first-come first: each live claim; else, when the status says someone has it (`category` `started`, or by name), no claim still marked claimed explains it, and the issue changed within `stale_after` hours, one `{'session': '', 'why': ...}`. |
 | [`local_claims`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.local_claims)([store, now])                          | Every claim this machine's sessions made, newest first: each entry with its session's `session_id`, `name`, `account`, `link`, its `target` (URL) and `live`.                                                                                                         |
@@ -4673,8 +4679,10 @@ transcript’s content.
 | [`parse_target`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.parse_target)(text)                                  | An issue or PR from its URL or `owner/name#N`.                                                                                                                                                                                                                        |
 | [`recover`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.recover)(session_id, \*, homes)                      | The session a public claim names: its transcript under one of `homes` and its claude.ai link (`''` when it ran without Remote Control).                                                                                                                               |
 | [`release`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.release)(target, me, \*[, gh, store, ...])           | Release `me`'s claim on `target`: its comment says *released*, and a status the claim set goes back to `Todo` when it still reads `In progress`, the issue is open, and nobody else holds it (`In review`, a closed issue, or another holder's status is left alone). |
-| [`release_all`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.release_all)(me, \*[, gh, store, deadline, now])     | Release every claim `me` still marks claimed by this machine's record, lapsed ones too (their comment and status are still on GitHub).                                                                                                                                |
-| [`render`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.render)(doc, \*, private[, who])                     | The comment for `doc` (`session`, `state`, `at`, `until`).                                                                                                                                                                                                            |
+| [`release_all`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.release_all)(me, \*[, gh, store, deadline, ...])     | Release every claim `me` still marks claimed by this machine's record, lapsed ones too (their comment and status are still on GitHub).                                                                                                                                |
+| [`render`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.render)(doc, \*, private[, who, resolver])           | The comment for `doc` (`session`, `state`, `at`, `until`).                                                                                                                                                                                                            |
+| [`resolver_url`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.resolver_url)(template, session_id)                  | The resolver's URL for `session_id`, or `''` when `template` is not an https URL with `{session}` (and nothing that could break out of a markdown link).                                                                                                              |
+| [`session_cards`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.session_cards)([store, status, now])                 | One card per session in this machine's claim record, keyed by session id: what the resolver page (`page_server`'s `/claims/<id>`) shows when someone follows a claim comment's "who is this?" link.                                                                   |
 | [`tick`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.tick)(alive, \*[, renew_within, hours, repos, ...])  | Keep this machine's claims true, so no session has to remember to.                                                                                                                                                                                                    |
 
 ### Classes
@@ -4752,7 +4760,7 @@ True
 
 The target’s GitHub URL.
 
-### crowsnest.ghclaims.claim(target, me, \*, repos=(), never=(), hours=24.0, take_over=False, gh=<function gh_api>, store=None, now=None)
+### crowsnest.ghclaims.claim(target, me, \*, repos=(), never=(), hours=24.0, take_over=False, resolver='', gh=<function gh_api>, store=None, now=None)
 
 Claim `target` for the session `me` (`session_id`, `name`, `account`,
 `link`). Renews a live claim it already holds.
@@ -4788,7 +4796,7 @@ What GitHub says about `target`: its state, status, claims and holders. Only
 ### crowsnest.ghclaims.dflt_store()
 
 This machine’s claims, one JSON file per session id under `data_dir()/gh_claims/`:
-`{session_id, name, account, link, claims: {key: {url, state, at, until, ...}}}`.
+`{session_id, name, account, link, home, cwd, claims: {key: {url, state, at, until, ...}}}`.
 
 ### crowsnest.ghclaims.gh_api(method, path, body=None)
 
@@ -4884,7 +4892,7 @@ no home here has it: try the machine and account it ran on.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.ghclaims.release(target, me, \*, gh=<function gh_api>, store=None, reset_status=True, now=None)
+### crowsnest.ghclaims.release(target, me, \*, gh=<function gh_api>, store=None, reset_status=True, resolver='', now=None)
 
 Release `me`’s claim on `target`: its comment says *released*, and a status
 the claim set goes back to `Todo` when it still reads `In progress`, the issue
@@ -4895,7 +4903,7 @@ machine’s record says it was never posted.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.ghclaims.release_all(me, \*, gh=<function gh_api>, store=None, deadline=90.0, now=None)
+### crowsnest.ghclaims.release_all(me, \*, gh=<function gh_api>, store=None, deadline=90.0, resolver='', now=None)
 
 Release every claim `me` still marks claimed by this machine’s record, lapsed
 ones too (their comment and status are still on GitHub). One failing is reported in
@@ -4905,12 +4913,22 @@ are reported as skipped. Never raises.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.ghclaims.render(doc, , private, who=None)
+### crowsnest.ghclaims.render(doc, , private, who=None, resolver='')
 
 The comment for `doc` (`session`, `state`, `at`, `until`).
 
 On a private repository `who` (`name`, `account`, `link`) is shown; on a
-public one nothing but the session id is, whatever `who` holds.
+public one nothing but the session id is, whatever `who` holds. `resolver` (a URL
+with `{session}`, [`resolver_url()`](_autosummary/crowsnest.ghclaims.html.md#crowsnest.ghclaims.resolver_url)) adds a “who is this?” link beside the id on
+both: the page it opens is behind the owner’s login, so it names nothing here.
+
+```pycon
+>>> b = render({'session': 'sess-1', 'state': 'claimed', 'at': 'a', 'until': 'u'},
+...            private=False, who={'name': 'fixer'},
+...            resolver='https://example.org/claims/{session}')
+>>> 'https://example.org/claims/sess-1' in b, 'fixer' in b
+(True, False)
+```
 
 ```pycon
 >>> b = render({'session': 's', 'state': 'claimed', 'at': 'a', 'until': 'u'},
@@ -4923,7 +4941,47 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.ghclaims.tick(alive, \*, renew_within=12.0, hours=24.0, repos=(), never=(), gh=<function gh_api>, store=None, keep_days=7, now=None)
+### crowsnest.ghclaims.resolver_url(template, session_id)
+
+The resolver’s URL for `session_id`, or `''` when `template` is not an https
+URL with `{session}` (and nothing that could break out of a markdown link).
+
+```pycon
+>>> resolver_url('https://example.org/claims/{session}', 'abc-1')
+'https://example.org/claims/abc-1'
+>>> resolver_url('http://example.org/{session}', 'abc-1'), resolver_url('https://x/', 'a')
+('', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.ghclaims.session_cards(store=None, , status=None, now=None)
+
+One card per session in this machine’s claim record, keyed by session id: what the
+resolver page (`page_server`’s `/claims/<id>`) shows when someone follows a claim
+comment’s “who is this?” link.
+
+`status` maps the ids of this machine’s live sessions to their registry status;
+a session not in it has ended, and its card says how to resume it. A card holds the
+session’s name, account, claude.ai link, Claude home, working directory and its
+claims (each with its issue URL and state), never transcript text. Cards go only to
+the owner’s own server, behind their login: they name the session, which a public
+comment never does. An unreadable record is skipped.
+
+```pycon
+>>> store = {'sess-1': {'name': 'fixer', 'claims': {'o/r#1': {
+...     'url': 'https://github.com/o/r/issues/1', 'state': 'claimed',
+...     'at': '2026-12-08T10:00:00Z', 'until': '2099-01-01T00:00:00Z'}}}}
+>>> card = session_cards(store, status={'sess-1': 'busy'})['sess-1']
+>>> card['name'], card['live'], card['status'], card['claims'][0]['live']
+('fixer', True, 'busy', True)
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.ghclaims.tick(alive, \*, renew_within=12.0, hours=24.0, repos=(), never=(), gh=<function gh_api>, store=None, keep_days=7, resolver='', now=None)
 
 Keep this machine’s claims true, so no session has to remember to. A claim still
 marked claimed whose session is not in `alive` (this machine’s live session ids)
@@ -10478,13 +10536,20 @@ Beside its page a machine may push `relations.html` (the map of its sessions), s
 `SESSION_PAGE_HEADERS`: they are the words of the owner’s sessions. There is no
 listing, share or token route.
 
+Beside its page a machine may also push `claims/card-<session id>.json`, one **card** per
+session that claimed an issue (`crowsnest publish` with `[gh_claims] resolver` set,
+ADR 0002). `/claims/<session id>` is the resolver a public claim comment links to: it
+finds the card on whichever host pushed it and shows who the session is, where it runs,
+what it holds, and the commands that check on it, message it or resume it. Its answers
+carry `SESSION_PAGE_HEADERS` too.
+
 Data directories resolve at request time: an explicit keyword argument wins, then the
 environment variable (`CROWSNEST_PAGE`, `CROWSNEST_STORE`, `CROWSNEST_HOSTS`,
 `CROWSNEST_SESSIONS`, `CROWSNEST_LEGACY_HOST`), then `~/.local/share/crowsnest_page`.
 
 Endpoints: GET /health · GET /hosts · GET /stamp · GET /page · GET /relations ·
 GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · GET
-/sessions/{name}, and the seven stamp-to-POST ones again under `/hosts/{host}/`.
+/sessions/{name} · GET /claims/{session_id}, and the seven stamp-to-POST ones again under `/hosts/{host}/`.
 
 ```pycon
 >>> sorted(COLLECTIONS)
@@ -10495,8 +10560,9 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 
 ### Functions
 
-| [`mk_app`](_autosummary/crowsnest.page_server.html.md#crowsnest.page_server.mk_app)(\*[, root, page, store, hosts, ...])   | The page server, as a FastAPI app.   |
-|------------------------------------------------------------------------------------------------|--------------------------------------|
+| [`mk_app`](_autosummary/crowsnest.page_server.html.md#crowsnest.page_server.mk_app)(\*[, root, page, store, hosts, ...])   | The page server, as a FastAPI app.                                             |
+|------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`render_card`](_autosummary/crowsnest.page_server.html.md#crowsnest.page_server.render_card)(card, \*, host)                   | The resolver page for one session's card (`crowsnest.ghclaims.session_cards`). |
 
 ### crowsnest.page_server.mk_app(, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None, mark_destination=None)
 
@@ -10530,6 +10596,25 @@ request, so a test or a running process may change the environment.
   * **mark_destination** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the courier its approvals are for (`$CROWSNEST_MARK_DEST`),
     that courier’s `[courier] mark_destination`: a mark made for it counts nowhere
     else (#510). Empty: made for none, as before.
+
+### crowsnest.page_server.render_card(card, , host)
+
+The resolver page for one session’s card (`crowsnest.ghclaims.session_cards`).
+
+Every string is escaped; the only links are a claude.ai session link and GitHub issue
+or PR URLs of the exact shapes expected, so a card cannot carry a link elsewhere.
+
+```pycon
+>>> page = render_card({'session_id': 'abcd-1', 'name': '<b>fixer</b>', 'live': True,
+...     'status': 'busy', 'link': 'javascript:alert(1)', 'claims': [
+...     {'url': 'https://github.com/o/r/issues/7', 'state': 'claimed', 'live': True,
+...      'until': '2026-12-09T10:00:00Z'}]}, host='mac')
+>>> '&lt;b&gt;fixer' in page, 'javascript' in page, 'o/r#7' in page
+(True, False, True)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/crowsnest.paths.html.md
@@ -16392,7 +16477,7 @@ How many wait in `place`, as a notification title or a heading says it.
 
 # About this build
 
-This documentation was built on **2026-12-07 17:03 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/3d651d1b2afb097e653e197bf1eaa3ff3eed4f21"><code>3d651d1</code></a> on branch <code>main</code>, for **crowsnest 0.0.295** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:06 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/1ab37ecf02d0feb2cd558a914044dc7d18fc096f"><code>1ab37ec</code></a> on branch <code>main</code>, for **crowsnest 0.0.296** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -16401,7 +16486,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/crowsnest/commit/3d651d1b2afb097e653e197bf1eaa3ff3eed4f21"><code>3d651d1b2afb097e653e197bf1eaa3ff3eed4f21</code></a> |
+| Commit              | <a href="https://github.com/addaix/crowsnest/commit/1ab37ecf02d0feb2cd558a914044dc7d18fc096f"><code>1ab37ecf02d0feb2cd558a914044dc7d18fc096f</code></a> |
 | Branch              | <code>main</code>                                                                                                                                       |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -16412,9 +16497,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/crowsnest</code>                                                              |
-| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/47873190006">47873190006</a>     |
+| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48025315927">48025315927</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>3d651d1b2afb097e653e197bf1eaa3ff3eed4f21</code> (in the history of the built commit) |
+| Event commit | <code>1ab37ecf02d0feb2cd558a914044dc7d18fc096f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -16439,13 +16524,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.295/">0.0.295</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.296/">0.0.296</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 3d651d1b2afb097e653e197bf1eaa3ff3eed4f21
+git checkout 1ab37ecf02d0feb2cd558a914044dc7d18fc096f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

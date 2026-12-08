@@ -158,6 +158,7 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#crowsnest.page_server.mk_app"><code class="docutils literal notranslate"><span class="pre">mk_app()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.page_server.render_card"><code class="docutils literal notranslate"><span class="pre">render_card()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -226,12 +227,18 @@ and <code class="docutils literal notranslate"><span class="pre">console</span><
 <code class="docutils literal notranslate"><span class="pre">/sessions/&lt;session</span> <span class="pre">id&gt;.html</span></code> and every answer of that route, 404 included, carries
 <code class="xref py py-data docutils literal notranslate"><span class="pre">SESSION_PAGE_HEADERS</span></code>: they are the words of the owner’s sessions. There is no
 listing, share or token route.</p>
+<p>Beside its page a machine may also push <code class="docutils literal notranslate"><span class="pre">claims/card-&lt;session</span> <span class="pre">id&gt;.json</span></code>, one <strong>card</strong> per
+session that claimed an issue (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">publish</span></code> with <code class="docutils literal notranslate"><span class="pre">[gh_claims]</span> <span class="pre">resolver</span></code> set,
+ADR 0002). <code class="docutils literal notranslate"><span class="pre">/claims/&lt;session</span> <span class="pre">id&gt;</span></code> is the resolver a public claim comment links to: it
+finds the card on whichever host pushed it and shows who the session is, where it runs,
+what it holds, and the commands that check on it, message it or resume it. Its answers
+carry <code class="xref py py-data docutils literal notranslate"><span class="pre">SESSION_PAGE_HEADERS</span></code> too.</p>
 <p>Data directories resolve at request time: an explicit keyword argument wins, then the
 environment variable (<code class="docutils literal notranslate"><span class="pre">CROWSNEST_PAGE</span></code>, <code class="docutils literal notranslate"><span class="pre">CROWSNEST_STORE</span></code>, <code class="docutils literal notranslate"><span class="pre">CROWSNEST_HOSTS</span></code>,
 <code class="docutils literal notranslate"><span class="pre">CROWSNEST_SESSIONS</span></code>, <code class="docutils literal notranslate"><span class="pre">CROWSNEST_LEGACY_HOST</span></code>), then <code class="docutils literal notranslate"><span class="pre">~/.local/share/crowsnest_page</span></code>.</p>
 <p>Endpoints: GET /health · GET /hosts · GET /stamp · GET /page · GET /relations ·
 GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · GET
-/sessions/{name}, and the seven stamp-to-POST ones again under <code class="docutils literal notranslate"><span class="pre">/hosts/{host}/</span></code>.</p>
+/sessions/{name} · GET /claims/{session_id}, and the seven stamp-to-POST ones again under <code class="docutils literal notranslate"><span class="pre">/hosts/{host}/</span></code>.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">COLLECTIONS</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">['attention', 'console', 'intents', 'live']</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">SESSION_PAGE_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="s1">'abc-1.html'</span><span class="p">)),</span> <span class="nb">bool</span><span class="p">(</span><span class="n">SESSION_PAGE_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="s1">'../x.html'</span><span class="p">))</span>
@@ -244,6 +251,9 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.page_server.mk_app" title="crowsnest.page_server.mk_app"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mk_app</span></code></a>(*[, root, page, store, hosts, ...])</p></td>
 <td><p>The page server, as a FastAPI app.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.page_server.render_card" title="crowsnest.page_server.render_card"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render_card</span></code></a>(card, *, host)</p></td>
+<td><p>The resolver page for one session's card (<code class="docutils literal notranslate"><span class="pre">crowsnest.ghclaims.session_cards</span></code>).</p></td>
 </tr>
 </tbody>
 </table>
@@ -283,6 +293,27 @@ the key protects only if no session user can read this process’s environment.<
 that courier’s <code class="docutils literal notranslate"><span class="pre">[courier]</span> <span class="pre">mark_destination</span></code>: a mark made for it counts nowhere
 else (#510). Empty: made for none, as before.</p></li>
 </ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.page_server.render_card">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.page_server.</span></span><span class="sig-name descname"><span class="pre">render_card</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">card</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">host</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/page_server.html#render_card"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.page_server.render_card" title="Link to this definition">#</a></dt>
+<dd><p>The resolver page for one session’s card (<code class="docutils literal notranslate"><span class="pre">crowsnest.ghclaims.session_cards</span></code>).</p>
+<p>Every string is escaped; the only links are a claude.ai session link and GitHub issue
+or PR URLs of the exact shapes expected, so a card cannot carry a link elsewhere.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">page</span> <span class="o">=</span> <span class="n">render_card</span><span class="p">({</span><span class="s1">'session_id'</span><span class="p">:</span> <span class="s1">'abcd-1'</span><span class="p">,</span> <span class="s1">'name'</span><span class="p">:</span> <span class="s1">'&lt;b&gt;fixer&lt;/b&gt;'</span><span class="p">,</span> <span class="s1">'live'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="2"><span class="gp">... </span>    <span class="s1">'status'</span><span class="p">:</span> <span class="s1">'busy'</span><span class="p">,</span> <span class="s1">'link'</span><span class="p">:</span> <span class="s1">'javascript:alert(1)'</span><span class="p">,</span> <span class="s1">'claims'</span><span class="p">:</span> <span class="p">[</span>
+</span><span data-line="3"><span class="gp">... </span>    <span class="p">{</span><span class="s1">'url'</span><span class="p">:</span> <span class="s1">'https://github.com/o/r/issues/7'</span><span class="p">,</span> <span class="s1">'state'</span><span class="p">:</span> <span class="s1">'claimed'</span><span class="p">,</span> <span class="s1">'live'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="4"><span class="gp">... </span>     <span class="s1">'until'</span><span class="p">:</span> <span class="s1">'2026-12-09T10:00:00Z'</span><span class="p">}]},</span> <span class="n">host</span><span class="o">=</span><span class="s1">'mac'</span><span class="p">)</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="s1">'&amp;lt;b&amp;gt;fixer'</span> <span class="ow">in</span> <span class="n">page</span><span class="p">,</span> <span class="s1">'javascript'</span> <span class="ow">in</span> <span class="n">page</span><span class="p">,</span> <span class="s1">'o/r#7'</span> <span class="ow">in</span> <span class="n">page</span>
+</span><span data-line="6"><span class="go">(True, False, True)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -329,7 +360,7 @@ else (#510). Empty: made for none, as before.</p></li>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=9e08a3da"></script>
+      <script src="../_static/documentation_options.js?v=a9f029b0"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

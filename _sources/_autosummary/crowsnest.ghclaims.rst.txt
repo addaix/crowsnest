@@ -22,6 +22,8 @@ crowsnest.ghclaims
       release
       release_all
       render
+      resolver_url
+      session_cards
       tick
    
    .. rubric:: Classes
