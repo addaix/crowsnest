@@ -487,6 +487,31 @@ _SHELLS = frozenset({"", "bash", "sh", "shell", "zsh", "console"})
 #: The ``model`` a card made by :func:`template_answer` records instead of a model's name.
 TEMPLATE = "template"
 
+#: The runbook line a manual-task body opens with:
+#: ``**Run it:** `cd ~ && ol runbook-issue OWNER/REPO#N` (checks it is still needed...)``.
+_RUN_IT = re.compile(r"^\s*\*\*Run it:\*\*\s*`(?P<command>[^`\n]+)`", re.MULTILINE)
+
+
+def managed_command(brief: Mapping) -> str | None:
+    """The command of the issue's ``**Run it:**`` line, from a trusted author, else ``None``.
+
+    That line runs the issue's blocks through ``ol runbook-issue``, which re-checks the
+    issue, has the command reviewed, runs it and closes the issue on its Verify line, so a
+    card gives the owner that line, never the raw block below it.
+
+    >>> body = ('**Run it:** `cd ~ && ol runbook-issue o/r#3 --page` (checks it ...).\\n\\n'
+    ...         '**Ask:** Rotate the key.\\n\\n```bash\\ntw-edit-secret KEY\\n```\\n')
+    >>> managed_command({'ISSUE': {'author': 'OWNER', 'body': body}})
+    'cd ~ && ol runbook-issue o/r#3 --page'
+    >>> managed_command({'ISSUE': {'author': 'NONE', 'body': body}}) is None
+    True
+    """
+    if not _trusted(brief):
+        return None
+    body = _DETAILS.sub("", str((brief.get("ISSUE") or {}).get("body") or ""))
+    m = _RUN_IT.search(body)
+    return m.group("command").strip() if m else None
+
 
 def _fenced_blocks(text: str) -> list[tuple[str, list[str]]]:
     """``(info string, lines)`` of every fenced block in ``text``, in order."""
@@ -520,7 +545,8 @@ def template_answer(brief: Mapping) -> dict | None:
     The shape: a trusted author, an ``**Ask:**`` (or ``**Do:**``) line, and at most one
     fenced shell block outside ``<details>`` (the command; two or more are left to the
     model to choose from). ``**Recommendation:**`` or else ``**Default if no answer:**``
-    is the recommendation. The answer still goes through :func:`kept`.
+    is the recommendation. A ``**Run it:**`` line (:func:`managed_command`) is the command
+    whatever blocks follow it. The answer still goes through :func:`kept`.
 
     >>> body = ('**Ask:** Set the token on the server.\\n\\n**Recommendation:** do it today.'
     ...         '\\n\\n```bash\\npriv secrets push X --to tw\\n```\\n')
@@ -543,14 +569,16 @@ def template_answer(brief: Mapping) -> dict | None:
     what = fields.get("ask") or fields.get("do")
     if not what:
         return None
-    shells = [
-        lines
-        for info, lines in _fenced_blocks(body)
-        if (info.split() or [""])[0] in _SHELLS
-    ]
-    if len(shells) > 1:
-        return None
-    command = "\n".join(x for x in shells[0] if x.strip()) if shells else None
+    command = managed_command(brief)
+    if command is None:
+        shells = [
+            lines
+            for info, lines in _fenced_blocks(body)
+            if (info.split() or [""])[0] in _SHELLS
+        ]
+        if len(shells) > 1:
+            return None
+        command = "\n".join(x for x in shells[0] if x.strip()) if shells else None
     recommendation = fields.get("recommendation") or fields.get("default if no answer")
     kind = "command" if command else ("decision" if recommendation else "other")
     return {
@@ -634,6 +662,9 @@ def refresh(
         except (OSError, ValueError, subprocess.SubprocessError):
             failed += 1
             continue
+        managed = managed_command(brief)
+        if managed:  # the runbook line, never a block the model picked (needs-human)
+            answer = {**answer, "command": managed, "kind": "command"}
         store[key] = {
             **kept(answer, brief),
             "rev": rev,

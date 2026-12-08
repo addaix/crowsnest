@@ -667,3 +667,45 @@ def test_an_ask_line_the_rules_refuse_goes_to_the_model():
 def test_a_closed_shaped_issue_is_stale():
     _, card = _refresh({**SHAPED, "state": "CLOSED"}, Model(GOOD))
     assert card["stale"] is True
+
+
+# --------------------------------------------------------------------------------------
+# a manual-task's **Run it:** line is the card's command, never the raw block below it
+
+RUN_IT = "cd ~ && ol runbook-issue o/r#3 --page"
+MANAGED = {
+    **SHAPED,
+    "body": f"**Run it:** `{RUN_IT}` (checks it is still needed, then closes this issue). "
+    "Or paste the command below.\n\n" + SHAPED["body"],
+}
+
+
+def test_the_run_it_line_is_the_command_of_a_template_card():
+    model = Model(GOOD)
+    _, card = _refresh(MANAGED, model)
+    assert model.briefs == [] and card["model"] == cards.TEMPLATE
+    assert card["command"] == RUN_IT and card["kind"] == "command"
+
+
+def test_with_a_run_it_line_two_blocks_need_no_model():
+    two = {
+        **MANAGED,
+        "body": MANAGED["body"] + "\n```bash\npriv secrets check KEY\n```\n",
+    }
+    model = Model(GOOD)
+    _, card = _refresh(two, model)
+    assert model.briefs == [] and card["command"] == RUN_IT
+
+
+def test_a_model_card_also_gets_the_run_it_line():
+    no_ask = {**MANAGED, "body": MANAGED["body"].replace("**Ask:**", "**What:**")}
+    model = Model(GOOD)
+    _, card = _refresh(no_ask, model)
+    assert len(model.briefs) == 1
+    assert card["command"] == RUN_IT and card["kind"] == "command"
+
+
+def test_an_outsiders_run_it_line_is_not_taken():
+    outsider = {**MANAGED, "author_association": "NONE"}
+    _, card = _refresh(outsider, Model(GOOD))
+    assert card["command"] != RUN_IT
