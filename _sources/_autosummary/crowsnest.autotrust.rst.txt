@@ -1,0 +1,24 @@
+crowsnest.autotrust
+===================
+
+.. automodule:: crowsnest.autotrust
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      OWNERS_ENV
+      MAX_DEPTH
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      audit
+      checker
+      is_tracked
+      remote_owners
+      rendered_owners
+      verdict
+   

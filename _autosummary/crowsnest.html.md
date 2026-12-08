@@ -393,7 +393,7 @@ every [`roster()`](#crowsnest.roster) row does – the two things a page naming 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.spawn(name, , cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='')
+### crowsnest.spawn(name, , cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='', auto_trust=None)
 
 Start a session named `name` in `cwd`, and wait for the registry to see it.
 
@@ -454,7 +454,11 @@ Code’s workspace trust dialog, where it never registers. With one of this modu
 own spawners, `cwd` and every `add_dirs` entry are checked first
 (`trusted()`) and an untrusted one raises `UntrustedFolder` naming it and
 the one-time fix. `trust=True` – only ever a person’s explicit flag – records the
-folders as trusted instead. A caller’s `spawner` is not checked: it may run
+folders as trusted instead. So does `auto_trust` (`(folder) -> reason`, `""`
+for none; default [`crowsnest.autotrust.checker()`](crowsnest.autotrust.html.md#crowsnest.autotrust.checker) over the config file’s
+`[trust]` table, off unless the person named trust roots, #559) for each folder
+it vouches for, and for the dialog in the pane when it vouches for `cwd`. A
+caller’s `spawner` is not checked: it may run
 elsewhere, where this machine’s record says nothing. When the registry never sees the
 session, `peek` (`(name) -> str`; tmux’s pane by default) says what it displays,
 and `how` carries that.
@@ -513,6 +517,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`agents`](crowsnest.agents.html.md#module-crowsnest.agents)                 | Background sessions that wait on the person but hold no process (#187).                                                                                                         |
 | [`assistant`](crowsnest.assistant.html.md#module-crowsnest.assistant)           | Embedded assistants: sessions that are the model behind an application, not work.                                                                                               |
 | [`attention`](crowsnest.attention.html.md#module-crowsnest.attention)           | What the person did about each item the report shows: seen, put off, done, a note.                                                                                              |
+| [`autotrust`](crowsnest.autotrust.html.md#module-crowsnest.autotrust)           | Opt-in trust roots (#559): a spawn or revive trusts the person's own repositories.                                                                                              |
 | [`blocked`](crowsnest.blocked.html.md#module-crowsnest.blocked)               | What is free to proceed (crowsnest#85): openloops' `blocked_by` edges, cached.                                                                                                  |
 | [`cadence`](crowsnest.cadence.html.md#module-crowsnest.cadence)               | A cadence: requests gathered, then one command run for all of them at most once a window.                                                                                       |
 | [`canary`](crowsnest.canary.html.md#module-crowsnest.canary)                 | The canary: one synthetic message, end to end, through the gate a connector uses.                                                                                               |

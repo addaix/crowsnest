@@ -1,4 +1,4 @@
-> built 2026-12-08 14:14 UTC from b631adf (main) · crowsnest 0.0.317. Details: build_info.json
+> built 2026-12-08 17:48 UTC from 0d57960 (main) · crowsnest 0.0.318. Details: build_info.json
 
 # index.html.md
 
@@ -324,6 +324,31 @@ spawn_permission_mode = "bypass"   # or "acceptEdits", "plan", "auto", ...; "" =
 ```
 
 `--permission-mode MODE` on `crowsnest spawn` (or `permission_mode=` in Python) overrides both for one spawn. `bypass` is emitted as `--dangerously-skip-permissions`, which Claude Code refuses as root unless `IS_SANDBOX=1` is set (#101). So as root crowsnest passes it only where it will work: `IS_SANDBOX=1` is in the environment of the spawn (crowsnest hands it on to the new session), or the config file says `root_bypass_ok = true`, for a `claude_bin` launcher that sets the variable itself (#161). Anywhere else an explicit `--permission-mode bypass` is refused, and an inherited or configured one is dropped with a warning naming these two fixes. An unknown mode name is refused before anything starts.
+
+### Folders a spawn trusts by itself (#559)
+
+A spawn or revive into a folder the account has never trusted is refused, because the new session would stop at Claude Code’s trust dialog. `--trust` records the trust instead. The dialog exists because a folder’s own `.claude` settings, hooks and MCP servers run code. That is a real risk for other people’s repositories and for downloaded data, and none for your own repositories.
+
+So you can name where your own repositories live:
+
+```toml
+[trust]
+roots = ["~/projects"]                  # default []: OFF
+exclude = ["forks", "_tmp", "misc"]     # the default; paths relative to each root
+owners = ["me", "my-org"]               # default: the rendered owners table
+```
+
+Under a root, a spawn or revive (and so the watchdog and `revive-killed`) records the trust as `--trust` does, but only for a folder that passes every one of these:
+
+- it is under no `exclude` path (letter case ignored);
+- it is inside a git working tree under that root, and is either that tree’s root or a folder holding files the tree tracks (a downloaded folder dropped inside a repository is not the repository’s);
+- that tree has an `origin`, and every one of its remotes (a fork’s `upstream` too) is a GitHub repository of one of `owners`.
+
+A folder with no origin, or one outside GitHub, is never trusted this way. Without `--trust`, a spawn answers only the trust dialog for its folder, and the add-directory dialog when every added folder is trusted this way. It never answers the external-imports dialog, and no spawn ever approves an MCP server. A root that holds the home folder, or one every user can write to, is refused. A malformed `[trust]` table is a warning, and spawns behave as if it were off. The default `owners` are read from the owners table rendered at `$PRIV_OWNERS` (else `~/.config/priv/owners.json`): every owner whose `merge` kind is not `no`. Without that file and without the key, nothing is trusted.
+
+**It is off by default, and only you turn it on, in your own config file: an agent never edits that line.**
+
+`crowsnest trust --audit` is read-only. For each local account, it lists the git working trees under the roots that the account has not trusted, each with whether the setting would trust it and why not. Pass roots (`crowsnest trust --audit ~/projects`) and `--owners a,b` to look before turning it on.
 
 ## Landing in order across repositories
 
@@ -2000,6 +2025,123 @@ Store `record` as `item`’s document, with `extras` carried along; return it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
+# _autosummary/crowsnest.autotrust.html.md
+
+# crowsnest.autotrust
+
+Opt-in trust roots (#559): a spawn or revive trusts the person’s own repositories.
+
+Claude Code asks once per folder and account whether to trust it. The question guards
+against a folder’s own `.claude` settings, hooks and MCP servers running code: a
+real risk for other people’s repositories and downloaded data, none for the person’s
+own. `[trust] roots` names where their own repositories live. A spawn or revive
+(`crowsnest.spawn.spawn()`) into a folder this module vouches for records the trust
+itself, exactly as `--trust` does.
+
+**Off by default.** Only the person turns it on, in their own config file; an agent
+never edits that line. A folder is vouched for only when every one of these holds:
+
+- it lies under one of `roots`;
+- no `exclude` path (relative to that root; default `forks`, `_tmp`, `misc`;
+  compared without regard to letter case) is a prefix of its path;
+- it is inside a git working tree that also lies under the root, and is that tree’s
+  root or a folder holding files the tree tracks (a downloaded folder dropped inside a
+  repository is not the repository’s);
+- that tree has an `origin`, and **every** remote of it (`git remote -v`: a fork’s
+  `upstream` too) is a GitHub repository of one of `owners`. The default owners
+  are the rendered owners table (`$PRIV_OWNERS`, else
+  `~/.config/priv/owners.json`): every owner whose `merge` kind is not `no`.
+  No table and no key means no owners, so nothing is vouched for.
+
+A tree with no `origin`, a remote that cannot be read, or one outside GitHub is never
+vouched for. With `--trust` a spawn answers every startup dialog; vouching answers
+only the trust dialog for `cwd` and the add-directory one when every added folder is
+vouched for, never the external-imports dialog, and no spawn ever approves an MCP
+server. [`audit()`](_autosummary/crowsnest.autotrust.html.md#crowsnest.autotrust.audit) (`crowsnest trust --audit`) lists, read-only, the trees under
+the roots that each local account has not trusted yet.
+
+### Module Attributes
+
+| [`OWNERS_ENV`](_autosummary/crowsnest.autotrust.html.md#crowsnest.autotrust.OWNERS_ENV)   | Where the owners table is rendered for tools outside the package that keeps it.                         |
+|---------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| [`MAX_DEPTH`](_autosummary/crowsnest.autotrust.html.md#crowsnest.autotrust.MAX_DEPTH)    | How deep below a root [`audit()`](_autosummary/crowsnest.autotrust.html.md#crowsnest.autotrust.audit) looks for working trees. |
+
+### Functions
+
+| [`audit`](_autosummary/crowsnest.autotrust.html.md#crowsnest.autotrust.audit)(\*[, config, roots, owners, depth, ...])   | The working trees under the roots that each local account has not trusted.                                                                                                                   |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`checker`](_autosummary/crowsnest.autotrust.html.md#crowsnest.autotrust.checker)(\*[, config, settings, remotes_of])      | `(folder) -> reason`: why `folder` is vouched for, `""` when it is not.                                                                                                                      |
+| [`is_tracked`](_autosummary/crowsnest.autotrust.html.md#crowsnest.autotrust.is_tracked)(tree, folder)                         | Whether `folder` is `tree`'s root or holds a file `tree` tracks.                                                                                                                             |
+| [`remote_owners`](_autosummary/crowsnest.autotrust.html.md#crowsnest.autotrust.remote_owners)(tree)                              | Each remote of `tree` to its GitHub owner, from the fetch and push URLs as `git remote -v` resolves them; `""` for one that is not a GitHub repository, or whose URLs name different owners. |
+| [`rendered_owners`](_autosummary/crowsnest.autotrust.html.md#crowsnest.autotrust.rendered_owners)([path])                          | The owners whose `merge` kind is not `no` in the rendered owners table; `()` when there is no readable table.                                                                                |
+| [`verdict`](_autosummary/crowsnest.autotrust.html.md#crowsnest.autotrust.verdict)(folder, \*, settings, owners[, ...])     | Whether `folder` is vouched for, and why (or why not).                                                                                                                                       |
+
+### crowsnest.autotrust.MAX_DEPTH *= 4*
+
+How deep below a root [`audit()`](_autosummary/crowsnest.autotrust.html.md#crowsnest.autotrust.audit) looks for working trees.
+
+### crowsnest.autotrust.OWNERS_ENV *= 'PRIV_OWNERS'*
+
+Where the owners table is rendered for tools outside the package that keeps it.
+
+### crowsnest.autotrust.audit(\*, config=None, roots=None, owners=None, depth=4, remotes_of=<function remote_owners>)
+
+The working trees under the roots that each local account has not trusted.
+
+Read-only: it writes no trust record. `roots` and `owners` stand in for the
+config’s, so the person can look before turning the setting on. Each untrusted
+tree says whether the setting would trust it (`auto`) and why or why not. An
+account with no trust record on this machine is `unknown`, not “all trusted”.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.autotrust.checker(\*, config=None, settings=None, remotes_of=<function remote_owners>)
+
+`(folder) -> reason`: why `folder` is vouched for, `""` when it is not.
+
+Reads the settings once. Off (no `roots`), every answer is `""`.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.autotrust.is_tracked(tree, folder)
+
+Whether `folder` is `tree`’s root or holds a file `tree` tracks.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.autotrust.remote_owners(tree)
+
+Each remote of `tree` to its GitHub owner, from the fetch and push URLs as
+`git remote -v` resolves them; `""` for one that is not a GitHub repository, or
+whose URLs name different owners. `{}` when there is none or git cannot say.
+
+```pycon
+>>> remote_owners('/no/such/tree')
+{}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.autotrust.rendered_owners(path=None)
+
+The owners whose `merge` kind is not `no` in the rendered owners table; `()`
+when there is no readable table.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### crowsnest.autotrust.verdict(folder, \*, settings, owners, remotes_of=<function remote_owners>, tracked=<function is_tracked>)
+
+Whether `folder` is vouched for, and why (or why not).
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/crowsnest.blocked.html.md
@@ -4144,7 +4286,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_42d8d1db-c941-4d50-8dd5-329e898cef42', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1402', 'RUNNER_NAME': 'GitHub Actions 1000014109', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_42d8d1db-c941-4d50-8dd5-329e898cef42', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2141', 'GITHUB_SHA': 'b631adf743276b78bc89187343219fd1f5cfb833', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_8030e14c-84f2-46c2-8d5d-2589dacbdb42', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_42d8d1db-c941-4d50-8dd5-329e898cef42', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_42d8d1db-c941-4d50-8dd5-329e898cef42', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '950ddb4277a24f00856228ca05765b67', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48078410827', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_42d8d1db-c941-4d50-8dd5-329e898cef42', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'f3f15e37-ca60-83a2-99c1-677b2ccca72f.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_42d8d1db-c941-4d50-8dd5-329e898cef42', 'GITHUB_WORKFLOW_SHA': 'b631adf743276b78bc89187343219fd1f5cfb833', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:18227', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'aws', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_42d8d1db-c941-4d50-8dd5-329e898cef42', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-08T14:14:08Z", "package": {"name": "crowsnest", "version": "0.0.317", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "b631adf743276b78bc89187343219fd1f5cfb833", "short_commit": "b631adf", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/b631adf743276b78bc89187343219fd1f5cfb833", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "b631adf743276b78bc89187343219fd1f5cfb833", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48078410827", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48078410827", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.317", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout b631adf743276b78bc89187343219fd1f5cfb833\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_c366e8c6-1566-4f6b-8cda-491c2158f523', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1411', 'RUNNER_NAME': 'GitHub Actions 1000014199', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_c366e8c6-1566-4f6b-8cda-491c2158f523', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1968', 'GITHUB_SHA': '0d57960740cce95a36cdc5464a2f6259342cd2db', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_e5d8f24e-d4b5-45fa-a2e9-0c56b0684d91', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_c366e8c6-1566-4f6b-8cda-491c2158f523', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_c366e8c6-1566-4f6b-8cda-491c2158f523', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'e410ba8e138240bab6ccc38685b1ecbc', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48122082520', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_c366e8c6-1566-4f6b-8cda-491c2158f523', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '418756bc-d1cf-80b3-b172-205a51a7dad7.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_c366e8c6-1566-4f6b-8cda-491c2158f523', 'GITHUB_WORKFLOW_SHA': '0d57960740cce95a36cdc5464a2f6259342cd2db', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:15031', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_c366e8c6-1566-4f6b-8cda-491c2158f523', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-08T17:48:46Z", "package": {"name": "crowsnest", "version": "0.0.318", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "0d57960740cce95a36cdc5464a2f6259342cd2db", "short_commit": "0d57960", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/0d57960740cce95a36cdc5464a2f6259342cd2db", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "0d57960740cce95a36cdc5464a2f6259342cd2db", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48122082520", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48122082520", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.318", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 0d57960740cce95a36cdc5464a2f6259342cd2db\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -6468,7 +6610,7 @@ every [`roster()`](_autosummary/crowsnest.html.md#crowsnest.roster) row does –
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.spawn(name, , cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='')
+### crowsnest.spawn(name, , cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='', auto_trust=None)
 
 Start a session named `name` in `cwd`, and wait for the registry to see it.
 
@@ -6529,7 +6671,11 @@ Code’s workspace trust dialog, where it never registers. With one of this modu
 own spawners, `cwd` and every `add_dirs` entry are checked first
 (`trusted()`) and an untrusted one raises `UntrustedFolder` naming it and
 the one-time fix. `trust=True` – only ever a person’s explicit flag – records the
-folders as trusted instead. A caller’s `spawner` is not checked: it may run
+folders as trusted instead. So does `auto_trust` (`(folder) -> reason`, `""`
+for none; default [`crowsnest.autotrust.checker()`](_autosummary/crowsnest.autotrust.html.md#crowsnest.autotrust.checker) over the config file’s
+`[trust]` table, off unless the person named trust roots, #559) for each folder
+it vouches for, and for the dialog in the pane when it vouches for `cwd`. A
+caller’s `spawner` is not checked: it may run
 elsewhere, where this machine’s record says nothing. When the registry never sees the
 session, `peek` (`(name) -> str`; tmux’s pane by default) says what it displays,
 and `how` carries that.
@@ -6588,6 +6734,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`agents`](_autosummary/crowsnest.agents.html.md#module-crowsnest.agents)                 | Background sessions that wait on the person but hold no process (#187).                                                                                                         |
 | [`assistant`](_autosummary/crowsnest.assistant.html.md#module-crowsnest.assistant)           | Embedded assistants: sessions that are the model behind an application, not work.                                                                                               |
 | [`attention`](_autosummary/crowsnest.attention.html.md#module-crowsnest.attention)           | What the person did about each item the report shows: seen, put off, done, a note.                                                                                              |
+| [`autotrust`](_autosummary/crowsnest.autotrust.html.md#module-crowsnest.autotrust)           | Opt-in trust roots (#559): a spawn or revive trusts the person's own repositories.                                                                                              |
 | [`blocked`](_autosummary/crowsnest.blocked.html.md#module-crowsnest.blocked)               | What is free to proceed (crowsnest#85): openloops' `blocked_by` edges, cached.                                                                                                  |
 | [`cadence`](_autosummary/crowsnest.cadence.html.md#module-crowsnest.cadence)               | A cadence: requests gathered, then one command run for all of them at most once a window.                                                                                       |
 | [`canary`](_autosummary/crowsnest.canary.html.md#module-crowsnest.canary)                 | The canary: one synthetic message, end to end, through the gate a connector uses.                                                                                               |
@@ -16725,7 +16872,7 @@ How many wait in `place`, as a notification title or a heading says it.
 
 # About this build
 
-This documentation was built on **2026-12-08 14:14 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/b631adf743276b78bc89187343219fd1f5cfb833"><code>b631adf</code></a> on branch <code>main</code>, for **crowsnest 0.0.317** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 17:48 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/0d57960740cce95a36cdc5464a2f6259342cd2db"><code>0d57960</code></a> on branch <code>main</code>, for **crowsnest 0.0.318** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -16734,7 +16881,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/crowsnest/commit/b631adf743276b78bc89187343219fd1f5cfb833"><code>b631adf743276b78bc89187343219fd1f5cfb833</code></a> |
+| Commit              | <a href="https://github.com/addaix/crowsnest/commit/0d57960740cce95a36cdc5464a2f6259342cd2db"><code>0d57960740cce95a36cdc5464a2f6259342cd2db</code></a> |
 | Branch              | <code>main</code>                                                                                                                                       |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -16745,9 +16892,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/crowsnest</code>                                                              |
-| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48078410827">48078410827</a>     |
+| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48122082520">48122082520</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>b631adf743276b78bc89187343219fd1f5cfb833</code> (in the history of the built commit) |
+| Event commit | <code>0d57960740cce95a36cdc5464a2f6259342cd2db</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -16772,13 +16919,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.317/">0.0.317</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.318/">0.0.318</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout b631adf743276b78bc89187343219fd1f5cfb833
+git checkout 0d57960740cce95a36cdc5464a2f6259342cd2db
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

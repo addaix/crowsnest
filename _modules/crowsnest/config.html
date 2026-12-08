@@ -69,6 +69,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.agents.html">crowsnest.agents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.assistant.html">crowsnest.assistant</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.autotrust.html">crowsnest.autotrust</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.blocked.html">crowsnest.blocked</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cadence.html">crowsnest.cadence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.canary.html">crowsnest.canary</a></li>
@@ -1966,358 +1967,456 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="1730">
 </span><span data-line="1731">
-</span><span data-line="1732"><span class="c1">#: The config table bounding how many sessions a machine runs, and how it sheds them (#171).</span>
-</span><span data-line="1733"><span class="n">GUARD_KEY</span> <span class="o">=</span> <span class="s2">"guard"</span>
-</span><span data-line="1734">
-</span><span data-line="1735"><span class="c1">#: What a session's process gets as ``oom_score_adj``, by what it is doing. A protected</span>
-</span><span data-line="1736"><span class="c1">#: session (the lookout) sits below every worker and above production services, which</span>
-</span><span data-line="1737"><span class="c1">#: their own units pin lower; idle workers are the kernel's first victims.</span>
-</span><span data-line="1738"><span class="n">DFLT_OOM_TIERS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"protected"</span><span class="p">:</span> <span class="o">-</span><span class="mi">300</span><span class="p">,</span> <span class="s2">"busy"</span><span class="p">:</span> <span class="mi">300</span><span class="p">,</span> <span class="s2">"waiting"</span><span class="p">:</span> <span class="mi">500</span><span class="p">,</span> <span class="s2">"idle"</span><span class="p">:</span> <span class="mi">800</span><span class="p">}</span>
-</span><span data-line="1739">
-</span><span data-line="1740"><span class="c1">#: Values an OOM tier may not take: ``0`` is a process nobody has biased, and ``700`` is</span>
-</span><span data-line="1741"><span class="c1">#: the bias tw_platform's ``reap-stale-claude.sh`` writes and then reaps by. A tier equal</span>
-</span><span data-line="1742"><span class="c1">#: to either would be mistaken for that script's own and killed at three days.</span>
-</span><span data-line="1743"><span class="n">RESERVED_OOM_VALUES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="mi">0</span><span class="p">,</span> <span class="mi">700</span><span class="p">})</span>
-</span><span data-line="1744">
-</span><span data-line="1745"><span class="c1">#: The modes ``crowsnest guard tick`` can run the reaper in.</span>
-</span><span data-line="1746"><span class="n">REAP_MODES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"off"</span><span class="p">,</span> <span class="s2">"report"</span><span class="p">,</span> <span class="s2">"apply"</span><span class="p">)</span>
+</span><span data-line="1732"><span class="n">TRUST_KEY</span> <span class="o">=</span> <span class="s2">"trust"</span>
+</span><span data-line="1733"><span class="c1">#: Paths under a trust root that are never trusted on their own (#559): other people's</span>
+</span><span data-line="1734"><span class="c1">#: repositories, scratch, and everything else.</span>
+</span><span data-line="1735"><span class="n">DFLT_TRUST_EXCLUDE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"forks"</span><span class="p">,</span> <span class="s2">"_tmp"</span><span class="p">,</span> <span class="s2">"misc"</span><span class="p">)</span>
+</span><span data-line="1736">
+</span><span data-line="1737">
+</span><span data-line="1738"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="1739"><span class="k">class</span><span class="w"> </span><span class="nc">TrustSettings</span><span class="p">:</span>
+</span><span data-line="1740"><span class="w">    </span><span class="sd">"""The ``[trust]`` table (#559): which folders a spawn or revive trusts by itself.</span>
+</span><span data-line="1741">
+</span><span data-line="1742"><span class="sd">    **Off by default** (``roots`` empty). Only the person turns it on, in their own</span>
+</span><span data-line="1743"><span class="sd">    config file; an agent never edits that line. A folder is trusted only when it lies</span>
+</span><span data-line="1744"><span class="sd">    under one of ``roots``, under none of ``exclude`` (paths relative to the root), and</span>
+</span><span data-line="1745"><span class="sd">    inside a git working tree whose GitHub ``origin`` belongs to one of ``owners``</span>
+</span><span data-line="1746"><span class="sd">    (``None``: the rendered owners table, :func:`crowsnest.autotrust.rendered_owners`).</span>
 </span><span data-line="1747">
-</span><span data-line="1748"><span class="n">_SIZE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*(\d+(?:\.\d+)?)\s*([MG])B?\s*$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
-</span><span data-line="1749">
-</span><span data-line="1750">
-</span><span data-line="1751"><span class="k">def</span><span class="w"> </span><span class="nf">_megabytes</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="1752"><span class="w">    </span><span class="sd">"""A memory size in MB: a number of megabytes, or text like ``"800M"`` or ``"1.5G"``.</span>
-</span><span data-line="1753">
-</span><span data-line="1754"><span class="sd">    &gt;&gt;&gt; _megabytes(330, key='x'), _megabytes('1.5G', key='x'), _megabytes('800M', key='x')</span>
-</span><span data-line="1755"><span class="sd">    (330, 1536, 800)</span>
-</span><span data-line="1756"><span class="sd">    """</span>
-</span><span data-line="1757">    <span class="k">if</span> <span class="n">_is_int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">and</span> <span class="n">value</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="1758">        <span class="k">return</span> <span class="n">value</span>
-</span><span data-line="1759">    <span class="n">found</span> <span class="o">=</span> <span class="n">_SIZE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="1760">    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
-</span><span data-line="1761">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1762">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> must be a number of megabytes or text like '800M' or '1.5G', "</span>
-</span><span data-line="1763">            <span class="sa">f</span><span class="s2">"not </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="1764">        <span class="p">)</span>
-</span><span data-line="1765">    <span class="n">amount</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
-</span><span data-line="1766">    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">amount</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1024</span> <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"G"</span> <span class="k">else</span> <span class="mi">1</span><span class="p">))</span>
-</span><span data-line="1767">
-</span><span data-line="1768">
+</span><span data-line="1748"><span class="sd">    &gt;&gt;&gt; TrustSettings().enabled</span>
+</span><span data-line="1749"><span class="sd">    False</span>
+</span><span data-line="1750"><span class="sd">    &gt;&gt;&gt; TrustSettings(roots=('/',))</span>
+</span><span data-line="1751"><span class="sd">    Traceback (most recent call last):</span>
+</span><span data-line="1752"><span class="sd">      ...</span>
+</span><span data-line="1753"><span class="sd">    ValueError: a trust root must be a folder inside the home folder or elsewhere, never one holding it, not '/'</span>
+</span><span data-line="1754"><span class="sd">    """</span>
+</span><span data-line="1755">
+</span><span data-line="1756">    <span class="n">roots</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="1757">    <span class="n">exclude</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">DFLT_TRUST_EXCLUDE</span>
+</span><span data-line="1758">    <span class="n">owners</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="1759">
+</span><span data-line="1760">    <span class="nd">@property</span>
+</span><span data-line="1761">    <span class="k">def</span><span class="w"> </span><span class="nf">enabled</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="1762"><span class="w">        </span><span class="sd">"""Whether any folder can be trusted this way: a root is named."""</span>
+</span><span data-line="1763">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">roots</span><span class="p">)</span>
+</span><span data-line="1764">
+</span><span data-line="1765">    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1766"><span class="w">        </span><span class="sd">"""Refuse a root that is the filesystem root or the home folder, and an exclusion that climbs out of its root."""</span>
+</span><span data-line="1767">        <span class="n">home</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+</span><span data-line="1768">        <span class="k">for</span> <span class="n">root</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">roots</span><span class="p">:</span>
+</span><span data-line="1769">            <span class="n">where</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expandvars</span><span class="p">(</span><span class="n">root</span><span class="p">))</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+</span><span data-line="1770">            <span class="k">if</span> <span class="n">where</span> <span class="o">==</span> <span class="n">Path</span><span class="p">(</span><span class="n">where</span><span class="o">.</span><span class="n">anchor</span><span class="p">)</span> <span class="ow">or</span> <span class="n">where</span> <span class="o">==</span> <span class="n">home</span> <span class="ow">or</span> <span class="n">where</span> <span class="ow">in</span> <span class="n">home</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+</span><span data-line="1771">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1772">                    <span class="s2">"a trust root must be a folder inside the home folder or "</span>
+</span><span data-line="1773">                    <span class="sa">f</span><span class="s2">"elsewhere, never one holding it, not </span><span class="si">{</span><span class="n">root</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="1774">                <span class="p">)</span>
+</span><span data-line="1775">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="1776">                <span class="c1"># POSIX only: Windows reports every folder's mode as writable by all.</span>
+</span><span data-line="1777">                <span class="n">writable_by_all</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"posix"</span> <span class="ow">and</span> <span class="n">where</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mode</span> <span class="o">&amp;</span> <span class="mo">0o002</span>
+</span><span data-line="1778">            <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="1779">                <span class="n">writable_by_all</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="1780">            <span class="k">if</span> <span class="n">writable_by_all</span><span class="p">:</span>
+</span><span data-line="1781">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1782">                    <span class="sa">f</span><span class="s2">"a trust root must not be writable by every user, as </span><span class="si">{</span><span class="n">root</span><span class="si">!r}</span><span class="s2"> is"</span>
+</span><span data-line="1783">                <span class="p">)</span>
+</span><span data-line="1784">        <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">exclude</span><span class="p">:</span>
+</span><span data-line="1785">            <span class="k">if</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">is_absolute</span><span class="p">()</span> <span class="ow">or</span> <span class="s2">".."</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">parts</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="1786">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"exclude names paths inside each root, not </span><span class="si">{</span><span class="n">path</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="1787">
+</span><span data-line="1788">
+</span><span data-line="1789"><span class="k">def</span><span class="w"> </span><span class="nf">trust_settings</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TrustSettings</span><span class="p">:</span>
+</span><span data-line="1790"><span class="w">    </span><span class="sd">"""The config file's ``[trust]`` table, or the defaults (off) when it has none.</span>
+</span><span data-line="1791">
+</span><span data-line="1792"><span class="sd">    .. code-block:: toml</span>
+</span><span data-line="1793">
+</span><span data-line="1794"><span class="sd">        [trust]                              # OFF unless roots is set; the person sets it, never an agent</span>
+</span><span data-line="1795"><span class="sd">        roots = ["~/projects"]               # folders whose own repositories need no trust dialog</span>
+</span><span data-line="1796"><span class="sd">        exclude = ["forks", "_tmp", "misc"]  # the default; paths relative to each root</span>
+</span><span data-line="1797"><span class="sd">        owners = ["me", "my-org"]            # default: the rendered owners table</span>
+</span><span data-line="1798">
+</span><span data-line="1799"><span class="sd">    A key the table does not know is an error.</span>
+</span><span data-line="1800"><span class="sd">    """</span>
+</span><span data-line="1801">    <span class="n">file</span> <span class="o">=</span> <span class="n">config_path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="1802">    <span class="n">table</span> <span class="o">=</span> <span class="n">_loaded</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">TRUST_KEY</span><span class="p">)</span>
+</span><span data-line="1803">    <span class="k">if</span> <span class="n">table</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1804">        <span class="k">return</span> <span class="n">TrustSettings</span><span class="p">()</span>
+</span><span data-line="1805">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+</span><span data-line="1806">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2">: [</span><span class="si">{</span><span class="n">TRUST_KEY</span><span class="si">}</span><span class="s2">] must be a table"</span><span class="p">)</span>  <span class="c1"># noqa: TRY004</span>
+</span><span data-line="1807">    <span class="n">known</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"roots"</span><span class="p">,</span> <span class="s2">"exclude"</span><span class="p">,</span> <span class="s2">"owners"</span><span class="p">}</span>
+</span><span data-line="1808">    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">table</span><span class="p">)</span> <span class="o">-</span> <span class="n">known</span><span class="p">)</span>
+</span><span data-line="1809">    <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+</span><span data-line="1810">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1811">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2">: [</span><span class="si">{</span><span class="n">TRUST_KEY</span><span class="si">}</span><span class="s2">] has no </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">; "</span>
+</span><span data-line="1812">            <span class="sa">f</span><span class="s2">"it knows </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">known</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="1813">        <span class="p">)</span>
+</span><span data-line="1814">
+</span><span data-line="1815">    <span class="k">def</span><span class="w"> </span><span class="nf">strings</span><span class="p">(</span><span class="n">key</span><span class="p">):</span>
+</span><span data-line="1816">        <span class="n">value</span> <span class="o">=</span> <span class="n">table</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+</span><span data-line="1817">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
+</span><span data-line="1818">            <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">v</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span>
+</span><span data-line="1819">        <span class="p">):</span>
+</span><span data-line="1820">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2">: [</span><span class="si">{</span><span class="n">TRUST_KEY</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> must be a list of names"</span><span class="p">)</span>
+</span><span data-line="1821">        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="1822">
+</span><span data-line="1823">    <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">strings</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">known</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">table</span><span class="p">}</span>
+</span><span data-line="1824">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="1825">        <span class="k">return</span> <span class="n">TrustSettings</span><span class="p">(</span><span class="o">**</span><span class="n">values</span><span class="p">)</span>
+</span><span data-line="1826">    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="1827">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2">: [</span><span class="si">{</span><span class="n">TRUST_KEY</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+</span><span data-line="1828">
+</span><span data-line="1829">
+</span><span data-line="1830"><span class="c1">#: The config table bounding how many sessions a machine runs, and how it sheds them (#171).</span>
+</span><span data-line="1831"><span class="n">GUARD_KEY</span> <span class="o">=</span> <span class="s2">"guard"</span>
+</span><span data-line="1832">
+</span><span data-line="1833"><span class="c1">#: What a session's process gets as ``oom_score_adj``, by what it is doing. A protected</span>
+</span><span data-line="1834"><span class="c1">#: session (the lookout) sits below every worker and above production services, which</span>
+</span><span data-line="1835"><span class="c1">#: their own units pin lower; idle workers are the kernel's first victims.</span>
+</span><span data-line="1836"><span class="n">DFLT_OOM_TIERS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"protected"</span><span class="p">:</span> <span class="o">-</span><span class="mi">300</span><span class="p">,</span> <span class="s2">"busy"</span><span class="p">:</span> <span class="mi">300</span><span class="p">,</span> <span class="s2">"waiting"</span><span class="p">:</span> <span class="mi">500</span><span class="p">,</span> <span class="s2">"idle"</span><span class="p">:</span> <span class="mi">800</span><span class="p">}</span>
+</span><span data-line="1837">
+</span><span data-line="1838"><span class="c1">#: Values an OOM tier may not take: ``0`` is a process nobody has biased, and ``700`` is</span>
+</span><span data-line="1839"><span class="c1">#: the bias tw_platform's ``reap-stale-claude.sh`` writes and then reaps by. A tier equal</span>
+</span><span data-line="1840"><span class="c1">#: to either would be mistaken for that script's own and killed at three days.</span>
+</span><span data-line="1841"><span class="n">RESERVED_OOM_VALUES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="mi">0</span><span class="p">,</span> <span class="mi">700</span><span class="p">})</span>
+</span><span data-line="1842">
+</span><span data-line="1843"><span class="c1">#: The modes ``crowsnest guard tick`` can run the reaper in.</span>
+</span><span data-line="1844"><span class="n">REAP_MODES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"off"</span><span class="p">,</span> <span class="s2">"report"</span><span class="p">,</span> <span class="s2">"apply"</span><span class="p">)</span>
+</span><span data-line="1845">
+</span><span data-line="1846"><span class="n">_SIZE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*(\d+(?:\.\d+)?)\s*([MG])B?\s*$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+</span><span data-line="1847">
+</span><span data-line="1848">
+</span><span data-line="1849"><span class="k">def</span><span class="w"> </span><span class="nf">_megabytes</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="1850"><span class="w">    </span><span class="sd">"""A memory size in MB: a number of megabytes, or text like ``"800M"`` or ``"1.5G"``.</span>
+</span><span data-line="1851">
+</span><span data-line="1852"><span class="sd">    &gt;&gt;&gt; _megabytes(330, key='x'), _megabytes('1.5G', key='x'), _megabytes('800M', key='x')</span>
+</span><span data-line="1853"><span class="sd">    (330, 1536, 800)</span>
+</span><span data-line="1854"><span class="sd">    """</span>
+</span><span data-line="1855">    <span class="k">if</span> <span class="n">_is_int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">and</span> <span class="n">value</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="1856">        <span class="k">return</span> <span class="n">value</span>
+</span><span data-line="1857">    <span class="n">found</span> <span class="o">=</span> <span class="n">_SIZE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="1858">    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+</span><span data-line="1859">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1860">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> must be a number of megabytes or text like '800M' or '1.5G', "</span>
+</span><span data-line="1861">            <span class="sa">f</span><span class="s2">"not </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="1862">        <span class="p">)</span>
+</span><span data-line="1863">    <span class="n">amount</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+</span><span data-line="1864">    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">amount</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1024</span> <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"G"</span> <span class="k">else</span> <span class="mi">1</span><span class="p">))</span>
+</span><span data-line="1865">
+</span><span data-line="1866">
 <div class="viewcode-block" id="GuardSettings">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.config.html#crowsnest.config.GuardSettings">[docs]</a>
-</span><span data-line="1769"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="1770"><span class="k">class</span><span class="w"> </span><span class="nc">GuardSettings</span><span class="p">:</span>
-</span><span data-line="1771"><span class="w">    </span><span class="sd">"""The ``[guard]`` table, validated: the spawn gate, the reaper and the OOM tiers.</span>
-</span><span data-line="1772">
-</span><span data-line="1773"><span class="sd">    Sizes are in megabytes. ``max_sessions`` ``None`` derives the cap from the machine's</span>
-</span><span data-line="1774"><span class="sd">    memory (:func:`crowsnest.guard.session_cap`); ``reap`` is what ``crowsnest guard</span>
-</span><span data-line="1775"><span class="sd">    tick`` does with the sessions it would close: ``"report"`` (the default) only says.</span>
-</span><span data-line="1776">
-</span><span data-line="1777"><span class="sd">    &gt;&gt;&gt; GuardSettings().reap, GuardSettings().oom["idle"]</span>
-</span><span data-line="1778"><span class="sd">    ('report', 800)</span>
-</span><span data-line="1779"><span class="sd">    &gt;&gt;&gt; GuardSettings(reap='kill')</span>
-</span><span data-line="1780"><span class="sd">    Traceback (most recent call last):</span>
-</span><span data-line="1781"><span class="sd">      ...</span>
-</span><span data-line="1782"><span class="sd">    ValueError: reap must be one of off, report, apply, not 'kill'</span>
-</span><span data-line="1783"><span class="sd">    """</span>
-</span><span data-line="1784">
-</span><span data-line="1785">    <span class="n">protect</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span data-line="1786">    <span class="n">max_sessions</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="1787">    <span class="n">min_available_mb</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1536</span>
-</span><span data-line="1788">    <span class="n">session_mb</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">330</span>
-</span><span data-line="1789">    <span class="n">reserve_mb</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2048</span>
-</span><span data-line="1790">    <span class="n">idle_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">24.0</span>
-</span><span data-line="1791">    <span class="n">archive_quiet_minutes</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">15.0</span>
-</span><span data-line="1792">    <span class="n">require_done</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="1793">    <span class="n">reap</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"report"</span>
-</span><span data-line="1794">    <span class="n">max_closes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span>
-</span><span data-line="1795">    <span class="n">notify</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="1796">    <span class="n">drop_zones</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
-</span><span data-line="1797">    <span class="n">pressure_below_percent</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>
-</span><span data-line="1798">    <span class="n">pressure_every_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">6.0</span>
-</span><span data-line="1799">    <span class="n">recent_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="1800">    <span class="n">oom</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">DFLT_OOM_TIERS</span><span class="p">))</span>
-</span><span data-line="1801">
-</span><span data-line="1802">    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="1803"><span class="w">        </span><span class="sd">"""Refuse a ``reap`` mode that is not one of ``REAP_MODES`` and other malformed guard settings."""</span>
-</span><span data-line="1804">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">reap</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">REAP_MODES</span><span class="p">:</span>
-</span><span data-line="1805">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1806">                <span class="sa">f</span><span class="s2">"reap must be one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">REAP_MODES</span><span class="p">)</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">reap</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="1807">            <span class="p">)</span>
-</span><span data-line="1808">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_sessions</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
-</span><span data-line="1809">            <span class="ow">not</span> <span class="n">_is_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_sessions</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_sessions</span> <span class="o">&lt;</span> <span class="mi">1</span>
-</span><span data-line="1810">        <span class="p">):</span>
-</span><span data-line="1811">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1812">                <span class="sa">f</span><span class="s2">"max_sessions must be a whole number of at least 1, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">max_sessions</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="1813">            <span class="p">)</span>
-</span><span data-line="1814">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_closes</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_closes</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="1815">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1816">                <span class="sa">f</span><span class="s2">"max_closes must be a whole number, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">max_closes</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="1817">            <span class="p">)</span>
-</span><span data-line="1818">        <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="1819">            <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">idle_hours</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
-</span><span data-line="1820">            <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">idle_hours</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span>
-</span><span data-line="1821">            <span class="ow">or</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">idle_hours</span><span class="p">)</span>
-</span><span data-line="1822">            <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">idle_hours</span> <span class="o">&lt;=</span> <span class="mi">0</span>
-</span><span data-line="1823">        <span class="p">):</span>
-</span><span data-line="1824">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1825">                <span class="sa">f</span><span class="s2">"idle_hours must be a positive number, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">idle_hours</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="1826">            <span class="p">)</span>
-</span><span data-line="1827">        <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="1828">            <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">archive_quiet_minutes</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
-</span><span data-line="1829">            <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">archive_quiet_minutes</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span>
-</span><span data-line="1830">            <span class="ow">or</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">archive_quiet_minutes</span><span class="p">)</span>
-</span><span data-line="1831">            <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">archive_quiet_minutes</span> <span class="o">&lt;</span> <span class="mi">0</span>
-</span><span data-line="1832">        <span class="p">):</span>
-</span><span data-line="1833">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1834">                <span class="s2">"archive_quiet_minutes must be a number of minutes, "</span>
-</span><span data-line="1835">                <span class="sa">f</span><span class="s2">"not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">archive_quiet_minutes</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="1836">            <span class="p">)</span>
-</span><span data-line="1837">        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">low</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"pressure_below_percent"</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="s2">"pressure_every_hours"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)):</span>
-</span><span data-line="1838">            <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
-</span><span data-line="1839">            <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="1840">                <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
-</span><span data-line="1841">                <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span>
-</span><span data-line="1842">                <span class="ow">or</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="1843">                <span class="ow">or</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="n">low</span>
-</span><span data-line="1844">                <span class="ow">or</span> <span class="p">(</span><span class="n">key</span> <span class="o">==</span> <span class="s2">"pressure_below_percent"</span> <span class="ow">and</span> <span class="n">value</span> <span class="o">&gt;</span> <span class="mi">100</span><span class="p">)</span>
-</span><span data-line="1845">            <span class="p">):</span>
-</span><span data-line="1846">                <span class="n">top</span> <span class="o">=</span> <span class="s2">" to 100"</span> <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"pressure_below_percent"</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="1847">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> must be a number from </span><span class="si">{</span><span class="n">low</span><span class="si">}{</span><span class="n">top</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="1848">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.recent</span><span class="w"> </span><span class="kn">import</span> <span class="n">MAX_DAYS</span>
-</span><span data-line="1849">
-</span><span data-line="1850">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">recent_days</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">recent_days</span> <span class="o">&lt;=</span> <span class="n">MAX_DAYS</span><span class="p">:</span>
-</span><span data-line="1851">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1852">                <span class="sa">f</span><span class="s2">"recent_days must be a whole number of days from 0 to </span><span class="si">{</span><span class="n">MAX_DAYS</span><span class="si">}</span><span class="s2">, "</span>
-</span><span data-line="1853">                <span class="sa">f</span><span class="s2">"not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">recent_days</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="1854">            <span class="p">)</span>
-</span><span data-line="1855">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">require_done</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-</span><span data-line="1856">            <span class="c1"># ValueError: `crowsnest` reports bad config cleanly only as ValueError.</span>
-</span><span data-line="1857">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>  <span class="c1"># noqa: TRY004</span>
-</span><span data-line="1858">                <span class="sa">f</span><span class="s2">"require_done must be true or false, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">require_done</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="1859">            <span class="p">)</span>
-</span><span data-line="1860">        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">oom</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">DFLT_OOM_TIERS</span><span class="p">))</span>
-</span><span data-line="1861">        <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
-</span><span data-line="1862">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1863">                <span class="sa">f</span><span class="s2">"oom has no </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">; it knows </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">DFLT_OOM_TIERS</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="1864">            <span class="p">)</span>
-</span><span data-line="1865">        <span class="k">for</span> <span class="n">tier</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">oom</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span data-line="1866">            <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="o">-</span><span class="mi">1000</span> <span class="o">&lt;=</span> <span class="n">value</span> <span class="o">&lt;=</span> <span class="mi">1000</span><span class="p">:</span>
-</span><span data-line="1867">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1868">                    <span class="sa">f</span><span class="s2">"oom </span><span class="si">{</span><span class="n">tier</span><span class="si">}</span><span class="s2"> must be a whole number from -1000 to 1000, not </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="1869">                <span class="p">)</span>
-</span><span data-line="1870">            <span class="k">if</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">RESERVED_OOM_VALUES</span><span class="p">:</span>
-</span><span data-line="1871">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1872">                    <span class="sa">f</span><span class="s2">"oom </span><span class="si">{</span><span class="n">tier</span><span class="si">}</span><span class="s2"> may not be </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">: 0 is an unmanaged process and 700 is "</span>
-</span><span data-line="1873">                    <span class="s2">"what tw_platform's reap-stale-claude.sh writes, and kills at three days"</span>
-</span><span data-line="1874">                <span class="p">)</span></div>
+</span><span data-line="1867"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="1868"><span class="k">class</span><span class="w"> </span><span class="nc">GuardSettings</span><span class="p">:</span>
+</span><span data-line="1869"><span class="w">    </span><span class="sd">"""The ``[guard]`` table, validated: the spawn gate, the reaper and the OOM tiers.</span>
+</span><span data-line="1870">
+</span><span data-line="1871"><span class="sd">    Sizes are in megabytes. ``max_sessions`` ``None`` derives the cap from the machine's</span>
+</span><span data-line="1872"><span class="sd">    memory (:func:`crowsnest.guard.session_cap`); ``reap`` is what ``crowsnest guard</span>
+</span><span data-line="1873"><span class="sd">    tick`` does with the sessions it would close: ``"report"`` (the default) only says.</span>
+</span><span data-line="1874">
+</span><span data-line="1875"><span class="sd">    &gt;&gt;&gt; GuardSettings().reap, GuardSettings().oom["idle"]</span>
+</span><span data-line="1876"><span class="sd">    ('report', 800)</span>
+</span><span data-line="1877"><span class="sd">    &gt;&gt;&gt; GuardSettings(reap='kill')</span>
+</span><span data-line="1878"><span class="sd">    Traceback (most recent call last):</span>
+</span><span data-line="1879"><span class="sd">      ...</span>
+</span><span data-line="1880"><span class="sd">    ValueError: reap must be one of off, report, apply, not 'kill'</span>
+</span><span data-line="1881"><span class="sd">    """</span>
+</span><span data-line="1882">
+</span><span data-line="1883">    <span class="n">protect</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span data-line="1884">    <span class="n">max_sessions</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="1885">    <span class="n">min_available_mb</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1536</span>
+</span><span data-line="1886">    <span class="n">session_mb</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">330</span>
+</span><span data-line="1887">    <span class="n">reserve_mb</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2048</span>
+</span><span data-line="1888">    <span class="n">idle_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">24.0</span>
+</span><span data-line="1889">    <span class="n">archive_quiet_minutes</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">15.0</span>
+</span><span data-line="1890">    <span class="n">require_done</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="1891">    <span class="n">reap</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"report"</span>
+</span><span data-line="1892">    <span class="n">max_closes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span>
+</span><span data-line="1893">    <span class="n">notify</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="1894">    <span class="n">drop_zones</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="1895">    <span class="n">pressure_below_percent</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>
+</span><span data-line="1896">    <span class="n">pressure_every_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">6.0</span>
+</span><span data-line="1897">    <span class="n">recent_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="1898">    <span class="n">oom</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">DFLT_OOM_TIERS</span><span class="p">))</span>
+</span><span data-line="1899">
+</span><span data-line="1900">    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1901"><span class="w">        </span><span class="sd">"""Refuse a ``reap`` mode that is not one of ``REAP_MODES`` and other malformed guard settings."""</span>
+</span><span data-line="1902">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">reap</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">REAP_MODES</span><span class="p">:</span>
+</span><span data-line="1903">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1904">                <span class="sa">f</span><span class="s2">"reap must be one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">REAP_MODES</span><span class="p">)</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">reap</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="1905">            <span class="p">)</span>
+</span><span data-line="1906">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_sessions</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
+</span><span data-line="1907">            <span class="ow">not</span> <span class="n">_is_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_sessions</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_sessions</span> <span class="o">&lt;</span> <span class="mi">1</span>
+</span><span data-line="1908">        <span class="p">):</span>
+</span><span data-line="1909">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1910">                <span class="sa">f</span><span class="s2">"max_sessions must be a whole number of at least 1, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">max_sessions</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="1911">            <span class="p">)</span>
+</span><span data-line="1912">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_closes</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_closes</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="1913">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1914">                <span class="sa">f</span><span class="s2">"max_closes must be a whole number, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">max_closes</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="1915">            <span class="p">)</span>
+</span><span data-line="1916">        <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="1917">            <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">idle_hours</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
+</span><span data-line="1918">            <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">idle_hours</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span>
+</span><span data-line="1919">            <span class="ow">or</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">idle_hours</span><span class="p">)</span>
+</span><span data-line="1920">            <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">idle_hours</span> <span class="o">&lt;=</span> <span class="mi">0</span>
+</span><span data-line="1921">        <span class="p">):</span>
+</span><span data-line="1922">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1923">                <span class="sa">f</span><span class="s2">"idle_hours must be a positive number, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">idle_hours</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="1924">            <span class="p">)</span>
+</span><span data-line="1925">        <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="1926">            <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">archive_quiet_minutes</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
+</span><span data-line="1927">            <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">archive_quiet_minutes</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span>
+</span><span data-line="1928">            <span class="ow">or</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">archive_quiet_minutes</span><span class="p">)</span>
+</span><span data-line="1929">            <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">archive_quiet_minutes</span> <span class="o">&lt;</span> <span class="mi">0</span>
+</span><span data-line="1930">        <span class="p">):</span>
+</span><span data-line="1931">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1932">                <span class="s2">"archive_quiet_minutes must be a number of minutes, "</span>
+</span><span data-line="1933">                <span class="sa">f</span><span class="s2">"not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">archive_quiet_minutes</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="1934">            <span class="p">)</span>
+</span><span data-line="1935">        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">low</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"pressure_below_percent"</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="s2">"pressure_every_hours"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)):</span>
+</span><span data-line="1936">            <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+</span><span data-line="1937">            <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="1938">                <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
+</span><span data-line="1939">                <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span>
+</span><span data-line="1940">                <span class="ow">or</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="1941">                <span class="ow">or</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="n">low</span>
+</span><span data-line="1942">                <span class="ow">or</span> <span class="p">(</span><span class="n">key</span> <span class="o">==</span> <span class="s2">"pressure_below_percent"</span> <span class="ow">and</span> <span class="n">value</span> <span class="o">&gt;</span> <span class="mi">100</span><span class="p">)</span>
+</span><span data-line="1943">            <span class="p">):</span>
+</span><span data-line="1944">                <span class="n">top</span> <span class="o">=</span> <span class="s2">" to 100"</span> <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"pressure_below_percent"</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="1945">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> must be a number from </span><span class="si">{</span><span class="n">low</span><span class="si">}{</span><span class="n">top</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="1946">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.recent</span><span class="w"> </span><span class="kn">import</span> <span class="n">MAX_DAYS</span>
+</span><span data-line="1947">
+</span><span data-line="1948">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">recent_days</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">recent_days</span> <span class="o">&lt;=</span> <span class="n">MAX_DAYS</span><span class="p">:</span>
+</span><span data-line="1949">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1950">                <span class="sa">f</span><span class="s2">"recent_days must be a whole number of days from 0 to </span><span class="si">{</span><span class="n">MAX_DAYS</span><span class="si">}</span><span class="s2">, "</span>
+</span><span data-line="1951">                <span class="sa">f</span><span class="s2">"not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">recent_days</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="1952">            <span class="p">)</span>
+</span><span data-line="1953">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">require_done</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+</span><span data-line="1954">            <span class="c1"># ValueError: `crowsnest` reports bad config cleanly only as ValueError.</span>
+</span><span data-line="1955">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>  <span class="c1"># noqa: TRY004</span>
+</span><span data-line="1956">                <span class="sa">f</span><span class="s2">"require_done must be true or false, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">require_done</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="1957">            <span class="p">)</span>
+</span><span data-line="1958">        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">oom</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">DFLT_OOM_TIERS</span><span class="p">))</span>
+</span><span data-line="1959">        <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+</span><span data-line="1960">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1961">                <span class="sa">f</span><span class="s2">"oom has no </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">; it knows </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">DFLT_OOM_TIERS</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="1962">            <span class="p">)</span>
+</span><span data-line="1963">        <span class="k">for</span> <span class="n">tier</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">oom</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="1964">            <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="o">-</span><span class="mi">1000</span> <span class="o">&lt;=</span> <span class="n">value</span> <span class="o">&lt;=</span> <span class="mi">1000</span><span class="p">:</span>
+</span><span data-line="1965">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1966">                    <span class="sa">f</span><span class="s2">"oom </span><span class="si">{</span><span class="n">tier</span><span class="si">}</span><span class="s2"> must be a whole number from -1000 to 1000, not </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="1967">                <span class="p">)</span>
+</span><span data-line="1968">            <span class="k">if</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">RESERVED_OOM_VALUES</span><span class="p">:</span>
+</span><span data-line="1969">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="1970">                    <span class="sa">f</span><span class="s2">"oom </span><span class="si">{</span><span class="n">tier</span><span class="si">}</span><span class="s2"> may not be </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">: 0 is an unmanaged process and 700 is "</span>
+</span><span data-line="1971">                    <span class="s2">"what tw_platform's reap-stale-claude.sh writes, and kills at three days"</span>
+</span><span data-line="1972">                <span class="p">)</span></div>
 
-</span><span data-line="1875">
-</span><span data-line="1876">
-</span><span data-line="1877"><span class="k">def</span><span class="w"> </span><span class="nf">_check_drop_zone</span><span class="p">(</span><span class="n">zone</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="1878"><span class="w">    </span><span class="sd">"""Refuse a ``drop_zones`` entry that would exempt more than a deploy folder (#394).</span>
-</span><span data-line="1879">
-</span><span data-line="1880"><span class="sd">    Every checkout under a zone is exempt from the unlanded-work check, so a zone that is</span>
-</span><span data-line="1881"><span class="sd">    relative (resolved against wherever the tick runs), the filesystem root, or the home</span>
-</span><span data-line="1882"><span class="sd">    folder or a parent of it would turn the check off for every repository there.</span>
-</span><span data-line="1883">
-</span><span data-line="1884"><span class="sd">    &gt;&gt;&gt; _check_drop_zone('~/deploys/site')</span>
-</span><span data-line="1885"><span class="sd">    &gt;&gt;&gt; _check_drop_zone('~')</span>
-</span><span data-line="1886"><span class="sd">    Traceback (most recent call last):</span>
-</span><span data-line="1887"><span class="sd">    ...</span>
-</span><span data-line="1888"><span class="sd">    ValueError: drop_zones: '~' holds the home folder, so it would exempt every checkout there</span>
-</span><span data-line="1889"><span class="sd">    """</span>
-</span><span data-line="1890">    <span class="n">zone</span> <span class="o">=</span> <span class="n">zone</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="1891">    <span class="k">if</span> <span class="ow">not</span> <span class="n">zone</span><span class="p">:</span>
-</span><span data-line="1892">        <span class="k">return</span>
-</span><span data-line="1893">    <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">zone</span><span class="p">)</span>
-</span><span data-line="1894">    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
-</span><span data-line="1895">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"drop_zones: </span><span class="si">{</span><span class="n">zone</span><span class="si">!r}</span><span class="s2"> is not an absolute path (or ~/...)"</span><span class="p">)</span>
-</span><span data-line="1896">    <span class="n">real</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="1897">    <span class="n">home</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="s2">"~"</span><span class="p">))</span>
-</span><span data-line="1898">    <span class="n">root</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">real</span><span class="p">)</span> <span class="o">==</span> <span class="n">real</span>  <span class="c1"># '/', or a drive's root</span>
-</span><span data-line="1899">    <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="1900">        <span class="n">root</span>
-</span><span data-line="1901">        <span class="ow">or</span> <span class="n">home</span> <span class="o">==</span> <span class="n">real</span>
-</span><span data-line="1902">        <span class="ow">or</span> <span class="n">home</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">real</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">)</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">)</span>
-</span><span data-line="1903">        <span class="ow">or</span> <span class="n">real</span> <span class="ow">in</span> <span class="n">_HOME_PARENTS</span>
-</span><span data-line="1904">        <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normpath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_HOME_PARENTS</span>  <span class="c1"># /home is a link on a Mac</span>
-</span><span data-line="1905">    <span class="p">):</span>
-</span><span data-line="1906">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1907">            <span class="sa">f</span><span class="s2">"drop_zones: </span><span class="si">{</span><span class="n">zone</span><span class="si">!r}</span><span class="s2"> holds the home folder, so it would exempt every "</span>
-</span><span data-line="1908">            <span class="s2">"checkout there"</span>
-</span><span data-line="1909">        <span class="p">)</span>
-</span><span data-line="1910">    <span class="n">held</span> <span class="o">=</span> <span class="n">_checkouts_below</span><span class="p">(</span><span class="n">real</span><span class="p">)</span>
-</span><span data-line="1911">    <span class="k">if</span> <span class="n">held</span><span class="p">:</span>
-</span><span data-line="1912">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="1913">            <span class="sa">f</span><span class="s2">"drop_zones: </span><span class="si">{</span><span class="n">zone</span><span class="si">!r}</span><span class="s2"> holds </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">held</span><span class="p">)</span><span class="si">}</span><span class="s2"> other git checkouts "</span>
-</span><span data-line="1914">            <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">held</span><span class="p">[:</span><span class="mi">3</span><span class="p">])</span><span class="si">}</span><span class="s2">), so it would exempt them all from the unlanded-work "</span>
-</span><span data-line="1915">            <span class="s2">"check: name the one deploy checkout instead"</span>
-</span><span data-line="1916">        <span class="p">)</span>
-</span><span data-line="1917">
-</span><span data-line="1918">
-</span><span data-line="1919"><span class="c1">#: The folders every account's home sits in, refused whole as a zone whichever process</span>
-</span><span data-line="1920"><span class="c1">#: reads the config (a job running as root has ``/root`` as its home, not ``/home``).</span>
-</span><span data-line="1921"><span class="n">_HOME_PARENTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"/home"</span><span class="p">,</span> <span class="s2">"/Users"</span><span class="p">,</span> <span class="s2">"/root"</span><span class="p">)</span>
-</span><span data-line="1922"><span class="c1">#: How far below a zone, and how many folders, :func:`_checkouts_below` looks.</span>
-</span><span data-line="1923"><span class="n">ZONE_SCAN_DEPTH</span> <span class="o">=</span> <span class="mi">3</span>
-</span><span data-line="1924"><span class="n">ZONE_SCAN_LIMIT</span> <span class="o">=</span> <span class="mi">2000</span>
-</span><span data-line="1925"><span class="c1">#: A zone may hold this many checkouts besides the one it is (a deploy folder is one).</span>
-</span><span data-line="1926"><span class="n">ZONE_MAX_CHECKOUTS</span> <span class="o">=</span> <span class="mi">1</span>
-</span><span data-line="1927">
-</span><span data-line="1928">
-</span><span data-line="1929"><span class="k">def</span><span class="w"> </span><span class="nf">_checkouts_below</span><span class="p">(</span><span class="n">zone</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="1930"><span class="w">    </span><span class="sd">"""The git checkouts below ``zone`` beyond what a deploy folder holds (#414): none</span>
-</span><span data-line="1931"><span class="sd">    when ``zone`` is itself a checkout and holds no other, else the ones found when it</span>
-</span><span data-line="1932"><span class="sd">    holds more than :data:`ZONE_MAX_CHECKOUTS`. Bounded by :data:`ZONE_SCAN_DEPTH` and</span>
-</span><span data-line="1933"><span class="sd">    :data:`ZONE_SCAN_LIMIT` folders; a folder it cannot read is skipped.</span>
-</span><span data-line="1934">
-</span><span data-line="1935"><span class="sd">    &gt;&gt;&gt; _checkouts_below('/no/such/folder')</span>
-</span><span data-line="1936"><span class="sd">    []</span>
-</span><span data-line="1937"><span class="sd">    """</span>
-</span><span data-line="1938">    <span class="n">own</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">zone</span><span class="p">,</span> <span class="s2">".git"</span><span class="p">))</span>
-</span><span data-line="1939">    <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="1940">    <span class="n">seen</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="1941">    <span class="n">stack</span> <span class="o">=</span> <span class="p">[(</span><span class="n">zone</span><span class="p">,</span> <span class="mi">0</span><span class="p">)]</span>
-</span><span data-line="1942">    <span class="k">while</span> <span class="n">stack</span> <span class="ow">and</span> <span class="n">seen</span> <span class="o">&lt;</span> <span class="n">ZONE_SCAN_LIMIT</span><span class="p">:</span>
-</span><span data-line="1943">        <span class="n">here</span><span class="p">,</span> <span class="n">depth</span> <span class="o">=</span> <span class="n">stack</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
-</span><span data-line="1944">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="1945">            <span class="n">names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="n">here</span><span class="p">))</span>
-</span><span data-line="1946">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="1947">            <span class="k">continue</span>
-</span><span data-line="1948">        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
-</span><span data-line="1949">            <span class="n">seen</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="1950">            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">".git"</span><span class="p">,</span> <span class="s2">"node_modules"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">):</span>
-</span><span data-line="1951">                <span class="k">continue</span>
-</span><span data-line="1952">            <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">here</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-</span><span data-line="1953">            <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">islink</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
-</span><span data-line="1954">                <span class="k">continue</span>
-</span><span data-line="1955">            <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">".git"</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
-</span><span data-line="1956">                <span class="n">own</span> <span class="ow">and</span> <span class="n">_submodule_of</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">zone</span><span class="p">)</span>
-</span><span data-line="1957">            <span class="p">):</span>
-</span><span data-line="1958">                <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="1959">            <span class="k">elif</span> <span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="n">ZONE_SCAN_DEPTH</span><span class="p">:</span>  <span class="c1"># a submodule is looked into, like a folder</span>
-</span><span data-line="1960">                <span class="n">stack</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">path</span><span class="p">,</span> <span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
-</span><span data-line="1961">    <span class="n">allowed</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">own</span> <span class="k">else</span> <span class="n">ZONE_MAX_CHECKOUTS</span>
-</span><span data-line="1962">    <span class="k">return</span> <span class="n">found</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">allowed</span> <span class="k">else</span> <span class="p">[]</span>
-</span><span data-line="1963">
-</span><span data-line="1964">
-</span><span data-line="1965"><span class="k">def</span><span class="w"> </span><span class="nf">_submodule_of</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">zone</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="1966"><span class="w">    </span><span class="sd">"""Whether ``path`` is a submodule of the checkout ``zone``: its ``.git`` is a file</span>
-</span><span data-line="1967"><span class="sd">    whose ``gitdir`` is inside ``zone``'s own ``.git/modules`` (#472), so it is part of the</span>
-</span><span data-line="1968"><span class="sd">    zone. A linked worktree (``.git/worktrees``) is not.</span>
-</span><span data-line="1969">
-</span><span data-line="1970"><span class="sd">    &gt;&gt;&gt; _submodule_of('/no/such/sub', '/no/such')</span>
-</span><span data-line="1971"><span class="sd">    False</span>
-</span><span data-line="1972"><span class="sd">    """</span>
-</span><span data-line="1973">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="1974">        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">".git"</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-</span><span data-line="1975">            <span class="n">first</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span>
-</span><span data-line="1976">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># a directory, or unreadable: another checkout</span>
-</span><span data-line="1977">        <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="1978">    <span class="k">if</span> <span class="ow">not</span> <span class="n">first</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"gitdir:"</span><span class="p">):</span>
-</span><span data-line="1979">        <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="1980">    <span class="n">target</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">first</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="s2">"gitdir:"</span><span class="p">)</span> <span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">()))</span>
-</span><span data-line="1981">    <span class="c1"># under .git/modules/ only: a linked worktree's gitdir is under .git/worktrees/, and</span>
-</span><span data-line="1982">    <span class="c1"># it is a checkout of its own branch, with unlanded work of its own</span>
-</span><span data-line="1983">    <span class="n">modules</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">zone</span><span class="p">,</span> <span class="s2">".git"</span><span class="p">)),</span> <span class="s2">"modules"</span><span class="p">)</span>
-</span><span data-line="1984">    <span class="k">return</span> <span class="n">target</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">modules</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">)</span>
-</span><span data-line="1985">
-</span><span data-line="1986">
+</span><span data-line="1973">
+</span><span data-line="1974">
+</span><span data-line="1975"><span class="k">def</span><span class="w"> </span><span class="nf">_check_drop_zone</span><span class="p">(</span><span class="n">zone</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1976"><span class="w">    </span><span class="sd">"""Refuse a ``drop_zones`` entry that would exempt more than a deploy folder (#394).</span>
+</span><span data-line="1977">
+</span><span data-line="1978"><span class="sd">    Every checkout under a zone is exempt from the unlanded-work check, so a zone that is</span>
+</span><span data-line="1979"><span class="sd">    relative (resolved against wherever the tick runs), the filesystem root, or the home</span>
+</span><span data-line="1980"><span class="sd">    folder or a parent of it would turn the check off for every repository there.</span>
+</span><span data-line="1981">
+</span><span data-line="1982"><span class="sd">    &gt;&gt;&gt; _check_drop_zone('~/deploys/site')</span>
+</span><span data-line="1983"><span class="sd">    &gt;&gt;&gt; _check_drop_zone('~')</span>
+</span><span data-line="1984"><span class="sd">    Traceback (most recent call last):</span>
+</span><span data-line="1985"><span class="sd">    ...</span>
+</span><span data-line="1986"><span class="sd">    ValueError: drop_zones: '~' holds the home folder, so it would exempt every checkout there</span>
+</span><span data-line="1987"><span class="sd">    """</span>
+</span><span data-line="1988">    <span class="n">zone</span> <span class="o">=</span> <span class="n">zone</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="1989">    <span class="k">if</span> <span class="ow">not</span> <span class="n">zone</span><span class="p">:</span>
+</span><span data-line="1990">        <span class="k">return</span>
+</span><span data-line="1991">    <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">zone</span><span class="p">)</span>
+</span><span data-line="1992">    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+</span><span data-line="1993">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"drop_zones: </span><span class="si">{</span><span class="n">zone</span><span class="si">!r}</span><span class="s2"> is not an absolute path (or ~/...)"</span><span class="p">)</span>
+</span><span data-line="1994">    <span class="n">real</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="1995">    <span class="n">home</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="s2">"~"</span><span class="p">))</span>
+</span><span data-line="1996">    <span class="n">root</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">real</span><span class="p">)</span> <span class="o">==</span> <span class="n">real</span>  <span class="c1"># '/', or a drive's root</span>
+</span><span data-line="1997">    <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="1998">        <span class="n">root</span>
+</span><span data-line="1999">        <span class="ow">or</span> <span class="n">home</span> <span class="o">==</span> <span class="n">real</span>
+</span><span data-line="2000">        <span class="ow">or</span> <span class="n">home</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">real</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">)</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">)</span>
+</span><span data-line="2001">        <span class="ow">or</span> <span class="n">real</span> <span class="ow">in</span> <span class="n">_HOME_PARENTS</span>
+</span><span data-line="2002">        <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normpath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_HOME_PARENTS</span>  <span class="c1"># /home is a link on a Mac</span>
+</span><span data-line="2003">    <span class="p">):</span>
+</span><span data-line="2004">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="2005">            <span class="sa">f</span><span class="s2">"drop_zones: </span><span class="si">{</span><span class="n">zone</span><span class="si">!r}</span><span class="s2"> holds the home folder, so it would exempt every "</span>
+</span><span data-line="2006">            <span class="s2">"checkout there"</span>
+</span><span data-line="2007">        <span class="p">)</span>
+</span><span data-line="2008">    <span class="n">held</span> <span class="o">=</span> <span class="n">_checkouts_below</span><span class="p">(</span><span class="n">real</span><span class="p">)</span>
+</span><span data-line="2009">    <span class="k">if</span> <span class="n">held</span><span class="p">:</span>
+</span><span data-line="2010">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="2011">            <span class="sa">f</span><span class="s2">"drop_zones: </span><span class="si">{</span><span class="n">zone</span><span class="si">!r}</span><span class="s2"> holds </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">held</span><span class="p">)</span><span class="si">}</span><span class="s2"> other git checkouts "</span>
+</span><span data-line="2012">            <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">held</span><span class="p">[:</span><span class="mi">3</span><span class="p">])</span><span class="si">}</span><span class="s2">), so it would exempt them all from the unlanded-work "</span>
+</span><span data-line="2013">            <span class="s2">"check: name the one deploy checkout instead"</span>
+</span><span data-line="2014">        <span class="p">)</span>
+</span><span data-line="2015">
+</span><span data-line="2016">
+</span><span data-line="2017"><span class="c1">#: The folders every account's home sits in, refused whole as a zone whichever process</span>
+</span><span data-line="2018"><span class="c1">#: reads the config (a job running as root has ``/root`` as its home, not ``/home``).</span>
+</span><span data-line="2019"><span class="n">_HOME_PARENTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"/home"</span><span class="p">,</span> <span class="s2">"/Users"</span><span class="p">,</span> <span class="s2">"/root"</span><span class="p">)</span>
+</span><span data-line="2020"><span class="c1">#: How far below a zone, and how many folders, :func:`_checkouts_below` looks.</span>
+</span><span data-line="2021"><span class="n">ZONE_SCAN_DEPTH</span> <span class="o">=</span> <span class="mi">3</span>
+</span><span data-line="2022"><span class="n">ZONE_SCAN_LIMIT</span> <span class="o">=</span> <span class="mi">2000</span>
+</span><span data-line="2023"><span class="c1">#: A zone may hold this many checkouts besides the one it is (a deploy folder is one).</span>
+</span><span data-line="2024"><span class="n">ZONE_MAX_CHECKOUTS</span> <span class="o">=</span> <span class="mi">1</span>
+</span><span data-line="2025">
+</span><span data-line="2026">
+</span><span data-line="2027"><span class="k">def</span><span class="w"> </span><span class="nf">_checkouts_below</span><span class="p">(</span><span class="n">zone</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="2028"><span class="w">    </span><span class="sd">"""The git checkouts below ``zone`` beyond what a deploy folder holds (#414): none</span>
+</span><span data-line="2029"><span class="sd">    when ``zone`` is itself a checkout and holds no other, else the ones found when it</span>
+</span><span data-line="2030"><span class="sd">    holds more than :data:`ZONE_MAX_CHECKOUTS`. Bounded by :data:`ZONE_SCAN_DEPTH` and</span>
+</span><span data-line="2031"><span class="sd">    :data:`ZONE_SCAN_LIMIT` folders; a folder it cannot read is skipped.</span>
+</span><span data-line="2032">
+</span><span data-line="2033"><span class="sd">    &gt;&gt;&gt; _checkouts_below('/no/such/folder')</span>
+</span><span data-line="2034"><span class="sd">    []</span>
+</span><span data-line="2035"><span class="sd">    """</span>
+</span><span data-line="2036">    <span class="n">own</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">zone</span><span class="p">,</span> <span class="s2">".git"</span><span class="p">))</span>
+</span><span data-line="2037">    <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="2038">    <span class="n">seen</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="2039">    <span class="n">stack</span> <span class="o">=</span> <span class="p">[(</span><span class="n">zone</span><span class="p">,</span> <span class="mi">0</span><span class="p">)]</span>
+</span><span data-line="2040">    <span class="k">while</span> <span class="n">stack</span> <span class="ow">and</span> <span class="n">seen</span> <span class="o">&lt;</span> <span class="n">ZONE_SCAN_LIMIT</span><span class="p">:</span>
+</span><span data-line="2041">        <span class="n">here</span><span class="p">,</span> <span class="n">depth</span> <span class="o">=</span> <span class="n">stack</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+</span><span data-line="2042">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2043">            <span class="n">names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="n">here</span><span class="p">))</span>
+</span><span data-line="2044">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="2045">            <span class="k">continue</span>
+</span><span data-line="2046">        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+</span><span data-line="2047">            <span class="n">seen</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="2048">            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">".git"</span><span class="p">,</span> <span class="s2">"node_modules"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">):</span>
+</span><span data-line="2049">                <span class="k">continue</span>
+</span><span data-line="2050">            <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">here</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+</span><span data-line="2051">            <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">islink</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+</span><span data-line="2052">                <span class="k">continue</span>
+</span><span data-line="2053">            <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">".git"</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
+</span><span data-line="2054">                <span class="n">own</span> <span class="ow">and</span> <span class="n">_submodule_of</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">zone</span><span class="p">)</span>
+</span><span data-line="2055">            <span class="p">):</span>
+</span><span data-line="2056">                <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="2057">            <span class="k">elif</span> <span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="n">ZONE_SCAN_DEPTH</span><span class="p">:</span>  <span class="c1"># a submodule is looked into, like a folder</span>
+</span><span data-line="2058">                <span class="n">stack</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">path</span><span class="p">,</span> <span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
+</span><span data-line="2059">    <span class="n">allowed</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">own</span> <span class="k">else</span> <span class="n">ZONE_MAX_CHECKOUTS</span>
+</span><span data-line="2060">    <span class="k">return</span> <span class="n">found</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">allowed</span> <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="2061">
+</span><span data-line="2062">
+</span><span data-line="2063"><span class="k">def</span><span class="w"> </span><span class="nf">_submodule_of</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">zone</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="2064"><span class="w">    </span><span class="sd">"""Whether ``path`` is a submodule of the checkout ``zone``: its ``.git`` is a file</span>
+</span><span data-line="2065"><span class="sd">    whose ``gitdir`` is inside ``zone``'s own ``.git/modules`` (#472), so it is part of the</span>
+</span><span data-line="2066"><span class="sd">    zone. A linked worktree (``.git/worktrees``) is not.</span>
+</span><span data-line="2067">
+</span><span data-line="2068"><span class="sd">    &gt;&gt;&gt; _submodule_of('/no/such/sub', '/no/such')</span>
+</span><span data-line="2069"><span class="sd">    False</span>
+</span><span data-line="2070"><span class="sd">    """</span>
+</span><span data-line="2071">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2072">        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">".git"</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+</span><span data-line="2073">            <span class="n">first</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span>
+</span><span data-line="2074">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># a directory, or unreadable: another checkout</span>
+</span><span data-line="2075">        <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="2076">    <span class="k">if</span> <span class="ow">not</span> <span class="n">first</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"gitdir:"</span><span class="p">):</span>
+</span><span data-line="2077">        <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="2078">    <span class="n">target</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">first</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="s2">"gitdir:"</span><span class="p">)</span> <span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">()))</span>
+</span><span data-line="2079">    <span class="c1"># under .git/modules/ only: a linked worktree's gitdir is under .git/worktrees/, and</span>
+</span><span data-line="2080">    <span class="c1"># it is a checkout of its own branch, with unlanded work of its own</span>
+</span><span data-line="2081">    <span class="n">modules</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">zone</span><span class="p">,</span> <span class="s2">".git"</span><span class="p">)),</span> <span class="s2">"modules"</span><span class="p">)</span>
+</span><span data-line="2082">    <span class="k">return</span> <span class="n">target</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">modules</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">)</span>
+</span><span data-line="2083">
+</span><span data-line="2084">
 <div class="viewcode-block" id="guard_settings">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.config.html#crowsnest.config.guard_settings">[docs]</a>
-</span><span data-line="1987"><span class="k">def</span><span class="w"> </span><span class="nf">guard_settings</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GuardSettings</span><span class="p">:</span>
-</span><span data-line="1988"><span class="w">    </span><span class="sd">"""The config file's ``[guard]`` table, or the defaults when it has none.</span>
-</span><span data-line="1989">
-</span><span data-line="1990"><span class="sd">    .. code-block:: toml</span>
-</span><span data-line="1991">
-</span><span data-line="1992"><span class="sd">        [guard]</span>
-</span><span data-line="1993"><span class="sd">        protect = ["cn-tw"]        # never gated, never reaped, OOM tier "protected"</span>
-</span><span data-line="1994"><span class="sd">        max_sessions = 12          # default: derived from MemTotal, reserve and session_mb</span>
-</span><span data-line="1995"><span class="sd">        min_available = "1.5G"     # refuse a spawn that would leave less MemAvailable</span>
-</span><span data-line="1996"><span class="sd">        session_mb = 330           # what one more session is expected to take</span>
-</span><span data-line="1997"><span class="sd">        reserve = "2G"             # memory kept for everything that is not a session</span>
-</span><span data-line="1998"><span class="sd">        idle_hours = 24            # the reaper's idle threshold</span>
-</span><span data-line="1999"><span class="sd">        archive_quiet_minutes = 15 # a session that said it can be archived, quiet this long</span>
-</span><span data-line="2000"><span class="sd">        require_done = true        # the reaper closes only a session whose ledger says done</span>
-</span><span data-line="2001"><span class="sd">        reap = "report"            # what `crowsnest guard tick` does: off, report, apply</span>
-</span><span data-line="2002"><span class="sd">        max_closes = 3             # at most this many closes per run</span>
-</span><span data-line="2003"><span class="sd">        notify = "https://ntfy.sh/&lt;topic&gt;"   # where closes and new lookout links are pushed</span>
-</span><span data-line="2004"><span class="sd">        drop_zones = ["~/deploys/site"]  # checkouts a deploy rewrites: their dirt is never a session's work (#321)</span>
-</span><span data-line="2005"><span class="sd">        pressure_below_percent = 10  # tick proposes closing finished sessions below this; 0 (default) = off (#216)</span>
-</span><span data-line="2006"><span class="sd">        pressure_every_hours = 6     # at most one such proposal this often</span>
-</span><span data-line="2007"><span class="sd">        recent_days = 30           # record each closed session for a finder; 0 (default) = off (#514)</span>
-</span><span data-line="2008">
-</span><span data-line="2009"><span class="sd">        [guard.oom]</span>
-</span><span data-line="2010"><span class="sd">        protected = -300</span>
-</span><span data-line="2011"><span class="sd">        busy = 300</span>
-</span><span data-line="2012"><span class="sd">        waiting = 500</span>
-</span><span data-line="2013"><span class="sd">        idle = 800</span>
-</span><span data-line="2014">
-</span><span data-line="2015"><span class="sd">    A key the table does not know is an error, as in ``[attention]``.</span>
-</span><span data-line="2016"><span class="sd">    """</span>
-</span><span data-line="2017">    <span class="n">file</span> <span class="o">=</span> <span class="n">config_path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="2018">    <span class="n">table</span> <span class="o">=</span> <span class="n">_loaded</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">GUARD_KEY</span><span class="p">)</span>
-</span><span data-line="2019">    <span class="k">if</span> <span class="n">table</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="2020">        <span class="k">return</span> <span class="n">GuardSettings</span><span class="p">()</span>
-</span><span data-line="2021">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-</span><span data-line="2022">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2">: [</span><span class="si">{</span><span class="n">GUARD_KEY</span><span class="si">}</span><span class="s2">] must be a table"</span><span class="p">)</span>  <span class="c1"># noqa: TRY004</span>
-</span><span data-line="2023">    <span class="n">sizes</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="2024">        <span class="s2">"min_available"</span><span class="p">:</span> <span class="s2">"min_available_mb"</span><span class="p">,</span>
-</span><span data-line="2025">        <span class="s2">"session_mb"</span><span class="p">:</span> <span class="s2">"session_mb"</span><span class="p">,</span>
-</span><span data-line="2026">        <span class="s2">"reserve"</span><span class="p">:</span> <span class="s2">"reserve_mb"</span><span class="p">,</span>
-</span><span data-line="2027">    <span class="p">}</span>
-</span><span data-line="2028">    <span class="n">known</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="2029">        <span class="s2">"protect"</span><span class="p">,</span>
-</span><span data-line="2030">        <span class="s2">"max_sessions"</span><span class="p">,</span>
-</span><span data-line="2031">        <span class="s2">"min_available"</span><span class="p">,</span>
-</span><span data-line="2032">        <span class="s2">"session_mb"</span><span class="p">,</span>
-</span><span data-line="2033">        <span class="s2">"reserve"</span><span class="p">,</span>
-</span><span data-line="2034">        <span class="s2">"idle_hours"</span><span class="p">,</span>
-</span><span data-line="2035">        <span class="s2">"archive_quiet_minutes"</span><span class="p">,</span>
-</span><span data-line="2036">        <span class="s2">"require_done"</span><span class="p">,</span>
-</span><span data-line="2037">        <span class="s2">"reap"</span><span class="p">,</span>
-</span><span data-line="2038">        <span class="s2">"max_closes"</span><span class="p">,</span>
-</span><span data-line="2039">        <span class="s2">"notify"</span><span class="p">,</span>
-</span><span data-line="2040">        <span class="s2">"drop_zones"</span><span class="p">,</span>
-</span><span data-line="2041">        <span class="s2">"pressure_below_percent"</span><span class="p">,</span>
-</span><span data-line="2042">        <span class="s2">"pressure_every_hours"</span><span class="p">,</span>
-</span><span data-line="2043">        <span class="s2">"recent_days"</span><span class="p">,</span>
-</span><span data-line="2044">        <span class="s2">"oom"</span><span class="p">,</span>
-</span><span data-line="2045">    <span class="p">}</span>
-</span><span data-line="2046">    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">table</span><span class="p">)</span> <span class="o">-</span> <span class="n">known</span><span class="p">)</span>
-</span><span data-line="2047">    <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
-</span><span data-line="2048">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="2049">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2">: [</span><span class="si">{</span><span class="n">GUARD_KEY</span><span class="si">}</span><span class="s2">] has no </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">; "</span>
-</span><span data-line="2050">            <span class="sa">f</span><span class="s2">"it knows </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">known</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="2051">        <span class="p">)</span>
-</span><span data-line="2052">    <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sizes</span><span class="p">}</span>
-</span><span data-line="2053">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="2054">        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">attr</span> <span class="ow">in</span> <span class="n">sizes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span data-line="2055">            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">table</span><span class="p">:</span>
-</span><span data-line="2056">                <span class="n">values</span><span class="p">[</span><span class="n">attr</span><span class="p">]</span> <span class="o">=</span> <span class="n">_megabytes</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">)</span>
-</span><span data-line="2057">        <span class="n">protect</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"protect"</span><span class="p">,</span> <span class="p">[])</span>
-</span><span data-line="2058">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">protect</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">protect</span><span class="p">):</span>
-</span><span data-line="2059">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"protect must be a list of session names"</span><span class="p">)</span>
-</span><span data-line="2060">        <span class="n">zones</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"drop_zones"</span><span class="p">,</span> <span class="p">[])</span>
-</span><span data-line="2061">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">zones</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">z</span> <span class="ow">in</span> <span class="n">zones</span><span class="p">):</span>
-</span><span data-line="2062">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"drop_zones must be a list of folders"</span><span class="p">)</span>
-</span><span data-line="2063">        <span class="k">for</span> <span class="n">zone</span> <span class="ow">in</span> <span class="n">zones</span><span class="p">:</span>
-</span><span data-line="2064">            <span class="n">_check_drop_zone</span><span class="p">(</span><span class="n">zone</span><span class="p">)</span>
-</span><span data-line="2065">        <span class="n">oom</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"oom"</span><span class="p">,</span> <span class="p">{})</span>
-</span><span data-line="2066">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">oom</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-</span><span data-line="2067">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"[guard.oom] must be a table"</span><span class="p">)</span>  <span class="c1"># noqa: TRY004</span>
-</span><span data-line="2068">        <span class="n">notify</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"notify"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="2069">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">notify</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span data-line="2070">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"notify must be a URL, not </span><span class="si">{</span><span class="n">notify</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>  <span class="c1"># noqa: TRY004 -- input</span>
-</span><span data-line="2071">        <span class="k">return</span> <span class="n">GuardSettings</span><span class="p">(</span>
-</span><span data-line="2072">            <span class="n">protect</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">protect</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()),</span>
-</span><span data-line="2073">            <span class="n">drop_zones</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">z</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">z</span> <span class="ow">in</span> <span class="n">zones</span> <span class="k">if</span> <span class="n">z</span><span class="o">.</span><span class="n">strip</span><span class="p">()),</span>
-</span><span data-line="2074">            <span class="n">oom</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">DFLT_OOM_TIERS</span><span class="p">,</span> <span class="o">**</span><span class="n">oom</span><span class="p">},</span>
-</span><span data-line="2075">            <span class="o">**</span><span class="n">values</span><span class="p">,</span>
-</span><span data-line="2076">        <span class="p">)</span>
-</span><span data-line="2077">    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="2078">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2">: [</span><span class="si">{</span><span class="n">GUARD_KEY</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span></div>
+</span><span data-line="2085"><span class="k">def</span><span class="w"> </span><span class="nf">guard_settings</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GuardSettings</span><span class="p">:</span>
+</span><span data-line="2086"><span class="w">    </span><span class="sd">"""The config file's ``[guard]`` table, or the defaults when it has none.</span>
+</span><span data-line="2087">
+</span><span data-line="2088"><span class="sd">    .. code-block:: toml</span>
+</span><span data-line="2089">
+</span><span data-line="2090"><span class="sd">        [guard]</span>
+</span><span data-line="2091"><span class="sd">        protect = ["cn-tw"]        # never gated, never reaped, OOM tier "protected"</span>
+</span><span data-line="2092"><span class="sd">        max_sessions = 12          # default: derived from MemTotal, reserve and session_mb</span>
+</span><span data-line="2093"><span class="sd">        min_available = "1.5G"     # refuse a spawn that would leave less MemAvailable</span>
+</span><span data-line="2094"><span class="sd">        session_mb = 330           # what one more session is expected to take</span>
+</span><span data-line="2095"><span class="sd">        reserve = "2G"             # memory kept for everything that is not a session</span>
+</span><span data-line="2096"><span class="sd">        idle_hours = 24            # the reaper's idle threshold</span>
+</span><span data-line="2097"><span class="sd">        archive_quiet_minutes = 15 # a session that said it can be archived, quiet this long</span>
+</span><span data-line="2098"><span class="sd">        require_done = true        # the reaper closes only a session whose ledger says done</span>
+</span><span data-line="2099"><span class="sd">        reap = "report"            # what `crowsnest guard tick` does: off, report, apply</span>
+</span><span data-line="2100"><span class="sd">        max_closes = 3             # at most this many closes per run</span>
+</span><span data-line="2101"><span class="sd">        notify = "https://ntfy.sh/&lt;topic&gt;"   # where closes and new lookout links are pushed</span>
+</span><span data-line="2102"><span class="sd">        drop_zones = ["~/deploys/site"]  # checkouts a deploy rewrites: their dirt is never a session's work (#321)</span>
+</span><span data-line="2103"><span class="sd">        pressure_below_percent = 10  # tick proposes closing finished sessions below this; 0 (default) = off (#216)</span>
+</span><span data-line="2104"><span class="sd">        pressure_every_hours = 6     # at most one such proposal this often</span>
+</span><span data-line="2105"><span class="sd">        recent_days = 30           # record each closed session for a finder; 0 (default) = off (#514)</span>
+</span><span data-line="2106">
+</span><span data-line="2107"><span class="sd">        [guard.oom]</span>
+</span><span data-line="2108"><span class="sd">        protected = -300</span>
+</span><span data-line="2109"><span class="sd">        busy = 300</span>
+</span><span data-line="2110"><span class="sd">        waiting = 500</span>
+</span><span data-line="2111"><span class="sd">        idle = 800</span>
+</span><span data-line="2112">
+</span><span data-line="2113"><span class="sd">    A key the table does not know is an error, as in ``[attention]``.</span>
+</span><span data-line="2114"><span class="sd">    """</span>
+</span><span data-line="2115">    <span class="n">file</span> <span class="o">=</span> <span class="n">config_path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="2116">    <span class="n">table</span> <span class="o">=</span> <span class="n">_loaded</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">GUARD_KEY</span><span class="p">)</span>
+</span><span data-line="2117">    <span class="k">if</span> <span class="n">table</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="2118">        <span class="k">return</span> <span class="n">GuardSettings</span><span class="p">()</span>
+</span><span data-line="2119">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+</span><span data-line="2120">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2">: [</span><span class="si">{</span><span class="n">GUARD_KEY</span><span class="si">}</span><span class="s2">] must be a table"</span><span class="p">)</span>  <span class="c1"># noqa: TRY004</span>
+</span><span data-line="2121">    <span class="n">sizes</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="2122">        <span class="s2">"min_available"</span><span class="p">:</span> <span class="s2">"min_available_mb"</span><span class="p">,</span>
+</span><span data-line="2123">        <span class="s2">"session_mb"</span><span class="p">:</span> <span class="s2">"session_mb"</span><span class="p">,</span>
+</span><span data-line="2124">        <span class="s2">"reserve"</span><span class="p">:</span> <span class="s2">"reserve_mb"</span><span class="p">,</span>
+</span><span data-line="2125">    <span class="p">}</span>
+</span><span data-line="2126">    <span class="n">known</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="2127">        <span class="s2">"protect"</span><span class="p">,</span>
+</span><span data-line="2128">        <span class="s2">"max_sessions"</span><span class="p">,</span>
+</span><span data-line="2129">        <span class="s2">"min_available"</span><span class="p">,</span>
+</span><span data-line="2130">        <span class="s2">"session_mb"</span><span class="p">,</span>
+</span><span data-line="2131">        <span class="s2">"reserve"</span><span class="p">,</span>
+</span><span data-line="2132">        <span class="s2">"idle_hours"</span><span class="p">,</span>
+</span><span data-line="2133">        <span class="s2">"archive_quiet_minutes"</span><span class="p">,</span>
+</span><span data-line="2134">        <span class="s2">"require_done"</span><span class="p">,</span>
+</span><span data-line="2135">        <span class="s2">"reap"</span><span class="p">,</span>
+</span><span data-line="2136">        <span class="s2">"max_closes"</span><span class="p">,</span>
+</span><span data-line="2137">        <span class="s2">"notify"</span><span class="p">,</span>
+</span><span data-line="2138">        <span class="s2">"drop_zones"</span><span class="p">,</span>
+</span><span data-line="2139">        <span class="s2">"pressure_below_percent"</span><span class="p">,</span>
+</span><span data-line="2140">        <span class="s2">"pressure_every_hours"</span><span class="p">,</span>
+</span><span data-line="2141">        <span class="s2">"recent_days"</span><span class="p">,</span>
+</span><span data-line="2142">        <span class="s2">"oom"</span><span class="p">,</span>
+</span><span data-line="2143">    <span class="p">}</span>
+</span><span data-line="2144">    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">table</span><span class="p">)</span> <span class="o">-</span> <span class="n">known</span><span class="p">)</span>
+</span><span data-line="2145">    <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+</span><span data-line="2146">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="2147">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2">: [</span><span class="si">{</span><span class="n">GUARD_KEY</span><span class="si">}</span><span class="s2">] has no </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">; "</span>
+</span><span data-line="2148">            <span class="sa">f</span><span class="s2">"it knows </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">known</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="2149">        <span class="p">)</span>
+</span><span data-line="2150">    <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sizes</span><span class="p">}</span>
+</span><span data-line="2151">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2152">        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">attr</span> <span class="ow">in</span> <span class="n">sizes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="2153">            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">table</span><span class="p">:</span>
+</span><span data-line="2154">                <span class="n">values</span><span class="p">[</span><span class="n">attr</span><span class="p">]</span> <span class="o">=</span> <span class="n">_megabytes</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">)</span>
+</span><span data-line="2155">        <span class="n">protect</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"protect"</span><span class="p">,</span> <span class="p">[])</span>
+</span><span data-line="2156">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">protect</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">protect</span><span class="p">):</span>
+</span><span data-line="2157">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"protect must be a list of session names"</span><span class="p">)</span>
+</span><span data-line="2158">        <span class="n">zones</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"drop_zones"</span><span class="p">,</span> <span class="p">[])</span>
+</span><span data-line="2159">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">zones</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">z</span> <span class="ow">in</span> <span class="n">zones</span><span class="p">):</span>
+</span><span data-line="2160">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"drop_zones must be a list of folders"</span><span class="p">)</span>
+</span><span data-line="2161">        <span class="k">for</span> <span class="n">zone</span> <span class="ow">in</span> <span class="n">zones</span><span class="p">:</span>
+</span><span data-line="2162">            <span class="n">_check_drop_zone</span><span class="p">(</span><span class="n">zone</span><span class="p">)</span>
+</span><span data-line="2163">        <span class="n">oom</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"oom"</span><span class="p">,</span> <span class="p">{})</span>
+</span><span data-line="2164">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">oom</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+</span><span data-line="2165">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"[guard.oom] must be a table"</span><span class="p">)</span>  <span class="c1"># noqa: TRY004</span>
+</span><span data-line="2166">        <span class="n">notify</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"notify"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="2167">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">notify</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span data-line="2168">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"notify must be a URL, not </span><span class="si">{</span><span class="n">notify</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>  <span class="c1"># noqa: TRY004 -- input</span>
+</span><span data-line="2169">        <span class="k">return</span> <span class="n">GuardSettings</span><span class="p">(</span>
+</span><span data-line="2170">            <span class="n">protect</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">protect</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()),</span>
+</span><span data-line="2171">            <span class="n">drop_zones</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">z</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">z</span> <span class="ow">in</span> <span class="n">zones</span> <span class="k">if</span> <span class="n">z</span><span class="o">.</span><span class="n">strip</span><span class="p">()),</span>
+</span><span data-line="2172">            <span class="n">oom</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">DFLT_OOM_TIERS</span><span class="p">,</span> <span class="o">**</span><span class="n">oom</span><span class="p">},</span>
+</span><span data-line="2173">            <span class="o">**</span><span class="n">values</span><span class="p">,</span>
+</span><span data-line="2174">        <span class="p">)</span>
+</span><span data-line="2175">    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="2176">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2">: [</span><span class="si">{</span><span class="n">GUARD_KEY</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -2346,7 +2445,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=ecc16952"></script>
+      <script src="../../_static/documentation_options.js?v=04dbca90"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

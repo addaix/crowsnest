@@ -43,6 +43,7 @@
    agents
    assistant
    attention
+   autotrust
    blocked
    cadence
    canary

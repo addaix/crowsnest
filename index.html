@@ -72,6 +72,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.agents.html">crowsnest.agents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.assistant.html">crowsnest.assistant</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.autotrust.html">crowsnest.autotrust</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.blocked.html">crowsnest.blocked</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.cadence.html">crowsnest.cadence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.canary.html">crowsnest.canary</a></li>
@@ -170,6 +171,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#which-claude-gets-started">Which <code class="docutils literal notranslate"><span class="pre">claude</span></code> gets started</a></li>
 <li><a class="reference internal" href="#which-model-a-spawned-session-starts-on">Which model a spawned session starts on</a></li>
 <li><a class="reference internal" href="#which-permission-mode-a-spawned-session-starts-in">Which permission mode a spawned session starts in</a></li>
+<li><a class="reference internal" href="#folders-a-spawn-trusts-by-itself-559">Folders a spawn trusts by itself (#559)</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#landing-in-order-across-repositories">Landing in order across repositories</a></li>
@@ -502,6 +504,26 @@ data-aria-dark="Switch to auto color mode">
 </span></pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">--permission-mode</span> <span class="pre">MODE</span></code> on <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">spawn</span></code> (or <code class="docutils literal notranslate"><span class="pre">permission_mode=</span></code> in Python) overrides both for one spawn. <code class="docutils literal notranslate"><span class="pre">bypass</span></code> is emitted as <code class="docutils literal notranslate"><span class="pre">--dangerously-skip-permissions</span></code>, which Claude Code refuses as root unless <code class="docutils literal notranslate"><span class="pre">IS_SANDBOX=1</span></code> is set (#101). So as root crowsnest passes it only where it will work: <code class="docutils literal notranslate"><span class="pre">IS_SANDBOX=1</span></code> is in the environment of the spawn (crowsnest hands it on to the new session), or the config file says <code class="docutils literal notranslate"><span class="pre">root_bypass_ok</span> <span class="pre">=</span> <span class="pre">true</span></code>, for a <code class="docutils literal notranslate"><span class="pre">claude_bin</span></code> launcher that sets the variable itself (#161). Anywhere else an explicit <code class="docutils literal notranslate"><span class="pre">--permission-mode</span> <span class="pre">bypass</span></code> is refused, and an inherited or configured one is dropped with a warning naming these two fixes. An unknown mode name is refused before anything starts.</p>
+</section>
+<section id="folders-a-spawn-trusts-by-itself-559">
+<h3>Folders a spawn trusts by itself (#559)<a class="headerlink" href="#folders-a-spawn-trusts-by-itself-559" title="Link to this heading">#</a></h3>
+<p>A spawn or revive into a folder the account has never trusted is refused, because the new session would stop at Claude Code’s trust dialog. <code class="docutils literal notranslate"><span class="pre">--trust</span></code> records the trust instead. The dialog exists because a folder’s own <code class="docutils literal notranslate"><span class="pre">.claude</span></code> settings, hooks and MCP servers run code. That is a real risk for other people’s repositories and for downloaded data, and none for your own repositories.</p>
+<p>So you can name where your own repositories live:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[trust]</span>
+</span><span data-line="2"><span class="n">roots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"~/projects"</span><span class="p">]</span><span class="w">                  </span><span class="c1"># default []: OFF</span>
+</span><span data-line="3"><span class="n">exclude</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"forks"</span><span class="p">,</span><span class="w"> </span><span class="s2">"_tmp"</span><span class="p">,</span><span class="w"> </span><span class="s2">"misc"</span><span class="p">]</span><span class="w">     </span><span class="c1"># the default; paths relative to each root</span>
+</span><span data-line="4"><span class="n">owners</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"me"</span><span class="p">,</span><span class="w"> </span><span class="s2">"my-org"</span><span class="p">]</span><span class="w">               </span><span class="c1"># default: the rendered owners table</span>
+</span></pre></div>
+</div>
+<p>Under a root, a spawn or revive (and so the watchdog and <code class="docutils literal notranslate"><span class="pre">revive-killed</span></code>) records the trust as <code class="docutils literal notranslate"><span class="pre">--trust</span></code> does, but only for a folder that passes every one of these:</p>
+<ul class="simple">
+<li><p>it is under no <code class="docutils literal notranslate"><span class="pre">exclude</span></code> path (letter case ignored);</p></li>
+<li><p>it is inside a git working tree under that root, and is either that tree’s root or a folder holding files the tree tracks (a downloaded folder dropped inside a repository is not the repository’s);</p></li>
+<li><p>that tree has an <code class="docutils literal notranslate"><span class="pre">origin</span></code>, and every one of its remotes (a fork’s <code class="docutils literal notranslate"><span class="pre">upstream</span></code> too) is a GitHub repository of one of <code class="docutils literal notranslate"><span class="pre">owners</span></code>.</p></li>
+</ul>
+<p>A folder with no origin, or one outside GitHub, is never trusted this way. Without <code class="docutils literal notranslate"><span class="pre">--trust</span></code>, a spawn answers only the trust dialog for its folder, and the add-directory dialog when every added folder is trusted this way. It never answers the external-imports dialog, and no spawn ever approves an MCP server. A root that holds the home folder, or one every user can write to, is refused. A malformed <code class="docutils literal notranslate"><span class="pre">[trust]</span></code> table is a warning, and spawns behave as if it were off. The default <code class="docutils literal notranslate"><span class="pre">owners</span></code> are read from the owners table rendered at <code class="docutils literal notranslate"><span class="pre">$PRIV_OWNERS</span></code> (else <code class="docutils literal notranslate"><span class="pre">~/.config/priv/owners.json</span></code>): every owner whose <code class="docutils literal notranslate"><span class="pre">merge</span></code> kind is not <code class="docutils literal notranslate"><span class="pre">no</span></code>. Without that file and without the key, nothing is trusted.</p>
+<p><strong>It is off by default, and only you turn it on, in your own config file: an agent never edits that line.</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">trust</span> <span class="pre">--audit</span></code> is read-only. For each local account, it lists the git working trees under the roots that the account has not trusted, each with whether the setting would trust it and why not. Pass roots (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">trust</span> <span class="pre">--audit</span> <span class="pre">~/projects</span></code>) and <code class="docutils literal notranslate"><span class="pre">--owners</span> <span class="pre">a,b</span></code> to look before turning it on.</p>
 </section>
 </section>
 <section id="landing-in-order-across-repositories">
@@ -850,7 +872,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-08 14:14 UTC from <a href="https://github.com/addaix/crowsnest/commit/b631adf743276b78bc89187343219fd1f5cfb833">b631adf</a> (main) · crowsnest 0.0.317 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-08 17:48 UTC from <a href="https://github.com/addaix/crowsnest/commit/0d57960740cce95a36cdc5464a2f6259342cd2db">0d57960</a> (main) · crowsnest 0.0.318 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -885,7 +907,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=ecc16952"></script>
+      <script src="_static/documentation_options.js?v=04dbca90"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
