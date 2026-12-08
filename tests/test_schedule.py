@@ -373,3 +373,45 @@ def test_against_the_real_whenthen_in_a_scratch_root(tmp_path, monkeypatch):
     assert stored["policy"]["overlap"] == "skip" and stored["policy"]["timeout_s"] == 900
     assert stored["confirmed_by"] == "me"
     schedule.remove("weekly-review", scheduler=sched)
+
+
+# --------------------------------------------------------------------------------------
+# #375: a per-schedule --max-live
+
+
+def test_max_live_is_written_into_the_run_and_read_back_by_the_listing():
+    sched = FakeScheduler()
+    _add(sched, max_live=4)
+    argv = shlex.split(sched.added[0]["command"])
+    assert "--max-live=4" in argv and argv[-1] == "--prompt=go"
+    (row,) = schedule.schedules(scheduler=sched)
+    assert row["max_live"] == 4
+
+
+def test_without_max_live_the_run_and_row_keep_the_default():
+    sched = FakeScheduler()
+    _add(sched)
+    assert not any(
+        a.startswith("--max-live") for a in shlex.split(sched.added[0]["command"])
+    )
+    (row,) = schedule.schedules(scheduler=sched)
+    assert row["max_live"] == schedule.MAX_LIVE
+
+
+def test_a_negative_max_live_is_refused():
+    with pytest.raises(ValueError, match="--max-live"):
+        _add(FakeScheduler(), max_live=-1)
+
+
+def test_a_scheduled_spawn_honours_its_max_live(monkeypatch, capsys):
+    open_runs = [
+        _session("weekly-review-20261123-0900"),
+        _session("weekly-review-20261130-0900"),
+    ]
+    started, _ = _stub_spawn(monkeypatch, open_runs)
+    with pytest.raises(SystemExit):
+        cli.spawn("weekly-review", cwd="/w", prompt="go", scheduled=True)
+    assert started == []
+    capsys.readouterr()
+    cli.spawn("weekly-review", cwd="/w", prompt="go", scheduled=True, max_live=3)
+    assert len(started) == 1 and started[0]["name"].startswith("weekly-review-")
