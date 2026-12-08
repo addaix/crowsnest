@@ -21,9 +21,15 @@ class FakeScheduler:
         self.history: dict[str, list[dict]] = {}
         self.added: list[dict] = []
 
-    def add(self, name, *, command, every, overlap, replace, dry_run):
+    def add(self, name, *, command, every, overlap, replace, dry_run, **retry):
         self.added.append(
-            {"name": name, "command": command, "every": every, "dry_run": dry_run}
+            {
+                "name": name,
+                "command": command,
+                "every": every,
+                "dry_run": dry_run,
+                **retry,
+            }
         )
         if name in self.jobs and not replace:
             raise ValueError(f"a job named {name!r} exists")
@@ -359,3 +365,42 @@ def test_a_session_name_starting_with_a_dash_is_refused_at_add():
     sched = FakeScheduler()
     with pytest.raises(ValueError, match="cannot start with '-'"):
         standing.add("-foo", "x", every="2h", scheduler=sched)
+
+
+# --------------------------------------------------------------------------------------
+# #373: a slug collision never overwrites another session's watch; a refused tick retries
+
+
+def test_replace_refuses_another_sessions_watch_with_the_same_slug():
+    sched = FakeScheduler()
+    standing.add("burn-tw-addaix", "scan", every="2h", scheduler=sched)
+    with pytest.raises(ValueError, match="'burn-tw-addaix''s standing watch"):
+        standing.add("Burn TW/addaix", "other", every="2h", replace=True, scheduler=sched)
+    (job,) = sched.jobs.values()
+    assert standing.target_of(job["task"]["argv"]) == "burn-tw-addaix"
+
+
+def test_replace_of_ones_own_watch_still_works():
+    sched = FakeScheduler()
+    standing.add("cn-mac", "a", every="2h", scheduler=sched)
+    standing.add("cn-mac", "b", every="30m", replace=True, scheduler=sched)
+    (job,) = sched.jobs.values()
+    assert job["task"]["argv"][-1] == "--text=b"
+
+
+def test_a_job_that_is_not_a_watch_is_never_touched():
+    sched = FakeScheduler()
+    sched.jobs["standing-cn-mac"] = {
+        "name": "standing-cn-mac",
+        "trigger": {"kind": "every", "seconds": 7200},
+        "task": {"kind": "command", "argv": ["rsync", "-a"]},
+    }
+    with pytest.raises(ValueError, match="not a standing watch"):
+        standing.add("cn-mac", "a", every="2h", replace=True, scheduler=sched)
+
+
+def test_a_tick_is_retried_within_its_period():
+    sched = FakeScheduler()
+    standing.add("cn-mac", "a", every="30m", scheduler=sched)
+    assert sched.added[-1]["retry"] == standing.TICK_RETRIES
+    assert sched.added[-1]["retry_after"] == "600s"
