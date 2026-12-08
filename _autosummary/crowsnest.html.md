@@ -318,7 +318,7 @@ prefix: an id that happens to begin another session’s id would otherwise be am
 * **Return type:**
   [`LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession)
 
-### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, background=None, memory=False, \_pages=None)
+### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, background=None, memory=False, watches=False, scheduler=None, \_pages=None)
 
 Every live session, most urgent first, each with a clipped view of its activity.
 
@@ -365,6 +365,10 @@ checkouts are not here), and a failure leaves the rows unmarked and says why in
 `memory=True` (#516, off by default: it costs one `ps` call) gives each session of
 this machine an `rss_mb`, the resident size of its process tree
 ([`crowsnest.memory`](crowsnest.memory.html.md#module-crowsnest.memory)); a session on another machine gets none.
+
+`watches=True` (#373, off by default: it reads whenthen) gives a session whose
+standing watch is overdue a `watch_overdue` field, the names of those watches
+([`crowsnest.standing.overdue_by_session()`](crowsnest.standing.html.md#crowsnest.standing.overdue_by_session); `scheduler` is its seam).
 
 A session holding a live claim on GitHub (`claim()`, ADR 0002) gets a `claims`
 field, the URLs it holds, from this machine’s record (`claims_store`); nothing is

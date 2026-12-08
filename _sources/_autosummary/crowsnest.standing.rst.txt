@@ -28,6 +28,7 @@ crowsnest.standing
       job_rows
       last_ok
       overdue
+      overdue_by_session
       period_of
       remove
       retry_after

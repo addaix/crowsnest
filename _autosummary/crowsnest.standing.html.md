@@ -48,6 +48,7 @@ optionally, `runs`) functions
 | [`job_rows`](#crowsnest.standing.job_rows)(scheduler, row_of)                         | `row_of(shown, runs)` for every whenthen job it does not return `None` for.                                                                                                                                                                       |
 | [`last_ok`](#crowsnest.standing.last_ok)(runs)                                       | When the newest successful run started (whenthen's runs come newest first).                                                                                                                                                                       |
 | [`overdue`](#crowsnest.standing.overdue)(job, runs, \*[, now])                       | By how much a watch has gone without a good run past its period and grace.                                                                                                                                                                        |
+| [`overdue_by_session`](#crowsnest.standing.overdue_by_session)(\*[, scheduler, now])            | `{session: [overdue watch names]}` for the roster's mark (#373); `{}` when whenthen is not installed or cannot be read, since a mark must never cost the roster.                                                                                  |
 | [`period_of`](#crowsnest.standing.period_of)(trigger)                                  | A whenthen trigger's period when it has a fixed one (`every`), else `None`.                                                                                                                                                                       |
 | [`remove`](#crowsnest.standing.remove)(name, \*[, scheduler])                       | Stop a standing watch (whenthen keeps its definition aside).                                                                                                                                                                                      |
 | [`retry_after`](#crowsnest.standing.retry_after)(every)                                  | How long a refused tick waits before its retry: a third of the period, at most [`TICK_RETRY_AFTER_S`](#crowsnest.standing.TICK_RETRY_AFTER_S) and at least a minute; `None` when `every` is not a plain period (then no retry is asked for). |
@@ -202,6 +203,17 @@ True
 
 * **Return type:**
   [`timedelta`](https://docs.python.org/3/library/datetime.html#datetime.timedelta) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.standing.overdue_by_session(, scheduler=None, now=None)
+
+`{session: [overdue watch names]}` for the roster’s mark (#373); `{}` when
+whenthen is not installed or cannot be read, since a mark must never cost the roster.
+
+One `ls` (cheap: it carries each job’s command), then `show` and `runs` only for
+the jobs that are standing watches, not for every whenthen job on the machine.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### crowsnest.standing.period_of(trigger)
 
