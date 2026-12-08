@@ -15,6 +15,7 @@ crowsnest.standing
       RUNS_READ
       COMPACT_REMINDER
       TICK_RETRIES
+      TICK_RETRY_ON
       TICK_RETRY_AFTER_S
    
    .. rubric:: Functions

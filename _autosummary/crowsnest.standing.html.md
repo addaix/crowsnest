@@ -36,6 +36,7 @@ optionally, `runs`) functions
 | [`RUNS_READ`](#crowsnest.standing.RUNS_READ)          | `show` gives three, and three refused ticks (a session waiting on its person) would hide an older success.                           |
 | [`COMPACT_REMINDER`](#crowsnest.standing.COMPACT_REMINDER)   | What a compacted session is told about the timers a compaction may have lost (#373).                                                 |
 | [`TICK_RETRIES`](#crowsnest.standing.TICK_RETRIES)       | the session waits on its person) is tried again this many times within its period, so a watch is not lost for a whole period (#373). |
+| [`TICK_RETRY_ON`](#crowsnest.standing.TICK_RETRY_ON)      | `crowsnest tell` exits 2 when it was refused and sent nothing (the session waiting on its person, not found).                        |
 | [`TICK_RETRY_AFTER_S`](#crowsnest.standing.TICK_RETRY_AFTER_S) | The longest wait before such a retry; a short period waits a third of itself instead.                                                |
 
 ### Functions
@@ -109,6 +110,16 @@ times within its period, so a watch is not lost for a whole period (#373).
 
 The longest wait before such a retry; a short period waits a third of itself instead.
 
+### crowsnest.standing.TICK_RETRY_ON *= '2'*
+
+`crowsnest tell` exits 2 when it was refused and
+sent nothing (the session waiting on its person, not found). Any other failure may
+come after the message went out, so it is not retried: a retry would send it twice
+(#547). whenthen’s `retry_on` (addaix/whenthen#102) also leaves a timeout alone.
+
+* **Type:**
+  The exit code a tick is retried on
+
 ### crowsnest.standing.add(session, text, , every, label='', home='', replace=False, dry_run=False, scheduler=None, binary='crowsnest')
 
 Keep a standing watch: tell `session` `text` every `every` (`30m`, `2h`).
@@ -117,8 +128,9 @@ Returns whenthen’s answer (its `echo` line says when it next fires; its
 `warnings` say when nothing will run it) plus `name` and `session`. `home`
 is the session’s Claude Code home, pinned into each tick. `replace` overwrites a
 watch of the same name, never another session’s (`_check_not_anothers()`);
-`dry_run` checks and stores nothing. A refused tick is retried within its period
-([`TICK_RETRIES`](#crowsnest.standing.TICK_RETRIES), [`retry_after()`](#crowsnest.standing.retry_after) apart).
+`dry_run` checks and stores nothing. A refused tick (exit 2, nothing sent) is
+retried within its period ([`TICK_RETRIES`](#crowsnest.standing.TICK_RETRIES), [`retry_after()`](#crowsnest.standing.retry_after) apart); any other
+failure is not, since the message may have gone ([`TICK_RETRY_ON`](#crowsnest.standing.TICK_RETRY_ON)).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
