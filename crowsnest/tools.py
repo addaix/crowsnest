@@ -425,6 +425,14 @@ def memory(*, top: int | None = None, ps=None, sessions=None, machine=None) -> d
     )
 
 
+def memory_kill_orphans(targets, **seams) -> dict:
+    """SIGTERM those ``(pid, token)`` that :func:`memory_orphans` still lists now (#547);
+    the others are kept, with why (:func:`crowsnest.memory.kill_orphans`)."""
+    from crowsnest import memory as _memory
+
+    return _memory.kill_orphans(targets, **seams)
+
+
 def memory_orphans(*, ps=None, env=None, names=None, command=None) -> dict:
     """The processes sessions left running after they exited (#518), with one ``kill``
     line to propose, never run. Read-only (:func:`crowsnest.memory.orphans`)."""

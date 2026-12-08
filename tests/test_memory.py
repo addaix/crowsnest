@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from crowsnest import memory, tools
 from crowsnest.registry import LiveSession
 
@@ -149,7 +151,9 @@ def test_an_adopted_process_whose_session_is_gone_is_listed_with_its_whole_tree(
     row = got["orphans"][0]
     assert row["rss_mb"] == 3.0 and row["session"] == "cn-burn"
     assert row["session_id"].startswith("0e4a606e")
-    assert got["kill"] == "kill 60 61"  # the whole tree, not only its top
+    assert (
+        got["kill"] == "crowsnest memory --orphans --kill 60:0e4a606e,61:0e4a606e"
+    )  # the whole tree, not only its top
 
 
 def test_nothing_left_behind_gives_no_kill_line():
@@ -166,7 +170,10 @@ def test_a_session_with_no_record_is_said_so():
     got = _orphans(names=lambda sid: "")
     lines = _orph.orphan_lines(got)
     assert "from a session no record names (0e4a606e)" in lines[0]
-    assert lines[-1] == "  kill 60 61" and "nothing was killed" in lines[-2]
+    assert (
+        lines[-1] == "  crowsnest memory --orphans --kill 60:0e4a606e,61:0e4a606e"
+        and "nothing was killed" in lines[-2]
+    )
 
 
 def test_an_environment_without_a_session_id_still_counts_by_pid():
@@ -240,7 +247,7 @@ def test_a_dead_sessions_dev_server_is_still_listed_with_its_children():
         ps=lambda: listing, env=lambda pid: "CLAUDE_PID=30" if pid == 60 else ""
     )
     assert [o["pid"] for o in got["orphans"]] == [60]
-    assert got["kill"] == "kill 60 61 62"
+    assert got["kill"].endswith("--kill 60:p30,61:p30,62:p30")
 
 
 # Linux shows a versioned install as its bare version (#547 review, seen on a server).
@@ -279,9 +286,9 @@ def test_the_tree_this_command_runs_in_is_never_listed():
     assert got["orphans"] == []
 
 
-def test_the_kill_line_warns_that_pids_are_reused():
+def test_the_kill_line_says_it_checks_again():
     lines = _orph.orphan_lines(_orphans())
-    assert "pid is reused" in lines[-2]
+    assert "lists them again first" in lines[-2]
 
 
 def test_node_with_flags_or_a_spaced_path_running_claude_is_a_live_session():
@@ -297,3 +304,62 @@ def test_node_with_flags_or_a_spaced_path_running_claude_is_a_live_session():
         command=cmds.get,
     )
     assert got["orphans"] == []
+
+
+# --- #547 item 4: --kill lists again before it signals ---------------------------------
+
+
+def _kill(targets, **kw):
+    kw.setdefault("ps", lambda: _LISTING)
+    kw.setdefault("env", lambda pid: _ENVS.get(pid, ""))
+    kw.setdefault("names", lambda sid: "")
+    kw.setdefault("command", lambda pid: "node server.js")
+    kw.setdefault("me", 999)
+    return _orph.kill_orphans(targets, **kw)
+
+
+def test_kill_signals_only_what_is_still_the_listed_orphan():
+    sent = []
+    got = _kill(
+        [(60, "0e4a606e"), (61, "0e4a606e"), (40, "p30"), (95, "p30")],
+        signal_with=lambda pid, sig: sent.append(pid),
+    )
+    assert sent == [60, 61]  # 40 is a live session, 95 is Claude Code
+    assert set(got["kept"]) == {40, 95}
+
+
+def test_kill_keeps_a_pid_reused_by_another_sessions_leftover():
+    # the line said 60 was session 0e4a606e's; now 60 is another gone session's server
+    sent = []
+    got = _kill(
+        [(60, "deadbeef"), (61, "")],
+        signal_with=lambda pid, sig: sent.append(pid),
+    )
+    assert sent == []
+    assert "now a different process" in got["kept"][60]
+    assert "no token" in got["kept"][61]
+
+
+def test_kill_reports_a_pid_already_gone():
+    def gone(pid, sig):
+        raise ProcessLookupError
+
+    got = _kill([(60, "0e4a606e")], signal_with=gone)
+    assert got == {"killed": [], "kept": {60: "already gone"}}
+
+
+def test_the_cli_kill_needs_orphans_and_goes_through_the_recheck(monkeypatch, capsys):
+    from crowsnest import tools
+    from crowsnest.__main__ import main
+
+    asked = []
+    monkeypatch.setattr(
+        tools,
+        "memory_kill_orphans",
+        lambda pids: asked.append(pids) or {"killed": [p for p, _ in pids], "kept": {}},
+    )
+    main(["memory", "--orphans", "--kill", "60:0e4a606e,61:p30"])
+    assert asked == [[(60, "0e4a606e"), (61, "p30")]]
+    assert "sent SIGTERM to 60 61" in capsys.readouterr().out
+    with pytest.raises((ValueError, SystemExit)):
+        main(["memory", "--kill", "60"])

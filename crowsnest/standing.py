@@ -31,7 +31,7 @@ import re
 import shlex
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
-from pathlib import PurePath
+from pathlib import Path, PurePath
 
 #: The prefix of the jobs :func:`add` names.
 PREFIX = "standing-"
@@ -196,6 +196,23 @@ def target_of(argv: Sequence[str]) -> str | None:
         elif not arg.startswith("-"):
             return arg
     return None
+
+
+def home_of(argv: Sequence[str]) -> str:
+    """The Claude Code home a watch's tick pins (``--home``), ``""`` when none.
+
+    >>> home_of(tell_argv('cn', 'x', home='/h/.claude')), home_of(tell_argv('cn', 'x'))
+    ('/h/.claude', '')
+    >>> home_of(['crowsnest', 'tell', 'cn', '--home', '/h2', '--text', 'x'])
+    '/h2'
+    """
+    args = list(crowsnest_args(argv) or ())
+    for i, arg in enumerate(args):
+        if arg.startswith("--home="):
+            return arg.removeprefix("--home=")
+        if arg == "--home" and i + 1 < len(args):
+            return args[i + 1]
+    return ""
 
 
 def period_of(trigger: Mapping) -> timedelta | None:
@@ -412,10 +429,12 @@ def retry_after(every: str) -> str | None:
     return f"{wait}s" if wait >= 60 else None
 
 
-def _check_not_anothers(sched, name: str, session: str) -> None:
+def _check_not_anothers(sched, name: str, session: str, *, home: str = "") -> None:
     """Refuse when job ``name`` exists and is not ``session``'s watch: two session names
     can slug to one job name (``Burn TW/addaix``, ``burn-tw-addaix``), and ``--replace``
-    would then overwrite the other session's watch (#373)."""
+    would then overwrite the other session's watch (#373). The same name in two Claude
+    Code homes (two accounts) is two sessions: when both watches pin a home and the
+    homes differ, it is refused too (#547)."""
     try:
         shown = sched.show(name)
     except (ValueError, KeyError, OSError):
@@ -429,6 +448,13 @@ def _check_not_anothers(sched, name: str, session: str) -> None:
         raise ValueError(
             f"{name!r} is {watch.get('session')!r}'s standing watch, and {session!r} "
             "slugs to the same name: give this one a --label"
+        )
+    task = (shown.get("job") or {}).get("task") or {}
+    theirs = home_of(task.get("argv") or [])
+    if home and theirs and Path(theirs).expanduser() != Path(home).expanduser():
+        raise ValueError(
+            f"{name!r} is the standing watch of {session!r} in another home ({theirs}): "
+            "give this one a --label"
         )
 
 
@@ -465,7 +491,7 @@ def add(
         raise ValueError(f"a session name cannot start with '-': {session!r}")
     name = job_name(session, label)
     sched = scheduler or dflt_scheduler()
-    _check_not_anothers(sched, name, session)
+    _check_not_anothers(sched, name, session, home=str(home or ""))
     wait = retry_after(every)
     out = sched.add(
         name,
