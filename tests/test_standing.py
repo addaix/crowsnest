@@ -452,3 +452,30 @@ def test_overdue_by_session_never_fails_the_roster():
             raise RuntimeError("whenthen store unreadable")
 
     assert standing.overdue_by_session(scheduler=Broken()) == {}
+
+
+# --------------------------------------------------------------------------------------
+# #373: a compacted session is told its watches
+
+
+def test_compact_note_names_the_sessions_watches_and_the_reminder():
+    sched = _ListingScheduler()
+    standing.add("cn-mac", "scan", every="2h", scheduler=sched)
+    standing.add("cn-tw", "scan", every="2h", scheduler=sched)
+    sched.shown.clear()  # add's own collision check shows the job
+    note = standing.compact_note("cn-mac", scheduler=sched, now=T0 + timedelta(hours=6))
+    lines = note.splitlines()
+    assert lines[0].startswith("Your standing watches")
+    assert lines[1].startswith("- standing-cn-mac") and lines[1].endswith("OVERDUE")
+    assert "standing-cn-tw" not in note
+    assert lines[-1] == standing.COMPACT_REMINDER
+    assert "standing-cn-tw" not in sched.shown  # read only this session's watch
+
+
+def test_compact_note_says_nothing_without_watches_or_whenthen():
+    class Broken:
+        def ls(self):
+            raise RuntimeError("no store")
+
+    assert standing.compact_note("cn-mac", scheduler=_ListingScheduler()) == ""
+    assert standing.compact_note("cn-mac", scheduler=Broken()) == ""

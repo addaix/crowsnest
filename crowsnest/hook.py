@@ -330,6 +330,26 @@ def _record_session(
         _log(f"ledger {name!r} sessions: {exc!r}")
 
 
+def compacted(payload: dict, *, home: str | Path | None = None, scheduler=None) -> str:
+    """What ``crowsnest hook compacted`` prints (a ``SessionStart`` hook on ``compact``,
+    #373): the session's standing watches and a reminder that its own timers may be
+    gone (:func:`crowsnest.standing.compact_note`). ``""`` when it has no watch, or on any
+    failure: Claude Code puts this output in the session's context, so silence is cheap.
+    """
+    try:
+        from crowsnest.standing import compact_note
+
+        payload = payload if isinstance(payload, dict) else {}
+        session_id = str(payload.get("session_id") or "")
+        if not session_id:
+            return ""
+        name, _ = _identify(session_id, str(payload.get("cwd") or ""), home=home)
+        return compact_note(name, scheduler=scheduler) if name else ""
+    except Exception as exc:  # noqa: BLE001 -- a hook may not break a session
+        _log(f"compacted: {exc!r}")
+        return ""
+
+
 #: Set to ``1`` in a session crowsnest starts for itself; its hooks then record nothing.
 QUIET_ENV_VAR = "CROWSNEST_QUIET_HOOKS"
 

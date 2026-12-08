@@ -68,7 +68,8 @@ def test_hooks_are_added_to_a_fresh_settings_file(tmp_path):
     settings = _settings(home)
     assert _commands(settings, "Stop") == ["crowsnest hook stop"]
     assert _commands(settings, "Notification") == ["crowsnest hook notification"]
-    assert "SessionStart" not in settings["hooks"]
+    # only the compact note (#373); the roster print stays in the project file
+    assert _commands(settings, "SessionStart") == ["crowsnest hook compacted"]
     project = json.loads((tmp_path / "cn" / ".claude" / "settings.json").read_text())
     assert project["hooks"]["SessionStart"][0]["matcher"] == "startup|clear|compact"
     assert _commands(project, "SessionStart") == ["crowsnest --brief"]
@@ -100,7 +101,9 @@ def test_the_roster_hook_never_lands_in_the_user_file(tmp_path):
     home = tmp_path / "claude"
     init(directory=tmp_path / "cn", home=home, store=tmp_path / "data", hooks=True)
     init(directory=tmp_path / "cn", home=home, store=tmp_path / "data", hooks=True)
-    assert "SessionStart" not in _settings(home)["hooks"]
+    user_start = _commands(_settings(home), "SessionStart")
+    assert "crowsnest --brief" not in user_start
+    assert user_start == ["crowsnest hook compacted"]  # #373, once after two inits
     project = json.loads((tmp_path / "cn" / ".claude" / "settings.json").read_text())
     assert _commands(project, "SessionStart") == ["crowsnest --brief"]
     assert "Stop" not in project["hooks"]
@@ -172,7 +175,7 @@ def test_a_command_under_a_different_matcher_is_not_duplicated():
         }
     }
     merged, added = merged_hooks(
-        already, [h for h in HOOKS if h["event"] == "SessionStart"]
+        already, [h for h in HOOKS if h["command"] == "crowsnest --brief"]
     )
     assert added == []
     assert merged == already

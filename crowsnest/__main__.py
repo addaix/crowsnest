@@ -1964,6 +1964,10 @@ def hook(event: str, *, home: str | None = None):
     they print the collisions for the session to read, and tell the sessions working on
     the other PRs. Off by default.
 
+    `compacted` is a `SessionStart` hook on `compact` (#373): it names the session's
+    standing watches, which survive a compaction, and reminds it that its own timers
+    (CronCreate, a Monitor) may not have. It prints nothing for a session with no watch.
+
     `pre-merge`, `pre-merge-api` and `pre-merge-tool` land in order across
     repositories (#309), `PreToolUse` hooks on `gh pr merge`, a `gh api` merge and the
     GitHub connector's merge tool: a PR whose description says
@@ -1976,6 +1980,12 @@ def hook(event: str, *, home: str | None = None):
         except ValueError:
             payload = {}  # `handle` logs the why; the hook still exits 0
         payload = payload if isinstance(payload, dict) else {}
+        if event == "compacted":
+            # A SessionStart hook on `compact`: its output reaches the session (#373).
+            text = _hook.compacted(payload, home=home)
+            if text:
+                print(text)
+            return
         if event in _dependsguard.KINDS:
             # A PreToolUse hook that may refuse a merge: land in order (#309).
             out = _dependsguard.hook_output(_dependsguard.handle(event, payload))
