@@ -1,4 +1,4 @@
-> built 2026-12-08 10:24 UTC from 60afb1f (main) · crowsnest 0.0.300. Details: build_info.json
+> built 2026-12-08 10:32 UTC from b1406e7 (main) · crowsnest 0.0.301. Details: build_info.json
 
 # index.html.md
 
@@ -391,6 +391,8 @@ crowsnest guard units --to /etc/systemd/system
 systemctl daemon-reload && systemctl enable --now crowsnest-guard.timer
 journalctl -u crowsnest-guard -n 40     # what it would close, and why it keeps the rest
 ```
+
+On a Mac, where there is no systemd, whenthen runs it instead (#381): `crowsnest guard schedule -d` shows the job, then `crowsnest guard schedule --confirmed-by <who asked>` adds it. Because a tick in `apply` mode ends sessions, the job needs to say who asked for it. `whenthen runs crowsnest-guard` lists its runs, and `whenthen rm crowsnest-guard` stops it.
 
 ```toml
 [guard]
@@ -4088,7 +4090,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_31847d93-931e-47d9-9c36-e2887dbf473f', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1343', 'RUNNER_NAME': 'GitHub Actions 1000012860', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_31847d93-931e-47d9-9c36-e2887dbf473f', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2154', 'GITHUB_SHA': '60afb1f98b25f72584ee103405d5afd0dc2c08af', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_c40068f2-4567-4ece-a653-b9626c8219e2', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_31847d93-931e-47d9-9c36-e2887dbf473f', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_31847d93-931e-47d9-9c36-e2887dbf473f', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '57c6a881e8f24333ae4b8cf32a6ef965', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48038723438', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_31847d93-931e-47d9-9c36-e2887dbf473f', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'e5070229-98a8-84ba-ba00-23cc168cca9d.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_31847d93-931e-47d9-9c36-e2887dbf473f', 'GITHUB_WORKFLOW_SHA': '60afb1f98b25f72584ee103405d5afd0dc2c08af', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:14093', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_31847d93-931e-47d9-9c36-e2887dbf473f', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-08T10:24:09Z", "package": {"name": "crowsnest", "version": "0.0.300", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "60afb1f98b25f72584ee103405d5afd0dc2c08af", "short_commit": "60afb1f", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/60afb1f98b25f72584ee103405d5afd0dc2c08af", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "60afb1f98b25f72584ee103405d5afd0dc2c08af", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48038723438", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48038723438", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.301", "relation": "behind", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 60afb1f98b25f72584ee103405d5afd0dc2c08af\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": false, "notes": ["The documented version (0.0.300) is behind the latest release on PyPI (0.0.301): \`pip install crowsnest\` gives newer code than these docs describe."]}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_576030d8-5361-4b66-b88d-9d12095930cc', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1351', 'RUNNER_NAME': 'GitHub Actions 1000012931', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_576030d8-5361-4b66-b88d-9d12095930cc', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1967', 'GITHUB_SHA': 'c4518d9f8a87766e00f3093283ae6d81e14b3d9c', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_36842ae7-f97c-4985-86c8-2d930d3b8e1c', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_576030d8-5361-4b66-b88d-9d12095930cc', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_576030d8-5361-4b66-b88d-9d12095930cc', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'cff2e08d23db4e749adcfee3a40dea43', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48040211531', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_576030d8-5361-4b66-b88d-9d12095930cc', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'f9590b86-6c23-8129-9217-250c488acb04.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_576030d8-5361-4b66-b88d-9d12095930cc', 'GITHUB_WORKFLOW_SHA': 'c4518d9f8a87766e00f3093283ae6d81e14b3d9c', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:14910', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_576030d8-5361-4b66-b88d-9d12095930cc', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-08T10:32:39Z", "package": {"name": "crowsnest", "version": "0.0.301", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "b1406e76d41008dbc757002f72dd1266027759be", "short_commit": "b1406e7", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/b1406e76d41008dbc757002f72dd1266027759be", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "c4518d9f8a87766e00f3093283ae6d81e14b3d9c", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48040211531", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48040211531", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.301", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout b1406e76d41008dbc757002f72dd1266027759be\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -10810,6 +10812,9 @@ One pressure check, for `guard tick`: the reading, the strain, and any proposal.
 
 `proposed` is the close line when one was made this time (`notified` says whether
 the push went out); `cooling` when a proposal was made within `every_hours`.
+`archive` is [`crowsnest.guard.finished()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.finished)’s `archive_command` (#381): the
+sessions that said they can be archived, closed with `close --archivable` so their
+claim is checked again when the person runs it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -14000,31 +14005,34 @@ optionally, `runs`) functions
 
 ### Module Attributes
 
-| [`PREFIX`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.PREFIX)      | The prefix of the jobs [`add()`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.add) names.                       |
-|--------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
-| [`SENDER`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.SENDER)      | Who a tick says it is from, as the session reads it.                                                       |
-| [`MIN_GRACE`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.MIN_GRACE)   | a clock that fires each minute, a Mac that slept through a tick and caught up.                             |
-| [`GRACE_SHARE`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.GRACE_SHARE) | a 2h watch is overdue after 3h without a good run.                                                         |
-| [`RUNS_READ`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.RUNS_READ)   | `show` gives three, and three refused ticks (a session waiting on its person) would hide an older success. |
+| [`PREFIX`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.PREFIX)             | The prefix of the jobs [`add()`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.add) names.                                                 |
+|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
+| [`SENDER`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.SENDER)             | Who a tick says it is from, as the session reads it.                                                                                 |
+| [`MIN_GRACE`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.MIN_GRACE)          | a clock that fires each minute, a Mac that slept through a tick and caught up.                                                       |
+| [`GRACE_SHARE`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.GRACE_SHARE)        | a 2h watch is overdue after 3h without a good run.                                                                                   |
+| [`RUNS_READ`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.RUNS_READ)          | `show` gives three, and three refused ticks (a session waiting on its person) would hide an older success.                           |
+| [`TICK_RETRIES`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.TICK_RETRIES)       | the session waits on its person) is tried again this many times within its period, so a watch is not lost for a whole period (#373). |
+| [`TICK_RETRY_AFTER_S`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.TICK_RETRY_AFTER_S) | The longest wait before such a retry; a short period waits a third of itself instead.                                                |
 
 ### Functions
 
-| [`add`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.add)(session, text, \*, every[, label, home, ...])   | Keep a standing watch: tell `session` `text` every `every` (`30m`, `2h`).    |
-|------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`crowsnest_args`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.crowsnest_args)(argv)                                | The arguments after `crowsnest` in a command line that runs it, else `None`. |
-| [`dflt_scheduler`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.dflt_scheduler)([what])                              | The `whenthen` module, or an error saying how to get it.                     |
-| [`grace_of`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.grace_of)(period)                                    | How late a good run may be before the watch counts as overdue.               |
-| [`job_name`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.job_name)(session[, label])                          | The whenthen job name of a session's standing watch.                         |
-| [`job_rows`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.job_rows)(scheduler, row_of)                         | `row_of(shown, runs)` for every whenthen job it does not return `None` for.  |
-| [`last_ok`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.last_ok)(runs)                                       | When the newest successful run started (whenthen's runs come newest first).  |
-| [`overdue`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.overdue)(job, runs, \*[, now])                       | By how much a watch has gone without a good run past its period and grace.   |
-| [`period_of`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.period_of)(trigger)                                  | A whenthen trigger's period when it has a fixed one (`every`), else `None`.  |
-| [`remove`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.remove)(name, \*[, scheduler])                       | Stop a standing watch (whenthen keeps its definition aside).                 |
-| [`slug`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.slug)(text)                                          | `text` as whenthen key characters.                                           |
-| [`target_of`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.target_of)(argv)                                     | The session a `crowsnest tell` command line addresses, else `None`.          |
-| [`tell_argv`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.tell_argv)(session, text, \*[, home, binary])        | The command a watch runs at each tick.                                       |
-| [`watch_of`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.watch_of)(shown, \*[, runs, now])                    | A watch's row from whenthen's `show` of one job, or `None` if not a watch.   |
-| [`watches`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.watches)(\*[, session, scheduler, now])              | Every standing watch whenthen keeps on this machine, overdue first.          |
+| [`add`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.add)(session, text, \*, every[, label, home, ...])   | Keep a standing watch: tell `session` `text` every `every` (`30m`, `2h`).                                                                                                                                                                         |
+|------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`crowsnest_args`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.crowsnest_args)(argv)                                | The arguments after `crowsnest` in a command line that runs it, else `None`.                                                                                                                                                                      |
+| [`dflt_scheduler`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.dflt_scheduler)([what])                              | The `whenthen` module, or an error saying how to get it.                                                                                                                                                                                          |
+| [`grace_of`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.grace_of)(period)                                    | How late a good run may be before the watch counts as overdue.                                                                                                                                                                                    |
+| [`job_name`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.job_name)(session[, label])                          | The whenthen job name of a session's standing watch.                                                                                                                                                                                              |
+| [`job_rows`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.job_rows)(scheduler, row_of)                         | `row_of(shown, runs)` for every whenthen job it does not return `None` for.                                                                                                                                                                       |
+| [`last_ok`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.last_ok)(runs)                                       | When the newest successful run started (whenthen's runs come newest first).                                                                                                                                                                       |
+| [`overdue`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.overdue)(job, runs, \*[, now])                       | By how much a watch has gone without a good run past its period and grace.                                                                                                                                                                        |
+| [`period_of`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.period_of)(trigger)                                  | A whenthen trigger's period when it has a fixed one (`every`), else `None`.                                                                                                                                                                       |
+| [`remove`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.remove)(name, \*[, scheduler])                       | Stop a standing watch (whenthen keeps its definition aside).                                                                                                                                                                                      |
+| [`retry_after`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.retry_after)(every)                                  | How long a refused tick waits before its retry: a third of the period, at most [`TICK_RETRY_AFTER_S`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.TICK_RETRY_AFTER_S) and at least a minute; `None` when `every` is not a plain period (then no retry is asked for). |
+| [`slug`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.slug)(text)                                          | `text` as whenthen key characters.                                                                                                                                                                                                                |
+| [`target_of`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.target_of)(argv)                                     | The session a `crowsnest tell` command line addresses, else `None`.                                                                                                                                                                               |
+| [`tell_argv`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.tell_argv)(session, text, \*[, home, binary])        | The command a watch runs at each tick.                                                                                                                                                                                                            |
+| [`watch_of`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.watch_of)(shown, \*[, runs, now])                    | A watch's row from whenthen's `show` of one job, or `None` if not a watch.                                                                                                                                                                        |
+| [`watches`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.watches)(\*[, session, scheduler, now])              | Every standing watch whenthen keeps on this machine, overdue first.                                                                                                                                                                               |
 
 ### crowsnest.standing.GRACE_SHARE *= 0.5*
 
@@ -14057,6 +14065,18 @@ and three refused ticks (a session waiting on its person) would hide an older su
 
 Who a tick says it is from, as the session reads it.
 
+### crowsnest.standing.TICK_RETRIES *= 2*
+
+the session waits on its person) is tried again this many
+times within its period, so a watch is not lost for a whole period (#373).
+
+* **Type:**
+  A tick refused (exit 2
+
+### crowsnest.standing.TICK_RETRY_AFTER_S *= 600*
+
+The longest wait before such a retry; a short period waits a third of itself instead.
+
 ### crowsnest.standing.add(session, text, , every, label='', home='', replace=False, dry_run=False, scheduler=None, binary='crowsnest')
 
 Keep a standing watch: tell `session` `text` every `every` (`30m`, `2h`).
@@ -14064,7 +14084,9 @@ Keep a standing watch: tell `session` `text` every `every` (`30m`, `2h`).
 Returns whenthen’s answer (its `echo` line says when it next fires; its
 `warnings` say when nothing will run it) plus `name` and `session`. `home`
 is the session’s Claude Code home, pinned into each tick. `replace` overwrites a
-watch of the same name; `dry_run` checks and stores nothing.
+watch of the same name, never another session’s (`_check_not_anothers()`);
+`dry_run` checks and stores nothing. A refused tick is retried within its period
+([`TICK_RETRIES`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.TICK_RETRIES), [`retry_after()`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.retry_after) apart).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -14178,6 +14200,20 @@ Stop a standing watch (whenthen keeps its definition aside).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.standing.retry_after(every)
+
+How long a refused tick waits before its retry: a third of the period, at most
+[`TICK_RETRY_AFTER_S`](_autosummary/crowsnest.standing.html.md#crowsnest.standing.TICK_RETRY_AFTER_S) and at least a minute; `None` when `every` is not a
+plain period (then no retry is asked for).
+
+```pycon
+>>> retry_after('30m'), retry_after('5m'), retry_after('2h'), retry_after('1m'), retry_after('x')
+('600s', '100s', '600s', None, None)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.standing.slug(text)
 
@@ -16545,18 +16581,16 @@ How many wait in `place`, as a notification title or a heading says it.
 
 # About this build
 
-This documentation was built on **2026-12-08 10:24 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/60afb1f98b25f72584ee103405d5afd0dc2c08af"><code>60afb1f</code></a> on branch <code>main</code>, for **crowsnest 0.0.300** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 10:32 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/b1406e76d41008dbc757002f72dd1266027759be"><code>b1406e7</code></a> on branch <code>main</code>, for **crowsnest 0.0.301** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.300) is behind the latest release on PyPI (0.0.301): `pip install crowsnest` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/crowsnest/commit/60afb1f98b25f72584ee103405d5afd0dc2c08af"><code>60afb1f98b25f72584ee103405d5afd0dc2c08af</code></a> |
+| Commit              | <a href="https://github.com/addaix/crowsnest/commit/b1406e76d41008dbc757002f72dd1266027759be"><code>b1406e76d41008dbc757002f72dd1266027759be</code></a> |
 | Branch              | <code>main</code>                                                                                                                                       |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -16567,9 +16601,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/crowsnest</code>                                                              |
-| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48038723438">48038723438</a>     |
+| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48040211531">48040211531</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>60afb1f98b25f72584ee103405d5afd0dc2c08af</code> (in the history of the built commit) |
+| Event commit | <code>c4518d9f8a87766e00f3093283ae6d81e14b3d9c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -16594,13 +16628,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.301/">0.0.301</a>, newer than the documented version (0.0.300).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.301/">0.0.301</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 60afb1f98b25f72584ee103405d5afd0dc2c08af
+git checkout b1406e76d41008dbc757002f72dd1266027759be
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -388,6 +388,8 @@ systemctl daemon-reload && systemctl enable --now crowsnest-guard.timer
 journalctl -u crowsnest-guard -n 40     # what it would close, and why it keeps the rest
 ```
 
+On a Mac, where there is no systemd, whenthen runs it instead (#381): `crowsnest guard schedule -d` shows the job, then `crowsnest guard schedule --confirmed-by <who asked>` adds it. Because a tick in `apply` mode ends sessions, the job needs to say who asked for it. `whenthen runs crowsnest-guard` lists its runs, and `whenthen rm crowsnest-guard` stops it.
+
 ```toml
 [guard]
 protect = ["cn-tw"]          # the lookout: never gated, never reaped, OOM tier "protected"

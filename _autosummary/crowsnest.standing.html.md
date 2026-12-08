@@ -28,31 +28,34 @@ optionally, `runs`) functions
 
 ### Module Attributes
 
-| [`PREFIX`](#crowsnest.standing.PREFIX)      | The prefix of the jobs [`add()`](#crowsnest.standing.add) names.                       |
-|--------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
-| [`SENDER`](#crowsnest.standing.SENDER)      | Who a tick says it is from, as the session reads it.                                                       |
-| [`MIN_GRACE`](#crowsnest.standing.MIN_GRACE)   | a clock that fires each minute, a Mac that slept through a tick and caught up.                             |
-| [`GRACE_SHARE`](#crowsnest.standing.GRACE_SHARE) | a 2h watch is overdue after 3h without a good run.                                                         |
-| [`RUNS_READ`](#crowsnest.standing.RUNS_READ)   | `show` gives three, and three refused ticks (a session waiting on its person) would hide an older success. |
+| [`PREFIX`](#crowsnest.standing.PREFIX)             | The prefix of the jobs [`add()`](#crowsnest.standing.add) names.                                                 |
+|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
+| [`SENDER`](#crowsnest.standing.SENDER)             | Who a tick says it is from, as the session reads it.                                                                                 |
+| [`MIN_GRACE`](#crowsnest.standing.MIN_GRACE)          | a clock that fires each minute, a Mac that slept through a tick and caught up.                                                       |
+| [`GRACE_SHARE`](#crowsnest.standing.GRACE_SHARE)        | a 2h watch is overdue after 3h without a good run.                                                                                   |
+| [`RUNS_READ`](#crowsnest.standing.RUNS_READ)          | `show` gives three, and three refused ticks (a session waiting on its person) would hide an older success.                           |
+| [`TICK_RETRIES`](#crowsnest.standing.TICK_RETRIES)       | the session waits on its person) is tried again this many times within its period, so a watch is not lost for a whole period (#373). |
+| [`TICK_RETRY_AFTER_S`](#crowsnest.standing.TICK_RETRY_AFTER_S) | The longest wait before such a retry; a short period waits a third of itself instead.                                                |
 
 ### Functions
 
-| [`add`](#crowsnest.standing.add)(session, text, \*, every[, label, home, ...])   | Keep a standing watch: tell `session` `text` every `every` (`30m`, `2h`).    |
-|------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`crowsnest_args`](#crowsnest.standing.crowsnest_args)(argv)                                | The arguments after `crowsnest` in a command line that runs it, else `None`. |
-| [`dflt_scheduler`](#crowsnest.standing.dflt_scheduler)([what])                              | The `whenthen` module, or an error saying how to get it.                     |
-| [`grace_of`](#crowsnest.standing.grace_of)(period)                                    | How late a good run may be before the watch counts as overdue.               |
-| [`job_name`](#crowsnest.standing.job_name)(session[, label])                          | The whenthen job name of a session's standing watch.                         |
-| [`job_rows`](#crowsnest.standing.job_rows)(scheduler, row_of)                         | `row_of(shown, runs)` for every whenthen job it does not return `None` for.  |
-| [`last_ok`](#crowsnest.standing.last_ok)(runs)                                       | When the newest successful run started (whenthen's runs come newest first).  |
-| [`overdue`](#crowsnest.standing.overdue)(job, runs, \*[, now])                       | By how much a watch has gone without a good run past its period and grace.   |
-| [`period_of`](#crowsnest.standing.period_of)(trigger)                                  | A whenthen trigger's period when it has a fixed one (`every`), else `None`.  |
-| [`remove`](#crowsnest.standing.remove)(name, \*[, scheduler])                       | Stop a standing watch (whenthen keeps its definition aside).                 |
-| [`slug`](#crowsnest.standing.slug)(text)                                          | `text` as whenthen key characters.                                           |
-| [`target_of`](#crowsnest.standing.target_of)(argv)                                     | The session a `crowsnest tell` command line addresses, else `None`.          |
-| [`tell_argv`](#crowsnest.standing.tell_argv)(session, text, \*[, home, binary])        | The command a watch runs at each tick.                                       |
-| [`watch_of`](#crowsnest.standing.watch_of)(shown, \*[, runs, now])                    | A watch's row from whenthen's `show` of one job, or `None` if not a watch.   |
-| [`watches`](#crowsnest.standing.watches)(\*[, session, scheduler, now])              | Every standing watch whenthen keeps on this machine, overdue first.          |
+| [`add`](#crowsnest.standing.add)(session, text, \*, every[, label, home, ...])   | Keep a standing watch: tell `session` `text` every `every` (`30m`, `2h`).                                                                                                                                                                         |
+|------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`crowsnest_args`](#crowsnest.standing.crowsnest_args)(argv)                                | The arguments after `crowsnest` in a command line that runs it, else `None`.                                                                                                                                                                      |
+| [`dflt_scheduler`](#crowsnest.standing.dflt_scheduler)([what])                              | The `whenthen` module, or an error saying how to get it.                                                                                                                                                                                          |
+| [`grace_of`](#crowsnest.standing.grace_of)(period)                                    | How late a good run may be before the watch counts as overdue.                                                                                                                                                                                    |
+| [`job_name`](#crowsnest.standing.job_name)(session[, label])                          | The whenthen job name of a session's standing watch.                                                                                                                                                                                              |
+| [`job_rows`](#crowsnest.standing.job_rows)(scheduler, row_of)                         | `row_of(shown, runs)` for every whenthen job it does not return `None` for.                                                                                                                                                                       |
+| [`last_ok`](#crowsnest.standing.last_ok)(runs)                                       | When the newest successful run started (whenthen's runs come newest first).                                                                                                                                                                       |
+| [`overdue`](#crowsnest.standing.overdue)(job, runs, \*[, now])                       | By how much a watch has gone without a good run past its period and grace.                                                                                                                                                                        |
+| [`period_of`](#crowsnest.standing.period_of)(trigger)                                  | A whenthen trigger's period when it has a fixed one (`every`), else `None`.                                                                                                                                                                       |
+| [`remove`](#crowsnest.standing.remove)(name, \*[, scheduler])                       | Stop a standing watch (whenthen keeps its definition aside).                                                                                                                                                                                      |
+| [`retry_after`](#crowsnest.standing.retry_after)(every)                                  | How long a refused tick waits before its retry: a third of the period, at most [`TICK_RETRY_AFTER_S`](#crowsnest.standing.TICK_RETRY_AFTER_S) and at least a minute; `None` when `every` is not a plain period (then no retry is asked for). |
+| [`slug`](#crowsnest.standing.slug)(text)                                          | `text` as whenthen key characters.                                                                                                                                                                                                                |
+| [`target_of`](#crowsnest.standing.target_of)(argv)                                     | The session a `crowsnest tell` command line addresses, else `None`.                                                                                                                                                                               |
+| [`tell_argv`](#crowsnest.standing.tell_argv)(session, text, \*[, home, binary])        | The command a watch runs at each tick.                                                                                                                                                                                                            |
+| [`watch_of`](#crowsnest.standing.watch_of)(shown, \*[, runs, now])                    | A watch's row from whenthen's `show` of one job, or `None` if not a watch.                                                                                                                                                                        |
+| [`watches`](#crowsnest.standing.watches)(\*[, session, scheduler, now])              | Every standing watch whenthen keeps on this machine, overdue first.                                                                                                                                                                               |
 
 ### crowsnest.standing.GRACE_SHARE *= 0.5*
 
@@ -85,6 +88,18 @@ and three refused ticks (a session waiting on its person) would hide an older su
 
 Who a tick says it is from, as the session reads it.
 
+### crowsnest.standing.TICK_RETRIES *= 2*
+
+the session waits on its person) is tried again this many
+times within its period, so a watch is not lost for a whole period (#373).
+
+* **Type:**
+  A tick refused (exit 2
+
+### crowsnest.standing.TICK_RETRY_AFTER_S *= 600*
+
+The longest wait before such a retry; a short period waits a third of itself instead.
+
 ### crowsnest.standing.add(session, text, , every, label='', home='', replace=False, dry_run=False, scheduler=None, binary='crowsnest')
 
 Keep a standing watch: tell `session` `text` every `every` (`30m`, `2h`).
@@ -92,7 +107,9 @@ Keep a standing watch: tell `session` `text` every `every` (`30m`, `2h`).
 Returns whenthen’s answer (its `echo` line says when it next fires; its
 `warnings` say when nothing will run it) plus `name` and `session`. `home`
 is the session’s Claude Code home, pinned into each tick. `replace` overwrites a
-watch of the same name; `dry_run` checks and stores nothing.
+watch of the same name, never another session’s (`_check_not_anothers()`);
+`dry_run` checks and stores nothing. A refused tick is retried within its period
+([`TICK_RETRIES`](#crowsnest.standing.TICK_RETRIES), [`retry_after()`](#crowsnest.standing.retry_after) apart).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -206,6 +223,20 @@ Stop a standing watch (whenthen keeps its definition aside).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.standing.retry_after(every)
+
+How long a refused tick waits before its retry: a third of the period, at most
+[`TICK_RETRY_AFTER_S`](#crowsnest.standing.TICK_RETRY_AFTER_S) and at least a minute; `None` when `every` is not a
+plain period (then no retry is asked for).
+
+```pycon
+>>> retry_after('30m'), retry_after('5m'), retry_after('2h'), retry_after('1m'), retry_after('x')
+('600s', '100s', '600s', None, None)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.standing.slug(text)
 

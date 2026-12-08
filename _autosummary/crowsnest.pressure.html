@@ -311,7 +311,10 @@ future counts as expired.</p>
 <span class="sig-prename descclassname"><span class="pre">crowsnest.pressure.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">below_percent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">every_hours</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">read</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">finished</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/pressure.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.pressure.check" title="Link to this definition">#</a></dt>
 <dd><p>One pressure check, for <code class="docutils literal notranslate"><span class="pre">guard</span> <span class="pre">tick</span></code>: the reading, the strain, and any proposal.</p>
 <p><code class="docutils literal notranslate"><span class="pre">proposed</span></code> is the close line when one was made this time (<code class="docutils literal notranslate"><span class="pre">notified</span></code> says whether
-the push went out); <code class="docutils literal notranslate"><span class="pre">cooling</span></code> when a proposal was made within <code class="docutils literal notranslate"><span class="pre">every_hours</span></code>.</p>
+the push went out); <code class="docutils literal notranslate"><span class="pre">cooling</span></code> when a proposal was made within <code class="docutils literal notranslate"><span class="pre">every_hours</span></code>.
+<code class="docutils literal notranslate"><span class="pre">archive</span></code> is <a class="reference internal" href="crowsnest.guard.html#crowsnest.guard.finished" title="crowsnest.guard.finished"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard.finished()</span></code></a>’s <code class="docutils literal notranslate"><span class="pre">archive_command</span></code> (#381): the
+sessions that said they can be archived, closed with <code class="docutils literal notranslate"><span class="pre">close</span> <span class="pre">--archivable</span></code> so their
+claim is checked again when the person runs it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -448,7 +451,7 @@ none gives a figure.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=438729db"></script>
+      <script src="../_static/documentation_options.js?v=e7ffadc2"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

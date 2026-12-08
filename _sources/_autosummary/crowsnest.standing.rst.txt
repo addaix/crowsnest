@@ -13,6 +13,8 @@ crowsnest.standing
       MIN_GRACE
       GRACE_SHARE
       RUNS_READ
+      TICK_RETRIES
+      TICK_RETRY_AFTER_S
    
    .. rubric:: Functions
 
@@ -28,6 +30,7 @@ crowsnest.standing
       overdue
       period_of
       remove
+      retry_after
       slug
       target_of
       tell_argv

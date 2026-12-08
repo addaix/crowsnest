@@ -75,6 +75,9 @@ One pressure check, for `guard tick`: the reading, the strain, and any proposal.
 
 `proposed` is the close line when one was made this time (`notified` says whether
 the push went out); `cooling` when a proposal was made within `every_hours`.
+`archive` is [`crowsnest.guard.finished()`](crowsnest.guard.html.md#crowsnest.guard.finished)’s `archive_command` (#381): the
+sessions that said they can be archived, closed with `close --archivable` so their
+claim is checked again when the person runs it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

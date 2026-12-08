@@ -162,6 +162,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.standing.PREFIX"><code class="docutils literal notranslate"><span class="pre">PREFIX</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.RUNS_READ"><code class="docutils literal notranslate"><span class="pre">RUNS_READ</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.SENDER"><code class="docutils literal notranslate"><span class="pre">SENDER</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.standing.TICK_RETRIES"><code class="docutils literal notranslate"><span class="pre">TICK_RETRIES</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.standing.TICK_RETRY_AFTER_S"><code class="docutils literal notranslate"><span class="pre">TICK_RETRY_AFTER_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.crowsnest_args"><code class="docutils literal notranslate"><span class="pre">crowsnest_args()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.dflt_scheduler"><code class="docutils literal notranslate"><span class="pre">dflt_scheduler()</span></code></a></li>
@@ -172,6 +174,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.standing.overdue"><code class="docutils literal notranslate"><span class="pre">overdue()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.period_of"><code class="docutils literal notranslate"><span class="pre">period_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.remove"><code class="docutils literal notranslate"><span class="pre">remove()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.standing.retry_after"><code class="docutils literal notranslate"><span class="pre">retry_after()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.slug"><code class="docutils literal notranslate"><span class="pre">slug()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.target_of"><code class="docutils literal notranslate"><span class="pre">target_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.standing.tell_argv"><code class="docutils literal notranslate"><span class="pre">tell_argv()</span></code></a></li>
@@ -256,6 +259,12 @@ optionally, <code class="docutils literal notranslate"><span class="pre">runs</s
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.RUNS_READ" title="crowsnest.standing.RUNS_READ"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RUNS_READ</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">show</span></code> gives three, and three refused ticks (a session waiting on its person) would hide an older success.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.TICK_RETRIES" title="crowsnest.standing.TICK_RETRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TICK_RETRIES</span></code></a></p></td>
+<td><p>the session waits on its person) is tried again this many times within its period, so a watch is not lost for a whole period (#373).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.TICK_RETRY_AFTER_S" title="crowsnest.standing.TICK_RETRY_AFTER_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TICK_RETRY_AFTER_S</span></code></a></p></td>
+<td><p>The longest wait before such a retry; a short period waits a third of itself instead.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -293,19 +302,22 @@ optionally, <code class="docutils literal notranslate"><span class="pre">runs</s
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.remove" title="crowsnest.standing.remove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remove</span></code></a>(name, *[, scheduler])</p></td>
 <td><p>Stop a standing watch (whenthen keeps its definition aside).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.slug" title="crowsnest.standing.slug"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slug</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.retry_after" title="crowsnest.standing.retry_after"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retry_after</span></code></a>(every)</p></td>
+<td><p>How long a refused tick waits before its retry: a third of the period, at most <a class="reference internal" href="#crowsnest.standing.TICK_RETRY_AFTER_S" title="crowsnest.standing.TICK_RETRY_AFTER_S"><code class="xref py py-data docutils literal notranslate"><span class="pre">TICK_RETRY_AFTER_S</span></code></a> and at least a minute; <code class="docutils literal notranslate"><span class="pre">None</span></code> when <code class="docutils literal notranslate"><span class="pre">every</span></code> is not a plain period (then no retry is asked for).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.slug" title="crowsnest.standing.slug"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slug</span></code></a>(text)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">text</span></code> as whenthen key characters.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.target_of" title="crowsnest.standing.target_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">target_of</span></code></a>(argv)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.target_of" title="crowsnest.standing.target_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">target_of</span></code></a>(argv)</p></td>
 <td><p>The session a <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">tell</span></code> command line addresses, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.tell_argv" title="crowsnest.standing.tell_argv"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tell_argv</span></code></a>(session, text, *[, home, binary])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.tell_argv" title="crowsnest.standing.tell_argv"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tell_argv</span></code></a>(session, text, *[, home, binary])</p></td>
 <td><p>The command a watch runs at each tick.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.watch_of" title="crowsnest.standing.watch_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch_of</span></code></a>(shown, *[, runs, now])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.watch_of" title="crowsnest.standing.watch_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch_of</span></code></a>(shown, *[, runs, now])</p></td>
 <td><p>A watch's row from whenthen's <code class="docutils literal notranslate"><span class="pre">show</span></code> of one job, or <code class="docutils literal notranslate"><span class="pre">None</span></code> if not a watch.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.standing.watches" title="crowsnest.standing.watches"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watches</span></code></a>(*[, session, scheduler, now])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.standing.watches" title="crowsnest.standing.watches"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watches</span></code></a>(*[, session, scheduler, now])</p></td>
 <td><p>Every standing watch whenthen keeps on this machine, overdue first.</p></td>
 </tr>
 </tbody>
@@ -358,6 +370,24 @@ and three refused ticks (a session waiting on its person) would hide an older su
 <dd><p>Who a tick says it is from, as the session reads it.</p>
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.standing.TICK_RETRIES">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.standing.</span></span><span class="sig-name descname"><span class="pre">TICK_RETRIES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a class="headerlink" href="#crowsnest.standing.TICK_RETRIES" title="Link to this definition">#</a></dt>
+<dd><p>the session waits on its person) is tried again this many
+times within its period, so a watch is not lost for a whole period (#373).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A tick refused (exit 2</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.standing.TICK_RETRY_AFTER_S">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.standing.</span></span><span class="sig-name descname"><span class="pre">TICK_RETRY_AFTER_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">600</span></span><a class="headerlink" href="#crowsnest.standing.TICK_RETRY_AFTER_S" title="Link to this definition">#</a></dt>
+<dd><p>The longest wait before such a retry; a short period waits a third of itself instead.</p>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.standing.add">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.standing.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">every</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">replace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scheduler</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">binary</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'crowsnest'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/standing.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.standing.add" title="Link to this definition">#</a></dt>
@@ -365,7 +395,9 @@ and three refused ticks (a session waiting on its person) would hide an older su
 <p>Returns whenthen’s answer (its <code class="docutils literal notranslate"><span class="pre">echo</span></code> line says when it next fires; its
 <code class="docutils literal notranslate"><span class="pre">warnings</span></code> say when nothing will run it) plus <code class="docutils literal notranslate"><span class="pre">name</span></code> and <code class="docutils literal notranslate"><span class="pre">session</span></code>. <code class="docutils literal notranslate"><span class="pre">home</span></code>
 is the session’s Claude Code home, pinned into each tick. <code class="docutils literal notranslate"><span class="pre">replace</span></code> overwrites a
-watch of the same name; <code class="docutils literal notranslate"><span class="pre">dry_run</span></code> checks and stores nothing.</p>
+watch of the same name, never another session’s (<code class="xref py py-func docutils literal notranslate"><span class="pre">_check_not_anothers()</span></code>);
+<code class="docutils literal notranslate"><span class="pre">dry_run</span></code> checks and stores nothing. A refused tick is retried within its period
+(<a class="reference internal" href="#crowsnest.standing.TICK_RETRIES" title="crowsnest.standing.TICK_RETRIES"><code class="xref py py-data docutils literal notranslate"><span class="pre">TICK_RETRIES</span></code></a>, <a class="reference internal" href="#crowsnest.standing.retry_after" title="crowsnest.standing.retry_after"><code class="xref py py-func docutils literal notranslate"><span class="pre">retry_after()</span></code></a> apart).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -513,6 +545,23 @@ is measured from when it was made.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.standing.retry_after">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.standing.</span></span><span class="sig-name descname"><span class="pre">retry_after</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">every</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/standing.html#retry_after"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.standing.retry_after" title="Link to this definition">#</a></dt>
+<dd><p>How long a refused tick waits before its retry: a third of the period, at most
+<a class="reference internal" href="#crowsnest.standing.TICK_RETRY_AFTER_S" title="crowsnest.standing.TICK_RETRY_AFTER_S"><code class="xref py py-data docutils literal notranslate"><span class="pre">TICK_RETRY_AFTER_S</span></code></a> and at least a minute; <code class="docutils literal notranslate"><span class="pre">None</span></code> when <code class="docutils literal notranslate"><span class="pre">every</span></code> is not a
+plain period (then no retry is asked for).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">retry_after</span><span class="p">(</span><span class="s1">'30m'</span><span class="p">),</span> <span class="n">retry_after</span><span class="p">(</span><span class="s1">'5m'</span><span class="p">),</span> <span class="n">retry_after</span><span class="p">(</span><span class="s1">'2h'</span><span class="p">),</span> <span class="n">retry_after</span><span class="p">(</span><span class="s1">'1m'</span><span class="p">),</span> <span class="n">retry_after</span><span class="p">(</span><span class="s1">'x'</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">('600s', '100s', '600s', None, None)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.standing.slug">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.standing.</span></span><span class="sig-name descname"><span class="pre">slug</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/standing.html#slug"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.standing.slug" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">text</span></code> as whenthen key characters.</p>
@@ -637,7 +686,7 @@ account the session lives in: a scheduled run gets no <code class="docutils lite
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=438729db"></script>
+      <script src="../_static/documentation_options.js?v=e7ffadc2"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
