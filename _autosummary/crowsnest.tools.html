@@ -264,7 +264,7 @@ here prints, exits, or knows which surface called it.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.guard_tick" title="crowsnest.tools.guard_tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guard_tick</span></code></a>(*[, home, config])</p></td>
 <td><p>The OOM pass, then the reaper in the mode <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">reap</span></code> names (report by default).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.guard_units" title="crowsnest.tools.guard_units"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guard_units</span></code></a>(*[, to])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.guard_units" title="crowsnest.tools.guard_units"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guard_units</span></code></a>(*[, to, force, running])</p></td>
 <td><p>The systemd units that run the guard, rendered for this machine; written to <code class="docutils literal notranslate"><span class="pre">to</span></code> (a directory, e.g. <code class="docutils literal notranslate"><span class="pre">/etc/systemd/system</span></code>) when given.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.later" title="crowsnest.tools.later"><code class="xref py py-obj docutils literal notranslate"><span class="pre">later</span></code></a>(session[, preset, until, plan, ...])</p></td>
@@ -460,9 +460,14 @@ nothing), with the <code class="docutils literal notranslate"><span class="pre">
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.tools.guard_units">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.tools.</span></span><span class="sig-name descname"><span class="pre">guard_units</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">to</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/tools.html#guard_units"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.tools.guard_units" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.tools.</span></span><span class="sig-name descname"><span class="pre">guard_units</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">to</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">force</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">running</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/tools.html#guard_units"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.tools.guard_units" title="Link to this definition">#</a></dt>
 <dd><p>The systemd units that run the guard, rendered for this machine; written to <code class="docutils literal notranslate"><span class="pre">to</span></code>
 (a directory, e.g. <code class="docutils literal notranslate"><span class="pre">/etc/systemd/system</span></code>) when given.</p>
+<p>When whenthen already runs the guard here (<code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard.whenthen_guard_job()</span></code>,
+or the <code class="docutils literal notranslate"><span class="pre">running</span></code> seam, <code class="docutils literal notranslate"><span class="pre">()</span> <span class="pre">-&gt;</span> <span class="pre">&quot;running&quot;</span> <span class="pre">|</span> <span class="pre">&quot;paused&quot;</span> <span class="pre">|</span> <span class="pre">&quot;&quot;</span></code>), enabling the timer too
+would make two runners, each pushing every alert (#552): <code class="docutils literal notranslate"><span class="pre">warnings</span></code> says so, and
+writing (<code class="docutils literal notranslate"><span class="pre">to</span></code>) is refused unless <code class="docutils literal notranslate"><span class="pre">force</span></code>. A paused job only warns. Run as root through <code class="docutils literal notranslate"><span class="pre">sudo</span></code>, this reads root’s whenthen store, not the
+user’s who ran <code class="docutils literal notranslate"><span class="pre">guard</span> <span class="pre">schedule</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -1000,7 +1005,7 @@ raises <code class="docutils literal notranslate"><span class="pre">ValueError</
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=db39e338"></script>
+      <script src="../_static/documentation_options.js?v=7f416721"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

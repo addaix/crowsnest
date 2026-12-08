@@ -22,7 +22,7 @@ here prints, exits, or knows which surface called it.
 | [`done`](#crowsnest.tools.done)(session, \*[, home, all_homes, config, ...])  | Mark `session`'s item handled: hidden until what it asks for changes.                                                                                                                                                                     |
 | [`finished`](#crowsnest.tools.finished)(\*[, idle_hours, home, config, ...])      | Which sessions look finished (ledger says done) and which to review (it says nothing), with the `crowsnest close` line for the finished.                                                                                                  |
 | [`guard_tick`](#crowsnest.tools.guard_tick)(\*[, home, config])                     | The OOM pass, then the reaper in the mode `[guard] reap` names (report by default).                                                                                                                                                       |
-| [`guard_units`](#crowsnest.tools.guard_units)(\*[, to])                              | The systemd units that run the guard, rendered for this machine; written to `to` (a directory, e.g. `/etc/systemd/system`) when given.                                                                                                    |
+| [`guard_units`](#crowsnest.tools.guard_units)(\*[, to, force, running])              | The systemd units that run the guard, rendered for this machine; written to `to` (a directory, e.g. `/etc/systemd/system`) when given.                                                                                                    |
 | [`later`](#crowsnest.tools.later)(session[, preset, until, plan, ...])         | Put `session`'s item off until a preset time, or until it changes, whichever first.                                                                                                                                                       |
 | [`lineage`](#crowsnest.tools.lineage)(\*[, home, all_homes, config, ...])        | Who started whom: the live sessions as a forest of `parent -> child` edges.                                                                                                                                                               |
 | [`live`](#crowsnest.tools.live)(\*[, home, all_homes, config, activity, ...]) | What every live session is doing now, as the page's `live/roster` document.                                                                                                                                                               |
@@ -147,10 +147,16 @@ The OOM pass, then the reaper in the mode `[guard] reap` names (report by defaul
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.guard_units(, to='')
+### crowsnest.tools.guard_units(, to='', force=False, running=None)
 
 The systemd units that run the guard, rendered for this machine; written to `to`
 (a directory, e.g. `/etc/systemd/system`) when given.
+
+When whenthen already runs the guard here (`crowsnest.guard.whenthen_guard_job()`,
+or the `running` seam, `() -> "running" | "paused" | ""`), enabling the timer too
+would make two runners, each pushing every alert (#552): `warnings` says so, and
+writing (`to`) is refused unless `force`. A paused job only warns. Run as root through `sudo`, this reads root’s whenthen store, not the
+user’s who ran `guard schedule`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
