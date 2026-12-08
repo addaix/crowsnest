@@ -320,6 +320,30 @@ spawn_permission_mode = "bypass"   # or "acceptEdits", "plan", "auto", ...; "" =
 
 `--permission-mode MODE` on `crowsnest spawn` (or `permission_mode=` in Python) overrides both for one spawn. `bypass` is emitted as `--dangerously-skip-permissions`, which Claude Code refuses as root unless `IS_SANDBOX=1` is set (#101). So as root crowsnest passes it only where it will work: `IS_SANDBOX=1` is in the environment of the spawn (crowsnest hands it on to the new session), or the config file says `root_bypass_ok = true`, for a `claude_bin` launcher that sets the variable itself (#161). Anywhere else an explicit `--permission-mode bypass` is refused, and an inherited or configured one is dropped with a warning naming these two fixes. An unknown mode name is refused before anything starts.
 
+### Folders a spawn trusts by itself (#559)
+
+A spawn or revive into a folder the account has never trusted is refused, because the new session would stop at Claude Code's trust dialog. `--trust` records the trust instead. The dialog exists because a folder's own `.claude` settings, hooks and MCP servers run code. That is a real risk for other people's repositories and for downloaded data, and none for your own repositories.
+
+So you can name where your own repositories live:
+
+```toml
+[trust]
+roots = ["~/projects"]                  # default []: OFF
+exclude = ["forks", "_tmp", "misc"]     # the default; paths relative to each root
+owners = ["me", "my-org"]               # default: the rendered owners table
+```
+
+Under a root, a spawn or revive (and so the watchdog and `revive-killed`) records the trust as `--trust` does, but only for a folder that passes every one of these:
+- it is under no `exclude` path (letter case ignored);
+- it is inside a git working tree under that root, and is either that tree's root or a folder holding files the tree tracks (a downloaded folder dropped inside a repository is not the repository's);
+- that tree has an `origin`, and every one of its remotes (a fork's `upstream` too) is a GitHub repository of one of `owners`.
+
+A folder with no origin, or one outside GitHub, is never trusted this way. Without `--trust`, a spawn answers only the trust dialog for its folder, and the add-directory dialog when every added folder is trusted this way. It never answers the external-imports dialog, and no spawn ever approves an MCP server. A root that holds the home folder, or one every user can write to, is refused. A malformed `[trust]` table is a warning, and spawns behave as if it were off. The default `owners` are read from the owners table rendered at `$PRIV_OWNERS` (else `~/.config/priv/owners.json`): every owner whose `merge` kind is not `no`. Without that file and without the key, nothing is trusted.
+
+**It is off by default, and only you turn it on, in your own config file: an agent never edits that line.**
+
+`crowsnest trust --audit` is read-only. For each local account, it lists the git working trees under the roots that the account has not trusted, each with whether the setting would trust it and why not. Pass roots (`crowsnest trust --audit ~/projects`) and `--owners a,b` to look before turning it on.
+
 ## Landing in order across repositories
 
 A change in one repository can need a change in another (an app calls what its library is gaining), and git cannot see it. The change says so in its description, one line per change it needs, as Zuul does:

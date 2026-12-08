@@ -2639,6 +2639,62 @@ def reaped_line(result: dict, *, hours: float) -> str:
     return head + "."
 
 
+def trust(*roots: str, audit: bool = False, owners: str = "", json: bool = False) -> str:
+    """Folders a spawn or revive trusts by itself (#559), and `--audit` of what is not yet trusted.
+
+    The `[trust]` table of the config file names trust roots: under them, a spawn or
+    revive into the person's own repository (a GitHub `origin` of one of `owners`, not
+    under `exclude`, by default forks/, _tmp/ and misc/) records Claude Code's trust as
+    `--trust` does. It is OFF by default, and only the person turns it on, in their own
+    config file: an agent never edits that line.
+
+    `--audit` is read-only: for each local account, the git working trees under the
+    roots it has not trusted, each with whether the setting would trust it and why.
+    ROOTS (and `--owners a,b`) stand in for the config's, to look before turning it on.
+    """
+    from crowsnest import autotrust
+    from crowsnest.config import trust_settings
+
+    if not audit and (roots or owners):
+        raise ValueError("ROOTS and --owners go with --audit")
+    if not audit:
+        s = trust_settings()
+        state = (
+            "on" if s.enabled else "off (the person sets [trust] roots; never an agent)"
+        )
+        lines = [f"trust roots: {state}"]
+        if s.enabled:
+            lines.append(f"  roots: {', '.join(s.roots)}")
+            lines.append(f"  exclude: {', '.join(s.exclude)}")
+            shown = s.owners if s.owners is not None else autotrust.rendered_owners()
+            lines.append(f"  owners: {', '.join(shown) or '(none: nothing is trusted)'}")
+        lines.append("`crowsnest trust --audit` lists what each account has not trusted.")
+        return "\n".join(lines)
+    result = autotrust.audit(
+        roots=list(roots) or None,
+        owners=[o.strip() for o in owners.split(",") if o.strip()] or None,
+    )
+    if json:
+        return _json.dumps(result, indent=2)
+    if not result["roots"]:
+        return "no trust roots: name some (`crowsnest trust --audit ~/projects`) or set [trust] roots."
+    lines = [
+        f"{result['trees']} working trees under {', '.join(result['roots'])} "
+        f"({result['excluded']} excluded folders skipped); setting "
+        + ("on" if result["enabled"] else "off")
+    ]
+    for home in result["homes"]:
+        rows = home["untrusted"]
+        if home["unknown"]:
+            lines.append(f"{home['name']}: unknown (no trust record on this machine)")
+            continue
+        lines.append(f"{home['name']}: {len(rows)} not trusted")
+        for row in rows:
+            mark = "auto" if row["auto"] else "no  "
+            lines.append(f"  {mark} {row['folder']}  ({row['why']})")
+    return "\n".join(lines)
+
+
 def reaped(*, hours: float = 24.0, json: bool = False) -> str:
     """What the reaper (and `close`) closed in the last HOURS, each with its resume line.
 
@@ -3660,6 +3716,7 @@ _commands = [
     reap,
     reaped,
     recent,
+    trust,
     close,
     archivable,
     claim,
