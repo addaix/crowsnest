@@ -15,6 +15,7 @@ crowsnest.cards
       NAMESPACE
       PROMPT_VERSION
       BACKOFF_HOURS
+      TEMPLATE
    
    .. rubric:: Functions
 
@@ -29,6 +30,7 @@ crowsnest.cards
       key_of
       refresh
       rev_of
+      template_answer
    
    .. rubric:: Exceptions
 

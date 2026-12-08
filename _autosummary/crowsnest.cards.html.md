@@ -12,7 +12,8 @@ answer:**` when it has one), the exact **command** when there is one to run, and
 It is [`crowsnest.actions`](crowsnest.actions.html.md#module-crowsnest.actions)’ shape: a `synthesiser=` (local `claude -p --model
 haiku`, hooks quiet, nothing persisted), a store of one JSON file per card, a revision
 so a card is remade only when the issue or the asks change, and a [`kept()`](#crowsnest.cards.kept) that
-refuses what breaks the rules. [`refresh()`](#crowsnest.cards.refresh) runs when asked (`crowsnest digest
+refuses what breaks the rules. An issue already in the needs-human shape (`**Ask:**`,
+one shell block) is read by [`template_answer()`](#crowsnest.cards.template_answer) instead, with no model call. [`refresh()`](#crowsnest.cards.refresh) runs when asked (`crowsnest digest
 --cards`); [`card_for()`](#crowsnest.cards.card_for) only reads, so a render never fetches or asks a model.
 
 The rule that matters: **a command is copied, never composed.** [`kept()`](#crowsnest.cards.kept) keeps a
@@ -40,6 +41,7 @@ Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association}`
 | [`NAMESPACE`](#crowsnest.cards.NAMESPACE)       | The namespace of a card's store key (`uuid5` of the issue's identity).                                                                                                                                                                                     |
 | [`PROMPT_VERSION`](#crowsnest.cards.PROMPT_VERSION)  | Bumped when the prompt or the kept fields change, so every card is remade once.                                                                                                                                                                            |
 | [`BACKOFF_HOURS`](#crowsnest.cards.BACKOFF_HOURS)   | A card whose fetch failed (a 404, a private repository) is not fetched again for this many hours, doubling with each further failure up to `BACKOFF_MAX_HOURS`; it takes no slot of `limit` meanwhile, so one dead link cannot starve the cards behind it. |
+| [`TEMPLATE`](#crowsnest.cards.TEMPLATE)        | The `model` a card made by [`template_answer()`](#crowsnest.cards.template_answer) records instead of a model's name.                                                                                                                           |
 
 ### Functions
 
@@ -53,6 +55,7 @@ Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association}`
 | [`key_of`](#crowsnest.cards.key_of)(url)                                   | A card's store key: the same for `/issues/N` and `/pull/N`.                                                                                                                                    |
 | [`refresh`](#crowsnest.cards.refresh)(found, \*[, fetch, synthesiser, ...]) | Make the card of each of the first `limit` cards in `found["by_ref"]` (the digest's order: most sessions first) whose stored card is for another revision.                                     |
 | [`rev_of`](#crowsnest.cards.rev_of)(issue, asks)                           | What a card is made from: the issue's text and the asks quoted on it.                                                                                                                          |
+| [`template_answer`](#crowsnest.cards.template_answer)(brief)                        | A card's answer read straight off an issue already written in the needs-human shape, with no model call (#383); `None` when the issue is not in that shape.                                    |
 
 ### Exceptions
 
@@ -97,6 +100,10 @@ The namespace of a card’s store key (`uuid5` of the issue’s identity).
 ### crowsnest.cards.PROMPT_VERSION *= '3'*
 
 Bumped when the prompt or the kept fields change, so every card is remade once.
+
+### crowsnest.cards.TEMPLATE *= 'template'*
+
+The `model` a card made by [`template_answer()`](#crowsnest.cards.template_answer) records instead of a model’s name.
 
 ### crowsnest.cards.TRUSTED_AUTHORS *= frozenset({'COLLABORATOR', 'MEMBER', 'OWNER'})*
 
@@ -204,7 +211,8 @@ True
 Make the card of each of the first `limit` cards in `found["by_ref"]` (the
 digest’s order: most sessions first) whose stored card is for another revision.
 
-One `fetch` per card considered; a synthesiser that fails leaves the store as it was,
+One `fetch` per card considered. An issue in the needs-human shape is read with
+[`template_answer()`](#crowsnest.cards.template_answer) and costs no model call. A synthesiser that fails leaves the store as it was,
 and a fetch that fails writes only a back-off note ([`BACKOFF_HOURS`](#crowsnest.cards.BACKOFF_HOURS)): the card is
 skipped, without using a slot of `limit`, until it is over, but only when the issue
 itself cannot be read ([`IssueGone`](#crowsnest.cards.IssueGone), or an answer that is not JSON). An outage
@@ -234,3 +242,27 @@ False
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.cards.template_answer(brief)
+
+A card’s answer read straight off an issue already written in the needs-human
+shape, with no model call (#383); `None` when the issue is not in that shape.
+
+The shape: a trusted author, an `**Ask:**` (or `**Do:**`) line, and at most one
+fenced shell block outside `<details>` (the command; two or more are left to the
+model to choose from). `**Recommendation:**` or else `**Default if no answer:**`
+is the recommendation. The answer still goes through [`kept()`](#crowsnest.cards.kept).
+
+```pycon
+>>> body = ('**Ask:** Set the token on the server.\n\n**Recommendation:** do it today.'
+...         '\n\n```bash\npriv secrets push X --to tw\n```\n')
+>>> got = template_answer({'ASKS': [], 'ISSUE': {'author': 'OWNER', 'body': body,
+...                        'state': 'OPEN'}})
+>>> got['what'], got['kind'], got['command']
+('Set the token on the server.', 'command', 'priv secrets push X --to tw')
+>>> template_answer({'ASKS': [], 'ISSUE': {'author': 'NONE', 'body': body}}) is None
+True
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

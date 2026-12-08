@@ -164,6 +164,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.cards.IssueGone"><code class="docutils literal notranslate"><span class="pre">IssueGone</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.NAMESPACE"><code class="docutils literal notranslate"><span class="pre">NAMESPACE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.PROMPT_VERSION"><code class="docutils literal notranslate"><span class="pre">PROMPT_VERSION</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.cards.TEMPLATE"><code class="docutils literal notranslate"><span class="pre">TEMPLATE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.TRUSTED_AUTHORS"><code class="docutils literal notranslate"><span class="pre">TRUSTED_AUTHORS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.WHAT_WORDS"><code class="docutils literal notranslate"><span class="pre">WHAT_WORDS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.brief_of"><code class="docutils literal notranslate"><span class="pre">brief_of()</span></code></a></li>
@@ -175,6 +176,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.cards.key_of"><code class="docutils literal notranslate"><span class="pre">key_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.refresh"><code class="docutils literal notranslate"><span class="pre">refresh()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.cards.rev_of"><code class="docutils literal notranslate"><span class="pre">rev_of()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.cards.template_answer"><code class="docutils literal notranslate"><span class="pre">template_answer()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -225,7 +227,8 @@ should do, in a few lines a phone can show: <strong>what</strong> (one sentence)
 <p>It is <a class="reference internal" href="crowsnest.actions.html#module-crowsnest.actions" title="crowsnest.actions"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.actions</span></code></a>’ shape: a <code class="docutils literal notranslate"><span class="pre">synthesiser=</span></code> (local <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span> <span class="pre">--model</span>
 <span class="pre">haiku</span></code>, hooks quiet, nothing persisted), a store of one JSON file per card, a revision
 so a card is remade only when the issue or the asks change, and a <a class="reference internal" href="#crowsnest.cards.kept" title="crowsnest.cards.kept"><code class="xref py py-func docutils literal notranslate"><span class="pre">kept()</span></code></a> that
-refuses what breaks the rules. <a class="reference internal" href="#crowsnest.cards.refresh" title="crowsnest.cards.refresh"><code class="xref py py-func docutils literal notranslate"><span class="pre">refresh()</span></code></a> runs when asked (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">digest</span>
+refuses what breaks the rules. An issue already in the needs-human shape (<code class="docutils literal notranslate"><span class="pre">**Ask:**</span></code>,
+one shell block) is read by <a class="reference internal" href="#crowsnest.cards.template_answer" title="crowsnest.cards.template_answer"><code class="xref py py-func docutils literal notranslate"><span class="pre">template_answer()</span></code></a> instead, with no model call. <a class="reference internal" href="#crowsnest.cards.refresh" title="crowsnest.cards.refresh"><code class="xref py py-func docutils literal notranslate"><span class="pre">refresh()</span></code></a> runs when asked (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">digest</span>
 <span class="pre">--cards</span></code>); <a class="reference internal" href="#crowsnest.cards.card_for" title="crowsnest.cards.card_for"><code class="xref py py-func docutils literal notranslate"><span class="pre">card_for()</span></code></a> only reads, so a render never fetches or asks a model.</p>
 <p>The rule that matters: <strong>a command is copied, never composed.</strong> <a class="reference internal" href="#crowsnest.cards.kept" title="crowsnest.cards.kept"><code class="xref py py-func docutils literal notranslate"><span class="pre">kept()</span></code></a> keeps a
 command only when it <em>is</em> a piece of code in what the model was shown: one whole code
@@ -265,6 +268,9 @@ it would not run as shown.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cards.BACKOFF_HOURS" title="crowsnest.cards.BACKOFF_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BACKOFF_HOURS</span></code></a></p></td>
 <td><p>A card whose fetch failed (a 404, a private repository) is not fetched again for this many hours, doubling with each further failure up to <code class="docutils literal notranslate"><span class="pre">BACKOFF_MAX_HOURS</span></code>; it takes no slot of <code class="docutils literal notranslate"><span class="pre">limit</span></code> meanwhile, so one dead link cannot starve the cards behind it.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.cards.TEMPLATE" title="crowsnest.cards.TEMPLATE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TEMPLATE</span></code></a></p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">model</span></code> a card made by <a class="reference internal" href="#crowsnest.cards.template_answer" title="crowsnest.cards.template_answer"><code class="xref py py-func docutils literal notranslate"><span class="pre">template_answer()</span></code></a> records instead of a model's name.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -298,6 +304,9 @@ it would not run as shown.</p>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.cards.rev_of" title="crowsnest.cards.rev_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rev_of</span></code></a>(issue, asks)</p></td>
 <td><p>What a card is made from: the issue's text and the asks quoted on it.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.cards.template_answer" title="crowsnest.cards.template_answer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">template_answer</span></code></a>(brief)</p></td>
+<td><p>A card's answer read straight off an issue already written in the needs-human shape, with no model call (#383); <code class="docutils literal notranslate"><span class="pre">None</span></code> when the issue is not in that shape.</p></td>
 </tr>
 </tbody>
 </table>
@@ -363,6 +372,12 @@ this one issue): the card’s own failure, which earns a back-off note.</p>
 <dt class="sig sig-object py" id="crowsnest.cards.PROMPT_VERSION">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">PROMPT_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'3'</span></span><a class="headerlink" href="#crowsnest.cards.PROMPT_VERSION" title="Link to this definition">#</a></dt>
 <dd><p>Bumped when the prompt or the kept fields change, so every card is remade once.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.cards.TEMPLATE">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">TEMPLATE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'template'</span></span><a class="headerlink" href="#crowsnest.cards.TEMPLATE" title="Link to this definition">#</a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">model</span></code> a card made by <a class="reference internal" href="#crowsnest.cards.template_answer" title="crowsnest.cards.template_answer"><code class="xref py py-func docutils literal notranslate"><span class="pre">template_answer()</span></code></a> records instead of a model’s name.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -498,7 +513,8 @@ would drop a guard such as <code class="docutils literal notranslate"><span clas
 <span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">refresh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_dflt_fetch&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">synthesiser</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/cards.html#refresh"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.cards.refresh" title="Link to this definition">#</a></dt>
 <dd><p>Make the card of each of the first <code class="docutils literal notranslate"><span class="pre">limit</span></code> cards in <code class="docutils literal notranslate"><span class="pre">found[&quot;by_ref&quot;]</span></code> (the
 digest’s order: most sessions first) whose stored card is for another revision.</p>
-<p>One <code class="docutils literal notranslate"><span class="pre">fetch</span></code> per card considered; a synthesiser that fails leaves the store as it was,
+<p>One <code class="docutils literal notranslate"><span class="pre">fetch</span></code> per card considered. An issue in the needs-human shape is read with
+<a class="reference internal" href="#crowsnest.cards.template_answer" title="crowsnest.cards.template_answer"><code class="xref py py-func docutils literal notranslate"><span class="pre">template_answer()</span></code></a> and costs no model call. A synthesiser that fails leaves the store as it was,
 and a fetch that fails writes only a back-off note (<a class="reference internal" href="#crowsnest.cards.BACKOFF_HOURS" title="crowsnest.cards.BACKOFF_HOURS"><code class="xref py py-data docutils literal notranslate"><span class="pre">BACKOFF_HOURS</span></code></a>): the card is
 skipped, without using a slot of <code class="docutils literal notranslate"><span class="pre">limit</span></code>, until it is over, but only when the issue
 itself cannot be read (<a class="reference internal" href="#crowsnest.cards.IssueGone" title="crowsnest.cards.IssueGone"><code class="xref py py-class docutils literal notranslate"><span class="pre">IssueGone</span></code></a>, or an answer that is not JSON). An outage
@@ -530,6 +546,32 @@ and changes nothing the model is shown, so it would spend a call for no new inpu
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.cards.template_answer">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.cards.</span></span><span class="sig-name descname"><span class="pre">template_answer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">brief</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/cards.html#template_answer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.cards.template_answer" title="Link to this definition">#</a></dt>
+<dd><p>A card’s answer read straight off an issue already written in the needs-human
+shape, with no model call (#383); <code class="docutils literal notranslate"><span class="pre">None</span></code> when the issue is not in that shape.</p>
+<p>The shape: a trusted author, an <code class="docutils literal notranslate"><span class="pre">**Ask:**</span></code> (or <code class="docutils literal notranslate"><span class="pre">**Do:**</span></code>) line, and at most one
+fenced shell block outside <code class="docutils literal notranslate"><span class="pre">&lt;details&gt;</span></code> (the command; two or more are left to the
+model to choose from). <code class="docutils literal notranslate"><span class="pre">**Recommendation:**</span></code> or else <code class="docutils literal notranslate"><span class="pre">**Default</span> <span class="pre">if</span> <span class="pre">no</span> <span class="pre">answer:**</span></code>
+is the recommendation. The answer still goes through <a class="reference internal" href="#crowsnest.cards.kept" title="crowsnest.cards.kept"><code class="xref py py-func docutils literal notranslate"><span class="pre">kept()</span></code></a>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">body</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'**Ask:** Set the token on the server.</span><span class="se">\n\n</span><span class="s1">**Recommendation:** do it today.'</span>
+</span><span data-line="2"><span class="gp">... </span>        <span class="s1">'</span><span class="se">\n\n</span><span class="s1">```bash</span><span class="se">\n</span><span class="s1">priv secrets push X --to tw</span><span class="se">\n</span><span class="s1">```</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">got</span> <span class="o">=</span> <span class="n">template_answer</span><span class="p">({</span><span class="s1">'ASKS'</span><span class="p">:</span> <span class="p">[],</span> <span class="s1">'ISSUE'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'author'</span><span class="p">:</span> <span class="s1">'OWNER'</span><span class="p">,</span> <span class="s1">'body'</span><span class="p">:</span> <span class="n">body</span><span class="p">,</span>
+</span><span data-line="4"><span class="gp">... </span>                       <span class="s1">'state'</span><span class="p">:</span> <span class="s1">'OPEN'</span><span class="p">}})</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">got</span><span class="p">[</span><span class="s1">'what'</span><span class="p">],</span> <span class="n">got</span><span class="p">[</span><span class="s1">'kind'</span><span class="p">],</span> <span class="n">got</span><span class="p">[</span><span class="s1">'command'</span><span class="p">]</span>
+</span><span data-line="6"><span class="go">('Set the token on the server.', 'command', 'priv secrets push X --to tw')</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">template_answer</span><span class="p">({</span><span class="s1">'ASKS'</span><span class="p">:</span> <span class="p">[],</span> <span class="s1">'ISSUE'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'author'</span><span class="p">:</span> <span class="s1">'NONE'</span><span class="p">,</span> <span class="s1">'body'</span><span class="p">:</span> <span class="n">body</span><span class="p">}})</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span data-line="8"><span class="go">True</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -576,7 +618,7 @@ and changes nothing the model is shown, so it would spend a call for no new inpu
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=bff6337c"></script>
+      <script src="../_static/documentation_options.js?v=1b8eb765"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
