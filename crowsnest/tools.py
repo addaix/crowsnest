@@ -4200,6 +4200,29 @@ def revive_killed(
     return out
 
 
+def guard_schedule(
+    *,
+    every: str = "",
+    confirmed_by: str = "",
+    replace: bool = False,
+    dry_run: bool = False,
+    scheduler=None,
+    config: str | Path | None = None,
+) -> dict:
+    """Have whenthen run ``crowsnest guard tick`` on a timer, where no systemd timer does
+    (#381; :func:`crowsnest.guard.schedule_tick`). A real job needs ``confirmed_by``."""
+    from crowsnest import guard as _guard
+
+    return _guard.schedule_tick(
+        every=every or _guard.GUARD_EVERY,
+        confirmed_by=confirmed_by,
+        replace=replace,
+        dry_run=dry_run,
+        scheduler=scheduler,
+        config=config,
+    )
+
+
 def guard_units(*, to: str = "") -> dict:
     """The systemd units that run the guard, rendered for this machine; written to ``to``
     (a directory, e.g. ``/etc/systemd/system``) when given."""

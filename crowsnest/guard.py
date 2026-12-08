@@ -48,6 +48,7 @@ import functools
 import json
 import os
 import re
+import shlex
 import signal
 import subprocess
 import time
@@ -2484,6 +2485,64 @@ def tick(
     except OSError:
         pass
     return out
+
+
+#: The whenthen job that runs :func:`tick` where no systemd timer does (macOS) (#381).
+GUARD_JOB = "crowsnest-guard"
+
+#: How often that job runs: the systemd timer's period.
+GUARD_EVERY = "5m"
+
+
+def tick_argv(*, binary: str = "crowsnest") -> list[str]:
+    """The command the guard job runs. It pins no home: a tick reads every configured
+    local home, since a machine's memory is shared by all its accounts.
+
+    >>> tick_argv()
+    ['crowsnest', 'guard', 'tick']
+    """
+    return [binary, "guard", "tick"]
+
+
+def schedule_tick(
+    *,
+    every: str = GUARD_EVERY,
+    confirmed_by: str = "",
+    replace: bool = False,
+    dry_run: bool = False,
+    scheduler=None,
+    binary: str = "crowsnest",
+    config: str | Path | None = None,
+) -> dict:
+    """Have whenthen run ``crowsnest guard tick`` every ``every`` (#381): the guard on a
+    machine with no systemd (:func:`units` is the server's form).
+
+    In ``[guard] reap = "apply"`` mode a tick ends sessions, so a real job (not
+    ``dry_run``) needs ``confirmed_by``: who asked for it. Returns whenthen's answer
+    (``echo``, ``warnings``) plus ``job``, ``command`` and the reap ``mode`` the job will
+    run in today. ``scheduler`` is the whenthen-shaped seam :mod:`crowsnest.standing` uses.
+    """
+    from crowsnest.standing import dflt_scheduler
+
+    if not dry_run and not confirmed_by.strip():
+        raise ValueError(
+            'the guard tick closes sessions when [guard] reap = "apply": say who asked '
+            "for the job with --confirmed-by <who> (try --dry-run first)"
+        )
+    mode = guard_settings(path=config).reap
+    command = shlex.join(tick_argv(binary=binary))
+    sched = scheduler or dflt_scheduler("guard ticks")
+    out = sched.add(
+        GUARD_JOB,
+        command=command,
+        every=every,
+        overlap="skip",
+        confirmed_by=confirmed_by.strip() or None,
+        source="crowsnest guard schedule",
+        replace=replace,
+        dry_run=dry_run,
+    )
+    return {**out, "job": GUARD_JOB, "command": command, "mode": mode}
 
 
 # --------------------------------------------------------------------------------------
