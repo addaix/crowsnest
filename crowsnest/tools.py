@@ -14,6 +14,7 @@ import json
 import os
 import re
 import subprocess
+import warnings
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import replace
@@ -1447,9 +1448,11 @@ def publish(
     # A destination for the register's own page, or session pages, ask for the register.
     session_settings = questions_settings(path=config)
     questions = bool(questions or asked_to or session_settings.pages)
+    sends_by_to = False
     if publisher is None:
         if not to and not command:
             to, command = settings.to, list(settings.command)
+        sends_by_to = bool(to) and not command
         if command:
             publisher = _publish.command_publisher(command)
         elif to:
@@ -1528,6 +1531,12 @@ def publish(
         }
     if sent_pages is not None:
         result["pages"] = sent_pages
+    # Cards go where the page went, so only when the page went by `to` (a `command` or a
+    # caller's publisher may deliver somewhere `[publish] to` does not name).
+    if sends_by_to:
+        cards = _send_claim_cards(to, config=config)
+        if cards is not None:
+            result["claims"] = cards
     if asked_to and made.get("questions_html"):
         # The register on its own page: small enough to open on a phone first (#233).
         alone = page.with_name(QUESTIONS_PAGE_NAME)
@@ -1657,6 +1666,143 @@ def _send_session_pages(to: str, *, root=None, empty: bool = False) -> dict:
         return {"error": f"{type(exc).__name__}: {exc}"}
     held = len(list(folder.glob(_question_pages.PATTERN)))
     return {"to": sent, "written": held}
+
+
+#: A claim card's file name: ``card-<session id>.json``. The prefix is the guard: a card
+#: folder is replaced whole each run, and only files of this name are ever removed there,
+#: so a ``cards_to`` pointed at the page's store by mistake cannot touch its documents.
+CLAIM_CARD_PREFIX = "card-"
+CLAIM_CARDS_PATTERN = f"{CLAIM_CARD_PREFIX}*.json"
+
+
+def _cards_destination(cards_to: str, report_to: str) -> str:
+    """Where the resolver's cards go: ``[gh_claims] cards_to``, else a ``claims/`` folder
+    beside the published page, so the page server finds each machine's cards where it
+    finds that machine's page. A ``to`` that does not end in ``.html`` is a directory.
+
+    >>> _cards_destination('', 'box:/srv/page/index.html')
+    'box:/srv/page/claims/'
+    >>> _cards_destination('', 'box:/srv/page/hosts/tw/')
+    'box:/srv/page/hosts/tw/claims/'
+    >>> _cards_destination('', 'box:/srv/page')
+    'box:/srv/page/claims/'
+    >>> _cards_destination('box:/elsewhere/', 'box:/srv/index.html')
+    'box:/elsewhere/'
+    """
+    from crowsnest import publish as _publish
+
+    if cards_to:
+        return cards_to
+    report_to = (report_to or "").strip()
+    if not report_to:
+        return ""
+    is_page = report_to.lower().endswith((".html", ".htm"))
+    if not _publish.is_remote(report_to):  # a local path, in this system's own syntax
+        folder = Path(report_to).expanduser()
+        return str((folder.parent if is_page else folder) / "claims") + os.sep
+    if not is_page:
+        return report_to.rstrip("/") + "/claims/"
+    head, _, _ = report_to.rpartition("/")
+    return f"{head}/claims/" if head else ""
+
+
+def _resume_of(card: Mapping, *, homes: Sequence[Path]) -> str:
+    """The line that resumes an ended session (``guard.resume_line``: its account, folder,
+    name, model and effort), or ``''`` when no home here has its transcript."""
+    from crowsnest import ghclaims
+    from crowsnest.guard import resume_line
+
+    try:
+        found = ghclaims.recover(card["session_id"], homes=homes)
+    except KeyError:
+        return ""
+    session = LiveSession(
+        pid=0,
+        session_id=card["session_id"],
+        name=card.get("name") or "",
+        cwd=card.get("cwd") or "",
+        kind="interactive",
+        status="",
+        waiting_for="",
+        status_since=0.0,
+        started_at=0.0,
+        remote_control=bool(card.get("link")),
+        version="",
+        transcript=found["transcript"],
+    )
+    return resume_line(session)
+
+
+def _send_claim_cards(
+    report_to: str,
+    *,
+    config: str | Path | None = None,
+    store: MutableMapping[str, Any] | None = None,
+    status: Mapping[str, str] | None = None,
+    root: str | Path | None = None,
+    resume: Callable[[Mapping], str] | None = None,
+) -> dict | None:
+    """Push one card per session in this machine's claim record to the resolver's folder
+    (ADR 0002, decision 7), replacing the cards an earlier run left there and nothing
+    else. ``None`` when ``[gh_claims] resolver`` is not set or there is nowhere to send;
+    a failure is a result, never an exception, so the page just delivered stays
+    delivered.
+
+    An ended session's card carries the line that resumes it (``resume``, default
+    :func:`_resume_of`), worked out once and kept from the previous card after that: an
+    ended session does not change, and its transcript is not read every minute.
+    """
+    from crowsnest import ghclaims
+    from crowsnest import publish as _publish
+    from crowsnest.config import gh_claims_settings
+    from crowsnest.config import homes as _homes
+    from crowsnest.paths import data_dir
+    from crowsnest.registry import is_local
+
+    try:
+        settings = gh_claims_settings(path=config)
+        if not settings.resolver:
+            return None
+        to = _cards_destination(settings.cards_to, report_to)
+        if not to:
+            return None
+        if status is None:
+            status = {
+                s.session_id: s.status
+                for s in sessions(all_homes=True, config=config)
+                if is_local(s.pid_domain)
+            }
+        if resume is None:
+            homes = [Path(h.path).expanduser() for h in _homes(path=config)]
+
+            def resume(card):
+                return _resume_of(card, homes=homes)
+
+        cards = ghclaims.session_cards(store, status=status)
+        folder = Path(root) if root is not None else data_dir() / "gh_claims_cards"
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        for sid, card in cards.items():
+            path = folder / f"{CLAIM_CARD_PREFIX}{sid}.json"
+            if not card["live"]:
+                try:
+                    card["resume"] = json.loads(path.read_text(encoding="utf-8"))[
+                        "resume"
+                    ]
+                except (OSError, ValueError, KeyError, TypeError):
+                    card["resume"] = resume(card)
+            tmp = folder / f".{sid}.tmp"
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as out:
+                json.dump(card, out, ensure_ascii=False, sort_keys=True)
+            tmp.replace(path)
+        keep = {f"{CLAIM_CARD_PREFIX}{sid}.json" for sid in cards}
+        for old in folder.glob(CLAIM_CARDS_PATTERN):
+            if old.name not in keep:
+                old.unlink()  # a card of ours that no claim backs any more
+        sent = _publish.sync_dir(folder, to, pattern=CLAIM_CARDS_PATTERN)
+    except Exception as exc:  # noqa: BLE001 -- see above
+        return {"error": f"{type(exc).__name__}: {exc}"}
+    return {"to": sent, "cards": len(cards)}
 
 
 def push_ledgers(
@@ -3315,7 +3461,10 @@ def archivable(
     try:
         who = _claimer(None if session is None else {**me, "name": label})
         released = ghclaims.release_all(
-            {**who, "name": label}, gh=gh or ghclaims.gh_api, store=gh_claims_store
+            {**who, "name": label},
+            gh=gh or ghclaims.gh_api,
+            store=gh_claims_store,
+            resolver=_claim_resolver(None),
         )
     except Exception as exc:  # noqa: BLE001 -- reported, never raised
         released = [{"target": "", "error": f"{type(exc).__name__}: {exc}"}]
@@ -4388,7 +4537,8 @@ def standing_rm(name: str, *, scheduler: Callable[..., Any] | None = None) -> di
 
 
 def _claimer(session: Mapping | None = None, *, config: str | Path | None = None) -> dict:
-    """The session running this, as a claim names it: id, name, account and link."""
+    """The session running this, as a claim names it: id, name, account, link, and the
+    Claude home and working directory its resolver card offers to resume it in."""
     from crowsnest.config import homes as _homes
     from crowsnest.lineage import current_session
     from crowsnest.registry import claude_home
@@ -4403,19 +4553,36 @@ def _claimer(session: Mapping | None = None, *, config: str | Path | None = None
     for home in _homes(path=config):
         if Path(home.path).expanduser().resolve() == here:
             account = home.account or home.name
-    bridge = os.environ.get("CLAUDE_CODE_BRIDGE_SESSION_ID", "")
-    if not bridge:
+    try:
         found = next(
             (s for s in live_sessions() if s.session_id == me["session_id"]), None
         )
-        bridge = found.bridge_session_id if found else ""
+    except OSError:
+        found = None
+    bridge = os.environ.get("CLAUDE_CODE_BRIDGE_SESSION_ID", "") or (
+        found.bridge_session_id if found else ""
+    )
     from crowsnest.questions import bridge_url
 
     return {
         **me,
         "account": account,
         "link": bridge_url(bridge) if bridge else "",
+        "home": str(here),
+        "cwd": found.cwd if found else "",
     }
+
+
+def _claim_resolver(config: str | Path | None) -> str:
+    """``[gh_claims] resolver`` for the paths that end claims (release, archivable): a
+    config that cannot be read costs the comment its link, never the release."""
+    from crowsnest.config import gh_claims_settings
+
+    try:
+        return gh_claims_settings(path=config).resolver
+    except (OSError, ValueError) as exc:
+        warnings.warn(f"claims: no resolver link ({exc})", stacklevel=2)
+        return ""
 
 
 def claim(
@@ -4446,6 +4613,7 @@ def claim(
         never=settings.never,
         hours=settings.hours if hours is None else hours,
         take_over=take_over,
+        resolver=settings.resolver,
         gh=gh or ghclaims.gh_api,
         store=store,
     )
@@ -4466,9 +4634,10 @@ def release(
     if not me.get("session_id"):
         raise ValueError("run it from inside the session that holds the claim")
     gh = gh or ghclaims.gh_api
+    resolver = _claim_resolver(config)
     if target:
-        return [ghclaims.release(target, me, gh=gh, store=store)]
-    return ghclaims.release_all(me, gh=gh, store=store)
+        return [ghclaims.release(target, me, gh=gh, store=store, resolver=resolver)]
+    return ghclaims.release_all(me, gh=gh, store=store, resolver=resolver)
 
 
 def claims_tick(
@@ -4477,10 +4646,13 @@ def claims_tick(
     gh: Callable[..., Any] | None = None,
     store: MutableMapping[str, Any] | None = None,
     alive: Iterable[str] | None = None,
+    refresh: bool = False,
 ) -> dict:
     """What a timer runs (ADR 0002): renew the claims of this machine's live sessions
     before they lapse, and release those of sessions that ended. ``alive`` is the live
-    session ids, read from every local home's registry when not given."""
+    session ids, read from every local home's registry when not given. ``refresh``
+    renews every live claim now, which rewrites its comment in the current format (a
+    resolver link added to the config file reaches the comments already posted)."""
     from crowsnest import ghclaims
     from crowsnest.config import gh_claims_settings
     from crowsnest.registry import is_local
@@ -4494,10 +4666,11 @@ def claims_tick(
         }
     return ghclaims.tick(
         alive,
-        renew_within=settings.hours / 2,
+        renew_within=settings.hours if refresh else settings.hours / 2,
         hours=settings.hours,
         repos=settings.repos,
         never=settings.never,
+        resolver=settings.resolver,
         gh=gh or ghclaims.gh_api,
         store=store,
     )

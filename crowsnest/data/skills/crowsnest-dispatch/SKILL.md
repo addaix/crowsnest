@@ -126,7 +126,10 @@ Six parts, in this order, and nothing else:
    first, the skills to load first (step 3).
 2. **Where to look first** — issue URL, discussion URL, a file path, a ledger path.
    Before spawning for an issue or PR, read who holds it: `crowsnest claims <URL>`, and
-   pick another if it is held. The brief then carries the line *claim it first:
+   pick another if it is held. A holder is named by session id: `crowsnest show -a <id>`
+   says how far it got (on its machine), `crowsnest tell -a <id>` can hand it the new
+   request instead of starting a second session on the same issue, and the comment's
+   "who is this?" link is what you give the user. The brief then carries the line *claim it first:
    `crowsnest claim <URL>`; exit 3 means another session has it, so stop and report*
    (the worker claims, never the dispatcher: the claim names the session doing the work).
    Add where the worker keeps its working documents (research, reports, analyses) when

@@ -85,6 +85,7 @@ import math
 import os
 import re
 import sys
+import warnings
 from collections.abc import Callable
 from dataclasses import dataclass, field, fields, replace
 from datetime import timedelta
@@ -1397,13 +1398,23 @@ class GhClaimsSettings:
     client's). Empty ``repos``, the default, posts nowhere: a claim is then kept on this
     machine only. ``hours`` is how long a claim lasts unless renewed.
 
-    >>> GhClaimsSettings().repos, GhClaimsSettings().hours
-    ((), 24.0)
+    ``resolver`` is a URL with ``{session}`` behind the owner's own login (the crow's nest
+    server's ``/claims/{session}``): every claim comment links to it beside the session
+    id, and ``crowsnest publish`` pushes a card per claiming session for it to show
+    (``cards_to``, default: a ``claims/`` folder beside the published page; one folder per
+    machine, since each run replaces the cards in it). Empty, the default: no link and no
+    cards. Update crowsnest on a machine before adding these keys to its config: an older
+    one refuses a key it does not know.
+
+    >>> GhClaimsSettings().repos, GhClaimsSettings().hours, GhClaimsSettings().resolver
+    ((), 24.0, '')
     """
 
     repos: tuple = ()
     never: tuple = ()
     hours: float = 24.0
+    resolver: str = ""
+    cards_to: str = ""
 
 
 def gh_claims_settings(*, path: str | Path | None = None) -> GhClaimsSettings:
@@ -1414,8 +1425,23 @@ def gh_claims_settings(*, path: str | Path | None = None) -> GhClaimsSettings:
         [gh_claims]
         repos = ["me/*", "my-org/*"]
         never = ["my-org/shared-with-a-client"]
+        resolver = "https://example.org/api/crowsnest/claims/{session}"
     """
-    return _typed_table(path, GH_CLAIMS_KEY, GhClaimsSettings)
+    found = _typed_table(path, GH_CLAIMS_KEY, GhClaimsSettings)
+    if found.resolver:
+        from crowsnest.ghclaims import resolver_url
+
+        if not resolver_url(found.resolver, "0000-session"):
+            # Dropped, not raised: the link is a convenience, and a typo here must not
+            # stop claims being released or renewed (the tick reads this table).
+            warnings.warn(
+                f"[{GH_CLAIMS_KEY}] resolver must be an https URL with {{session}} in it, "
+                f"e.g. https://example.org/api/crowsnest/claims/{{session}}; ignoring "
+                f"{found.resolver!r}",
+                stacklevel=2,
+            )
+            found = replace(found, resolver="")
+    return found
 
 
 #: The config file's table for the overlap check at dispatch (:mod:`crowsnest.overlap`).
