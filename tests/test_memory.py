@@ -139,6 +139,7 @@ def _orphans(**kw):
     kw.setdefault("env", lambda pid: _ENVS.get(pid, ""))
     kw.setdefault("names", lambda sid: "cn-burn")
     kw.setdefault("me", 999)
+    kw.setdefault("command", lambda pid: "node server.js")
     return _orph.orphans(**kw)
 
 
@@ -148,7 +149,7 @@ def test_an_adopted_process_whose_session_is_gone_is_listed_with_its_whole_tree(
     row = got["orphans"][0]
     assert row["rss_mb"] == 3.0 and row["session"] == "cn-burn"
     assert row["session_id"].startswith("0e4a606e")
-    assert got["kill"] == "kill 60"
+    assert got["kill"] == "kill 60 61"  # the whole tree, not only its top
 
 
 def test_nothing_left_behind_gives_no_kill_line():
@@ -165,7 +166,7 @@ def test_a_session_with_no_record_is_said_so():
     got = _orphans(names=lambda sid: "")
     lines = _orph.orphan_lines(got)
     assert "from a session no record names (0e4a606e)" in lines[0]
-    assert lines[-1] == "  kill 60" and "nothing was killed" in lines[-2]
+    assert lines[-1] == "  kill 60 61" and "nothing was killed" in lines[-2]
 
 
 def test_an_environment_without_a_session_id_still_counts_by_pid():
@@ -175,4 +176,124 @@ def test_an_environment_without_a_session_id_still_counts_by_pid():
 
 def test_a_look_alike_variable_is_not_claude_pid():
     got = _orphans(env=lambda pid: "MY_CLAUDE_PID=30" if pid == 60 else "")
+    assert got["orphans"] == []
+
+
+# --- #547: the kill line can never end a live session ---------------------------------
+
+_TMUX = """1 0 1 launchd
+100 1 2048 tmux
+101 100 100 -zsh
+102 101 300000 /Users/u/.local/bin/claude
+103 100 100 -zsh
+104 103 300000 /Users/u/.local/share/claude/versions/2.1.9
+110 1 512 node
+111 110 64 node
+112 111 300000 claude"""
+_TMUX_ENVS = {100: "CLAUDE_PID=30", 110: "CLAUDE_PID=30"}
+
+
+def test_a_tmux_server_holding_live_sessions_is_never_listed():
+    # the reproduction from #547: a server started inside a session that has exited
+    got = _orphans(ps=lambda: _TMUX, env=lambda pid: _TMUX_ENVS.get(pid, ""))
+    assert got["orphans"] == [] and got["kill"] == ""
+
+
+def test_a_multiplexer_is_skipped_even_with_no_session_in_it():
+    listing = "1 0 1 launchd\n100 1 2048 tmux\n200 1 64 screen"
+    envs = {100: "CLAUDE_PID=30", 200: "CLAUDE_PID=30"}
+    got = _orphans(ps=lambda: listing, env=lambda pid: envs.get(pid, ""))
+    assert got["orphans"] == []
+
+
+def test_a_versioned_install_or_node_running_claude_is_a_live_session():
+    listing = """1 0 1 launchd
+40 1 9 /Users/u/.local/share/claude/versions/2.1.9
+41 1 9 node
+60 1 2048 python
+70 1 2048 python"""
+    envs = {60: "CLAUDE_PID=40", 70: "CLAUDE_PID=41"}
+    cmds = {
+        41: "node /x/@anthropic-ai/claude-code/cli.js",
+        60: "python a.py",
+        70: "python b.py",
+    }
+    got = _orphans(
+        ps=lambda: listing, env=lambda pid: envs.get(pid, ""), command=cmds.get
+    )
+    assert got["orphans"] == []
+
+
+def test_a_node_that_cannot_be_read_counts_as_claude():
+    listing = "1 0 1 launchd\n41 1 9 node\n60 1 2048 python"
+    got = _orphans(
+        ps=lambda: listing,
+        env=lambda pid: "CLAUDE_PID=41" if pid == 60 else "",
+        command=lambda pid: "",
+    )
+    assert got["orphans"] == []  # doubt keeps a process off the kill line
+
+
+def test_a_dead_sessions_dev_server_is_still_listed_with_its_children():
+    listing = "1 0 1 launchd\n60 1 2048 node\n61 60 1024 node\n62 61 10 esbuild"
+    got = _orphans(
+        ps=lambda: listing, env=lambda pid: "CLAUDE_PID=30" if pid == 60 else ""
+    )
+    assert [o["pid"] for o in got["orphans"]] == [60]
+    assert got["kill"] == "kill 60 61 62"
+
+
+# Linux shows a versioned install as its bare version (#547 review, seen on a server).
+_LINUX = """1 0 1 systemd
+100 1 64 dtach
+101 100 300000 2.1.331
+40 1 300000 2.1.331
+60 1 2048 node
+50 1 300000 2.1.331"""
+_LINUX_CMDS = {
+    101: "/root/.local/share/claude/versions/2.1.331 --resume a",
+    40: "/root/.local/share/claude/versions/2.1.331",
+    50: "/root/.local/share/claude/versions/2.1.331",
+    60: "node server.js",
+}
+_LINUX_ENVS = {100: "CLAUDE_PID=30", 60: "CLAUDE_PID=40", 50: "CLAUDE_PID=50"}
+
+
+def test_linux_versioned_sessions_are_live_and_never_on_the_kill_line():
+    got = _orphans(
+        ps=lambda: _LINUX,
+        env=lambda pid: _LINUX_ENVS.get(pid, ""),
+        command=_LINUX_CMDS.get,
+    )
+    assert got["orphans"] == [] and got["kill"] == ""
+
+
+def test_the_tree_this_command_runs_in_is_never_listed():
+    listing = "1 0 1 launchd\n100 1 64 weird-host\n101 100 10 python"
+    got = _orphans(
+        ps=lambda: listing,
+        env=lambda pid: "CLAUDE_PID=30" if pid == 100 else "",
+        command=lambda pid: "weird-host",
+        me=101,
+    )
+    assert got["orphans"] == []
+
+
+def test_the_kill_line_warns_that_pids_are_reused():
+    lines = _orph.orphan_lines(_orphans())
+    assert "pid is reused" in lines[-2]
+
+
+def test_node_with_flags_or_a_spaced_path_running_claude_is_a_live_session():
+    listing = "1 0 1 launchd\n100 1 64 bash\n101 100 300000 node\n102 100 9 node"
+    cmds = {
+        100: "bash",
+        101: "node --no-warnings /x/@anthropic-ai/claude-code/cli.js",
+        102: "/Users/u/Application Support/X/node /x/claude-code/cli.js",
+    }
+    got = _orphans(
+        ps=lambda: listing,
+        env=lambda pid: "CLAUDE_PID=30" if pid == 100 else "",
+        command=cmds.get,
+    )
     assert got["orphans"] == []

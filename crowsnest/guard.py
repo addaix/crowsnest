@@ -205,7 +205,10 @@ def _is_claude(argv: Sequence[bytes]) -> bool:
     first = Path(argv[0].decode(errors="replace"))
     if first.name.startswith("claude") or "claude" in first.parts:
         return True
-    return first.name in ("node", "bun") and len(argv) > 1 and b"claude" in argv[1]
+    if first.name not in ("node", "bun"):
+        return False
+    script = next((a for a in argv[1:] if a and not a.startswith(b"-")), b"")
+    return b"claude" in script  # the script, after any flags (node --no-warnings cli.js)
 
 
 def claude_alive(pid: int, *, proc: Path | None = None) -> bool:

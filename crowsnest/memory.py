@@ -85,10 +85,12 @@ def parse_ps(text: str) -> dict[int, dict]:
         if len(parts) < 4 or not all(p.isdigit() for p in parts[:3]):
             continue
         pid, ppid, rss = (int(p) for p in parts[:3])
+        path = parts[3].strip()
         procs[pid] = {
             "ppid": ppid,
             "rss_kb": rss,
-            "name": parts[3].strip().rsplit("/", 1)[-1],
+            "name": path.rsplit("/", 1)[-1],
+            "path": path,
         }
     return procs
 
@@ -198,6 +200,90 @@ _SESSION_ID_RE = re.compile(
 #: Parents that adopt a process whose parent exited: init (Linux) and launchd (macOS).
 _ADOPTERS = frozenset({1})
 
+#: Terminal multiplexers: a server started from inside a session keeps its
+#: ``CLAUDE_PID`` and outlives it by design, holding other sessions in its panes. Never
+#: an orphan, whatever its environment says (#547).
+_MULTIPLEXERS = frozenset(
+    {"tmux", "screen", "zellij", "dtach", "abduco", "mosh-server", "ttyd"}
+)
+#: Interpreters Claude Code may run under; their ``comm`` does not say what they run.
+_RUNTIMES = frozenset({"node", "bun"})
+
+
+def dflt_command(pid: int) -> str:
+    """A process's full command line, ``""`` when it cannot be read."""
+    try:
+        done = subprocess.run(
+            ("ps", "-wwo", "command=", "-p", str(pid)),
+            capture_output=True,
+            text=True,
+            timeout=PS_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def _is_claude(pid: int, proc: Mapping, command: Callable[[int], str]) -> bool:
+    """Is this process Claude Code, as :func:`crowsnest.guard._is_claude` reads it (a
+    ``claude`` binary, a versioned install under a ``claude`` folder, node/bun running its
+    script)? The listing's name settles it when it is a path that says so (macOS);
+    otherwise the full command line is read, since Linux shows a versioned install as a
+    bare ``2.1.331`` and node/bun as ``node``. A command line that cannot be read counts
+    as Claude Code: this answer guards a kill line, so doubt keeps a process off it (#547).
+
+    >>> _is_claude(1, {'name': '2.1.9', 'path': '/h/.local/share/claude/versions/2.1.9'}, str)
+    True
+    >>> _is_claude(1, {'name': '2.1.331', 'path': '2.1.331'},
+    ...            lambda p: '/root/.local/share/claude/versions/2.1.331 --resume x')
+    True
+    >>> _is_claude(1, {'name': 'node', 'path': 'node'}, lambda p: 'node server.js')
+    False
+    >>> _is_claude(1, {'name': 'node', 'path': 'node'}, lambda p: '')
+    True
+    >>> _is_claude(1, {'name': 'python', 'path': '/usr/bin/python'}, lambda p: '')
+    False
+    """
+    from crowsnest.guard import _is_claude as _argv_is_claude
+
+    path = str(proc.get("path") or proc.get("name") or "")
+    if _argv_is_claude([path.encode()]):
+        return True
+    if "/" in path and proc.get("name") not in _RUNTIMES:
+        return False  # a full path (macOS) that is not Claude Code's: settled
+    line = command(pid)
+    if not line:
+        return True
+    if proc.get("name") in _RUNTIMES:
+        return "claude" in line  # a space in node's own path would split argv wrongly
+    return _argv_is_claude([a.encode() for a in line.split()])
+
+
+def _ancestors(pid: int, procs: Mapping[int, Mapping]) -> set[int]:
+    """``pid`` and every process above it in the listing."""
+    out: set[int] = set()
+    while pid in procs and pid not in out:
+        out.add(pid)
+        pid = procs[pid]["ppid"]
+    return out
+
+
+def _descendants(root: int, procs: Mapping[int, Mapping]) -> list[int]:
+    """``root``'s descendants, nearest first; a cycle is walked once."""
+    kids: dict[int, list[int]] = defaultdict(list)
+    for pid, proc in procs.items():
+        kids[proc["ppid"]].append(pid)
+    seen, out, queue = {root}, [], list(kids.get(root, ()))
+    while queue:
+        pid = queue.pop(0)
+        if pid in seen:
+            continue
+        seen.add(pid)
+        out.append(pid)
+        queue.extend(kids.get(pid, ()))
+    return out
+
 
 def dflt_env(pid: int) -> str:
     """A process's environment as text, ``""`` when it cannot be read (another user's,
@@ -236,45 +322,61 @@ def orphans(
     env: Callable[[int], str] | None = None,
     names: Callable[[str], str] | None = None,
     me: int | None = None,
+    command: Callable[[int], str] | None = None,
 ) -> dict:
     """The processes a session left running after it exited, largest first (#518).
 
     A process counts when its parent is init/launchd (it was adopted: whoever started it
     is gone), its environment still names a Claude Code session (``CLAUDE_PID``), and
-    that pid is no longer a live ``claude`` here. Its size is its whole process tree.
-    Nothing is killed: a dev server that outlived its session may be wanted, so the
-    result carries one ``kill`` line (SIGTERM) for a person to run or not.
+    that pid is no longer a live Claude Code here (a versioned install and node/bun
+    running it count). Never listed (#547): Claude Code itself, a terminal multiplexer
+    server (tmux, screen), and any process with a live Claude Code among its
+    descendants, so the kill line can never end a running session. Its size is its whole
+    process tree, and the ``kill`` line names every process in it (a SIGTERM to the top
+    alone leaves its children re-adopted and running). Nothing is killed: a dev server that outlived its
+    session may be wanted, so the line (SIGTERM) is for a person to run or not.
 
     ``{"orphans": [{pid, name, rss_mb, session_id, session}], "total_mb", "kill"}``;
     ``session`` is the closed session's name from the recent-sessions record, ``""`` when
     it holds none. Seams: ``ps`` (the listing), ``env`` (``pid -> environment text``),
-    ``names`` (``session id -> name``), ``me`` (this process, never listed).
+    ``names`` (``session id -> name``), ``me`` (this process: neither it nor any process
+    above it is listed), ``command`` (``pid -> full command line``, read when the
+    listing's name does not settle whether a process is Claude Code).
 
     >>> listing = '1 0 1 launchd\\n50 1 9 claude\\n60 1 2048 node\\n61 60 1024 node\\n70 1 512 python'
     >>> envs = {60: 'PATH=/x CLAUDE_PID=40 CLAUDE_CODE_SESSION_ID=abcdef12-0000', 70: 'CLAUDE_PID=50'}
-    >>> got = orphans(ps=lambda: listing, env=lambda p: envs.get(p, ''), names=lambda s: 'w1')
+    >>> got = orphans(ps=lambda: listing, env=lambda p: envs.get(p, ''), names=lambda s: 'w1',
+    ...               command=lambda p: 'node server.js')
     >>> [(o['pid'], o['rss_mb'], o['session']) for o in got['orphans']], got['kill']
-    ([(60, 3.0, 'w1')], 'kill 60')
+    ([(60, 3.0, 'w1')], 'kill 60 61')
     """
     procs = parse_ps((ps or dflt_ps)())
     read_env = env or dflt_env
     me = os.getpid() if me is None else me
     name_of = names or _recent_name
     rows = []
+    read_command = command or dflt_command
+    mine = _ancestors(me, procs) | {me}
     for pid, proc in procs.items():
-        if proc["ppid"] not in _ADOPTERS or pid == me or proc["name"] == "claude":
+        if proc["ppid"] not in _ADOPTERS or pid in mine:
+            continue  # not adopted, or the tree this very command runs in
+        if proc["name"].split(":", 1)[0].lower() in _MULTIPLEXERS:
             continue
         found = _claude_of(read_env(pid))
-        if found is None:
+        if found is None or _is_claude(pid, proc, read_command):
             continue
         claude_pid, session_id = found
         owner = procs.get(claude_pid)
-        if owner is not None and owner["name"] == "claude":
+        if owner is not None and _is_claude(claude_pid, owner, read_command):
             continue  # its session still runs: not left behind
+        below = _descendants(pid, procs)
+        if any(_is_claude(k, procs[k], read_command) for k in below):
+            continue  # a live session runs under it: ending it would end that
         tree = tree_of(pid, procs, top=0)
         rows.append(
             {
                 "pid": pid,
+                "pids": [pid, *below],
                 "name": proc["name"],
                 "rss_mb": _mb(tree["rss_kb"]),
                 "session_id": session_id,
@@ -285,7 +387,11 @@ def orphans(
     return {
         "orphans": rows,
         "total_mb": round(sum(r["rss_mb"] for r in rows), 1),
-        "kill": ("kill " + " ".join(str(r["pid"]) for r in rows)) if rows else "",
+        "kill": (
+            "kill " + " ".join(str(p) for r in rows for p in r.get("pids", [r["pid"]]))
+        )
+        if rows
+        else "",
     }
 
 
@@ -319,7 +425,8 @@ def orphan_lines(report: Mapping) -> Sequence[str]:
         )
     out.append(
         f"total {report.get('total_mb', 0):.0f} MB over {len(rows)} processes; "
-        "nothing was killed. To end them (SIGTERM), if none is wanted:"
+        "nothing was killed. To end them (SIGTERM), if none is wanted, run this now "
+        "(a pid is reused once its process ends; list again before a later paste):"
     )
     out.append(f"  {report['kill']}")
     return out
