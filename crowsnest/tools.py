@@ -1689,13 +1689,19 @@ def _cards_destination(cards_to: str, report_to: str) -> str:
     >>> _cards_destination('box:/elsewhere/', 'box:/srv/index.html')
     'box:/elsewhere/'
     """
+    from crowsnest import publish as _publish
+
     if cards_to:
         return cards_to
     report_to = (report_to or "").strip()
     if not report_to:
         return ""
-    if not report_to.lower().endswith((".html", ".htm")):
-        return report_to.rstrip("/" + os.sep) + "/claims/"
+    is_page = report_to.lower().endswith((".html", ".htm"))
+    if not _publish.is_remote(report_to):  # a local path, in this system's own syntax
+        folder = Path(report_to).expanduser()
+        return str((folder.parent if is_page else folder) / "claims") + os.sep
+    if not is_page:
+        return report_to.rstrip("/") + "/claims/"
     head, _, _ = report_to.rpartition("/")
     return f"{head}/claims/" if head else ""
 

@@ -4,6 +4,7 @@ comment carries, the cards a publisher pushes, and the page the server shows."""
 from __future__ import annotations
 
 import json
+import os
 from datetime import timedelta
 
 import pytest
@@ -217,7 +218,7 @@ def test_publish_reports_a_card_failure_and_still_delivers_the_page(
     config = tmp_path / "config.toml"
     config.write_text(
         f'[gh_claims]\nresolver = "{RESOLVER}"\ncards_to = "-bad"\n'
-        f'[publish]\nto = "{tmp_path / "site" / "index.html"}"\n'
+        f'[publish]\nto = "{(tmp_path / "site" / "index.html").as_posix()}"\n'
     )
     monkeypatch.setattr(
         tools, "report", lambda **kw: {"html": "<p>page</p>", "made_at": "now"}
@@ -286,7 +287,8 @@ def test_the_resolver_shows_the_newest_card_when_two_hosts_have_one(tmp_path):
 
 def test_an_unknown_or_bad_id_is_a_strict_404(tmp_path):
     pytest.importorskip("fastapi")
-    for bad in ("a.b", "-lead", "x" * 80, "abcd\n"):  # each would be found if allowed
+    bad_ids = ("a.b", "-lead", "x" * 80) + (("abcd\n",) if os.name != "nt" else ())
+    for bad in bad_ids:  # each would be found if the id were allowed
         _put_card(
             tmp_path / "claims", {"session_id": bad, "name": "x"}, f"card-{bad}.json"
         )
