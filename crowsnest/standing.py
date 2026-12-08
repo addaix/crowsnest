@@ -317,6 +317,53 @@ def watches(
     return sorted(rows, key=lambda r: (not r["overdue"], -r["overdue_s"], r["name"]))
 
 
+#: A tick refused (exit 2: the session waits on its person) is tried again this many
+#: times within its period, so a watch is not lost for a whole period (#373).
+TICK_RETRIES = 2
+
+#: The longest wait before such a retry; a short period waits a third of itself instead.
+TICK_RETRY_AFTER_S = 600
+
+_PERIOD = re.compile(r"^\s*(\d+)\s*([smhdw])\s*$")
+_UNIT_S = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
+
+
+def retry_after(every: str) -> str | None:
+    """How long a refused tick waits before its retry: a third of the period, at most
+    :data:`TICK_RETRY_AFTER_S` and at least a minute; ``None`` when ``every`` is not a
+    plain period (then no retry is asked for).
+
+    >>> retry_after('30m'), retry_after('5m'), retry_after('2h'), retry_after('1m'), retry_after('x')
+    ('600s', '100s', '600s', None, None)
+    """
+    m = _PERIOD.match(every or "")
+    if not m:
+        return None
+    period = int(m.group(1)) * _UNIT_S[m.group(2)]
+    wait = min(TICK_RETRY_AFTER_S, period // 3)
+    return f"{wait}s" if wait >= 60 else None
+
+
+def _check_not_anothers(sched, name: str, session: str) -> None:
+    """Refuse when job ``name`` exists and is not ``session``'s watch: two session names
+    can slug to one job name (``Burn TW/addaix``, ``burn-tw-addaix``), and ``--replace``
+    would then overwrite the other session's watch (#373)."""
+    try:
+        shown = sched.show(name)
+    except (ValueError, KeyError, OSError):
+        return  # no such job: nothing to overwrite
+    watch = watch_of(shown)
+    if watch is None:
+        raise ValueError(
+            f"{name!r} is a whenthen job but not a standing watch: not touching it"
+        )
+    if watch.get("session") != session:
+        raise ValueError(
+            f"{name!r} is {watch.get('session')!r}'s standing watch, and {session!r} "
+            "slugs to the same name: give this one a --label"
+        )
+
+
 def add(
     session: str,
     text: str,
@@ -334,7 +381,9 @@ def add(
     Returns whenthen's answer (its ``echo`` line says when it next fires; its
     ``warnings`` say when nothing will run it) plus ``name`` and ``session``. ``home``
     is the session's Claude Code home, pinned into each tick. ``replace`` overwrites a
-    watch of the same name; ``dry_run`` checks and stores nothing.
+    watch of the same name, never another session's (:func:`_check_not_anothers`);
+    ``dry_run`` checks and stores nothing. A refused tick is retried within its period
+    (:data:`TICK_RETRIES`, :func:`retry_after` apart).
     """
     from crowsnest.switchboard import MAX_TEXT
 
@@ -348,11 +397,14 @@ def add(
         raise ValueError(f"a session name cannot start with '-': {session!r}")
     name = job_name(session, label)
     sched = scheduler or dflt_scheduler()
+    _check_not_anothers(sched, name, session)
+    wait = retry_after(every)
     out = sched.add(
         name,
         command=shlex.join(tell_argv(session, text, home=home, binary=binary)),
         every=every,
         overlap="skip",
+        **({"retry": TICK_RETRIES, "retry_after": wait} if wait else {}),
         replace=replace,
         dry_run=dry_run,
     )
