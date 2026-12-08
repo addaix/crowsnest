@@ -1911,3 +1911,78 @@ def test_the_oom_tier_is_best_effort(monkeypatch, tmp_path):
 
     monkeypatch.setattr(guard, "oom_pass", broken)
     _spawn._set_tier(SimpleNamespace(), config=None)  # never raises
+
+
+def test_unapproved_mcp_servers_reads_the_projects_own_settings(tmp_path):
+    """#553: an approval in the project's ``.claude/settings*.json`` is a decision."""
+    from crowsnest.spawn import unapproved_mcp_servers
+
+    proj = _mcp_project(tmp_path, "a", "b")
+    home = _mcp_home(tmp_path, {})
+    claude_dir = proj / ".claude"
+    claude_dir.mkdir()
+    local = claude_dir / "settings.local.json"
+    local.write_text(json.dumps({"enabledMcpjsonServers": ["a"]}))
+    assert unapproved_mcp_servers(proj, home=home) == ["b"]
+    (claude_dir / "settings.json").write_text(
+        json.dumps({"disabledMcpjsonServers": ["b"]})
+    )
+    assert unapproved_mcp_servers(proj, home=home) == []
+    # the group folder's settings reach a repo below it, as its .mcp.json does
+    (claude_dir / "settings.json").unlink()
+    local.unlink()
+    group = tmp_path / "grp" / ".claude"
+    group.mkdir()
+    (group / "settings.local.json").write_text(
+        json.dumps({"enableAllProjectMcpServers": True})
+    )
+    assert unapproved_mcp_servers(proj, home=home) == []
+    # decided by the project alone: no account record needed
+    assert unapproved_mcp_servers(proj, home=tmp_path / "nohome") == []
+
+
+def test_project_settings_that_decide_nothing_leave_the_server_undecided(tmp_path):
+    from crowsnest.spawn import unapproved_mcp_servers
+
+    proj = _mcp_project(tmp_path, "a")
+    (proj / ".claude").mkdir()
+    (proj / ".claude" / "settings.local.json").write_text(
+        json.dumps({"enableAllProjectMcpServers": False, "enabledMcpjsonServers": "a"})
+    )
+    (proj / ".claude" / "settings.json").write_text("[1, 2]")
+    assert unapproved_mcp_servers(proj, home=_mcp_home(tmp_path, {})) == ["a"]
+    assert unapproved_mcp_servers(proj, home=tmp_path / "nohome") is None
+
+
+def test_the_home_directorys_claude_folder_is_never_project_settings(
+    tmp_path, monkeypatch
+):
+    """``~/.claude`` is an account's home: its settings approve nothing for a project."""
+    from crowsnest.spawn import unapproved_mcp_servers
+
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "settings.json").write_text(
+        json.dumps({"enableAllProjectMcpServers": True})
+    )
+    proj = _mcp_project(tmp_path, "a")
+    assert unapproved_mcp_servers(proj, home=_mcp_home(tmp_path, {})) == ["a"]
+
+
+def test_spawn_starts_a_folder_whose_own_settings_approved_the_server(
+    tmp_path, monkeypatch
+):
+    """#553: the refused spawn of 2026-12-08, now started."""
+    proj = _mcp_project(tmp_path, "demo-server")
+    (proj / ".claude").mkdir()
+    (proj / ".claude" / "settings.local.json").write_text(
+        json.dumps(
+            {"enableAllProjectMcpServers": True, "enabledMcpjsonServers": ["demo-server"]}
+        )
+    )
+    home = _mcp_home(tmp_path, {})
+    started = []
+    _noop_builtin(monkeypatch, started)
+    monkeypatch.setattr(spawn_module, "trusted", lambda *a, **k: True)
+    spawn("demo", cwd=str(proj), home=home, wait=0.1)
+    assert started
