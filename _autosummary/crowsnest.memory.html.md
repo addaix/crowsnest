@@ -31,14 +31,14 @@ only where it runs (`crowsnest.registry.is_local()`).
 
 ### Functions
 
-| [`dflt_env`](#crowsnest.memory.dflt_env)(pid)                              | A process's environment as text, `""` when it cannot be read (another user's, gone, or no reader on this system).        |
-|---------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
-| [`dflt_ps`](#crowsnest.memory.dflt_ps)()                                  | The process listing: pid, parent pid, resident kilobytes and command, per line.                                          |
-| [`measure`](#crowsnest.memory.measure)(\*[, ps, sessions, machine, top])  | The memory each live session of this machine holds, largest first.                                                       |
-| [`orphan_lines`](#crowsnest.memory.orphan_lines)(report)                       | `report` ([`orphans()`](#crowsnest.memory.orphans)) as text: one line per process, then the kill line. |
-| [`orphans`](#crowsnest.memory.orphans)(\*[, ps, env, names, me, command]) | The processes a session left running after it exited, largest first (#518).                                              |
-| [`parse_ps`](#crowsnest.memory.parse_ps)(text)                             | `{pid: {ppid, rss_kb, name}}` from a listing; a line that is not one is skipped.                                         |
-| [`tree_of`](#crowsnest.memory.tree_of)(root, procs, \*[, top])            | A process and its descendants: `{rss_kb, self_kb, children_kb, children}`.                                               |
+| [`dflt_env`](#crowsnest.memory.dflt_env)(pid)                                   | A process's environment as text, `""` when it cannot be read (another user's, gone, or no reader on this system).        |
+|--------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
+| [`dflt_ps`](#crowsnest.memory.dflt_ps)()                                       | The process listing: pid, parent pid, resident kilobytes and command, per line.                                          |
+| [`measure`](#crowsnest.memory.measure)(\*[, ps, sessions, machine, top])       | The memory each live session of this machine holds, largest first.                                                       |
+| [`orphan_lines`](#crowsnest.memory.orphan_lines)(report)                            | `report` ([`orphans()`](#crowsnest.memory.orphans)) as text: one line per process, then the kill line. |
+| [`orphans`](#crowsnest.memory.orphans)(\*[, ps, env, names, me, command, ...]) | The processes a session left running after it exited, largest first (#518).                                              |
+| [`parse_ps`](#crowsnest.memory.parse_ps)(text)                                  | `{pid: {ppid, rss_kb, name}}` from a listing; a line that is not one is skipped.                                         |
+| [`tree_of`](#crowsnest.memory.tree_of)(root, procs, \*[, top])                 | A process and its descendants: `{rss_kb, self_kb, children_kb, children}`.                                               |
 
 ### crowsnest.memory.TOP_CHILDREN *= 3*
 
@@ -88,7 +88,7 @@ that could not be read at all says so in `error` and lists no sizes.
 * **Return type:**
   [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.memory.orphans(, ps=None, env=None, names=None, me=None, command=None)
+### crowsnest.memory.orphans(, ps=None, env=None, names=None, me=None, command=None, started=None)
 
 The processes a session left running after it exited, largest first (#518).
 
@@ -113,7 +113,7 @@ listing’s name does not settle whether a process is Claude Code).
 >>> listing = '1 0 1 launchd\n50 1 9 claude\n60 1 2048 node\n61 60 1024 node\n70 1 512 python'
 >>> envs = {60: 'PATH=/x CLAUDE_PID=40 CLAUDE_CODE_SESSION_ID=abcdef12-0000', 70: 'CLAUDE_PID=50'}
 >>> got = orphans(ps=lambda: listing, env=lambda p: envs.get(p, ''), names=lambda s: 'w1',
-...               command=lambda p: 'node server.js')
+...               command=lambda p: 'node server.js', started=lambda p: '')
 >>> [(o['pid'], o['rss_mb'], o['session']) for o in got['orphans']], got['kill']
 ([(60, 3.0, 'w1')], 'crowsnest memory --orphans --kill 60:abcdef12,61:abcdef12')
 ```
