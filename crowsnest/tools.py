@@ -4251,11 +4251,38 @@ def guard_schedule(
     )
 
 
-def guard_units(*, to: str = "") -> dict:
+def guard_units(*, to: str = "", force: bool = False, running=None) -> dict:
     """The systemd units that run the guard, rendered for this machine; written to ``to``
-    (a directory, e.g. ``/etc/systemd/system``) when given."""
+    (a directory, e.g. ``/etc/systemd/system``) when given.
+
+    When whenthen already runs the guard here (:func:`crowsnest.guard.whenthen_guard_job`,
+    or the ``running`` seam, ``() -> "running" | "paused" | ""``), enabling the timer too
+    would make two runners, each pushing every alert (#552): ``warnings`` says so, and
+    writing (``to``) is refused unless ``force``. A paused job only warns. Run as root through ``sudo``, this reads root's whenthen store, not the
+    user's who ran ``guard schedule``.
+    """
     from crowsnest import guard
 
+    held = (running or guard.whenthen_guard_job)()
+    job = guard.GUARD_JOB
+    warnings = {
+        "running": [
+            (
+                f"whenthen already runs the guard here (job {job!r}): `whenthen rm "
+                f"{job}` before enabling crowsnest-guard.timer, or keep that job and "
+                "skip the timer"
+            )
+        ],
+        "paused": [
+            (
+                f"whenthen holds a paused guard job here ({job!r}): resuming it "
+                f"beside crowsnest-guard.timer would make two runners; "
+                f"`whenthen rm {job}`"
+            )
+        ],
+    }.get(held, [])
+    if held == "running" and to and not force:
+        raise ValueError(warnings[0] + " (--force writes the units anyway)")
     rendered = guard.units()
     written = []
     if to:
@@ -4263,7 +4290,7 @@ def guard_units(*, to: str = "") -> dict:
             path = Path(to).expanduser() / unit
             path.write_text(text)
             written.append(str(path))
-    return {"units": rendered, "written": written}
+    return {"units": rendered, "written": written, "warnings": warnings}
 
 
 def canary(
