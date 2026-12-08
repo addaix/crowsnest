@@ -2730,3 +2730,10 @@ def test_guard_schedule_needs_who_asked_unless_dry_run(tmp_path):
     assert sched.added == []
     guard.schedule_tick(dry_run=True, scheduler=sched, config=cfg)
     assert sched.added[0][1]["dry_run"] is True
+
+
+def test_node_running_claude_after_flags_is_claude():
+    from crowsnest.guard import _is_claude
+
+    assert _is_claude([b"node", b"--no-warnings", b"/x/claude-code/cli.js"])
+    assert not _is_claude([b"node", b"--inspect", b"server.js"])
