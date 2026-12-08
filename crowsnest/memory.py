@@ -447,12 +447,12 @@ def kill_orphans(
 
     >>> listing = '1 0 1 launchd\\n60 1 2048 node\\n61 60 1 node\\n70 1 9 python'
     >>> sent = []
-    >>> got = kill_orphans([(60, 'p30'), (61, 'p30'), (70, 'p30'), (60, '')],
+    >>> got = kill_orphans([(60, 'p30'), (61, 'p30'), (70, 'p30'), (60, 'p30')],
     ...     signal_with=lambda p, s: sent.append(p),
     ...     ps=lambda: listing, env=lambda p: 'CLAUDE_PID=30' if p == 60 else '',
     ...     names=lambda s: '', command=lambda p: 'node x.js', me=999)
     >>> sent, sorted(got['kept'])
-    ([60, 61], [60, 70])
+    ([60, 61], [70])
     """
     import signal
 
@@ -463,6 +463,8 @@ def kill_orphans(
     kept: dict[int, str] = {}
     for pid, token in targets:
         pid = int(pid)
+        if pid in killed or pid in kept:
+            continue  # named twice: answered once
         if pid not in allowed:
             kept[pid] = "not a process left behind by an exited session now"
             continue
