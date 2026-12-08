@@ -2618,3 +2618,79 @@ def test_the_tools_surfaces_hand_the_peek_on(monkeypatch):
     tools.reap(peek=read)
     tools.finished(peek=read)
     assert all(got[n]["peek"] is read for n in ("close", "reap", "finished"))
+
+
+# --------------------------------------------------------------------------------------
+# close --include-shell (#532): a finished session left running a command
+
+
+def test_include_shell_closes_a_named_session_running_a_command_once_its_ledger_says_done(
+    repo, tmp_path
+):
+    s = _worker(repo, tmp_path, status="shell")
+    closed = []
+    got = guard.close(
+        ["w101"],
+        sessions=[s],
+        ctx=_ctx(verdicts=_done(s), touched_cache=tmp_path / "c"),
+        include_shell=True,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == ["w101"] and got["plan"][0]["close"]
+
+
+def test_include_shell_keeps_a_session_running_a_command_whose_ledger_is_not_done(
+    repo, tmp_path
+):
+    s = _worker(repo, tmp_path, status="shell")
+    closed = []
+    got = guard.close(
+        ["w101"],
+        sessions=[s],
+        ctx=_ctx(touched_cache=tmp_path / "c"),  # no verdict: unclassified
+        include_shell=True,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == []
+    assert got["plan"][0]["keep_because"][0].startswith("it is running a command and ")
+
+
+@pytest.mark.parametrize("status", ["busy", "waiting"])
+def test_include_shell_still_keeps_a_session_busy_or_waiting(repo, tmp_path, status):
+    s = _worker(repo, tmp_path, status=status)
+    closed = []
+    got = guard.close(
+        ["w101"],
+        sessions=[s],
+        ctx=_ctx(verdicts=_done(s), touched_cache=tmp_path / "c"),
+        include_shell=True,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == [] and got["plan"][0]["keep_because"] == [f"it is {status}"]
+
+
+def test_the_closer_accepts_shell_only_when_told():
+    s = _session(status="shell")
+    alive = {s.pid: True}
+
+    def kill(pid, sig):
+        alive[pid] = False
+
+    common = dict(
+        reread=lambda _: _rec(s, status="shell"),
+        is_alive=lambda pid: alive.get(pid, False),
+        wait=0.1,
+    )
+    import crowsnest.guard as g
+
+    same = g.same_process
+    g.same_process = lambda pid, rec: True
+    try:
+        kept = guard.sigterm_closer(s, kill=kill, **common)
+        done = guard.sigterm_closer(
+            s, kill=kill, resting=guard.RESTING_OR_SHELL, **common
+        )
+    finally:
+        g.same_process = same
+    assert kept == "kept: it became shell"
+    assert done == "closed"
