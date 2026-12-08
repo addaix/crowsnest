@@ -1729,7 +1729,6 @@ def configured_homes(*, path: str | Path | None = None) -> list[Home]:
     return found
 
 
-#: The config table bounding how many sessions a machine runs, and how it sheds them (#171).
 TRUST_KEY = "trust"
 #: Paths under a trust root that are never trusted on their own (#559): other people's
 #: repositories, scratch, and everything else.
@@ -1751,7 +1750,7 @@ class TrustSettings:
     >>> TrustSettings(roots=('/',))
     Traceback (most recent call last):
       ...
-    ValueError: a trust root must name a folder below / and the home folder, not '/'
+    ValueError: a trust root must be a folder inside the home folder or elsewhere, never one holding it, not '/'
     """
 
     roots: tuple[str, ...] = ()
@@ -1768,10 +1767,18 @@ class TrustSettings:
         home = Path.home().resolve()
         for root in self.roots:
             where = Path(os.path.expandvars(root)).expanduser().resolve()
-            if where == Path(where.anchor) or where == home:
+            if where == Path(where.anchor) or where == home or where in home.parents:
                 raise ValueError(
-                    "a trust root must name a folder below / and the home folder, "
-                    f"not {root!r}"
+                    "a trust root must be a folder inside the home folder or "
+                    f"elsewhere, never one holding it, not {root!r}"
+                )
+            try:
+                writable_by_all = where.stat().st_mode & 0o002
+            except OSError:
+                writable_by_all = 0
+            if writable_by_all:
+                raise ValueError(
+                    f"a trust root must not be writable by every user, as {root!r} is"
                 )
         for path in self.exclude:
             if Path(path).is_absolute() or ".." in Path(path).parts or not path.strip():
@@ -1819,6 +1826,7 @@ def trust_settings(*, path: str | Path | None = None) -> TrustSettings:
         raise ValueError(f"{file}: [{TRUST_KEY}] {exc}") from exc
 
 
+#: The config table bounding how many sessions a machine runs, and how it sheds them (#171).
 GUARD_KEY = "guard"
 
 #: What a session's process gets as ``oom_score_adj``, by what it is doing. A protected

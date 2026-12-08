@@ -50,7 +50,7 @@ import subprocess
 import sys
 import time
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -1103,7 +1103,24 @@ def git_root(folder: str | Path) -> Path | None:
     return next((p for p in (path, *path.parents) if (p / ".git").exists()), None)
 
 
-def trusted(folder: str | Path, *, home: str | Path | None = None) -> bool | None:
+def _trust_checker(config: str | Path | None) -> Callable[[str | Path], str] | None:
+    """The ``[trust]`` checker (#559); ``None``, with a warning, when the table is
+    malformed: a typo there must not stop every spawn and revive."""
+    from crowsnest.autotrust import checker
+
+    try:
+        return checker(config=config)
+    except ValueError as exc:
+        warnings.warn(f"[trust] ignored: {exc}", UserWarning, stacklevel=3)
+        return None
+
+
+def trusted(
+    folder: str | Path,
+    *,
+    home: str | Path | None = None,
+    projects: Mapping | None = None,
+) -> bool | None:
     """Whether Claude Code would start in ``folder`` for ``home`` without the trust dialog.
 
     A record for ``folder`` or an ancestor counts, **but inside a git working tree only up
@@ -1113,11 +1130,13 @@ def trusted(folder: str | Path, *, home: str | Path | None = None) -> bool | Non
 
     ``None`` when this machine holds no trust record for that account (no config file, or
     nothing in it to go by): the answer is unknown and the caller should not block on it.
+    ``projects`` is that record already read, for a caller asking about many folders.
 
     >>> trusted('/nowhere', home='/no/such/home') is None
     True
     """
-    projects = _read_trust_projects(trust_config_path(home))
+    if projects is None:
+        projects = _read_trust_projects(trust_config_path(home))
     if projects is None:
         return None
     path = _resolved(folder)
@@ -1544,16 +1563,34 @@ def spawn(
             # never asked for. Anything else resolves its own binary for its own target.
             spawner = partial(spawner, config=config)
     vouched: dict[str, str] = {}
-    if builtin:
-        if auto_trust is None and not trust:
-            from crowsnest.autotrust import checker
+    if builtin and auto_trust is None and not trust:
+        auto_trust = _trust_checker(config)
 
-            auto_trust = checker(config=config)
+    def vouch(folder: str | Path) -> str:
+        """Why ``auto_trust`` trusts ``folder`` (asked once per folder), ``""`` if not."""
+        if trust or auto_trust is None:
+            return ""
+        key = str(folder)
+        if key not in vouched:
+            vouched[key] = auto_trust(folder)
+        return vouched[key]
+
+    def answers(dialog: StartupDialog) -> bool:
+        """Whether a startup dialog in the pane may be answered: all with ``--trust``;
+        otherwise the trust dialog for a vouched ``cwd``, the add-directory one when
+        every ``add_dirs`` folder is vouched for, never the external-imports one."""
+        if trust:
+            return True
+        if dialog.name == "trust":
+            return bool(vouch(cwd))
+        if dialog.name == "add directory":
+            return bool(add_dirs) and all(vouch(d) for d in add_dirs)
+        return False
+
+    if builtin:
         for folder in (cwd, *add_dirs):
             if trusted(folder, home=home) is False:
-                if not trust and auto_trust is not None:
-                    vouched[folder] = auto_trust(folder)
-                if trust or vouched.get(folder):
+                if trust or vouch(folder):
                     _accept_trust(folder, home=home)
                     continue
                 raise UntrustedFolder(
@@ -1562,9 +1599,6 @@ def spawn(
                     f"once by hand (`cd {folder} && claude`, accept the dialog), or "
                     "pass --trust to record it as trusted."
                 )
-    if builtin and not trust and auto_trust is not None and cwd not in vouched:
-        vouched[cwd] = auto_trust(cwd)
-    pane_trust = trust or bool(vouched.get(cwd))
     if builtin and not resume:
         pending = unapproved_mcp_servers(cwd, home=home)
         if pending:
@@ -1627,7 +1661,7 @@ def spawn(
         if shown is None:
             return False
         dialog, key = shown
-        if not pane_trust:
+        if not answers(dialog):
             if close is not None:
                 close(name)
             raise UntrustedFolder(

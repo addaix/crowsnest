@@ -11,17 +11,23 @@ itself, exactly as ``--trust`` does.
 never edits that line. A folder is vouched for only when every one of these holds:
 
 - it lies under one of ``roots``;
-- no ``exclude`` path (relative to that root; default ``forks``, ``_tmp``, ``misc``) is
-  a prefix of its path;
-- it is inside a git working tree that also lies under the root;
-- that tree's ``origin`` is a GitHub repository of one of ``owners``. The default
-  owners are the rendered owners table (``$PRIV_OWNERS``, else
+- no ``exclude`` path (relative to that root; default ``forks``, ``_tmp``, ``misc``;
+  compared without regard to letter case) is a prefix of its path;
+- it is inside a git working tree that also lies under the root, and is that tree's
+  root or a folder holding files the tree tracks (a downloaded folder dropped inside a
+  repository is not the repository's);
+- that tree has an ``origin``, and **every** remote of it (``git remote -v``: a fork's
+  ``upstream`` too) is a GitHub repository of one of ``owners``. The default owners
+  are the rendered owners table (``$PRIV_OWNERS``, else
   ``~/.config/priv/owners.json``): every owner whose ``merge`` kind is not ``no``.
   No table and no key means no owners, so nothing is vouched for.
 
-A folder with no ``origin``, one that cannot be read, or one outside GitHub is never
-vouched for. :func:`audit` (``crowsnest trust --audit``) lists, read-only, the trees
-under the roots that each local account has not trusted yet.
+A tree with no ``origin``, a remote that cannot be read, or one outside GitHub is never
+vouched for. With ``--trust`` a spawn answers every startup dialog; vouching answers
+only the trust dialog for ``cwd`` and the add-directory one when every added folder is
+vouched for, never the external-imports dialog, and no spawn ever approves an MCP
+server. :func:`audit` (``crowsnest trust --audit``) lists, read-only, the trees under
+the roots that each local account has not trusted yet.
 """
 
 from __future__ import annotations
@@ -40,7 +46,8 @@ __all__ = [
     "OWNERS_ENV",
     "audit",
     "checker",
-    "origin_owner",
+    "is_tracked",
+    "remote_owners",
     "rendered_owners",
     "verdict",
 ]
@@ -56,6 +63,8 @@ _GITHUB = re.compile(
     r"^(?:https?://(?:[^@/]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)"
     r"([A-Za-z0-9][A-Za-z0-9-]*)/[^/]+?(?:\.git)?/?$"
 )
+
+Remotes = Callable[[Path], dict[str, str]]
 
 
 def _resolved(path: str | Path) -> Path:
@@ -79,24 +88,42 @@ def rendered_owners(path: str | Path | None = None) -> tuple[str, ...]:
     )
 
 
-def origin_owner(tree: str | Path) -> str:
-    """The GitHub owner of ``tree``'s ``origin``, or ``""`` (none, unreadable, not GitHub).
-
-    >>> origin_owner('/no/such/tree')
-    ''
-    """
+def _git(tree: str | Path, *args: str) -> str | None:
     try:
         out = subprocess.run(
-            ["git", "-C", str(tree), "config", "--get", "remote.origin.url"],
+            ["git", "-C", str(tree), *args],
             capture_output=True,
             text=True,
             timeout=5,
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
-        return ""
-    match = _GITHUB.match(out.stdout.strip()) if out.returncode == 0 else None
-    return match.group(1) if match else ""
+        return None
+    return out.stdout if out.returncode == 0 else None
+
+
+def remote_owners(tree: str | Path) -> dict[str, str]:
+    """Each remote of ``tree`` to its GitHub owner, from the fetch and push URLs as
+    ``git remote -v`` resolves them; ``""`` for one that is not a GitHub repository, or
+    whose URLs name different owners. ``{}`` when there is none or git cannot say.
+
+    >>> remote_owners('/no/such/tree')
+    {}
+    """
+    seen: dict[str, set[str]] = {}
+    for line in (_git(tree, "remote", "-v") or "").splitlines():
+        parts = line.split()
+        if len(parts) >= 2:
+            match = _GITHUB.match(parts[1])
+            seen.setdefault(parts[0], set()).add(match.group(1) if match else "")
+    return {name: next(iter(o)) if len(o) == 1 else "" for name, o in seen.items()}
+
+
+def is_tracked(tree: Path, folder: Path) -> bool:
+    """Whether ``folder`` is ``tree``'s root or holds a file ``tree`` tracks."""
+    if folder == tree:
+        return True
+    return bool(_git(tree, "ls-files", "-z", "--", folder.relative_to(tree).as_posix()))
 
 
 def _root_of(path: Path, roots: Iterable[str]) -> Path | None:
@@ -108,9 +135,10 @@ def _root_of(path: Path, roots: Iterable[str]) -> Path | None:
 
 
 def _excluded(path: Path, base: Path, exclude: Iterable[str]) -> str:
-    rel = path.relative_to(base).parts
+    # Case-blind: macOS's disk takes `Forks/x` for `forks/x`, and excluding more is safe.
+    rel = tuple(p.casefold() for p in path.relative_to(base).parts)
     for entry in exclude:
-        parts = Path(entry).parts
+        parts = tuple(p.casefold() for p in Path(entry).parts)
         if rel[: len(parts)] == parts:
             return entry
     return ""
@@ -121,7 +149,8 @@ def verdict(
     *,
     settings: TrustSettings,
     owners: Sequence[str],
-    remote_of: Callable[[Path], str] = origin_owner,
+    remotes_of: Remotes = remote_owners,
+    tracked: Callable[[Path, Path], bool] = is_tracked,
 ) -> tuple[bool, str]:
     """Whether ``folder`` is vouched for, and why (or why not)."""
     from crowsnest.spawn import git_root
@@ -136,19 +165,25 @@ def verdict(
     tree = git_root(path)
     if tree is None or _root_of(tree, [str(base)]) is None:
         return False, "not in a git working tree under the root"
-    owner = remote_of(tree)
-    if not owner:
+    remotes = remotes_of(tree)
+    if not remotes.get("origin"):
         return False, "no GitHub origin"
-    if owner.lower() not in {o.lower() for o in owners}:
-        return False, f"origin owner {owner} is not one of the owners"
-    return True, f"{owner}'s repository under {base}"
+    allowed = {o.casefold() for o in owners}
+    for name, owner in sorted(remotes.items()):
+        if not owner:
+            return False, f"remote {name} is not one GitHub repository"
+        if owner.casefold() not in allowed:
+            return False, f"remote {name}'s owner {owner} is not one of the owners"
+    if not tracked(tree, path):
+        return False, "not the repository's own content (it tracks no file there)"
+    return True, f"{remotes['origin']}'s repository under {base}"
 
 
 def checker(
     *,
     config: str | Path | None = None,
     settings: TrustSettings | None = None,
-    remote_of: Callable[[Path], str] = origin_owner,
+    remotes_of: Remotes = remote_owners,
 ) -> Callable[[str | Path], str]:
     """``(folder) -> reason``: why ``folder`` is vouched for, ``""`` when it is not.
 
@@ -160,7 +195,7 @@ def checker(
     owners = settings.owners if settings.owners is not None else rendered_owners()
 
     def check(folder: str | Path) -> str:
-        ok, why = verdict(folder, settings=settings, owners=owners, remote_of=remote_of)
+        ok, why = verdict(folder, settings=settings, owners=owners, remotes_of=remotes_of)
         return why if ok else ""
 
     return check
@@ -168,7 +203,7 @@ def checker(
 
 def _trees(base: Path, exclude: Sequence[str], *, depth: int) -> Iterator[Path | str]:
     """The working trees under ``base`` (a tree is not walked into), and for each
-    excluded folder met, its exclusion entry."""
+    excluded folder met, its exclusion entry. Symbolic links are not followed."""
 
     def walk(folder: Path, level: int) -> Iterator[Path | str]:
         try:
@@ -199,20 +234,24 @@ def audit(
     roots: Sequence[str] | None = None,
     owners: Sequence[str] | None = None,
     depth: int = MAX_DEPTH,
-    remote_of: Callable[[Path], str] = origin_owner,
+    remotes_of: Remotes = remote_owners,
 ) -> dict:
     """The working trees under the roots that each local account has not trusted.
 
     Read-only: it writes no trust record. ``roots`` and ``owners`` stand in for the
     config's, so the person can look before turning the setting on. Each untrusted
-    tree says whether the setting would trust it (``auto``) and why or why not.
+    tree says whether the setting would trust it (``auto``) and why or why not. An
+    account with no trust record on this machine is ``unknown``, not "all trusted".
     """
     from crowsnest.config import homes
-    from crowsnest.spawn import trusted
+    from crowsnest.spawn import _read_trust_projects, trust_config_path, trusted
 
-    settings = trust_settings(path=config)
+    configured = trust_settings(path=config)
+    settings = configured
     if roots is not None:
-        settings = TrustSettings(roots=tuple(roots), exclude=settings.exclude)
+        settings = TrustSettings(
+            roots=tuple(roots), exclude=configured.exclude, owners=configured.owners
+        )
     owner_set = tuple(
         owners
         if owners is not None
@@ -229,23 +268,30 @@ def audit(
             else:
                 trees.append(found)
     verdicts = {
-        tree: verdict(tree, settings=settings, owners=owner_set, remote_of=remote_of)
+        tree: verdict(tree, settings=settings, owners=owner_set, remotes_of=remotes_of)
         for tree in trees
     }
     accounts = []
     for home in homes(path=config):
         if home.remote:
             continue
+        projects = _read_trust_projects(trust_config_path(home.path))
         untrusted = [
             {"folder": str(tree), "auto": ok, "why": why}
             for tree, (ok, why) in verdicts.items()
-            if trusted(tree, home=home.path) is False
+            if projects is not None
+            and trusted(tree, home=home.path, projects=projects) is False
         ]
         accounts.append(
-            {"name": home.name, "path": str(home.path), "untrusted": untrusted}
+            {
+                "name": home.name,
+                "path": str(home.path),
+                "unknown": projects is None,
+                "untrusted": untrusted,
+            }
         )
     return {
-        "enabled": trust_settings(path=config).enabled,
+        "enabled": configured.enabled,
         "roots": [str(_resolved(r)) for r in settings.roots],
         "exclude": list(settings.exclude),
         "owners": list(owner_set),

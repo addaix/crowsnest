@@ -334,11 +334,11 @@ owners = ["me", "my-org"]               # default: the rendered owners table
 ```
 
 Under a root, a spawn or revive (and so the watchdog and `revive-killed`) records the trust as `--trust` does, but only for a folder that passes every one of these:
-- it is under no `exclude` path;
-- it is inside a git working tree under that root;
-- that tree's GitHub `origin` belongs to one of `owners`.
+- it is under no `exclude` path (letter case ignored);
+- it is inside a git working tree under that root, and is either that tree's root or a folder holding files the tree tracks (a downloaded folder dropped inside a repository is not the repository's);
+- that tree has an `origin`, and every one of its remotes (a fork's `upstream` too) is a GitHub repository of one of `owners`.
 
-A folder with no origin, or one outside GitHub, is never trusted this way. The default `owners` are read from the owners table rendered at `$PRIV_OWNERS` (else `~/.config/priv/owners.json`): every owner whose `merge` kind is not `no`. Without that file and without the key, nothing is trusted.
+A folder with no origin, or one outside GitHub, is never trusted this way. Without `--trust`, a spawn answers only the trust dialog for its folder, and the add-directory dialog when every added folder is trusted this way. It never answers the external-imports dialog, and no spawn ever approves an MCP server. A root that holds the home folder, or one every user can write to, is refused. A malformed `[trust]` table is a warning, and spawns behave as if it were off. The default `owners` are read from the owners table rendered at `$PRIV_OWNERS` (else `~/.config/priv/owners.json`): every owner whose `merge` kind is not `no`. Without that file and without the key, nothing is trusted.
 
 **It is off by default, and only you turn it on, in your own config file: an agent never edits that line.**
 

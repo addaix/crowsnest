@@ -2655,6 +2655,8 @@ def trust(*roots: str, audit: bool = False, owners: str = "", json: bool = False
     from crowsnest import autotrust
     from crowsnest.config import trust_settings
 
+    if not audit and (roots or owners):
+        raise ValueError("ROOTS and --owners go with --audit")
     if not audit:
         s = trust_settings()
         state = (
@@ -2683,6 +2685,9 @@ def trust(*roots: str, audit: bool = False, owners: str = "", json: bool = False
     ]
     for home in result["homes"]:
         rows = home["untrusted"]
+        if home["unknown"]:
+            lines.append(f"{home['name']}: unknown (no trust record on this machine)")
+            continue
         lines.append(f"{home['name']}: {len(rows)} not trusted")
         for row in rows:
             mark = "auto" if row["auto"] else "no  "
