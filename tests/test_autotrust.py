@@ -320,6 +320,7 @@ def test_a_root_holding_the_home_folder_or_writable_by_all_is_refused(
     home = tmp_path / "users" / "me"
     home.mkdir(parents=True)
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))  # what Windows reads for the home
     shared = tmp_path / "shared"
     shared.mkdir()
     shared.chmod(0o1777)
