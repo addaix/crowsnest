@@ -1773,7 +1773,8 @@ class TrustSettings:
                     f"elsewhere, never one holding it, not {root!r}"
                 )
             try:
-                writable_by_all = where.stat().st_mode & 0o002
+                # POSIX only: Windows reports every folder's mode as writable by all.
+                writable_by_all = os.name == "posix" and where.stat().st_mode & 0o002
             except OSError:
                 writable_by_all = 0
             if writable_by_all:

@@ -6,6 +6,7 @@ excluded path, without a git origin, or whose origin is not one of the owners.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 
@@ -322,7 +323,8 @@ def test_a_root_holding_the_home_folder_or_writable_by_all_is_refused(
     shared = tmp_path / "shared"
     shared.mkdir()
     shared.chmod(0o1777)
-    for bad in (str(tmp_path / "users"), str(home), "~/..", str(shared)):
+    posix = [str(shared)] if os.name == "posix" else []
+    for bad in (str(tmp_path / "users"), str(home), "~/..", *posix):
         with pytest.raises(ValueError, match="trust root"):
             TrustSettings(roots=(bad,))
     TrustSettings(roots=(str(home / "proj"),))
