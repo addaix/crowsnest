@@ -557,6 +557,8 @@ with `owner_keys = {claude-ai = "<public key>"}` in `[courier]`. The courier the
 
 **What a mark does not prove.** It proves the writer’s process made the message: for `claude-ai`, that the connector’s tool was called. It does not prove the owner agreed to it: text a session plants where the assistant reads it can lead it to call the tool. Only a hold for the owner’s tap closes that (`approve_sources`).
 
+**What the mark defends against, and what it does not.** The owner mark defends against other machines and pasted text, not against processes running as the owner. A process running as the same user on the courier’s machine can already edit `~/.claude`, the shell profile and every config file, so it can also delete the courier’s state (replaying a mark inside its day, #497) or rewrite `owner_keys` (#498). Moving the keys and the courier state where sessions cannot write (a separate user, or the keychain) would stop an agent that drifts by accident, not a determined local process, and is out of scope: same-user local processes are trusted here, as they are by the rest of the machine.
+
 ### Sessions on another machine (#284)
 
 The courier runs on one machine, and by default it delivers only to sessions on that machine: a message for a session on another one goes to the watching session. To reach another machine’s sessions, name its home (a `[[homes]]` entry with `remote = true`, the synced copy the roster reads) and the ssh destination of that machine:
