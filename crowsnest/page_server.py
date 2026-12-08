@@ -30,13 +30,20 @@ Beside its page a machine may push ``relations.html`` (the map of its sessions),
 :data:`SESSION_PAGE_HEADERS`: they are the words of the owner's sessions. There is no
 listing, share or token route.
 
+Beside its page a machine may also push ``claims/card-<session id>.json``, one **card** per
+session that claimed an issue (``crowsnest publish`` with ``[gh_claims] resolver`` set,
+ADR 0002). ``/claims/<session id>`` is the resolver a public claim comment links to: it
+finds the card on whichever host pushed it and shows who the session is, where it runs,
+what it holds, and the commands that check on it, message it or resume it. Its answers
+carry :data:`SESSION_PAGE_HEADERS` too.
+
 Data directories resolve at request time: an explicit keyword argument wins, then the
 environment variable (``CROWSNEST_PAGE``, ``CROWSNEST_STORE``, ``CROWSNEST_HOSTS``,
 ``CROWSNEST_SESSIONS``, ``CROWSNEST_LEGACY_HOST``), then ``~/.local/share/crowsnest_page``.
 
 Endpoints: GET /health · GET /hosts · GET /stamp · GET /page · GET /relations ·
 GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · GET
-/sessions/{name}, and the seven stamp-to-POST ones again under ``/hosts/{host}/``.
+/sessions/{name} · GET /claims/{session_id}, and the seven stamp-to-POST ones again under ``/hosts/{host}/``.
 
 >>> sorted(COLLECTIONS)
 ['attention', 'console', 'intents', 'live']
@@ -44,6 +51,7 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 (True, False)
 """
 
+import html
 import json
 import os
 import re
@@ -82,6 +90,111 @@ SESSION_PAGE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
 }
 SESSION_PAGE_RE = re.compile(r"^[A-Za-z0-9_-]{1,100}\.html$")
+CARD_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{3,63}")
+CARDS_DIR = "claims"
+CARD_PREFIX = "card-"
+_CLAUDE_LINK = re.compile(r"https://claude\.ai/code/session_[A-Za-z0-9]+")
+_GITHUB_REF = re.compile(r"https://github\.com/([\w.-]+)/([\w.-]+)/(issues|pull)/(\d+)")
+_CARD_CSS = (
+    "body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:2rem auto;"
+    "padding:0 1rem;color:#1d1d1f}h1{font-size:1.5rem;margin:0 0 .25rem}"
+    "h2{font-size:1rem;margin:1.5rem 0 .5rem}.meta,.small{color:#6e6e73}"
+    ".small{font-size:.85rem}.btn{display:inline-block;padding:.5rem 1rem;"
+    "border-radius:.5rem;background:#0b57d0;color:#fff;text-decoration:none}"
+    "code{background:#f2f2f2;padding:.1rem .3rem;border-radius:.25rem;"
+    "font-size:.85rem;word-break:break-all}li{margin:.35rem 0}"
+    "@media(prefers-color-scheme:dark){body{background:#111;color:#eee}"
+    "code{background:#222}}"
+)
+
+
+def render_card(card: dict, *, host: str) -> str:
+    """The resolver page for one session's card (``crowsnest.ghclaims.session_cards``).
+
+    Every string is escaped; the only links are a claude.ai session link and GitHub issue
+    or PR URLs of the exact shapes expected, so a card cannot carry a link elsewhere.
+
+    >>> page = render_card({'session_id': 'abcd-1', 'name': '<b>fixer</b>', 'live': True,
+    ...     'status': 'busy', 'link': 'javascript:alert(1)', 'claims': [
+    ...     {'url': 'https://github.com/o/r/issues/7', 'state': 'claimed', 'live': True,
+    ...      'until': '2026-12-09T10:00:00Z'}]}, host='mac')
+    >>> '&lt;b&gt;fixer' in page, 'javascript' in page, 'o/r#7' in page
+    (True, False, True)
+    """
+    e = html.escape
+    sid = str(card.get("session_id") or "")
+    name = str(card.get("name") or "") or "(unnamed session)"
+    account = str(card.get("account") or "")
+    live = bool(card.get("live"))
+    state = f"live, {card.get('status') or 'running'}" if live else "ended"
+    meta = " · ".join(x for x in (account, f"on {host}", state) if x)
+    link = str(card.get("link") or "")
+    open_it = (
+        f"<p><a class='btn' href='{e(link)}'>Open it in claude.ai</a></p>"
+        if _CLAUDE_LINK.fullmatch(link)
+        else "<p class='small'>No claude.ai link: it ran without Remote Control.</p>"
+    )
+    items = []
+    for c in card.get("claims") or []:
+        if not isinstance(c, dict):
+            continue
+        url = str(c.get("url") or "")
+        m = _GITHUB_REF.fullmatch(url)
+        ref = f"{m[1]}/{m[2]}#{m[4]}" if m else url
+        label = f"<a href='{e(url)}'>{e(ref)}</a>" if m else e(ref)
+        if c.get("state") == "claimed" and c.get("live"):
+            how = f"working on it, claimed until {e(str(c.get('until') or '?'))}"
+        elif c.get("state") == "claimed":
+            how = f"claim lapsed at {e(str(c.get('until') or '?'))}"
+        else:
+            how = f"released {e(str(c.get('released_at') or ''))}".rstrip()
+        items.append(f"<li>{label}: {how}</li>")
+    held = "<ul>" + "".join(items) + "</ul>" if items else "<p>Nothing.</p>"
+    q = e(sid)
+    home = str(card.get("home") or "")
+    on_home = f" --home {e(home)}" if home else " --all-homes"
+    if live:
+        steps = [
+            (
+                f"<li>What it was asked and said, on {e(host)}: "
+                f"<code>crowsnest show{on_home} {q}</code></li>"
+            ),
+            (
+                f"<li>Tell it something, on {e(host)}: "
+                f"<code>crowsnest tell{on_home} {q} -t '...'</code>; from claude.ai, "
+                f"ask the Bosun to message <b>{e(name)}</b></li>"
+            ),
+        ]
+    else:
+        resume = str(card.get("resume") or "")
+        steps = [
+            (
+                f"<li>Its transcript and link, on {e(host)}: "
+                f"<code>crowsnest claims --recover {q}</code></li>"
+            ),
+            (
+                f"<li>Resume it, on {e(host)}: <code>{e(resume)}</code></li>"
+                if resume
+                else f"<li>Resume it on {e(host)} with <code>claude --resume {q}</code>"
+                " under the account it ran in</li>"
+            ),
+        ]
+    steps.append(
+        "<li>Before taking one of its issues: "
+        "<code>crowsnest claims &lt;issue URL&gt;</code>; if it is held, coordinate "
+        "with this session instead of duplicating its work</li>"
+    )
+    return (
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        f"<title>{e(name)}: agent session</title><style>{_CARD_CSS}</style></head>"
+        f"<body><h1>{e(name)}</h1><p class='meta'>{e(meta)}</p>{open_it}"
+        f"<h2>Claims</h2>{held}"
+        f"<h2>Check on it, or coordinate</h2><ul>{''.join(steps)}</ul>"
+        f"<p class='small'>Session <code>{q}</code> · card as of "
+        f"{e(str(card.get('as_of') or '?'))}, pushed by {e(host)}'s publisher</p>"
+        "</body></html>"
+    )
 
 
 def _pushed_at(path: Path) -> str | None:
@@ -352,6 +465,38 @@ def mk_app(
         if not SESSION_PAGE_RE.match(name) or not path.is_file() or path.is_symlink():
             return HTMLResponse("Not found", status_code=404, headers=session_headers)
         return FileResponse(path, media_type="text/html", headers=session_headers)
+
+    def _card_dirs():
+        """``(host, folder)`` for every place a card may be: the legacy host's beside its
+        page, then each other host's."""
+        yield _legacy(), _page_path().parent / CARDS_DIR
+        root_ = _hosts_root()
+        if root_.is_dir():
+            for d in sorted(root_.iterdir()):
+                if d.is_dir() and HOST_RE.match(d.name) and d.name != _legacy():
+                    yield d.name, d / CARDS_DIR
+
+    @app.get("/claims/{session_id}", response_class=HTMLResponse)
+    def claim_card(session_id: str):
+        """The resolver: who the session a claim comment names is (ADR 0002)."""
+        found = []
+        if CARD_ID_RE.fullmatch(session_id):
+            for host, folder in _card_dirs():
+                path = folder / f"{CARD_PREFIX}{session_id}.json"
+                if path.is_file() and not path.is_symlink():
+                    card = _read_doc(path)
+                    if card is not None:
+                        found.append((str(card.get("as_of") or ""), host, card))
+        if not found:
+            body = (
+                "<p style='font:16px system-ui;padding:2rem'>No card for this session. "
+                "Its machine may not publish cards yet, or its claims ended more than a "
+                "week ago. On the machine it ran on, <code>crowsnest claims --recover "
+                f"{html.escape(session_id)}</code> finds its transcript and link.</p>"
+            )
+            return HTMLResponse(body, status_code=404, headers=session_headers)
+        _, host, card = max(found, key=lambda f: f[0])
+        return HTMLResponse(render_card(card, host=host), headers=session_headers)
 
     # The legacy host's routes (unprefixed: the Mac's pages carry /api/crowsnest) ...
     @app.get("/stamp")

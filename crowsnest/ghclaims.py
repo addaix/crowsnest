@@ -27,6 +27,12 @@ explains who: that check *is* the "look before you take it". After posting it re
 again, and the earlier of two racing claims wins: a new claim is always a new comment,
 so comment ids follow the order claims were made.
 
+A claim comment may also link to a **resolver** (``[gh_claims] resolver``, a URL with
+``{session}``): a page behind the owner's own login that turns the id into the session's
+name, account, machine, state, claude.ai link and what it is working on. The comment
+itself still carries nothing but the id on a public repository; the page is built from
+the **cards** (:func:`session_cards`) each machine's publisher pushes beside its page.
+
 Claims are posted only where the person's ``[gh_claims] repos`` patterns allow the
 repository's *canonical* name (a transferred repository answers to its new one), and
 never where ``never`` matches (team repositories). Elsewhere the claim is kept locally
@@ -88,6 +94,8 @@ __all__ = [
     "release",
     "release_all",
     "render",
+    "resolver_url",
+    "session_cards",
     "tick",
 ]
 
@@ -183,11 +191,25 @@ def parse_target(text: str) -> Target:
 # The comment (pure: nothing here reaches GitHub or crowsnest)
 
 
-def render(doc: Mapping, *, private: bool, who: Mapping | None = None) -> str:
+def render(
+    doc: Mapping,
+    *,
+    private: bool,
+    who: Mapping | None = None,
+    resolver: str = "",
+) -> str:
     """The comment for ``doc`` (``session``, ``state``, ``at``, ``until``).
 
     On a private repository ``who`` (``name``, ``account``, ``link``) is shown; on a
-    public one nothing but the session id is, whatever ``who`` holds.
+    public one nothing but the session id is, whatever ``who`` holds. ``resolver`` (a URL
+    with ``{session}``, :func:`resolver_url`) adds a "who is this?" link beside the id on
+    both: the page it opens is behind the owner's login, so it names nothing here.
+
+    >>> b = render({'session': 'sess-1', 'state': 'claimed', 'at': 'a', 'until': 'u'},
+    ...            private=False, who={'name': 'fixer'},
+    ...            resolver='https://example.org/claims/{session}')
+    >>> 'https://example.org/claims/sess-1' in b, 'fixer' in b
+    (True, False)
 
     >>> b = render({'session': 's', 'state': 'claimed', 'at': 'a', 'until': 'u'},
     ...            private=True, who={'name': 'fixer', 'account': 'iqc',
@@ -220,10 +242,29 @@ def render(doc: Mapping, *, private: bool, who: Mapping | None = None) -> str:
         "at": str(doc.get("at") or ""),
         "until": str(doc.get("until") or ""),
     }
+    url = resolver_url(resolver, marker["session"])
+    whois = f" · [who is this?]({url})" if url else ""
     return (
-        f"{head}\n\n<sub>session `{marker['session']}`</sub>\n\n"
+        f"{head}\n\n<sub>session `{marker['session']}`{whois}</sub>\n\n"
         f"<!-- {MARKER} {json.dumps(marker, sort_keys=True)} -->\n"
     )
+
+
+def resolver_url(template: str, session_id: str) -> str:
+    """The resolver's URL for ``session_id``, or ``''`` when ``template`` is not an https
+    URL with ``{session}`` (and nothing that could break out of a markdown link).
+
+    >>> resolver_url('https://example.org/claims/{session}', 'abc-1')
+    'https://example.org/claims/abc-1'
+    >>> resolver_url('http://example.org/{session}', 'abc-1'), resolver_url('https://x/', 'a')
+    ('', '')
+    """
+    template = str(template or "").strip()
+    sid = str(session_id or "")
+    if "{session}" not in template or not _SESSION_ID.fullmatch(sid):
+        return ""
+    url = template.replace("{session}", sid)
+    return url if _RESOLVER.fullmatch(url) else ""
 
 
 # --------------------------------------------------------------------------------------
@@ -344,7 +385,7 @@ def may_post(repo: str, *, repos: Iterable[str] = (), never: Iterable[str] = ())
 
 def dflt_store():
     """This machine's claims, one JSON file per session id under ``data_dir()/gh_claims/``:
-    ``{session_id, name, account, link, claims: {key: {url, state, at, until, ...}}}``."""
+    ``{session_id, name, account, link, home, cwd, claims: {key: {url, state, at, until, ...}}}``."""
     from crowsnest.claims import ClaimStore
 
     return ClaimStore(data_dir() / "gh_claims")
@@ -356,7 +397,7 @@ def _remember(store: MutableMapping, me: Mapping, target: Target, entry: Mapping
         doc = dict(store[sid])
     except KeyError:
         doc = {"session_id": sid, "claims": {}}
-    for field in ("name", "account", "link"):
+    for field in ("name", "account", "link", "home", "cwd"):
         if me.get(field):
             doc[field] = str(me[field])
     doc["claims"] = {
@@ -392,6 +433,8 @@ def local_claims(store: Mapping | None = None, *, now=None) -> list[dict]:
                     "name": doc.get("name", ""),
                     "account": doc.get("account", ""),
                     "link": doc.get("link", ""),
+                    "home": doc.get("home", ""),
+                    "cwd": doc.get("cwd", ""),
                     "target": entry.get("url") or key,
                     "key": key,
                     "live": live,
@@ -419,6 +462,7 @@ def claim(
     never: Iterable[str] = (),
     hours: float = DFLT_HOURS,
     take_over: bool = False,
+    resolver: str = "",
     gh: Callable = gh_api,
     store: MutableMapping | None = None,
     now: datetime | None = None,
@@ -491,7 +535,7 @@ def claim(
             "(or is in never): kept on this machine only",
         }
     private = info["private"]
-    body = render(doc, private=private, who=me)
+    body = render(doc, private=private, who=me, resolver=resolver)
     path = f"repos/{target.repo}/issues"
     mine = next((c for c in seen["claims"] if c["session"] == sid), None)
     renewing = mine is not None and mine["state"] == "claimed"
@@ -519,7 +563,7 @@ def claim(
                 gh(
                     "PATCH",
                     f"{path}/comments/{other['comment_id']}",
-                    {"body": render(gone, private=False)},
+                    {"body": render(gone, private=False, resolver=resolver)},
                 )
     # The race: two sessions that read "free" at once both post. The earlier comment wins.
     after = claims_on(target, gh=gh, author=viewer, stale_after=hours, now=now)
@@ -529,7 +573,7 @@ def claim(
         gh(
             "PATCH",
             f"{path}/comments/{entry['comment_id']}",
-            {"body": render(lost, private=private, who=me)},
+            {"body": render(lost, private=private, who=me, resolver=resolver)},
         )
         _remember(
             store, me, target, {**entry, "state": "released", "released_at": _iso(now)}
@@ -548,6 +592,7 @@ def release(
     gh: Callable = gh_api,
     store: MutableMapping | None = None,
     reset_status: bool = True,
+    resolver: str = "",
     now: datetime | None = None,
 ) -> dict:
     """Release ``me``'s claim on ``target``: its comment says *released*, and a status
@@ -573,6 +618,7 @@ def release(
                 {"session": sid, "state": "released", "at": _iso(now)},
                 private=private,
                 who=me,
+                resolver=resolver,
             )
             gh(
                 "PATCH",
@@ -604,6 +650,7 @@ def release_all(
     gh: Callable = gh_api,
     store: MutableMapping | None = None,
     deadline: float = RELEASE_DEADLINE,
+    resolver: str = "",
     now=None,
 ) -> list[dict]:
     """Release every claim ``me`` still marks claimed by this machine's record, lapsed
@@ -621,7 +668,9 @@ def release_all(
             out.append({"target": c["target"], "error": "skipped: past the deadline"})
             continue
         try:
-            out.append(release(c["target"], me, gh=gh, store=store, now=now))
+            out.append(
+                release(c["target"], me, gh=gh, store=store, resolver=resolver, now=now)
+            )
         except Exception as exc:  # noqa: BLE001 -- reported per entry, never raised
             out.append({"target": c["target"], "error": f"{type(exc).__name__}: {exc}"})
     return out
@@ -637,6 +686,7 @@ def tick(
     gh: Callable = gh_api,
     store: MutableMapping | None = None,
     keep_days: float = KEEP_DAYS,
+    resolver: str = "",
     now: datetime | None = None,
 ) -> dict:
     """Keep this machine's claims true, so no session has to remember to. A claim still
@@ -657,10 +707,13 @@ def tick(
     for c in local_claims(store, now=now):
         if c.get("state") != "claimed":
             continue
-        me = {k: c.get(k, "") for k in ("session_id", "name", "account", "link")}
+        me = {
+            k: c.get(k, "")
+            for k in ("session_id", "name", "account", "link", "home", "cwd")
+        }
         try:
             if c["session_id"] not in alive:
-                release(c["target"], me, gh=gh, store=store, now=now)
+                release(c["target"], me, gh=gh, store=store, resolver=resolver, now=now)
                 out["released"].append(c["target"])
             elif c["live"] and (_when(c.get("until")) or now) - now < timedelta(
                 hours=renew_within
@@ -671,6 +724,7 @@ def tick(
                     repos=repos,
                     never=never,
                     hours=hours,
+                    resolver=resolver,
                     gh=gh,
                     store=store,
                     now=now,
@@ -680,7 +734,15 @@ def tick(
             # Someone took it over (on the owner's word): it is no longer ours. Say so
             # on GitHub, and leave the status, which is the new holder's now.
             try:
-                release(c["target"], me, gh=gh, store=store, reset_status=False, now=now)
+                release(
+                    c["target"],
+                    me,
+                    gh=gh,
+                    store=store,
+                    reset_status=False,
+                    resolver=resolver,
+                    now=now,
+                )
             except Exception as exc:  # noqa: BLE001 -- reported, never raised
                 out["errors"].append({"target": c["target"], "error": str(exc)})
             out["lost"].append(c["target"])
@@ -719,6 +781,69 @@ def _prune(store: MutableMapping, before: datetime) -> None:
                 del store[sid]
         except (KeyError, OSError):
             continue
+
+
+# --------------------------------------------------------------------------------------
+# Cards: what the resolver page shows about a session that claimed something
+
+#: A card's format; the page server reads ``v`` and ignores fields it does not know.
+CARD_VERSION = 1
+_CARD_CLAIM_FIELDS = ("state", "at", "until", "released_at", "comment_url", "posted")
+
+
+def session_cards(
+    store: Mapping | None = None,
+    *,
+    status: Mapping[str, str] | None = None,
+    now: datetime | None = None,
+) -> dict[str, dict]:
+    """One card per session in this machine's claim record, keyed by session id: what the
+    resolver page (``page_server``'s ``/claims/<id>``) shows when someone follows a claim
+    comment's "who is this?" link.
+
+    ``status`` maps the ids of this machine's live sessions to their registry status;
+    a session not in it has ended, and its card says how to resume it. A card holds the
+    session's name, account, claude.ai link, Claude home, working directory and its
+    claims (each with its issue URL and state), never transcript text. Cards go only to
+    the owner's own server, behind their login: they name the session, which a public
+    comment never does. An unreadable record is skipped.
+
+    >>> store = {'sess-1': {'name': 'fixer', 'claims': {'o/r#1': {
+    ...     'url': 'https://github.com/o/r/issues/1', 'state': 'claimed',
+    ...     'at': '2026-12-08T10:00:00Z', 'until': '2099-01-01T00:00:00Z'}}}}
+    >>> card = session_cards(store, status={'sess-1': 'busy'})['sess-1']
+    >>> card['name'], card['live'], card['status'], card['claims'][0]['live']
+    ('fixer', True, 'busy', True)
+    """
+    store = dflt_store() if store is None else store
+    status = dict(status or {})
+    now = now or _now()
+    out: dict[str, dict] = {}
+    for c in local_claims(store, now=now):
+        sid = c["session_id"]
+        if not _SESSION_ID.fullmatch(str(sid)):
+            continue
+        card = out.setdefault(
+            sid,
+            {
+                "v": CARD_VERSION,
+                "session_id": sid,
+                **{f: str(c.get(f) or "") for f in ("name", "account", "home", "cwd")},
+                "link": c["link"] if _LINK.fullmatch(str(c.get("link") or "")) else "",
+                "live": sid in status,
+                "status": str(status.get(sid) or ""),
+                "as_of": _iso(now),
+                "claims": [],
+            },
+        )
+        card["claims"].append(
+            {
+                "url": str(c["target"]),
+                "live": bool(c["live"]),
+                **{f: c[f] for f in _CARD_CLAIM_FIELDS if f in c},
+            }
+        )
+    return out
 
 
 # --------------------------------------------------------------------------------------
@@ -799,6 +924,7 @@ def _held_line(target: Target, holder: Mapping) -> str:
 #: The only link a claim shows: a claude.ai session.
 _LINK = re.compile(r"https://claude\.ai/code/session_[A-Za-z0-9]+")
 _SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{3,63}")
+_RESOLVER = re.compile(r"https://[A-Za-z0-9.-]+(?::\d+)?(?:/[A-Za-z0-9._~%/-]*)?")
 
 
 def _plain(text) -> str:

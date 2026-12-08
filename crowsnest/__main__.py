@@ -2749,6 +2749,7 @@ def claims(
     mine: bool = False,
     recover: str = "",
     tick: bool = False,
+    refresh: bool = False,
     json: bool = False,
 ):
     """Who is working on what: TARGET's claims on GitHub, or this machine's own record.
@@ -2759,10 +2760,21 @@ def claims(
     session id a public claim shows into that session's transcript and claude.ai
     link, when one of this machine's homes has it. `--tick` is what a timer runs every
     few minutes: it renews the claims of this machine's live sessions before they lapse,
-    and releases those of sessions that ended.
+    and releases those of sessions that ended; with `--refresh` it renews every live
+    claim now, which rewrites its comment in the current format (say, once a
+    `[gh_claims] resolver` link is configured); it is a whole tick, so it also releases
+    the claims of sessions that ended.
+
+    Anyone who meets a session id in a claim comment: its "who is this?" link (the
+    resolver, behind the owner's login) shows the session's name, machine, state and
+    claude.ai link; on the machine it ran on, `--recover ID` does the same from here.
     """
-    if tick:
-        done = tools.claims_tick()
+    if (tick or refresh) and target:
+        raise SystemExit(
+            "--tick and --refresh act on every claim of this machine; drop the TARGET"
+        )
+    if tick or refresh:
+        done = tools.claims_tick(refresh=refresh)
         if json:
             return _json.dumps(done, indent=2)
         return (

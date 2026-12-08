@@ -77,6 +77,15 @@ crowsnest digest --refresh --cards   # what the user has to do, as Markdown: one
 crowsnest questions --all-homes   # the user's own questions and what each got back (--unanswered, --json)
 ```
 
+**Who is working on an issue** ("is anyone on #12", "which session has that issue", a
+session id seen in a GitHub comment): `crowsnest claims <issue URL>` says who holds it,
+by session id; `crowsnest claims` lists this machine's sessions' claims. A session id
+from a claim comment goes straight into `crowsnest show -a <id>` on the machine it runs on;
+`crowsnest claims --recover <id>` gives its claude.ai link and transcript there. The
+user reaches the same from the comment's "who is this?" link (the resolver page, behind
+their login: name, machine, state, link, what it holds, how to message or resume it), so
+give them that link rather than paraphrasing it. Why: `docs/adr/0002-claims-on-github.md`.
+
 "Was my question answered", "what did X answer", "repeat that answer": `crowsnest
 questions` first, not `show` or `turns`; it reads the user's prompts and the replies
 to them across every account.
