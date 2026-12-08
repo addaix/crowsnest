@@ -2712,10 +2712,22 @@ class _FakeScheduler:
 _REAL_TIMER_ACTIVE = guard.systemd_timer_active
 
 
+def _no_guard_job(real):
+    """The real reader when a test hands it a store, else 'no whenthen guard job'."""
+
+    def read(**kw):
+        return real(**kw) if "jobs" in kw else False
+
+    return read
+
+
 @pytest.fixture(autouse=True)
 def _no_systemd_guard_timer(monkeypatch):
     """No test may depend on whether this host runs crowsnest-guard.timer (#547)."""
     monkeypatch.setattr(guard, "systemd_timer_active", lambda **kw: False)
+    monkeypatch.setattr(
+        guard, "whenthen_guard_job", _no_guard_job(guard.whenthen_guard_job)
+    )
 
 
 def test_guard_schedule_adds_one_tick_job_every_five_minutes(tmp_path):
@@ -2842,39 +2854,44 @@ def test_a_named_session_below_another_named_one_keeps_its_overrides(repo, tmp_p
 # #552: the reverse order -- whenthen's guard job first, then the systemd units
 
 
-class _ShowsGuard:
-    def __init__(self, present):
-        self.present = present
-
-    def show(self, name):
-        if not self.present or name != guard.GUARD_JOB:
-            raise ValueError(f"no job {name!r}")
-        return {"job": {"name": name}}
-
-
-def test_guard_units_warn_when_whenthen_already_runs_the_guard(tmp_path):
-    got = tools.guard_units(scheduler=_ShowsGuard(True))
+def test_guard_units_warn_when_whenthen_already_runs_the_guard():
+    got = tools.guard_units(running=lambda: True)
     (warning,) = got["warnings"]
     assert "whenthen rm crowsnest-guard" in warning and got["units"]
-    assert tools.guard_units(scheduler=_ShowsGuard(False))["warnings"] == []
+    assert tools.guard_units(running=lambda: False)["warnings"] == []
 
 
-def test_no_whenthen_means_no_guard_job():
-    class Broken:
-        def show(self, name):
-            raise RuntimeError("no store")
+def test_guard_units_refuse_to_write_beside_a_whenthen_guard_unless_forced(tmp_path):
+    with pytest.raises(ValueError, match="--force"):
+        tools.guard_units(to=str(tmp_path), running=lambda: True)
+    assert list(tmp_path.iterdir()) == []
+    got = tools.guard_units(to=str(tmp_path), force=True, running=lambda: True)
+    assert len(got["written"]) == 2 and got["warnings"]
 
-    assert guard.whenthen_guard_job(scheduler=Broken()) is False
+
+def test_the_guard_job_is_read_from_the_store():
+    job = {"name": guard.GUARD_JOB}
+    yes = lambda j: True  # noqa: E731
+    assert guard.whenthen_guard_job(jobs={guard.GUARD_JOB: job}, belongs=yes) is True
+    assert guard.whenthen_guard_job(jobs={}, belongs=yes) is False
+    paused = {guard.GUARD_JOB: {**job, "paused": True}}
+    assert guard.whenthen_guard_job(jobs=paused, belongs=yes) is False
+    other = {guard.GUARD_JOB: job}
+    assert guard.whenthen_guard_job(jobs=other, belongs=lambda j: False) is False
+
+    class Corrupt(dict):
+        def __getitem__(self, key):
+            raise ValueError("not JSON")
+
+    corrupt = Corrupt({guard.GUARD_JOB: None})
+    assert guard.whenthen_guard_job(jobs=corrupt, belongs=yes) is True  # may still run
 
 
-def test_the_cli_prints_the_warning_on_stderr(monkeypatch, capsys):
+def test_the_cli_warns_on_stderr_and_keeps_stdout_pipe_safe(monkeypatch, capsys):
     from crowsnest.__main__ import main
 
-    monkeypatch.setattr(
-        tools,
-        "guard_units",
-        lambda to="": {"units": {"u": "x"}, "written": [], "warnings": ["two runners"]},
-    )
+    monkeypatch.setattr(guard, "whenthen_guard_job", lambda **kw: True)
     main(["guard", "units"])
-    err = capsys.readouterr().err
-    assert "warning: two runners" in err
+    out = capsys.readouterr()
+    assert "warning: whenthen already runs the guard" in out.err
+    assert "whenthen" not in out.out and "crowsnest-guard.timer" in out.out

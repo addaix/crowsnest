@@ -3186,14 +3186,16 @@ def guard_schedule(
     return "\n".join(lines + [f"  ! {n}" for n in notes])
 
 
-def guard_units(*, to: str = "") -> str:
+def guard_units(*, to: str = "", force: bool = False) -> str:
     """Print the systemd units that run `crowsnest guard tick`; `--to DIR` writes them.
 
     On a server: `crowsnest guard units --to /etc/systemd/system && systemctl
-    daemon-reload && systemctl enable --now crowsnest-guard.timer`. It warns when
-    whenthen already runs the guard here (`guard schedule`): two runners double alerts.
+    daemon-reload && systemctl enable --now crowsnest-guard.timer`. Where whenthen
+    already runs the guard (`guard schedule`), two runners would double every alert:
+    printing warns on stderr, and `--to` refuses unless `--force`. Under `sudo` the
+    check reads root's whenthen store.
     """
-    out = tools.guard_units(to=to)
+    out = tools.guard_units(to=to, force=force)
     for warning in out.get("warnings") or ():
         print(f"crowsnest: warning: {warning}", file=sys.stderr)
     if out["written"]:
