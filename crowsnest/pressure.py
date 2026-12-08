@@ -276,6 +276,9 @@ def check(
 
     ``proposed`` is the close line when one was made this time (``notified`` says whether
     the push went out); ``cooling`` when a proposal was made within ``every_hours``.
+    ``archive`` is :func:`crowsnest.guard.finished`'s ``archive_command`` (#381): the
+    sessions that said they can be archived, closed with ``close --archivable`` so their
+    claim is checked again when the person runs it.
     """
     now = time.time() if now is None else now
     got = reading(read=read)
@@ -296,13 +299,30 @@ def check(
     except Exception as exc:  # noqa: BLE001 -- the tick goes on without a proposal
         _save(path, {"checked_at": now, "why": why})
         return {**out, "error": f"finished: {type(exc).__name__}: {exc}"}
-    if not ids:
+    archived = [str(i) for i in found.get("archivable") or ()]
+    archive = str(found.get("archive_command") or "") if archived else ""
+    if not ids and not archive:
         _save(path, {"checked_at": now, "why": why})
-        return {**out, "proposed": "", "sessions": []}
-    title = f"Memory is short: {len(ids)} finished session(s) can close"
-    body = f"{why}.\n" + ", ".join(_names(found, ids)) + f"\n{line}"
+        return {**out, "proposed": "", "sessions": [], "archive": ""}
+    title = f"Memory is short: {len(ids) + len(archived)} finished session(s) can close"
+    parts = [f"{why}."]
+    if archive:
+        parts += [
+            "Said they can be archived: " + ", ".join(_names(found, archived)),
+            archive,
+        ]
+    if ids:
+        parts += [", ".join(_names(found, ids)), line]
+    body = "\n".join(parts)
     sent = bool(notify and notify(title, body))
     # A push that did not go out is looked at again soon, not in `every_hours`.
     key = "proposed_at" if sent or notify is None else "checked_at"
-    _save(path, {key: now, "line": line, "why": why})
-    return {**out, "proposed": line, "sessions": ids, "notified": sent}
+    _save(path, {key: now, "line": line, "archive": archive, "why": why})
+    return {
+        **out,
+        "proposed": line,
+        "sessions": ids,
+        "archive": archive,
+        "archivable": archived if archive else [],
+        "notified": sent,
+    }
