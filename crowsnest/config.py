@@ -1730,6 +1730,95 @@ def configured_homes(*, path: str | Path | None = None) -> list[Home]:
 
 
 #: The config table bounding how many sessions a machine runs, and how it sheds them (#171).
+TRUST_KEY = "trust"
+#: Paths under a trust root that are never trusted on their own (#559): other people's
+#: repositories, scratch, and everything else.
+DFLT_TRUST_EXCLUDE = ("forks", "_tmp", "misc")
+
+
+@dataclass(frozen=True)
+class TrustSettings:
+    """The ``[trust]`` table (#559): which folders a spawn or revive trusts by itself.
+
+    **Off by default** (``roots`` empty). Only the person turns it on, in their own
+    config file; an agent never edits that line. A folder is trusted only when it lies
+    under one of ``roots``, under none of ``exclude`` (paths relative to the root), and
+    inside a git working tree whose GitHub ``origin`` belongs to one of ``owners``
+    (``None``: the rendered owners table, :func:`crowsnest.autotrust.rendered_owners`).
+
+    >>> TrustSettings().enabled
+    False
+    >>> TrustSettings(roots=('/',))
+    Traceback (most recent call last):
+      ...
+    ValueError: a trust root must name a folder below / and the home folder, not '/'
+    """
+
+    roots: tuple[str, ...] = ()
+    exclude: tuple[str, ...] = DFLT_TRUST_EXCLUDE
+    owners: tuple[str, ...] | None = None
+
+    @property
+    def enabled(self) -> bool:
+        """Whether any folder can be trusted this way: a root is named."""
+        return bool(self.roots)
+
+    def __post_init__(self) -> None:
+        """Refuse a root that is the filesystem root or the home folder, and an exclusion that climbs out of its root."""
+        home = Path.home().resolve()
+        for root in self.roots:
+            where = Path(os.path.expandvars(root)).expanduser().resolve()
+            if where == Path(where.anchor) or where == home:
+                raise ValueError(
+                    "a trust root must name a folder below / and the home folder, "
+                    f"not {root!r}"
+                )
+        for path in self.exclude:
+            if Path(path).is_absolute() or ".." in Path(path).parts or not path.strip():
+                raise ValueError(f"exclude names paths inside each root, not {path!r}")
+
+
+def trust_settings(*, path: str | Path | None = None) -> TrustSettings:
+    """The config file's ``[trust]`` table, or the defaults (off) when it has none.
+
+    .. code-block:: toml
+
+        [trust]                              # OFF unless roots is set; the person sets it, never an agent
+        roots = ["~/projects"]               # folders whose own repositories need no trust dialog
+        exclude = ["forks", "_tmp", "misc"]  # the default; paths relative to each root
+        owners = ["me", "my-org"]            # default: the rendered owners table
+
+    A key the table does not know is an error.
+    """
+    file = config_path(path)
+    table = _loaded(path).get(TRUST_KEY)
+    if table is None:
+        return TrustSettings()
+    if not isinstance(table, dict):
+        raise ValueError(f"{file}: [{TRUST_KEY}] must be a table")  # noqa: TRY004
+    known = {"roots", "exclude", "owners"}
+    unknown = sorted(set(table) - known)
+    if unknown:
+        raise ValueError(
+            f"{file}: [{TRUST_KEY}] has no {', '.join(unknown)}; "
+            f"it knows {', '.join(sorted(known))}"
+        )
+
+    def strings(key):
+        value = table[key]
+        if not isinstance(value, list) or not all(
+            isinstance(v, str) and v.strip() for v in value
+        ):
+            raise ValueError(f"{file}: [{TRUST_KEY}] {key} must be a list of names")
+        return tuple(value)
+
+    values = {key: strings(key) for key in known if key in table}
+    try:
+        return TrustSettings(**values)
+    except ValueError as exc:
+        raise ValueError(f"{file}: [{TRUST_KEY}] {exc}") from exc
+
+
 GUARD_KEY = "guard"
 
 #: What a session's process gets as ``oom_score_adj``, by what it is doing. A protected

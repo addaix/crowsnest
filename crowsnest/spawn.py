@@ -1440,6 +1440,7 @@ def spawn(
     resume: str = "",
     gate: Callable[..., object] | None = None,
     reports_to: str = "",
+    auto_trust: Callable[[str | Path], str] | None = None,
 ) -> dict:
     """Start a session named ``name`` in ``cwd``, and wait for the registry to see it.
 
@@ -1500,7 +1501,11 @@ def spawn(
     own spawners, ``cwd`` and every ``add_dirs`` entry are checked first
     (:func:`trusted`) and an untrusted one raises :class:`UntrustedFolder` naming it and
     the one-time fix. ``trust=True`` -- only ever a person's explicit flag -- records the
-    folders as trusted instead. A caller's ``spawner`` is not checked: it may run
+    folders as trusted instead. So does ``auto_trust`` (``(folder) -> reason``, ``""``
+    for none; default :func:`crowsnest.autotrust.checker` over the config file's
+    ``[trust]`` table, off unless the person named trust roots, #559) for each folder
+    it vouches for, and for the dialog in the pane when it vouches for ``cwd``. A
+    caller's ``spawner`` is not checked: it may run
     elsewhere, where this machine's record says nothing. When the registry never sees the
     session, ``peek`` (``(name) -> str``; tmux's pane by default) says what it displays,
     and ``how`` carries that.
@@ -1538,10 +1543,17 @@ def spawn(
             # caller's spawner, a replaced `default_spawner` -- is handed a keyword it
             # never asked for. Anything else resolves its own binary for its own target.
             spawner = partial(spawner, config=config)
+    vouched: dict[str, str] = {}
     if builtin:
+        if auto_trust is None and not trust:
+            from crowsnest.autotrust import checker
+
+            auto_trust = checker(config=config)
         for folder in (cwd, *add_dirs):
             if trusted(folder, home=home) is False:
-                if trust:
+                if not trust and auto_trust is not None:
+                    vouched[folder] = auto_trust(folder)
+                if trust or vouched.get(folder):
                     _accept_trust(folder, home=home)
                     continue
                 raise UntrustedFolder(
@@ -1550,6 +1562,9 @@ def spawn(
                     f"once by hand (`cd {folder} && claude`, accept the dialog), or "
                     "pass --trust to record it as trusted."
                 )
+    if builtin and not trust and auto_trust is not None and cwd not in vouched:
+        vouched[cwd] = auto_trust(cwd)
+    pane_trust = trust or bool(vouched.get(cwd))
     if builtin and not resume:
         pending = unapproved_mcp_servers(cwd, home=home)
         if pending:
@@ -1612,7 +1627,7 @@ def spawn(
         if shown is None:
             return False
         dialog, key = shown
-        if not trust:
+        if not pane_trust:
             if close is not None:
                 close(name)
             raise UntrustedFolder(
