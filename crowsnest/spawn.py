@@ -990,15 +990,21 @@ def unapproved_mcp_servers(
     Claude Code asks about each server of a project's ``.mcp.json`` the first time, and
     keeps the answer in the account's config file: the project's ``enabledMcpjsonServers``
     / ``disabledMcpjsonServers`` lists, or ``enableAllProjectMcpServers`` (there or in the
-    home's ``settings.json``). Read-only, like :func:`trusted`. A project record for
-    ``folder`` or an ancestor counts. ``[]`` when nothing is pending; ``None`` when the
-    record cannot be read (the caller falls back to the pane's dialog, :func:`mcp_prompt`).
+    home's ``settings.json``), or in the project's own ``.claude/settings.json`` and
+    ``.claude/settings.local.json`` (#553, :func:`_project_settings`). Read-only, like
+    :func:`trusted`. A record for ``folder`` or an ancestor counts. ``[]`` when nothing is
+    pending; ``None`` when the account's record cannot be read and the project's settings
+    do not decide every server (the caller falls back to the pane's dialog,
+    :func:`mcp_prompt`).
 
     >>> unapproved_mcp_servers('/nowhere', home='/no/such/home')
     []
     """
     servers = _project_mcp_servers(folder)
     if not servers:
+        return []
+    own = _project_settings(folder)
+    if not _undecided(servers, own):
         return []
     try:
         data = json.loads(trust_config_path(home).read_text())
@@ -1019,15 +1025,50 @@ def unapproved_mcp_servers(
         pass
     path = _resolved(folder)
     records = [projects.get(str(p)) or {} for p in (path, *path.parents)]
-    records += [data, settings if isinstance(settings, dict) else {}]
+    records += [data, settings, *own]
+    return _undecided(servers, records)
+
+
+def _undecided(servers, records) -> list[str]:
+    """The names of ``servers`` no record decides on (records that are not dicts say nothing)."""
+    records = [r for r in records if isinstance(r, dict)]
     if any(r.get("enableAllProjectMcpServers") is True for r in records):
         return []
     decided = set()
     for r in records:
         for key in ("enabledMcpjsonServers", "disabledMcpjsonServers"):
             if isinstance(r.get(key), list):
-                decided |= set(r[key])
+                decided |= {n for n in r[key] if isinstance(n, str)}
     return [name for name in servers if name not in decided]
+
+
+PROJECT_SETTINGS = ("settings.json", "settings.local.json")
+
+
+def _project_settings(folder: str | Path) -> list[dict]:
+    """The project settings files Claude Code keeps MCP approvals in, for ``folder``.
+
+    ``.claude/<name>`` for each of :data:`PROJECT_SETTINGS`, in ``folder`` and each
+    ancestor below the user's home directory, as :func:`_project_mcp_servers` reads
+    ``.mcp.json``. The home directory and above are skipped: ``~/.claude`` is an account's
+    home, and its ``settings.json`` is that account's, never a project's. An unreadable
+    file, or one that is not an object, says nothing.
+    """
+    path = _resolved(folder)
+    try:
+        top = _resolved(Path.home())
+    except (OSError, RuntimeError):
+        top = None
+    found = []
+    for p in (path, *path.parents):
+        if top is not None and (p == top or p in top.parents):
+            break
+        for name in PROJECT_SETTINGS:
+            try:
+                found.append(json.loads((p / ".claude" / name).read_text()))
+            except (OSError, ValueError):
+                continue
+    return found
 
 
 def trust_config_path(home: str | Path | None) -> Path:
