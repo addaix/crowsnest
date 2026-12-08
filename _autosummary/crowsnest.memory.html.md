@@ -81,7 +81,7 @@ that could not be read at all says so in `error` and lists no sizes.
 
 ```pycon
 >>> orphan_lines({'orphans': [{'pid': 60, 'name': 'node', 'rss_mb': 3.0,
-...     'session_id': 'abcdef12-0000', 'session': 'w1'}], 'total_mb': 3.0, 'kill': 'kill 60'})[0]
+...     'session_id': 'abcdef12-0000', 'session': 'w1'}], 'total_mb': 3.0, 'kill': 'k'})[0]
 '60  node  3 MB  from w1 (abcdef12)'
 ```
 
@@ -115,7 +115,7 @@ listing’s name does not settle whether a process is Claude Code).
 >>> got = orphans(ps=lambda: listing, env=lambda p: envs.get(p, ''), names=lambda s: 'w1',
 ...               command=lambda p: 'node server.js')
 >>> [(o['pid'], o['rss_mb'], o['session']) for o in got['orphans']], got['kill']
-([(60, 3.0, 'w1')], 'kill 60 61')
+([(60, 3.0, 'w1')], 'crowsnest memory --orphans --kill 60:abcdef12,61:abcdef12')
 ```
 
 * **Return type:**

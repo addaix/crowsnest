@@ -46,6 +46,7 @@ optionally, `runs`) functions
 | [`crowsnest_args`](#crowsnest.standing.crowsnest_args)(argv)                                | The arguments after `crowsnest` in a command line that runs it, else `None`.                                                                                                                                                                                                      |
 | [`dflt_scheduler`](#crowsnest.standing.dflt_scheduler)([what])                              | The `whenthen` module, or an error saying how to get it.                                                                                                                                                                                                                          |
 | [`grace_of`](#crowsnest.standing.grace_of)(period)                                    | How late a good run may be before the watch counts as overdue.                                                                                                                                                                                                                    |
+| [`home_of`](#crowsnest.standing.home_of)(argv)                                       | The Claude Code home a watch's tick pins (`--home`), `""` when none.                                                                                                                                                                                                              |
 | [`job_name`](#crowsnest.standing.job_name)(session[, label])                          | The whenthen job name of a session's standing watch.                                                                                                                                                                                                                              |
 | [`job_rows`](#crowsnest.standing.job_rows)(scheduler, row_of)                         | `row_of(shown, runs)` for every whenthen job it does not return `None` for.                                                                                                                                                                                                       |
 | [`last_ok`](#crowsnest.standing.last_ok)(runs)                                       | When the newest successful run started (whenthen's runs come newest first).                                                                                                                                                                                                       |
@@ -164,6 +165,20 @@ datetime.timedelta(seconds=600)
 
 * **Return type:**
   [`timedelta`](https://docs.python.org/3/library/datetime.html#datetime.timedelta)
+
+### crowsnest.standing.home_of(argv)
+
+The Claude Code home a watch’s tick pins (`--home`), `""` when none.
+
+```pycon
+>>> home_of(tell_argv('cn', 'x', home='/h/.claude')), home_of(tell_argv('cn', 'x'))
+('/h/.claude', '')
+>>> home_of(['crowsnest', 'tell', 'cn', '--home', '/h2', '--text', 'x'])
+'/h2'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.standing.job_name(session, label='')
 

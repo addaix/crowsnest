@@ -26,6 +26,7 @@ crowsnest.standing
       crowsnest_args
       dflt_scheduler
       grace_of
+      home_of
       job_name
       job_rows
       last_ok
