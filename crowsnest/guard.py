@@ -2552,6 +2552,20 @@ def systemd_timer_active(*, unit: str = "crowsnest-guard.timer") -> bool:
     return False
 
 
+def whenthen_guard_job(*, scheduler=None) -> bool:
+    """Whether whenthen keeps the guard job (:data:`GUARD_JOB`, :func:`schedule_tick`)
+    here; ``False`` without whenthen or on any failure (#552)."""
+    try:
+        if scheduler is None:
+            from crowsnest.standing import dflt_scheduler
+
+            scheduler = dflt_scheduler("guard ticks")
+        scheduler.show(GUARD_JOB)
+    except Exception:  # noqa: BLE001 - no job, no whenthen, unreadable: not known to run
+        return False
+    return True
+
+
 def schedule_tick(
     *,
     every: str = GUARD_EVERY,

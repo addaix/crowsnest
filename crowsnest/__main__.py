@@ -3190,9 +3190,12 @@ def guard_units(*, to: str = "") -> str:
     """Print the systemd units that run `crowsnest guard tick`; `--to DIR` writes them.
 
     On a server: `crowsnest guard units --to /etc/systemd/system && systemctl
-    daemon-reload && systemctl enable --now crowsnest-guard.timer`.
+    daemon-reload && systemctl enable --now crowsnest-guard.timer`. It warns when
+    whenthen already runs the guard here (`guard schedule`): two runners double alerts.
     """
     out = tools.guard_units(to=to)
+    for warning in out.get("warnings") or ():
+        print(f"crowsnest: warning: {warning}", file=sys.stderr)
     if out["written"]:
         return "wrote " + ", ".join(out["written"])
     return "\n".join(f"# --- {name}\n{text}" for name, text in out["units"].items())

@@ -2837,3 +2837,44 @@ def test_a_named_session_below_another_named_one_keeps_its_overrides(repo, tmp_p
         **_closing(tmp_path, closed),
     )
     assert closed == ["grandkid", "kid", "mgr"]
+
+
+# #552: the reverse order -- whenthen's guard job first, then the systemd units
+
+
+class _ShowsGuard:
+    def __init__(self, present):
+        self.present = present
+
+    def show(self, name):
+        if not self.present or name != guard.GUARD_JOB:
+            raise ValueError(f"no job {name!r}")
+        return {"job": {"name": name}}
+
+
+def test_guard_units_warn_when_whenthen_already_runs_the_guard(tmp_path):
+    got = tools.guard_units(scheduler=_ShowsGuard(True))
+    (warning,) = got["warnings"]
+    assert "whenthen rm crowsnest-guard" in warning and got["units"]
+    assert tools.guard_units(scheduler=_ShowsGuard(False))["warnings"] == []
+
+
+def test_no_whenthen_means_no_guard_job():
+    class Broken:
+        def show(self, name):
+            raise RuntimeError("no store")
+
+    assert guard.whenthen_guard_job(scheduler=Broken()) is False
+
+
+def test_the_cli_prints_the_warning_on_stderr(monkeypatch, capsys):
+    from crowsnest.__main__ import main
+
+    monkeypatch.setattr(
+        tools,
+        "guard_units",
+        lambda to="": {"units": {"u": "x"}, "written": [], "warnings": ["two runners"]},
+    )
+    main(["guard", "units"])
+    err = capsys.readouterr().err
+    assert "warning: two runners" in err

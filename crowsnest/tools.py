@@ -4251,11 +4251,22 @@ def guard_schedule(
     )
 
 
-def guard_units(*, to: str = "") -> dict:
+def guard_units(*, to: str = "", scheduler=None) -> dict:
     """The systemd units that run the guard, rendered for this machine; written to ``to``
-    (a directory, e.g. ``/etc/systemd/system``) when given."""
+    (a directory, e.g. ``/etc/systemd/system``) when given. ``warnings`` says when
+    whenthen already runs the guard here: enabling the timer too would make two runners,
+    each pushing every alert (#552)."""
     from crowsnest import guard
 
+    warnings = (
+        [
+            f"whenthen already runs the guard here (job {guard.GUARD_JOB!r}): "
+            f"`whenthen rm {guard.GUARD_JOB}` before enabling crowsnest-guard.timer, "
+            "or keep that job and skip the timer"
+        ]
+        if guard.whenthen_guard_job(scheduler=scheduler)
+        else []
+    )
     rendered = guard.units()
     written = []
     if to:
@@ -4263,7 +4274,7 @@ def guard_units(*, to: str = "") -> dict:
             path = Path(to).expanduser() / unit
             path.write_text(text)
             written.append(str(path))
-    return {"units": rendered, "written": written}
+    return {"units": rendered, "written": written, "warnings": warnings}
 
 
 def canary(
