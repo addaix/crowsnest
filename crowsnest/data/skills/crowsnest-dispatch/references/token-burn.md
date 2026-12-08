@@ -8,6 +8,7 @@ Read this when the owner says "start a token burn", "spend the allowance before 
 - **A burn has a cap and a clock.** Target, hard stop and wrap-up time are in the plan and in every worker's brief. A burn with no cap is the 800-million-token weekend this procedure exists to prevent. No unattended chain of back-to-back workers.
 - **Cheapest model that finishes the job.** Sonnet at medium effort is the default. Opus or Fable at high effort is for design, security and the few reviews that earn it. Fable draws on its own weekly pool, so reviews and design on Fable cost the main pool nothing; ask the owner for that pool's headroom before counting on it.
 - **A blocker that needs the owner is a `manual-task` issue**, filed before the hand-back, and the burn carries on on a reversible recommendation. A decision does not park a lane.
+- A `manual-task` issue is filed only through the needs-human skill (load it, read it whole); the task-lint hook refuses one without a Verify line or, for browser steps, a Browser prompt.
 - **The manager reports and dispatches only** (main skill section 4): the pace calculation, tool searches and judgements go to a fitting subagent or session.
 - **Never wait inside a turn.** Scripts watch the clock and the usage; a session wakes on a notification and otherwise says nothing.
 
