@@ -28,6 +28,7 @@ crowsnest.cards
       dflt_store
       kept
       key_of
+      managed_command
       refresh
       rev_of
       template_answer

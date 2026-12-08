@@ -53,6 +53,7 @@ Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association}`
 | [`dflt_store`](#crowsnest.cards.dflt_store)([root])                            | One JSON file per card under `root` (default `<data dir>/digest/cards`).                                                                                                                       |
 | [`kept`](#crowsnest.cards.kept)(answer, brief)                           | The part of a synthesiser's answer that is kept (see the module docstring).                                                                                                                    |
 | [`key_of`](#crowsnest.cards.key_of)(url)                                   | A card's store key: the same for `/issues/N` and `/pull/N`.                                                                                                                                    |
+| [`managed_command`](#crowsnest.cards.managed_command)(brief)                        | The command of the issue's `**Run it:**` line, from a trusted author, else `None`.                                                                                                             |
 | [`refresh`](#crowsnest.cards.refresh)(found, \*[, fetch, synthesiser, ...]) | Make the card of each of the first `limit` cards in `found["by_ref"]` (the digest's order: most sessions first) whose stored card is for another revision.                                     |
 | [`rev_of`](#crowsnest.cards.rev_of)(issue, asks)                           | What a card is made from: the issue's text and the asks quoted on it.                                                                                                                          |
 | [`template_answer`](#crowsnest.cards.template_answer)(brief)                        | A card's answer read straight off an issue already written in the needs-human shape, with no model call (#383); `None` when the issue is not in that shape.                                    |
@@ -206,6 +207,26 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### crowsnest.cards.managed_command(brief)
+
+The command of the issue’s `**Run it:**` line, from a trusted author, else `None`.
+
+That line runs the issue’s blocks through `ol runbook-issue`, which re-checks the
+issue, has the command reviewed, runs it and closes the issue on its Verify line, so a
+card gives the owner that line, never the raw block below it.
+
+```pycon
+>>> body = ('**Run it:** `cd ~ && ol runbook-issue o/r#3 --page` (checks it ...).\n\n'
+...         '**Ask:** Rotate the key.\n\n```bash\ntw-edit-secret KEY\n```\n')
+>>> managed_command({'ISSUE': {'author': 'OWNER', 'body': body}})
+'cd ~ && ol runbook-issue o/r#3 --page'
+>>> managed_command({'ISSUE': {'author': 'NONE', 'body': body}}) is None
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### crowsnest.cards.refresh(found, \*, fetch=<function \_dflt_fetch>, synthesiser=None, store=None, limit=10, now=None)
 
 Make the card of each of the first `limit` cards in `found["by_ref"]` (the
@@ -251,7 +272,8 @@ shape, with no model call (#383); `None` when the issue is not in that shape.
 The shape: a trusted author, an `**Ask:**` (or `**Do:**`) line, and at most one
 fenced shell block outside `<details>` (the command; two or more are left to the
 model to choose from). `**Recommendation:**` or else `**Default if no answer:**`
-is the recommendation. The answer still goes through [`kept()`](#crowsnest.cards.kept).
+is the recommendation. A `**Run it:**` line ([`managed_command()`](#crowsnest.cards.managed_command)) is the command
+whatever blocks follow it. The answer still goes through [`kept()`](#crowsnest.cards.kept).
 
 ```pycon
 >>> body = ('**Ask:** Set the token on the server.\n\n**Recommendation:** do it today.'

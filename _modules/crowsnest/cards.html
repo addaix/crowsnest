@@ -703,188 +703,222 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="487"><span class="c1">#: The ``model`` a card made by :func:`template_answer` records instead of a model's name.</span>
 </span><span data-line="488"><span class="n">TEMPLATE</span> <span class="o">=</span> <span class="s2">"template"</span>
 </span><span data-line="489">
-</span><span data-line="490">
-</span><span data-line="491"><span class="k">def</span><span class="w"> </span><span class="nf">_fenced_blocks</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]:</span>
-</span><span data-line="492"><span class="w">    </span><span class="sd">"""``(info string, lines)`` of every fenced block in ``text``, in order."""</span>
-</span><span data-line="493">    <span class="n">blocks</span><span class="p">,</span> <span class="n">fence</span><span class="p">,</span> <span class="n">info</span><span class="p">,</span> <span class="n">lines</span> <span class="o">=</span> <span class="p">[],</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="p">[]</span>
-</span><span data-line="494">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
-</span><span data-line="495">        <span class="n">m</span> <span class="o">=</span> <span class="n">_FENCE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-</span><span data-line="496">        <span class="k">if</span> <span class="n">fence</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="497">            <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
-</span><span data-line="498">                <span class="n">fence</span><span class="p">,</span> <span class="n">info</span><span class="p">,</span> <span class="n">lines</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="499">                    <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span>
-</span><span data-line="500">                    <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()[</span><span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
-</span><span data-line="501">                    <span class="p">[],</span>
-</span><span data-line="502">                <span class="p">)</span>
-</span><span data-line="503">            <span class="k">continue</span>
-</span><span data-line="504">        <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="505">            <span class="n">m</span>
-</span><span data-line="506">            <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">fence</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">fence</span><span class="p">))</span>
-</span><span data-line="507">            <span class="ow">and</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()[</span><span class="nb">len</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="508">        <span class="p">):</span>
-</span><span data-line="509">            <span class="n">blocks</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">info</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">lines</span><span class="p">))</span>
-</span><span data-line="510">            <span class="n">fence</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="511">            <span class="k">continue</span>
-</span><span data-line="512">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-</span><span data-line="513">    <span class="k">return</span> <span class="n">blocks</span>
+</span><span data-line="490"><span class="c1">#: The runbook line a manual-task body opens with:</span>
+</span><span data-line="491"><span class="c1">#: ``**Run it:** `cd ~ &amp;&amp; ol runbook-issue OWNER/REPO#N` (checks it is still needed...)``.</span>
+</span><span data-line="492"><span class="n">_RUN_IT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*\*\*Run it:\*\*\s*`(?P&lt;command&gt;[^`\n]+)`"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">)</span>
+</span><span data-line="493">
+</span><span data-line="494">
+<div class="viewcode-block" id="managed_command">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.cards.html#crowsnest.cards.managed_command">[docs]</a>
+</span><span data-line="495"><span class="k">def</span><span class="w"> </span><span class="nf">managed_command</span><span class="p">(</span><span class="n">brief</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="496"><span class="w">    </span><span class="sd">"""The command of the issue's ``**Run it:**`` line, from a trusted author, else ``None``.</span>
+</span><span data-line="497">
+</span><span data-line="498"><span class="sd">    That line runs the issue's blocks through ``ol runbook-issue``, which re-checks the</span>
+</span><span data-line="499"><span class="sd">    issue, has the command reviewed, runs it and closes the issue on its Verify line, so a</span>
+</span><span data-line="500"><span class="sd">    card gives the owner that line, never the raw block below it.</span>
+</span><span data-line="501">
+</span><span data-line="502"><span class="sd">    &gt;&gt;&gt; body = ('**Run it:** `cd ~ &amp;&amp; ol runbook-issue o/r#3 --page` (checks it ...).\\n\\n'</span>
+</span><span data-line="503"><span class="sd">    ...         '**Ask:** Rotate the key.\\n\\n```bash\\ntw-edit-secret KEY\\n```\\n')</span>
+</span><span data-line="504"><span class="sd">    &gt;&gt;&gt; managed_command({'ISSUE': {'author': 'OWNER', 'body': body}})</span>
+</span><span data-line="505"><span class="sd">    'cd ~ &amp;&amp; ol runbook-issue o/r#3 --page'</span>
+</span><span data-line="506"><span class="sd">    &gt;&gt;&gt; managed_command({'ISSUE': {'author': 'NONE', 'body': body}}) is None</span>
+</span><span data-line="507"><span class="sd">    True</span>
+</span><span data-line="508"><span class="sd">    """</span>
+</span><span data-line="509">    <span class="k">if</span> <span class="ow">not</span> <span class="n">_trusted</span><span class="p">(</span><span class="n">brief</span><span class="p">):</span>
+</span><span data-line="510">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="511">    <span class="n">body</span> <span class="o">=</span> <span class="n">_DETAILS</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="nb">str</span><span class="p">((</span><span class="n">brief</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ISSUE"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="512">    <span class="n">m</span> <span class="o">=</span> <span class="n">_RUN_IT</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+</span><span data-line="513">    <span class="k">return</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"command"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">m</span> <span class="k">else</span> <span class="kc">None</span></div>
+
 </span><span data-line="514">
 </span><span data-line="515">
+</span><span data-line="516"><span class="k">def</span><span class="w"> </span><span class="nf">_fenced_blocks</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]:</span>
+</span><span data-line="517"><span class="w">    </span><span class="sd">"""``(info string, lines)`` of every fenced block in ``text``, in order."""</span>
+</span><span data-line="518">    <span class="n">blocks</span><span class="p">,</span> <span class="n">fence</span><span class="p">,</span> <span class="n">info</span><span class="p">,</span> <span class="n">lines</span> <span class="o">=</span> <span class="p">[],</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="p">[]</span>
+</span><span data-line="519">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+</span><span data-line="520">        <span class="n">m</span> <span class="o">=</span> <span class="n">_FENCE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="521">        <span class="k">if</span> <span class="n">fence</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="522">            <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
+</span><span data-line="523">                <span class="n">fence</span><span class="p">,</span> <span class="n">info</span><span class="p">,</span> <span class="n">lines</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="524">                    <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span>
+</span><span data-line="525">                    <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()[</span><span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
+</span><span data-line="526">                    <span class="p">[],</span>
+</span><span data-line="527">                <span class="p">)</span>
+</span><span data-line="528">            <span class="k">continue</span>
+</span><span data-line="529">        <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="530">            <span class="n">m</span>
+</span><span data-line="531">            <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">fence</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">fence</span><span class="p">))</span>
+</span><span data-line="532">            <span class="ow">and</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()[</span><span class="nb">len</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="533">        <span class="p">):</span>
+</span><span data-line="534">            <span class="n">blocks</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">info</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">lines</span><span class="p">))</span>
+</span><span data-line="535">            <span class="n">fence</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="536">            <span class="k">continue</span>
+</span><span data-line="537">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="538">    <span class="k">return</span> <span class="n">blocks</span>
+</span><span data-line="539">
+</span><span data-line="540">
 <div class="viewcode-block" id="template_answer">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.cards.html#crowsnest.cards.template_answer">[docs]</a>
-</span><span data-line="516"><span class="k">def</span><span class="w"> </span><span class="nf">template_answer</span><span class="p">(</span><span class="n">brief</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="517"><span class="w">    </span><span class="sd">"""A card's answer read straight off an issue already written in the needs-human</span>
-</span><span data-line="518"><span class="sd">    shape, with no model call (#383); ``None`` when the issue is not in that shape.</span>
-</span><span data-line="519">
-</span><span data-line="520"><span class="sd">    The shape: a trusted author, an ``**Ask:**`` (or ``**Do:**``) line, and at most one</span>
-</span><span data-line="521"><span class="sd">    fenced shell block outside ``&lt;details&gt;`` (the command; two or more are left to the</span>
-</span><span data-line="522"><span class="sd">    model to choose from). ``**Recommendation:**`` or else ``**Default if no answer:**``</span>
-</span><span data-line="523"><span class="sd">    is the recommendation. The answer still goes through :func:`kept`.</span>
-</span><span data-line="524">
-</span><span data-line="525"><span class="sd">    &gt;&gt;&gt; body = ('**Ask:** Set the token on the server.\\n\\n**Recommendation:** do it today.'</span>
-</span><span data-line="526"><span class="sd">    ...         '\\n\\n```bash\\npriv secrets push X --to tw\\n```\\n')</span>
-</span><span data-line="527"><span class="sd">    &gt;&gt;&gt; got = template_answer({'ASKS': [], 'ISSUE': {'author': 'OWNER', 'body': body,</span>
-</span><span data-line="528"><span class="sd">    ...                        'state': 'OPEN'}})</span>
-</span><span data-line="529"><span class="sd">    &gt;&gt;&gt; got['what'], got['kind'], got['command']</span>
-</span><span data-line="530"><span class="sd">    ('Set the token on the server.', 'command', 'priv secrets push X --to tw')</span>
-</span><span data-line="531"><span class="sd">    &gt;&gt;&gt; template_answer({'ASKS': [], 'ISSUE': {'author': 'NONE', 'body': body}}) is None</span>
-</span><span data-line="532"><span class="sd">    True</span>
-</span><span data-line="533"><span class="sd">    """</span>
-</span><span data-line="534">    <span class="k">if</span> <span class="ow">not</span> <span class="n">_trusted</span><span class="p">(</span><span class="n">brief</span><span class="p">):</span>
-</span><span data-line="535">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="536">    <span class="n">issue</span> <span class="o">=</span> <span class="n">brief</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ISSUE"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span data-line="537">    <span class="n">body</span> <span class="o">=</span> <span class="n">_DETAILS</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="538">    <span class="n">fields</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="539">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">body</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
-</span><span data-line="540">        <span class="n">m</span> <span class="o">=</span> <span class="n">_FIELD</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-</span><span data-line="541">        <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
-</span><span data-line="542">            <span class="n">fields</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"value"</span><span class="p">))</span>
-</span><span data-line="543">    <span class="n">what</span> <span class="o">=</span> <span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ask"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"do"</span><span class="p">)</span>
-</span><span data-line="544">    <span class="k">if</span> <span class="ow">not</span> <span class="n">what</span><span class="p">:</span>
-</span><span data-line="545">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="546">    <span class="n">shells</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="547">        <span class="n">lines</span>
-</span><span data-line="548">        <span class="k">for</span> <span class="n">info</span><span class="p">,</span> <span class="n">lines</span> <span class="ow">in</span> <span class="n">_fenced_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
-</span><span data-line="549">        <span class="k">if</span> <span class="p">(</span><span class="n">info</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="ow">or</span> <span class="p">[</span><span class="s2">""</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_SHELLS</span>
-</span><span data-line="550">    <span class="p">]</span>
-</span><span data-line="551">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">shells</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span data-line="552">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="553">    <span class="n">command</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">shells</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">if</span> <span class="n">shells</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="554">    <span class="n">recommendation</span> <span class="o">=</span> <span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"recommendation"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"default if no answer"</span><span class="p">)</span>
-</span><span data-line="555">    <span class="n">kind</span> <span class="o">=</span> <span class="s2">"command"</span> <span class="k">if</span> <span class="n">command</span> <span class="k">else</span> <span class="p">(</span><span class="s2">"decision"</span> <span class="k">if</span> <span class="n">recommendation</span> <span class="k">else</span> <span class="s2">"other"</span><span class="p">)</span>
-</span><span data-line="556">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="557">        <span class="s2">"what"</span><span class="p">:</span> <span class="n">what</span><span class="p">,</span>
-</span><span data-line="558">        <span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
-</span><span data-line="559">        <span class="s2">"recommendation"</span><span class="p">:</span> <span class="n">recommendation</span><span class="p">,</span>
-</span><span data-line="560">        <span class="s2">"command"</span><span class="p">:</span> <span class="n">command</span><span class="p">,</span>
-</span><span data-line="561">        <span class="s2">"browser_steps"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="562">        <span class="s2">"stale"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"closed"</span><span class="p">,</span>
-</span><span data-line="563">        <span class="s2">"model"</span><span class="p">:</span> <span class="n">TEMPLATE</span><span class="p">,</span>
-</span><span data-line="564">    <span class="p">}</span></div>
+</span><span data-line="541"><span class="k">def</span><span class="w"> </span><span class="nf">template_answer</span><span class="p">(</span><span class="n">brief</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="542"><span class="w">    </span><span class="sd">"""A card's answer read straight off an issue already written in the needs-human</span>
+</span><span data-line="543"><span class="sd">    shape, with no model call (#383); ``None`` when the issue is not in that shape.</span>
+</span><span data-line="544">
+</span><span data-line="545"><span class="sd">    The shape: a trusted author, an ``**Ask:**`` (or ``**Do:**``) line, and at most one</span>
+</span><span data-line="546"><span class="sd">    fenced shell block outside ``&lt;details&gt;`` (the command; two or more are left to the</span>
+</span><span data-line="547"><span class="sd">    model to choose from). ``**Recommendation:**`` or else ``**Default if no answer:**``</span>
+</span><span data-line="548"><span class="sd">    is the recommendation. A ``**Run it:**`` line (:func:`managed_command`) is the command</span>
+</span><span data-line="549"><span class="sd">    whatever blocks follow it. The answer still goes through :func:`kept`.</span>
+</span><span data-line="550">
+</span><span data-line="551"><span class="sd">    &gt;&gt;&gt; body = ('**Ask:** Set the token on the server.\\n\\n**Recommendation:** do it today.'</span>
+</span><span data-line="552"><span class="sd">    ...         '\\n\\n```bash\\npriv secrets push X --to tw\\n```\\n')</span>
+</span><span data-line="553"><span class="sd">    &gt;&gt;&gt; got = template_answer({'ASKS': [], 'ISSUE': {'author': 'OWNER', 'body': body,</span>
+</span><span data-line="554"><span class="sd">    ...                        'state': 'OPEN'}})</span>
+</span><span data-line="555"><span class="sd">    &gt;&gt;&gt; got['what'], got['kind'], got['command']</span>
+</span><span data-line="556"><span class="sd">    ('Set the token on the server.', 'command', 'priv secrets push X --to tw')</span>
+</span><span data-line="557"><span class="sd">    &gt;&gt;&gt; template_answer({'ASKS': [], 'ISSUE': {'author': 'NONE', 'body': body}}) is None</span>
+</span><span data-line="558"><span class="sd">    True</span>
+</span><span data-line="559"><span class="sd">    """</span>
+</span><span data-line="560">    <span class="k">if</span> <span class="ow">not</span> <span class="n">_trusted</span><span class="p">(</span><span class="n">brief</span><span class="p">):</span>
+</span><span data-line="561">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="562">    <span class="n">issue</span> <span class="o">=</span> <span class="n">brief</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ISSUE"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span data-line="563">    <span class="n">body</span> <span class="o">=</span> <span class="n">_DETAILS</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="564">    <span class="n">fields</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="565">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">body</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+</span><span data-line="566">        <span class="n">m</span> <span class="o">=</span> <span class="n">_FIELD</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="567">        <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
+</span><span data-line="568">            <span class="n">fields</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"value"</span><span class="p">))</span>
+</span><span data-line="569">    <span class="n">what</span> <span class="o">=</span> <span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ask"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"do"</span><span class="p">)</span>
+</span><span data-line="570">    <span class="k">if</span> <span class="ow">not</span> <span class="n">what</span><span class="p">:</span>
+</span><span data-line="571">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="572">    <span class="n">command</span> <span class="o">=</span> <span class="n">managed_command</span><span class="p">(</span><span class="n">brief</span><span class="p">)</span>
+</span><span data-line="573">    <span class="k">if</span> <span class="n">command</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="574">        <span class="n">shells</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="575">            <span class="n">lines</span>
+</span><span data-line="576">            <span class="k">for</span> <span class="n">info</span><span class="p">,</span> <span class="n">lines</span> <span class="ow">in</span> <span class="n">_fenced_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+</span><span data-line="577">            <span class="k">if</span> <span class="p">(</span><span class="n">info</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="ow">or</span> <span class="p">[</span><span class="s2">""</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_SHELLS</span>
+</span><span data-line="578">        <span class="p">]</span>
+</span><span data-line="579">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">shells</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span data-line="580">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="581">        <span class="n">command</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">shells</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">if</span> <span class="n">shells</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="582">    <span class="n">recommendation</span> <span class="o">=</span> <span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"recommendation"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"default if no answer"</span><span class="p">)</span>
+</span><span data-line="583">    <span class="n">kind</span> <span class="o">=</span> <span class="s2">"command"</span> <span class="k">if</span> <span class="n">command</span> <span class="k">else</span> <span class="p">(</span><span class="s2">"decision"</span> <span class="k">if</span> <span class="n">recommendation</span> <span class="k">else</span> <span class="s2">"other"</span><span class="p">)</span>
+</span><span data-line="584">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="585">        <span class="s2">"what"</span><span class="p">:</span> <span class="n">what</span><span class="p">,</span>
+</span><span data-line="586">        <span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
+</span><span data-line="587">        <span class="s2">"recommendation"</span><span class="p">:</span> <span class="n">recommendation</span><span class="p">,</span>
+</span><span data-line="588">        <span class="s2">"command"</span><span class="p">:</span> <span class="n">command</span><span class="p">,</span>
+</span><span data-line="589">        <span class="s2">"browser_steps"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="590">        <span class="s2">"stale"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"closed"</span><span class="p">,</span>
+</span><span data-line="591">        <span class="s2">"model"</span><span class="p">:</span> <span class="n">TEMPLATE</span><span class="p">,</span>
+</span><span data-line="592">    <span class="p">}</span></div>
 
-</span><span data-line="565">
-</span><span data-line="566">
+</span><span data-line="593">
+</span><span data-line="594">
 <div class="viewcode-block" id="refresh">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.cards.html#crowsnest.cards.refresh">[docs]</a>
-</span><span data-line="567"><span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span>
-</span><span data-line="568">    <span class="n">found</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="569">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="570">    <span class="n">fetch</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Mapping</span><span class="p">]</span> <span class="o">=</span> <span class="n">_dflt_fetch</span><span class="p">,</span>
-</span><span data-line="571">    <span class="n">synthesiser</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="n">Mapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="572">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="573">    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_LIMIT</span><span class="p">,</span>
-</span><span data-line="574">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="575"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="576"><span class="w">    </span><span class="sd">"""Make the card of each of the first ``limit`` cards in ``found["by_ref"]`` (the</span>
-</span><span data-line="577"><span class="sd">    digest's order: most sessions first) whose stored card is for another revision.</span>
-</span><span data-line="578">
-</span><span data-line="579"><span class="sd">    One ``fetch`` per card considered. An issue in the needs-human shape is read with</span>
-</span><span data-line="580"><span class="sd">    :func:`template_answer` and costs no model call. A synthesiser that fails leaves the store as it was,</span>
-</span><span data-line="581"><span class="sd">    and a fetch that fails writes only a back-off note (:data:`BACKOFF_HOURS`): the card is</span>
-</span><span data-line="582"><span class="sd">    skipped, without using a slot of ``limit``, until it is over, but only when the issue</span>
-</span><span data-line="583"><span class="sd">    itself cannot be read (:class:`IssueGone`, or an answer that is not JSON). An outage</span>
-</span><span data-line="584"><span class="sd">    (:class:`FetchOutage`, no ``gh``, a timeout, any other ``OSError``) stops the run and</span>
-</span><span data-line="585"><span class="sd">    notes nothing (``outage`` says why): it must not back off every card (#409).</span>
-</span><span data-line="586"><span class="sd">    Returns ``{"made", "failed", "current", "backed_off", "outage"}`` and ``fresh``, the</span>
-</span><span data-line="587"><span class="sd">    store keys made or confirmed current in this run: the only cards a page should show,</span>
-</span><span data-line="588"><span class="sd">    since any other may describe an issue that has changed since.</span>
-</span><span data-line="589"><span class="sd">    """</span>
-</span><span data-line="590">    <span class="k">if</span> <span class="n">synthesiser</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="591">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.actions</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_synthesiser</span>
-</span><span data-line="592">
-</span><span data-line="593">        <span class="n">synthesiser</span> <span class="o">=</span> <span class="n">claude_synthesiser</span><span class="p">(</span><span class="n">prompt</span><span class="o">=</span><span class="n">PROMPT</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">180</span><span class="p">)</span>
-</span><span data-line="594">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
-</span><span data-line="595">    <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span data-line="596">    <span class="n">made</span> <span class="o">=</span> <span class="n">failed</span> <span class="o">=</span> <span class="n">current</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="597">    <span class="n">fresh</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="598">    <span class="n">looked</span> <span class="o">=</span> <span class="n">backed_off</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="599">    <span class="n">outage</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="600">    <span class="k">for</span> <span class="n">card</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"by_ref"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">():</span>
-</span><span data-line="601">        <span class="k">if</span> <span class="n">looked</span> <span class="o">&gt;=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">limit</span><span class="p">):</span>
-</span><span data-line="602">            <span class="k">break</span>
-</span><span data-line="603">        <span class="k">if</span> <span class="n">_backed_off</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">card</span><span class="p">[</span><span class="s2">"url"</span><span class="p">],</span> <span class="n">now</span><span class="p">):</span>
-</span><span data-line="604">            <span class="n">backed_off</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="605">            <span class="k">continue</span>
-</span><span data-line="606">        <span class="n">looked</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="607">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="608">            <span class="n">issue</span> <span class="o">=</span> <span class="n">fetch</span><span class="p">(</span><span class="n">card</span><span class="p">[</span><span class="s2">"url"</span><span class="p">])</span>
-</span><span data-line="609">        <span class="k">except</span> <span class="p">(</span><span class="n">IssueGone</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># this issue: not found, or unreadable</span>
-</span><span data-line="610">            <span class="n">failed</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="611">            <span class="n">_note_failure</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">card</span><span class="p">[</span><span class="s2">"url"</span><span class="p">],</span> <span class="n">now</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
-</span><span data-line="612">            <span class="k">continue</span>
-</span><span data-line="613">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="614">            <span class="c1"># `gh` missing, logged out, offline, rate limited, timed out: every card would</span>
-</span><span data-line="615">            <span class="c1"># fail alike, so stop here and note nothing against any of them (#409)</span>
-</span><span data-line="616">            <span class="n">failed</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="617">            <span class="n">outage</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)[:</span><span class="mi">120</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="618">            <span class="k">break</span>
-</span><span data-line="619">        <span class="n">_clear_failure</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">card</span><span class="p">[</span><span class="s2">"url"</span><span class="p">])</span>
-</span><span data-line="620">        <span class="n">key</span><span class="p">,</span> <span class="n">rev</span> <span class="o">=</span> <span class="n">key_of</span><span class="p">(</span><span class="n">card</span><span class="p">[</span><span class="s2">"url"</span><span class="p">]),</span> <span class="n">rev_of</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">card</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"asks"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
-</span><span data-line="621">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="622">            <span class="k">if</span> <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rev"</span><span class="p">)</span> <span class="o">==</span> <span class="n">rev</span><span class="p">:</span>
-</span><span data-line="623">                <span class="n">current</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="624">                <span class="n">fresh</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-</span><span data-line="625">                <span class="k">continue</span>
-</span><span data-line="626">        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-</span><span data-line="627">            <span class="k">pass</span>
-</span><span data-line="628">        <span class="n">brief</span> <span class="o">=</span> <span class="n">brief_of</span><span class="p">(</span><span class="n">card</span><span class="p">,</span> <span class="n">issue</span><span class="p">)</span>
-</span><span data-line="629">        <span class="n">answer</span> <span class="o">=</span> <span class="n">template_answer</span><span class="p">(</span><span class="n">brief</span><span class="p">)</span>
-</span><span data-line="630">        <span class="k">if</span> <span class="n">answer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">kept</span><span class="p">(</span><span class="n">answer</span><span class="p">,</span> <span class="n">brief</span><span class="p">)[</span><span class="s2">"what"</span><span class="p">]:</span>
-</span><span data-line="631">            <span class="n">answer</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># the template's line did not survive the rules: ask the model</span>
-</span><span data-line="632">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="633">            <span class="n">answer</span> <span class="o">=</span> <span class="n">synthesiser</span><span class="p">(</span><span class="n">brief</span><span class="p">)</span> <span class="k">if</span> <span class="n">answer</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">answer</span>
-</span><span data-line="634">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
-</span><span data-line="635">            <span class="n">failed</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="636">            <span class="k">continue</span>
-</span><span data-line="637">        <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="638">            <span class="o">**</span><span class="n">kept</span><span class="p">(</span><span class="n">answer</span><span class="p">,</span> <span class="n">brief</span><span class="p">),</span>
-</span><span data-line="639">            <span class="s2">"rev"</span><span class="p">:</span> <span class="n">rev</span><span class="p">,</span>
-</span><span data-line="640">            <span class="s2">"url"</span><span class="p">:</span> <span class="n">card</span><span class="p">[</span><span class="s2">"url"</span><span class="p">],</span>
-</span><span data-line="641">            <span class="s2">"made_at"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
-</span><span data-line="642">            <span class="s2">"model"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"model"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="643">        <span class="p">}</span>
-</span><span data-line="644">        <span class="n">made</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="645">        <span class="n">fresh</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-</span><span data-line="646">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="647">        <span class="s2">"made"</span><span class="p">:</span> <span class="n">made</span><span class="p">,</span>
-</span><span data-line="648">        <span class="s2">"failed"</span><span class="p">:</span> <span class="n">failed</span><span class="p">,</span>
-</span><span data-line="649">        <span class="s2">"current"</span><span class="p">:</span> <span class="n">current</span><span class="p">,</span>
-</span><span data-line="650">        <span class="s2">"backed_off"</span><span class="p">:</span> <span class="n">backed_off</span><span class="p">,</span>
-</span><span data-line="651">        <span class="s2">"outage"</span><span class="p">:</span> <span class="n">outage</span><span class="p">,</span>
-</span><span data-line="652">        <span class="s2">"fresh"</span><span class="p">:</span> <span class="n">fresh</span><span class="p">,</span>
-</span><span data-line="653">    <span class="p">}</span></div>
+</span><span data-line="595"><span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span>
+</span><span data-line="596">    <span class="n">found</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="597">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="598">    <span class="n">fetch</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Mapping</span><span class="p">]</span> <span class="o">=</span> <span class="n">_dflt_fetch</span><span class="p">,</span>
+</span><span data-line="599">    <span class="n">synthesiser</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="n">Mapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="600">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="601">    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_LIMIT</span><span class="p">,</span>
+</span><span data-line="602">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="603"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="604"><span class="w">    </span><span class="sd">"""Make the card of each of the first ``limit`` cards in ``found["by_ref"]`` (the</span>
+</span><span data-line="605"><span class="sd">    digest's order: most sessions first) whose stored card is for another revision.</span>
+</span><span data-line="606">
+</span><span data-line="607"><span class="sd">    One ``fetch`` per card considered. An issue in the needs-human shape is read with</span>
+</span><span data-line="608"><span class="sd">    :func:`template_answer` and costs no model call. A synthesiser that fails leaves the store as it was,</span>
+</span><span data-line="609"><span class="sd">    and a fetch that fails writes only a back-off note (:data:`BACKOFF_HOURS`): the card is</span>
+</span><span data-line="610"><span class="sd">    skipped, without using a slot of ``limit``, until it is over, but only when the issue</span>
+</span><span data-line="611"><span class="sd">    itself cannot be read (:class:`IssueGone`, or an answer that is not JSON). An outage</span>
+</span><span data-line="612"><span class="sd">    (:class:`FetchOutage`, no ``gh``, a timeout, any other ``OSError``) stops the run and</span>
+</span><span data-line="613"><span class="sd">    notes nothing (``outage`` says why): it must not back off every card (#409).</span>
+</span><span data-line="614"><span class="sd">    Returns ``{"made", "failed", "current", "backed_off", "outage"}`` and ``fresh``, the</span>
+</span><span data-line="615"><span class="sd">    store keys made or confirmed current in this run: the only cards a page should show,</span>
+</span><span data-line="616"><span class="sd">    since any other may describe an issue that has changed since.</span>
+</span><span data-line="617"><span class="sd">    """</span>
+</span><span data-line="618">    <span class="k">if</span> <span class="n">synthesiser</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="619">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.actions</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_synthesiser</span>
+</span><span data-line="620">
+</span><span data-line="621">        <span class="n">synthesiser</span> <span class="o">=</span> <span class="n">claude_synthesiser</span><span class="p">(</span><span class="n">prompt</span><span class="o">=</span><span class="n">PROMPT</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">180</span><span class="p">)</span>
+</span><span data-line="622">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+</span><span data-line="623">    <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="624">    <span class="n">made</span> <span class="o">=</span> <span class="n">failed</span> <span class="o">=</span> <span class="n">current</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="625">    <span class="n">fresh</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="626">    <span class="n">looked</span> <span class="o">=</span> <span class="n">backed_off</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="627">    <span class="n">outage</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="628">    <span class="k">for</span> <span class="n">card</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"by_ref"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">():</span>
+</span><span data-line="629">        <span class="k">if</span> <span class="n">looked</span> <span class="o">&gt;=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">limit</span><span class="p">):</span>
+</span><span data-line="630">            <span class="k">break</span>
+</span><span data-line="631">        <span class="k">if</span> <span class="n">_backed_off</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">card</span><span class="p">[</span><span class="s2">"url"</span><span class="p">],</span> <span class="n">now</span><span class="p">):</span>
+</span><span data-line="632">            <span class="n">backed_off</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="633">            <span class="k">continue</span>
+</span><span data-line="634">        <span class="n">looked</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="635">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="636">            <span class="n">issue</span> <span class="o">=</span> <span class="n">fetch</span><span class="p">(</span><span class="n">card</span><span class="p">[</span><span class="s2">"url"</span><span class="p">])</span>
+</span><span data-line="637">        <span class="k">except</span> <span class="p">(</span><span class="n">IssueGone</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># this issue: not found, or unreadable</span>
+</span><span data-line="638">            <span class="n">failed</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="639">            <span class="n">_note_failure</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">card</span><span class="p">[</span><span class="s2">"url"</span><span class="p">],</span> <span class="n">now</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+</span><span data-line="640">            <span class="k">continue</span>
+</span><span data-line="641">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="642">            <span class="c1"># `gh` missing, logged out, offline, rate limited, timed out: every card would</span>
+</span><span data-line="643">            <span class="c1"># fail alike, so stop here and note nothing against any of them (#409)</span>
+</span><span data-line="644">            <span class="n">failed</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="645">            <span class="n">outage</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)[:</span><span class="mi">120</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="646">            <span class="k">break</span>
+</span><span data-line="647">        <span class="n">_clear_failure</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">card</span><span class="p">[</span><span class="s2">"url"</span><span class="p">])</span>
+</span><span data-line="648">        <span class="n">key</span><span class="p">,</span> <span class="n">rev</span> <span class="o">=</span> <span class="n">key_of</span><span class="p">(</span><span class="n">card</span><span class="p">[</span><span class="s2">"url"</span><span class="p">]),</span> <span class="n">rev_of</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">card</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"asks"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+</span><span data-line="649">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="650">            <span class="k">if</span> <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rev"</span><span class="p">)</span> <span class="o">==</span> <span class="n">rev</span><span class="p">:</span>
+</span><span data-line="651">                <span class="n">current</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="652">                <span class="n">fresh</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+</span><span data-line="653">                <span class="k">continue</span>
+</span><span data-line="654">        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span data-line="655">            <span class="k">pass</span>
+</span><span data-line="656">        <span class="n">brief</span> <span class="o">=</span> <span class="n">brief_of</span><span class="p">(</span><span class="n">card</span><span class="p">,</span> <span class="n">issue</span><span class="p">)</span>
+</span><span data-line="657">        <span class="n">answer</span> <span class="o">=</span> <span class="n">template_answer</span><span class="p">(</span><span class="n">brief</span><span class="p">)</span>
+</span><span data-line="658">        <span class="k">if</span> <span class="n">answer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">kept</span><span class="p">(</span><span class="n">answer</span><span class="p">,</span> <span class="n">brief</span><span class="p">)[</span><span class="s2">"what"</span><span class="p">]:</span>
+</span><span data-line="659">            <span class="n">answer</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># the template's line did not survive the rules: ask the model</span>
+</span><span data-line="660">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="661">            <span class="n">answer</span> <span class="o">=</span> <span class="n">synthesiser</span><span class="p">(</span><span class="n">brief</span><span class="p">)</span> <span class="k">if</span> <span class="n">answer</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">answer</span>
+</span><span data-line="662">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+</span><span data-line="663">            <span class="n">failed</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="664">            <span class="k">continue</span>
+</span><span data-line="665">        <span class="n">managed</span> <span class="o">=</span> <span class="n">managed_command</span><span class="p">(</span><span class="n">brief</span><span class="p">)</span>
+</span><span data-line="666">        <span class="k">if</span> <span class="n">managed</span><span class="p">:</span>  <span class="c1"># the runbook line, never a block the model picked (needs-human)</span>
+</span><span data-line="667">            <span class="n">answer</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">answer</span><span class="p">,</span> <span class="s2">"command"</span><span class="p">:</span> <span class="n">managed</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"command"</span><span class="p">}</span>
+</span><span data-line="668">        <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="669">            <span class="o">**</span><span class="n">kept</span><span class="p">(</span><span class="n">answer</span><span class="p">,</span> <span class="n">brief</span><span class="p">),</span>
+</span><span data-line="670">            <span class="s2">"rev"</span><span class="p">:</span> <span class="n">rev</span><span class="p">,</span>
+</span><span data-line="671">            <span class="s2">"url"</span><span class="p">:</span> <span class="n">card</span><span class="p">[</span><span class="s2">"url"</span><span class="p">],</span>
+</span><span data-line="672">            <span class="s2">"made_at"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
+</span><span data-line="673">            <span class="s2">"model"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"model"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="674">        <span class="p">}</span>
+</span><span data-line="675">        <span class="n">made</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="676">        <span class="n">fresh</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+</span><span data-line="677">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="678">        <span class="s2">"made"</span><span class="p">:</span> <span class="n">made</span><span class="p">,</span>
+</span><span data-line="679">        <span class="s2">"failed"</span><span class="p">:</span> <span class="n">failed</span><span class="p">,</span>
+</span><span data-line="680">        <span class="s2">"current"</span><span class="p">:</span> <span class="n">current</span><span class="p">,</span>
+</span><span data-line="681">        <span class="s2">"backed_off"</span><span class="p">:</span> <span class="n">backed_off</span><span class="p">,</span>
+</span><span data-line="682">        <span class="s2">"outage"</span><span class="p">:</span> <span class="n">outage</span><span class="p">,</span>
+</span><span data-line="683">        <span class="s2">"fresh"</span><span class="p">:</span> <span class="n">fresh</span><span class="p">,</span>
+</span><span data-line="684">    <span class="p">}</span></div>
 
-</span><span data-line="654">
-</span><span data-line="655">
+</span><span data-line="685">
+</span><span data-line="686">
 <div class="viewcode-block" id="card_for">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.cards.html#crowsnest.cards.card_for">[docs]</a>
-</span><span data-line="656"><span class="k">def</span><span class="w"> </span><span class="nf">card_for</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="657"><span class="w">    </span><span class="sd">"""The stored card for ``url``, whatever its revision, or ``None``. Read only: a page</span>
-</span><span data-line="658"><span class="sd">    shows a card only when :func:`refresh` returned its key in ``fresh``."""</span>
-</span><span data-line="659">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
-</span><span data-line="660">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="661">        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">store</span><span class="p">[</span><span class="n">key_of</span><span class="p">(</span><span class="n">url</span><span class="p">)])</span>
-</span><span data-line="662">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-</span><span data-line="663">        <span class="k">return</span> <span class="kc">None</span></div>
+</span><span data-line="687"><span class="k">def</span><span class="w"> </span><span class="nf">card_for</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="688"><span class="w">    </span><span class="sd">"""The stored card for ``url``, whatever its revision, or ``None``. Read only: a page</span>
+</span><span data-line="689"><span class="sd">    shows a card only when :func:`refresh` returned its key in ``fresh``."""</span>
+</span><span data-line="690">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+</span><span data-line="691">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="692">        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">store</span><span class="p">[</span><span class="n">key_of</span><span class="p">(</span><span class="n">url</span><span class="p">)])</span>
+</span><span data-line="693">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span data-line="694">        <span class="k">return</span> <span class="kc">None</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -913,7 +947,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=c46c9ecd"></script>
+      <script src="../../_static/documentation_options.js?v=2748f99f"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
