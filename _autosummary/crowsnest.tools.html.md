@@ -102,7 +102,7 @@ state for a session started minutes ago – and `why` says so.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.close(names, , apply=True, archivable=False, home=None, config=None, with_children=False, peek=None)
+### crowsnest.tools.close(names, , apply=True, archivable=False, home=None, config=None, with_children=False, peek=None, include_shell=False)
 
 Close the named sessions (whole name or id), each through the reaper’s checks.
 
@@ -115,7 +115,8 @@ uses it too.
 Naming a session stands in for the reaper’s idle-age and ledger checks; a protected
 session, one at work, a parent of a live session or one with unlanded work is kept.
 `apply=False` only plans. `archivable=True` closes only sessions whose “can be
-archived” claim still holds now. See [`crowsnest.guard.close()`](crowsnest.guard.html.md#crowsnest.guard.close).
+archived” claim still holds now. `include_shell=True` (#532) also closes a named
+session running a command whose ledger says it is done. See [`crowsnest.guard.close()`](crowsnest.guard.html.md#crowsnest.guard.close).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

@@ -190,9 +190,15 @@ A registry file outlives a session that was OOM-killed, and its pid is reused; s
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.guard.close(names, , apply=True, home=None, config=None, settings=None, sessions=None, ctx=None, checks=None, archivable=False, closer=None, log_path=None, recent_store=None, with_children=False, edges=None, peek=None)
+### crowsnest.guard.close(names, , apply=True, home=None, config=None, settings=None, sessions=None, ctx=None, checks=None, archivable=False, closer=None, log_path=None, recent_store=None, with_children=False, edges=None, peek=None, include_shell=False)
 
 Close the sessions a person names, through the reaper’s own checks and closer.
+
+`include_shell=True` (#532, off by default) also closes a named session that is
+running a command of its own (`shell`), only when its ledger says it is done
+(`check_resting_or_done_shell()`): a finished session left with a long command
+(a watch, a server) otherwise stays open for days. Its command ends with it. Every
+other check still keeps, and the closer’s re-read accepts `shell` too.
 
 `peek` (#381) is the pane reader for the unsent-prompt check and for the default
 closer’s re-read: `(session) -> pane text | None`, default this machine’s tmux.
