@@ -21,7 +21,7 @@ Three things get set up, and each is idempotent because a person will run this a
    to the existing hook arrays and removing nothing.
 
 >>> [h['event'] for h in HOOKS]
-['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'SessionStart']
+['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'SessionStart', 'SessionStart']
 """
 
 from __future__ import annotations
@@ -145,6 +145,15 @@ HOOKS = (
     },
     {
         "event": "SessionStart",
+        "matcher": "compact",
+        "command": "crowsnest hook compacted",
+        "async": False,
+        "timeout": 10,
+        "scope": "user",
+        "why": "after a compaction, name the session's standing watches (#373)",
+    },
+    {
+        "event": "SessionStart",
         "matcher": "startup|clear|compact",
         "command": "crowsnest --brief",
         "async": False,
@@ -160,7 +169,7 @@ def hooks_for(scope: str, hooks=HOOKS) -> tuple:
     """The hook specs that belong in one settings file: ``user`` or ``project``.
 
     >>> [h['event'] for h in hooks_for('user')]
-    ['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse']
+    ['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'SessionStart']
     >>> [h['event'] for h in hooks_for('project')]
     ['SessionStart']
     """
@@ -196,7 +205,7 @@ def template_text() -> str:
 def settings_snippet(hooks=HOOKS) -> dict:
     """The ``settings.json`` fragment these hooks amount to, for a human to paste.
 
-    >>> settings_snippet(HOOKS[2:])['hooks']['SessionStart']
+    >>> settings_snippet(HOOKS[-1:])['hooks']['SessionStart']
     [{'matcher': 'startup|clear|compact', 'hooks': [{'type': 'command', 'command': 'crowsnest --brief'}]}]
     """
     empty: dict[str, Any] = {}

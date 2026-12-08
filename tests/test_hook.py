@@ -265,3 +265,45 @@ def test_append_event_completes_a_torn_last_line_and_rotates_under_the_lock(tmp_
     append_event({"event": "c" * 200}, events_path=path, max_bytes=40)
     assert [p.name for p in tmp_path.glob("events-*.jsonl")] and path.is_file()
     assert json.loads(path.read_text().splitlines()[-1])["event"] == "c" * 200
+
+
+# --------------------------------------------------------------------------------------
+# #373: `crowsnest hook compacted`
+
+
+def test_compacted_tells_the_named_session_its_note(monkeypatch):
+    from crowsnest import hook as _hook
+    from crowsnest import standing
+
+    monkeypatch.setattr(_hook, "_identify", lambda sid, cwd, home=None: ("cn-mac", "p"))
+    asked = []
+    monkeypatch.setattr(
+        standing,
+        "compact_note",
+        lambda name, scheduler=None: asked.append(name) or "NOTE",
+    )
+    assert _hook.compacted({"session_id": "abc", "cwd": "/w"}) == "NOTE"
+    assert asked == ["cn-mac"]
+    assert _hook.compacted({}) == ""
+
+
+def test_compacted_never_raises(monkeypatch):
+    from crowsnest import hook as _hook
+
+    def boom(*a, **k):
+        raise OSError("registry unreadable")
+
+    monkeypatch.setattr(_hook, "_identify", boom)
+    assert _hook.compacted({"session_id": "abc"}) == ""
+
+
+def test_the_cli_prints_the_note(monkeypatch, capsys):
+    import io
+
+    from crowsnest import hook as _hook
+    from crowsnest.__main__ import main
+
+    monkeypatch.setattr(_hook, "compacted", lambda payload, home=None: "your watches")
+    monkeypatch.setattr("sys.stdin", io.StringIO('{"session_id": "abc"}'))
+    main(["hook", "compacted"])
+    assert capsys.readouterr().out.strip() == "your watches"
