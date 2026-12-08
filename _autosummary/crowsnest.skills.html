@@ -214,7 +214,9 @@ says what matters – and that is a markdown file an agent host loads, shipped i
 package so that upgrading the package upgrades the skill. Installing one is a symlink;
 where symlinks are unavailable, a copy, and the plan says which happened.</p>
 <p>Nothing already at a destination is overwritten: a foreign file of the same name reads
-<code class="docutils literal notranslate"><span class="pre">conflict</span></code> and stays as it was until <code class="docutils literal notranslate"><span class="pre">force=True</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">conflict</span></code> and stays as it was until <code class="docutils literal notranslate"><span class="pre">force=True</span></code>. The placing itself is
+<code class="xref py py-func docutils literal notranslate"><span class="pre">skill.install_bundled()</span></code>, the fleet’s one installer for bundled skills (#229): this
+module keeps the asset list and the command’s plan shape.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">asset</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">asset</span> <span class="ow">in</span> <span class="n">bundled</span><span class="p">())</span>
 </span><span data-line="2"><span class="go">['crowsnest', 'crowsnest-dispatch', 'crowsnest-report', 'crowsnest-scout', 'crowsnest-worker']</span>
 </span></pre></div>
@@ -279,7 +281,8 @@ where symlinks are unavailable, a copy, and the plan says which happened.</p>
 <dd><p>Make the bundled skills and the subagent visible to Claude Code. Idempotent.</p>
 <p>Links each into <code class="docutils literal notranslate"><span class="pre">target</span></code> (default <code class="docutils literal notranslate"><span class="pre">$CLAUDE_CONFIG_DIR</span></code> or <code class="docutils literal notranslate"><span class="pre">~/.claude</span></code>). Returns
 the plan: one row per asset with its action – <code class="docutils literal notranslate"><span class="pre">install</span></code>, <code class="docutils literal notranslate"><span class="pre">ok</span></code> (already ours) or
-<code class="docutils literal notranslate"><span class="pre">conflict</span></code> (something else is there; left alone unless <code class="docutils literal notranslate"><span class="pre">force</span></code>).</p>
+<code class="docutils literal notranslate"><span class="pre">conflict</span></code> (something else is there; left alone unless <code class="docutils literal notranslate"><span class="pre">force</span></code>). <code class="docutils literal notranslate"><span class="pre">only</span></code> names
+the assets to install; an unknown name raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span> <span class="o">=</span> <span class="n">install_skills</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="s1">'/nonexistent/host'</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span><span class="p">[</span><span class="s1">'counts'</span><span class="p">]</span>
 </span><span data-line="3"><span class="go">{'install': 5, 'ok': 0, 'conflict': 0}</span>
@@ -334,7 +337,7 @@ the plan: one row per asset with its action – <code class="docutils literal no
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=1b8eb765"></script>
+      <script src="../_static/documentation_options.js?v=2c763d0f"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -14,7 +14,9 @@ package so that upgrading the package upgrades the skill. Installing one is a sy
 where symlinks are unavailable, a copy, and the plan says which happened.
 
 Nothing already at a destination is overwritten: a foreign file of the same name reads
-`conflict` and stays as it was until `force=True`.
+`conflict` and stays as it was until `force=True`. The placing itself is
+`skill.install_bundled()`, the fleet’s one installer for bundled skills (#229): this
+module keeps the asset list and the command’s plan shape.
 
 ```pycon
 >>> sorted(asset.name for asset in bundled())
@@ -58,7 +60,8 @@ Make the bundled skills and the subagent visible to Claude Code. Idempotent.
 
 Links each into `target` (default `$CLAUDE_CONFIG_DIR` or `~/.claude`). Returns
 the plan: one row per asset with its action – `install`, `ok` (already ours) or
-`conflict` (something else is there; left alone unless `force`).
+`conflict` (something else is there; left alone unless `force`). `only` names
+the assets to install; an unknown name raises `ValueError`.
 
 ```pycon
 >>> plan = install_skills(target='/nonexistent/host', dry_run=True)
