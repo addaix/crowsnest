@@ -110,6 +110,10 @@ EXIT_WAIT = 10.0
 #: The statuses a reaper may close. Anything else -- ``busy``, ``shell`` (running a
 #: command), ``waiting`` (on its human), or a status this module has never seen -- is kept.
 RESTING = frozenset({"idle"})
+#: What a person may close by name with ``include_shell`` (#532): a session running a
+#: command of its own (``shell``), only when its ledger says it is done. Its command ends
+#: with it.
+RESTING_OR_SHELL = RESTING | {"shell"}
 
 
 class SpawnRefused(ValueError):
@@ -758,6 +762,17 @@ def check_resting(session: LiveSession, ctx: ReapContext) -> str | None:
     return None
 
 
+def check_resting_or_done_shell(session: LiveSession, ctx: ReapContext) -> str | None:
+    """:func:`check_resting`, except that a session running a command (``shell``) passes
+    when its ledger says it is done (#532): what ``close --include-shell`` uses."""
+    if session.status in RESTING:
+        return None
+    if session.status != "shell":
+        return f"it is {session.status}"
+    why = _not_done(session, ctx)
+    return f"it is running a command and {why}" if why else None
+
+
 def check_idle_for(session: LiveSession, ctx: ReapContext) -> str | None:
     hours = (ctx.now - _last_active(session)) / 3600
     if hours < ctx.settings.idle_hours:
@@ -1178,8 +1193,12 @@ def sigterm_closer(
     kill: Callable[[int, int], None] = os.kill,
     wait: float = EXIT_WAIT,
     peek: Callable[[LiveSession], str | None] | None = None,
+    resting: Collection[str] = RESTING,
 ) -> str:
     """Close a session the plan chose, after checking it is still that session, at rest.
+
+    ``resting`` is the statuses the re-read accepts: :data:`RESTING`, or
+    :data:`RESTING_OR_SHELL` for a person's ``close --include-shell`` (#532).
 
     Re-reads its registry record: the same session id, still ``idle``, its status
     unchanged since the plan, its pid still a ``claude``, and its prompt box (``peek``, as
@@ -1191,7 +1210,7 @@ def sigterm_closer(
     rec = reread(session)
     if not rec or rec.get("sessionId") != session.session_id:
         return "kept: its registry record changed"
-    if rec.get("status") not in RESTING:
+    if rec.get("status") not in resting:
         return f"kept: it became {rec.get('status')}"
     since = (rec.get("statusUpdatedAt") or rec.get("updatedAt") or 0) / 1000
     if abs(since - session.status_since) > 1:
@@ -1845,8 +1864,15 @@ def close(
     with_children: bool = False,
     edges: Callable[[], Iterable[Any]] | None = None,
     peek: Callable[[LiveSession], str | None] | None = None,
+    include_shell: bool = False,
 ) -> dict:
     """Close the sessions a person names, through the reaper's own checks and closer.
+
+    ``include_shell=True`` (#532, off by default) also closes a named session that is
+    running a command of its own (``shell``), only when its ledger says it is done
+    (:func:`check_resting_or_done_shell`): a finished session left with a long command
+    (a watch, a server) otherwise stays open for days. Its command ends with it. Every
+    other check still keeps, and the closer's re-read accepts ``shell`` too.
 
     ``peek`` (#381) is the pane reader for the unsent-prompt check and for the default
     closer's re-read: ``(session) -> pane text | None``, default this machine's tmux.
@@ -1876,6 +1902,14 @@ def close(
     """
     if checks is None:
         checks = ARCHIVE_CHECKS if archivable else NAMED_CHECKS
+    if include_shell:
+        checks = tuple(
+            check_resting_or_done_shell if c is check_resting else c for c in checks
+        )
+        if closer is None:
+            closer = functools.partial(
+                sigterm_closer, peek=peek or peek_tmux(), resting=RESTING_OR_SHELL
+            )
     settings = guard_settings(path=config) if settings is None else settings
     if sessions is None:
         sessions = _local_sessions(

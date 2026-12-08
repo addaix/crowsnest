@@ -2829,8 +2829,13 @@ def close(
     home: str | None = None,
     json: bool = False,
     with_children: bool = False,
+    include_shell: bool = False,
 ) -> str:
     """Close the sessions you name; `--finished` lists what to name, and closes nothing.
+
+    `--include-shell` (#532) also closes a named session that is running a command of its
+    own (`shell` in the roster) when its ledger says it is done: a finished session left
+    with a long command (a watch, a server) otherwise stays open. The command ends with it.
 
     `--with-children` (#381) first closes the named sessions' live children, deepest first,
     each through the same checks (a child that a check keeps stays, and keeps its parent):
@@ -2873,6 +2878,7 @@ def close(
         archivable=archivable,
         home=home,
         with_children=with_children,
+        include_shell=include_shell,
     )
     if json:
         return _json.dumps(result, indent=2)

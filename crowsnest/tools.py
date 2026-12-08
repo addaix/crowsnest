@@ -3379,6 +3379,7 @@ def close(
     config: str | Path | None = None,
     with_children: bool = False,
     peek: Callable[..., Any] | None = None,
+    include_shell: bool = False,
 ) -> dict:
     """Close the named sessions (whole name or id), each through the reaper's checks.
 
@@ -3391,7 +3392,8 @@ def close(
     Naming a session stands in for the reaper's idle-age and ledger checks; a protected
     session, one at work, a parent of a live session or one with unlanded work is kept.
     ``apply=False`` only plans. ``archivable=True`` closes only sessions whose "can be
-    archived" claim still holds now. See :func:`crowsnest.guard.close`.
+    archived" claim still holds now. ``include_shell=True`` (#532) also closes a named
+    session running a command whose ledger says it is done. See :func:`crowsnest.guard.close`.
     """
     from crowsnest import guard
 
@@ -3403,6 +3405,7 @@ def close(
         config=config,
         with_children=with_children,
         peek=peek,
+        include_shell=include_shell,
     )
 
 
