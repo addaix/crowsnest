@@ -39,4 +39,5 @@ crowsnest.ghclaims
    
       ClaimHeld
       ForgeError
+      NotOpen
    

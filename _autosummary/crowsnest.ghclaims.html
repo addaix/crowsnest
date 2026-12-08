@@ -164,6 +164,7 @@ data-aria-dark="Switch to auto color mode">
 </li>
 <li><a class="reference internal" href="#crowsnest.ghclaims.ClaimHeld"><code class="docutils literal notranslate"><span class="pre">ClaimHeld</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ghclaims.ForgeError"><code class="docutils literal notranslate"><span class="pre">ForgeError</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ghclaims.NotOpen"><code class="docutils literal notranslate"><span class="pre">NotOpen</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ghclaims.Target"><code class="docutils literal notranslate"><span class="pre">Target</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.ghclaims.Target.key"><code class="docutils literal notranslate"><span class="pre">Target.key</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ghclaims.Target.ref"><code class="docutils literal notranslate"><span class="pre">Target.ref</span></code></a></li>
@@ -355,6 +356,9 @@ transcript’s content.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ghclaims.ForgeError" title="crowsnest.ghclaims.ForgeError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ForgeError</span></code></a></p></td>
 <td><p>GitHub could not be read or written: <code class="docutils literal notranslate"><span class="pre">gh</span></code> failed, timed out or said nonsense.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ghclaims.NotOpen" title="crowsnest.ghclaims.NotOpen"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NotOpen</span></code></a></p></td>
+<td><p>The issue or PR is closed (or merged): there is nothing to claim.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -403,6 +407,13 @@ transcript’s content.</p>
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.ghclaims.</span></span><span class="sig-name descname"><span class="pre">ForgeError</span></span><a class="reference internal" href="../_modules/crowsnest/ghclaims.html#ForgeError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ghclaims.ForgeError" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">RuntimeError</span></code></a></p>
 <p>GitHub could not be read or written: <code class="docutils literal notranslate"><span class="pre">gh</span></code> failed, timed out or said nonsense.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="crowsnest.ghclaims.NotOpen">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.ghclaims.</span></span><span class="sig-name descname"><span class="pre">NotOpen</span></span><a class="reference internal" href="../_modules/crowsnest/ghclaims.html#NotOpen"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ghclaims.NotOpen" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a></p>
+<p>The issue or PR is closed (or merged): there is nothing to claim.</p>
 </dd></dl>
 
 <dl class="py class">
@@ -781,7 +792,7 @@ registry must not call this, or every claim here is released.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=0d88ada9"></script>
+      <script src="../_static/documentation_options.js?v=e5920e6b"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

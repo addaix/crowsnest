@@ -87,6 +87,7 @@ transcript’s content.
 | [`ClaimHeld`](#crowsnest.ghclaims.ClaimHeld)(message, holder)   | Another session (or the issue's status) holds the target; `holder` says who.   |
 |-------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
 | [`ForgeError`](#crowsnest.ghclaims.ForgeError)                   | GitHub could not be read or written: `gh` failed, timed out or said nonsense.  |
+| [`NotOpen`](#crowsnest.ghclaims.NotOpen)                      | The issue or PR is closed (or merged): there is nothing to claim.              |
 
 ### *class* crowsnest.ghclaims.Claim(session, state, at, until, comment_id=0, comment_url='')
 
@@ -119,6 +120,12 @@ Another session (or the issue’s status) holds the target; `holder` says who.
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
 
 GitHub could not be read or written: `gh` failed, timed out or said nonsense.
+
+### *exception* crowsnest.ghclaims.NotOpen
+
+Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
+
+The issue or PR is closed (or merged): there is nothing to claim.
 
 ### *class* crowsnest.ghclaims.Target(owner, name, number, kind='issues')
 
