@@ -12,7 +12,9 @@ package so that upgrading the package upgrades the skill. Installing one is a sy
 where symlinks are unavailable, a copy, and the plan says which happened.
 
 Nothing already at a destination is overwritten: a foreign file of the same name reads
-``conflict`` and stays as it was until ``force=True``.
+``conflict`` and stays as it was until ``force=True``. The placing itself is
+:func:`skill.install_bundled`, the fleet's one installer for bundled skills (#229): this
+module keeps the asset list and the command's plan shape.
 
 >>> sorted(asset.name for asset in bundled())
 ['crowsnest', 'crowsnest-dispatch', 'crowsnest-report', 'crowsnest-scout', 'crowsnest-worker']
@@ -20,9 +22,6 @@ Nothing already at a destination is overwritten: a foreign file of the same name
 
 from __future__ import annotations
 
-import os
-import shutil
-import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -69,43 +68,8 @@ def bundled() -> list[Asset]:
     return sorted(assets, key=lambda a: a.name)
 
 
-def _symlinks_work() -> bool:
-    with tempfile.TemporaryDirectory() as tmp:
-        try:
-            os.symlink(tmp, Path(tmp) / "probe", target_is_directory=True)
-        except (OSError, NotImplementedError, AttributeError):
-            return False
-    return True
-
-
-def _points_here(destination: Path, source: Path) -> bool:
-    try:
-        return destination.is_symlink() and destination.resolve() == source.resolve()
-    except OSError:
-        return False
-
-
-def _remove(path: Path) -> None:
-    if path.is_symlink() or path.is_file():
-        path.unlink()
-    elif path.is_dir():
-        shutil.rmtree(path)
-
-
-def _place(source: Path, destination: Path, *, link: bool) -> str:
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    _remove(destination)
-    if link:
-        try:
-            os.symlink(source, destination, target_is_directory=source.is_dir())
-            return "symlink"
-        except OSError:
-            pass
-    if source.is_dir():
-        shutil.copytree(source, destination)
-    else:
-        shutil.copy2(source, destination)
-    return "copy"
+#: The row keys the command prints, out of :func:`skill.install_bundled`'s.
+_ROW_KEYS = ("kind", "name", "destination", "action", "method", "reason")
 
 
 def install_skills(
@@ -119,47 +83,26 @@ def install_skills(
 
     Links each into ``target`` (default ``$CLAUDE_CONFIG_DIR`` or ``~/.claude``). Returns
     the plan: one row per asset with its action -- ``install``, ``ok`` (already ours) or
-    ``conflict`` (something else is there; left alone unless ``force``).
+    ``conflict`` (something else is there; left alone unless ``force``). ``only`` names
+    the assets to install; an unknown name raises ``ValueError``.
 
     >>> plan = install_skills(target='/nonexistent/host', dry_run=True)
     >>> plan['counts']
     {'install': 5, 'ok': 0, 'conflict': 0}
     """
+    from skill import install_bundled, install_counts
+
     host = claude_home(target)
-    link = _symlinks_work()
-    assets = bundled()
-    if only is not None:
-        wanted = {n.strip() for n in only if n.strip()}
-        unknown = wanted - {a.name for a in assets}
-        if unknown:
-            raise ValueError(f"no bundled asset named {', '.join(sorted(unknown))}")
-        assets = [a for a in assets if a.name in wanted]
-    rows = []
-    for asset in assets:
-        destination = asset.destination(host)
-        exists = destination.exists() or destination.is_symlink()
-        if not exists:
-            action, reason = "install", "not present"
-        elif _points_here(destination, asset.source):
-            action, reason = "ok", "already linked to this package"
-        elif force:
-            action, reason = "install", "replacing what was there"
-        else:
-            action, reason = "conflict", "something else with this name is already there"
-        method = ""
-        if action == "install" and not dry_run:
-            method = _place(asset.source, destination, link=link)
-        rows.append(
-            {
-                "kind": asset.kind,
-                "name": asset.name,
-                "destination": str(destination),
-                "action": action,
-                "method": method,
-                "reason": reason,
-            }
-        )
-    counts = {
-        k: sum(r["action"] == k for r in rows) for k in ("install", "ok", "conflict")
+    wanted = None if only is None else [n.strip() for n in only if n.strip()]
+    rows = install_bundled(
+        _data_dir(), homes=[host], force=force, dry_run=dry_run, only=wanted
+    )
+    rows = sorted(
+        ({k: r.get(k, "") for k in _ROW_KEYS} for r in rows), key=lambda r: r["name"]
+    )
+    return {
+        "target": str(host),
+        "dry_run": dry_run,
+        "actions": rows,
+        "counts": install_counts(rows),
     }
-    return {"target": str(host), "dry_run": dry_run, "actions": rows, "counts": counts}
