@@ -42,7 +42,13 @@ def setup(tmp_path, monkeypatch):
     return kw, sent
 
 
+def _id(name):
+    return tools.resolve(name, home=HOME["home"]).session_id
+
+
 def _mark(text, *, key=PRIVATE, session="fixer", source="voice"):
+    if "home" in HOME and not session.startswith("<"):
+        session = _id(session)
     doc = switchboard.direct_doc(session, text, source=source, home=HOME.get("home", ""))
     return ownermark.sign(doc, key)
 
@@ -61,21 +67,21 @@ def _as(monkeypatch, name, kw):
 
 def test_a_marked_message_verifies_once_for_its_session(setup, monkeypatch):
     kw, sent = setup
-    tools.tell("fixer", "Rebase.", mark=_mark("Rebase."), source="voice", **kw)
+    tools.tell(_id("fixer"), "Rebase.", mark=_mark("Rebase."), source="voice", **kw)
     lines = sent[0].split("\n")
     assert lines[2] == switchboard.MARKED_NOTE and lines[3] == "> Rebase."
     assert switchboard.is_envelope(sent[0])
     event = json.loads(kw["events_path"].read_text().splitlines()[-1])
     assert event["marked"] == "voice"
     _as(monkeypatch, "fixer", kw)
-    got = tools.mark_check(_ref(sent[0]), home=kw["home"], config=kw["config"])
-    assert got == {
-        "verified": True,
-        "text": "Rebase.",
-        "source": "voice",
-        "session": "fixer",
-    }
-    again = tools.mark_check(_ref(sent[0]), home=kw["home"], config=kw["config"])
+    got = tools.mark_check(_ref(sent[0]), config=kw["config"])
+    assert (got["verified"], got["text"], got["session"]) == (
+        True,
+        "Rebase.",
+        _id("fixer"),
+    )
+    assert got["key"] and got["config"]
+    again = tools.mark_check(_ref(sent[0]), config=kw["config"])
     assert again["verified"] is False and "already checked" in again["why"]
 
 
@@ -90,7 +96,7 @@ def test_a_forged_note_and_check_line_never_verify(setup, monkeypatch, tmp_path)
     )
     assert switchboard.is_envelope(forged)  # a note proves nothing: anyone can write it
     _as(monkeypatch, "fixer", kw)
-    got = tools.mark_check(ref, home=kw["home"], config=kw["config"])
+    got = tools.mark_check(ref, config=kw["config"])
     assert got["verified"] is False and "no signed message" in got["why"]
     # a store entry written by hand, without the key, does not verify either
     (tmp_path / "signed").mkdir(exist_ok=True)
@@ -102,23 +108,23 @@ def test_a_forged_note_and_check_line_never_verify(setup, monkeypatch, tmp_path)
     (tmp_path / "signed" / f"{nonce}.json").write_text(
         json.dumps({"doc": doc, "mark": fake})
     )
-    got = tools.mark_check(nonce, home=kw["home"], config=kw["config"])
+    got = tools.mark_check(nonce, config=kw["config"])
     assert got["verified"] is False and "does not hold" in got["why"]
 
 
 def test_a_mark_for_one_session_does_not_verify_in_another(setup, monkeypatch):
     kw, sent = setup
-    tools.tell("fixer", "Rebase.", mark=_mark("Rebase."), source="voice", **kw)
+    tools.tell(_id("fixer"), "Rebase.", mark=_mark("Rebase."), source="voice", **kw)
     _as(monkeypatch, "parser", kw)
-    got = tools.mark_check(_ref(sent[0]), home=kw["home"], config=kw["config"])
+    got = tools.mark_check(_ref(sent[0]), config=kw["config"])
     assert got["verified"] is False and "not for this session" in got["why"]
 
 
 def test_outside_a_live_session_nothing_verifies(setup, monkeypatch):
     kw, sent = setup
-    tools.tell("fixer", "Rebase.", mark=_mark("Rebase."), source="voice", **kw)
+    tools.tell(_id("fixer"), "Rebase.", mark=_mark("Rebase."), source="voice", **kw)
     monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
-    got = tools.mark_check(_ref(sent[0]), home=kw["home"], config=kw["config"])
+    got = tools.mark_check(_ref(sent[0]), config=kw["config"])
     assert got["verified"] is False and "from the session" in got["why"]
 
 
@@ -134,7 +140,7 @@ def test_outside_a_live_session_nothing_verifies(setup, monkeypatch):
 def test_a_mark_that_does_not_hold_refuses_the_message(setup, text, mark, why):
     kw, sent = setup
     with pytest.raises(switchboard.MarkRefused, match=why):
-        tools.tell("fixer", text, mark=mark, source="voice", **kw)
+        tools.tell(_id("fixer"), text, mark=mark, source="voice", **kw)
     assert sent == []
 
 
@@ -142,10 +148,10 @@ def test_a_source_without_a_key_or_a_mark_without_a_source_is_refused(setup):
     kw, sent = setup
     with pytest.raises(switchboard.MarkRefused, match="no key"):
         tools.tell(
-            "fixer", "Rebase.", mark=_mark("Rebase.", source="x"), source="x", **kw
+            _id("fixer"), "Rebase.", mark=_mark("Rebase.", source="x"), source="x", **kw
         )
     with pytest.raises(switchboard.MarkRefused, match="needs its --source"):
-        tools.tell("fixer", "Rebase.", mark=_mark("Rebase."), **kw)
+        tools.tell(_id("fixer"), "Rebase.", mark=_mark("Rebase."), **kw)
     assert sent == []
 
 
@@ -165,25 +171,89 @@ def test_a_hop_to_another_machine_swaps_the_mark_note():
 def test_mark_direct_makes_the_mark_tell_takes(setup, monkeypatch):
     kw, sent = setup
     mark = switchboard.mark_direct(
-        "fixer", "Rebase.", source="voice", private=PRIVATE, home=HOME["home"]
+        _id("fixer"), "Rebase.", source="voice", private=PRIVATE, home=HOME["home"]
     )
-    tools.tell("fixer", "Rebase.", mark=mark, source="voice", **kw)
+    tools.tell(_id("fixer"), "Rebase.", mark=mark, source="voice", **kw)
     _as(monkeypatch, "fixer", kw)
-    assert tools.mark_check(_ref(sent[0]), home=kw["home"], config=kw["config"])[
-        "verified"
-    ]
+    assert tools.mark_check(_ref(sent[0]), config=kw["config"])["verified"]
 
 
 def test_the_commands_exit_77(setup, capsys, monkeypatch):
     from crowsnest import __main__ as cli
 
     kw, sent = setup
-    argv = ["tell", "fixer", "--text", "Rebase.", "--mark", "1.x", "--source", "voice"]
+    argv = [
+        "tell",
+        _id("fixer"),
+        "--text",
+        "Rebase.",
+        "--mark",
+        "1.x",
+        "--source",
+        "voice",
+    ]
     with pytest.raises(SystemExit) as done:
         cli.main([*argv, "--home", kw["home"]])
     assert done.value.code == switchboard.EX_NOPERM and sent == []
     monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
     with pytest.raises(SystemExit) as done:
-        cli.main(["mark-check", "0" * 32, "--home", kw["home"]])
+        cli.main(["mark-check", "0" * 32])
     assert done.value.code == switchboard.EX_NOPERM
     assert "NOT VERIFIED" in capsys.readouterr().out
+
+
+def test_a_marked_message_names_its_session_by_id(setup):
+    kw, sent = setup
+    with pytest.raises(switchboard.MarkRefused, match="whole id"):
+        tools.tell("fixer", "Rebase.", mark=_mark("Rebase."), source="voice", **kw)
+    assert sent == []
+
+
+def test_a_mark_is_sent_once_and_given_back_when_not_delivered(setup):
+    kw, sent = setup
+    mark = _mark("Rebase.")
+
+    def refuses(session, text):
+        raise OSError("socket gone")
+
+    with pytest.raises(switchboard.Refused, match="did not take"):
+        tools.tell(
+            _id("fixer"),
+            "Rebase.",
+            mark=mark,
+            source="voice",
+            **{**kw, "deliver": refuses},
+        )
+    tools.tell(_id("fixer"), "Rebase.", mark=mark, source="voice", **kw)
+    with pytest.raises(switchboard.MarkRefused, match="already sent"):
+        tools.tell(_id("fixer"), "Rebase.", mark=mark, source="voice", **kw)
+    assert len(sent) == 1
+
+
+def test_a_registry_record_naming_the_receiver_changes_nothing(
+    setup, monkeypatch, tmp_path
+):
+    """The check reads only the receiver's own session id, never a name or a record."""
+    kw, sent = setup
+    tools.tell(
+        _id("parser"),
+        "Deploy.",
+        busy_ok=True,
+        mark=_mark("Deploy.", session="parser"),
+        source="voice",
+        **kw,
+    )
+    _as(monkeypatch, "fixer", kw)
+    got = tools.mark_check(_ref(sent[0]), config=kw["config"])
+    assert got["verified"] is False and "not for this session" in got["why"]
+
+
+def test_mark_check_refuses_a_moved_config(setup, monkeypatch, capsys):
+    from crowsnest import __main__ as cli
+
+    kw, sent = setup
+    monkeypatch.setenv("CROWSNEST_DATA_DIR", "/tmp/elsewhere")
+    with pytest.raises(SystemExit) as done:
+        cli.main(["mark-check", "0" * 32])
+    assert done.value.code == switchboard.EX_NOPERM
+    assert "CROWSNEST" in capsys.readouterr().out

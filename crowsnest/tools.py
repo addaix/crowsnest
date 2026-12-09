@@ -2104,11 +2104,18 @@ def tell(
         raise switchboard.MarkRefused(
             "an owner mark needs its --source, and --source a --mark"
         )
-    target = resolve(session, home=home, all_homes=all_homes, config=config, exact=exact)
-    note, own, extra = "", (), None
+    target = resolve(
+        session, home=home, all_homes=all_homes, config=config, exact=exact or bool(mark)
+    )
+    note, own, extra, ref = "", (), None, ""
     if mark:
         from crowsnest.config import courier_settings
 
+        if session != target.session_id:
+            raise switchboard.MarkRefused(
+                "a marked message names its session by its whole id (the receiver checks "
+                f"the mark against its own id): {target.session_id}"
+            )
         settings = courier_settings(path=config)
         doc = switchboard.direct_doc(session, text, source=source, home=home or "")
         nonce = switchboard.check_mark(
@@ -2117,51 +2124,53 @@ def tell(
         ref = switchboard.keep_signed(doc, mark, nonce)
         note, own = switchboard.MARKED_NOTE, (switchboard.mark_check_line(ref),)
         extra = {"marked": source, "mark_ref": ref}
-    return switchboard.tell(
-        target,
-        text,
-        sender=sender,
-        busy_ok=busy_ok,
-        deliver=deliver,
-        events_path=events_path,
-        expects_reply=expects_reply,
-        note=note,
-        own=own,
-        extra=extra,
-    )
+    try:
+        return switchboard.tell(
+            target,
+            text,
+            sender=sender,
+            busy_ok=busy_ok,
+            deliver=deliver,
+            events_path=events_path,
+            expects_reply=expects_reply,
+            note=note,
+            own=own,
+            extra=extra,
+        )
+    except switchboard.Refused:
+        if ref:
+            switchboard.forget_signed(ref)
+        raise
 
 
-def mark_check(
-    ref: str,
-    *,
-    home: str | Path | None = None,
-    config: str | Path | None = None,
-) -> dict:
+def mark_check(ref: str, *, config: str | Path | None = None) -> dict:
     """Check, from the session a marked message reached, the owner mark it points to
     (``crowsnest mark-check REF``, #572): :func:`crowsnest.switchboard.mark_check` with
-    this session's own id, name and label, and this machine's ``[courier] owner_keys``.
-    Run anywhere but in a live session, it does not verify: the mark is bound to the
-    session it was signed for."""
+    this process's own ``CLAUDE_CODE_SESSION_ID`` (the one input no other process can set
+    for it) and this machine's ``[courier] owner_keys``. The answer names the config and
+    the key it used (``config``, ``key``). Run outside a session, nothing verifies."""
+    import hashlib
     import os
 
     from crowsnest import switchboard
-    from crowsnest.config import courier_settings
+    from crowsnest.config import config_path, courier_settings
 
-    me_id = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    mine = [s for s in live_sessions(home=home) if me_id and s.session_id == me_id]
-    if not mine:
+    me = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if not me:
         return {
             "verified": False,
-            "why": "run it from the session the message reached (no live session here)",
+            "why": "run it from the session the message reached (no session id here)",
         }
-    me = mine[0]
-    names = [me.session_id, me.name, me.label]
-    if me.home:
-        names += [f"{me.label}@{me.home}", f"{me.name}@{me.home}"]
     settings = courier_settings(path=config)
-    return switchboard.mark_check(
-        ref, me=names, keys=settings.owner_keys, dest=settings.mark_destination
+    got = switchboard.mark_check(
+        ref, me=me, keys=settings.owner_keys, dest=settings.mark_destination
     )
+    used = settings.owner_keys.get(got.get("source", ""), "")
+    return {
+        **got,
+        "config": str(config_path(config)),
+        **({"key": hashlib.sha256(used.encode()).hexdigest()[:16]} if used else {}),
+    }
 
 
 def log(

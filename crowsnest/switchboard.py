@@ -750,25 +750,37 @@ def keep_signed(
     doc: Mapping, mark: str, nonce: str, *, folder: Path | None = None
 ) -> str:
     """Keep ``doc`` and its ``mark`` for the receiver's check; the reference to hand it
-    (the mark's nonce). Raises :class:`MarkRefused` when it cannot be kept."""
+    (the mark's nonce). A mark is sent once: a second ``tell`` with it is refused here,
+    before anything is delivered. Raises :class:`MarkRefused` when it cannot be kept."""
     from crowsnest import ownermark
 
     where = folder or signed_dir()
+    path = where / f"{nonce}.json"
     try:
         where.mkdir(parents=True, exist_ok=True)
         _prune(where, older_than=ownermark.MAX_AGE + 2 * ownermark.SKEW)
-        tmp = where / f".{nonce}.{os.getpid()}.tmp"
-        tmp.write_text(json.dumps({"doc": dict(doc), "mark": mark}))
-        os.replace(tmp, where / f"{nonce}.json")
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        raise MarkRefused("this owner mark was already sent once") from None
     except OSError as exc:
         raise MarkRefused(f"the signed message could not be kept: {exc}") from None
+    with os.fdopen(fd, "w") as out:
+        out.write(json.dumps({"doc": dict(doc), "mark": mark}))
     return nonce
+
+
+def forget_signed(ref: str, *, folder: Path | None = None) -> None:
+    """Drop a kept message that was not delivered, so its mark is not left waiting."""
+    try:
+        ((folder or signed_dir()) / f"{ref}.json").unlink()
+    except OSError:
+        pass
 
 
 def mark_check(
     ref: str,
     *,
-    me: Sequence[str],
+    me: str,
     keys: Mapping[str, str],
     dest: str = "",
     signed: Path | None = None,
@@ -777,10 +789,12 @@ def mark_check(
     """The receiver's check of the owner mark kept as ``ref`` (#572), run in its own
     process: ``{"verified": True, "text", "source", "session"}``, or ``{"verified":
     False, "why"}``. It holds only when the signature checks with ``keys`` (the receiver's
-    own ``[courier] owner_keys``), the signed session is one of the names in ``me`` (the
-    receiving session's id, name or label, whole), and the mark was never checked before
-    (its nonce is then spent). A store anyone could write is safe to read here: nothing in
-    it can be made to verify without the private key.
+    own ``[courier] owner_keys``), the signed session is ``me``, the receiving session's
+    own id (from its own process's environment: a name or a registry record is something
+    any process here can write), and the mark was never checked before (its nonce is then
+    spent). A store anyone could write is safe to read here: nothing in it can be made to
+    verify without the private key. Anyone who can read the store can spend a mark first;
+    the receiver then reads "already checked", which fails safe.
     """
     from crowsnest import ownermark
 
@@ -799,7 +813,7 @@ def mark_check(
         return {"verified": False, "why": str(exc)}
     if nonce != ref:
         return {"verified": False, "why": "the reference is not this mark's"}
-    if doc.get("session") not in {m for m in me if m}:
+    if not me or doc.get("session") != me:
         return {
             "verified": False,
             "why": f"signed for {doc.get('session')!r}, not for this session",
@@ -810,7 +824,10 @@ def mark_check(
         _prune(where, older_than=ownermark.MAX_AGE + 2 * ownermark.SKEW)
         os.close(os.open(where / nonce, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
     except FileExistsError:
-        return {"verified": False, "why": "this owner mark was already checked once"}
+        return {
+            "verified": False,
+            "why": "this owner mark was already checked once (ask your person whether they sent it)",
+        }
     except OSError as exc:
         return {"verified": False, "why": f"the check could not be recorded: {exc}"}
     return {
