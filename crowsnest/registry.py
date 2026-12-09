@@ -43,6 +43,7 @@ __all__ = [
     "mirror_fresh",
     "pid_alive",
     "project_slug",
+    "shown_status",
     "transcript_path",
 ]
 
@@ -55,9 +56,30 @@ DFLT_HOME = "~/.claude"
 CLAUDE_AI_SESSIONS = "https://claude.ai/code/"
 
 #: The statuses the registry reports, in the order a roster shows them: what needs a human
-#: first, then what is working (``shell`` is a session running a shell command, which is
-#: a kind of busy), then what is resting. Anything unrecognised sorts last.
+#: first, then what is working (``shell`` is a session whose turn ended with a background
+#: task still running, a kind of busy), then what is resting. Anything unrecognised sorts
+#: last.
 STATUSES = ("waiting", "busy", "shell", "idle")
+
+#: How a status reads to a person where Claude Code's own word misleads (#561). ``shell``
+#: is a session whose turn has ended while a background task (a ``run_in_background``
+#: command, a Monitor) still runs: it sits at its prompt and takes a message as an idle
+#: one does, and the word read as a pane fallen back to its terminal. Stored values, JSON
+#: and the event log keep Claude Code's word; only what a person reads changes.
+SHOWN = {"shell": "busy with a background task"}
+
+#: The same, where a column is eight characters wide.
+SHOWN_SHORT = {"shell": "bg task"}
+
+
+def shown_status(status: str, *, short: bool = False) -> str:
+    """``status`` as a person reads it: Claude Code's word, except where that misleads.
+
+    >>> shown_status('shell'), shown_status('shell', short=True), shown_status('idle')
+    ('busy with a background task', 'bg task', 'idle')
+    """
+    return (SHOWN_SHORT if short else SHOWN).get(status, status)
+
 
 _PID_RE = re.compile(r"^\d+$")
 _SLUG_RE = re.compile(r"[^A-Za-z0-9-]")

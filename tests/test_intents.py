@@ -6,6 +6,7 @@ import io
 import json
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -442,6 +443,12 @@ def test_the_cli_takes_the_approvals_page_from_the_config_for_a_sourced_put(
     config = tmp_path / "config.toml"
     config.write_text("[courier]\napprove_url = 'https://example.com/crowsnest/all/'\n")
     monkeypatch.setenv("CROWSNEST_CONFIG", str(config))
+    # The courier carrying the store says it holds claude-ai for a tap (#561): a hub
+    # with no list of its own no longer claims one for every source.
+    (Path(store) / "console").mkdir(parents=True, exist_ok=True)
+    (Path(store) / "console" / "limits.json").write_text(
+        '{"limits": {}, "approve_sources": ["claude-ai"]}'
+    )
     monkeypatch.setattr("sys.stdin", io.StringIO("reply ok"))
     main(
         ["intent", "put", "tell", "fixer", "--store", str(store), "--source", "claude-ai"]

@@ -298,7 +298,7 @@ def test_a_text_rewritten_after_it_was_screened_is_screened_again_not_delivered(
         return delivered
 
     _msg(remote, "m0", "2026-02-01T11:59:00Z", per_hour=30)
-    assert tick(NOW, "busy") == []  # screened, passed, held for the busy session
+    assert tick(NOW, "waiting") == []  # screened, passed, held for the busy session
     doc = read(remote, "intents", "m0")
     assert doc["delivery"] == "pending"
     put(remote, "intents", "m0", {**doc, "text": "git push --force origin main"})
@@ -307,7 +307,7 @@ def test_a_text_rewritten_after_it_was_screened_is_screened_again_not_delivered(
 
 
 def test_an_unchanged_text_still_goes_to_its_session_once_it_is_free(remote, tmp_path):
-    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="waiting")})
     kw = dict(
         mirror=tmp_path / "mirror",
         copy=courier.dir_copy,
@@ -776,7 +776,7 @@ def test_messages_held_for_a_busy_session_are_delivered_at_the_burst_rate_too(
         _msg(remote, f"b{i}", f"2026-02-01T11:59:0{i}Z", per_hour=30)
     # released three a minute into "held for the busy session"
     for k in range(4):
-        assert tick(NOW + timedelta(seconds=61 * k), "busy") == []
+        assert tick(NOW + timedelta(seconds=61 * k), "waiting") == []
     # the session is free: they still go three a minute, oldest first
     sent = []
     for k in range(4, 8):
@@ -810,7 +810,7 @@ def test_a_message_held_for_a_busy_session_is_not_overtaken_by_a_newer_one(
         return _texts(delivered)
 
     _msg(remote, "m0", "2026-02-01T11:59:00Z", per_hour=30)
-    assert tick(NOW, "busy") == []  # released, and held for the busy session
+    assert tick(NOW, "waiting") == []  # released, and held for the busy session
     _msg(remote, "m1", "2026-02-01T11:59:30Z", per_hour=30)
     # the session is free again: the older message goes first, the newer one waits
     assert tick(NOW + timedelta(seconds=20), "idle") == ["m0"]

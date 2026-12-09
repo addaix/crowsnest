@@ -56,6 +56,7 @@ from openloops.dashboard import Sanitizer as _Sanitizer
 from crowsnest import said as _said
 from crowsnest.egress import Sanitizer as _CutSafeSanitizer
 from crowsnest.lineage import address as _address
+from crowsnest.registry import shown_status
 
 __all__ = [
     "LIVE_FIELDS",
@@ -282,7 +283,8 @@ def recap_lines(
     (5, 'said 2026-01-01 09:30 UTC: Shipped.')
     """
     since = _said.from_epoch(session.get("status_since"))
-    head = f"{_address(session)}: {session.get('status') or 'unknown'} since {_at(since)}"
+    status = shown_status(session.get("status") or "") or "unknown"
+    head = f"{_address(session)}: {status} since {_at(since)}"
     if session.get("waiting_for"):
         head += f", waiting for {session['waiting_for']}"
 

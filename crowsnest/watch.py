@@ -51,7 +51,7 @@ from typing import Any
 
 from crowsnest.activity import Activity, read_activity
 from crowsnest.hook import events_path as _events_path
-from crowsnest.registry import LiveSession, live_sessions, pid_alive
+from crowsnest.registry import LiveSession, live_sessions, pid_alive, shown_status
 
 __all__ = [
     "DFLT_INTERVAL",
@@ -243,7 +243,7 @@ def line(event: Mapping[str, Any], *, plain: bool = False) -> str:
     who = str(event.get("name") or "") + (
         f"@{event['home']}" if event.get("home") else ""
     )
-    kind = str(event.get("kind") or "")
+    kind = shown_status(str(event.get("kind") or ""), short=plain)
     project = str(event.get("project") or "")
     detail = " ".join(str(event.get("detail") or "").split())  # one line, whatever came
     if plain:
@@ -306,9 +306,9 @@ def _status_detail(session: LiveSession, activity: Activity) -> str:
     return ""
 
 
-#: Statuses that mean the same thing to a watcher: the session is working. A session
-#: running shell commands flips between them several times a minute, and neither flip is
-#: news; a move in or out of the pair still is.
+#: Statuses that mean the same thing to a watcher: the session is working. ``shell`` is a
+#: session busy with a background task (#561); one whose task wakes it flips between the
+#: two often, and neither flip is news; a move in or out of the pair still is.
 WORKING = ("busy", "shell")
 
 

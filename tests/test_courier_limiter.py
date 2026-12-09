@@ -361,7 +361,7 @@ def test_a_release_whose_routing_fails_gives_its_room_back(remote, tmp_path):
 def test_a_message_held_for_its_session_keeps_its_hour(remote, tmp_path):
     _msg(remote, "m0", "2026-02-01T11:59:00Z", per_hour=1)
     _msg(remote, "m1", "2026-02-01T11:59:01Z", per_hour=1)
-    _tick(remote, tmp_path, status="busy")
+    _tick(remote, tmp_path, status="waiting")
     assert read(remote, "intents", "m0")["delivery"] == courier.PENDING
     # it will go when its session is free, so the hour stays spent for m1
     _, sent = _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
@@ -373,7 +373,7 @@ def test_a_message_held_for_a_busy_session_spends_no_burst_room_until_it_goes(
     remote, tmp_path
 ):
     _msg(remote, "m0", "2026-02-01T11:59:00Z")
-    _tick(remote, tmp_path, status="busy", burst=2)
+    _tick(remote, tmp_path, status="waiting", burst=2)
     _msg(remote, "m1", "2026-02-01T12:00:10Z")
     # twenty seconds on, the session is free: both go, two in the minute the burst allows
     _, sent = _tick(remote, tmp_path, at=NOW + timedelta(seconds=20), burst=2)
@@ -608,7 +608,7 @@ def test_a_session_busy_across_windows_gets_one_message_a_window_when_free(
     for i in range(6):  # one message every ten minutes while fixer stays busy
         at = NOW + timedelta(minutes=10 * i)
         _msg(remote, f"m{i}", f"{at:%Y-%m-%dT%H:%M:%S}Z")
-        _, sent = _tick(remote, tmp_path, at=at, status="busy", limiter=(rule,))
+        _, sent = _tick(remote, tmp_path, at=at, status="waiting", limiter=(rule,))
         assert sent == []
     _, sent = _tick(remote, tmp_path, at=NOW + timedelta(minutes=51), limiter=(rule,))
     assert sent == ["m0"]  # K in the window, never the whole backlog
@@ -625,7 +625,7 @@ def test_a_backlog_freed_with_a_burst_still_meets_the_per_session_limit(remote, 
     for i in range(4):
         at = NOW + timedelta(minutes=10 * i)
         _msg(remote, f"m{i}", f"{at:%Y-%m-%dT%H:%M:%S}Z")
-        _tick(remote, tmp_path, at=at, status="busy", limiter=(rule,), burst=3)
+        _tick(remote, tmp_path, at=at, status="waiting", limiter=(rule,), burst=3)
     _, sent = _tick(
         remote, tmp_path, at=NOW + timedelta(minutes=31), limiter=(rule,), burst=3
     )
@@ -637,7 +637,7 @@ def test_a_new_message_never_goes_beside_a_held_one_freed_in_the_same_tick(
 ):
     rule = courier.per_session(1, minutes=10)
     _msg(remote, "m0", "2026-02-01T11:59:00Z")
-    _tick(remote, tmp_path, status="busy", limiter=(rule,))
+    _tick(remote, tmp_path, status="waiting", limiter=(rule,))
     _msg(remote, "m1", "2026-02-01T12:00:30Z")
     _, sent = _tick(remote, tmp_path, at=NOW + timedelta(minutes=1), limiter=(rule,))
     assert sent == ["m0"]  # the older one, and only it
@@ -652,7 +652,7 @@ def test_a_fan_out_to_busy_new_sessions_reaches_one_new_session_a_minute_when_fr
         _msg(remote, f"n{i}", f"2026-02-01T11:59:0{i}Z", to=to)
     for minute in range(3):  # each released in its minute, each held: all are busy
         at = NOW + timedelta(minutes=minute)
-        _, sent = _tick(remote, tmp_path, at=at, status="busy", limiter=(rule,))
+        _, sent = _tick(remote, tmp_path, at=at, status="waiting", limiter=(rule,))
         assert sent == []
     _, sent = _tick(remote, tmp_path, at=NOW + timedelta(minutes=5), limiter=(rule,))
     assert sent == ["n0"]
@@ -663,7 +663,7 @@ def test_a_fan_out_to_busy_new_sessions_reaches_one_new_session_a_minute_when_fr
 def test_without_a_rule_a_freed_backlog_goes_as_before(remote, tmp_path):
     for i in range(3):
         _msg(remote, f"m{i}", f"2026-02-01T11:59:0{i}Z")
-    _tick(remote, tmp_path, status="busy")
+    _tick(remote, tmp_path, status="waiting")
     _, sent = _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
     assert sent == ["m0", "m1", "m2"]
 
@@ -677,7 +677,7 @@ def test_a_held_message_a_rule_keeps_back_says_so_without_the_queues_mark(
     _msg(remote, "m1", "2026-02-01T11:59:01Z")
     for minute in range(2):  # each released in turn and held: fixer is busy
         at = NOW + timedelta(minutes=minute)
-        _tick(remote, tmp_path, at=at, status="busy", limiter=(rule,))
+        _tick(remote, tmp_path, at=at, status="waiting", limiter=(rule,))
     assert read(remote, "intents", "m1")["delivery"] == courier.PENDING
     moved, sent = _tick(remote, tmp_path, at=NOW + timedelta(minutes=2), limiter=(rule,))
     assert sent == ["m0"] and moved["waiting"] == 1
@@ -693,7 +693,7 @@ def test_a_message_a_rule_keeps_back_past_its_hold_goes_to_the_watcher(remote, t
     _msg(remote, "m1", "2026-02-01T11:59:01Z")
     for minute in range(2):
         at = NOW + timedelta(minutes=minute)
-        _tick(remote, tmp_path, at=at, status="busy", limiter=(rule,), hold=hold)
+        _tick(remote, tmp_path, at=at, status="waiting", limiter=(rule,), hold=hold)
     assert read(remote, "intents", "m1")["delivery"] == courier.PENDING
     _, sent = _tick(
         remote, tmp_path, at=NOW + timedelta(minutes=5), limiter=(rule,), hold=hold
@@ -704,7 +704,8 @@ def test_a_message_a_rule_keeps_back_past_its_hold_goes_to_the_watcher(remote, t
     )
     assert sent == []
     doc = read(remote, "intents", "m1")
-    assert doc["delivery"] == courier.WATCHER and "past its hold" in doc["answer"]
+    # the owner's message is a dead letter, pushed, never demoted to the watcher (#561)
+    assert doc["delivery"] == courier.UNDELIVERED and "past its hold" in doc["answer"]
 
 
 def test_a_rule_that_fails_strands_no_held_message(remote, tmp_path):
@@ -713,14 +714,15 @@ def test_a_rule_that_fails_strands_no_held_message(remote, tmp_path):
 
     hold = timedelta(minutes=30)
     _msg(remote, "m0", "2026-02-01T11:59:00Z")
-    _tick(remote, tmp_path, status="busy", hold=hold)  # held for its busy session
+    _tick(remote, tmp_path, status="waiting", hold=hold)  # held for its busy session
     _, sent = _tick(
         remote, tmp_path, at=NOW + timedelta(minutes=5), limiter=(broken,), hold=hold
     )
     assert sent == []  # fails closed
     assert "could not be checked" in read(remote, "intents", "m0")["answer"]
     _tick(remote, tmp_path, at=NOW + timedelta(minutes=31), limiter=(broken,), hold=hold)
-    assert read(remote, "intents", "m0")["delivery"] == courier.WATCHER
+    # stranded nowhere: a dead letter for the owner's message, pushed (#561)
+    assert read(remote, "intents", "m0")["delivery"] == courier.UNDELIVERED
 
 
 def test_a_held_session_named_by_name_and_by_id_is_one_session_when_it_frees(
@@ -745,7 +747,7 @@ def test_a_held_session_named_by_name_and_by_id_is_one_session_when_it_frees(
     _msg(remote, "m0", "2026-02-01T11:59:00Z", to="fixer")
     _msg(remote, "m1", "2026-02-01T11:59:01Z", to="id-fixer")
     for minute in range(2):
-        find, _, deliver = board("busy")
+        find, _, deliver = board("waiting")
         at = NOW + timedelta(minutes=minute)
         _tick(remote, tmp_path, at=at, find=find, deliver=deliver, limiter=(rule,))
     find, delivered, deliver = board("idle")

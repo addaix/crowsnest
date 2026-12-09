@@ -61,6 +61,7 @@ from crowsnest.courier import (
     APPROVAL,
     DOC_ID,
     HANDED,
+    PENDING,
     SOURCE,
     WITHDRAW,
     source_of,
@@ -76,6 +77,7 @@ __all__ = [
     "STATUSES",
     "approval_link",
     "approvals",
+    "approvals_in_force",
     "budget",
     "budget_line",
     "bursts_in_force",
@@ -123,6 +125,10 @@ WAITING = {
     UNKNOWN: "the intent's status is not one crowsnest knows",
     MISSING: "no intent with that id in the store",
 }
+
+#: Past this, a message the courier has not settled says when the courier last ran
+#: (#561): two missed ticks mean its machine is asleep, offline or cannot reach the store.
+COURIER_LATE = timedelta(minutes=3)
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -507,6 +513,31 @@ def limits_in_force(store: str | Path) -> dict[str, int]:
     return found
 
 
+def approvals_in_force(store: str | Path) -> tuple[str, ...] | None:
+    """The sources whose messages the courier holds for the owner's tap, as it last
+    published them in the store (``approve_sources`` in :data:`LIMITS_DOC`), or ``None``
+    when it has published none (a courier older than #561, or none yet).
+
+    Display only, like :func:`limits_in_force`: it decides what a sender is told, never
+    what the courier holds.
+
+    >>> import tempfile, json, pathlib
+    >>> root = pathlib.Path(tempfile.mkdtemp())
+    >>> approvals_in_force(root) is None
+    True
+    >>> (root / 'console').mkdir()
+    >>> _ = (root / 'console' / 'limits.json').write_text(json.dumps({'approve_sources': []}))
+    >>> approvals_in_force(root)
+    ()
+    """
+    path = Path(store).expanduser() / "console" / f"{LIMITS_DOC}.json"
+    doc = _read(path)
+    listed = doc.get("approve_sources") if isinstance(doc, dict) else None
+    if not isinstance(listed, list):
+        return None
+    return tuple(str(s) for s in listed if isinstance(s, str))
+
+
 def bursts_in_force(store: str | Path) -> dict[str, int]:
     """The per-minute burst limits the courier last published (``{source or "*": n}``),
     ``{}`` when none. Display only; a value that is not a whole number from 0 (that
@@ -616,12 +647,41 @@ def budget_line(
     return said
 
 
-def status(intent: str, *, store: str | Path) -> dict:
+def courier_ran_at(store: str | Path) -> datetime | None:
+    """When the courier carrying ``store`` last ticked (its ``console/heartbeat``), or
+    ``None`` when it never has or the time cannot be read."""
+    doc = _read(Path(store).expanduser() / "console" / "heartbeat.json")
+    try:
+        at = datetime.fromisoformat(str((doc or {}).get("at")).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return at if at.tzinfo else None
+
+
+def _courier_note(store: str | Path, now: datetime) -> str:
+    """What to add to a line still waiting on the courier: ``''`` while it runs, and
+    when it never said it ran (a store no courier carries yet, or one older than this)."""
+    at = courier_ran_at(store)
+    if at is None:
+        return ""
+    late = now - at
+    if late <= COURIER_LATE:
+        return ""
+    minutes = max(1, round(late.total_seconds() / 60))
+    return (
+        f"; the courier last ran at {at.astimezone(timezone.utc):%H:%M} UTC, {minutes} min "
+        "ago: its machine may be asleep or offline"
+    )
+
+
+def status(intent: str, *, store: str | Path, now: datetime | None = None) -> dict:
     """What became of one intent: ``{"id", "status", "answer"}``, a fixed shape.
 
     ``status`` is one of :data:`STATUSES`, ``unknown``, or ``missing`` (no such document);
     ``answer`` is one sanitised line, the courier's or a session's answer when there is
-    one, else :data:`WAITING`'s line for the status.
+    one, else :data:`WAITING`'s line for the status. A message the courier has not
+    settled (queued, or held) also says when the courier last ran, once that is more
+    than :data:`COURIER_LATE` ago (#561): nothing moves while it does not run.
     """
     if not DOC_ID.match(intent):
         raise ValueError(f"{intent!r} is not an intent id")
@@ -634,7 +694,10 @@ def status(intent: str, *, store: str | Path) -> dict:
     line = (
         publishable(_printable(said), limit=ANSWER_LIMIT) if isinstance(said, str) else ""
     )
-    return {"id": intent, "status": state, "answer": line or WAITING[state]}
+    line = line or WAITING[state]
+    if state == "queued" or (state == "handed" and doc.get("delivery") == PENDING):
+        line += _courier_note(store, now or datetime.now(timezone.utc))
+    return {"id": intent, "status": state, "answer": line}
 
 
 #: The fixed shape of one held intent, as :func:`held` lists it (#137).

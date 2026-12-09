@@ -59,6 +59,8 @@ import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 
+from crowsnest.registry import shown_status
+
 __all__ = [
     "CHAR",
     "FLEET_MIN",
@@ -218,7 +220,7 @@ def _fleet_detail(rows: Sequence[Mapping]) -> str:
     # Two statuses and a tally, not five: the column is 92 units wide, and "2 waiting,
     # 10 busy, 7 shell, 30 idle, 8 gone" is 40 characters drawn across every name beside
     # it. The two kept are the two that need a person soonest.
-    shown = ", ".join(f"{n} {status}" for status, n in ranked[:2])
+    shown = ", ".join(f"{n} {shown_status(status)}" for status, n in ranked[:2])
     rest = sum(n for _, n in ranked[2:])
     return f"{shown} +{rest}" if rest else shown
 

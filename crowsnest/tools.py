@@ -1226,10 +1226,15 @@ def report(
             asked, made_pages["written"], href=questions_settings(path=config).pages_href
         )
         session_pages = {**made_pages, "wanted": len(session_pages)}
+    try:  # a kept session that is not running, said plainly at the top (#561)
+        down = [d["line"] for d in kept_down()]
+    except Exception:  # noqa: BLE001 -- the page never fails for the keeper's notes
+        down = []
     html = render_report(
         data,
         made_at=made_at,
         title=title,
+        down=down,
         fragment=fragment,
         interactive=interactive,
         tz=tz,
@@ -3295,7 +3300,7 @@ def rewatch(
     pids = watcher_pids(target.pid, table=rows)
     if pids:
         return {"action": "watching", "name": name, "pid": target.pid, "watchers": pids}
-    if target.status != "idle":
+    if target.status not in switchboard.TAKES:  # idle, or busy with a background task
         return {"action": "busy", "name": name, "pid": target.pid}
     when = time.time() if now is None else now
     path = Path(state_path) if state_path else data_dir() / "rewatch.json"
@@ -3881,6 +3886,102 @@ def revive(
         "same_link": False,
         **_settings_of(started),
     }
+
+
+#: How long ``keep`` watches a restarted session before counting it started (#561).
+DFLT_KEEP_CONFIRM_S = 15.0
+
+
+def keep(
+    name: str,
+    *,
+    cwd: str = "",
+    prompt: str = "",
+    model: str | None = None,
+    home: str | Path | None = None,
+    config: str | Path | None = None,
+    store: Any = None,
+    rewatch_too: bool = False,
+    off: bool = False,
+    on: bool = False,
+    reset: bool = False,
+    now: Any = None,
+    live: Callable[[str], Any] | None = None,
+    restart: Callable[[str], dict] | None = None,
+    notify: Callable[[str, str], Any] | None = None,
+    set_aside: Callable[[str], str] | None = None,
+) -> dict:
+    """Keep the session ``name`` running here: one supervisor tick (:mod:`crowsnest.keep`).
+
+    For a scheduler, every minute or few. Live (in the registry, its pid a running
+    ``claude``): nothing is done, and with ``rewatch_too`` :func:`rewatch` makes sure its
+    watch runs. Not live: :func:`revive` brings it back (resume first, so its link is
+    kept; else a fresh one in ``cwd`` with ``prompt``), with backoff between tries, a
+    push after a few, and a stop after more (``reset`` starts again). ``off`` stops
+    keeping it (closed on purpose), ``on`` starts again. Returns the kept document with
+    ``action``; ``rewatch`` holds :func:`rewatch`'s answer when asked.
+
+    ``live``, ``restart``, ``notify`` and ``set_aside`` are :func:`crowsnest.keep.tick`'s
+    seams; their defaults read this machine's registry, call :func:`revive`, push to
+    ``[guard] notify`` and rename a leftover tmux pane aside.
+    """
+    from crowsnest import guard
+    from crowsnest import keep as _keep
+    from crowsnest.config import guard_settings
+
+    if sum((off, on, reset)) > 1:
+        raise ValueError("give at most one of off, on, reset")
+    store = _keep.dflt_store() if store is None else store
+    if off or on or reset:
+        doc = _keep.switch(name, on=not off, store=store, now=now)
+        return {**doc, "action": "off" if off else "reset" if reset else "on"}
+    home = guard.scoped_home(home, config=config) if home else home
+
+    def live_now(n: str):
+        for s in guard._local_sessions(
+            home=home, config=config, is_alive=guard.claude_alive
+        ):
+            if s.name == n:
+                return s
+        return None
+
+    def push(title: str, body: str) -> bool:
+        try:
+            url = guard_settings(path=config).notify
+        except ValueError:
+            return False
+        return guard.notify(url, title, body, priority="high")
+
+    out = _keep.tick(
+        name,
+        live=live or live_now,
+        restart=restart
+        or (
+            lambda n: revive(
+                n,
+                cwd=cwd or str(Path.home()),
+                prompt=prompt,
+                model=model,
+                home=home,
+                config=config,
+                confirm=DFLT_KEEP_CONFIRM_S,
+            )
+        ),
+        notify=notify or push,
+        set_aside=set_aside or _keep.set_aside_pane,
+        store=store,
+        now=now,
+    )
+    if rewatch_too and out["action"] == "alive":
+        out["rewatch"] = rewatch(name, home=home, config=config)
+    return out
+
+
+def kept_down(*, store: Any = None) -> list[dict]:
+    """Every kept session that is not running, each with its ``line`` (:mod:`crowsnest.keep`)."""
+    from crowsnest import keep as _keep
+
+    return [{**d, "line": _keep.line(d)} for d in _keep.down(store)]
 
 
 #: What a reboot interrupts: a session that was working, waiting on the person, or running

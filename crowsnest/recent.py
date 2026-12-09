@@ -79,14 +79,19 @@ def recent_dir(root: str | Path | None = None) -> Path:
     return Path(root) if root is not None else data_dir() / "recent"
 
 
-class _Files(MutableMapping):
-    """One JSON file per session id, written atomically; other files are not keys."""
+class JsonFiles(MutableMapping):
+    """One JSON file per key, written atomically; other files are not keys.
 
-    def __init__(self, folder: Path):
+    ``key`` is the pattern a key must match whole (default: a session id); a key that does
+    not match never becomes a file. :mod:`crowsnest.keep` keys its documents by name.
+    """
+
+    def __init__(self, folder: Path, *, key: re.Pattern = _KEY):
         self.folder = folder
+        self.key = key
 
     def _path(self, key: str) -> Path:
-        if not isinstance(key, str) or not _KEY.match(key):
+        if not isinstance(key, str) or not self.key.match(key):
             raise KeyError(key)
         return self.folder / f"{key}.json"
 
@@ -120,7 +125,7 @@ class _Files(MutableMapping):
         except OSError:
             return
         for name in names:
-            if name.endswith(".json") and _KEY.match(name[:-5]):
+            if name.endswith(".json") and self.key.match(name[:-5]):
                 yield name[:-5]
 
     def __len__(self) -> int:
@@ -129,7 +134,7 @@ class _Files(MutableMapping):
 
 def dflt_store(root: str | Path | None = None) -> MutableMapping[str, dict]:
     """The records on this machine: one JSON file per session id under :func:`recent_dir`."""
-    return _Files(recent_dir(root))
+    return JsonFiles(recent_dir(root))
 
 
 def _repo(cwd: str) -> str:

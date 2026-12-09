@@ -31,6 +31,7 @@ from crowsnest import tools
 from crowsnest import watch as _watch
 from crowsnest import words as _words
 from crowsnest.open import open_session as _open_session
+from crowsnest.registry import shown_status
 from crowsnest.rows import RowContext
 from crowsnest.spawn import DFLT_WAIT, unexpanded_vars
 from crowsnest.spawn import spawn as _spawn
@@ -123,8 +124,8 @@ def _row_detail(row: dict, limit: int) -> str:
             return _one_line("→ " + running, limit)
         if status == "shell":
             # Not "in a shell": a reader took that to mean claude had exited to its
-            # terminal (#188). The session is alive and a command of its own is running.
-            return "running a command"
+            # terminal (#188). The turn is over and a task of its own runs on (#561).
+            return "a background task is running"
         return _one_line("asked: " + act.get("last_user_prompt", ""), limit)
     said = act.get("last_assistant_text", "")
     if not said and row.get("kind") == "bg":
@@ -205,7 +206,8 @@ def roster(
     for row in result["sessions"]:
         where = f"{row['home'][:10]:<11}" if tagged else ""
         head = (
-            f"{row['status']:<8}{_age(row['status_since']):>4}  {where}"
+            f"{shown_status(row['status'], short=True):<8}"
+            f"{_age(row['status_since']):>4}  {where}"
             f"{row['label'][:26]:<27}{row['project'][:16]:<17}"
             + (f"{_model_cell(row):<14}" if modelled else "")
         )
@@ -228,7 +230,9 @@ def roster(
             f"!! archivable marks skipped: {_one_line(result['archive_error'], 100)}"
         )
     counts = result["counts"]
-    summary = ", ".join(f"{n} {k}" for k, n in counts.items() if n)
+    summary = ", ".join(
+        f"{n} {shown_status(k, short=True)}" for k, n in counts.items() if n
+    )
     lines.append(f"-- {len(result['sessions'])} live: {summary or 'none'}")
     waiting = result.get("background_blocked") or []
     if waiting:
@@ -375,7 +379,7 @@ def show(
     s, act = result["session"], result["activity"]
     since = _age(s["status_since"])
     out = [
-        f"# {s['label']}  ({s['status']} for {since}"
+        f"# {s['label']}  ({shown_status(s['status'])} for {since}"
         + (f", {s['waiting_for']}" if s["waiting_for"] else "")
         + ")"
     ]
@@ -474,7 +478,7 @@ _LINEAGE_NAME_COLUMN = 34
 _LINEAGE_MARKS = {
     "waiting": "! waiting",
     "busy": "> busy",
-    "shell": "> shell",
+    "shell": "> bg task",
     "idle": ". idle",
     "gone": "x gone",
 }
@@ -837,7 +841,9 @@ def _handoff_page(found: dict) -> str:
     sessions = found["sessions"]
     lines += ["", f"## Sessions ({len(sessions)} live)"]
     for s in sessions:
-        head = " · ".join(p for p in (s["status"], s["project"], s["model"]) if p)
+        head = " · ".join(
+            p for p in (shown_status(s["status"]), s["project"], s["model"]) if p
+        )
         brief = s["brief"]
         said = f" — brief: {brief['head']}" if brief.get("head") else ""
         refs = f" ({', '.join(brief['refs'])})" if brief.get("refs") else ""
@@ -1608,7 +1614,7 @@ def intent_put(
             f"crowsnest: that idempotency key already queued {put['id']}; nothing new",
             file=sys.stderr,
         )
-    if not approve_url and source and _held_here(source):
+    if not approve_url and source and _held_here(source, store):
         approve_url = _approvals_page()
     # The last line says how much of the hourly limit is left (tw_platform#742).
     tail = f"\n{budget_line(put['budget'])}" if put.get("budget") else ""
@@ -1631,17 +1637,25 @@ def intent_put(
     return put["id"] + tail
 
 
-def _held_here(source: str) -> bool:
-    """Whether this machine's config says ``source``'s messages wait for a tap: listed in
-    ``[courier] approve_sources``, or, when that list is empty here (a machine whose
-    store another one's courier carries), any source the config gives a page for."""
+def _held_here(source: str, store: str | None = None) -> bool:
+    """Whether ``source``'s messages wait for the owner's tap: what the courier carrying
+    the store last published (``approve_sources``), else this machine's own ``[courier]
+    approve_sources``. A machine whose store another one's courier carries, with no list
+    of its own and nothing published, says nothing about an approval: once it said one
+    for every message, and the owner was sent to tap a card that did not exist (#561)."""
     from crowsnest.config import courier_settings
+    from crowsnest.intents import approvals_in_force
 
     try:
-        listed = courier_settings().approve_sources
+        published = approvals_in_force(tools._console_root(store, None))
+    except (OSError, ValueError):
+        published = None
+    if published is not None:
+        return source in published
+    try:
+        return source in courier_settings().approve_sources
     except (OSError, ValueError):
         return False
-    return source in listed if listed else True
 
 
 def _approvals_page() -> str:
@@ -1874,7 +1888,7 @@ def tell(
         exact=exact,
         expects_reply=expects_reply,
     )
-    said = f"told {sent['to']} ({sent['status']}), as {sent['sender']}"
+    said = f"told {sent['to']} ({shown_status(sent['status'])}), as {sent['sender']}"
     if sent["inbound"] != "accept":
         said += (
             f"; its home's crossSessionInbound is {sent['inbound'] or 'unset'}, so it may "
@@ -2203,7 +2217,8 @@ def live(
         since = _said.parse(row["since"])
         age = _age(since.timestamp()) if isinstance(since, datetime) else "?"
         doing = row["waiting_for"] or "; ".join(row["in_flight"])
-        lines.append(f"{row['status']:<8}{age:>4}  {row['address']}  {doing}".rstrip())
+        status = shown_status(row["status"], short=True)
+        lines.append(f"{status:<8}{age:>4}  {row['address']}  {doing}".rstrip())
     lines.append(f"-- {len(doc['sessions'])} live, as of {_local(doc['as_of'])}")
     return "\n".join(lines)
 
@@ -2610,7 +2625,7 @@ def reap(
         )
         why = "" if row["close"] else "  " + "; ".join(row["keep_because"])
         lines.append(
-            f"{verdict} {s['name']:<20} {s['status']:<7} {s['idle_hours']:>6.1f}h{why}"
+            f"{verdict} {s['name']:<20} {shown_status(s['status'], short=True):<7} {s['idle_hours']:>6.1f}h{why}"
         )
     for c in result["closed"]:
         lines.append(f"{c['name']}: {c['result']} (resume: {c['resume']})")
@@ -2971,7 +2986,7 @@ def close(
         verdict = "CLOSE" if row["close"] else "keep "
         why = "" if row["close"] else "  " + "; ".join(row["keep_because"])
         lines.append(
-            f"{verdict} {s['name']:<20} {s['status']:<7} {s['idle_hours']:>6.1f}h"
+            f"{verdict} {s['name']:<20} {shown_status(s['status'], short=True):<7} {s['idle_hours']:>6.1f}h"
             f"  ledger: {row['ledger']}{why}"
         )
     for c in result["closed"]:
@@ -3156,7 +3171,8 @@ def revive_killed(
     def row(k: dict) -> str:
         was = f"{k['model'] or '?'} / {k['effort'] or '?'}"
         watched = ", ".join(a["description"] or a["tool"] for a in k.get("armed", ()))
-        status = f"{k['status']}, watching: {watched}" if watched else k["status"]
+        shown = shown_status(k["status"])
+        status = f"{shown}, watching: {watched}" if watched else shown
         return f"  {k['name']} ({status}) {was}  {k['cwd']}"
 
     lines = [f"killed, unfinished: {len(got['before'])}"]
@@ -3196,6 +3212,66 @@ def rewatch(
     return f"{r['name']}: {r['action']}{extra}"
 
 
+def keep(
+    name: str,
+    *,
+    cwd: str = "",
+    prompt: str = "",
+    prompt_file: str = "",
+    model: str | None = None,
+    home: str | None = None,
+    rewatch: bool = False,
+    off: bool = False,
+    on: bool = False,
+    reset: bool = False,
+    json: bool = False,
+) -> str:
+    """Keep the session NAME running on this machine: one supervisor tick (#561).
+
+    For a scheduler, every minute or few (`whenthen add`, cron). Cheap when all is well:
+    a registry read, no model. NAME is running when a live session has the name and its
+    pid is a running claude, never because a tmux pane of that name exists.
+
+    Not running: `revive` brings it back (the last session of that name resumed, which
+    keeps its Remote Control link; else a fresh one in `--cwd` with `--prompt` or
+    `--prompt-file`). Tries back off (1, 2, 4... minutes, at most 30); after 3 the owner
+    gets one push, after 8 it stops trying and pushes again; `--reset` starts again. A
+    leftover tmux session of that name with no claude in it is renamed aside, never
+    killed. `--off` stops keeping it (a session closed on purpose), `--on` resumes.
+    `--rewatch` also makes sure a running lookout's `crowsnest watch` runs (`rewatch`).
+    The crowsnest page says plainly while a kept session is not running.
+    """
+    if prompt_file:
+        prompt = Path(prompt_file).expanduser().read_text(encoding="utf-8")
+    out = tools.keep(
+        name,
+        cwd=cwd,
+        prompt=prompt,
+        model=model,
+        home=home,
+        rewatch_too=rewatch,
+        off=off,
+        on=on,
+        reset=reset,
+    )
+    if json:
+        return _json.dumps(out, indent=2)
+    from crowsnest import keep as _keep
+
+    if out["action"] in ("alive", "off", "on", "reset"):
+        line = f"{name}: {out['action']}"
+        if out.get("pid"):
+            line += f" (pid {out['pid']})"
+        if out.get("rewatch"):
+            line += f"; watch: {out['rewatch']['action']}"
+        return line
+    if out["action"] == "restarted":
+        return f"{name}: restarted ({out.get('restarted')}), pid {out.get('pid')}"
+    return f"{name}: {out['action']}. {_keep.line(out)}" + (
+        f" Last error: {out['last_error']}" if out.get("last_error") else ""
+    )
+
+
 def guard_tick(*, home: str | None = None) -> str:
     """What the guard timer runs: OOM tiers, then the reaper in `[guard] reap`'s mode."""
     out = tools.guard_tick(home=home)
@@ -3213,7 +3289,7 @@ def guard_tick(*, home: str | None = None) -> str:
             verdict = "CLOSE" if row["close"] else "keep"
             why = "" if row["close"] else ": " + "; ".join(row["keep_because"])
             lines.append(
-                f"  {verdict} {s['name']} ({s['status']}, {s['idle_hours']}h){why}"
+                f"  {verdict} {s['name']} ({shown_status(s['status'])}, {s['idle_hours']}h){why}"
             )
         lines += [f"  {c['name']}: {c['result']}" for c in reaped["closed"]]
     return "\n".join(lines)
@@ -3660,7 +3736,9 @@ def schedule_ls(*, json: bool = False) -> str:
         f"{r['name']}  ({r['when']}; next {r['next']}); last {r['last_status'] or 'never'}"
         + (
             "; open: "
-            + ", ".join(f"{o['label']} ({o['status']})" for o in r["open_runs"])
+            + ", ".join(
+                f"{o['label']} ({shown_status(o['status'])})" for o in r["open_runs"]
+            )
             if r["open_runs"]
             else ""
         )
@@ -3712,6 +3790,7 @@ _commands = [
     overlap,
     revive,
     rewatch,
+    keep,
     revive_killed,
     reap,
     reaped,
