@@ -20,6 +20,8 @@ from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 
+from cw.compat import arg as _arg
+
 from crowsnest import conflictwarn as _conflictwarn
 from crowsnest import dependsguard as _dependsguard
 from crowsnest import hook as _hook
@@ -1849,6 +1851,9 @@ def watch(
         pass
 
 
+#: `-s` was `--sender`'s until `--source` (#572) shared its first letter and cw dropped
+#: both; callers in jobs and briefs still pass it, so it is declared, never inferred.
+@_arg("--sender", "-s")
 def tell(
     session: str,
     text: str = "",

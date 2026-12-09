@@ -257,3 +257,16 @@ def test_mark_check_refuses_a_moved_config(setup, monkeypatch, capsys):
         cli.main(["mark-check", "0" * 32])
     assert done.value.code == switchboard.EX_NOPERM
     assert "CROWSNEST" in capsys.readouterr().out
+
+
+def test_dash_s_is_still_the_sender():
+    """`-s` was `--sender`'s before `--source` existed; callers in jobs still pass it."""
+    import cw
+
+    from crowsnest import __main__ as cli
+
+    parser = cw.mk_parser({**cw.commands_from(cli._commands), **cli._groups})
+    (sub,) = [a for a in parser._actions if hasattr(a, "choices") and a.choices]
+    flags = {f: a.dest for a in sub.choices["tell"]._actions for f in a.option_strings}
+    assert flags["-s"] == flags["--sender"] == "sender"
+    assert flags["--source"] == "source"
