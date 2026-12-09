@@ -20,6 +20,14 @@ without.
 turns, for when the tail did not carry enough context and the alternative is spending a
 turn of the watched session’s own context asking it.
 
+Reading a tail is the roster’s main cost: a machine with eighty sessions spent twenty
+seconds of CPU a minute re-reading transcripts that had not changed. `cache=` on
+[`read_activity()`](#crowsnest.activity.read_activity) ([`dflt_cache()`](#crowsnest.activity.dflt_cache), one JSON file per transcript under
+`data_dir()/activity/`) keeps what a tail said until the file changes: its size,
+modification time, inode or last `TAIL_PROBE` bytes. A transcript is append-only,
+so any new record changes at least its size. Off by default; the readers that sweep many
+idle sessions (the roster, the reaper) pass it.
+
 ```pycon
 >>> read_activity('/nonexistent-file-for-doctest').last_user_prompt
 ''
@@ -34,13 +42,14 @@ turn of the watched session’s own context asking it.
 
 ### Functions
 
-| [`armed_tasks`](#crowsnest.activity.armed_tasks)(path, \*[, look_back_s, loads, since])   | The background tasks a transcript's session left armed: `[{tool, description, task_id, at}]`, oldest first.   |
-|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
-| [`describe_tool`](#crowsnest.activity.describe_tool)(name, inputs, \*[, limit])             | One line naming a tool call: the tool, and the argument that says what it did.                                |
-| [`load_records`](#crowsnest.activity.load_records)(path, \*[, loads])                      | Every record in a transcript, tolerating blank and malformed lines.                                           |
-| [`read_activity`](#crowsnest.activity.read_activity)(path, \*[, session_id, ...])           | Read the tail of a transcript into an [`Activity`](#crowsnest.activity.Activity).              |
-| [`read_turns`](#crowsnest.activity.read_turns)(path, \*[, last, before])                 | The last `last` turns of a transcript, oldest first; `before=N` pages back.                                   |
-| [`tail_records`](#crowsnest.activity.tail_records)(path, \*[, tail_bytes, enough, ...])    | The records in the last `tail_bytes` of a transcript, widening until `enough`.                                |
+| [`armed_tasks`](#crowsnest.activity.armed_tasks)(path, \*[, look_back_s, loads, since])   | The background tasks a transcript's session left armed: `[{tool, description, task_id, at}]`, oldest first.               |
+|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
+| [`describe_tool`](#crowsnest.activity.describe_tool)(name, inputs, \*[, limit])             | One line naming a tool call: the tool, and the argument that says what it did.                                            |
+| [`dflt_cache`](#crowsnest.activity.dflt_cache)()                                         | The tail cache [`read_activity()`](#crowsnest.activity.read_activity) keeps when asked: `data_dir()/activity/`. |
+| [`load_records`](#crowsnest.activity.load_records)(path, \*[, loads])                      | Every record in a transcript, tolerating blank and malformed lines.                                                       |
+| [`read_activity`](#crowsnest.activity.read_activity)(path, \*[, session_id, ...])           | Read the tail of a transcript into an [`Activity`](#crowsnest.activity.Activity).                          |
+| [`read_turns`](#crowsnest.activity.read_turns)(path, \*[, last, before])                 | The last `last` turns of a transcript, oldest first; `before=N` pages back.                                               |
+| [`tail_records`](#crowsnest.activity.tail_records)(path, \*[, tail_bytes, enough, ...])    | The records in the last `tail_bytes` of a transcript, widening until `enough`.                                            |
 
 ### Classes
 
@@ -151,6 +160,13 @@ One line naming a tool call: the tool, and the argument that says what it did.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### crowsnest.activity.dflt_cache()
+
+The tail cache [`read_activity()`](#crowsnest.activity.read_activity) keeps when asked: `data_dir()/activity/`.
+
+* **Return type:**
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+
 ### crowsnest.activity.load_records(path, \*, loads=<function loads>)
 
 Every record in a transcript, tolerating blank and malformed lines.
@@ -158,12 +174,16 @@ Every record in a transcript, tolerating blank and malformed lines.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.activity.read_activity(path, , session_id='', tail_bytes=262144, recent=6)
+### crowsnest.activity.read_activity(path, , session_id='', tail_bytes=262144, recent=6, cache=None)
 
 Read the tail of a transcript into an [`Activity`](#crowsnest.activity.Activity).
 
 Costs the watched session nothing: the file is opened read-only and the session is
 never signalled, messaged or otherwise made aware.
+
+`cache` (a mapping of key to `{"stamp", "activity"}`, [`dflt_cache()`](#crowsnest.activity.dflt_cache)) answers
+from an earlier reading while the file is unchanged, and keeps each new one; `None`
+(the default) reads every time.
 
 * **Return type:**
   [`Activity`](#crowsnest.activity.Activity)

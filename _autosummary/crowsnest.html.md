@@ -266,12 +266,16 @@ several homes can say where each row came from.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession)]
 
-### crowsnest.read_activity(path, , session_id='', tail_bytes=262144, recent=6)
+### crowsnest.read_activity(path, , session_id='', tail_bytes=262144, recent=6, cache=None)
 
 Read the tail of a transcript into an [`Activity`](#crowsnest.Activity).
 
 Costs the watched session nothing: the file is opened read-only and the session is
 never signalled, messaged or otherwise made aware.
+
+`cache` (a mapping of key to `{"stamp", "activity"}`, `dflt_cache()`) answers
+from an earlier reading while the file is unchanged, and keeps each new one; `None`
+(the default) reads every time.
 
 * **Return type:**
   [`Activity`](crowsnest.activity.html.md#crowsnest.activity.Activity)

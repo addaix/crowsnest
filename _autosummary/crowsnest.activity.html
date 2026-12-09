@@ -172,6 +172,7 @@ data-aria-dark="Switch to auto color mode">
 </li>
 <li><a class="reference internal" href="#crowsnest.activity.armed_tasks"><code class="docutils literal notranslate"><span class="pre">armed_tasks()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.activity.describe_tool"><code class="docutils literal notranslate"><span class="pre">describe_tool()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.activity.dflt_cache"><code class="docutils literal notranslate"><span class="pre">dflt_cache()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.activity.load_records"><code class="docutils literal notranslate"><span class="pre">load_records()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.activity.read_activity"><code class="docutils literal notranslate"><span class="pre">read_activity()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.activity.read_turns"><code class="docutils literal notranslate"><span class="pre">read_turns()</span></code></a></li>
@@ -232,6 +233,13 @@ without.</p>
 <p><a class="reference internal" href="#crowsnest.activity.read_turns" title="crowsnest.activity.read_turns"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_turns()</span></code></a> is the deep path. It reads the whole file and pages backwards through
 turns, for when the tail did not carry enough context and the alternative is spending a
 turn of the watched session’s own context asking it.</p>
+<p>Reading a tail is the roster’s main cost: a machine with eighty sessions spent twenty
+seconds of CPU a minute re-reading transcripts that had not changed. <code class="docutils literal notranslate"><span class="pre">cache=</span></code> on
+<a class="reference internal" href="#crowsnest.activity.read_activity" title="crowsnest.activity.read_activity"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_activity()</span></code></a> (<a class="reference internal" href="#crowsnest.activity.dflt_cache" title="crowsnest.activity.dflt_cache"><code class="xref py py-func docutils literal notranslate"><span class="pre">dflt_cache()</span></code></a>, one JSON file per transcript under
+<code class="docutils literal notranslate"><span class="pre">data_dir()/activity/</span></code>) keeps what a tail said until the file changes: its size,
+modification time, inode or last <code class="xref py py-data docutils literal notranslate"><span class="pre">TAIL_PROBE</span></code> bytes. A transcript is append-only,
+so any new record changes at least its size. Off by default; the readers that sweep many
+idle sessions (the roster, the reaper) pass it.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">read_activity</span><span class="p">(</span><span class="s1">'/nonexistent-file-for-doctest'</span><span class="p">)</span><span class="o">.</span><span class="n">last_user_prompt</span>
 </span><span data-line="2"><span class="go">''</span>
 </span></pre></div>
@@ -262,16 +270,19 @@ turn of the watched session’s own context asking it.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.activity.describe_tool" title="crowsnest.activity.describe_tool"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_tool</span></code></a>(name, inputs, *[, limit])</p></td>
 <td><p>One line naming a tool call: the tool, and the argument that says what it did.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.activity.load_records" title="crowsnest.activity.load_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_records</span></code></a>(path, *[, loads])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.activity.dflt_cache" title="crowsnest.activity.dflt_cache"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_cache</span></code></a>()</p></td>
+<td><p>The tail cache <a class="reference internal" href="#crowsnest.activity.read_activity" title="crowsnest.activity.read_activity"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_activity()</span></code></a> keeps when asked: <code class="docutils literal notranslate"><span class="pre">data_dir()/activity/</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.activity.load_records" title="crowsnest.activity.load_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_records</span></code></a>(path, *[, loads])</p></td>
 <td><p>Every record in a transcript, tolerating blank and malformed lines.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.activity.read_activity" title="crowsnest.activity.read_activity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_activity</span></code></a>(path, *[, session_id, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.activity.read_activity" title="crowsnest.activity.read_activity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_activity</span></code></a>(path, *[, session_id, ...])</p></td>
 <td><p>Read the tail of a transcript into an <a class="reference internal" href="#crowsnest.activity.Activity" title="crowsnest.activity.Activity"><code class="xref py py-class docutils literal notranslate"><span class="pre">Activity</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.activity.read_turns" title="crowsnest.activity.read_turns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_turns</span></code></a>(path, *[, last, before])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.activity.read_turns" title="crowsnest.activity.read_turns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_turns</span></code></a>(path, *[, last, before])</p></td>
 <td><p>The last <code class="docutils literal notranslate"><span class="pre">last</span></code> turns of a transcript, oldest first; <code class="docutils literal notranslate"><span class="pre">before=N</span></code> pages back.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.activity.tail_records" title="crowsnest.activity.tail_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tail_records</span></code></a>(path, *[, tail_bytes, enough, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.activity.tail_records" title="crowsnest.activity.tail_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tail_records</span></code></a>(path, *[, tail_bytes, enough, ...])</p></td>
 <td><p>The records in the last <code class="docutils literal notranslate"><span class="pre">tail_bytes</span></code> of a transcript, widening until <code class="docutils literal notranslate"><span class="pre">enough</span></code>.</p></td>
 </tr>
 </tbody>
@@ -416,6 +427,17 @@ says what each was, by its description.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.activity.dflt_cache">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.activity.</span></span><span class="sig-name descname"><span class="pre">dflt_cache</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/activity.html#dflt_cache"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.activity.dflt_cache" title="Link to this definition">#</a></dt>
+<dd><p>The tail cache <a class="reference internal" href="#crowsnest.activity.read_activity" title="crowsnest.activity.read_activity"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_activity()</span></code></a> keeps when asked: <code class="docutils literal notranslate"><span class="pre">data_dir()/activity/</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.activity.load_records">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.activity.</span></span><span class="sig-name descname"><span class="pre">load_records</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">loads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">loads&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/activity.html#load_records"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.activity.load_records" title="Link to this definition">#</a></dt>
 <dd><p>Every record in a transcript, tolerating blank and malformed lines.</p>
@@ -428,10 +450,13 @@ says what each was, by its description.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.activity.read_activity">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.activity.</span></span><span class="sig-name descname"><span class="pre">read_activity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">session_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tail_bytes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">262144</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/activity.html#read_activity"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.activity.read_activity" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.activity.</span></span><span class="sig-name descname"><span class="pre">read_activity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">session_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tail_bytes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">262144</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/activity.html#read_activity"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.activity.read_activity" title="Link to this definition">#</a></dt>
 <dd><p>Read the tail of a transcript into an <a class="reference internal" href="#crowsnest.activity.Activity" title="crowsnest.activity.Activity"><code class="xref py py-class docutils literal notranslate"><span class="pre">Activity</span></code></a>.</p>
 <p>Costs the watched session nothing: the file is opened read-only and the session is
 never signalled, messaged or otherwise made aware.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cache</span></code> (a mapping of key to <code class="docutils literal notranslate"><span class="pre">{&quot;stamp&quot;,</span> <span class="pre">&quot;activity&quot;}</span></code>, <a class="reference internal" href="#crowsnest.activity.dflt_cache" title="crowsnest.activity.dflt_cache"><code class="xref py py-func docutils literal notranslate"><span class="pre">dflt_cache()</span></code></a>) answers
+from an earlier reading while the file is unchanged, and keeps each new one; <code class="docutils literal notranslate"><span class="pre">None</span></code>
+(the default) reads every time.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#crowsnest.activity.Activity" title="crowsnest.activity.Activity"><code class="xref py py-class docutils literal notranslate"><span class="pre">Activity</span></code></a></span></p>
@@ -511,7 +536,7 @@ line of a window that starts mid-file is a fragment and is dropped.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=a0a34e89"></script>
+      <script src="../_static/documentation_options.js?v=8a188953"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

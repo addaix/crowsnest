@@ -18,6 +18,7 @@ crowsnest.activity
    
       armed_tasks
       describe_tool
+      dflt_cache
       load_records
       read_activity
       read_turns
