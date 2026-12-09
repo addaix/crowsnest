@@ -179,6 +179,13 @@ class Command:
     cwd: str = ""
     at: float = 0.0
     until: float = float("inf")
+    #: Words already resolved, ``(word, cwd) -> real path or None``: one dict that
+    #: :func:`own_work` shares across a session's commands, so a word is resolved once a
+    #: read, however many checkouts and paths ask about it.
+    resolved: dict = field(default_factory=dict, compare=False, repr=False)
+    #: Each line's paths (``None``: the whole command), computed on first ask: the
+    #: unlanded check asks once per checkout and once per changed path.
+    _named: dict = field(default_factory=dict, init=False, compare=False, repr=False)
 
     def ran_when(self, changed: float | None) -> bool:
         """Could a change at ``changed`` (``None``: the path is gone) be this command's?
@@ -192,10 +199,18 @@ class Command:
     def lines(self) -> list[str]:
         return self.text.replace("\\\n", " ").splitlines()
 
-    def paths(self, line: str | None = None) -> set[str]:
+    def paths(self, line: str | None = None) -> frozenset[str]:
         """The real paths a line (or the whole command) names."""
-        words = _TOKEN.findall(self.text if line is None else line)
-        return {p for w in words if (p := _resolve(w, self.cwd))}
+        if line not in self._named:
+            words = _TOKEN.findall(self.text if line is None else line)
+            self._named[line] = frozenset(p for w in words if (p := self._resolve(w)))
+        return self._named[line]
+
+    def _resolve(self, word: str) -> str | None:
+        key = (word, self.cwd)
+        if key not in self.resolved:
+            self.resolved[key] = _resolve(word, self.cwd)
+        return self.resolved[key]
 
     def reaches(self, root: str) -> bool:
         """Did it run in ``root``, or name a path in it?"""
@@ -284,6 +299,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     commands: list[Command] = []
     cwds: set[str] = set()
     names: list[str] = []
+    resolved: dict = {}  # one word is resolved once, for every command that holds it
     for i, file in enumerate(transcripts):
         first = len(commands)
         try:
@@ -326,14 +342,18 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                         at = _stamp(record.get("timestamp")) or (
                             commands[-1].at if len(commands) > first else 0.0
                         )
-                        commands.append(Command(given["command"], cwd, at))
+                        commands.append(
+                            Command(given["command"], cwd, at, resolved=resolved)
+                        )
                     if tool == "EnterWorktree" and isinstance(given.get("name"), str):
                         names += [given["name"], f"worktree-{given['name']}"]
         mine = commands[first:]
         for k, cmd in enumerate(mine):
             later = next((c.at for c in mine[k + 1 :] if c.at >= cmd.at), 0.0)
             end = later or (cmd.at + LAST_WINDOW if cmd.at else float("inf"))
-            commands[first + k] = Command(cmd.text, cmd.cwd, cmd.at, end)
+            commands[first + k] = Command(
+                cmd.text, cmd.cwd, cmd.at, end, resolved=resolved
+            )
     return OwnWork(frozenset(written), tuple(commands), frozenset(cwds), tuple(names))
 
 
