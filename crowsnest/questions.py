@@ -22,6 +22,7 @@ revision, never the text.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import re
@@ -317,6 +318,13 @@ def scan(
 
 
 def _epoch(stamp: str) -> float | None:
+    return _epoch_of(str(stamp))
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _epoch_of(stamp: str) -> float | None:
+    """:func:`_epoch` for one text, remembered: :func:`candidates` asks for every turn's
+    time once per question, millions of times a page (measured: 2.8 million calls)."""
     try:
         moment = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
     except ValueError:
@@ -363,9 +371,15 @@ def _state(exchange: Mapping, *, running: bool) -> str:
     return ANSWERED if exchange.get("reply") else UNANSWERED
 
 
-def _spans(text: str, n: int = SPAN_WORDS) -> set[str]:
-    words = re.findall(r"[a-z0-9_#./-]+", str(text or "").casefold())
-    return {" ".join(words[i : i + n]) for i in range(len(words) - n + 1)}
+def _spans(text: str, n: int = SPAN_WORDS) -> frozenset[str]:
+    return _spans_of(str(text or ""), n)
+
+
+@functools.lru_cache(maxsize=1 << 12)
+def _spans_of(text: str, n: int) -> frozenset[str]:
+    """:func:`_spans`, remembered: every turn's prompt is split once per question."""
+    words = re.findall(r"[a-z0-9_#./-]+", text.casefold())
+    return frozenset(" ".join(words[i : i + n]) for i in range(len(words) - n + 1))
 
 
 def candidates(
