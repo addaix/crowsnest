@@ -282,6 +282,10 @@ def test_tools_keep_refuses_a_fresh_start_with_nowhere_to_start(tmp_path):
         tools.keep("cn-mac", store=keep.dflt_store(tmp_path / "keep"))
 
 
+@pytest.mark.skipif(
+    __import__("importlib").util.find_spec("fcntl") is None,
+    reason="no file lock without fcntl: a timer there runs one tick at a time anyway",
+)
 def test_two_keep_ticks_at_once_restart_once(tmp_path):
     from crowsnest import locks
 
