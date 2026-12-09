@@ -147,6 +147,7 @@ Not seams: rendering, the status vocabulary, tail size, the ledger's field names
   `conftest.py` points `$CROWSNEST_DATA_DIR` at `tmp_path` and clears the runner's own session
   identity, so nothing a test forgets to redirect can reach the user's ledgers or event log.
 - Non-code data lives under `crowsnest.paths.data_dir()`, never in the repo.
+- **A merge reaches the other machines only when their checkouts pull.** The fleet runs crowsnest from local checkouts (editable, or a `uv tool install --editable` with the extras it needs), and nothing pulls them on its own: after a merge, fast-forward crowsnest *and openloops* on every machine of the fleet, and reinstall the tool environment where a new extra is needed. One machine was left five days behind and crashed on import. The fleet-wide command is wanted (priv's `rollout`); until then it is a step of landing.
 - A merge to `main` releases to PyPI. Merge serially: `gh run list --branch main --limit 1`
   must say `completed` before the next merge, or the version push-back is rejected (i2mint/wads#81).
 - Worktrees under `.claude/worktrees/` are session worktrees (`claude --worktree`); a finished
