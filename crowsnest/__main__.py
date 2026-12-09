@@ -3267,6 +3267,8 @@ def keep(
         return line
     if out["action"] == "restarted":
         return f"{name}: restarted ({out.get('restarted')}), pid {out.get('pid')}"
+    if out["action"] == "busy":
+        return f"{name}: another keep tick is restarting it"
     return f"{name}: {out['action']}. {_keep.line(out)}" + (
         f" Last error: {out['last_error']}" if out.get("last_error") else ""
     )
