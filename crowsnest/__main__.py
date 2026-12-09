@@ -438,11 +438,8 @@ def turns(
     json: bool = False,
 ):
     """The last few turns of a session, oldest first. `--before N` pages back from turn N."""
-    # `before`'s default is None, so cw's default-value guesser (which infers a flag's
-    # type from a non-None default, same as `last`'s) has nothing to infer from and this
-    # module's `from __future__ import annotations` hides the `int | None` hint from it
-    # too (see cw.grammar._hints_of) -- argparse hands `before` over as the raw string
-    # typed on the command line. Coerce it here, at the one place a string can arrive (#63).
+    # The parser reads `int | None` (CLI_CONVENTION resolves the hints); a direct caller
+    # may still hand over the text typed (#63), so coerce it here too.
     before = int(before) if before is not None else None
     result = tools.turns(
         session, last=last, before=before, home=home, all_homes=all_homes
@@ -3965,6 +3962,36 @@ def _cli_warning(
     return f"crowsnest: warning: {message}\n"
 
 
+def _cli_convention():
+    """cw's default reading (``cw.ARGH``) with the type hints resolved: this module's
+    ``from __future__ import annotations`` makes every hint a string, which cw would
+    otherwise read raw, so an ``int`` or ``float`` option arrived as the text typed (#63)
+    and, since cw 0.1.17, each command warned so on every run."""
+    import dataclasses
+
+    import cw
+
+    return dataclasses.replace(cw.ARGH, resolve_hints=True)
+
+
+CLI_CONVENTION = _cli_convention()
+
+
+def mk_parser():
+    """The ``crowsnest`` command's parser: every command and group, read under
+    :data:`CLI_CONVENTION`."""
+    import cw
+
+    # A group cannot sit in a list of commands, so the tree is a mapping: the list's own
+    # names, as cw derives them, plus the groups.
+    return cw.mk_parser(
+        {**cw.commands_from(_commands, convention=CLI_CONVENTION), **_groups},
+        prog="crowsnest",
+        description=__doc__.splitlines()[0],
+        convention=CLI_CONVENTION,
+    )
+
+
 def main(argv: list[str] | None = None) -> None:
     """Dispatch the ``crowsnest`` command. Bare ``crowsnest`` runs :func:`roster`."""
     import cw
@@ -3974,13 +4001,7 @@ def main(argv: list[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
         argv = [DEFAULT_COMMAND, *argv]
-    # A group cannot sit in a list of commands, so the tree is a mapping: the list's own
-    # names, as cw derives them, plus the groups.
-    parser = cw.mk_parser(
-        {**cw.commands_from(_commands), **_groups},
-        prog="crowsnest",
-        description=__doc__.splitlines()[0],
-    )
+    parser = mk_parser()
     from crowsnest.ghclaims import ClaimHeld, ForgeError
     from crowsnest.guard import SpawnRefused
     from crowsnest.switchboard import EX_NOPERM, MarkRefused
