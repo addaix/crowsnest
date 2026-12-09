@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -247,6 +248,10 @@ def test_the_beacon_gets_its_last_result_and_a_failing_one_stops_nothing(tmp_pat
         ('beacon = "a/b"', "beacon must be"),
         ('beacon_to = "host:/x"', "needs beacon"),
         ("swap_above_gb = -1", "swap_above_gb must be"),
+        ('beacon = "mac"', "needs resources"),
+        ('resources = true\nbeacon = "mac"\nbeacon_to = "host:"', "beacon_to must be"),
+        ('resources = true\nbeacon = "mac"\nbeacon_to = "rel/dir"', "beacon_to must be"),
+        ('resources = true\nbeacon = "mac"\nbeacon_to = "-e sh"', "beacon_to must be"),
     ],
 )
 def test_bad_beacon_settings_are_refused(tmp_path, table, wrong):
@@ -259,7 +264,113 @@ def test_bad_beacon_settings_are_refused(tmp_path, table, wrong):
 def test_beacon_settings_are_read(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text(
-        '[guard]\nbeacon = "mac"\nbeacon_to = "host:/b/history"\nswap_above_gb = 8\n'
+        '[guard]\nresources = true\nbeacon = "mac"\nbeacon_to = "host:/b/history"\n'
+        "swap_above_gb = 8\n"
     )
     s = guard_settings(path=path)
     assert (s.beacon, s.beacon_to, s.swap_above_gb) == ("mac", "host:/b/history", 8)
+
+
+# ------------------------------------------------------------------ the review's cases
+
+
+def test_sustained_critical_pressure_is_recorded_once_not_every_tick(home):
+    """beaconry repeats a critical check every run until acknowledged, and an ack made
+    where the notices are read never comes back: every beacon check is needs-action."""
+    copies = Copies()
+    s = _settings(pressure_below_percent=10)
+    last = _publish(_got(), s, copy=copies)
+    recorded = []
+    for n in range(5):
+        last = _publish(_got(memory={"pressure": 4}), s, last=last, copy=copies)
+        recorded.append(last["notice"])
+    assert len([r for r in recorded if r]) == 1
+    assert beaconry_tools.show(recorded[0])["checks"][0]["status"] == "crit"
+    assert len(copies.calls) == 2  # the test notice, then the one alert
+
+
+def test_a_test_notice_left_by_a_failing_tick_is_still_owed(home):
+    def broken(*a, **k):
+        raise RuntimeError("store full")
+
+    copies = Copies()
+    first = beacon.publish(
+        _got(),
+        {},
+        source="mac",
+        settings=_settings(),
+        to="host:/b",
+        tick=broken,
+        copy=copies,
+    )
+    assert first["notice"] and first["unsent"] is True and copies.calls == []
+    again = _publish(_got(), _settings(), last=first, copy=copies, to="host:/b")
+    assert again["copied"] is True
+
+
+def test_the_sender_is_a_seam(home):
+    sent = []
+
+    def send(notice):
+        sent.append(notice.kind)
+        return True, ""
+
+    beacon.publish(_got(), {}, source="mac", settings=_settings(), send=send)
+    assert sent == ["test"]
+
+
+def test_a_damaged_beacon_state_stops_nothing(tmp_path, home):
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps({"beacon": ["not", "a", "dict"]}))
+    calls = []
+
+    def wired(got, over, *, last):
+        calls.append(last)
+        return beacon.publish(
+            got, over, source="mac", settings=_settings(), last=last, copy=Copies()
+        )
+
+    out = resources.check(
+        _settings(), read=lambda **_: _got(), beacon=wired, state_path=path, now=1e6
+    )
+    assert calls == [None] and "error" not in out["beacon"]
+
+
+def test_the_guard_copies_into_a_local_folder(tmp_path, home, monkeypatch):
+    """The wiring the guard tick uses, with the courier's own directory copy."""
+    from crowsnest import guard
+
+    far = tmp_path / "far" / "history"
+    s = GuardSettings(resources=True, swap_above_gb=8, beacon="mac", beacon_to=str(far))
+    got = _got(memory={"swap_used": 13.2 * GB})
+    out = guard._beacon(s)(got, resources.crossed(got, s), last=None)
+    assert out["copied"] is True
+    monkeypatch.setenv("BEACONRY_HOME", str(far.parent))
+    kinds = sorted(n["kind"] for n in beaconry_tools.list_notices("mac"))
+    assert kinds == ["alert", "test"]
+
+
+def test_the_rsync_copy_puts_the_source_folder_under_the_destination(home, monkeypatch):
+    from crowsnest import courier
+
+    seen = []
+
+    def attempt(argv, **_):
+        seen.append(argv)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(courier, "attempt", attempt)
+    monkeypatch.setattr(courier.shutil, "which", lambda name: "/usr/bin/" + name)
+    out = _publish(_got(), _settings(), to="me@box:/srv/beaconry/history")
+    assert out["copied"] is True
+    src, dst = seen[0][-2:]
+    assert src == str(home / "history" / "mac") + "/"
+    assert dst == "me@box:/srv/beaconry/history/mac/"
+
+
+def test_the_tick_says_what_the_beacon_did():
+    from crowsnest.resources import beacon_line
+
+    assert beacon_line(
+        {"beacon": {"source": "mac", "notice": "mac/1", "copied": True}}
+    ) == ("Beacon mac: recorded mac/1, copied")

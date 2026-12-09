@@ -91,6 +91,10 @@ FIGURES = ("load", "memory", "swap", "disk", "bin", "queues")
 #: How many closes the page lists.
 CLOSED_KEPT = 20
 
+#: The figures whose pushed crossing runs the close pass early: closing sessions frees
+#: memory (and, slowly, swap) and the bin's and the disk's space.
+EARLY_PASS = ("memory", "swap", "disk", "bin")
+
 
 # --------------------------------------------------------------------------------------
 # Processes
@@ -980,6 +984,7 @@ _STATE_SHAPES = {
     "write_counters": dict,
     "writes_window": list,
     "free_history": list,
+    "beacon": dict,
 }
 
 
@@ -1237,8 +1242,8 @@ def check(
     (the default) hands it nowhere, and the state then carries no ``beacon`` key.
 
     The pass runs every ``propose_every_hours`` (``0``: never), waits while the load is
-    over its threshold until it is twice overdue, and runs early when a memory, disk or
-    bin crossing is pushed, at most every quarter of that interval (and never within
+    over its threshold until it is twice overdue, and runs early when a memory, swap, disk
+    or bin crossing is pushed (:data:`EARLY_PASS`), at most every quarter of that interval (and never within
     :data:`PROPOSE_RETRY_HOURS`), and not while the load waits it. Its time is saved
     before it starts, so a tick killed during it does not run it again at once.
     """
@@ -1260,9 +1265,9 @@ def check(
     if every > 0 and finished is not None:
         by_clock = not _recent(last_pass, now, every)
         overdue = not _recent(last_pass, now, 2 * every)
-        early = any(
-            n in fresh for n in ("memory", "swap", "disk", "bin")
-        ) and not _recent(last_pass, now, max(PROPOSE_RETRY_HOURS, every / 4))
+        early = any(n in fresh for n in EARLY_PASS) and not _recent(
+            last_pass, now, max(PROPOSE_RETRY_HOURS, every / 4)
+        )
         due = (by_clock or early) and ("load" not in over or overdue)
         if (by_clock or early) and not due:
             out["pass_deferred"] = "the load is high: the close pass waits"
@@ -1319,22 +1324,49 @@ def check(
         if sent or notify is None:
             for name in fresh:
                 alerts[name] = {**alerts[name], "pushed_at": now, "pending": False}
-    if beacon is not None:
-        try:
-            state["beacon"] = dict(beacon(got, over, last=state.get("beacon")))
-        except Exception as exc:  # noqa: BLE001 -- a beacon must never stop the tick
-            state["beacon"] = {
-                **(state.get("beacon") or {}),
-                "error": f"{type(exc).__name__}: {exc}",
-            }
-        out["beacon"] = state["beacon"]
     state["alerts"] = alerts
     state["reading"] = got
     state["crossed"] = over
     state["closed"] = closed[:CLOSED_KEPT]
     state["at"] = now
     _save_state(path, state)
+    if beacon is not None:
+        # After the save: the beacon may wait on a network copy, and a tick killed
+        # during it must not lose what was pushed.
+        before = state.get("beacon")
+        try:
+            state["beacon"] = dict(beacon(got, over, last=before))
+        except Exception as exc:  # noqa: BLE001 -- a beacon must never stop the tick
+            state["beacon"] = {
+                **(before if isinstance(before, Mapping) else {}),
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+        out["beacon"] = state["beacon"]
+        _save_state(path, state)
     return out
+
+
+def beacon_line(state: Mapping) -> str:
+    """One line on the beacon (``[guard] beacon``) when it has something to say: a
+    failure, a copy still owed, or a notice recorded this tick; else ``""``.
+
+    >>> beacon_line({'beacon': {'source': 'mac', 'notice': '', 'unsent': True,
+    ...                         'error': 'copy to h:/b: ValueError: refused'}})
+    'Beacon mac: copy to h:/b: ValueError: refused (a copy is owed)'
+    >>> beacon_line({}), beacon_line({'beacon': {'source': 'mac', 'notice': ''}})
+    ('', '')
+    """
+    b = state.get("beacon")
+    if not isinstance(b, Mapping):
+        return ""
+    bits = []
+    if b.get("error"):
+        bits.append(str(b["error"]))
+    elif b.get("notice"):
+        bits.append(f"recorded {b['notice']}" + (", copied" if b.get("copied") else ""))
+    if b.get("unsent"):
+        bits.append("(a copy is owed)")
+    return f"Beacon {b.get('source') or '?'}: " + " ".join(bits) if bits else ""
 
 
 def _push_body(
@@ -1540,7 +1572,7 @@ def render(state: Mapping, *, host: str = "") -> str:
                 if (swap := number(mem.get("swap_used"))) is not None
                 else "?"
             ),
-            "macOS counts compressed memory as available; swap is what spilled to disk",
+            "memory written out to disk; it shrinks only as processes exit",
         ),
         fig(
             "disk",
@@ -1587,6 +1619,7 @@ def render(state: Mapping, *, host: str = "") -> str:
         ),
         f"<h1>Resource guard{(' · ' + _e(host)) if host else ''}</h1>",
         f"<p class=meta>Read {_e(when)}. Close pass {_e(passed_text)}.</p>",
+        *([f"<p class=meta>{_e(said)}</p>"] if (said := beacon_line(state)) else []),
         "<div class=figs>" + "".join(figs) + "</div>",
         "<h2>Proposed (yours to run)</h2>",
         f"<pre>{_e(command)}</pre>"

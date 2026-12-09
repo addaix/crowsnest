@@ -59,6 +59,13 @@ REMEDIES = {
 #: The pressure level macOS calls critical: that memory check is ``crit``, not ``warn``.
 CRITICAL_PRESSURE = 4
 
+#: How much a failing check matters to beaconry, whatever its status. beaconry repeats a
+#: *critical* check on every run until it is acknowledged, and an acknowledgement made
+#: where the notices are read never comes back here: so every check is needs-action
+#: (recorded once, reminded with backoff, resolved when it clears). Urgency is the
+#: guard's own push.
+LEVEL = "needs-action"
+
 #: The beaconry channel name a recorded notice carries: the guard pushed it, not beaconry.
 CHANNEL = "crowsnest-guard"
 
@@ -118,6 +125,7 @@ def checks_of(got: Mapping, over: Mapping[str, str], settings: Any) -> list[dict
                 "remedy": REMEDIES[name] if status != "ok" else "",
                 "cause": f"{name} past its threshold" if status != "ok" else "",
                 "volatile": True,
+                "level": LEVEL,
             }
         )
     return out
@@ -153,6 +161,7 @@ def publish(
     last: Mapping | None = None,
     tick: Tick | None = None,
     test: Tick | None = None,
+    send: Callable[[Any], Any] | None = None,
     copy: Copy | None = None,
     root: str | Path | None = None,
 ) -> dict:
@@ -160,16 +169,21 @@ def publish(
 
     ``last`` is the previous tick's result. The history is copied when this tick recorded a
     notice, when there is no ``last`` or it named another ``to``, and when its copy failed
-    (``unsent``), so a failed copy is tried again next tick. ``tick``/``test`` default to beaconry's :func:`~beaconry.tick` and
-    :func:`~beaconry.send_test`, ``copy`` to :func:`crowsnest.courier.dflt_copy`'s for
-    ``to``, ``root`` to beaconry's history folder. Never raises: a failure is the
-    result's ``error``.
+    (``unsent``), so a failed copy is tried again next tick; a ``last`` that is not a
+    mapping (a damaged state) counts as none. ``tick``/``test`` default to beaconry's
+    :func:`~beaconry.tick` and :func:`~beaconry.send_test`, ``send`` (beaconry's
+    ``notice -> (ok, error)``) to recording only, since the guard pushes; ``copy`` to
+    :func:`crowsnest.courier.dflt_copy`'s for ``to``, ``root`` to beaconry's history
+    folder. Never raises: a failure is the result's ``error``.
 
     Returns ``{source, notice, to}``, ``notice`` being the id recorded this tick (``""``:
     nothing new), plus ``copied: true`` when the history was copied, ``unsent: true``
     while a copy is owed, and ``error`` when something failed.
     """
     out: dict = {"source": source, "notice": "", "to": to}
+    if not isinstance(last, Mapping):
+        last = None
+    send = send or _record_only
     try:
         import beaconry
     except ImportError:
@@ -178,16 +192,17 @@ def publish(
     try:
         here = Path(root) if root is not None else _history_root()
         if not _has_history(here, source):
-            made = (test or beaconry.send_test)(source, send=_record_only)
+            made = (test or beaconry.send_test)(source, send=send)
             out["notice"] = getattr(made, "id", "") or ""
         notice = (tick or beaconry.tick)(
-            checks_of(got, over, settings), source=source, send=_record_only
+            checks_of(got, over, settings), source=source, send=send
         )
         if notice is not None:
             out["notice"] = getattr(notice, "id", "") or ""
     except Exception as exc:  # noqa: BLE001 -- a beacon that fails must not stop the tick
         out["error"] = f"beaconry: {type(exc).__name__}: {exc}"
-        out["unsent"] = bool((last or {}).get("unsent"))
+        # A test notice recorded before the failure is owed a copy too.
+        out["unsent"] = bool(out["notice"]) or bool((last or {}).get("unsent"))
         return out
     owed = (
         bool(out["notice"])

@@ -1868,6 +1868,25 @@ def _megabytes(value: Any, *, key: str) -> int:
 BEACON_SOURCE = re.compile(r"[a-z][a-z0-9_-]{0,31}")
 
 
+def _beacon_to_ok(to: str) -> bool:
+    """Whether ``to`` can receive a beacon's history: ``""`` (nowhere), a
+    ``[user@]host:path`` with a path, or an absolute or ``~`` folder; never one that
+    starts with ``-``, which rsync would read as an option.
+
+    >>> [_beacon_to_ok(t) for t in ("", "me@box:/b/h", "~/b", "/b", "box:", "b", "-e x")]
+    [True, True, True, True, False, False, False]
+    """
+    from crowsnest.publish import is_remote
+
+    if not to:
+        return True
+    if to.startswith("-"):
+        return False
+    if is_remote(to):
+        return bool(to.split(":", 1)[1].strip())
+    return to.startswith(("/", "~"))
+
+
 @dataclass(frozen=True)
 class GuardSettings:
     """The ``[guard]`` table, validated: the spawn gate, the reaper and the OOM tiers.
@@ -2010,11 +2029,15 @@ class GuardSettings:
                 "beacon must be a source name of lowercase letters, digits, '_' and '-', "
                 f"starting with a letter (at most 32), not {self.beacon!r}"
             )
-        if not isinstance(self.beacon_to, str) or (self.beacon_to and not self.beacon):
+        if self.beacon and not self.resources:
+            raise ValueError("beacon needs resources = true: the beacon is its figures")
+        if not isinstance(self.beacon_to, str) or not _beacon_to_ok(self.beacon_to):
             raise ValueError(
-                "beacon_to must be a [user@]host:path or a folder, and needs beacon, "
+                "beacon_to must be a [user@]host:/path or an absolute or ~ folder, "
                 f"not {self.beacon_to!r}"
             )
+        if self.beacon_to and not self.beacon:
+            raise ValueError("beacon_to needs beacon: the source whose notices it copies")
         for flag in ("resources", "watch_queues"):
             if not isinstance(getattr(self, flag), bool):
                 raise ValueError(  # noqa: TRY004 -- see require_done below
@@ -2187,7 +2210,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         watch_queues = true        # alert when a lander or cadence on this machine stops ticking
         writers_window_hours = 3   # the report's biggest writers and free-space change cover this long
         beacon = "mac"             # record memory, swap and disk as beaconry notices of this source (needs resources)
-        beacon_to = "host:/root/.local/share/beaconry/history"  # copy them to the machine that reads them
+        beacon_to = "user@host:/srv/beaconry/history"  # copy them to the machine that reads them
 
         [guard.oom]
         protected = -300
