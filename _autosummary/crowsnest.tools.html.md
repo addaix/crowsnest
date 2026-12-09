@@ -568,8 +568,9 @@ every [`roster()`](#crowsnest.tools.roster) row does – the two things a page n
 
 Message a live session through its inbox socket, from any session or process.
 
-`session` is resolved as [`resolve()`](#crowsnest.tools.resolve) does (`exact`: a whole name or id only,
-for a sender nobody watches, such as a standing watch). A `waiting` session is refused, a
+`session` is resolved as [`resolve()`](#crowsnest.tools.resolve) does with `exact`, always: a whole name,
+`name@home` or id, never a prefix or a pid (a prefix is refused, naming the sessions
+it begins; `exact` is kept for older callers and changes nothing). A `waiting` session is refused, a
 busy one unless `busy_ok`, and one with no inbox here always
 ([`crowsnest.switchboard.tell()`](crowsnest.switchboard.html.md#crowsnest.switchboard.tell), which also writes the `message` event line).
 `deliver` is the transport seam, `(session, text) -> None`. `expects_reply` marks
