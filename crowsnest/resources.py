@@ -86,10 +86,14 @@ DFLT_SCRATCH_ROOTS = ("~/Library/Caches", "~/.cache")
 PROPOSE_RETRY_HOURS = 1.0
 
 #: The figures, in the order a push and the page give them.
-FIGURES = ("load", "memory", "disk", "bin", "queues")
+FIGURES = ("load", "memory", "swap", "disk", "bin", "queues")
 
 #: How many closes the page lists.
 CLOSED_KEPT = 20
+
+#: The figures whose pushed crossing runs the close pass early: closing sessions frees
+#: memory (and, slowly, swap) and the bin's and the disk's space.
+EARLY_PASS = ("memory", "swap", "disk", "bin")
 
 
 # --------------------------------------------------------------------------------------
@@ -680,6 +684,9 @@ def crossed(got: Mapping, settings: Any) -> dict[str, str]:
         why = None
     if why:
         out["memory"] = why
+    used = pressure.number((got.get("memory") or {}).get("swap_used"))
+    if 0 < settings.swap_above_gb < (used or 0) / GB:
+        out["swap"] = f"swap {used / GB:.1f} GB used (> {settings.swap_above_gb:g} GB)"
     disk = got.get("disk") or {}
     free, percent = (
         pressure.number(disk.get("free_gb")),
@@ -977,6 +984,7 @@ _STATE_SHAPES = {
     "write_counters": dict,
     "writes_window": list,
     "free_history": list,
+    "beacon": dict,
 }
 
 
@@ -1036,6 +1044,8 @@ def _g(value: Any) -> str:
 
 def _line(got: Mapping) -> list[str]:
     """The figures as short lines, for a push, the tick's output and the page."""
+    from crowsnest.pressure import number
+
     lines = []
     load = got.get("load") or {}
     if "per_core" in load:
@@ -1051,7 +1061,9 @@ def _line(got: Mapping) -> list[str]:
             if isinstance(mem.get("claude_mb"), (int, float))
             else ""
         )
-        lines.append(f"Memory {_g(mem['available_percent'])}% available{share}")
+        swap = number(mem.get("swap_used"))
+        swapped = f"; swap {swap / GB:.1f} GB used" if swap is not None else ""
+        lines.append(f"Memory {_g(mem['available_percent'])}% available{swapped}{share}")
     disk = got.get("disk") or {}
     if disk.get("free_gb") is not None:
         more = (
@@ -1212,6 +1224,7 @@ def check(
     reap: Callable[[Sequence[str]], Mapping] | None = None,
     notify: Callable[[str, str], bool] | None = None,
     causes_of: Callable[[Mapping], Mapping] | None = None,
+    beacon: Callable[..., Mapping] | None = None,
     state_path: str | Path,
     host: str = "",
     now: float | None = None,
@@ -1224,10 +1237,13 @@ def check(
     -> crowsnest.guard.reap()``), given only in ``reap = "apply"`` mode, closes what the
     reaper itself calls safe among the finished ones. ``notify(title, body) -> bool`` is
     the push. ``causes_of(reading)`` names a full disk's causes, once per crossing.
+    ``beacon(reading, crossed, last=<its previous result>) -> result`` hands the tick to
+    another monitor (:func:`crowsnest.beacon.publish`, ``[guard] beacon``); ``None``
+    (the default) hands it nowhere, and the state then carries no ``beacon`` key.
 
     The pass runs every ``propose_every_hours`` (``0``: never), waits while the load is
-    over its threshold until it is twice overdue, and runs early when a memory, disk or
-    bin crossing is pushed, at most every quarter of that interval (and never within
+    over its threshold until it is twice overdue, and runs early when a memory, swap, disk
+    or bin crossing is pushed (:data:`EARLY_PASS`), at most every quarter of that interval (and never within
     :data:`PROPOSE_RETRY_HOURS`), and not while the load waits it. Its time is saved
     before it starts, so a tick killed during it does not run it again at once.
     """
@@ -1249,7 +1265,7 @@ def check(
     if every > 0 and finished is not None:
         by_clock = not _recent(last_pass, now, every)
         overdue = not _recent(last_pass, now, 2 * every)
-        early = any(n in fresh for n in ("memory", "disk", "bin")) and not _recent(
+        early = any(n in fresh for n in EARLY_PASS) and not _recent(
             last_pass, now, max(PROPOSE_RETRY_HOURS, every / 4)
         )
         due = (by_clock or early) and ("load" not in over or overdue)
@@ -1314,7 +1330,43 @@ def check(
     state["closed"] = closed[:CLOSED_KEPT]
     state["at"] = now
     _save_state(path, state)
+    if beacon is not None:
+        # After the save: the beacon may wait on a network copy, and a tick killed
+        # during it must not lose what was pushed.
+        before = state.get("beacon")
+        try:
+            state["beacon"] = dict(beacon(got, over, last=before))
+        except Exception as exc:  # noqa: BLE001 -- a beacon must never stop the tick
+            state["beacon"] = {
+                **(before if isinstance(before, Mapping) else {}),
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+        out["beacon"] = state["beacon"]
+        _save_state(path, state)
     return out
+
+
+def beacon_line(state: Mapping) -> str:
+    """One line on the beacon (``[guard] beacon``) when it has something to say: a
+    failure, a copy still owed, or a notice recorded this tick; else ``""``.
+
+    >>> beacon_line({'beacon': {'source': 'mac', 'notice': '', 'unsent': True,
+    ...                         'error': 'copy to h:/b: ValueError: refused'}})
+    'Beacon mac: copy to h:/b: ValueError: refused (a copy is owed)'
+    >>> beacon_line({}), beacon_line({'beacon': {'source': 'mac', 'notice': ''}})
+    ('', '')
+    """
+    b = state.get("beacon")
+    if not isinstance(b, Mapping):
+        return ""
+    bits = []
+    if b.get("error"):
+        bits.append(str(b["error"]))
+    elif b.get("notice"):
+        bits.append(f"recorded {b['notice']}" + (", copied" if b.get("copied") else ""))
+    if b.get("unsent"):
+        bits.append("(a copy is owed)")
+    return f"Beacon {b.get('source') or '?'}: " + " ".join(bits) if bits else ""
 
 
 def _push_body(
@@ -1481,6 +1533,8 @@ def render(state: Mapping, *, host: str = "") -> str:
     >>> '<script' in page, 'Load' in page
     (False, True)
     """
+    from crowsnest.pressure import number
+
     got = state.get("reading") or {}
     over = state.get("crossed") or {}
     load, mem = got.get("load") or {}, got.get("memory") or {}
@@ -1509,6 +1563,16 @@ def render(state: Mapping, *, host: str = "") -> str:
             f"{mem.get('available_percent', '?')}%",
             f"Claude sessions hold {round((mem.get('claude_mb') or 0) / 1024, 1)} GB "
             f"({mem.get('claude_percent', '?')}%)",
+        ),
+        fig(
+            "swap",
+            "Swap used",
+            (
+                f"{swap / GB:.1f} GB"
+                if (swap := number(mem.get("swap_used"))) is not None
+                else "?"
+            ),
+            "memory written out to disk; it shrinks only as processes exit",
         ),
         fig(
             "disk",
@@ -1555,6 +1619,7 @@ def render(state: Mapping, *, host: str = "") -> str:
         ),
         f"<h1>Resource guard{(' · ' + _e(host)) if host else ''}</h1>",
         f"<p class=meta>Read {_e(when)}. Close pass {_e(passed_text)}.</p>",
+        *([f"<p class=meta>{_e(said)}</p>"] if (said := beacon_line(state)) else []),
         "<div class=figs>" + "".join(figs) + "</div>",
         "<h2>Proposed (yours to run)</h2>",
         f"<pre>{_e(command)}</pre>"

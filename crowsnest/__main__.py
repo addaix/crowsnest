@@ -3359,6 +3359,10 @@ def guard_tick(*, home: str | None = None) -> str:
         lines += [f"  crossed: {why}" for why in checked["crossed"].values()]
         if checked.get("notified") is not None:
             lines.append(f"  pushed: {checked['notified']}")
+        from crowsnest.resources import beacon_line
+
+        if said := beacon_line(checked):
+            lines.append(f"  {said}")
         command = (checked.get("proposal") or {}).get("command")
         if command:
             lines.append(f"  proposed: {command}")

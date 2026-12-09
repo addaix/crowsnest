@@ -1864,6 +1864,29 @@ def _megabytes(value: Any, *, key: str) -> int:
     return int(amount * (1024 if found.group(2).upper() == "G" else 1))
 
 
+#: A beacon's source name: what Bosun's beacon tools accept, a subset of beaconry's own.
+BEACON_SOURCE = re.compile(r"[a-z][a-z0-9_-]{0,31}")
+
+
+def _beacon_to_ok(to: str) -> bool:
+    """Whether ``to`` can receive a beacon's history: ``""`` (nowhere), a
+    ``[user@]host:path`` with a path, or an absolute or ``~`` folder; never one that
+    starts with ``-``, which rsync would read as an option.
+
+    >>> [_beacon_to_ok(t) for t in ("", "me@box:/b/h", "~/b", "/b", "box:", "b", "-e x")]
+    [True, True, True, True, False, False, False]
+    """
+    from crowsnest.publish import is_remote
+
+    if not to:
+        return True
+    if to.startswith("-"):
+        return False
+    if is_remote(to):
+        return bool(to.split(":", 1)[1].strip())
+    return os.path.isabs(os.path.expanduser(to))
+
+
 @dataclass(frozen=True)
 class GuardSettings:
     """The ``[guard]`` table, validated: the spawn gate, the reaper and the OOM tiers.
@@ -1900,6 +1923,7 @@ class GuardSettings:
     disk_free_below_percent: float = 5.0
     disk_free_below_gb: float = 0.0
     bin_above_gb: float = 20.0
+    swap_above_gb: float = 0.0
     alert_every_hours: float = 6.0
     propose_every_hours: float = 24.0
     propose_idle_days: float = 3.0
@@ -1907,6 +1931,8 @@ class GuardSettings:
     scratch_roots: tuple[str, ...] = ()
     watch_queues: bool = True
     writers_window_hours: float = 3.0
+    beacon: str = ""
+    beacon_to: str = ""
     oom: dict = field(default_factory=lambda: dict(DFLT_OOM_TIERS))
 
     def __post_init__(self) -> None:
@@ -1967,6 +1993,7 @@ class GuardSettings:
             "disk_free_below_percent",
             "disk_free_below_gb",
             "bin_above_gb",
+            "swap_above_gb",
             "alert_every_hours",
             "propose_every_hours",
             "propose_idle_days",
@@ -1995,6 +2022,22 @@ class GuardSettings:
             raise ValueError(
                 f"writers_window_hours must be a number of hours above 0, not {w!r}"
             )
+        if not isinstance(self.beacon, str) or (
+            self.beacon and not BEACON_SOURCE.fullmatch(self.beacon)
+        ):
+            raise ValueError(
+                "beacon must be a source name of lowercase letters, digits, '_' and '-', "
+                f"starting with a letter (at most 32), not {self.beacon!r}"
+            )
+        if self.beacon and not self.resources:
+            raise ValueError("beacon needs resources = true: the beacon is its figures")
+        if not isinstance(self.beacon_to, str) or not _beacon_to_ok(self.beacon_to):
+            raise ValueError(
+                "beacon_to must be a [user@]host:/path or an absolute or ~ folder, "
+                f"not {self.beacon_to!r}"
+            )
+        if self.beacon_to and not self.beacon:
+            raise ValueError("beacon_to needs beacon: the source whose notices it copies")
         for flag in ("resources", "watch_queues"):
             if not isinstance(getattr(self, flag), bool):
                 raise ValueError(  # noqa: TRY004 -- see require_done below
@@ -2158,6 +2201,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         disk_free_below_percent = 5  # free space on the data volume that alerts (0 = never)
         disk_free_below_gb = 0     # the same in gigabytes (0 = never)
         bin_above_gb = 20          # the agents' bin size that alerts (0 = never)
+        swap_above_gb = 8          # swap in use that alerts (0 = never); macOS counts compressed memory as available, swap does not lie
         alert_every_hours = 6      # at most one push per figure this often, and only on a crossing
         propose_every_hours = 24   # how often the close pass (git over every idle session) runs; 0 = never
         propose_idle_days = 3      # a session idle this long whose ledger says nothing is proposed
@@ -2165,6 +2209,8 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         scratch_roots = ["~/Library/Caches"]  # folders whose largest children a disk alert names
         watch_queues = true        # alert when a lander or cadence on this machine stops ticking
         writers_window_hours = 3   # the report's biggest writers and free-space change cover this long
+        beacon = "mac"             # record memory, swap and disk as beaconry notices of this source (needs resources)
+        beacon_to = "user@host:/srv/beaconry/history"  # copy them to the machine that reads them
 
         [guard.oom]
         protected = -300
@@ -2206,6 +2252,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "disk_free_below_percent",
         "disk_free_below_gb",
         "bin_above_gb",
+        "swap_above_gb",
         "alert_every_hours",
         "propose_every_hours",
         "propose_idle_days",
@@ -2213,6 +2260,8 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "scratch_roots",
         "watch_queues",
         "writers_window_hours",
+        "beacon",
+        "beacon_to",
         "oom",
     }
     unknown = sorted(set(table) - known)
