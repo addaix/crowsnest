@@ -685,7 +685,9 @@ def test_a_held_message_a_rule_keeps_back_says_so_without_the_queues_mark(
     assert line.startswith("held for fixer by the per-session limit (1 to one session")
 
 
-def test_an_owner_message_a_rule_keeps_back_past_its_hold_is_a_dead_letter(remote, tmp_path):
+def test_an_owner_message_a_rule_keeps_back_past_its_hold_is_a_dead_letter(
+    remote, tmp_path
+):
     # Time a rule held it counts against the hold: never delivered stale, never stranded.
     rule = courier.per_session(1, minutes=60)
     hold = timedelta(minutes=30)

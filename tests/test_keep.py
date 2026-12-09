@@ -273,7 +273,9 @@ def test_a_pane_whose_shell_is_alive_is_no_claude():
     # macOS has no /proc: a live pid must never pass for claude (the review's case)
     rows = [(10, 1, "-zsh"), (11, 10, "sleep 100")]
     assert not keep._claude_under([10], table=lambda: rows)
-    rows.append((12, 10, "node /h/.npm/lib/node_modules/@anthropic-ai/claude-code/cli.js"))
+    rows.append(
+        (12, 10, "node /h/.npm/lib/node_modules/@anthropic-ai/claude-code/cli.js")
+    )
     assert keep._claude_under([10], table=lambda: rows)
 
 
