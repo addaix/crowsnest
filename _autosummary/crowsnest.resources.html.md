@@ -81,6 +81,7 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 | [`dflt_du`](#crowsnest.resources.dflt_du)(root, \*, timeout)                        | `root`'s children and their sizes in bytes (`du -sk` one level down), largest first; `[]` when `du` fails or outlasts `timeout`.                                                                                                                 |
 | [`dflt_important`](#crowsnest.resources.dflt_important)(path)                              | Finder's free space for `path`'s volume, in bytes (free plus purgeable); `None` off macOS or on any failure.                                                                                                                                     |
 | [`dflt_ps`](#crowsnest.resources.dflt_ps)()                                         | This machine's process table, one `ps` call; `""` on any failure.                                                                                                                                                                                |
+| [`dflt_queues`](#crowsnest.resources.dflt_queues)()                                     | This machine's landers and cadences ([`crowsnest.queues.read_all()`](crowsnest.queues.html.md#crowsnest.queues.read_all)), each with `stopped` set.                                                                           |
 | [`dflt_snapshots`](#crowsnest.resources.dflt_snapshots)()                                  | How many local Time Machine snapshots the data volume holds (macOS); `None` elsewhere.                                                                                                                                                           |
 | [`disk_figure`](#crowsnest.resources.disk_figure)([path, usage, important])             | The volume's free space two ways: `free_gb` (certain) and `free_with_purgeable_gb` (what Finder shows), with `purgeable_gb` between them.                                                                                                        |
 | [`is_claude`](#crowsnest.resources.is_claude)(command)                                | Whether a command line runs Claude Code (`crowsnest.guard._is_claude()`).                                                                                                                                                                        |
@@ -88,8 +89,9 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 | [`parse_ps`](#crowsnest.resources.parse_ps)(text)                                    | The lines of `ps -axww -o pid=,ppid=,rss=,pcpu=,etime=,command=`; a line it cannot read is skipped.                                                                                                                                              |
 | [`program_of`](#crowsnest.resources.program_of)(command)                               | A command line's program, and for an interpreter the script or module it runs.                                                                                                                                                                   |
 | [`proposal`](#crowsnest.resources.proposal)(found, got, settings, \*[, ...])         | The proposal for the person: close the sessions the reaper did not, and empty what has been in the bin `bin_keep_days` ([`command_of()`](#crowsnest.resources.command_of) makes it one line).                                        |
-| [`reading`](#crowsnest.resources.reading)(\*[, sessions, settings, ps, load, ...])  | One reading of the machine: `load`, `memory`, `disk`, `bin`, `claude` (the sessions' share) and `top` (all processes).                                                                                                                           |
+| [`reading`](#crowsnest.resources.reading)(\*[, sessions, settings, ps, load, ...])  | One reading of the machine: `load`, `memory`, `disk`, `bin`, `queues` (its landers and cadences), `claude` (the sessions' share) and `top` (all processes).                                                                                      |
 | [`render`](#crowsnest.resources.render)(state, \*[, host])                         | The guard's page: the figures, the sessions and processes by memory and CPU, what was closed and what is proposed.                                                                                                                               |
+| [`stalled_queues`](#crowsnest.resources.stalled_queues)(docs)                              | The queues that stopped ticking on their own: `stopped`, and not switched off.                                                                                                                                                                   |
 | [`still_proposed`](#crowsnest.resources.still_proposed)(prop, got, settings, \*, sessions) | A stored proposal brought up to date without a pass: a session is kept only while it is live with the registry status time it had at the pass (one that has done anything since, or is gone, drops out), and the bin's part follows the figures. |
 | [`top_processes`](#crowsnest.resources.top_processes)(procs, \*[, top])                   | The busiest and largest processes of all, by program name only.                                                                                                                                                                                  |
 
@@ -111,7 +113,7 @@ empty: the caches every Mac and Linux user has.
 
 Seconds all the `du` reads of one disk alert may take together.
 
-### crowsnest.resources.FIGURES *= ('load', 'memory', 'disk', 'bin')*
+### crowsnest.resources.FIGURES *= ('load', 'memory', 'disk', 'bin', 'queues')*
 
 The figures, in the order a push and the page give them.
 
@@ -335,6 +337,14 @@ This machine’s process table, one `ps` call; `""` on any failure.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### crowsnest.resources.dflt_queues()
+
+This machine’s landers and cadences ([`crowsnest.queues.read_all()`](crowsnest.queues.html.md#crowsnest.queues.read_all)), each with
+`stopped` set.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
 ### crowsnest.resources.dflt_snapshots()
 
 How many local Time Machine snapshots the data volume holds (macOS); `None` elsewhere.
@@ -446,10 +456,11 @@ that has done anything since, and a session not live now is not proposed.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.resources.reading(\*, sessions=(), settings=None, ps=<function dflt_ps>, load=<function load_figure>, memory=None, disk=<function disk_figure>, bin_list=<function dflt_bin_list>, now=None)
+### crowsnest.resources.reading(\*, sessions=(), settings=None, ps=<function dflt_ps>, load=<function load_figure>, memory=None, disk=<function disk_figure>, bin_list=<function dflt_bin_list>, queue_list=<function dflt_queues>, now=None)
 
-One reading of the machine: `load`, `memory`, `disk`, `bin`, `claude` (the
-sessions’ share) and `top` (all processes). A figure that cannot be read carries an
+One reading of the machine: `load`, `memory`, `disk`, `bin`, `queues`
+(its landers and cadences), `claude` (the sessions’ share) and `top` (all
+processes). A figure that cannot be read carries an
 `error` (or is `None` for a missing bin tool); a reading never raises.
 
 * **Return type:**
@@ -469,6 +480,20 @@ was closed and what is proposed. Self-contained: no script, no request anywhere.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.resources.stalled_queues(docs)
+
+The queues that stopped ticking on their own: `stopped`, and not switched off.
+
+```pycon
+>>> stalled_queues([{'name': 'a', 'stopped': True, 'state': 'validating'},
+...                 {'name': 'b', 'stopped': True, 'state': 'off'},
+...                 {'name': 'c', 'stopped': False}, 'junk'])
+[{'name': 'a', 'stopped': True, 'state': 'validating'}]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### crowsnest.resources.still_proposed(prop, got, settings, , sessions)
 

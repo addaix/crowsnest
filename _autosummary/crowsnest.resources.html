@@ -186,6 +186,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.resources.dflt_du"><code class="docutils literal notranslate"><span class="pre">dflt_du()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.dflt_important"><code class="docutils literal notranslate"><span class="pre">dflt_important()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.dflt_ps"><code class="docutils literal notranslate"><span class="pre">dflt_ps()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.resources.dflt_queues"><code class="docutils literal notranslate"><span class="pre">dflt_queues()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.dflt_snapshots"><code class="docutils literal notranslate"><span class="pre">dflt_snapshots()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.disk_figure"><code class="docutils literal notranslate"><span class="pre">disk_figure()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.is_claude"><code class="docutils literal notranslate"><span class="pre">is_claude()</span></code></a></li>
@@ -195,6 +196,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.resources.proposal"><code class="docutils literal notranslate"><span class="pre">proposal()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.reading"><code class="docutils literal notranslate"><span class="pre">reading()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.render"><code class="docutils literal notranslate"><span class="pre">render()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.resources.stalled_queues"><code class="docutils literal notranslate"><span class="pre">stalled_queues()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.still_proposed"><code class="docutils literal notranslate"><span class="pre">still_proposed()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.top_processes"><code class="docutils literal notranslate"><span class="pre">top_processes()</span></code></a></li>
 </ul>
@@ -365,32 +367,38 @@ has been in the bin for <code class="docutils literal notranslate"><span class="
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.dflt_ps" title="crowsnest.resources.dflt_ps"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_ps</span></code></a>()</p></td>
 <td><p>This machine's process table, one <code class="docutils literal notranslate"><span class="pre">ps</span></code> call; <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> on any failure.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.dflt_snapshots" title="crowsnest.resources.dflt_snapshots"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_snapshots</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.dflt_queues" title="crowsnest.resources.dflt_queues"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_queues</span></code></a>()</p></td>
+<td><p>This machine's landers and cadences (<a class="reference internal" href="crowsnest.queues.html#crowsnest.queues.read_all" title="crowsnest.queues.read_all"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.queues.read_all()</span></code></a>), each with <code class="docutils literal notranslate"><span class="pre">stopped</span></code> set.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.dflt_snapshots" title="crowsnest.resources.dflt_snapshots"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_snapshots</span></code></a>()</p></td>
 <td><p>How many local Time Machine snapshots the data volume holds (macOS); <code class="docutils literal notranslate"><span class="pre">None</span></code> elsewhere.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.disk_figure" title="crowsnest.resources.disk_figure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">disk_figure</span></code></a>([path, usage, important])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.disk_figure" title="crowsnest.resources.disk_figure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">disk_figure</span></code></a>([path, usage, important])</p></td>
 <td><p>The volume's free space two ways: <code class="docutils literal notranslate"><span class="pre">free_gb</span></code> (certain) and <code class="docutils literal notranslate"><span class="pre">free_with_purgeable_gb</span></code> (what Finder shows), with <code class="docutils literal notranslate"><span class="pre">purgeable_gb</span></code> between them.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.is_claude" title="crowsnest.resources.is_claude"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_claude</span></code></a>(command)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.is_claude" title="crowsnest.resources.is_claude"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_claude</span></code></a>(command)</p></td>
 <td><p>Whether a command line runs Claude Code (<code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard._is_claude()</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.load_figure" title="crowsnest.resources.load_figure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_figure</span></code></a>(*[, getloadavg, cores])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.load_figure" title="crowsnest.resources.load_figure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_figure</span></code></a>(*[, getloadavg, cores])</p></td>
 <td><p>The load averages and the 5-minute one per core.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.parse_ps" title="crowsnest.resources.parse_ps"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_ps</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.parse_ps" title="crowsnest.resources.parse_ps"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_ps</span></code></a>(text)</p></td>
 <td><p>The lines of <code class="docutils literal notranslate"><span class="pre">ps</span> <span class="pre">-axww</span> <span class="pre">-o</span> <span class="pre">pid=,ppid=,rss=,pcpu=,etime=,command=</span></code>; a line it cannot read is skipped.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.program_of" title="crowsnest.resources.program_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">program_of</span></code></a>(command)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.program_of" title="crowsnest.resources.program_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">program_of</span></code></a>(command)</p></td>
 <td><p>A command line's program, and for an interpreter the script or module it runs.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.proposal" title="crowsnest.resources.proposal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">proposal</span></code></a>(found, got, settings, *[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.proposal" title="crowsnest.resources.proposal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">proposal</span></code></a>(found, got, settings, *[, ...])</p></td>
 <td><p>The proposal for the person: close the sessions the reaper did not, and empty what has been in the bin <code class="docutils literal notranslate"><span class="pre">bin_keep_days</span></code> (<a class="reference internal" href="#crowsnest.resources.command_of" title="crowsnest.resources.command_of"><code class="xref py py-func docutils literal notranslate"><span class="pre">command_of()</span></code></a> makes it one line).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.reading" title="crowsnest.resources.reading"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reading</span></code></a>(*[, sessions, settings, ps, load, ...])</p></td>
-<td><p>One reading of the machine: <code class="docutils literal notranslate"><span class="pre">load</span></code>, <code class="docutils literal notranslate"><span class="pre">memory</span></code>, <code class="docutils literal notranslate"><span class="pre">disk</span></code>, <code class="docutils literal notranslate"><span class="pre">bin</span></code>, <code class="docutils literal notranslate"><span class="pre">claude</span></code> (the sessions' share) and <code class="docutils literal notranslate"><span class="pre">top</span></code> (all processes).</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.reading" title="crowsnest.resources.reading"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reading</span></code></a>(*[, sessions, settings, ps, load, ...])</p></td>
+<td><p>One reading of the machine: <code class="docutils literal notranslate"><span class="pre">load</span></code>, <code class="docutils literal notranslate"><span class="pre">memory</span></code>, <code class="docutils literal notranslate"><span class="pre">disk</span></code>, <code class="docutils literal notranslate"><span class="pre">bin</span></code>, <code class="docutils literal notranslate"><span class="pre">queues</span></code> (its landers and cadences), <code class="docutils literal notranslate"><span class="pre">claude</span></code> (the sessions' share) and <code class="docutils literal notranslate"><span class="pre">top</span></code> (all processes).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.render" title="crowsnest.resources.render"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code></a>(state, *[, host])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.render" title="crowsnest.resources.render"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code></a>(state, *[, host])</p></td>
 <td><p>The guard's page: the figures, the sessions and processes by memory and CPU, what was closed and what is proposed.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.stalled_queues" title="crowsnest.resources.stalled_queues"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stalled_queues</span></code></a>(docs)</p></td>
+<td><p>The queues that stopped ticking on their own: <code class="docutils literal notranslate"><span class="pre">stopped</span></code>, and not switched off.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.still_proposed" title="crowsnest.resources.still_proposed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">still_proposed</span></code></a>(prop, got, settings, *, sessions)</p></td>
 <td><p>A stored proposal brought up to date without a pass: a session is kept only while it is live with the registry status time it had at the pass (one that has done anything since, or is gone, drops out), and the bin's part follows the figures.</p></td>
@@ -432,7 +440,7 @@ empty: the caches every Mac and Linux user has.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.resources.FIGURES">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">FIGURES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('load',</span> <span class="pre">'memory',</span> <span class="pre">'disk',</span> <span class="pre">'bin')</span></span><a class="headerlink" href="#crowsnest.resources.FIGURES" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">FIGURES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('load',</span> <span class="pre">'memory',</span> <span class="pre">'disk',</span> <span class="pre">'bin',</span> <span class="pre">'queues')</span></span><a class="headerlink" href="#crowsnest.resources.FIGURES" title="Link to this definition">#</a></dt>
 <dd><p>The figures, in the order a push and the page give them.</p>
 </dd></dl>
 
@@ -705,6 +713,18 @@ off macOS or on any failure.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.resources.dflt_queues">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">dflt_queues</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/resources.html#dflt_queues"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.resources.dflt_queues" title="Link to this definition">#</a></dt>
+<dd><p>This machine’s landers and cadences (<a class="reference internal" href="crowsnest.queues.html#crowsnest.queues.read_all" title="crowsnest.queues.read_all"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.queues.read_all()</span></code></a>), each with
+<code class="docutils literal notranslate"><span class="pre">stopped</span></code> set.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.resources.dflt_snapshots">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">dflt_snapshots</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/resources.html#dflt_snapshots"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.resources.dflt_snapshots" title="Link to this definition">#</a></dt>
 <dd><p>How many local Time Machine snapshots the data volume holds (macOS); <code class="docutils literal notranslate"><span class="pre">None</span></code> elsewhere.</p>
@@ -838,9 +858,10 @@ that has done anything since, and a session not live now is not proposed.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.resources.reading">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">reading</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_ps&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">load</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">load_figure&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">disk</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">disk_figure&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bin_list</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_bin_list&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/resources.html#reading"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.resources.reading" title="Link to this definition">#</a></dt>
-<dd><p>One reading of the machine: <code class="docutils literal notranslate"><span class="pre">load</span></code>, <code class="docutils literal notranslate"><span class="pre">memory</span></code>, <code class="docutils literal notranslate"><span class="pre">disk</span></code>, <code class="docutils literal notranslate"><span class="pre">bin</span></code>, <code class="docutils literal notranslate"><span class="pre">claude</span></code> (the
-sessions’ share) and <code class="docutils literal notranslate"><span class="pre">top</span></code> (all processes). A figure that cannot be read carries an
+<span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">reading</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_ps&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">load</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">load_figure&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">disk</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">disk_figure&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bin_list</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_bin_list&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">queue_list</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_queues&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/resources.html#reading"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.resources.reading" title="Link to this definition">#</a></dt>
+<dd><p>One reading of the machine: <code class="docutils literal notranslate"><span class="pre">load</span></code>, <code class="docutils literal notranslate"><span class="pre">memory</span></code>, <code class="docutils literal notranslate"><span class="pre">disk</span></code>, <code class="docutils literal notranslate"><span class="pre">bin</span></code>, <code class="docutils literal notranslate"><span class="pre">queues</span></code>
+(its landers and cadences), <code class="docutils literal notranslate"><span class="pre">claude</span></code> (the sessions’ share) and <code class="docutils literal notranslate"><span class="pre">top</span></code> (all
+processes). A figure that cannot be read carries an
 <code class="docutils literal notranslate"><span class="pre">error</span></code> (or is <code class="docutils literal notranslate"><span class="pre">None</span></code> for a missing bin tool); a reading never raises.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -863,6 +884,23 @@ was closed and what is proposed. Self-contained: no script, no request anywhere.
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.resources.stalled_queues">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">stalled_queues</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">docs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/resources.html#stalled_queues"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.resources.stalled_queues" title="Link to this definition">#</a></dt>
+<dd><p>The queues that stopped ticking on their own: <code class="docutils literal notranslate"><span class="pre">stopped</span></code>, and not switched off.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">stalled_queues</span><span class="p">([{</span><span class="s1">'name'</span><span class="p">:</span> <span class="s1">'a'</span><span class="p">,</span> <span class="s1">'stopped'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'state'</span><span class="p">:</span> <span class="s1">'validating'</span><span class="p">},</span>
+</span><span data-line="2"><span class="gp">... </span>                <span class="p">{</span><span class="s1">'name'</span><span class="p">:</span> <span class="s1">'b'</span><span class="p">,</span> <span class="s1">'stopped'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'state'</span><span class="p">:</span> <span class="s1">'off'</span><span class="p">},</span>
+</span><span data-line="3"><span class="gp">... </span>                <span class="p">{</span><span class="s1">'name'</span><span class="p">:</span> <span class="s1">'c'</span><span class="p">,</span> <span class="s1">'stopped'</span><span class="p">:</span> <span class="kc">False</span><span class="p">},</span> <span class="s1">'junk'</span><span class="p">])</span>
+</span><span data-line="4"><span class="go">[{'name': 'a', 'stopped': True, 'state': 'validating'}]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -948,7 +986,7 @@ anything since, or is gone, drops out), and the bin’s part follows the figures
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=2e600d4a"></script>
+      <script src="../_static/documentation_options.js?v=19988720"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

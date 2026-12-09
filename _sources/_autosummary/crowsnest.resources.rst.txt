@@ -35,6 +35,7 @@ crowsnest.resources
       dflt_du
       dflt_important
       dflt_ps
+      dflt_queues
       dflt_snapshots
       disk_figure
       is_claude
@@ -44,6 +45,7 @@ crowsnest.resources
       proposal
       reading
       render
+      stalled_queues
       still_proposed
       top_processes
    
