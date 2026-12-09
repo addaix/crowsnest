@@ -1,0 +1,504 @@
+# crowsnest.resources
+
+The resource guard (#381): load, memory and disk, with the Claude sessions’ share of each.
+
+A machine running dozens of Claude Code sessions runs short of three things, often at
+once: CPU (a load average of 60 to 145 on a ten-core Mac held up a merge queue), memory
+(each idle session keeps a few hundred megabytes) and disk (a data volume at 99%, with an
+agents’ recycle bin larger than the free space). Nothing alerted on any of them. This
+module reads all three every `crowsnest guard tick` when `[guard] resources = true`,
+pushes once when one crosses its threshold, and keeps one proposal for the person.
+
+The reading ([`reading()`](#crowsnest.resources.reading)), cheap enough for every tick (about a second)
+
+> * **load**: the 1, 5 and 15-minute load averages and the 5-minute figure per core;
+> * **memory**: [`crowsnest.pressure.reading()`](crowsnest.pressure.html.md#crowsnest.pressure.reading) (available percent, pressure level);
+> * **disk**: the data volume’s `free` space (what `df` shows and what a program can
+>   count on) and, on macOS, `free_with_purgeable` (what Finder shows: free plus what
+>   the system can purge on demand, local snapshots and caches;
+>   `NSURLVolumeAvailableCapacityForImportantUsageKey`, read through `osascript`).
+>   The two differ by tens of gigabytes on a full Mac, and only `free` is certain;
+> * **bin**: the agents’ recycle bin (`agent-trash list --json`): items, size, oldest;
+> * **processes**: one `ps` read, grouped into Claude process trees (each `claude`
+>   process and everything under it). Each live session’s tree is its share of memory
+>   (resident size) and CPU; the trees no live session owns are listed as
+>   `unregistered` (a headless `claude -p`, a scheduled agent) and, when their parent
+>   is gone (`ppid` 1), as orphans. The top processes overall come with them, so a
+>   load that is not Claude’s (a sync client, an indexer) is named too.
+
+Thresholds (`[guard]`, see [`crowsnest.config.GuardSettings`](crowsnest.config.html.md#crowsnest.config.GuardSettings))
+: `load_per_core_above`, `pressure_below_percent` (memory, the key the older pressure
+  check used), `disk_free_below_percent` / `disk_free_below_gb` (on `free`) and
+  `bin_above_gb`; `0` turns one off. A figure is pushed when it crosses, once, and
+  again only after it has cleared and crossed anew, at most every
+  `alert_every_hours`: never one push per tick. A disk alert names its causes: the
+  bin, the local snapshots, what is purgeable, and the largest folders under
+  `scratch_roots` (`du`, bounded, only when the disk crosses).
+
+What it may do on its own
+: Read, list, and, through the reaper, close what the reaper already calls safe
+  (`[guard] reap = "apply"`, at most `max_closes`). The close pass reads git for
+  every idle session (measured: six minutes of CPU for eighty-five sessions), so it runs
+  at most every `propose_every_hours`, put off while the load is over its threshold
+  (until twice that), and when memory, disk or the bin newly crosses. Everything else is one
+  **proposal**, a single command line for the person: closing the sessions the reaper
+  may not close alone (finished ones over `max_closes`, ones that said they can be
+  archived, and ones idle for `propose_idle_days` whose ledger says nothing: `crowsnest
+  close` checks each again when it runs, and each can be resumed), and emptying what
+  has been in the bin for `bin_keep_days`. Emptying the bin is always the person’s.
+
+State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
+([`render()`](#crowsnest.resources.render)). Seams: `ps=`, `load=`, `memory=`, `disk=`, `bin_list=`,
+`du=`, `snapshots=` on the readers, `finished=` / `reap=` / `notify=` /
+`state_path=` / `now=` on [`check()`](#crowsnest.resources.check).
+
+### Module Attributes
+
+| [`GB`](#crowsnest.resources.GB)                  | Bytes in a gigabyte, as Finder and `df -H` count them.                                                                            |
+|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| [`READ_TIMEOUT_S`](#crowsnest.resources.READ_TIMEOUT_S)      | Seconds a `ps`, `osascript`, `agent-trash` or `tmutil` read may take.                                                             |
+| [`DU_BUDGET_S`](#crowsnest.resources.DU_BUDGET_S)         | Seconds all the `du` reads of one disk alert may take together.                                                                   |
+| [`TOP`](#crowsnest.resources.TOP)                 | How many sessions, processes and folders a reading, a push and the page name.                                                     |
+| [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_SCRATCH_ROOTS)  | Folders whose largest children a disk alert names when `[guard] scratch_roots` is empty: the caches every Mac and Linux user has. |
+| [`PROPOSE_RETRY_HOURS`](#crowsnest.resources.PROPOSE_RETRY_HOURS) | How long after a figure crossed the close pass may run again for it (a new crossing right after a pass does not start another).   |
+| [`FIGURES`](#crowsnest.resources.FIGURES)             | The figures, in the order a push and the page give them.                                                                          |
+| [`CLOSED_KEPT`](#crowsnest.resources.CLOSED_KEPT)         | How many closes the page lists.                                                                                                   |
+| [`INTERPRETERS`](#crowsnest.resources.INTERPRETERS)        | `python` alone says nothing about the load.                                                                                       |
+
+### Functions
+
+| [`bin_figure`](#crowsnest.resources.bin_figure)(\*[, bin_list, keep_days, now])        | The bin's items, size and oldest item, and how much has been there `keep_days`.                                                                                                                                                                  |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`causes`](#crowsnest.resources.causes)(got, \*[, roots, du, snapshots, ...])      | What fills the disk: the bin, what is purgeable, the local snapshots, and the largest folders under `roots` (default [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_SCRATCH_ROOTS)), within `budget_s`.                                    |
+| [`check`](#crowsnest.resources.check)(settings, \*[, sessions, read, ...])        | One resource check: read, decide which figures crossed, run the close pass when it is due, push once per crossing, and keep the state the page renders.                                                                                          |
+| [`claude_trees`](#crowsnest.resources.claude_trees)(procs, \*[, claude, roots])          | Each process tree a Claude process heads, with everything under it.                                                                                                                                                                              |
+| [`claude_usage`](#crowsnest.resources.claude_usage)(procs, sessions, \*[, claude, top])  | The Claude trees' share of memory and CPU, by live session, with the trees no live session owns.                                                                                                                                                 |
+| [`command_of`](#crowsnest.resources.command_of)(prop)                                  | The proposal as the one line the person runs (its parts joined with <br/><br/>```<br/>``<br/>```<br/><br/>; <br/><br/>```<br/>``<br/>```<br/><br/>).                                                                                             |
+| [`count_snapshots`](#crowsnest.resources.count_snapshots)(text)                             | The snapshots `tmutil listlocalsnapshots` lists, under its header line.                                                                                                                                                                          |
+| [`crossed`](#crowsnest.resources.crossed)(got, settings)                            | Each figure past its threshold, with why; a threshold of `0` is off.                                                                                                                                                                             |
+| [`data_volume`](#crowsnest.resources.data_volume)()                                     | The folder whose volume holds the person's data: `/System/Volumes/Data` on a Mac (`/` there is the sealed system volume), else the home folder.                                                                                                  |
+| [`dflt_bin_list`](#crowsnest.resources.dflt_bin_list)()                                   | `agent-trash list --json`; `None` when there is no bin tool or it fails.                                                                                                                                                                         |
+| [`dflt_du`](#crowsnest.resources.dflt_du)(root, \*, timeout)                        | `root`'s children and their sizes in bytes (`du -sk` one level down), largest first; `[]` when `du` fails or outlasts `timeout`.                                                                                                                 |
+| [`dflt_important`](#crowsnest.resources.dflt_important)(path)                              | Finder's free space for `path`'s volume, in bytes (free plus purgeable); `None` off macOS or on any failure.                                                                                                                                     |
+| [`dflt_ps`](#crowsnest.resources.dflt_ps)()                                         | This machine's process table, one `ps` call; `""` on any failure.                                                                                                                                                                                |
+| [`dflt_snapshots`](#crowsnest.resources.dflt_snapshots)()                                  | How many local Time Machine snapshots the data volume holds (macOS); `None` elsewhere.                                                                                                                                                           |
+| [`disk_figure`](#crowsnest.resources.disk_figure)([path, usage, important])             | The volume's free space two ways: `free_gb` (certain) and `free_with_purgeable_gb` (what Finder shows), with `purgeable_gb` between them.                                                                                                        |
+| [`is_claude`](#crowsnest.resources.is_claude)(command)                                | Whether a command line runs Claude Code (`crowsnest.guard._is_claude()`).                                                                                                                                                                        |
+| [`load_figure`](#crowsnest.resources.load_figure)(\*[, getloadavg, cores])              | The load averages and the 5-minute one per core.                                                                                                                                                                                                 |
+| [`parse_ps`](#crowsnest.resources.parse_ps)(text)                                    | The lines of `ps -axww -o pid=,ppid=,rss=,pcpu=,etime=,command=`; a line it cannot read is skipped.                                                                                                                                              |
+| [`program_of`](#crowsnest.resources.program_of)(command)                               | A command line's program, and for an interpreter the script or module it runs.                                                                                                                                                                   |
+| [`proposal`](#crowsnest.resources.proposal)(found, got, settings, \*[, ...])         | The proposal for the person: close the sessions the reaper did not, and empty what has been in the bin `bin_keep_days` ([`command_of()`](#crowsnest.resources.command_of) makes it one line).                                        |
+| [`reading`](#crowsnest.resources.reading)(\*[, sessions, settings, ps, load, ...])  | One reading of the machine: `load`, `memory`, `disk`, `bin`, `claude` (the sessions' share) and `top` (all processes).                                                                                                                           |
+| [`render`](#crowsnest.resources.render)(state, \*[, host])                         | The guard's page: the figures, the sessions and processes by memory and CPU, what was closed and what is proposed.                                                                                                                               |
+| [`still_proposed`](#crowsnest.resources.still_proposed)(prop, got, settings, \*, sessions) | A stored proposal brought up to date without a pass: a session is kept only while it is live with the registry status time it had at the pass (one that has done anything since, or is gone, drops out), and the bin's part follows the figures. |
+| [`top_processes`](#crowsnest.resources.top_processes)(procs, \*[, top])                   | The busiest and largest processes of all, by program name only.                                                                                                                                                                                  |
+
+### Classes
+
+| [`Proc`](#crowsnest.resources.Proc)(pid, ppid, rss_kb, cpu, age_s, command)   | One line of `ps`: sizes in kilobytes, `cpu` in percent of one core.   |
+|-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+
+### crowsnest.resources.CLOSED_KEPT *= 20*
+
+How many closes the page lists.
+
+### crowsnest.resources.DFLT_SCRATCH_ROOTS *= ('~/Library/Caches', '~/.cache')*
+
+Folders whose largest children a disk alert names when `[guard] scratch_roots` is
+empty: the caches every Mac and Linux user has.
+
+### crowsnest.resources.DU_BUDGET_S *= 90.0*
+
+Seconds all the `du` reads of one disk alert may take together.
+
+### crowsnest.resources.FIGURES *= ('load', 'memory', 'disk', 'bin')*
+
+The figures, in the order a push and the page give them.
+
+### crowsnest.resources.GB *= 1000000000*
+
+Bytes in a gigabyte, as Finder and `df -H` count them.
+
+### crowsnest.resources.INTERPRETERS *= ('python', 'node', 'ruby', 'perl', 'bash', 'sh', 'zsh', 'uv', 'deno', 'bun')*
+
+`python` alone says nothing about the load.
+
+* **Type:**
+  Programs named by what they run
+
+### crowsnest.resources.PROPOSE_RETRY_HOURS *= 1.0*
+
+How long after a figure crossed the close pass may run again for it (a new crossing
+right after a pass does not start another).
+
+### *class* crowsnest.resources.Proc(pid, ppid, rss_kb, cpu, age_s, command)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One line of `ps`: sizes in kilobytes, `cpu` in percent of one core.
+
+#### *property* program *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The program’s file name, without its arguments or folder; for an interpreter,
+the script or module it runs too ([`program_of()`](#crowsnest.resources.program_of)).
+
+### crowsnest.resources.READ_TIMEOUT_S *= 20.0*
+
+Seconds a `ps`, `osascript`, `agent-trash` or `tmutil` read may take.
+
+### crowsnest.resources.TOP *= 5*
+
+How many sessions, processes and folders a reading, a push and the page name.
+
+### crowsnest.resources.bin_figure(\*, bin_list=<function dflt_bin_list>, keep_days=7, now=None)
+
+The bin’s items, size and oldest item, and how much has been there `keep_days`.
+
+```pycon
+>>> day = 86400
+>>> got = bin_figure(bin_list=lambda: [{'size': 3 * GB, 'deleted': '2026-01-01T00:00:00'},
+...                                    {'size': GB, 'deleted': '2026-01-09T00:00:00'}],
+...                  keep_days=7, now=_epoch('2026-01-10T00:00:00'))
+>>> got['items'], got['gb'], got['oldest_days'], got['older_gb']
+(2, 4.0, 9.0, 3.0)
+>>> bin_figure(bin_list=lambda: None) is None
+True
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.resources.causes(got, \*, roots=(), du=<function dflt_du>, snapshots=<function dflt_snapshots>, budget_s=90.0, top=5)
+
+What fills the disk: the bin, what is purgeable, the local snapshots, and the largest
+folders under `roots` (default [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_SCRATCH_ROOTS)), within `budget_s`.
+
+```pycon
+>>> causes({'bin': {'gb': 79.0}, 'disk': {'purgeable_gb': 137.0}}, roots=['/r'],
+...        du=lambda r, timeout: [('/r/big', 40 * GB), ('/r/small', GB)],
+...        snapshots=lambda: 24, top=1)['largest']
+[{'path': '/r/big', 'gb': 40.0}]
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.resources.check(settings, , sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, state_path, host='', now=None)
+
+One resource check: read, decide which figures crossed, run the close pass when it
+is due, push once per crossing, and keep the state the page renders.
+
+`finished` (`() -> crowsnest.guard.finished()`) is the close pass; `None` runs
+none (`reap = "off"`), and only the bin is ever proposed. `reap` (`(session ids)
+-> crowsnest.guard.reap()`), given only in `reap = "apply"` mode, closes what the
+reaper itself calls safe among the finished ones. `notify(title, body) -> bool` is
+the push. `causes_of(reading)` names a full disk’s causes, once per crossing.
+
+The pass runs every `propose_every_hours` (`0`: never), waits while the load is
+over its threshold until it is twice overdue, and runs early when a memory, disk or
+bin crossing is pushed, at most every quarter of that interval (and never within
+[`PROPOSE_RETRY_HOURS`](#crowsnest.resources.PROPOSE_RETRY_HOURS)), and not while the load waits it. Its time is saved
+before it starts, so a tick killed during it does not run it again at once.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.resources.claude_trees(procs, \*, claude=<function is_claude>, roots=())
+
+Each process tree a Claude process heads, with everything under it.
+
+A tree’s head is a registered session’s pid (`roots`), whatever its command line
+says, or a Claude process no other head is above. A tree stops where another head’s
+begins, so a session started from inside another one is its own tree.
+
+```pycon
+>>> procs = parse_ps(' 1 0 1 0 1:00 launchd\n 10 1 100 1 1:00 claude\n'
+...                  ' 11 10 50 2 1:00 node mcp\n 12 11 5 0 1:00 claude -p\n'
+...                  ' 13 10 7 0 1:00 claude --resume y\n 20 1 70 0 1:00 zsh\n')
+>>> is_c = lambda c: c.startswith('claude')
+>>> {r: [p.pid for p in t] for r, t in claude_trees(procs, claude=is_c).items()}
+{10: [10, 11, 13, 12]}
+>>> {r: [p.pid for p in t] for r, t in claude_trees(procs, claude=is_c, roots={10, 13}).items()}
+{10: [10, 11, 12], 13: [13]}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Proc`](#crowsnest.resources.Proc)]]
+
+### crowsnest.resources.claude_usage(procs, sessions, \*, claude=<function is_claude>, top=5)
+
+The Claude trees’ share of memory and CPU, by live session, with the trees no live
+session owns. `sessions` are [`crowsnest.registry.LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession)-like (`pid`,
+`label`, `session_id`, `status`).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.resources.command_of(prop)
+
+The proposal as the one line the person runs (its parts joined with 
+
+```
+``
+```
+
+; 
+
+```
+``
+```
+
+).
+
+```pycon
+>>> command_of({'sessions': [{'session_id': 'a b'}], 'archivable': [],
+...             'bin': {'command': 'agent-trash empty --yes'}})
+"crowsnest close -- 'a b'; agent-trash empty --yes"
+>>> command_of({})
+''
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.resources.count_snapshots(text)
+
+The snapshots `tmutil listlocalsnapshots` lists, under its header line.
+
+```pycon
+>>> count_snapshots('Snapshots for volume group containing disk /:\n'
+...                 'com.apple.TimeMachine.2026-12-08-162408.local\n'
+...                 'com.apple.TimeMachine.2026-12-08-172408.local\n')
+2
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### crowsnest.resources.crossed(got, settings)
+
+Each figure past its threshold, with why; a threshold of `0` is off.
+
+```pycon
+>>> from crowsnest.config import GuardSettings
+>>> s = GuardSettings(resources=True, pressure_below_percent=10)
+>>> got = crossed({'load': {'per_core': 6.1, '5m': 61, 'cores': 10},
+...                'memory': {'available_percent': 72.0},
+...                'disk': {'free_gb': 67.0, 'free_percent': 1.7,
+...                         'free_with_purgeable_gb': 204.0},
+...                'bin': {'gb': 79.0}}, s)
+>>> for why in got.values():
+...     print(why)
+load 61 on 10 cores (6.1 per core > 4)
+disk 67 GB free (1.7% < 5%); 204 GB with purgeable space
+the agents' bin holds 79 GB (> 20 GB)
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.resources.data_volume()
+
+The folder whose volume holds the person’s data: `/System/Volumes/Data` on a Mac
+(`/` there is the sealed system volume), else the home folder.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.resources.dflt_bin_list()
+
+`agent-trash list --json`; `None` when there is no bin tool or it fails.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.resources.dflt_du(root, , timeout)
+
+`root`’s children and their sizes in bytes (`du -sk` one level down), largest
+first; `[]` when `du` fails or outlasts `timeout`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]]
+
+### crowsnest.resources.dflt_important(path)
+
+Finder’s free space for `path`’s volume, in bytes (free plus purgeable); `None`
+off macOS or on any failure.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.resources.dflt_ps()
+
+This machine’s process table, one `ps` call; `""` on any failure.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.resources.dflt_snapshots()
+
+How many local Time Machine snapshots the data volume holds (macOS); `None` elsewhere.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.resources.disk_figure(path=None, \*, usage=<function disk_usage>, important=<function dflt_important>)
+
+The volume’s free space two ways: `free_gb` (certain) and `free_with_purgeable_gb`
+(what Finder shows), with `purgeable_gb` between them.
+
+```pycon
+>>> from collections import namedtuple
+>>> U = namedtuple('U', 'total used free')
+>>> got = disk_figure('/d', usage=lambda p: U(4000 * GB, 3933 * GB, 67 * GB),
+...                   important=lambda p: 204 * GB)
+>>> got['free_gb'], got['free_percent'], got['free_with_purgeable_gb'], got['purgeable_gb']
+(67.0, 1.7, 204.0, 137.0)
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.resources.is_claude(command)
+
+Whether a command line runs Claude Code (`crowsnest.guard._is_claude()`).
+
+```pycon
+>>> is_claude('/Users/a/.local/bin/claude --resume x'), is_claude('/bin/zsh -c claude')
+(True, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.resources.load_figure(\*, getloadavg=<function \_getloadavg>, cores=<built-in function cpu_count>)
+
+The load averages and the 5-minute one per core.
+
+```pycon
+>>> load_figure(getloadavg=lambda: (60.0, 40.0, 20.0), cores=lambda: 10)['per_core']
+4.0
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.resources.parse_ps(text)
+
+The lines of `ps -axww -o pid=,ppid=,rss=,pcpu=,etime=,command=`; a line it cannot
+read is skipped.
+
+```pycon
+>>> [p.program for p in parse_ps('  1 0 100 0.0 3-00:00:00 /sbin/launchd\n'
+...                              ' 42 1 2048 12.5 05:00 /usr/bin/claude --resume x\n'
+...                              'junk\n')]
+['launchd', 'claude']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Proc`](#crowsnest.resources.Proc)]
+
+### crowsnest.resources.program_of(command)
+
+A command line’s program, and for an interpreter the script or module it runs.
+
+```pycon
+>>> program_of('/usr/bin/python3.12 /x/bin/crowsnest publish --all-homes')
+'python3.12 crowsnest publish'
+>>> program_of('python -m pytest -q'), program_of('/Applications/Dropbox.app/Contents/MacOS/Dropbox /x')
+('python -m pytest', 'Dropbox')
+>>> program_of('node (vitest 2)')
+'node (vitest 2)'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.resources.proposal(found, got, settings, , sessions=(), closed=())
+
+The proposal for the person: close the sessions the reaper did not, and empty what
+has been in the bin `bin_keep_days` ([`command_of()`](#crowsnest.resources.command_of) makes it one line).
+
+`found` is [`crowsnest.guard.finished()`](crowsnest.guard.html.md#crowsnest.guard.finished)’s answer (`None`: not looked at this
+time). Proposed for closing: its finished sessions the reaper did not close, the ones
+idle `propose_idle_days` or more that it lists for review (their ledger does not say
+they are done), oldest first, and, as a part of its own, the ones that said they can
+be archived. `closed` (ids the reaper just closed) are left out. Each entry keeps
+the session’s registry status time from `sessions`: [`still_proposed()`](#crowsnest.resources.still_proposed) drops one
+that has done anything since, and a session not live now is not proposed.
+
+```pycon
+>>> from types import SimpleNamespace as S
+>>> from crowsnest.config import GuardSettings
+>>> s = GuardSettings(resources=True)
+>>> plan = [{'session': {'session_id': i, 'name': n, 'idle_hours': h}}
+...         for i, n, h in (('a', 'x', 100), ('b', 'y', 10), ('c', 'z', 200))]
+>>> live = [S(session_id=i, status_since=1.0) for i in 'abc']
+>>> got = proposal({'finished': [], 'review': ['a', 'b', 'c'], 'archivable': [],
+...                 'plan': plan}, {'bin': {'gb': 79.0, 'older_gb': 60.0}}, s,
+...                sessions=live)
+>>> command_of(got)
+'crowsnest close -- c a; agent-trash empty --older-than 7 --yes'
+>>> [(e['name'], e['idle_days']) for e in got['sessions']]
+[('z', 8.3), ('x', 4.2)]
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.resources.reading(\*, sessions=(), settings=None, ps=<function dflt_ps>, load=<function load_figure>, memory=None, disk=<function disk_figure>, bin_list=<function dflt_bin_list>, now=None)
+
+One reading of the machine: `load`, `memory`, `disk`, `bin`, `claude` (the
+sessions’ share) and `top` (all processes). A figure that cannot be read carries an
+`error` (or is `None` for a missing bin tool); a reading never raises.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.resources.render(state, , host='')
+
+The guard’s page: the figures, the sessions and processes by memory and CPU, what
+was closed and what is proposed. Self-contained: no script, no request anywhere.
+
+```pycon
+>>> page = render({'reading': {'load': {'1m': 1, '5m': 2, '15m': 3, 'cores': 4,
+...                'per_core': 0.5}}, 'crossed': {}, 'at': 0})
+>>> '<script' in page, 'Load' in page
+(False, True)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.resources.still_proposed(prop, got, settings, , sessions)
+
+A stored proposal brought up to date without a pass: a session is kept only while
+it is live with the registry status time it had at the pass (one that has done
+anything since, or is gone, drops out), and the bin’s part follows the figures.
+
+```pycon
+>>> from types import SimpleNamespace as S
+>>> from crowsnest.config import GuardSettings
+>>> prop = {'sessions': [{'session_id': 'a', 'status_since': 1.0},
+...                      {'session_id': 'b', 'status_since': 1.0},
+...                      {'session_id': 'c', 'status_since': 1.0}], 'archivable': []}
+>>> live = [S(session_id='a', status_since=1.0), S(session_id='b', status_since=9.0)]
+>>> still_proposed(prop, {}, GuardSettings(), sessions=live)['command']
+'crowsnest close -- a'
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.resources.top_processes(procs, , top=5)
+
+The busiest and largest processes of all, by program name only.
+
+```pycon
+>>> got = top_processes(parse_ps(' 1 0 10 90 1:00 /a/sync\n 2 0 900 1 1:00 /b/db\n'), top=1)
+>>> got['by_cpu'][0]['program'], got['by_memory'][0]['program']
+('sync', 'db')
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

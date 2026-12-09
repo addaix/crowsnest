@@ -99,6 +99,7 @@
    relations
    relations_page
    report
+   resources
    rows
    said
    schedule

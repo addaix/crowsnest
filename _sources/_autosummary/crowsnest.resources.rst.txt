@@ -1,0 +1,55 @@
+crowsnest.resources
+===================
+
+.. automodule:: crowsnest.resources
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      GB
+      READ_TIMEOUT_S
+      DU_BUDGET_S
+      TOP
+      DFLT_SCRATCH_ROOTS
+      PROPOSE_RETRY_HOURS
+      FIGURES
+      CLOSED_KEPT
+      INTERPRETERS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      bin_figure
+      causes
+      check
+      claude_trees
+      claude_usage
+      command_of
+      count_snapshots
+      crossed
+      data_volume
+      dflt_bin_list
+      dflt_du
+      dflt_important
+      dflt_ps
+      dflt_snapshots
+      disk_figure
+      is_claude
+      load_figure
+      parse_ps
+      program_of
+      proposal
+      reading
+      render
+      still_proposed
+      top_processes
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Proc
+   
