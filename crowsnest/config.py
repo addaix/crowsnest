@@ -1884,7 +1884,7 @@ def _beacon_to_ok(to: str) -> bool:
         return False
     if is_remote(to):
         return bool(to.split(":", 1)[1].strip())
-    return to.startswith(("/", "~"))
+    return os.path.isabs(os.path.expanduser(to))
 
 
 @dataclass(frozen=True)

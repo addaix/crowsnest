@@ -364,7 +364,7 @@ def test_the_rsync_copy_puts_the_source_folder_under_the_destination(home, monke
     out = _publish(_got(), _settings(), to="me@box:/srv/beaconry/history")
     assert out["copied"] is True
     src, dst = seen[0][-2:]
-    assert src == str(home / "history" / "mac") + "/"
+    assert src == f"{home / 'history'}/mac/"  # rsync's own separator, on any OS
     assert dst == "me@box:/srv/beaconry/history/mac/"
 
 
