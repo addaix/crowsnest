@@ -157,7 +157,7 @@ How recently a remote home’s registry record must have changed to count as liv
 
 The config table bounding how many sessions a machine runs, and how it sheds them (#171).
 
-### *class* crowsnest.config.GuardSettings(protect=frozenset({}), max_sessions=None, min_available_mb=1536, session_mb=330, reserve_mb=2048, idle_hours=24.0, archive_quiet_minutes=15.0, require_done=True, reap='report', max_closes=3, notify='', drop_zones=(), pressure_below_percent=0.0, pressure_every_hours=6.0, recent_days=0, resources=False, load_per_core_above=4.0, disk_free_below_percent=5.0, disk_free_below_gb=0.0, bin_above_gb=20.0, alert_every_hours=6.0, propose_every_hours=24.0, propose_idle_days=3.0, bin_keep_days=7, scratch_roots=(), watch_queues=True, writers_window_hours=3.0, oom=<factory>)
+### *class* crowsnest.config.GuardSettings(protect=frozenset({}), max_sessions=None, min_available_mb=1536, session_mb=330, reserve_mb=2048, idle_hours=24.0, archive_quiet_minutes=15.0, require_done=True, reap='report', max_closes=3, notify='', drop_zones=(), pressure_below_percent=0.0, pressure_every_hours=6.0, recent_days=0, resources=False, load_per_core_above=4.0, disk_free_below_percent=5.0, disk_free_below_gb=0.0, bin_above_gb=20.0, swap_above_gb=0.0, alert_every_hours=6.0, propose_every_hours=24.0, propose_idle_days=3.0, bin_keep_days=7, scratch_roots=(), watch_queues=True, writers_window_hours=3.0, beacon='', beacon_to='', oom=<factory>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -331,6 +331,7 @@ load_per_core_above = 4    # 5-minute load average per core that alerts (0 = nev
 disk_free_below_percent = 5  # free space on the data volume that alerts (0 = never)
 disk_free_below_gb = 0     # the same in gigabytes (0 = never)
 bin_above_gb = 20          # the agents' bin size that alerts (0 = never)
+swap_above_gb = 8          # swap in use that alerts (0 = never); macOS counts compressed memory as available, swap does not lie
 alert_every_hours = 6      # at most one push per figure this often, and only on a crossing
 propose_every_hours = 24   # how often the close pass (git over every idle session) runs; 0 = never
 propose_idle_days = 3      # a session idle this long whose ledger says nothing is proposed
@@ -338,6 +339,8 @@ bin_keep_days = 7          # the proposal empties what has been in the bin this 
 scratch_roots = ["~/Library/Caches"]  # folders whose largest children a disk alert names
 watch_queues = true        # alert when a lander or cadence on this machine stops ticking
 writers_window_hours = 3   # the report's biggest writers and free-space change cover this long
+beacon = "mac"             # record memory, swap and disk as beaconry notices of this source (needs resources)
+beacon_to = "user@host:/srv/beaconry/history"  # copy them to the machine that reads them
 
 [guard.oom]
 protected = -300

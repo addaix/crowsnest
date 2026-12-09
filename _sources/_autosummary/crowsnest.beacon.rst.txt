@@ -1,0 +1,23 @@
+crowsnest.beacon
+================
+
+.. automodule:: crowsnest.beacon
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      FIGURES
+      REMEDIES
+      CRITICAL_PRESSURE
+      LEVEL
+      CHANNEL
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      checks_of
+      publish
+   

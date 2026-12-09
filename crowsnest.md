@@ -1,4 +1,4 @@
-> built 2026-12-09 19:41 UTC from 445b6b2 (main) · crowsnest 0.0.328. Details: build_info.json
+> built 2026-12-09 20:08 UTC from d3e16d5 (main) · crowsnest 0.0.329. Details: build_info.json
 
 # index.html.md
 
@@ -441,8 +441,15 @@ load_per_core_above = 4      # the 5-minute load average per core (0 = never)
 pressure_below_percent = 10  # memory available (0 = never)
 disk_free_below_percent = 5  # free space, not counting purgeable (0 = never)
 bin_above_gb = 20            # the agents' bin (0 = never)
+swap_above_gb = 8            # swap in use (0 = never, the default)
 propose_idle_days = 3        # a session idle this long whose ledger says nothing is proposed
+beacon = "mac"               # also record memory, swap and disk as beaconry notices (off by default)
+beacon_to = "user@host:/srv/beaconry/history"  # and copy them where they are read
 ```
+
+**Swap.** On macOS, available memory counts what the system can compress, so it can read 80 % while swap is filling and the system warns about memory pressure. `swap_above_gb` is a threshold of its own on swap in use, and it is pushed like the other figures. On macOS swap is read through the `memory` extra; without it the figure is not read and never crosses.
+
+**The beacon.** With `beacon = "<source>"` (the `beacon` extra), each tick hands memory, swap and disk to [beaconry](https://github.com/addaix/beaconry) as three checks. Each check fails exactly when the guard’s own threshold is crossed, so beaconry keeps a notice when one crosses, clears, or is still out at a reminder. Any `beaconry` reader can then answer “what did this machine last say?”. Beaconry only records here, because the guard already pushes each crossing and one crossing should give one push. Every check is beaconry’s *needs-action* level: a crossing is recorded once, reminded with backoff and resolved when it clears, and never repeated every tick as a critical check would be, since an acknowledgement made where the notices are read does not come back. The `guard tick` output and the guard’s page say when the beacon failed or a copy is still owed. The first tick records a “monitoring is live” test notice, so the source is listed before anything crosses. `beacon_to` (a `[user@]host:path` or a folder) is the beaconry history folder of the machine that reads it. The source’s notices are copied there by rsync over ssh: on a tick that recorded one, on the first tick, when the destination changes, and after a copy that failed. Only the history travels. A silence or an acknowledgement made on the reading machine stays there, and the guard’s own push does not read it.
 
 After a reboot, `crowsnest revive-killed` lists every unfinished session whose process is gone (`--status`, by default busy, waiting and shell: what was in flight) and resumes each on the model and effort it last ran on, read from its transcript, through the spawn gate; a machine too full to hold them all stops at its cap, and `--dry-run` only lists. A session the reaper or `crowsnest close` ended on purpose is never counted as killed, however late the registry notices the exit. `--armed` also takes an idle session whose transcript ends with a watcher still armed (a `Monitor`, a subagent sent to the background, or a background command that never reported, such as a lookout’s `crowsnest watch`): it was idle only between events, and the watcher died with it. The list then says what each was watching. `--confirm N` (on `revive` and `revive-killed`, off by default) watches each resumed process for N seconds before saying it resumed. Just after a boot a resumed process can exit seconds after it registered. One that exits is resumed once more, and the output says it took a second try. One that exits again counts as not resumed, and the output says why. `revive` then starts nothing fresh, so the session keeps its link for the next try, and `revive-killed` lists it under failed. A process the registry still lists as live is never started a second time. `--confirm` takes at most 120 seconds.
 
@@ -2187,6 +2194,120 @@ Whether `folder` is vouched for, and why (or why not).
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
+# _autosummary/crowsnest.beacon.html.md
+
+# crowsnest.beacon
+
+The resource guard’s figures as beaconry notices, copied to where they are read.
+
+[beaconry](https://github.com/addaix/beaconry) keeps a machine’s monitoring notices
+(what was said, which checks failed, their remedies) and answers “what did this machine
+last say?” from its history. With `[guard] beacon = "<source>"` the guard’s tick hands
+it three checks, memory, swap and disk, each failing exactly when the guard’s own
+threshold is crossed ([`crowsnest.resources.crossed()`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.crossed)), so beaconry records a notice
+when one crosses, clears, or is still out at a reminder. Its sender only records: the
+guard already pushes each crossing (`[guard] notify`), and the person must not get two
+pushes for one.
+
+`[guard] beacon_to = "[user@]host:path"` names the beaconry history folder of the
+machine that reads it (another machine’s `~/.local/share/beaconry/history`): the
+source’s notices are copied there, by the courier’s rsync: on a tick that recorded one,
+on the first tick, when the destination changes, and after a copy that failed. A source’s first tick records a “monitoring is live” test notice, so it
+is listed before anything crosses. Only the history travels: a silence or an
+acknowledgement made on the reading machine stays there, and the guard’s push does not
+read it.
+
+`beaconry` is the `beacon` extra; without it the tick says so in its result and goes
+on.
+
+```pycon
+>>> from crowsnest.config import GuardSettings
+>>> s = GuardSettings(resources=True, swap_above_gb=8)
+>>> got = {'memory': {'available_percent': 84.0, 'pressure': 1, 'swap_used': 13.2e9},
+...        'disk': {'free_gb': 224.8, 'free_percent': 5.6}}
+>>> for c in checks_of(got, {'swap': 'swap 13.2 GB used (> 8 GB)'}, s):
+...     print(c['key'], c['status'], '|', c['value'])
+memory ok | 84% available, pressure level 1
+swap warn | 13.2 GB used
+disk ok | 224.8 GB free (5.6%)
+```
+
+### Module Attributes
+
+| [`FIGURES`](_autosummary/crowsnest.beacon.html.md#crowsnest.beacon.FIGURES)           | The figures a beacon reports, in the order its checks are listed.       |
+|--------------------------------------------------------------------|-------------------------------------------------------------------------|
+| [`REMEDIES`](_autosummary/crowsnest.beacon.html.md#crowsnest.beacon.REMEDIES)          | What a failing check suggests; a notice carries it to whoever reads it. |
+| [`CRITICAL_PRESSURE`](_autosummary/crowsnest.beacon.html.md#crowsnest.beacon.CRITICAL_PRESSURE) | that memory check is `crit`, not `warn`.                                |
+| [`LEVEL`](_autosummary/crowsnest.beacon.html.md#crowsnest.beacon.LEVEL)             | How much a failing check matters to beaconry, whatever its status.      |
+| [`CHANNEL`](_autosummary/crowsnest.beacon.html.md#crowsnest.beacon.CHANNEL)           | the guard pushed it, not beaconry.                                      |
+
+### Functions
+
+| [`checks_of`](_autosummary/crowsnest.beacon.html.md#crowsnest.beacon.checks_of)(got, over, settings)                  | The beacon's checks for one reading: each figure `warn` when `over` (the guard's crossings) names it, with the guard's own words as its detail; memory at the critical pressure level is `crit`.   |
+|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`publish`](_autosummary/crowsnest.beacon.html.md#crowsnest.beacon.publish)(got, over, \*, source, settings[, ...]) | Record this reading as beaconry notices for `source` and copy them to `to`.                                                                                                                        |
+
+### crowsnest.beacon.CHANNEL *= 'crowsnest-guard'*
+
+the guard pushed it, not beaconry.
+
+* **Type:**
+  The beaconry channel name a recorded notice carries
+
+### crowsnest.beacon.CRITICAL_PRESSURE *= 4*
+
+that memory check is `crit`, not `warn`.
+
+* **Type:**
+  The pressure level macOS calls critical
+
+### crowsnest.beacon.FIGURES *= ('memory', 'swap', 'disk')*
+
+The figures a beacon reports, in the order its checks are listed.
+
+### crowsnest.beacon.LEVEL *= 'needs-action'*
+
+How much a failing check matters to beaconry, whatever its status. beaconry repeats a
+*critical* check on every run until it is acknowledged, and an acknowledgement made
+where the notices are read never comes back here: so every check is needs-action
+(recorded once, reminded with backoff, resolved when it clears). Urgency is the
+guard’s own push.
+
+### crowsnest.beacon.REMEDIES *= {'disk': "See the guard's page for the disk's largest folders, and empty the agents' bin (\`agent-trash empty --older-than 7 --yes\`) if it is large.", 'memory': 'List finished sessions with \`crowsnest close --finished\` and close them; quit apps and browser tabs that are not in use.', 'swap': 'Swap shrinks only as processes exit: close finished sessions (\`crowsnest close --finished\`), quit large apps, and restart when convenient.'}*
+
+What a failing check suggests; a notice carries it to whoever reads it.
+
+### crowsnest.beacon.checks_of(got, over, settings)
+
+The beacon’s checks for one reading: each figure `warn` when `over` (the
+guard’s crossings) names it, with the guard’s own words as its detail; memory at the
+critical pressure level is `crit`. A figure the guard does not watch (its threshold
+is 0) is still listed, ok, with its value: the notice then shows it beside the others.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.beacon.publish(got, over, , source, settings, to='', last=None, tick=None, test=None, send=None, copy=None, root=None)
+
+Record this reading as beaconry notices for `source` and copy them to `to`.
+
+`last` is the previous tick’s result. The history is copied when this tick recorded a
+notice, when there is no `last` or it named another `to`, and when its copy failed
+(`unsent`), so a failed copy is tried again next tick; a `last` that is not a
+mapping (a damaged state) counts as none. `tick`/`test` default to beaconry’s
+`tick()` and `send_test()`, `send` (beaconry’s
+`notice -> (ok, error)`) to recording only, since the guard pushes; `copy` to
+[`crowsnest.courier.dflt_copy()`](_autosummary/crowsnest.courier.html.md#crowsnest.courier.dflt_copy)’s for `to`, `root` to beaconry’s history
+folder. Never raises: a failure is the result’s `error`.
+
+Returns `{source, notice, to}`, `notice` being the id recorded this tick (`""`:
+nothing new), plus `copied: true` when the history was copied, `unsent: true`
+while a copy is owed, and `error` when something failed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
 # _autosummary/crowsnest.blocked.html.md
 
 # crowsnest.blocked
@@ -3365,7 +3486,7 @@ How recently a remote home’s registry record must have changed to count as liv
 
 The config table bounding how many sessions a machine runs, and how it sheds them (#171).
 
-### *class* crowsnest.config.GuardSettings(protect=frozenset({}), max_sessions=None, min_available_mb=1536, session_mb=330, reserve_mb=2048, idle_hours=24.0, archive_quiet_minutes=15.0, require_done=True, reap='report', max_closes=3, notify='', drop_zones=(), pressure_below_percent=0.0, pressure_every_hours=6.0, recent_days=0, resources=False, load_per_core_above=4.0, disk_free_below_percent=5.0, disk_free_below_gb=0.0, bin_above_gb=20.0, alert_every_hours=6.0, propose_every_hours=24.0, propose_idle_days=3.0, bin_keep_days=7, scratch_roots=(), watch_queues=True, writers_window_hours=3.0, oom=<factory>)
+### *class* crowsnest.config.GuardSettings(protect=frozenset({}), max_sessions=None, min_available_mb=1536, session_mb=330, reserve_mb=2048, idle_hours=24.0, archive_quiet_minutes=15.0, require_done=True, reap='report', max_closes=3, notify='', drop_zones=(), pressure_below_percent=0.0, pressure_every_hours=6.0, recent_days=0, resources=False, load_per_core_above=4.0, disk_free_below_percent=5.0, disk_free_below_gb=0.0, bin_above_gb=20.0, swap_above_gb=0.0, alert_every_hours=6.0, propose_every_hours=24.0, propose_idle_days=3.0, bin_keep_days=7, scratch_roots=(), watch_queues=True, writers_window_hours=3.0, beacon='', beacon_to='', oom=<factory>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3539,6 +3660,7 @@ load_per_core_above = 4    # 5-minute load average per core that alerts (0 = nev
 disk_free_below_percent = 5  # free space on the data volume that alerts (0 = never)
 disk_free_below_gb = 0     # the same in gigabytes (0 = never)
 bin_above_gb = 20          # the agents' bin size that alerts (0 = never)
+swap_above_gb = 8          # swap in use that alerts (0 = never); macOS counts compressed memory as available, swap does not lie
 alert_every_hours = 6      # at most one push per figure this often, and only on a crossing
 propose_every_hours = 24   # how often the close pass (git over every idle session) runs; 0 = never
 propose_idle_days = 3      # a session idle this long whose ledger says nothing is proposed
@@ -3546,6 +3668,8 @@ bin_keep_days = 7          # the proposal empties what has been in the bin this 
 scratch_roots = ["~/Library/Caches"]  # folders whose largest children a disk alert names
 watch_queues = true        # alert when a lander or cadence on this machine stops ticking
 writers_window_hours = 3   # the report's biggest writers and free-space change cover this long
+beacon = "mac"             # record memory, swap and disk as beaconry notices of this source (needs resources)
+beacon_to = "user@host:/srv/beaconry/history"  # copy them to the machine that reads them
 
 [guard.oom]
 protected = -300
@@ -4347,7 +4471,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_57a681a0-9490-46b6-9719-d28ea6d549ed', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1457', 'RUNNER_NAME': 'GitHub Actions 1000014672', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_57a681a0-9490-46b6-9719-d28ea6d549ed', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2179', 'GITHUB_SHA': '445b6b2e617e9bbc57060241b461db56de6bd8c9', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_8231c72d-25bd-4377-9e9a-308ab4b7452a', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_57a681a0-9490-46b6-9719-d28ea6d549ed', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_57a681a0-9490-46b6-9719-d28ea6d549ed', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '847f3235938b42a5b19f45b3d1fa3306', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48388113022', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_57a681a0-9490-46b6-9719-d28ea6d549ed', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'e787a9ab-4206-82ce-a0cc-ea8d0d6d3dba.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_57a681a0-9490-46b6-9719-d28ea6d549ed', 'GITHUB_WORKFLOW_SHA': '445b6b2e617e9bbc57060241b461db56de6bd8c9', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:16380', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_57a681a0-9490-46b6-9719-d28ea6d549ed', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-09T19:41:26Z", "package": {"name": "crowsnest", "version": "0.0.328", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "445b6b2e617e9bbc57060241b461db56de6bd8c9", "short_commit": "445b6b2", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/445b6b2e617e9bbc57060241b461db56de6bd8c9", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "445b6b2e617e9bbc57060241b461db56de6bd8c9", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48388113022", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48388113022", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.329", "relation": "behind", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 445b6b2e617e9bbc57060241b461db56de6bd8c9\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": false, "notes": ["The documented version (0.0.328) is behind the latest release on PyPI (0.0.329): \`pip install crowsnest\` gives newer code than these docs describe."]}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_52344bda-36ab-4565-8a05-217284a01ac5', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1466', 'RUNNER_NAME': 'GitHub Actions 1000014740', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_52344bda-36ab-4565-8a05-217284a01ac5', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1973', 'GITHUB_SHA': 'd3e16d5716d8d9824d844ccbd2500fe1d4737543', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_e5e56798-a4f0-4cfb-ad4c-c863f1be6cd7', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_52344bda-36ab-4565-8a05-217284a01ac5', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_52344bda-36ab-4565-8a05-217284a01ac5', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '7952256a821c470e93d18cc42641d190', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48393259973', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_52344bda-36ab-4565-8a05-217284a01ac5', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '0ed334a0-c7c9-8d51-a885-290558106354.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_52344bda-36ab-4565-8a05-217284a01ac5', 'GITHUB_WORKFLOW_SHA': 'd3e16d5716d8d9824d844ccbd2500fe1d4737543', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:14256', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_52344bda-36ab-4565-8a05-217284a01ac5', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-09T20:08:07Z", "package": {"name": "crowsnest", "version": "0.0.329", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "d3e16d5716d8d9824d844ccbd2500fe1d4737543", "short_commit": "d3e16d5", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/d3e16d5716d8d9824d844ccbd2500fe1d4737543", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "d3e16d5716d8d9824d844ccbd2500fe1d4737543", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48393259973", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48393259973", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.329", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout d3e16d5716d8d9824d844ccbd2500fe1d4737543\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -6882,6 +7006,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`assistant`](_autosummary/crowsnest.assistant.html.md#module-crowsnest.assistant)           | Embedded assistants: sessions that are the model behind an application, not work.                                                                                               |
 | [`attention`](_autosummary/crowsnest.attention.html.md#module-crowsnest.attention)           | What the person did about each item the report shows: seen, put off, done, a note.                                                                                              |
 | [`autotrust`](_autosummary/crowsnest.autotrust.html.md#module-crowsnest.autotrust)           | Opt-in trust roots (#559): a spawn or revive trusts the person's own repositories.                                                                                              |
+| [`beacon`](_autosummary/crowsnest.beacon.html.md#module-crowsnest.beacon)                 | The resource guard's figures as beaconry notices, copied to where they are read.                                                                                                |
 | [`blocked`](_autosummary/crowsnest.blocked.html.md#module-crowsnest.blocked)               | What is free to proceed (crowsnest#85): openloops' `blocked_by` edges, cached.                                                                                                  |
 | [`cadence`](_autosummary/crowsnest.cadence.html.md#module-crowsnest.cadence)               | A cadence: requests gathered, then one command run for all of them at most once a window.                                                                                       |
 | [`canary`](_autosummary/crowsnest.canary.html.md#module-crowsnest.canary)                 | The canary: one synthetic message, end to end, through the gate a connector uses.                                                                                               |
@@ -13944,12 +14069,14 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 | [`PROPOSE_RETRY_HOURS`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.PROPOSE_RETRY_HOURS) | How long after a figure crossed the close pass may run again for it (a new crossing right after a pass does not start another).   |
 | [`FIGURES`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.FIGURES)             | The figures, in the order a push and the page give them.                                                                          |
 | [`CLOSED_KEPT`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.CLOSED_KEPT)         | How many closes the page lists.                                                                                                   |
+| [`EARLY_PASS`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.EARLY_PASS)          | closing sessions frees memory (and, slowly, swap) and the bin's and the disk's space.                                             |
 | [`INTERPRETERS`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.INTERPRETERS)        | `python` alone says nothing about the load.                                                                                       |
 
 ### Functions
 
-| [`bin_figure`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.bin_figure)(\*[, bin_list, keep_days, now])        | The bin's items, size and oldest item, and how much has been there `keep_days`.                                                                                                                                                                                                                                                                                                                                                                                  |
+| [`beacon_line`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.beacon_line)(state)                                | One line on the beacon (`[guard] beacon`) when it has something to say: a failure, a copy still owed, or a notice recorded this tick; else `""`.                                                                                                                                                                                                                                                                                                                 |
 |----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`bin_figure`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.bin_figure)(\*[, bin_list, keep_days, now])        | The bin's items, size and oldest item, and how much has been there `keep_days`.                                                                                                                                                                                                                                                                                                                                                                                  |
 | [`causes`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.causes)(got, \*[, roots, du, snapshots, ...])      | What fills the disk: the bin, what is purgeable, the local snapshots, and the largest folders under `roots` (default [`DFLT_SCRATCH_ROOTS`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.DFLT_SCRATCH_ROOTS)), within `budget_s`.                                                                                                                                                                                                                                                    |
 | [`check`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.check)(settings, \*[, sessions, read, ...])        | One resource check: read, decide which figures crossed, run the close pass when it is due, push once per crossing, and keep the state the page renders.                                                                                                                                                                                                                                                                                                          |
 | [`claude_trees`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.claude_trees)(procs, \*[, claude, roots])          | Each process tree a Claude process heads, with everything under it.                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -13995,7 +14122,15 @@ empty: the caches every Mac and Linux user has.
 
 Seconds all the `du` reads of one disk alert may take together.
 
-### crowsnest.resources.FIGURES *= ('load', 'memory', 'disk', 'bin', 'queues')*
+### crowsnest.resources.EARLY_PASS *= ('memory', 'swap', 'disk', 'bin')*
+
+closing sessions frees
+memory (and, slowly, swap) and the bin’s and the disk’s space.
+
+* **Type:**
+  The figures whose pushed crossing runs the close pass early
+
+### crowsnest.resources.FIGURES *= ('load', 'memory', 'swap', 'disk', 'bin', 'queues')*
 
 The figures, in the order a push and the page give them.
 
@@ -14034,6 +14169,22 @@ Seconds a `ps`, `osascript`, `agent-trash` or `tmutil` read may take.
 
 How many sessions, processes and folders a reading, a push and the page name.
 
+### crowsnest.resources.beacon_line(state)
+
+One line on the beacon (`[guard] beacon`) when it has something to say: a
+failure, a copy still owed, or a notice recorded this tick; else `""`.
+
+```pycon
+>>> beacon_line({'beacon': {'source': 'mac', 'notice': '', 'unsent': True,
+...                         'error': 'copy to h:/b: ValueError: refused'}})
+'Beacon mac: copy to h:/b: ValueError: refused (a copy is owed)'
+>>> beacon_line({}), beacon_line({'beacon': {'source': 'mac', 'notice': ''}})
+('', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### crowsnest.resources.bin_figure(\*, bin_list=<function dflt_bin_list>, keep_days=7, now=None)
 
 The bin’s items, size and oldest item, and how much has been there `keep_days`.
@@ -14067,7 +14218,7 @@ folders under `roots` (default [`DFLT_SCRATCH_ROOTS`](_autosummary/crowsnest.res
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.resources.check(settings, , sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, state_path, host='', now=None)
+### crowsnest.resources.check(settings, , sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, beacon=None, state_path, host='', now=None)
 
 One resource check: read, decide which figures crossed, run the close pass when it
 is due, push once per crossing, and keep the state the page renders.
@@ -14077,10 +14228,13 @@ none (`reap = "off"`), and only the bin is ever proposed. `reap` (`(session ids)
 -> crowsnest.guard.reap()`), given only in `reap = "apply"` mode, closes what the
 reaper itself calls safe among the finished ones. `notify(title, body) -> bool` is
 the push. `causes_of(reading)` names a full disk’s causes, once per crossing.
+`beacon(reading, crossed, last=<its previous result>) -> result` hands the tick to
+another monitor ([`crowsnest.beacon.publish()`](_autosummary/crowsnest.beacon.html.md#crowsnest.beacon.publish), `[guard] beacon`); `None`
+(the default) hands it nowhere, and the state then carries no `beacon` key.
 
 The pass runs every `propose_every_hours` (`0`: never), waits while the load is
-over its threshold until it is twice overdue, and runs early when a memory, disk or
-bin crossing is pushed, at most every quarter of that interval (and never within
+over its threshold until it is twice overdue, and runs early when a memory, swap, disk
+or bin crossing is pushed ([`EARLY_PASS`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.EARLY_PASS)), at most every quarter of that interval (and never within
 [`PROPOSE_RETRY_HOURS`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.PROPOSE_RETRY_HOURS)), and not while the load waits it. Its time is saved
 before it starts, so a tick killed during it does not run it again at once.
 
@@ -17796,18 +17950,16 @@ How many wait in `place`, as a notification title or a heading says it.
 
 # About this build
 
-This documentation was built on **2026-12-09 19:41 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/445b6b2e617e9bbc57060241b461db56de6bd8c9"><code>445b6b2</code></a> on branch <code>main</code>, for **crowsnest 0.0.328** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-09 20:08 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/d3e16d5716d8d9824d844ccbd2500fe1d4737543"><code>d3e16d5</code></a> on branch <code>main</code>, for **crowsnest 0.0.329** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.328) is behind the latest release on PyPI (0.0.329): `pip install crowsnest` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/crowsnest/commit/445b6b2e617e9bbc57060241b461db56de6bd8c9"><code>445b6b2e617e9bbc57060241b461db56de6bd8c9</code></a> |
+| Commit              | <a href="https://github.com/addaix/crowsnest/commit/d3e16d5716d8d9824d844ccbd2500fe1d4737543"><code>d3e16d5716d8d9824d844ccbd2500fe1d4737543</code></a> |
 | Branch              | <code>main</code>                                                                                                                                       |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -17818,9 +17970,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/crowsnest</code>                                                              |
-| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48388113022">48388113022</a>     |
+| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48393259973">48393259973</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>445b6b2e617e9bbc57060241b461db56de6bd8c9</code> (in the history of the built commit) |
+| Event commit | <code>d3e16d5716d8d9824d844ccbd2500fe1d4737543</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -17845,13 +17997,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.329/">0.0.329</a>, newer than the documented version (0.0.328).
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.329/">0.0.329</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 445b6b2e617e9bbc57060241b461db56de6bd8c9
+git checkout d3e16d5716d8d9824d844ccbd2500fe1d4737543
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

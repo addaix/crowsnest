@@ -63,12 +63,14 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 | [`PROPOSE_RETRY_HOURS`](#crowsnest.resources.PROPOSE_RETRY_HOURS) | How long after a figure crossed the close pass may run again for it (a new crossing right after a pass does not start another).   |
 | [`FIGURES`](#crowsnest.resources.FIGURES)             | The figures, in the order a push and the page give them.                                                                          |
 | [`CLOSED_KEPT`](#crowsnest.resources.CLOSED_KEPT)         | How many closes the page lists.                                                                                                   |
+| [`EARLY_PASS`](#crowsnest.resources.EARLY_PASS)          | closing sessions frees memory (and, slowly, swap) and the bin's and the disk's space.                                             |
 | [`INTERPRETERS`](#crowsnest.resources.INTERPRETERS)        | `python` alone says nothing about the load.                                                                                       |
 
 ### Functions
 
-| [`bin_figure`](#crowsnest.resources.bin_figure)(\*[, bin_list, keep_days, now])        | The bin's items, size and oldest item, and how much has been there `keep_days`.                                                                                                                                                                                                                                                                                                                                                                                  |
+| [`beacon_line`](#crowsnest.resources.beacon_line)(state)                                | One line on the beacon (`[guard] beacon`) when it has something to say: a failure, a copy still owed, or a notice recorded this tick; else `""`.                                                                                                                                                                                                                                                                                                                 |
 |----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`bin_figure`](#crowsnest.resources.bin_figure)(\*[, bin_list, keep_days, now])        | The bin's items, size and oldest item, and how much has been there `keep_days`.                                                                                                                                                                                                                                                                                                                                                                                  |
 | [`causes`](#crowsnest.resources.causes)(got, \*[, roots, du, snapshots, ...])      | What fills the disk: the bin, what is purgeable, the local snapshots, and the largest folders under `roots` (default [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_SCRATCH_ROOTS)), within `budget_s`.                                                                                                                                                                                                                                                    |
 | [`check`](#crowsnest.resources.check)(settings, \*[, sessions, read, ...])        | One resource check: read, decide which figures crossed, run the close pass when it is due, push once per crossing, and keep the state the page renders.                                                                                                                                                                                                                                                                                                          |
 | [`claude_trees`](#crowsnest.resources.claude_trees)(procs, \*[, claude, roots])          | Each process tree a Claude process heads, with everything under it.                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -114,7 +116,15 @@ empty: the caches every Mac and Linux user has.
 
 Seconds all the `du` reads of one disk alert may take together.
 
-### crowsnest.resources.FIGURES *= ('load', 'memory', 'disk', 'bin', 'queues')*
+### crowsnest.resources.EARLY_PASS *= ('memory', 'swap', 'disk', 'bin')*
+
+closing sessions frees
+memory (and, slowly, swap) and the bin’s and the disk’s space.
+
+* **Type:**
+  The figures whose pushed crossing runs the close pass early
+
+### crowsnest.resources.FIGURES *= ('load', 'memory', 'swap', 'disk', 'bin', 'queues')*
 
 The figures, in the order a push and the page give them.
 
@@ -153,6 +163,22 @@ Seconds a `ps`, `osascript`, `agent-trash` or `tmutil` read may take.
 
 How many sessions, processes and folders a reading, a push and the page name.
 
+### crowsnest.resources.beacon_line(state)
+
+One line on the beacon (`[guard] beacon`) when it has something to say: a
+failure, a copy still owed, or a notice recorded this tick; else `""`.
+
+```pycon
+>>> beacon_line({'beacon': {'source': 'mac', 'notice': '', 'unsent': True,
+...                         'error': 'copy to h:/b: ValueError: refused'}})
+'Beacon mac: copy to h:/b: ValueError: refused (a copy is owed)'
+>>> beacon_line({}), beacon_line({'beacon': {'source': 'mac', 'notice': ''}})
+('', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### crowsnest.resources.bin_figure(\*, bin_list=<function dflt_bin_list>, keep_days=7, now=None)
 
 The bin’s items, size and oldest item, and how much has been there `keep_days`.
@@ -186,7 +212,7 @@ folders under `roots` (default [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.resources.check(settings, , sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, state_path, host='', now=None)
+### crowsnest.resources.check(settings, , sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, beacon=None, state_path, host='', now=None)
 
 One resource check: read, decide which figures crossed, run the close pass when it
 is due, push once per crossing, and keep the state the page renders.
@@ -196,10 +222,13 @@ none (`reap = "off"`), and only the bin is ever proposed. `reap` (`(session ids)
 -> crowsnest.guard.reap()`), given only in `reap = "apply"` mode, closes what the
 reaper itself calls safe among the finished ones. `notify(title, body) -> bool` is
 the push. `causes_of(reading)` names a full disk’s causes, once per crossing.
+`beacon(reading, crossed, last=<its previous result>) -> result` hands the tick to
+another monitor ([`crowsnest.beacon.publish()`](crowsnest.beacon.html.md#crowsnest.beacon.publish), `[guard] beacon`); `None`
+(the default) hands it nowhere, and the state then carries no `beacon` key.
 
 The pass runs every `propose_every_hours` (`0`: never), waits while the load is
-over its threshold until it is twice overdue, and runs early when a memory, disk or
-bin crossing is pushed, at most every quarter of that interval (and never within
+over its threshold until it is twice overdue, and runs early when a memory, swap, disk
+or bin crossing is pushed ([`EARLY_PASS`](#crowsnest.resources.EARLY_PASS)), at most every quarter of that interval (and never within
 [`PROPOSE_RETRY_HOURS`](#crowsnest.resources.PROPOSE_RETRY_HOURS)), and not while the load waits it. Its time is saved
 before it starts, so a tick killed during it does not run it again at once.
 

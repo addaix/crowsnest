@@ -44,6 +44,7 @@
    assistant
    attention
    autotrust
+   beacon
    blocked
    cadence
    canary

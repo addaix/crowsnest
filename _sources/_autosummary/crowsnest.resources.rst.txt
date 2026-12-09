@@ -16,12 +16,14 @@ crowsnest.resources
       PROPOSE_RETRY_HOURS
       FIGURES
       CLOSED_KEPT
+      EARLY_PASS
       INTERPRETERS
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      beacon_line
       bin_figure
       causes
       check
