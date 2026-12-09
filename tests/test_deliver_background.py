@@ -262,14 +262,43 @@ def test_a_delivered_message_reads_started_once_its_session_takes_it_up(remote, 
 
 def test_started_in_transcript_looks_for_the_intent_in_the_transcripts_end(tmp_path):
     path = tmp_path / "t.jsonl"
-    path.write_text('{"type":"user","message":"... intent answer n42 ..."}\n')
+    import json
+
+    def rec(**r):
+        return json.dumps(r) + "\n"
+
+    # the inbox's own records, a tool's result and the session's words do not count
+    path.write_text(
+        rec(type="queue-operation", operation="enqueue", content="intent answer n42")
+        + rec(
+            type="user",
+            message={
+                "role": "user",
+                "content": [{"type": "tool_result", "content": "intent answer n42"}],
+            },
+        )
+        + rec(type="assistant", message={"content": [{"type": "text", "text": "n42"}]})
+    )
     session = _session("w")
     assert not courier.started_in_transcript(session, "n42")  # its own path: absent
     from dataclasses import replace
 
     there = replace(session, transcript=str(path))
+    assert not courier.started_in_transcript(there, "n42")  # arrived, not taken up
+    with path.open("a") as fh:  # fed in between two tool calls
+        fh.write(
+            rec(
+                type="attachment",
+                attachment={
+                    "type": "queued_command",
+                    "prompt": "msg ... intent answer n42",
+                },
+            )
+        )
     assert courier.started_in_transcript(there, "n42")
     assert not courier.started_in_transcript(there, "n43")
+    path.write_text(rec(type="user", message={"role": "user", "content": "n43 here"}))
+    assert courier.started_in_transcript(there, "n43")  # a turn it started
 
 
 def test_a_message_delivered_long_ago_is_not_looked_for(remote, tmp_path):
@@ -370,3 +399,89 @@ def test_shell_is_never_what_a_person_reads():
     assert "shell" not in watch.line(event)
     assert "shell" not in watch.line(event, plain=True)
     assert shown_status("busy") == "busy"
+
+
+def test_stuck_pushes_are_the_persons_own_and_one_per_kind(remote, tmp_path):
+    long_ago = (NOW - timedelta(minutes=6)).isoformat()
+    for n in ("n1", "n2"):
+        _msg(remote, n, status="handed", delivery="pending", held_since=long_ago)
+    _msg(
+        remote,
+        "n3",
+        source="fixer-bot",
+        status="handed",
+        delivery="pending",
+        held_since=long_ago,
+    )
+    find, _sent, deliver = _board({"fixer": _session("fixer", status="waiting")})
+    pushed, announce = _pushes()
+    for _ in range(2):
+        _tick(
+            remote,
+            tmp_path,
+            deliver_intents=True,
+            deliver_sources=("console", "fixer-bot"),
+            find=find,
+            deliver=deliver,
+            announce=announce,
+        )
+    assert pushed == [("2 messages are still waiting", courier.STUCK_BODY)]
+
+
+def test_a_push_that_did_not_go_is_tried_again(remote, tmp_path):
+    _msg(
+        remote,
+        status="handed",
+        delivery="pending",
+        held_since=(NOW - timedelta(minutes=6)).isoformat(),
+    )
+    find, _sent, deliver = _board({"fixer": _session("fixer", status="waiting")})
+    tries = []
+
+    def announce(title, body, *, link=""):
+        tries.append(title)
+        return len(tries) > 1  # the first push fails
+
+    for _ in range(3):
+        _tick(
+            remote,
+            tmp_path,
+            deliver_intents=True,
+            find=find,
+            deliver=deliver,
+            announce=announce,
+        )
+    assert tries == ["A message is still waiting"] * 2
+
+
+def test_a_receipt_never_overwrites_an_answer_given_in_the_same_tick(remote, tmp_path):
+    _msg(
+        remote,
+        status="handed",
+        delivery="delivered",
+        delivered_to=_session("fixer").session_id,
+        delivered_at=(NOW - timedelta(minutes=1)).isoformat(),
+        answer="delivered to fixer; no answer yet",
+    )
+    fixer = _session("fixer")
+    by_name, _sent, deliver = _board({"fixer": fixer})
+
+    def find(name, **kw):
+        return fixer if name == fixer.session_id else by_name(name, **kw)
+
+    def started(session, intent):
+        # the session answers while the courier looks (courier.answer writes the mirror)
+        courier.answer(intent, "done: fixed", mirror=tmp_path / "mirror")
+        return True
+
+    _tick(
+        remote,
+        tmp_path,
+        deliver_intents=True,
+        find=find,
+        deliver=deliver,
+        started=started,
+    )
+    doc = json.loads((tmp_path / "mirror" / "intents" / "n1.json").read_text())
+    assert doc["status"] == "done" and "fixed" in doc["answer"]
+    assert "started_at" not in doc

@@ -3935,6 +3935,10 @@ def keep(
     if off or on or reset:
         doc = _keep.switch(name, on=not off, store=store, now=now)
         return {**doc, "action": "off" if off else "reset" if reset else "on"}
+    if restart is None and not cwd:
+        # A fresh start (nothing to resume) in the home folder, with no brief, would be a
+        # blank session under the kept name, which the keeper then reports as running.
+        raise ValueError("keep needs cwd: the folder a fresh start of it would run in")
     home = guard.scoped_home(home, config=config) if home else home
 
     def live_now(n: str):
@@ -3952,14 +3956,60 @@ def keep(
             return False
         return guard.notify(url, title, body, priority="high")
 
-    out = _keep.tick(
+    from crowsnest.locks import held
+
+    with held(_keep.keep_dir() / f".{name}.lock") as mine:
+        if not mine:
+            # Another tick is still restarting it (a revive can take a minute and more).
+            return {"name": name, "action": "busy", "why": "another keep tick runs"}
+        out = _keep_tick(
+            name,
+            live,
+            live_now,
+            restart,
+            notify,
+            push,
+            set_aside,
+            store,
+            now,
+            cwd=cwd,
+            prompt=prompt,
+            model=model,
+            home=home,
+            config=config,
+        )
+    if rewatch_too and out["action"] == "alive":
+        out["rewatch"] = rewatch(name, home=home, config=config)
+    return out
+
+
+def _keep_tick(
+    name,
+    live,
+    live_now,
+    restart,
+    notify,
+    push,
+    set_aside,
+    store,
+    now,
+    *,
+    cwd,
+    prompt,
+    model,
+    home,
+    config,
+) -> dict:
+    from crowsnest import keep as _keep
+
+    return _keep.tick(
         name,
         live=live or live_now,
         restart=restart
         or (
             lambda n: revive(
                 n,
-                cwd=cwd or str(Path.home()),
+                cwd=cwd,
                 prompt=prompt,
                 model=model,
                 home=home,
@@ -3972,9 +4022,6 @@ def keep(
         store=store,
         now=now,
     )
-    if rewatch_too and out["action"] == "alive":
-        out["rewatch"] = rewatch(name, home=home, config=config)
-    return out
 
 
 def kept_down(*, store: Any = None) -> list[dict]:

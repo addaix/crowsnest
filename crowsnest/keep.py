@@ -78,6 +78,9 @@ DFLT_STALE_PANE_S = 5 * 60.0
 
 STATES = ("up", "restarting", "gave_up", "off")
 
+#: What becomes of a message for a session that is down, in the keeper's words.
+HELD_WORDS = "Messages to it are held for the courier's hold, then marked not delivered."
+
 #: A name a document is kept under: a session name as people give them.
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 
@@ -205,27 +208,62 @@ def tick(
     doc.pop("up_since", None)
     if not doc.get("down_since"):
         doc.update(down_since=stamp, tries=0)
+
+    def wait(tries: int) -> str:
+        return _iso(
+            now + timedelta(seconds=wait_after(tries, first=first_wait, most=max_wait))
+        )
+
+    def give_up(error: str) -> dict:
+        doc["state"] = "gave_up"
+        doc.pop("next_try", None)
+        notify(
+            f"{name} is down: stopped trying",
+            f"{name} has not stayed up here since {_hhmm(doc['down_since'])}; "
+            f"{doc.get('tries', 0)} restarts (last: {error}). {HELD_WORDS} "
+            f"To try again: crowsnest keep {name} --reset",
+        )
+        doc["alerted"] = True
+        return done("gave_up")
+
     if doc.get("state") == "gave_up":
         return done("gave_up")
+    if int(doc.get("tries") or 0) >= give_up_after:
+        # Every try of this outage counts, the ones that seemed to work too: a session
+        # that comes up and dies each time is not restarted forever.
+        return give_up(str(doc.get("last_error") or "it did not stay up"))
     nxt = _at(doc.get("next_try"))
     if nxt is not None and now < nxt:
         doc["state"] = "restarting"
         return done("waiting")
 
     tries = int(doc.get("tries") or 0) + 1
-    doc.update(tries=tries, last_try=stamp)
     try:
         moved = set_aside(name)
         if moved:
             doc["set_aside"] = moved
         result = restart(name)
+    except Exception as exc:  # noqa: BLE001 -- a try that fails is counted, never raised
+        result, error = {}, _one_line(str(exc) or repr(exc))
+    else:
+        if isinstance(result, dict) and result.get("action") == "alive":
+            # It was running all along (under another name, or registered since the
+            # look above): nothing was started, so it is no try and no outage.
+            for key in ("down_since", "tries", "next_try", "last_error", "alerted"):
+                doc.pop(key, None)
+            doc.update(
+                state="up",
+                pid=result.get("pid", 0),
+                session_url=result.get("session_url", "") or "",
+                up_since=stamp,
+            )
+            return done("alive")
         error = (
             ""
             if _started(result)
             else _one_line(result.get("how") or result.get("action") or "did not start")
         )
-    except Exception as exc:  # noqa: BLE001 -- a try that fails is counted, never raised
-        result, error = {}, _one_line(str(exc) or repr(exc))
+    doc.update(tries=tries, last_try=stamp)
 
     if not error:
         doc.update(
@@ -233,10 +271,7 @@ def tick(
             pid=result.get("pid", 0),
             session_url=result.get("session_url", "") or "",
             restarted=result.get("action", ""),
-            next_try=_iso(
-                now
-                + timedelta(seconds=wait_after(tries, first=first_wait, most=max_wait))
-            ),
+            next_try=wait(tries),
         )
         doc.pop("last_error", None)
         action = "restarted"
@@ -244,26 +279,16 @@ def tick(
         doc["last_error"] = error
         action = "failed"
         if tries >= give_up_after:
-            doc["state"] = "gave_up"
-            doc.pop("next_try", None)
-            notify(
-                f"{name} is down: stopped trying",
-                f"{name} has not run here since {_hhmm(doc['down_since'])}; {tries} "
-                f"restarts failed (last: {error}). Messages to it wait. To try again: "
-                f"crowsnest keep {name} --reset",
-            )
-            doc["alerted"] = True
-            return done(action)
+            give_up(error)
+            return {**doc, "action": action}
         doc["state"] = "restarting"
-        doc["next_try"] = _iso(
-            now + timedelta(seconds=wait_after(tries, first=first_wait, most=max_wait))
-        )
+        doc["next_try"] = wait(tries)
     if tries == alert_after and not doc.get("alerted"):
+        last = f" (last: {error})" if error else ""
         notify(
             f"{name} is down",
-            f"{name} has not stayed up since {_hhmm(doc['down_since'])}; {tries} restarts "
-            f"so far{f' (last: {error})' if error else ''}. Next try {_hhmm(doc.get('next_try'))}. "
-            "Messages to it wait.",
+            f"{name} has not stayed up since {_hhmm(doc['down_since'])}; {tries} "
+            f"restarts so far{last}. Next try {_hhmm(doc.get('next_try'))}. {HELD_WORDS}",
         )
         doc["alerted"] = True
     return done(action)
@@ -330,23 +355,23 @@ def down(store: MutableMapping[str, dict] | None = None) -> list[dict]:
 def line(doc: dict) -> str:
     """What the page and the CLI say about one kept session that is not running.
 
-    >>> line({'name': 'cn-mac', 'state': 'restarting', 'down_since': '2026-12-09T08:00:00Z',
-    ...       'tries': 2, 'next_try': '2026-12-09T08:05:00Z'})
-    'cn-mac is not running since 08:00 UTC: 2 restart(s) tried, the next at 08:05 UTC. Messages to it wait.'
+    >>> print(line({'name': 'cn-mac', 'state': 'restarting', 'tries': 2,
+    ...             'down_since': '2026-12-09T08:00:00Z', 'next_try': '2026-12-09T08:05:00Z'}))
+    cn-mac is not running since 08:00 UTC: 2 restart(s) tried, the next at 08:05 UTC. Messages to it are held for the courier's hold, then marked not delivered.
     """
     name = doc.get("name", "?")
     since = _hhmm(doc.get("down_since"))
     tries = doc.get("tries", 0)
     if doc.get("state") == "gave_up":
         return (
-            f"{name} is not running since {since}: {tries} restarts failed, so the keeper "
-            f"stopped. Messages to it wait. To try again: crowsnest keep {name} --reset"
+            f"{name} is not running since {since}: {tries} restarts did not hold, so the keeper "
+            f"stopped. {HELD_WORDS} To try again: crowsnest keep {name} --reset"
         )
     if not tries:
-        return f"{name} is not running since {since}: restarting it. Messages to it wait."
+        return f"{name} is not running since {since}: restarting it. {HELD_WORDS}"
     return (
         f"{name} is not running since {since}: {tries} restart(s) tried, the next at "
-        f"{_hhmm(doc.get('next_try'))}. Messages to it wait."
+        f"{_hhmm(doc.get('next_try'))}. {HELD_WORDS}"
     )
 
 
@@ -406,21 +431,38 @@ def set_aside_pane(
     return new
 
 
-def _claude_under(roots: list[int]) -> bool:
-    """Whether a ``claude`` process runs at or under any of ``roots``."""
-    from crowsnest.guard import claude_alive
+def _claude_under(
+    roots: list[int], *, table: Callable[[], list[tuple[int, int, str]]] | None = None
+) -> bool:
+    """Whether a ``claude`` process runs at or under any of ``roots``, read from the
+    process table's command lines (:func:`crowsnest.guard._is_claude`), never from a pid
+    being alive: on macOS that is every pane's shell. A table that cannot be read raises
+    ``ValueError``: doubt keeps the pane where it is.
+
+    >>> rows = [(10, 1, '-zsh'), (11, 10, '/h/.local/bin/claude --resume x'), (20, 1, 'bash')]
+    >>> _claude_under([10], table=lambda: rows), _claude_under([20], table=lambda: rows)
+    (True, False)
+    """
+    from crowsnest.guard import _is_claude
     from crowsnest.lineage import _process_table
 
+    rows = (table or _process_table)()
+    if not rows:
+        raise ValueError("the process table could not be read: the pane stays")
     children: dict[int, list[int]] = {}
-    for pid, ppid, _cmd in _process_table():
+    command: dict[int, str] = {}
+    for pid, ppid, cmd in rows:
         children.setdefault(ppid, []).append(pid)
+        command[pid] = cmd
     seen, todo = set(), list(roots)
     while todo:
         pid = todo.pop()
         if pid in seen:
             continue
         seen.add(pid)
-        if claude_alive(pid):
+        if pid in command and _is_claude(
+            [part.encode() for part in command[pid].split()]
+        ):
             return True
         todo.extend(children.get(pid, ()))
     return False

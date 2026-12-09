@@ -685,7 +685,7 @@ def test_a_held_message_a_rule_keeps_back_says_so_without_the_queues_mark(
     assert line.startswith("held for fixer by the per-session limit (1 to one session")
 
 
-def test_a_message_a_rule_keeps_back_past_its_hold_goes_to_the_watcher(remote, tmp_path):
+def test_an_owner_message_a_rule_keeps_back_past_its_hold_is_a_dead_letter(remote, tmp_path):
     # Time a rule held it counts against the hold: never delivered stale, never stranded.
     rule = courier.per_session(1, minutes=60)
     hold = timedelta(minutes=30)
@@ -721,8 +721,9 @@ def test_a_rule_that_fails_strands_no_held_message(remote, tmp_path):
     assert sent == []  # fails closed
     assert "could not be checked" in read(remote, "intents", "m0")["answer"]
     _tick(remote, tmp_path, at=NOW + timedelta(minutes=31), limiter=(broken,), hold=hold)
-    # stranded nowhere: a dead letter for the owner's message, pushed (#561)
-    assert read(remote, "intents", "m0")["delivery"] == courier.UNDELIVERED
+    # stranded nowhere: a broken rule is crowsnest's fault, so the watching session
+    # rescues the owner's message instead of a dead letter (#561)
+    assert read(remote, "intents", "m0")["delivery"] == courier.WATCHER
 
 
 def test_a_held_session_named_by_name_and_by_id_is_one_session_when_it_frees(

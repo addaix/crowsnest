@@ -219,3 +219,80 @@ def test_the_page_shows_a_kept_session_that_is_down_and_nothing_otherwise():
         )
         == plain
     )
+
+
+# The review's cases (#561)
+
+
+def test_a_session_that_comes_up_and_dies_each_time_is_not_restarted_forever():
+    f = Fake()
+
+    def dies(name):
+        f.restarts += 1
+        return {"action": "resumed", "pid": 42}
+
+    at = T0
+    for _ in range(24 * 12):  # a day of five-minute ticks
+        keep.tick(
+            "cn-mac",
+            live=f.live,
+            restart=dies,
+            notify=lambda title, body: f.pushes.append(title),
+            store=f.store,
+            now=at,
+        )
+        at += timedelta(minutes=5)
+    assert f.restarts == keep.DFLT_GIVE_UP_AFTER
+    assert f.pushes == ["cn-mac is down", "cn-mac is down: stopped trying"]
+
+
+def test_revive_finding_it_alive_is_no_try_and_no_storm():
+    f = Fake()
+    pushes = []
+    at = T0
+    for _ in range(60):  # it runs under another name: our look misses it, revive not
+        out = keep.tick(
+            "cn-mac",
+            live=lambda n: None,
+            restart=lambda n: {"action": "alive", "pid": 7, "session_url": "u"},
+            notify=lambda title, body: pushes.append(title),
+            store=f.store,
+            now=at,
+        )
+        assert out["action"] == "alive" and out["state"] == "up"
+        at += timedelta(minutes=5)
+    assert pushes == [] and keep.down(f.store) == []
+
+
+def test_a_pane_is_kept_when_the_process_table_cannot_be_read():
+    with pytest.raises(ValueError, match="process table"):
+        keep._claude_under([10], table=list)
+
+
+def test_a_pane_whose_shell_is_alive_is_no_claude():
+    # macOS has no /proc: a live pid must never pass for claude (the review's case)
+    rows = [(10, 1, "-zsh"), (11, 10, "sleep 100")]
+    assert not keep._claude_under([10], table=lambda: rows)
+    rows.append((12, 10, "node /h/.npm/lib/node_modules/@anthropic-ai/claude-code/cli.js"))
+    assert keep._claude_under([10], table=lambda: rows)
+
+
+def test_tools_keep_refuses_a_fresh_start_with_nowhere_to_start(tmp_path):
+    with pytest.raises(ValueError, match="cwd"):
+        tools.keep("cn-mac", store=keep.dflt_store(tmp_path / "keep"))
+
+
+def test_two_keep_ticks_at_once_restart_once(tmp_path):
+    from crowsnest import locks
+
+    store = keep.dflt_store(tmp_path / "keep")
+    with locks.held(keep.keep_dir() / ".cn-mac.lock") as mine:
+        assert mine
+        out = tools.keep(
+            "cn-mac",
+            cwd=str(tmp_path),
+            store=store,
+            live=lambda n: None,
+            restart=lambda n: pytest.fail("restarted beside a tick still restarting"),
+        )
+    assert out["action"] == "busy"

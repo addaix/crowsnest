@@ -130,10 +130,28 @@ STARTED_TAIL_BYTES = 512 * 1024
 
 
 def started_in_transcript(session, intent: str) -> bool:
-    """Whether ``session``'s transcript holds ``intent``'s id near its end: Claude Code
-    writes a message from its inbox there when the session takes it up, and every
-    delivered message names its intent (:func:`_own_lines`). ``False`` when there is no
-    transcript to read here (a session on another machine)."""
+    """Whether ``session`` has taken up ``intent``'s message: a record near the end of its
+    transcript that the model reads (a prompt of its own, ``type: user`` with text, or a
+    ``queued_command`` attachment, the form a message takes between two tool calls) and
+    that names the intent, as every delivered message does (:func:`_own_lines`). The
+    inbox's own ``queue-operation`` records do not count: Claude Code writes those when a
+    message arrives, however busy the session is; nor a tool's result or the session's
+    own words that quote the id. ``False`` when there is no transcript here (a session on
+    another machine).
+
+    >>> import json, tempfile
+    >>> f = tempfile.NamedTemporaryFile('w', suffix='.jsonl', delete=False)
+    >>> _ = f.write(json.dumps({'type': 'queue-operation', 'operation': 'enqueue',
+    ...                         'content': 'intent v1'}) + '\\n'); f.close()
+    >>> class S: transcript = f.name
+    >>> started_in_transcript(S, 'v1')
+    False
+    >>> with open(f.name, 'a') as g:
+    ...     _ = g.write(json.dumps({'type': 'user', 'message': {'role': 'user',
+    ...                             'content': 'msg ... intent v1'}}) + '\\n')
+    >>> started_in_transcript(S, 'v1')
+    True
+    """
     path = Path(str(getattr(session, "transcript", "") or ""))
     if not intent or not path.name:
         return False
@@ -141,9 +159,46 @@ def started_in_transcript(session, intent: str) -> bool:
         with path.open("rb") as fh:
             fh.seek(0, 2)
             fh.seek(max(0, fh.tell() - STARTED_TAIL_BYTES))
-            return intent.encode() in fh.read()
+            tail = fh.read()
     except OSError:
         return False
+    needle = intent.encode()
+    for raw in tail.splitlines():
+        if needle not in raw:
+            continue
+        try:
+            record = json.loads(raw)
+        except ValueError:
+            continue  # the cut first line, or a line being written
+        if isinstance(record, dict) and intent in _read_by_model(record):
+            return True
+    return False
+
+
+def _read_by_model(record: Mapping) -> str:
+    """The text of a transcript record that reaches the model as a message: a prompt
+    (``type: user`` whose content is text, never a tool's result) or a message fed in
+    between tool calls (a ``queued_command`` attachment); ``''`` for anything else."""
+    if record.get("type") == "user" and not record.get("isSidechain"):
+        content = (record.get("message") or {}).get("content")
+        if isinstance(content, str):
+            return content
+        if isinstance(content, list):
+            return "\n".join(
+                str(part.get("text") or "")
+                for part in content
+                if isinstance(part, dict) and part.get("type") == "text"
+            )
+        return ""
+    attachment = record.get("attachment")
+    if (
+        record.get("type") == "attachment"
+        and isinstance(attachment, dict)
+        and attachment.get("type") == "queued_command"
+    ):
+        prompt = attachment.get("prompt")
+        return prompt if isinstance(prompt, str) else json.dumps(prompt)
+    return ""
 
 
 def _awaits_start(doc: Mapping, now: datetime) -> bool:
@@ -164,6 +219,12 @@ def _minutes(span: timedelta) -> str:
     """
     return f"{max(1, round(span.total_seconds() / 60))} min"
 
+
+#: What a limit that raised says while it holds a message, and the reason its hold ran
+#: out: a message a broken rule kept goes to the watching session, never to a dead
+#: letter, since the fault is crowsnest's own.
+LIMIT_UNCHECKED = "a limit could not be checked"
+LIMIT_BROKEN = f"{LIMIT_UNCHECKED} for as long as it was held"
 
 #: The push's words: the same for every held intent, so a connector's text and target
 #: never reach the push service or the lock screen.
@@ -1299,13 +1360,20 @@ def tick(
             stuck_push(intent, routed)
         return routed
 
+    # (key, title, body) of each stuck push, sent after the tick's copy, one push per
+    # kind however many (a fan-out is one push), each key kept only once its push went.
+    stuck_pending: list[tuple[str, str, str]] = []
+
     def stuck_push(intent: str, routed: Mapping) -> None:
-        # One push when a message has waited STUCK_PUSH, one when no session got it
-        # (#561): the owner learns it is stuck without asking. Pushed after the tick's
-        # copy, with the other outcomes; its words only with approve_reveal.
+        # One push when the person's own message has waited STUCK_PUSH, one when no
+        # session got it (#561): they learn it is stuck without asking. Only their own
+        # (a source that speaks for them, or the page): a connector's or a session's
+        # message has its sender to follow it. Its words only with approve_reveal.
         if announce is None:
             return
         new = routed["doc"]
+        if source_of(new) not in (*owner_sources, CONSOLE_SOURCE):
+            return
         if new.get("delivery") == UNDELIVERED:
             key, title = f"{intent}:dead", "A message was not delivered"
         elif (
@@ -1316,12 +1384,30 @@ def tick(
             key, title = f"{intent}:held", "A message is still waiting"
         else:
             return
-        if key in stuck:
+        if key in stuck or any(k == key for k, _, _ in stuck_pending):
             return
-        stuck.append(key)
-        remember()
         body = str(new.get("answer") or "") if approve_reveal else STUCK_BODY
-        outcomes.append((title, body or STUCK_BODY, ""))
+        stuck_pending.append((key, title, body or STUCK_BODY))
+
+    def push_stuck() -> None:
+        for title in dict.fromkeys(t for _, t, _ in stuck_pending):
+            of_kind = [(k, b) for k, t, b in stuck_pending if t == title]
+            body = of_kind[0][1] if len(of_kind) == 1 else STUCK_BODY
+            if len(of_kind) > 1:
+                title = (
+                    title.replace("A message", f"{len(of_kind)} messages")
+                    .replace(" was ", " were ")
+                    .replace(" is ", " are ")
+                )
+            try:
+                went = announce(title, body, link="")
+            except Exception as exc:  # noqa: BLE001 -- the page and the status say it too
+                from crowsnest.hook import log_failure
+
+                log_failure(f"courier: the stuck push failed: {exc!r}")
+                continue
+            if went:
+                stuck.extend(k for k, _ in of_kind)
 
     tried: dict[str, str] = dict(state.get("tried") or {})
 
@@ -1971,7 +2057,12 @@ def tick(
                 # Its hold is over (time a rule held it counts, and so does a rule that
                 # cannot be checked): the watching session takes it, as it takes one
                 # that stayed busy, so nothing is delivered stale or strands.
-                give_up = "a limit kept it back past its hold"
+                give_up = (
+                    # a broken rule is crowsnest's fault: the watching session rescues it
+                    LIMIT_BROKEN
+                    if LIMIT_UNCHECKED in line
+                    else "a limit kept it back past its hold"
+                )
         routed = route(intent, doc, path, give_up=give_up)
         if routed["counted"] in WENT_OUT and (bursting or counted):
             if bursting:
@@ -2218,6 +2309,15 @@ def tick(
         except Exception:  # noqa: BLE001, S112 -- gone, or unreadable: no receipt this tick
             continue
         if began:
+            # Read it again: the session may have answered during this tick
+            # (:func:`answer` writes the mirror directly), and an answer is never
+            # overwritten by a receipt.
+            try:
+                doc = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(doc, dict) or not _awaits_start(doc, now):
+                continue
             answer = str(doc.get("answer") or "").removesuffix(NO_ANSWER_YET)
             save(
                 path,
@@ -2269,6 +2369,7 @@ def tick(
             from crowsnest.hook import log_failure
 
             log_failure(f"courier: the outcome push failed: {exc!r}")
+    push_stuck()
     save(
         mirror / STATE_FILE,
         {**state, "exported": stamp, "ticked": stamp}
@@ -2740,7 +2841,7 @@ def _held_back(
             from crowsnest.hook import log_failure
 
             log_failure(f"courier: a limit rule failed for {source}: {exc!r}")
-            said = {w.intent: "a limit could not be checked; tried again" for w in left}
+            said = {w.intent: f"{LIMIT_UNCHECKED}; tried again" for w in left}
         ids = {w.intent for w in left}
         for intent, line in said.items():
             if intent not in ids:
@@ -3414,7 +3515,7 @@ def _route(
     proven = not approved and not unproven and source in owner_sources
     expire = dead if proven else miss
     if give_up:  # the caller decided it is not delivered to its session (#453)
-        return expire(give_up)
+        return (miss if give_up == LIMIT_BROKEN else expire)(give_up)
     sent_by = source  # who wrote it, kept for an approved message sent by alias
     if approved:
         source = CONSOLE_SOURCE
@@ -3506,7 +3607,12 @@ def _route(
             log_failure(f"courier: intent {intent}: {target.label}: {exc}")
             lost = isinstance(exc, switchboard.Unanswered)
             if now - held_since >= (2 * hold if lost else hold):
-                return miss(f"{target.label}, on another machine, did not take it")
+                return expire(
+                    f"{target.label}, on another machine, gave no answer, so it may "
+                    "or may not have arrived"
+                    if lost
+                    else f"{target.label}, on another machine, did not take it"
+                )
             reply = (
                 f"held for {target.label}, on another machine, which did not take it; "
                 f"tried at {stamp[11:16]} UTC"

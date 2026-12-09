@@ -88,8 +88,11 @@ MAX_TEXT = 64_000
 TIMEOUT = 5.0
 
 #: The statuses a message is posted to, and those it is posted to only when asked.
-#: ``shell`` is in both: it takes a message here, and a hop to another machine still asks
-#: with ``--busy-ok``, so a far side older than #561 takes it too.
+#: ``shell`` (busy with a background task) is in both: it takes any message, and
+#: ``busy_ok`` callers name it among the working ones. A hop to another machine asks
+#: with ``--busy-ok`` only for ``busy``, so a far session that the synced copy shows
+#: with a background task, and that is really busy by now, still waits for a message
+#: that is not the owner's; a far side older than #561 refuses it until upgraded.
 TAKES = ("idle", "shell")
 WORKING = ("busy", "shell")
 
@@ -757,8 +760,8 @@ def via_hosts(
     or timed-out hop all raise :class:`Refused`, so the caller holds the message and tries
     again: the far side posts a repeated text once.
 
-    A session handed over while it reads as busy (or running a shell) gets ``--busy-ok``
-    on the far command line: :func:`tell` hands a transport a working session only when
+    A session handed over while it reads as ``busy`` gets ``--busy-ok`` on the far
+    command line (one with a background task does not: the far side takes it as idle): :func:`tell` hands a transport a working session only when
     its caller passed ``busy_ok`` (the courier does for its watching session, #452), so
     the far side may post it between two tool calls, as a local delivery would.
 
@@ -801,7 +804,7 @@ def via_hosts(
             raise Refused(f"{session.label}: {session.session_id!r} is not a session id")
         text = far_text(text)  # the far side takes no note that speaks for the owner
         far = [command, "post", session.session_id]
-        if session.status in WORKING:  # only tell(busy_ok=True) hands one over
+        if session.status == "busy":  # only tell(busy_ok=True) hands one over
             far.append("--busy-ok")
         argv = [
             # no agent, X11 or port forwarding to a machine that may run injected text
