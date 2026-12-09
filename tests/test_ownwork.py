@@ -286,6 +286,37 @@ def test_a_shared_checkout_is_asked_once_per_run(repo, tmp_path):
     assert len(status) == 1
 
 
+def test_a_word_is_resolved_once_however_many_checkouts_ask(
+    repo, tmp_path, git_env, monkeypatch
+):
+    """The unlanded check asks every command about every checkout and every changed
+    path. Resolving its words each time (a ``realpath`` per word) took a session with a
+    long transcript past the close checks' timeout under load; each (word, folder) is
+    resolved once a read, and the answers are the same."""
+    others = []
+    for name in ("o1", "o2", "o3"):
+        other = tmp_path / name
+        _git("init", "-q", "-b", "main", str(other), cwd=tmp_path)
+        others.append(other)
+    (repo / "mine.txt").write_text("x\n")
+    records = [
+        _tool("Bash", command="git status && echo hi > mine.txt && ls a.txt")
+        for _ in range(5)
+    ]
+    work = _work(tmp_path, *records, cwd=repo)
+    seen = []
+    real = ownwork._resolve
+
+    def counting(token, cwd):
+        seen.append((token, cwd))
+        return real(token, cwd)
+
+    monkeypatch.setattr(ownwork, "_resolve", counting)
+    found = _found(work, repo, *others)
+    assert any("mine.txt" in f for f in found)
+    assert len(seen) == len(set(seen))
+
+
 def test_tool_results_attribute_nothing(repo, tmp_path):
     _branch(repo, "b5-other")
     result = {
