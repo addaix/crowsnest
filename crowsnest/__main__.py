@@ -3294,6 +3294,37 @@ def guard_tick(*, home: str | None = None) -> str:
                 f"  {verdict} {s['name']} ({shown_status(s['status'])}, {s['idle_hours']}h){why}"
             )
         lines += [f"  {c['name']}: {c['result']}" for c in reaped["closed"]]
+    checked = out.get("resources")
+    if checked:
+        from crowsnest.resources import _line
+
+        lines += [f"  {line}" for line in _line(checked["reading"])]
+        lines += [f"  crossed: {why}" for why in checked["crossed"].values()]
+        if checked.get("notified") is not None:
+            lines.append(f"  pushed: {checked['notified']}")
+        command = (checked.get("proposal") or {}).get("command")
+        if command:
+            lines.append(f"  proposed: {command}")
+    return "\n".join(lines)
+
+
+def guard_report(*, to: str = "", stale: bool = False) -> str:
+    """Write the resource guard's page: load, memory and disk with the Claude sessions'
+    share, the top sessions and processes, what the guard closed and what it proposes.
+
+    It reads the figures again (about a second) unless `--stale`, and keeps the last
+    tick's proposal. The page is written under the data folder; `--to PATH` or
+    `--to HOST:PATH` also sends it there. It names your sessions: send it only where you
+    alone can read it.
+    """
+    out = tools.guard_report(to=to, fresh=not stale)
+    lines = [f"page: {out['path']}"]
+    if out["to"]:
+        lines.append(f"sent: {out['to']}")
+    lines += [f"crossed: {why}" for why in out["crossed"].values()]
+    command = out["proposal"].get("command")
+    if command:
+        lines += ["proposed (yours to run):", f"  {command}"]
     return "\n".join(lines)
 
 
@@ -3828,7 +3859,12 @@ _groups = {
         "withdraw": intent_withdraw,
     },
     "config": {"get": config_get},
-    "guard": {"tick": guard_tick, "units": guard_units, "schedule": guard_schedule},
+    "guard": {
+        "tick": guard_tick,
+        "units": guard_units,
+        "schedule": guard_schedule,
+        "report": guard_report,
+    },
     "lander": {"tick": lander_tick, "on": lander_on, "off": lander_off},
     "standing": {"add": standing_add, "ls": standing_ls, "rm": standing_rm},
     "schedule": {"add": schedule_add, "ls": schedule_ls, "rm": schedule_rm},

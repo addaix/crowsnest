@@ -3356,6 +3356,66 @@ def guard_tick(
     return guard.tick(home=home, config=config)
 
 
+def guard_report(
+    *,
+    to: str = "",
+    fresh: bool = True,
+    home: str | Path | None = None,
+    config: str | Path | None = None,
+    publisher: Callable[..., Any] | None = None,
+    read: Callable[..., dict] | None = None,
+) -> dict:
+    """The resource guard's page (#381): the figures, the sessions and processes by memory
+    and CPU, what the guard closed and what it proposes.
+
+    It renders the resource check's last state (``data_dir()/guard/resources.json``, kept
+    by ``guard tick`` with ``[guard] resources = true``) with, when ``fresh``, a new
+    reading of the figures (about a second: one ``ps``, the disk, the bin), never a close
+    pass or a push. The page is written to ``data_dir()/guard/report.html``; ``to`` (a
+    path or ``host:path``) also sends it there, through ``publisher`` (default
+    :func:`crowsnest.publish.dflt_publisher`). The page names sessions: send it only
+    where you alone can read it. Returns ``{path, to, crossed, proposal}``.
+    """
+    import json as _json
+    import time as _time
+
+    from crowsnest import guard as _guard
+    from crowsnest import publish as _publish
+    from crowsnest import resources as _resources
+    from crowsnest.config import guard_settings
+    from crowsnest.paths import data_dir
+
+    settings = guard_settings(path=config)
+    folder = data_dir() / "guard"
+    try:
+        state = _json.loads((folder / _guard.RESOURCES_STATE).read_text())
+    except (OSError, ValueError):
+        state = {}
+    if fresh or not state.get("reading"):
+        sessions = _guard._local_sessions(
+            home=home, config=config, is_alive=_guard.claude_alive
+        )
+        got = (read or _resources.reading)(sessions=sessions, settings=settings)
+        state = {
+            **state,
+            "reading": got,
+            "crossed": _resources.crossed(got, settings),
+            "at": _time.time(),
+        }
+    page = folder / _guard.RESOURCES_PAGE
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(_resources.render(state, host=_guard.host_label()), encoding="utf-8")
+    sent = ""
+    if to:
+        sent = (publisher or _publish.dflt_publisher(to))(page, to)
+    return {
+        "path": str(page),
+        "to": sent,
+        "crossed": state.get("crossed") or {},
+        "proposal": state.get("proposal") or {},
+    }
+
+
 def reap(
     *,
     apply: bool = False,

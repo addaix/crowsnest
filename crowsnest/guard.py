@@ -2452,6 +2452,79 @@ def _pressure(
     )
 
 
+#: Where the resource check keeps its state, and where its page is written.
+RESOURCES_STATE = "resources.json"
+RESOURCES_PAGE = "report.html"
+
+
+def host_label() -> str:
+    """This machine's short name, for a push title and the page."""
+    import socket
+
+    return socket.gethostname().split(".")[0]
+
+
+def _resources(
+    settings: GuardSettings,
+    *,
+    sessions: Sequence[LiveSession],
+    home: str | Path | None,
+    config: str | Path | None,
+) -> dict:
+    """The tick's resource check (:mod:`crowsnest.resources`): its close pass is
+    :func:`finished`, run at a lower priority, and in ``reap = "apply"`` mode the reaper
+    closes what it calls safe among the finished sessions, at most ``max_closes``. The
+    push goes to ``[guard] notify``; the page is written to ``data_dir()/guard/``."""
+    from crowsnest import resources
+
+    url = notify_url(settings.notify)
+
+    def push(title: str, body: str) -> bool:
+        return notify(url, title, body)
+
+    def found() -> dict:
+        try:
+            os.nice(10)  # the pass is git over every idle session: yield to real work
+        except OSError:
+            pass
+        return finished(home=home, config=config, settings=settings)
+
+    reaper = None
+    if settings.reap == "apply":
+
+        def reaper(ids: Sequence[str]) -> dict:
+            wanted = set(ids)
+            mine = [s for s in sessions if s.session_id in wanted]
+            return reap(
+                apply=True,
+                settings=settings,
+                sessions=mine,
+                home=home,
+                config=config,
+                why="resources",
+            )
+
+    folder = data_dir() / "guard"
+    got = resources.check(
+        settings,
+        sessions=sessions,
+        finished=found,
+        reap=reaper,
+        notify=push if url else None,
+        causes_of=lambda reading: resources.causes(reading, roots=settings.scratch_roots),
+        state_path=folder / RESOURCES_STATE,
+        host=host_label(),
+    )
+    try:
+        state = json.loads((folder / RESOURCES_STATE).read_text())
+        (folder / RESOURCES_PAGE).write_text(
+            resources.render(state, host=host_label()), encoding="utf-8"
+        )
+    except (OSError, ValueError):
+        pass
+    return got
+
+
 def from_reap(reaped: Mapping) -> dict:
     """:func:`finished`'s shape from a :func:`reap` result: the sessions its plan would
     close (the reaper's own checks, the ledger's included) that it did not close.
@@ -2486,6 +2559,10 @@ def tick(
     memory-pressure proposal when ``[guard] pressure_below_percent`` is set
     (:mod:`crowsnest.pressure`), from the reaper's own plan.
 
+    With ``[guard] resources = true`` the reaper and the pressure proposal give way to the
+    resource check (:mod:`crowsnest.resources`, #381): load, memory, disk and the bin every
+    tick, one push per crossing, and the reaper only in its rare close pass.
+
     ``"report"`` (the default) plans and closes nothing; ``"apply"`` closes; ``"off"``
     skips the reaper. The last result is kept at ``data_dir()/guard/last.json``.
     """
@@ -2504,18 +2581,26 @@ def tick(
         "cap": session_cap(settings, memory),
         "oom": oom_pass(settings=settings, sessions=sessions),
     }
-    if settings.reap != "off":
-        out["reap"] = reap(
-            apply=settings.reap == "apply",
-            settings=settings,
-            sessions=sessions,
-            home=home,
-            config=config,
+    if settings.resources:
+        # The resource check (#381) holds the reaper and the memory proposal: they read
+        # git for every idle session, so they run in its close pass, at most every
+        # `propose_every_hours`, never every tick.
+        out["resources"] = _resources(
+            settings, sessions=sessions, home=home, config=config
         )
-    if settings.pressure_below_percent > 0:
-        out["pressure"] = _pressure(
-            settings, home=home, config=config, reaped=out.get("reap")
-        )
+    else:
+        if settings.reap != "off":
+            out["reap"] = reap(
+                apply=settings.reap == "apply",
+                settings=settings,
+                sessions=sessions,
+                home=home,
+                config=config,
+            )
+        if settings.pressure_below_percent > 0:
+            out["pressure"] = _pressure(
+                settings, home=home, config=config, reaped=out.get("reap")
+            )
     last = data_dir() / "guard" / "last.json"
     try:
         last.parent.mkdir(parents=True, exist_ok=True)
