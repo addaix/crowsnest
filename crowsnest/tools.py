@@ -2077,6 +2077,8 @@ def tell(
     events_path: str | Path | None = None,
     exact: bool = False,
     expects_reply: bool = False,
+    mark: str = "",
+    source: str = "",
 ) -> dict:
     """Message a live session through its inbox socket, from any session or process.
 
@@ -2086,21 +2088,89 @@ def tell(
     (:func:`crowsnest.switchboard.tell`, which also writes the ``message`` event line).
     ``deliver`` is the transport seam, ``(session, text) -> None``. ``expects_reply`` marks
     the message as one the sender waits on an answer to (the relations graph's ``waits_on``).
+
+    Who the message is from (#572): with ``mark`` and ``source``, the owner mark the
+    source's own writer made over :func:`crowsnest.switchboard.direct_doc` is checked
+    here (a mark that does not hold refuses the message, never sends it unmarked), kept,
+    and the message carries :data:`~crowsnest.switchboard.MARKED_NOTE` and a line telling
+    the receiver to run ``crowsnest mark-check``: the check that counts is the
+    receiver's own (:func:`mark_check`), since any process here can write a note.
     """
     from crowsnest import switchboard
 
     if not session.strip():
         raise switchboard.Refused("name the session to tell")
-    target = resolve(session, home=home, all_homes=all_homes, config=config, exact=exact)
-    return switchboard.tell(
-        target,
-        text,
-        sender=sender,
-        busy_ok=busy_ok,
-        deliver=deliver,
-        events_path=events_path,
-        expects_reply=expects_reply,
+    if bool(mark) != bool(source):
+        raise switchboard.MarkRefused(
+            "an owner mark needs its --source, and --source a --mark"
+        )
+    target = resolve(
+        session, home=home, all_homes=all_homes, config=config, exact=exact or bool(mark)
     )
+    note, own, extra, ref = "", (), None, ""
+    if mark:
+        from crowsnest.config import courier_settings
+
+        if session != target.session_id:
+            raise switchboard.MarkRefused(
+                "a marked message names its session by its whole id (the receiver checks "
+                f"the mark against its own id): {target.session_id}"
+            )
+        settings = courier_settings(path=config)
+        doc = switchboard.direct_doc(session, text, source=source, home=home or "")
+        nonce = switchboard.check_mark(
+            doc, mark, keys=settings.owner_keys, dest=settings.mark_destination
+        )
+        ref = switchboard.keep_signed(doc, mark, nonce)
+        note, own = switchboard.MARKED_NOTE, (switchboard.mark_check_line(ref),)
+        extra = {"marked": source, "mark_ref": ref}
+    try:
+        return switchboard.tell(
+            target,
+            text,
+            sender=sender,
+            busy_ok=busy_ok,
+            deliver=deliver,
+            events_path=events_path,
+            expects_reply=expects_reply,
+            note=note,
+            own=own,
+            extra=extra,
+        )
+    except switchboard.Refused:
+        if ref:
+            switchboard.forget_signed(ref)
+        raise
+
+
+def mark_check(ref: str, *, config: str | Path | None = None) -> dict:
+    """Check, from the session a marked message reached, the owner mark it points to
+    (``crowsnest mark-check REF``, #572): :func:`crowsnest.switchboard.mark_check` with
+    this process's own ``CLAUDE_CODE_SESSION_ID`` (the one input no other process can set
+    for it) and this machine's ``[courier] owner_keys``. The answer names the config and
+    the key it used (``config``, ``key``). Run outside a session, nothing verifies."""
+    import hashlib
+    import os
+
+    from crowsnest import switchboard
+    from crowsnest.config import config_path, courier_settings
+
+    me = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if not me:
+        return {
+            "verified": False,
+            "why": "run it from the session the message reached (no session id here)",
+        }
+    settings = courier_settings(path=config)
+    got = switchboard.mark_check(
+        ref, me=me, keys=settings.owner_keys, dest=settings.mark_destination
+    )
+    used = settings.owner_keys.get(got.get("source", ""), "")
+    return {
+        **got,
+        "config": str(config_path(config)),
+        **({"key": hashlib.sha256(used.encode()).hexdigest()[:16]} if used else {}),
+    }
 
 
 def log(
