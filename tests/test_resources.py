@@ -541,7 +541,6 @@ def test_with_resources_on_the_reaper_runs_only_in_the_close_pass(tmp_path, monk
         "finished",
         lambda **kw: {"finished": [], "review": [], "archivable": [], "plan": []},
     )
-    monkeypatch.setattr(guard.os, "nice", lambda n: 0)
     monkeypatch.setattr(resources, "reading", lambda **kw: _reading())
     out = guard.tick(settings=GuardSettings(resources=True))
     assert out["resources"]["crossed"] == {}

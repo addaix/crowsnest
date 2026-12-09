@@ -367,9 +367,17 @@ def top_processes(procs: Sequence[Proc], *, top: int = TOP) -> dict:
 # Load, disk, bin
 
 
+def _getloadavg() -> tuple[float, float, float]:
+    """``os.getloadavg``; Windows has none, and says so as an ``OSError``."""
+    read = getattr(os, "getloadavg", None)
+    if read is None:
+        raise OSError("no load average on this system")
+    return read()
+
+
 def load_figure(
     *,
-    getloadavg: Callable[[], tuple[float, float, float]] = os.getloadavg,
+    getloadavg: Callable[[], tuple[float, float, float]] = _getloadavg,
     cores: Callable[[], int | None] = os.cpu_count,
 ) -> dict:
     """The load averages and the 5-minute one per core.
