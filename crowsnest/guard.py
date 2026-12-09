@@ -2517,6 +2517,7 @@ def _resources(
         reap=reaper,
         notify=push if url else None,
         causes_of=lambda reading: resources.causes(reading, roots=settings.scratch_roots),
+        beacon=_beacon(settings),
         state_path=folder / RESOURCES_STATE,
         host=host_label(),
     )
@@ -2528,6 +2529,21 @@ def _resources(
     except (OSError, ValueError):
         pass
     return got
+
+
+def _beacon(settings: GuardSettings) -> Callable[..., dict] | None:
+    """The tick's beacon (:func:`crowsnest.beacon.publish`) when ``[guard] beacon`` names
+    a source, else ``None``."""
+    if not settings.beacon:
+        return None
+    from crowsnest import beacon
+
+    return functools.partial(
+        beacon.publish,
+        source=settings.beacon,
+        settings=settings,
+        to=settings.beacon_to,
+    )
 
 
 def from_reap(reaped: Mapping) -> dict:
