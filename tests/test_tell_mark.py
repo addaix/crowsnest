@@ -251,7 +251,7 @@ def test_a_registry_record_naming_the_receiver_changes_nothing(
 def test_mark_check_refuses_a_moved_config(setup, monkeypatch, capsys):
     from crowsnest import __main__ as cli
 
-    kw, sent = setup
+    _ = setup
     monkeypatch.setenv("CROWSNEST_DATA_DIR", "/tmp/elsewhere")
     with pytest.raises(SystemExit) as done:
         cli.main(["mark-check", "0" * 32])
