@@ -10,11 +10,11 @@ import pytest
 from test_courier import (  # noqa: F401  (the fixtures are used by name)
     NOW,
     _accepting_home,
-    fake_live,
-    fake_recap,
     _board,
     _session,
     _tell,
+    fake_live,
+    fake_recap,
     put,
     read,
     remote,
@@ -198,7 +198,7 @@ def test_a_signed_approval_held_for_a_busy_session_still_goes_as_approved(
     """The page's approve is in the store, so the approval still counts on a later tick."""
     _hold(remote, tmp_path)
     _approve(remote, "a1", key=PRIVATE)
-    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="waiting")})
     run(remote, tmp_path, find=find, deliver=deliver, **HELD)
     assert delivered == []
     later = _tick(remote, tmp_path)
@@ -213,7 +213,7 @@ def test_an_approval_its_approve_no_longer_proves_is_asked_again(remote, tmp_pat
 
     _hold(remote, tmp_path)
     _approve(remote, "a1", key=PRIVATE)
-    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="waiting")})
     run(remote, tmp_path, find=find, deliver=deliver, **HELD)
     assert delivered == []
     find, later, deliver = _board({"fixer": _session("fixer")})

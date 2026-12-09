@@ -168,7 +168,7 @@ def test_an_approved_message_is_signed_by_its_source_after_a_busy_session_frees_
 ):
     _hold(remote, tmp_path)
     _tap(remote, "tap1", "v1")
-    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="waiting")})
     run(remote, tmp_path, find=find, deliver=deliver, **HELD)
     assert delivered == []
     find, delivered, deliver = _board({"fixer": _session("fixer")})
@@ -182,7 +182,7 @@ def test_approve_works_without_deliver_intents_and_for_a_busy_session_it_holds(
 ):
     _hold(remote, tmp_path)
     _tap(remote, "tap1", "v1")
-    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="waiting")})
     moved = run(remote, tmp_path, find=find, deliver=deliver, **HELD)
     assert delivered == [] and moved["held"] == 1
     assert read(remote, "intents", "v1")["delivery"] == "pending"
@@ -347,7 +347,7 @@ def test_invisible_characters_are_stripped_before_the_owner_sees_the_text(
 def test_a_document_rewritten_after_the_tap_is_not_what_was_approved(remote, tmp_path):
     _hold(remote, tmp_path)
     _tap(remote, "tap1", "v1")
-    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="waiting")})
     run(remote, tmp_path, find=find, deliver=deliver, **HELD)
     assert read(remote, "intents", "v1")["delivery"] == "pending"
     doc = read(remote, "intents", "v1")
@@ -1257,7 +1257,7 @@ def test_an_approved_message_of_an_owner_source_is_not_held_again_while_its_sess
     run(remote, tmp_path, find=find, deliver=deliver, **both)  # held for the tap
     assert read(remote, "intents", "v1")["delivery"] == "approval"
     _tap(remote, "tap1", "v1", text="go")
-    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="waiting")})
     run(remote, tmp_path, find=find, deliver=deliver, **both)
     find, delivered, deliver = _board({"fixer": _session("fixer")})
     run(remote, tmp_path, find=find, deliver=deliver, **both)

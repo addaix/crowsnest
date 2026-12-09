@@ -982,7 +982,11 @@ def test_with_no_watcher_live_the_intent_is_held_then_left_in_the_log_saying_so(
         hold=timedelta(0),
     )
     doc = read(remote, "intents", "late")
-    assert doc["delivery"] == "watcher" and "no watching session took it" in doc["answer"]
+    # a dead letter, said as one (#561)
+    assert (
+        doc["delivery"] == "undelivered"
+        and "no watching session took it" in doc["answer"]
+    )
 
 
 def test_without_a_watcher_the_hand_off_is_unchanged(remote, tmp_path):
@@ -1115,8 +1119,9 @@ def test_a_watcher_that_can_never_take_it_does_not_hold_it(remote, tmp_path):
     find, sent, deliver = _board({"cn": _session("cn", inbound=False)})
     run(remote, tmp_path, watcher=("cn",), find=find, deliver=deliver)
     doc = read(remote, "intents", "voice")
-    assert sent == [] and doc["delivery"] == "watcher"
-    assert doc["answer"].startswith("only in the event log")
+    # a dead letter, said as one (#561): never "handed" to nobody
+    assert sent == [] and doc["delivery"] == "undelivered" and doc["status"] == "failed"
+    assert doc["answer"].startswith("not delivered: no watching session took it")
 
 
 # --------------------------------------------------------------------------------------

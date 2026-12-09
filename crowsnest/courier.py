@@ -58,6 +58,7 @@ from crowsnest.publish import (
     ssh_command,
     try_lock,
 )
+from crowsnest.registry import shown_status
 from crowsnest.switchboard import (  # the notes are the switchboard's: it fences copies
     APPROVED_NOTE,
     CONNECTOR_NOTE,
@@ -109,9 +110,128 @@ DELIVERED = ("ask", "tell")
 #: busy or waiting session, posted to it, or handed to the watching session after all.
 PENDING, POSTED, WATCHER = "pending", "delivered", "watcher"
 
+#: ``delivery`` of a message no session received (``status: failed``): a dead letter,
+#: pushed once (#561), never ``handed``.
+UNDELIVERED = "undelivered"
+
+#: How long a message waits for its session before the owner gets one push saying so
+#: (#561): the page and ``intent status`` say it from the first tick.
+STUCK_PUSH = timedelta(minutes=5)
+
+
+#: How long after delivery a tick still looks for the session starting on a message.
+STARTED_WINDOW = timedelta(minutes=30)
+
+#: How a delivered message's answer ends until its session answers.
+NO_ANSWER_YET = "; no answer yet"
+
+#: How much of a transcript's end :func:`started_in_transcript` reads.
+STARTED_TAIL_BYTES = 512 * 1024
+
+
+def started_in_transcript(session, intent: str) -> bool:
+    """Whether ``session`` has taken up ``intent``'s message: a record near the end of its
+    transcript that the model reads (a prompt of its own, ``type: user`` with text, or a
+    ``queued_command`` attachment, the form a message takes between two tool calls) and
+    that names the intent, as every delivered message does (:func:`_own_lines`). The
+    inbox's own ``queue-operation`` records do not count: Claude Code writes those when a
+    message arrives, however busy the session is; nor a tool's result or the session's
+    own words that quote the id. ``False`` when there is no transcript here (a session on
+    another machine).
+
+    >>> import json, tempfile
+    >>> f = tempfile.NamedTemporaryFile('w', suffix='.jsonl', delete=False)
+    >>> _ = f.write(json.dumps({'type': 'queue-operation', 'operation': 'enqueue',
+    ...                         'content': 'intent v1'}) + '\\n'); f.close()
+    >>> class S: transcript = f.name
+    >>> started_in_transcript(S, 'v1')
+    False
+    >>> with open(f.name, 'a') as g:
+    ...     _ = g.write(json.dumps({'type': 'user', 'message': {'role': 'user',
+    ...                             'content': 'msg ... intent v1'}}) + '\\n')
+    >>> started_in_transcript(S, 'v1')
+    True
+    """
+    path = Path(str(getattr(session, "transcript", "") or ""))
+    if not intent or not path.name:
+        return False
+    try:
+        with path.open("rb") as fh:
+            fh.seek(0, 2)
+            fh.seek(max(0, fh.tell() - STARTED_TAIL_BYTES))
+            tail = fh.read()
+    except OSError:
+        return False
+    needle = intent.encode()
+    for raw in tail.splitlines():
+        if needle not in raw:
+            continue
+        try:
+            record = json.loads(raw)
+        except ValueError:
+            continue  # the cut first line, or a line being written
+        if isinstance(record, dict) and intent in _read_by_model(record):
+            return True
+    return False
+
+
+def _read_by_model(record: Mapping) -> str:
+    """The text of a transcript record that reaches the model as a message: a prompt
+    (``type: user`` whose content is text, never a tool's result) or a message fed in
+    between tool calls (a ``queued_command`` attachment); ``''`` for anything else."""
+    if record.get("type") == "user" and not record.get("isSidechain"):
+        content = (record.get("message") or {}).get("content")
+        if isinstance(content, str):
+            return content
+        if isinstance(content, list):
+            return "\n".join(
+                str(part.get("text") or "")
+                for part in content
+                if isinstance(part, dict) and part.get("type") == "text"
+            )
+        return ""
+    attachment = record.get("attachment")
+    if (
+        record.get("type") == "attachment"
+        and isinstance(attachment, dict)
+        and attachment.get("type") == "queued_command"
+    ):
+        prompt = attachment.get("prompt")
+        return prompt if isinstance(prompt, str) else json.dumps(prompt)
+    return ""
+
+
+def _awaits_start(doc: Mapping, now: datetime) -> bool:
+    """A message this courier delivered, not yet seen started, within the window."""
+    if doc.get("status") != "handed" or doc.get("delivery") != POSTED:
+        return False
+    if not doc.get("delivered_to") or doc.get("started_at"):
+        return False
+    at = _since(doc.get("delivered_at"), now)
+    return at < now and now - at <= STARTED_WINDOW
+
+
+def _minutes(span: timedelta) -> str:
+    """``span`` in whole minutes, as a person reads it.
+
+    >>> _minutes(timedelta(hours=1)), _minutes(timedelta(seconds=30))
+    ('60 min', '1 min')
+    """
+    return f"{max(1, round(span.total_seconds() / 60))} min"
+
+
+#: What a limit that raised says while it holds a message, and the reason its hold ran
+#: out: a message a broken rule kept goes to the watching session, never to a dead
+#: letter, since the fault is crowsnest's own.
+LIMIT_UNCHECKED = "a limit could not be checked"
+LIMIT_BROKEN = f"{LIMIT_UNCHECKED} for as long as it was held"
+
 #: The push's words: the same for every held intent, so a connector's text and target
 #: never reach the push service or the lock screen.
 PUSH_BODY = "Open Approvals on the crowsnest page to read it, then Approve or Decline."
+
+#: A stuck or undelivered message's push, without ``approve_reveal``: where to look.
+STUCK_BODY = "Its status is on the crowsnest page, and intent status says why."
 
 #: What the push's button says: it opens that one approval.
 PUSH_ACTION = "Open approval"
@@ -647,8 +767,15 @@ def tick(
     limiter: Sequence[Rule] = (),
     deliver_hosts: Mapping[str, str] | None = None,
     deliver_command: str = "crowsnest",
+    started: Callable[[object, str], bool] | None = None,
 ) -> dict:
     """Carry the console store at ``remote`` both ways once; the summary of what moved.
+
+    ``started`` (``(session, intent) -> bool``, default :func:`started_in_transcript`)
+    says whether a session a message was delivered to has begun a turn on it: each tick
+    asks it, for :data:`STARTED_WINDOW` after delivery, of every message delivered and
+    not yet seen started, and the first yes writes ``started_at`` and says so in the
+    answer (#561). Only a message delivered by this courier, with ``delivered_to``.
 
     ``remote`` is the store's root, ``[user@]host:path`` or a directory. ``home`` /
     ``all_homes`` / ``config`` are the roster's, as for the page, so a recap names the
@@ -923,6 +1050,8 @@ def tick(
     posted: list[str] = list(state.get("posted") or [])[-POSTED_KEPT:]
     # Intents whose line is in the event log: written once, whatever the document says.
     logged: list[str] = list(state.get("logged") or [])[-POSTED_KEPT:]
+    # The owner was pushed about these (``<intent>:held``, ``<intent>:dead``), once each.
+    stuck: list[str] = list(state.get("stuck") or [])[-POSTED_KEPT:]
     # Intents whose hop to another machine failed or lost its answer (#452): hopped to
     # again while held, whatever the synced copy says, since the far side may have posted;
     # each with the reason its watcher brief carried, so a retry sends the same words.
@@ -1039,6 +1168,7 @@ def tick(
             **({"known": known} if known or "known" in state else {}),
             **({"introduced": introduced} if introduced or "introduced" in state else {}),
             **({"tapping": tapping} if tapping or "tapping" in state else {}),
+            **({"stuck": stuck[-POSTED_KEPT:]} if stuck or "stuck" in state else {}),
             **({"marks": marks} if marks or "marks" in state else {}),
             **({"limits": limits} if limits or "limits" in state else {}),
             **(
@@ -1173,6 +1303,7 @@ def tick(
     def route(intent: str, doc: dict, path: Path, *, give_up: str = "") -> dict:
         # One intent at a time: a document that breaks routing fails alone, and the
         # tick still writes the heartbeat, the live roster and the push-back.
+        was_approved = owner_approved(intent, doc)
         try:
             routed = _route(
                 intent,
@@ -1193,7 +1324,7 @@ def tick(
                 lookouts=lookouts,
                 logged=intent in logged,
                 rehop=hopped.get(intent),
-                approved=owner_approved(intent, doc),
+                approved=was_approved,
             )
         except Exception as exc:  # noqa: BLE001
             from crowsnest.hook import log_failure
@@ -1225,7 +1356,58 @@ def tick(
             posted.append(intent)
             remember()
         save(path, routed["doc"])
+        if not was_approved:  # an approved message's outcome push says it already
+            stuck_push(intent, routed)
         return routed
+
+    # (key, title, body) of each stuck push, sent after the tick's copy, one push per
+    # kind however many (a fan-out is one push), each key kept only once its push went.
+    stuck_pending: list[tuple[str, str, str]] = []
+
+    def stuck_push(intent: str, routed: Mapping) -> None:
+        # One push when the person's own message has waited STUCK_PUSH, one when no
+        # session got it (#561): they learn it is stuck without asking. Only their own
+        # (a source that speaks for them, or the page): a connector's or a session's
+        # message has its sender to follow it. Its words only with approve_reveal.
+        if announce is None:
+            return
+        new = routed["doc"]
+        if source_of(new) not in (*owner_sources, CONSOLE_SOURCE):
+            return
+        if new.get("delivery") == UNDELIVERED:
+            key, title = f"{intent}:dead", "A message was not delivered"
+        elif (
+            routed["counted"] == "held"
+            and now - _since(new.get("held_since") or new.get("watcher_since"), now)
+            >= STUCK_PUSH
+        ):
+            key, title = f"{intent}:held", "A message is still waiting"
+        else:
+            return
+        if key in stuck or any(k == key for k, _, _ in stuck_pending):
+            return
+        body = str(new.get("answer") or "") if approve_reveal else STUCK_BODY
+        stuck_pending.append((key, title, body or STUCK_BODY))
+
+    def push_stuck() -> None:
+        for title in dict.fromkeys(t for _, t, _ in stuck_pending):
+            of_kind = [(k, b) for k, t, b in stuck_pending if t == title]
+            body = of_kind[0][1] if len(of_kind) == 1 else STUCK_BODY
+            if len(of_kind) > 1:
+                title = (
+                    title.replace("A message", f"{len(of_kind)} messages")
+                    .replace(" was ", " were ")
+                    .replace(" is ", " are ")
+                )
+            try:
+                went = announce(title, body, link="")
+            except Exception as exc:  # noqa: BLE001 -- the page and the status say it too
+                from crowsnest.hook import log_failure
+
+                log_failure(f"courier: the stuck push failed: {exc!r}")
+                continue
+            if went:
+                stuck.extend(k for k, _ in of_kind)
 
     tried: dict[str, str] = dict(state.get("tried") or {})
 
@@ -1250,7 +1432,7 @@ def tick(
                 if delivery == "declined"
                 else "An approval expired: nothing was sent"
             )
-        elif delivery == "undelivered":
+        elif delivery == UNDELIVERED:
             title = "Approved, but not delivered"
         elif delivery == PENDING:
             title = "Approved: waiting for its session to be free"
@@ -1875,7 +2057,12 @@ def tick(
                 # Its hold is over (time a rule held it counts, and so does a rule that
                 # cannot be checked): the watching session takes it, as it takes one
                 # that stayed busy, so nothing is delivered stale or strands.
-                give_up = "a limit kept it back past its hold"
+                give_up = (
+                    # a broken rule is crowsnest's fault: the watching session rescues it
+                    LIMIT_BROKEN
+                    if LIMIT_UNCHECKED in line
+                    else "a limit kept it back past its hold"
+                )
         routed = route(intent, doc, path, give_up=give_up)
         if routed["counted"] in WENT_OUT and (bursting or counted):
             if bursting:
@@ -2111,6 +2298,40 @@ def tick(
             summary["recorded"] = 0
             summary["record_failed"] = 1
 
+    # Did a delivered message start a turn? The receipt the owner asked for (#561).
+    seen_start = started_in_transcript if started is None else started
+    for intent, doc, path in list(index):
+        if not _awaits_start(doc, now):
+            continue
+        try:
+            target = find(str(doc["delivered_to"]))
+            began = seen_start(target, intent)
+        except Exception:  # noqa: BLE001, S112 -- gone, or unreadable: no receipt this tick
+            continue
+        if began:
+            # Read it again: the session may have answered during this tick
+            # (:func:`answer` writes the mirror directly), and an answer is never
+            # overwritten by a receipt.
+            try:
+                doc = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(doc, dict) or not _awaits_start(doc, now):
+                continue
+            answer = str(doc.get("answer") or "").removesuffix(NO_ANSWER_YET)
+            save(
+                path,
+                {
+                    **doc,
+                    "started_at": stamp,
+                    "answer": publishable(
+                        f"{answer}; it started on it at {stamp[11:16]} UTC{NO_ANSWER_YET}",
+                        limit=ANSWER_LIMIT,
+                    ),
+                },
+            )
+            summary["started"] = summary.get("started", 0) + 1
+
     # What the page paints between publishes.
     save(
         mirror / "live" / "roster.json",
@@ -2132,6 +2353,9 @@ def tick(
                 if any(burst_table.values())
                 else {}
             ),
+            # So a sender says "waiting for your approval" only when this courier
+            # holds that source for a tap, never by guessing from its own config (#561).
+            "approve_sources": sorted(approve_sources),
         },
     )
 
@@ -2145,6 +2369,7 @@ def tick(
             from crowsnest.hook import log_failure
 
             log_failure(f"courier: the outcome push failed: {exc!r}")
+    push_stuck()
     save(
         mirror / STATE_FILE,
         {**state, "exported": stamp, "ticked": stamp}
@@ -2616,7 +2841,7 @@ def _held_back(
             from crowsnest.hook import log_failure
 
             log_failure(f"courier: a limit rule failed for {source}: {exc!r}")
-            said = {w.intent: "a limit could not be checked; tried again" for w in left}
+            said = {w.intent: f"{LIMIT_UNCHECKED}; tried again" for w in left}
         ids = {w.intent for w in left}
         for intent, line in said.items():
             if intent not in ids:
@@ -3232,9 +3457,14 @@ def _route(
             f"courier: no named or found watcher is live to take intents: {missed}"
         )
         if lasting == total or now - since >= hold:
+            # No session has it: a dead letter, said as one and pushed, never "handed"
+            # (#561). The event log keeps its line for a watch armed later.
             return handed(
-                f"only in the event log: no watching session took it ({'; '.join(missed)})",
-                delivery=WATCHER,
+                f"not delivered: no watching session took it ({'; '.join(missed)}); "
+                "it is only in the event log",
+                "answered",
+                status="failed",
+                delivery=UNDELIVERED,
             )
         out = handed(
             f"held for the watching session ({'; '.join(missed)}); "
@@ -3259,15 +3489,33 @@ def _route(
         new = {
             **doc,
             "status": "failed",
-            "delivery": "undelivered",
+            "delivery": UNDELIVERED,
+            "answer": line,
+            "answered_at": stamp,
+        }
+        return {"doc": new, "counted": "answered"}
+
+    def dead(reason: str) -> dict:
+        # The owner's message that could not reach its session: a dead letter, pushed.
+        line = publishable(f"not delivered: {reason}", limit=ANSWER_LIMIT)
+        new = {
+            **doc,
+            "status": "failed",
+            "delivery": UNDELIVERED,
             "answer": line,
             "answered_at": stamp,
         }
         return {"doc": new, "counted": "answered"}
 
     miss = undelivered if approved else to_watcher
+    # The owner's own message whose hold ran out is never demoted to a brief for the
+    # watching session to weigh, which an hour later reached the same session anyway: it
+    # is a dead letter, pushed (#561). One its session cannot take at all (no such
+    # session, no inbox here) still goes to the watching session, which can start it.
+    proven = not approved and not unproven and source in owner_sources
+    expire = dead if proven else miss
     if give_up:  # the caller decided it is not delivered to its session (#453)
-        return miss(give_up)
+        return (miss if give_up == LIMIT_BROKEN else expire)(give_up)
     sent_by = source  # who wrote it, kept for an approved message sent by alias
     if approved:
         source = CONSOLE_SOURCE
@@ -3316,7 +3564,11 @@ def _route(
         return miss("the roster could not be read")
     if not _accepts(target, far):
         return miss(f"{target.label} would hold a message for approval")
-    why = switchboard.deliverable(target)
+    # The owner's own message (proven, or approved on the page) goes between a busy
+    # session's tool calls, as the owner's own typing does: holding it protected nothing
+    # and an hour later it went anyway, demoted (#561). It waits only for a session
+    # waiting on its person.
+    why = switchboard.deliverable(target, busy_ok=owners or approved)
     if why and rehop is not None and _is_far(target, far):
         # The copy is not the judge after a lost hop: the far side is (see the docstring).
         target, why = replace(target, status=switchboard.TAKES[0]), ""
@@ -3339,6 +3591,7 @@ def _route(
                     if source == CONSOLE_SOURCE
                     else CONNECTOR_NOTE
                 ),
+                busy_ok=owners or approved,
                 deliver=deliver,
                 events_path=events_path,
                 extra={"intent": intent},
@@ -3354,7 +3607,12 @@ def _route(
             log_failure(f"courier: intent {intent}: {target.label}: {exc}")
             lost = isinstance(exc, switchboard.Unanswered)
             if now - held_since >= (2 * hold if lost else hold):
-                return miss(f"{target.label}, on another machine, did not take it")
+                return expire(
+                    f"{target.label}, on another machine, gave no answer, so it may "
+                    "or may not have arrived"
+                    if lost
+                    else f"{target.label}, on another machine, did not take it"
+                )
             reply = (
                 f"held for {target.label}, on another machine, which did not take it; "
                 f"tried at {stamp[11:16]} UTC"
@@ -3366,14 +3624,21 @@ def _route(
             }
         called = " (the lookout)" if alias else ""
         reply = (
-            f"delivered to {target.label}{called} at {stamp[11:16]} UTC; no answer yet"
+            f"delivered to {target.label}{called} at {stamp[11:16]} UTC{NO_ANSWER_YET}"
         )
-        return {"doc": answered(reply, delivery=POSTED), "counted": "delivered"}
+        return {
+            "doc": answered(
+                reply,
+                delivery=POSTED,
+                delivered_to=target.session_id,
+                delivered_at=stamp,
+            ),
+            "counted": "delivered",
+        }
+    shown = shown_status(target.status)
     if now - held_since >= hold:
-        return miss(f"{target.label} stayed {target.status}")
-    reply = (
-        f"held for {target.label}, which is {target.status}; tried at {stamp[11:16]} UTC"
-    )
+        return expire(f"{target.label} stayed {shown} for {_minutes(hold)}")
+    reply = f"held for {target.label}, which is {shown}; tried at {stamp[11:16]} UTC"
     return {
         "doc": answered(reply, delivery=PENDING, held_since=_iso(held_since)),
         "counted": "held",

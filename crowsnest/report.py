@@ -64,6 +64,7 @@ from __future__ import annotations
 
 import contextvars
 import html as _html
+import json as _json
 import os
 import re
 import shlex
@@ -87,6 +88,7 @@ from crowsnest.lineage import open_command as _open_command
 from crowsnest.links import github_ref
 from crowsnest.links import label_for as _label_for
 from crowsnest.live import publishable as _publishable
+from crowsnest.registry import SHOWN, shown_status
 from crowsnest.rows import RowContext
 from crowsnest.tree import TREE_CSS as _TREE_CSS
 from crowsnest.tree import Placed as _Placed
@@ -371,6 +373,8 @@ const cnLive = (() => {
   const A = cnAttention;
   const FRESH = "fresh", STALE = "stale", UNKNOWN = "unknown", GONE = "gone";
   const TONES = { waiting: "needs", busy: "flight", shell: "flight", idle: "done" };
+  const SHOWN = __SHOWN__;  // registry.SHOWN: a status as a person reads it (#561)
+  const shown = (status) => Object.prototype.hasOwnProperty.call(SHOWN, status) ? SHOWN[status] : status;
   const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   const isText = (value) => typeof value === "string";
 
@@ -432,11 +436,11 @@ const cnLive = (() => {
       const row = doc.rows.get(address);
       const title = row ? detail(row) : "";
       if (ahead) {
-        return { text: (row ? row.status || "unknown" : "not in live status") + " · age unknown", tone: "", state: UNKNOWN, title };
+        return { text: (row ? shown(row.status) || "unknown" : "not in live status") + " · age unknown", tone: "", state: UNKNOWN, title };
       }
       if (stale) {
         const ago = A.since(age) + " ago";
-        return { text: row ? "was " + (row.status || "unknown") + ", " + ago : "not in live status, " + ago, tone: "", state: STALE, title };
+        return { text: row ? "was " + (shown(row.status) || "unknown") + ", " + ago : "not in live status, " + ago, tone: "", state: STALE, title };
       }
       if (!row) return { text: "not in live status", tone: "", state: GONE, title };
       const since = A.instant(row.since);
@@ -446,14 +450,14 @@ const cnLive = (() => {
       const held = Number.isNaN(since) || since - doc.asOf > tickSeconds * 1000
         ? "since unknown" : "for " + A.since((nowMs - since) / 1000);
       const tone = Object.prototype.hasOwnProperty.call(TONES, row.status) ? TONES[row.status] : "";
-      return { text: "now " + (row.status || "unknown") + " · " + held, tone, state: FRESH, title };
+      return { text: "now " + (shown(row.status) || "unknown") + " · " + held, tone, state: FRESH, title };
     });
     return { line, chips };
   }
 
   return { FRESH, STALE, UNKNOWN, GONE, present };
 })();
-"""
+""".replace("__SHOWN__", _json.dumps(SHOWN, sort_keys=True))
 
 #: The person's attention record as the console's script keeps it: a transcription of
 #: :mod:`crowsnest.attention` -- reading a document, ``present``, the transitions,
@@ -5165,7 +5169,7 @@ def _review_line(
     else:
         figure, unit = _status_age(row, clock.now)
     span = f"{figure}{unit}"
-    status = safe.text(row.get("status") or "?")
+    status = safe.text(shown_status(row.get("status") or "") or "?")
     what = {
         _attention.SNOOZED: f"put off {_times(count)}",
         _attention.STALE: f"seen {span} ago, untouched since",
@@ -5251,6 +5255,18 @@ def _review_register(
 # --------------------------------------------------------------------------------
 
 
+def _down_notice(safe: Any, lines: Sequence[str]) -> str:
+    """The kept sessions that are not running, at the top of the page (#561). Styled
+    inline, so a page with none carries no trace of it."""
+    items = "".join(f"<li>{safe.text(line)}</li>" for line in lines)
+    return (
+        '<section class="kept-down" role="alert" style="border:2px solid '
+        'var(--needs,currentColor);border-radius:6px;padding:.5rem .9rem;margin:.8rem 0">'
+        '<strong>Not running</strong><ul style="margin:.3rem 0 0;padding-left:1.1rem">'
+        f"{items}</ul></section>"
+    )
+
+
 def render_report(
     roster: Mapping[str, Any],
     *,
@@ -5275,8 +5291,12 @@ def render_report(
     themes=None,
     questions=None,
     only: str | None = None,
+    down: Sequence[str] = (),
 ) -> str:
     """The roster :func:`crowsnest.tools.roster` returns as one self-contained HTML page.
+
+    ``down`` is one line per kept session that is not running (:mod:`crowsnest.keep`,
+    #561), drawn under the masthead; with none the page is what it was.
 
     ``only="questions"`` draws *Your questions* alone, on its own small page (#233): the
     masthead, the register and the footer, from the same ``questions`` rows, store and
@@ -5443,6 +5463,7 @@ def render_report(
                 settings=settings,
                 questions=questions,
                 only=only,
+                down=tuple(down or ()),
             )
         finally:
             _view.reset(view_token)
@@ -5469,6 +5490,7 @@ def _render(
     settings: AttentionSettings,
     questions: Sequence[Mapping[str, Any]] | None = None,
     only: str | None = None,
+    down: Sequence[str] = (),
 ) -> str:
     safe = _Sanitizer()
     sessions = list(roster.get("sessions") or [])
@@ -5648,6 +5670,7 @@ def _render(
         )
     parts = [
         _masthead(safe, stamp, title, zone=_zone_name(clock), settings=settings),
+        *([_down_notice(safe, down)] if down else []),
         _board(safe, groups, clock),
         _since_line(shown, view),
         head,

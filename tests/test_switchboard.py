@@ -78,7 +78,6 @@ def test_an_idle_session_is_told_and_the_log_records_it(tmp_path):
     [
         ({"status": "waiting", "waiting_for": "permission"}, "waiting on its person"),
         ({"status": "busy"}, "busy_ok"),
-        ({"status": "shell"}, "busy_ok"),
         ({"status": "unknown"}, "not idle"),
         ({"status": ""}, "not idle"),
     ],

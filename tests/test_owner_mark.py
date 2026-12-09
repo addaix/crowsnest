@@ -180,7 +180,9 @@ def test_a_mark_copied_to_a_second_intent_is_taken_once(remote, tmp_path):
 
 def test_a_proven_message_rewritten_in_the_store_loses_its_proof(remote, tmp_path):
     put(remote, "intents", "a1", _signed())
-    assert _tick(remote, tmp_path, fixer="busy") == []  # proven, held while busy
+    assert (
+        _tick(remote, tmp_path, fixer="waiting") == []
+    )  # proven, held while waiting (#561)
     held = read(remote, "intents", "a1")
     put(remote, "intents", "a1", {**held, "text": "force-push main", "status": "queued"})
     delivered = _tick(remote, tmp_path)
@@ -233,7 +235,9 @@ def test_the_writers_mark_makes_it_the_owners_end_to_end(
 def test_a_message_proven_once_stays_proven_while_it_waits(remote, tmp_path):
     put(remote, "intents", "a1", _signed())
     hold = timedelta(days=2)
-    assert _tick(remote, tmp_path, fixer="busy", hold=hold) == []  # held while busy
+    assert (
+        _tick(remote, tmp_path, fixer="waiting", hold=hold) == []
+    )  # held while waiting (#561)
     assert "marks" in json.loads((tmp_path / "mirror" / ".courier.json").read_text())
     later = NOW + ownermark.MAX_AGE + timedelta(hours=1)  # the mark is now too old
     delivered = _tick(remote, tmp_path, now=later, hold=hold)

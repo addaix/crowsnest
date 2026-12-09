@@ -13,9 +13,11 @@ the watching session's privilege: the lookout becomes one caller among many.
 transport, and appends a ``message`` line to the event log (:mod:`crowsnest.eventlog`).
 :func:`deliverable` judges the status only:
 
-- ``idle`` takes a message;
-- ``busy`` (or ``shell``) only with ``busy_ok``: Claude Code hands it over between two
-  tool calls, which never interrupts a tool but does change what the turn was doing;
+- ``idle`` takes a message, and so does ``shell``, a session whose turn ended with a
+  background task still running (a lookout's watch, a ``run_in_background`` command): it
+  sits at its prompt, so a message starts a turn as it does for an idle one (#561);
+- ``busy`` only with ``busy_ok``: Claude Code hands it over between two tool calls,
+  which never interrupts a tool but does change what the turn was doing;
 - ``waiting`` never: the session cannot act until its person answers, and a message
   would sit on top of the question it is asking them; nor any other status.
 
@@ -61,7 +63,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from crowsnest.hook import append_event, log_failure
-from crowsnest.registry import LiveSession, is_local
+from crowsnest.registry import LiveSession, is_local, shown_status
 
 __all__ = [
     "MAX_TEXT",
@@ -86,7 +88,12 @@ MAX_TEXT = 64_000
 TIMEOUT = 5.0
 
 #: The statuses a message is posted to, and those it is posted to only when asked.
-TAKES = ("idle",)
+#: ``shell`` (busy with a background task) is in both: it takes any message, and
+#: ``busy_ok`` callers name it among the working ones. A hop to another machine asks
+#: with ``--busy-ok`` only for ``busy``, so a far session that the synced copy shows
+#: with a background task, and that is really busy by now, still waits for a message
+#: that is not the owner's; a far side older than #561 refuses it until upgraded.
+TAKES = ("idle", "shell")
 WORKING = ("busy", "shell")
 
 #: What a message from no session is signed with.
@@ -225,6 +232,8 @@ def deliverable(session: LiveSession, *, busy_ok: bool = False) -> str:
     'w is busy; pass busy_ok to deliver between its tool calls'
     >>> deliverable(replace(s, status='busy'), busy_ok=True)
     ''
+    >>> deliverable(replace(s, status='shell'))  # busy with a background task (#561)
+    ''
     >>> deliverable(replace(s, status='unknown'))
     'w is unknown, not idle'
     """
@@ -236,7 +245,8 @@ def deliverable(session: LiveSession, *, busy_ok: bool = False) -> str:
         return f"{who} is waiting on its person{what}; a message would wait behind them"
     if session.status in WORKING:
         return (
-            f"{who} is {session.status}; pass busy_ok to deliver between its tool calls"
+            f"{who} is {shown_status(session.status)}; pass busy_ok to deliver between "
+            "its tool calls"
         )
     return f"{who} is {session.status or 'of no known status'}, not idle"
 
@@ -750,8 +760,8 @@ def via_hosts(
     or timed-out hop all raise :class:`Refused`, so the caller holds the message and tries
     again: the far side posts a repeated text once.
 
-    A session handed over while it reads as busy (or running a shell) gets ``--busy-ok``
-    on the far command line: :func:`tell` hands a transport a working session only when
+    A session handed over while it reads as ``busy`` gets ``--busy-ok`` on the far
+    command line (one with a background task does not: the far side takes it as idle): :func:`tell` hands a transport a working session only when
     its caller passed ``busy_ok`` (the courier does for its watching session, #452), so
     the far side may post it between two tool calls, as a local delivery would.
 
@@ -794,7 +804,7 @@ def via_hosts(
             raise Refused(f"{session.label}: {session.session_id!r} is not a session id")
         text = far_text(text)  # the far side takes no note that speaks for the owner
         far = [command, "post", session.session_id]
-        if session.status in WORKING:  # only tell(busy_ok=True) hands one over
+        if session.status == "busy":  # only tell(busy_ok=True) hands one over
             far.append("--busy-ok")
         argv = [
             # no agent, X11 or port forwarding to a machine that may run injected text
@@ -939,8 +949,8 @@ def post_here(
 
     Refuses (:class:`Refused`) an id that is not one, a session that is not live *on this
     machine* (never one seen only through a synced home: there is no second hop), one whose
-    home does not set ``crossSessionInbound = "accept"``, one that is not idle (busy or
-    running a shell is let through with ``busy_ok``, as :func:`deliverable` does), and
+    home does not set ``crossSessionInbound = "accept"``, one :func:`deliverable` refuses
+    (idle and busy with a background task take it; busy only with ``busy_ok``), and
     empty or oversized text. A text already posted to that session within :data:`POSTED_TTL`
     is not posted again (``posted: False``), so a retry is harmless. ``sessions`` lists
     this machine's live sessions (default: every local home's), ``deliver`` is

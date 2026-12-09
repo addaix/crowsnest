@@ -846,3 +846,15 @@ def test_a_retry_after_a_tick_that_held_sends_the_same_words(
           NOW + timedelta(minutes=2), watcher=("cn",))  # fmt: skip
     ((_, first),), ((_, retry),) = lost.calls, again.calls
     assert first["input"] == retry["input"]
+
+
+def test_a_far_session_with_a_background_task_is_hopped_to_without_busy_ok():
+    # (#561) It takes a message as an idle one does; the far side judges it as such, so
+    # a session the synced copy shows idle-with-a-task and is busy by now still waits.
+    run = Runner()
+    deliver, _ = _near(run)
+    switchboard.tell(
+        replace(REMOTE, status="shell"), "look", sender="cn", deliver=deliver
+    )
+    [(argv, _)] = run.calls
+    assert argv[-1] == f"crowsnest post {REMOTE.session_id}"

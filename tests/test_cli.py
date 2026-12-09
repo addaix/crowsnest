@@ -207,11 +207,12 @@ def test_shell_sorts_with_busy_and_bg_rows_are_not_blank(tmp_path, monkeypatch, 
     main(["--home", str(home)])
     lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.strip()]
     order = [ln.split()[0] for ln in lines[:-1]]
-    assert order == ["waiting", "busy", "shell", "idle", "idle"]
-    assert "sheller" in lines[2] and "running a command" in lines[2]
-    assert "in a shell" not in lines[2]  # reads as "claude exited to its terminal" (#188)
+    # shell is shown as what it is, busy with a background task (#561)
+    assert order == ["waiting", "busy", "bg", "idle", "idle"]
+    assert "sheller" in lines[2] and "a background task is running" in lines[2]
+    assert "shell" not in lines[2].replace("sheller", "")  # reads as a dead pane (#188)
     assert any("worker" in ln and "(background session)" in ln for ln in lines)
-    assert "1 shell" in lines[-1]
+    assert "1 bg task" in lines[-1]
 
 
 def test_waiting_row_without_a_cause_shows_the_age_of_its_last_words(

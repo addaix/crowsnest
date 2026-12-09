@@ -228,8 +228,8 @@ def test_an_approval_taken_before_the_switch_is_asked_again_after_it(remote, tmp
     _approve_for(remote, "")
     from test_courier import _board, _session, run
 
-    # approved with no destination while the session is busy, so the message waits
-    find, delivered, deliver = _board({"fixer": _session("fixer", status="busy")})
+    # approved with no destination while the session waits on its person, so the message waits (#561)
+    find, delivered, deliver = _board({"fixer": _session("fixer", status="waiting")})
     run(remote, tmp_path, find=find, deliver=deliver, **{**PAGE, "mark_destination": ""})
     assert delivered == []
     # the courier gets its name: the waiting approval no longer proves the hold
