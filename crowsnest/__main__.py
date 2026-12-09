@@ -1859,6 +1859,8 @@ def tell(
     all_homes: bool = False,
     exact: bool = False,
     expects_reply: bool = False,
+    mark: str = "",
+    source: str = "",
 ):
     """Message a live session through its inbox socket, from any session or script.
 
@@ -1873,6 +1875,15 @@ def tell(
     takes only a whole name or id, never a prefix: for a script nobody watches.
     `--expects-reply` says you wait on an answer: the relations graph then draws you as
     waiting on that session until it messages you back.
+
+    Only a checked owner mark makes a message speak for the person (#572). `--mark M
+    --source S`: the owner mark source S's own writer made, with its private key, over
+    `{"kind": "direct", "session": SESSION, "home": HOME or "", "text": the stripped text,
+    "source": S}`. It is checked against `[courier] owner_keys` and spent, and the session
+    reads a note saying the message is signed by its person; a mark that does not hold, or
+    was used, delivers nothing and exits 77. `crowsnest.switchboard.mark_direct` makes
+    such a mark. Without one, a `--sender` other than the session running this
+    command comes with a note saying nobody checked that name.
     """
     from crowsnest.switchboard import MAX_TEXT
 
@@ -1887,6 +1898,8 @@ def tell(
         all_homes=all_homes,
         exact=exact,
         expects_reply=expects_reply,
+        mark=mark,
+        source=source,
     )
     said = f"told {sent['to']} ({shown_status(sent['status'])}), as {sent['sender']}"
     if sent["inbound"] != "accept":
@@ -3925,6 +3938,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     from crowsnest.ghclaims import ClaimHeld, ForgeError
     from crowsnest.guard import SpawnRefused
+    from crowsnest.switchboard import EX_NOPERM, MarkRefused
 
     try:
         code = cw.run(parser, argv)
@@ -3934,6 +3948,9 @@ def main(argv: list[str] | None = None) -> None:
     except ClaimHeld as exc:
         print(f"crowsnest: {exc}", file=sys.stderr)
         sys.exit(EX_HELD)
+    except MarkRefused as exc:
+        print(f"crowsnest: {exc}", file=sys.stderr)
+        sys.exit(EX_NOPERM)
     except ForgeError as exc:
         print(f"crowsnest: GitHub: {exc}", file=sys.stderr)
         sys.exit(1)
