@@ -27,6 +27,7 @@
 - [crowsnest.courier](_autosummary/crowsnest.courier.html.md): The console’s courier with no LLM: carry an owner-served console store both ways.
 - [crowsnest.dependsguard](_autosummary/crowsnest.dependsguard.html.md): Land in order across repositories: refuse a merge whose declared dependencies are not in (#309).
 - [crowsnest.digest](_autosummary/crowsnest.digest.html.md): The digest: what the person has to do, one card per ask, as Markdown (#213).
+- [crowsnest.diskio](_autosummary/crowsnest.diskio.html.md): How much each process has written to disk, and how much disk swap takes (#381).
 - [crowsnest.egress](_autosummary/crowsnest.egress.html.md): The page’s sanitiser, made safe against text that an earlier clip has already cut (#83).
 - [crowsnest.envelope_cache](_autosummary/crowsnest.envelope_cache.html.md): A cached openloops envelope: asked for at most once per &#96;every&#96;, read by the page.
 - [crowsnest.eventlog](_autosummary/crowsnest.eventlog.html.md): The event log: one append-only plain file that says what happened across the fleet.
@@ -86,7 +87,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): &#96;crowsnest&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-09 12:40 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-09 12:59 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

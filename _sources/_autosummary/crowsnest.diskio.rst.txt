@@ -1,0 +1,21 @@
+crowsnest.diskio
+================
+
+.. automodule:: crowsnest.diskio
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      RUSAGE_INFO_V2
+      SYSCTL_TIMEOUT_S
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      grew
+      swap_bytes
+      written
+   

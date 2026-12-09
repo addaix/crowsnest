@@ -48,6 +48,7 @@ crowsnest.resources
       stalled_queues
       still_proposed
       top_processes
+      writers
    
    .. rubric:: Classes
 
