@@ -1905,6 +1905,7 @@ class GuardSettings:
     propose_idle_days: float = 3.0
     bin_keep_days: int = 7
     scratch_roots: tuple[str, ...] = ()
+    watch_queues: bool = True
     oom: dict = field(default_factory=lambda: dict(DFLT_OOM_TIERS))
 
     def __post_init__(self) -> None:
@@ -1983,10 +1984,11 @@ class GuardSettings:
             raise ValueError(
                 f"bin_keep_days must be a whole number of days, not {self.bin_keep_days!r}"
             )
-        if not isinstance(self.resources, bool):
-            raise ValueError(  # noqa: TRY004 -- see require_done below
-                f"resources must be true or false, not {self.resources!r}"
-            )
+        for flag in ("resources", "watch_queues"):
+            if not isinstance(getattr(self, flag), bool):
+                raise ValueError(  # noqa: TRY004 -- see require_done below
+                    f"{flag} must be true or false, not {getattr(self, flag)!r}"
+                )
         if not isinstance(self.require_done, bool):
             # ValueError: `crowsnest` reports bad config cleanly only as ValueError.
             raise ValueError(  # noqa: TRY004
@@ -2150,6 +2152,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         propose_idle_days = 3      # a session idle this long whose ledger says nothing is proposed
         bin_keep_days = 7          # the proposal empties what has been in the bin this long
         scratch_roots = ["~/Library/Caches"]  # folders whose largest children a disk alert names
+        watch_queues = true        # alert when a lander or cadence on this machine stops ticking
 
         [guard.oom]
         protected = -300
@@ -2196,6 +2199,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "propose_idle_days",
         "bin_keep_days",
         "scratch_roots",
+        "watch_queues",
         "oom",
     }
     unknown = sorted(set(table) - known)

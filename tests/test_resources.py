@@ -27,7 +27,7 @@ CALM = {
 def _reading(**over):
     got = json.loads(json.dumps(CALM))
     for key, value in over.items():
-        got[key] = {**got[key], **value}
+        got[key] = {**got[key], **value} if isinstance(value, dict) else value
     return got
 
 
@@ -640,3 +640,41 @@ def test_a_folder_destination_gets_the_guard_page_name(monkeypatch, tmp_path):
         read=lambda **kw: _reading(),
     )
     assert sent == ["box:/srv/pages/guard.html"]
+
+
+def _queue(name, *, stopped, state="waiting"):
+    return {
+        "name": name,
+        "kind": "lander",
+        "stopped": stopped,
+        "state": state,
+        "last_tick": "2026-12-09T08:00:00+00:00",
+        "interval_s": 900,
+    }
+
+
+def test_a_lander_that_stopped_ticking_is_pushed_once_and_shown(tmp_path):
+    c = Clock(tmp_path)
+    c.got = _reading(
+        queues=[
+            _queue("lander-o-app", stopped=True),
+            _queue("cadence-deploy", stopped=True, state="off"),
+        ]
+    )
+    out = c.tick(_settings())
+    assert list(out["crossed"]) == ["queues"]
+    assert "lander-o-app" in out["crossed"]["queues"]
+    assert "cadence-deploy" not in out["crossed"]["queues"]
+    for _ in range(5):
+        c.tick(_settings())
+    assert len(c.pushes) == 1
+    page = resources.render(json.loads(c.state.read_text()))
+    assert "Landers and cadences" in page and "1 stopped" in page
+    c.got = _reading(queues=[_queue("lander-o-app", stopped=False)])
+    assert "queues" not in c.tick(_settings())["crossed"]
+
+
+def test_watch_queues_off_never_alerts_on_a_queue(tmp_path):
+    c = Clock(tmp_path)
+    c.got = _reading(queues=[_queue("lander-o-app", stopped=True)])
+    assert c.tick(_settings(watch_queues=False))["crossed"] == {}
