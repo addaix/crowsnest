@@ -86,7 +86,7 @@ DFLT_SCRATCH_ROOTS = ("~/Library/Caches", "~/.cache")
 PROPOSE_RETRY_HOURS = 1.0
 
 #: The figures, in the order a push and the page give them.
-FIGURES = ("load", "memory", "disk", "bin")
+FIGURES = ("load", "memory", "disk", "bin", "queues")
 
 #: How many closes the page lists.
 CLOSED_KEPT = 20
@@ -549,6 +549,31 @@ def bin_figure(
 # The reading and its crossings
 
 
+def dflt_queues() -> list[dict]:
+    """This machine's landers and cadences (:func:`crowsnest.queues.read_all`), each with
+    ``stopped`` set."""
+    from crowsnest import queues
+
+    return queues.read_all()
+
+
+def stalled_queues(docs: Any) -> list[dict]:
+    """The queues that stopped ticking on their own: ``stopped``, and not switched off.
+
+    >>> stalled_queues([{'name': 'a', 'stopped': True, 'state': 'validating'},
+    ...                 {'name': 'b', 'stopped': True, 'state': 'off'},
+    ...                 {'name': 'c', 'stopped': False}, 'junk'])
+    [{'name': 'a', 'stopped': True, 'state': 'validating'}]
+    """
+    if not isinstance(docs, list):
+        return []
+    return [
+        d
+        for d in docs
+        if isinstance(d, Mapping) and d.get("stopped") and d.get("state") != "off"
+    ]
+
+
 def reading(
     *,
     sessions: Sequence[Any] = (),
@@ -558,10 +583,12 @@ def reading(
     memory: Callable[[], Mapping] | None = None,
     disk: Callable[[], dict] = disk_figure,
     bin_list: Callable[[], list[dict] | None] = dflt_bin_list,
+    queue_list: Callable[[], list[dict]] = dflt_queues,
     now: float | None = None,
 ) -> dict:
-    """One reading of the machine: ``load``, ``memory``, ``disk``, ``bin``, ``claude`` (the
-    sessions' share) and ``top`` (all processes). A figure that cannot be read carries an
+    """One reading of the machine: ``load``, ``memory``, ``disk``, ``bin``, ``queues``
+    (its landers and cadences), ``claude`` (the sessions' share) and ``top`` (all
+    processes). A figure that cannot be read carries an
     ``error`` (or is ``None`` for a missing bin tool); a reading never raises."""
     from crowsnest import pressure
 
@@ -592,6 +619,7 @@ def reading(
         "bin": safely(
             "bin", lambda: bin_figure(bin_list=bin_list, keep_days=keep_days, now=now)
         ),
+        "queues": safely("queues", queue_list),
         "claude": usage,
         "top": safely("top", lambda: top_processes(procs)),
     }
@@ -648,6 +676,13 @@ def crossed(got: Mapping, settings: Any) -> dict[str, str]:
     gb = pressure.number((got.get("bin") or {}).get("gb"))
     if settings.bin_above_gb > 0 and gb is not None and gb > settings.bin_above_gb:
         out["bin"] = f"the agents' bin holds {gb:g} GB (> {settings.bin_above_gb:g} GB)"
+    stalled = stalled_queues(got.get("queues"))
+    if getattr(settings, "watch_queues", True) and stalled:
+        names = ", ".join(
+            f"{d.get('name')} (last tick {d.get('last_tick') or 'never'})"
+            for d in stalled
+        )
+        out["queues"] = f"stopped ticking: {names}"
     return out
 
 
@@ -1004,6 +1039,13 @@ def _line(got: Mapping) -> list[str]:
             f", oldest {_g(bin_['oldest_days'])} days" if bin_.get("oldest_days") else ""
         )
         lines.append(f"Bin {_g(bin_['gb'])} GB in {bin_.get('items')} items{oldest}")
+    docs = got.get("queues")
+    if isinstance(docs, list) and docs:
+        stalled = stalled_queues(docs)
+        lines.append(
+            f"Queues: {len(docs)}, "
+            + (f"{len(stalled)} stopped ticking" if stalled else "all ticking")
+        )
     claude = got.get("claude") or {}
     if claude.get("sessions") is not None and "cpu_share" in claude:
         lines.append(
@@ -1241,6 +1283,15 @@ def _table(rows: Sequence[Mapping], cols: Sequence[tuple[str, str, bool]]) -> st
     return f"<table><tr>{head}</tr>{body}</table>"
 
 
+def _queue_line(doc: Mapping) -> str:
+    from crowsnest import queues
+
+    try:
+        return queues.line(doc)
+    except Exception:  # noqa: BLE001 -- one odd document never stops the page
+        return str(doc.get("name") or "?")
+
+
 def render(state: Mapping, *, host: str = "") -> str:
     """The guard's page: the figures, the sessions and processes by memory and CPU, what
     was closed and what is proposed. Self-contained: no script, no request anywhere.
@@ -1294,6 +1345,17 @@ def render(state: Mapping, *, host: str = "") -> str:
             f"{bin_.get('older_gb', '?')} GB older than {bin_.get('keep_days', '?')} days",
         ),
     ]
+    queue_docs = got.get("queues") if isinstance(got.get("queues"), list) else []
+    if queue_docs:
+        stalled = stalled_queues(queue_docs)
+        figs.append(
+            fig(
+                "queues",
+                "Landers and cadences",
+                f"{len(stalled)} stopped" if stalled else "ticking",
+                "; ".join(_queue_line(d) for d in queue_docs),
+            )
+        )
     prop = state.get("proposal") or {}
     command = prop.get("command") or ""
     cause = state.get("causes") or {}
