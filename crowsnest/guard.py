@@ -724,6 +724,14 @@ def _epoch(stamp: str) -> float:
         return 0.0
 
 
+def _tail_cache():
+    """The tail cache the reaper's checks read through
+    (:func:`crowsnest.activity.dflt_cache`): a plan reads every idle session's tail."""
+    from crowsnest.activity import dflt_cache
+
+    return dflt_cache()
+
+
 def _last_active(session: LiveSession) -> float:
     """When the session last did something: its last prompt or reply.
 
@@ -737,7 +745,9 @@ def _last_active(session: LiveSession) -> float:
     from crowsnest.activity import read_activity
 
     try:
-        act = read_activity(session.transcript, session_id=session.session_id)
+        act = read_activity(
+            session.transcript, session_id=session.session_id, cache=_tail_cache()
+        )
         turn = max(_epoch(act.last_prompt_at), _epoch(act.last_text_at))
     except (OSError, ValueError):
         turn = 0.0
@@ -812,7 +822,9 @@ def _not_done(session: LiveSession, ctx: ReapContext) -> str | None:
     from crowsnest.activity import read_activity
 
     asked = _epoch(
-        read_activity(session.transcript, session_id=session.session_id).last_prompt_at
+        read_activity(
+            session.transcript, session_id=session.session_id, cache=_tail_cache()
+        ).last_prompt_at
     )
     if not asked:
         return "its last prompt is out of view, so its all-clear may predate it"

@@ -503,6 +503,15 @@ def _counts(rows) -> dict:
     return counts
 
 
+def _tail_cache():
+    """The tail cache the roster reads through (:func:`crowsnest.activity.dflt_cache`):
+    most sessions sit idle, and re-reading their unchanged transcripts every minute was
+    the page's main cost."""
+    from crowsnest.activity import dflt_cache
+
+    return dflt_cache()
+
+
 def _roster_row(
     s: LiveSession,
     *,
@@ -527,7 +536,9 @@ def _roster_row(
     if marker is not None:
         row["assistant"] = marker  # an embedded assistant (crowsnest.assistant)
     if activity:
-        act = read_activity(s.transcript, session_id=s.session_id, recent=3)
+        act = read_activity(
+            s.transcript, session_id=s.session_id, recent=3, cache=_tail_cache()
+        )
         row["activity"] = {
             "last_event_at": act.last_event_at,
             "last_user_prompt": _clip(act.last_user_prompt, text_limit),

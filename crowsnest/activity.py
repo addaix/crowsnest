@@ -18,15 +18,27 @@ without.
 turns, for when the tail did not carry enough context and the alternative is spending a
 turn of the watched session's own context asking it.
 
+Reading a tail is the roster's main cost: a machine with eighty sessions spent twenty
+seconds of CPU a minute re-reading transcripts that had not changed. ``cache=`` on
+:func:`read_activity` (:func:`dflt_cache`, one JSON file per transcript under
+``data_dir()/activity/``) keeps what a tail said until the file changes: its size,
+modification time, inode or last :data:`TAIL_PROBE` bytes. A transcript is append-only,
+so any new record changes at least its size. Off by default; the readers that sweep many
+idle sessions (the roster, the reaper) pass it.
+
 >>> read_activity('/nonexistent-file-for-doctest').last_user_prompt
 ''
 """
 
 from __future__ import annotations
 
+import functools
+import hashlib
 import json
+import os
 import re
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, MutableMapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -41,6 +53,7 @@ __all__ = [
     "Activity",
     "Turn",
     "armed_tasks",
+    "dflt_cache",
     "describe_tool",
     "load_records",
     "read_activity",
@@ -55,6 +68,14 @@ TAIL_BYTES = 256 * 1024
 
 #: How many recent tool calls an :class:`Activity` carries.
 RECENT_TOOLS = 6
+
+#: Bump when :class:`Activity` or how it is read changes: every cached reading is then
+#: read again once.
+CACHE_VERSION = 1
+
+#: How many bytes of a transcript's end go into its cache stamp, so a rewrite that kept
+#: the size and landed within the file system's timestamp granularity is still seen.
+TAIL_PROBE = 4096
 
 #: The tool Claude Code uses to put a structured question to its human. A call to it with
 #: no result yet is a session waiting on a person.
@@ -250,18 +271,141 @@ class Activity:
         return asdict(self)
 
 
+class _JsonFiles(MutableMapping):
+    """One JSON file per key under ``root``, written atomically; a file it cannot read is
+    a missing key, and a write that fails is dropped (a cache never fails its reader)."""
+
+    def __init__(self, root: str | Path) -> None:
+        self.root = Path(root)
+
+    def _path(self, key: str) -> Path:
+        return self.root / f"{key}.json"
+
+    def __getitem__(self, key: str) -> dict:
+        try:
+            got = json.loads(self._path(key).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise KeyError(key) from exc
+        if not isinstance(got, dict):
+            raise KeyError(key)
+        return got
+
+    def __setitem__(self, key: str, value: dict) -> None:
+        target = self._path(key)
+        tmp = target.with_name(f".{key}.{os.getpid()}.{threading.get_ident()}.tmp")
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, target)
+        except OSError:
+            return
+
+    def __delitem__(self, key: str) -> None:
+        try:
+            self._path(key).unlink()
+        except FileNotFoundError as exc:
+            raise KeyError(key) from exc
+
+    def __iter__(self):
+        return (p.stem for p in self.root.glob("*.json"))
+
+    def __len__(self) -> int:
+        return sum(1 for _ in self)
+
+
+def dflt_cache() -> MutableMapping:
+    """The tail cache :func:`read_activity` keeps when asked: ``data_dir()/activity/``."""
+    from crowsnest.paths import data_dir
+
+    return _JsonFiles(data_dir() / "activity")
+
+
+def _stamp_of(path: Path, *, extra: tuple) -> list | None:
+    """What the cached reading of ``path`` must match: the file's identity, size, time and
+    last bytes, with the reading's own parameters (``extra``); ``None`` when unreadable."""
+    try:
+        with path.open("rb") as f:
+            st = os.fstat(f.fileno())
+            f.seek(max(0, st.st_size - TAIL_PROBE))
+            probe = hashlib.sha1(f.read(TAIL_PROBE)).hexdigest()
+    except OSError:
+        return None
+    return [CACHE_VERSION, *extra, st.st_ino, st.st_size, st.st_mtime_ns, probe]
+
+
+@functools.lru_cache(maxsize=1)
+def _reader_version() -> str:
+    """openloops' installed version: its parser decides what a tail says, so a new one
+    reads every cached tail again."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("openloops")
+    except PackageNotFoundError:
+        return ""
+
+
+def _from_doc(doc: dict) -> Activity:
+    """An :class:`Activity` from its cached dict (JSON made its tuples lists)."""
+    doc = dict(doc)
+    for key in ("recent_tools", "in_flight", "locators"):
+        doc[key] = tuple(doc.get(key) or ())
+    return Activity(**doc)
+
+
 def read_activity(
     path: str | Path,
     *,
     session_id: str = "",
     tail_bytes: int = TAIL_BYTES,
     recent: int = RECENT_TOOLS,
+    cache: MutableMapping | None = None,
 ) -> Activity:
     """Read the tail of a transcript into an :class:`Activity`.
 
     Costs the watched session nothing: the file is opened read-only and the session is
     never signalled, messaged or otherwise made aware.
+
+    ``cache`` (a mapping of key to ``{"stamp", "activity"}``, :func:`dflt_cache`) answers
+    from an earlier reading while the file is unchanged, and keeps each new one; ``None``
+    (the default) reads every time.
     """
+    if cache is None:
+        return _read_activity(
+            path, session_id=session_id, tail_bytes=tail_bytes, recent=recent
+        )
+    where = Path(path)
+    params = (_reader_version(), session_id, tail_bytes, recent)
+    stamp = _stamp_of(where, extra=params)
+    key = hashlib.sha1(
+        json.dumps([str(where), *params[1:]]).encode("utf-8")
+    ).hexdigest()
+    if stamp is not None:
+        try:
+            doc = cache[key]
+            if doc.get("stamp") == stamp:
+                return _from_doc(doc["activity"])
+        except (KeyError, TypeError, ValueError):
+            pass
+    act = _read_activity(
+        where, session_id=session_id, tail_bytes=tail_bytes, recent=recent
+    )
+    if stamp is not None and stamp == _stamp_of(where, extra=params):
+        try:  # kept only when the file did not change while it was read
+            cache[key] = {"stamp": stamp, "activity": act.as_dict()}
+        except Exception:  # noqa: BLE001 -- a cache that cannot keep is no cache
+            pass
+    return act
+
+
+def _read_activity(
+    path: str | Path,
+    *,
+    session_id: str = "",
+    tail_bytes: int = TAIL_BYTES,
+    recent: int = RECENT_TOOLS,
+) -> Activity:
+    """:func:`read_activity` without a cache."""
     records, complete = tail_records(path, tail_bytes=tail_bytes)
     main = _main_thread(records)
     session = parse_session(main, key=session_id)
