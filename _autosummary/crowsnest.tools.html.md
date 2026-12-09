@@ -564,7 +564,7 @@ every [`roster()`](#crowsnest.tools.roster) row does – the two things a page n
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.tell(session, text, , busy_ok=False, sender=None, home=None, all_homes=False, config=None, deliver=None, events_path=None, exact=False, expects_reply=False)
+### crowsnest.tools.tell(session, text, , busy_ok=False, sender=None, home=None, all_homes=False, config=None, deliver=None, events_path=None, exact=False, expects_reply=False, mark='', source='')
 
 Message a live session through its inbox socket, from any session or process.
 
@@ -574,6 +574,13 @@ busy one unless `busy_ok`, and one with no inbox here always
 ([`crowsnest.switchboard.tell()`](crowsnest.switchboard.html.md#crowsnest.switchboard.tell), which also writes the `message` event line).
 `deliver` is the transport seam, `(session, text) -> None`. `expects_reply` marks
 the message as one the sender waits on an answer to (the relations graph’s `waits_on`).
+
+Who the message is from (#572): with `mark` and `source`, the owner mark the
+source’s own writer made over `crowsnest.switchboard.direct_doc()` is checked
+here (a mark that does not hold refuses the message, never sends it unmarked), kept,
+and the message carries `MARKED_NOTE` and a line telling
+the receiver to run `crowsnest mark-check`: the check that counts is the
+receiver’s own (`mark_check()`), since any process here can write a note.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
