@@ -678,3 +678,59 @@ def test_watch_queues_off_never_alerts_on_a_queue(tmp_path):
     c = Clock(tmp_path)
     c.got = _reading(queues=[_queue("lander-o-app", stopped=True)])
     assert c.tick(_settings(watch_queues=False))["crossed"] == {}
+
+
+def test_the_report_names_the_biggest_writers_and_the_free_space_change(tmp_path):
+    c = Clock(tmp_path)
+    GBs = resources.GB
+
+    def at(free, swap, **counts):
+        c.got = _reading(disk={"free_gb": free, "free_percent": 40.0, "swap_gb": swap})
+        c.got["writes"] = {
+            "counters": {
+                str(pid): [1, n * GBs, name]
+                for pid, (name, n) in enumerate(counts.items(), start=1)
+            }
+        }
+
+    at(900.0, 10.0, vm=1, sync=2)
+    assert c.tick(_settings())["reading"]["writes"]["since_last"] == []
+    c.now += 300
+    at(890.0, 13.0, vm=6, sync=3)
+    w = c.tick(_settings())["reading"]["writes"]
+    assert w["since_last"] == [
+        {"program": "vm", "gb": 5.0},
+        {"program": "sync", "gb": 1.0},
+    ]
+    c.now += 300
+    at(880.0, 14.0, vm=8, sync=3)
+    w = c.tick(_settings())["reading"]["writes"]
+    assert w["window"][0] == {"program": "vm", "gb": 7.0}
+    assert (w["free_change_gb"], w["swap_change_gb"]) == (-20.0, 4.0)
+    page = resources.render(json.loads(c.state.read_text()))
+    assert "Biggest writers" in page and "free space -20 GB" in page
+    c.now += 4 * HOUR  # past the window: the history starts again
+    at(870.0, 14.0, vm=8, sync=3)
+    w = c.tick(_settings())["reading"]["writes"]
+    assert w["window"] == [] and w["free_change_gb"] is None
+
+
+def test_a_disk_push_names_the_writers(tmp_path):
+    c = Clock(tmp_path)
+    c.got = _reading()
+    c.got["writes"] = {"counters": {"1": [1, 0, "vm"]}}
+    c.tick(_settings())
+    c.now += 300
+    c.got = _reading(disk={"free_gb": 60.0, "free_percent": 1.5})
+    c.got["writes"] = {"counters": {"1": [1, 30 * resources.GB, "vm"]}}
+    c.tick(_settings())
+    assert "written most: vm 30 GB" in c.pushes[-1][1]
+
+
+def test_a_writes_reading_that_failed_is_shown_not_raised(tmp_path):
+    c = Clock(tmp_path)
+    c.got = _reading()
+    c.got["writes"] = {"error": "writes: OSError: no"}
+    out = c.tick(_settings())
+    assert out["reading"]["writes"] == {"error": "writes: OSError: no"}
+    assert "writes: OSError" in resources.render(json.loads(c.state.read_text()))

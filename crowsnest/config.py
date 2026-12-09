@@ -1906,6 +1906,7 @@ class GuardSettings:
     bin_keep_days: int = 7
     scratch_roots: tuple[str, ...] = ()
     watch_queues: bool = True
+    writers_window_hours: float = 3.0
     oom: dict = field(default_factory=lambda: dict(DFLT_OOM_TIERS))
 
     def __post_init__(self) -> None:
@@ -1983,6 +1984,16 @@ class GuardSettings:
         if not _is_int(self.bin_keep_days) or self.bin_keep_days < 0:
             raise ValueError(
                 f"bin_keep_days must be a whole number of days, not {self.bin_keep_days!r}"
+            )
+        w = self.writers_window_hours
+        if (
+            isinstance(w, bool)
+            or not isinstance(w, (int, float))
+            or not math.isfinite(w)
+            or w <= 0
+        ):
+            raise ValueError(
+                f"writers_window_hours must be a number of hours above 0, not {w!r}"
             )
         for flag in ("resources", "watch_queues"):
             if not isinstance(getattr(self, flag), bool):
@@ -2153,6 +2164,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         bin_keep_days = 7          # the proposal empties what has been in the bin this long
         scratch_roots = ["~/Library/Caches"]  # folders whose largest children a disk alert names
         watch_queues = true        # alert when a lander or cadence on this machine stops ticking
+        writers_window_hours = 3   # the report's biggest writers and free-space change cover this long
 
         [guard.oom]
         protected = -300
@@ -2200,6 +2212,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "bin_keep_days",
         "scratch_roots",
         "watch_queues",
+        "writers_window_hours",
         "oom",
     }
     unknown = sorted(set(table) - known)
