@@ -1895,6 +1895,16 @@ class GuardSettings:
     pressure_below_percent: float = 0.0
     pressure_every_hours: float = 6.0
     recent_days: int = 0
+    resources: bool = False
+    load_per_core_above: float = 4.0
+    disk_free_below_percent: float = 5.0
+    disk_free_below_gb: float = 0.0
+    bin_above_gb: float = 20.0
+    alert_every_hours: float = 6.0
+    propose_every_hours: float = 24.0
+    propose_idle_days: float = 3.0
+    bin_keep_days: int = 7
+    scratch_roots: tuple[str, ...] = ()
     oom: dict = field(default_factory=lambda: dict(DFLT_OOM_TIERS))
 
     def __post_init__(self) -> None:
@@ -1949,6 +1959,33 @@ class GuardSettings:
             raise ValueError(
                 f"recent_days must be a whole number of days from 0 to {MAX_DAYS}, "
                 f"not {self.recent_days!r}"
+            )
+        for key in (
+            "load_per_core_above",
+            "disk_free_below_percent",
+            "disk_free_below_gb",
+            "bin_above_gb",
+            "alert_every_hours",
+            "propose_every_hours",
+            "propose_idle_days",
+        ):
+            value = getattr(self, key)
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value < 0
+                or (key == "disk_free_below_percent" and value > 100)
+            ):
+                top = " to 100" if key == "disk_free_below_percent" else ""
+                raise ValueError(f"{key} must be a number from 0{top}, not {value!r}")
+        if not _is_int(self.bin_keep_days) or self.bin_keep_days < 0:
+            raise ValueError(
+                f"bin_keep_days must be a whole number of days, not {self.bin_keep_days!r}"
+            )
+        if not isinstance(self.resources, bool):
+            raise ValueError(  # noqa: TRY004 -- see require_done below
+                f"resources must be true or false, not {self.resources!r}"
             )
         if not isinstance(self.require_done, bool):
             # ValueError: `crowsnest` reports bad config cleanly only as ValueError.
@@ -2103,6 +2140,16 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         pressure_below_percent = 10  # tick proposes closing finished sessions below this; 0 (default) = off (#216)
         pressure_every_hours = 6     # at most one such proposal this often
         recent_days = 30           # record each closed session for a finder; 0 (default) = off (#514)
+        resources = true           # the resource check: load, memory, disk, the bin (#381); off by default
+        load_per_core_above = 4    # 5-minute load average per core that alerts (0 = never)
+        disk_free_below_percent = 5  # free space on the data volume that alerts (0 = never)
+        disk_free_below_gb = 0     # the same in gigabytes (0 = never)
+        bin_above_gb = 20          # the agents' bin size that alerts (0 = never)
+        alert_every_hours = 6      # at most one push per figure this often, and only on a crossing
+        propose_every_hours = 24   # how often the close pass (git over every idle session) runs; 0 = never
+        propose_idle_days = 3      # a session idle this long whose ledger says nothing is proposed
+        bin_keep_days = 7          # the proposal empties what has been in the bin this long
+        scratch_roots = ["~/Library/Caches"]  # folders whose largest children a disk alert names
 
         [guard.oom]
         protected = -300
@@ -2139,6 +2186,16 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "pressure_below_percent",
         "pressure_every_hours",
         "recent_days",
+        "resources",
+        "load_per_core_above",
+        "disk_free_below_percent",
+        "disk_free_below_gb",
+        "bin_above_gb",
+        "alert_every_hours",
+        "propose_every_hours",
+        "propose_idle_days",
+        "bin_keep_days",
+        "scratch_roots",
         "oom",
     }
     unknown = sorted(set(table) - known)
@@ -2160,6 +2217,9 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
             raise ValueError("drop_zones must be a list of folders")
         for zone in zones:
             _check_drop_zone(zone)
+        roots = values.pop("scratch_roots", [])
+        if not isinstance(roots, list) or not all(isinstance(r, str) for r in roots):
+            raise ValueError("scratch_roots must be a list of folders")
         oom = values.pop("oom", {})
         if not isinstance(oom, dict):
             raise ValueError("[guard.oom] must be a table")  # noqa: TRY004
@@ -2169,6 +2229,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         return GuardSettings(
             protect=frozenset(p.strip() for p in protect if p.strip()),
             drop_zones=tuple(z.strip() for z in zones if z.strip()),
+            scratch_roots=tuple(r.strip() for r in roots if r.strip()),
             oom={**DFLT_OOM_TIERS, **oom},
             **values,
         )
