@@ -584,13 +584,18 @@ def reading(
     disk: Callable[[], dict] = disk_figure,
     bin_list: Callable[[], list[dict] | None] = dflt_bin_list,
     queue_list: Callable[[], list[dict]] = dflt_queues,
+    writes: Callable[[Sequence[int]], Mapping] | None = None,
+    swap: Callable[[], int | None] | None = None,
     now: float | None = None,
 ) -> dict:
     """One reading of the machine: ``load``, ``memory``, ``disk``, ``bin``, ``queues``
     (its landers and cadences), ``claude`` (the sessions' share) and ``top`` (all
-    processes). A figure that cannot be read carries an
-    ``error`` (or is ``None`` for a missing bin tool); a reading never raises."""
-    from crowsnest import pressure
+    processes), and ``writes``: each process's bytes written so far (``writes(pids)``,
+    default :func:`crowsnest.diskio.written`), which :func:`check` turns into the biggest
+    writers since the last tick. The disk figure adds ``swap_gb``, the disk swap takes
+    (``swap()``, default :func:`crowsnest.diskio.swap_bytes`). A figure that cannot be read
+    carries an ``error`` (or is ``None`` for a missing bin tool); a reading never raises."""
+    from crowsnest import diskio, pressure
 
     keep_days = getattr(settings, "bin_keep_days", 7)
 
@@ -609,13 +614,29 @@ def reading(
     if total_mb and isinstance(usage, dict) and "rss_mb" in usage:
         mem["claude_mb"] = usage["rss_mb"]
         mem["claude_percent"] = round(100 * usage["rss_mb"] / total_mb, 1)
+    disk_now = safely("disk", disk)
+    swapped = safely("swap", swap or diskio.swap_bytes)
+    if isinstance(disk_now, dict) and isinstance(swapped, int):
+        disk_now = {**disk_now, "swap_gb": round(swapped / GB, 1)}
+
+    def counters() -> dict:
+        names = {p.pid: p.program for p in procs}
+        got = (writes or diskio.written)(list(names))
+        return {
+            "counters": {
+                str(pid): [start, count, names.get(pid, "?")]
+                for pid, (start, count) in got.items()
+            }
+        }
+
     return {
         "at": time.strftime(
             "%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() if now is None else now)
         ),
         "load": safely("load", load),
         "memory": mem,
-        "disk": safely("disk", disk),
+        "disk": disk_now,
+        "writes": safely("writes", counters),
         "bin": safely(
             "bin", lambda: bin_figure(bin_list=bin_list, keep_days=keep_days, now=now)
         ),
@@ -948,7 +969,15 @@ def still_proposed(prop: Mapping, got: Mapping, settings: Any, *, sessions) -> d
 
 #: The shape each part of the state must have; a part that does not is read as empty, so
 #: a state file from another version, or a damaged one, never stops the guard.
-_STATE_SHAPES = {"alerts": dict, "closed": list, "proposal": dict, "causes": dict}
+_STATE_SHAPES = {
+    "alerts": dict,
+    "closed": list,
+    "proposal": dict,
+    "causes": dict,
+    "write_counters": dict,
+    "writes_window": list,
+    "free_history": list,
+}
 
 
 def _load_state(path: Path) -> dict:
@@ -1039,6 +1068,8 @@ def _line(got: Mapping) -> list[str]:
             f", oldest {_g(bin_['oldest_days'])} days" if bin_.get("oldest_days") else ""
         )
         lines.append(f"Bin {_g(bin_['gb'])} GB in {bin_.get('items')} items{oldest}")
+    if _writers_line(got.get("writes")):
+        lines.append(_writers_line(got.get("writes")))
     docs = got.get("queues")
     if isinstance(docs, list) and docs:
         stalled = stalled_queues(docs)
@@ -1054,6 +1085,94 @@ def _line(got: Mapping) -> list[str]:
             f"({len(claude.get('orphans') or ())} orphaned)"
         )
     return lines
+
+
+def _top_gb(by_program: Mapping[str, int], *, top: int = TOP) -> list[dict]:
+    rows = sorted(by_program.items(), key=lambda kv: -kv[1])[:top]
+    return [{"program": name, "gb": round(n / GB, 2)} for name, n in rows if n > 0]
+
+
+def writers(state: dict, got: dict, *, now: float, hours: float) -> dict:
+    """The biggest writers since the last tick and over the last ``hours``, and how free
+    space and swap changed over those hours; it moves the reading's raw counters into
+    ``state`` (``write_counters``) and keeps a short history there (``writes_window``,
+    ``free_history``). The first tick has nothing to compare with.
+
+    >>> state = {}
+    >>> got = {'writes': {'counters': {'7': [1, 5 * GB, 'sync']}},
+    ...        'disk': {'free_gb': 60.0, 'swap_gb': 10.0}}
+    >>> writers(state, got, now=0, hours=3)['since_last']
+    []
+    >>> got = {'writes': {'counters': {'7': [1, 9 * GB, 'sync'], '8': [2, GB, 'db']}},
+    ...        'disk': {'free_gb': 50.0, 'swap_gb': 13.0}}
+    >>> w = writers(state, got, now=600, hours=3)
+    >>> w['since_last'], w['free_change_gb'], w['swap_change_gb']
+    ([{'program': 'sync', 'gb': 4.0}, {'program': 'db', 'gb': 1.0}], -10.0, 3.0)
+    """
+    from crowsnest import diskio, pressure
+
+    raw = got.get("writes") if isinstance(got.get("writes"), dict) else {}
+    if "error" in raw:
+        return {"error": raw["error"]}
+    current = raw.get("counters") or {}
+
+    def as_pids(doc: Mapping) -> tuple[dict, dict]:
+        counts, names = {}, {}
+        for key, value in doc.items():
+            if isinstance(value, list) and len(value) == 3 and str(key).isdigit():
+                counts[int(key)] = (value[0], value[1])
+                names[int(key)] = value[2]
+        return counts, names
+
+    before, _ = as_pids(state.get("write_counters") or {})
+    after, names = as_pids(current)
+    first = "write_counters" not in state
+    by_program: dict[str, int] = {}
+    if not first:
+        for pid, n in diskio.grew(before, after).items():
+            by_program[names[pid]] = by_program.get(names[pid], 0) + n
+    state["write_counters"] = current
+    window = [
+        w
+        for w in state.get("writes_window") or ()
+        if isinstance(w, list) and len(w) == 2 and _recent(w[0], now, hours)
+    ]
+    if by_program:
+        window.append([now, {k: v for k, v in by_program.items() if v >= GB // 1000}])
+    state["writes_window"] = window
+    summed: dict[str, int] = {}
+    for _, row in window:
+        for name, n in (row or {}).items():
+            summed[name] = summed.get(name, 0) + int(n)
+    disk = got.get("disk") or {}
+    free, swap = (
+        pressure.number(disk.get("free_gb")),
+        pressure.number(disk.get("swap_gb")),
+    )
+    history = [
+        h
+        for h in state.get("free_history") or ()
+        if isinstance(h, list) and len(h) == 3 and _recent(h[0], now, hours)
+    ]
+    if free is not None:
+        history.append([now, free, swap])
+    state["free_history"] = history
+    oldest = history[0] if history else None
+
+    def change(i: int, value: float | None) -> float | None:
+        if oldest is None or value is None or oldest[i] is None or oldest is history[-1]:
+            return None
+        return round(value - oldest[i], 1)
+
+    return {
+        "since_last": _top_gb(by_program),
+        "window": _top_gb(summed),
+        "window_hours": hours,
+        "since": oldest[0] if oldest else None,
+        "free_change_gb": change(1, free),
+        "swap_change_gb": change(2, swap),
+        "processes": len(after),
+    }
 
 
 def _alerts(
@@ -1116,6 +1235,9 @@ def check(
     path = Path(state_path)
     state = _load_state(path)
     got = (read or reading)(sessions=sessions, settings=settings, now=now)
+    got["writes"] = writers(
+        state, got, now=now, hours=getattr(settings, "writers_window_hours", 3.0)
+    )
     over = crossed(got, settings)
     alerts, new, fresh = _alerts(
         over, state.get("alerts") or {}, now=now, every_hours=settings.alert_every_hours
@@ -1211,6 +1333,8 @@ def _push_body(
             f"{Path(c['path']).name} {c['gb']:g} GB" for c in cause.get("largest") or ()
         ]
         lines.append("Disk: " + ", ".join(bits))
+    if "disk" in over and _writers_line(got.get("writes")):
+        lines.append(_writers_line(got.get("writes")))
     claude = got.get("claude") or {}
     heavy = claude.get("by_memory") or ()
     if heavy:
@@ -1281,6 +1405,62 @@ def _table(rows: Sequence[Mapping], cols: Sequence[tuple[str, str, bool]]) -> st
         for r in rows
     )
     return f"<table><tr>{head}</tr>{body}</table>"
+
+
+def _writers_line(w: Any) -> str:
+    """Free space, swap and the biggest writers over the window, as one line; ``""``
+    before there is a window to speak of.
+
+    >>> _writers_line({'window': [{'program': 'sync', 'gb': 12.0}], 'window_hours': 3,
+    ...                'free_change_gb': -20.5, 'swap_change_gb': 7.0})
+    'Last 3 h: free space -20.5 GB, swap +7 GB; written most: sync 12 GB'
+    """
+    if not isinstance(w, Mapping) or not (w.get("window") or w.get("free_change_gb")):
+        return ""
+    bits = []
+    if w.get("free_change_gb") is not None:
+        bits.append(f"free space {w['free_change_gb']:+g} GB")
+    if w.get("swap_change_gb"):
+        bits.append(f"swap {w['swap_change_gb']:+g} GB")
+    head = f"Last {_g(w.get('window_hours'))} h: " + ", ".join(bits)
+    top = w.get("window") or ()
+    if top:
+        head += (
+            ("; " if bits else "")
+            + "written most: "
+            + ", ".join(f"{r['program']} {_g(r['gb'])} GB" for r in top[:3])
+        )
+    return head
+
+
+def _writers_section(w: Any, disk: Mapping) -> list[str]:
+    """The page's *Biggest writers*: since the last tick and over the window."""
+    if not isinstance(w, Mapping):
+        return []
+    if w.get("error"):
+        return ["<h2>Biggest writers</h2>", f"<p class=meta>{_e(w['error'])}</p>"]
+    cols = [("program", "Program", False), ("gb", "GB written", True)]
+    line = _writers_line(w)
+    return [
+        "<h2>Biggest writers</h2>",
+        f"<p>{_e(line)}</p>" if line else "",
+        (
+            "<p class=meta>Bytes each process wrote, rewrites included: a process "
+            "rewriting one database is named without growing anything, and the free-space "
+            "change says what grew. A process that started and ended between two ticks is "
+            f"not seen. {_e(w.get('processes', '?'))} processes read"
+            + (
+                f"; swap takes {_e(disk.get('swap_gb'))} GB"
+                if disk.get("swap_gb")
+                else ""
+            )
+            + ".</p>"
+        ),
+        f"<h3>Over the last {_e(_g(w.get('window_hours')))} hours</h3>",
+        _table(w.get("window") or (), cols),
+        "<h3>Since the last tick</h3>",
+        _table(w.get("since_last") or (), cols),
+    ]
 
 
 def _queue_line(doc: Mapping) -> str:
@@ -1414,6 +1594,7 @@ def render(state: Mapping, *, host: str = "") -> str:
                 [("path", "Folder", False), ("gb", "GB", True)],
             )
         )
+    parts += _writers_section(got.get("writes"), disk)
     cols = [
         ("name", "Session", False),
         ("status", "Status", False),
