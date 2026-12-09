@@ -24,11 +24,11 @@ process before it is reported, through the `is_alive` seam.
 
 ### Module Attributes
 
-| [`HOME_ENV_VAR`](#crowsnest.registry.HOME_ENV_VAR)       | Claude Code's own variable for relocating its config directory.                                                                               |
-|---------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
-| [`CLAUDE_AI_SESSIONS`](#crowsnest.registry.CLAUDE_AI_SESSIONS) | this prefix plus its bridge id.                                                                                                               |
-| [`STATUSES`](#crowsnest.registry.STATUSES)           | what needs a human first, then what is working (`shell` is a session running a shell command, which is a kind of busy), then what is resting. |
-| [`MIRROR_STAMP`](#crowsnest.registry.MIRROR_STAMP)       | its mtime is when the other machine last pushed.                                                                                              |
+| [`HOME_ENV_VAR`](#crowsnest.registry.HOME_ENV_VAR)       | Claude Code's own variable for relocating its config directory.                                                                                                    |
+|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`CLAUDE_AI_SESSIONS`](#crowsnest.registry.CLAUDE_AI_SESSIONS) | this prefix plus its bridge id.                                                                                                                                    |
+| [`STATUSES`](#crowsnest.registry.STATUSES)           | what needs a human first, then what is working (`shell` is a session whose turn ended with a background task still running, a kind of busy), then what is resting. |
+| [`MIRROR_STAMP`](#crowsnest.registry.MIRROR_STAMP)       | its mtime is when the other machine last pushed.                                                                                                                   |
 
 ### Functions
 
@@ -39,6 +39,7 @@ process before it is reported, through the `is_alive` seam.
 | [`mirror_fresh`](#crowsnest.registry.mirror_fresh)(home, seconds, \*[, now])            | A liveness rule for a pushed mirror: every record is live while the mirror is fresh.     |
 | [`pid_alive`](#crowsnest.registry.pid_alive)(pid)                                    | Is there a process with this pid? Signal 0, the portable minimum.                        |
 | [`project_slug`](#crowsnest.registry.project_slug)(cwd)                                 | The directory name Claude Code files a working directory's transcripts under.            |
+| [`shown_status`](#crowsnest.registry.shown_status)(status, \*[, short])                 | `status` as a person reads it: Claude Code's word, except where that misleads.           |
 | [`transcript_path`](#crowsnest.registry.transcript_path)(cwd, session_id, \*[, home])      | Where the transcript for `(cwd, session_id)` is, or should be.                           |
 
 ### Classes
@@ -118,8 +119,9 @@ when the other machine last pushed. `xa push` writes it (same name, by contract)
 ### crowsnest.registry.STATUSES *= ('waiting', 'busy', 'shell', 'idle')*
 
 what needs a human
-first, then what is working (`shell` is a session running a shell command, which is
-a kind of busy), then what is resting. Anything unrecognised sorts last.
+first, then what is working (`shell` is a session whose turn ended with a background
+task still running, a kind of busy), then what is resting. Anything unrecognised sorts
+last.
 
 * **Type:**
   The statuses the registry reports, in the order a roster shows them
@@ -200,6 +202,18 @@ The directory name Claude Code files a working directory’s transcripts under.
 Lossy on purpose (theirs, not ours): every character outside `[A-Za-z0-9-]` becomes
 a dash, so `video_gen` and `video.gen` collide. [`transcript_path()`](#crowsnest.registry.transcript_path) falls back
 to a search when the guess misses.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.registry.shown_status(status, , short=False)
+
+`status` as a person reads it: Claude Code’s word, except where that misleads.
+
+```pycon
+>>> shown_status('shell'), shown_status('shell', short=True), shown_status('idle')
+('busy with a background task', 'bg task', 'idle')
+```
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

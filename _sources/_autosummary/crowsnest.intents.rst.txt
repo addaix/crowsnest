@@ -21,6 +21,7 @@ crowsnest.intents
    
       approval_link
       approvals
+      approvals_in_force
       budget
       budget_line
       bursts_in_force

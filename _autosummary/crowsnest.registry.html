@@ -96,6 +96,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.keep.html">crowsnest.keep</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.lander.html">crowsnest.lander</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
@@ -178,6 +179,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.registry.mirror_fresh"><code class="docutils literal notranslate"><span class="pre">mirror_fresh()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.registry.pid_alive"><code class="docutils literal notranslate"><span class="pre">pid_alive()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.registry.project_slug"><code class="docutils literal notranslate"><span class="pre">project_slug()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.registry.shown_status"><code class="docutils literal notranslate"><span class="pre">shown_status()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.registry.transcript_path"><code class="docutils literal notranslate"><span class="pre">transcript_path()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
@@ -248,7 +250,7 @@ process before it is reported, through the <code class="docutils literal notrans
 <td><p>this prefix plus its bridge id.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.registry.STATUSES" title="crowsnest.registry.STATUSES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STATUSES</span></code></a></p></td>
-<td><p>what needs a human first, then what is working (<code class="docutils literal notranslate"><span class="pre">shell</span></code> is a session running a shell command, which is a kind of busy), then what is resting.</p></td>
+<td><p>what needs a human first, then what is working (<code class="docutils literal notranslate"><span class="pre">shell</span></code> is a session whose turn ended with a background task still running, a kind of busy), then what is resting.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.registry.MIRROR_STAMP" title="crowsnest.registry.MIRROR_STAMP"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIRROR_STAMP</span></code></a></p></td>
 <td><p>its mtime is when the other machine last pushed.</p></td>
@@ -278,7 +280,10 @@ process before it is reported, through the <code class="docutils literal notrans
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.registry.project_slug" title="crowsnest.registry.project_slug"><code class="xref py py-obj docutils literal notranslate"><span class="pre">project_slug</span></code></a>(cwd)</p></td>
 <td><p>The directory name Claude Code files a working directory's transcripts under.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.registry.transcript_path" title="crowsnest.registry.transcript_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">transcript_path</span></code></a>(cwd, session_id, *[, home])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.registry.shown_status" title="crowsnest.registry.shown_status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shown_status</span></code></a>(status, *[, short])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">status</span></code> as a person reads it: Claude Code's word, except where that misleads.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.registry.transcript_path" title="crowsnest.registry.transcript_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">transcript_path</span></code></a>(cwd, session_id, *[, home])</p></td>
 <td><p>Where the transcript for <code class="docutils literal notranslate"><span class="pre">(cwd,</span> <span class="pre">session_id)</span></code> is, or should be.</p></td>
 </tr>
 </tbody>
@@ -400,8 +405,9 @@ when the other machine last pushed. <code class="docutils literal notranslate"><
 <dt class="sig sig-object py" id="crowsnest.registry.STATUSES">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.registry.</span></span><span class="sig-name descname"><span class="pre">STATUSES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('waiting',</span> <span class="pre">'busy',</span> <span class="pre">'shell',</span> <span class="pre">'idle')</span></span><a class="headerlink" href="#crowsnest.registry.STATUSES" title="Link to this definition">#</a></dt>
 <dd><p>what needs a human
-first, then what is working (<code class="docutils literal notranslate"><span class="pre">shell</span></code> is a session running a shell command, which is
-a kind of busy), then what is resting. Anything unrecognised sorts last.</p>
+first, then what is working (<code class="docutils literal notranslate"><span class="pre">shell</span></code> is a session whose turn ended with a background
+task still running, a kind of busy), then what is resting. Anything unrecognised sorts
+last.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The statuses the registry reports, in the order a roster shows them</p>
@@ -506,6 +512,21 @@ to a search when the guess misses.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.registry.shown_status">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.registry.</span></span><span class="sig-name descname"><span class="pre">shown_status</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">status</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">short</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/registry.html#shown_status"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.registry.shown_status" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">status</span></code> as a person reads it: Claude Code’s word, except where that misleads.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">shown_status</span><span class="p">(</span><span class="s1">'shell'</span><span class="p">),</span> <span class="n">shown_status</span><span class="p">(</span><span class="s1">'shell'</span><span class="p">,</span> <span class="n">short</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">shown_status</span><span class="p">(</span><span class="s1">'idle'</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">('busy with a background task', 'bg task', 'idle')</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.registry.transcript_path">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.registry.</span></span><span class="sig-name descname"><span class="pre">transcript_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">session_id</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/registry.html#transcript_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.registry.transcript_path" title="Link to this definition">#</a></dt>
 <dd><p>Where the transcript for <code class="docutils literal notranslate"><span class="pre">(cwd,</span> <span class="pre">session_id)</span></code> is, or should be.</p>
@@ -562,7 +583,7 @@ caller can say <em>which</em> file is missing.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=04dbca90"></script>
+      <script src="../_static/documentation_options.js?v=a0a34e89"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

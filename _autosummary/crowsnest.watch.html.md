@@ -99,9 +99,9 @@ watcher for nothing, several times an hour per session. Observed 2026-09-07.
 
 ### crowsnest.watch.WORKING *= ('busy', 'shell')*
 
-the session is working. A session
-running shell commands flips between them several times a minute, and neither flip is
-news; a move in or out of the pair still is.
+the session is working. `shell` is a
+session busy with a background task (#561); one whose task wakes it flips between the
+two often, and neither flip is news; a move in or out of the pair still is.
 
 * **Type:**
   Statuses that mean the same thing to a watcher

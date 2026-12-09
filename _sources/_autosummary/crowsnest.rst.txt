@@ -67,6 +67,7 @@
    init
    intents
    jsonl
+   keep
    lander
    ledger
    ledger_mirror

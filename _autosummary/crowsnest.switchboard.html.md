@@ -15,9 +15,11 @@ the watching session’s privilege: the lookout becomes one caller among many.
 transport, and appends a `message` line to the event log ([`crowsnest.eventlog`](crowsnest.eventlog.html.md#module-crowsnest.eventlog)).
 [`deliverable()`](#crowsnest.switchboard.deliverable) judges the status only:
 
-- `idle` takes a message;
-- `busy` (or `shell`) only with `busy_ok`: Claude Code hands it over between two
-  tool calls, which never interrupts a tool but does change what the turn was doing;
+- `idle` takes a message, and so does `shell`, a session whose turn ended with a
+  background task still running (a lookout’s watch, a `run_in_background` command): it
+  sits at its prompt, so a message starts a turn as it does for an idle one (#561);
+- `busy` only with `busy_ok`: Claude Code hands it over between two tool calls,
+  which never interrupts a tool but does change what the turn was doing;
 - `waiting` never: the session cannot act until its person answers, and a message
   would sit on top of the question it is asking them; nor any other status.
 
@@ -107,6 +109,8 @@ Why `session`’s status keeps a message from it now, or `''` when it can take o
 'w is busy; pass busy_ok to deliver between its tool calls'
 >>> deliverable(replace(s, status='busy'), busy_ok=True)
 ''
+>>> deliverable(replace(s, status='shell'))  # busy with a background task (#561)
+''
 >>> deliverable(replace(s, status='unknown'))
 'w is unknown, not idle'
 ```
@@ -160,8 +164,8 @@ machine; `{"to", "posted"}`.
 
 Refuses ([`Refused`](#crowsnest.switchboard.Refused)) an id that is not one, a session that is not live \*on this
 machine\* (never one seen only through a synced home: there is no second hop), one whose
-home does not set `crossSessionInbound = "accept"`, one that is not idle (busy or
-running a shell is let through with `busy_ok`, as [`deliverable()`](#crowsnest.switchboard.deliverable) does), and
+home does not set `crossSessionInbound = "accept"`, one [`deliverable()`](#crowsnest.switchboard.deliverable) refuses
+(idle and busy with a background task take it; busy only with `busy_ok`), and
 empty or oversized text. A text already posted to that session within `POSTED_TTL`
 is not posted again (`posted: False`), so a retry is harmless. `sessions` lists
 this machine’s live sessions (default: every local home’s), `deliver` is
@@ -258,8 +262,8 @@ records; any other is refused, as [`socket_post()`](#crowsnest.switchboard.socke
 or timed-out hop all raise [`Refused`](#crowsnest.switchboard.Refused), so the caller holds the message and tries
 again: the far side posts a repeated text once.
 
-A session handed over while it reads as busy (or running a shell) gets `--busy-ok`
-on the far command line: [`tell()`](#crowsnest.switchboard.tell) hands a transport a working session only when
+A session handed over while it reads as `busy` gets `--busy-ok` on the far
+command line (one with a background task does not: the far side takes it as idle): [`tell()`](#crowsnest.switchboard.tell) hands a transport a working session only when
 its caller passed `busy_ok` (the courier does for its watching session, #452), so
 the far side may post it between two tool calls, as a local delivery would.
 

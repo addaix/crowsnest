@@ -23,6 +23,7 @@ crowsnest.registry
       mirror_fresh
       pid_alive
       project_slug
+      shown_status
       transcript_path
    
    .. rubric:: Classes

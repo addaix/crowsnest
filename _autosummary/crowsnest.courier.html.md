@@ -102,9 +102,15 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), owner_keys=None, page_key='', mark_destination='', screen=None, burst=0, limiter=(), deliver_hosts=None, deliver_command='crowsnest')
+### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), owner_keys=None, page_key='', mark_destination='', screen=None, burst=0, limiter=(), deliver_hosts=None, deliver_command='crowsnest', started=None)
 
 Carry the console store at `remote` both ways once; the summary of what moved.
+
+`started` (`(session, intent) -> bool`, default `started_in_transcript()`)
+says whether a session a message was delivered to has begun a turn on it: each tick
+asks it, for `STARTED_WINDOW` after delivery, of every message delivered and
+not yet seen started, and the first yes writes `started_at` and says so in the
+answer (#561). Only a message delivered by this courier, with `delivered_to`.
 
 `remote` is the store’s root, `[user@]host:path` or a directory. `home` /
 `all_homes` / `config` are the roster’s, as for the page, so a recap names the

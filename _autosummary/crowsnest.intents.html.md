@@ -60,6 +60,7 @@ offer to batch further requests into one message to the lookout.
 | [`approval_link`](#crowsnest.intents.approval_link)(page, intent)                      | The address of one approval: `page` (the page people open) followed by `#approvals/<intent id>`, which that page lands on; `""` when no page is named.                                                                                                                                             |
 |---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`approvals`](#crowsnest.intents.approvals)(\*, store[, page])                     | Every intent that has an approval record, waiting or settled, oldest first.                                                                                                                                                                                                                        |
+| [`approvals_in_force`](#crowsnest.intents.approvals_in_force)(store)                        | The sources whose messages the courier holds for the owner's tap, as it last published them in the store (`approve_sources` in [`LIMITS_DOC`](#crowsnest.intents.LIMITS_DOC)), or `None` when it has published none (a courier older than #561, or none yet).                        |
 | [`budget`](#crowsnest.intents.budget)(source, \*, store, pinned[, now])         | How much of `source`'s hourly limit is left: `{source, per_hour, used, left, frees_at}`, and `per_minute` (the burst limit) when there is one.                                                                                                                                                     |
 | [`budget_line`](#crowsnest.intents.budget_line)(budget, \*[, warn_left, batch_left]) | The one line a sender's answer ends with: what is left this hour, and what the assistant should do about it, worded to be said aloud in one short sentence.                                                                                                                                        |
 | [`bursts_in_force`](#crowsnest.intents.bursts_in_force)(store)                           | The per-minute burst limits the courier last published (`{source or "*": n}`), `{}` when none.                                                                                                                                                                                                     |
@@ -73,7 +74,7 @@ offer to batch further requests into one message to the lookout.
 | [`put`](#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                                                                                                                                                                                                                   |
 | [`queued`](#crowsnest.intents.queued)(\*, store[, source])                      | The messages waiting behind their source's hourly or burst limit, oldest first (#435): what [`held()`](#crowsnest.intents.held) is for the ones waiting for a tap, so a sender that lost an id can find it and [`withdraw()`](#crowsnest.intents.withdraw) it. |
 | [`short_id`](#crowsnest.intents.short_id)(intent)                                 | The few characters of an intent's id a person can say or type: the start of its random tail (ids begin with a time, which many share).                                                                                                                                                             |
-| [`status`](#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                                                                                                                                                                                                            |
+| [`status`](#crowsnest.intents.status)(intent, \*, store[, now])                 | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                                                                                                                                                                                                            |
 | [`withdraw`](#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.                                                                                                                                                                                                                        |
 
 ### crowsnest.intents.BATCH_LEFT *= 2*
@@ -134,6 +135,29 @@ as a search that should lead to what became of it.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.intents.approvals_in_force(store)
+
+The sources whose messages the courier holds for the owner’s tap, as it last
+published them in the store (`approve_sources` in [`LIMITS_DOC`](#crowsnest.intents.LIMITS_DOC)), or `None`
+when it has published none (a courier older than #561, or none yet).
+
+Display only, like [`limits_in_force()`](#crowsnest.intents.limits_in_force): it decides what a sender is told, never
+what the courier holds.
+
+```pycon
+>>> import tempfile, json, pathlib
+>>> root = pathlib.Path(tempfile.mkdtemp())
+>>> approvals_in_force(root) is None
+True
+>>> (root / 'console').mkdir()
+>>> _ = (root / 'console' / 'limits.json').write_text(json.dumps({'approve_sources': []}))
+>>> approvals_in_force(root)
+()
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.intents.budget(source, , store, pinned, now=None)
 
@@ -334,13 +358,15 @@ random tail (ids begin with a time, which many share).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.intents.status(intent, , store)
+### crowsnest.intents.status(intent, , store, now=None)
 
 What became of one intent: `{"id", "status", "answer"}`, a fixed shape.
 
 `status` is one of [`STATUSES`](#crowsnest.intents.STATUSES), `unknown`, or `missing` (no such document);
 `answer` is one sanitised line, the courier’s or a session’s answer when there is
-one, else `WAITING`’s line for the status.
+one, else `WAITING`’s line for the status. A message the courier has not
+settled (queued, or held) also says when the courier last ran, once that is more
+than `COURIER_LATE` ago (#561): nothing moves while it does not run.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

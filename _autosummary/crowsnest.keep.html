@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.keep - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.lander" href="crowsnest.lander.html" /><link rel="prev" title="crowsnest.jsonl" href="crowsnest.jsonl.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.keep"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.keep.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.agents.html">crowsnest.agents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.autotrust.html">crowsnest.autotrust</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cards.html">crowsnest.cards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.changeset.html">crowsnest.changeset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.configget.html">crowsnest.configget</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.digest.html">crowsnest.digest</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.keep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.memory.html">crowsnest.memory</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.modelscreen.html">crowsnest.modelscreen</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownermark.html">crowsnest.ownermark</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pace.html">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pressure.html">crowsnest.pressure</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.prompt.html">crowsnest.prompt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.recent.html">crowsnest.recent</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.records.html">crowsnest.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.schedule.html">crowsnest.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.standing.html">crowsnest.standing</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.keep.DFLT_ALERT_AFTER"><code class="docutils literal notranslate"><span class="pre">DFLT_ALERT_AFTER</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.DFLT_FIRST_WAIT_S"><code class="docutils literal notranslate"><span class="pre">DFLT_FIRST_WAIT_S</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.DFLT_STABLE_AFTER_S"><code class="docutils literal notranslate"><span class="pre">DFLT_STABLE_AFTER_S</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.DFLT_STALE_PANE_S"><code class="docutils literal notranslate"><span class="pre">DFLT_STALE_PANE_S</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.dflt_store"><code class="docutils literal notranslate"><span class="pre">dflt_store()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.down"><code class="docutils literal notranslate"><span class="pre">down()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.keep_dir"><code class="docutils literal notranslate"><span class="pre">keep_dir()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.reset"><code class="docutils literal notranslate"><span class="pre">reset()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.set_aside_pane"><code class="docutils literal notranslate"><span class="pre">set_aside_pane()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.switch"><code class="docutils literal notranslate"><span class="pre">switch()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.tick"><code class="docutils literal notranslate"><span class="pre">tick()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.wait_after"><code class="docutils literal notranslate"><span class="pre">wait_after()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.keep</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.keep">
+<span id="crowsnest-keep"></span><h1>crowsnest.keep<a class="headerlink" href="#module-crowsnest.keep" title="Link to this heading">#</a></h1>
+<p>Keep a session running: the lookout’s supervisor, one cheap tick at a time (#561).</p>
+<p>A scheduler runs <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">keep</span> <span class="pre">NAME</span></code> every minute or few. A tick costs a registry
+read when all is well: no model, no transcript. It answers one question, *is a live
+session of that name running here?*, from the registry and the pid being a running
+<code class="docutils literal notranslate"><span class="pre">claude</span></code> (<a class="reference internal" href="crowsnest.guard.html#crowsnest.guard.claude_alive" title="crowsnest.guard.claude_alive"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard.claude_alive()</span></code></a>), never from a tmux pane: a pane where
+<code class="docutils literal notranslate"><span class="pre">claude</span></code> has exited to its shell is not a running lookout.</p>
+<p>When it is not running, <a class="reference internal" href="#crowsnest.keep.tick" title="crowsnest.keep.tick"><code class="xref py py-func docutils literal notranslate"><span class="pre">tick()</span></code></a> restarts it through <code class="docutils literal notranslate"><span class="pre">restart</span></code> (by default
+<a class="reference internal" href="crowsnest.tools.html#crowsnest.tools.revive" title="crowsnest.tools.revive"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.tools.revive()</span></code></a>: the last session of that name resumed, which keeps its
+Remote Control link, else a fresh one), and paces itself:</p>
+<ul class="simple">
+<li><p><strong>backoff</strong>: after the n-th try the next waits <code class="docutils literal notranslate"><span class="pre">first_wait</span> <span class="pre">*</span> <span class="pre">2**(n-1)</span></code>, at most
+<code class="docutils literal notranslate"><span class="pre">max_wait</span></code>. The wait runs from every try, whether it seemed to work or not, so a
+session that comes up and dies at once is not restarted every minute;</p></li>
+<li><p><strong>one push</strong> after <code class="docutils literal notranslate"><span class="pre">alert_after</span></code> tries, one when it gives up, and one when the
+session is back after either;</p></li>
+<li><p><strong>a stop</strong>: after <code class="docutils literal notranslate"><span class="pre">give_up_after</span></code> tries it tries nothing more (<code class="docutils literal notranslate"><span class="pre">gave_up</span></code>) until
+<a class="reference internal" href="#crowsnest.keep.reset" title="crowsnest.keep.reset"><code class="xref py py-func docutils literal notranslate"><span class="pre">reset()</span></code></a> or until the session is seen running again;</p></li>
+<li><p><strong>an outage ends</strong> only when the session has run for <code class="docutils literal notranslate"><span class="pre">stable_after</span></code> since the last
+try: until then a session that dies again counts against the same outage.</p></li>
+</ul>
+<p>A leftover tmux session with the same name blocks a restart (spawn refuses a name whose
+tmux session exists). <code class="docutils literal notranslate"><span class="pre">set_aside</span></code> deals with it: by default
+<a class="reference internal" href="#crowsnest.keep.set_aside_pane" title="crowsnest.keep.set_aside_pane"><code class="xref py py-func docutils literal notranslate"><span class="pre">set_aside_pane()</span></code></a> renames it <code class="docutils literal notranslate"><span class="pre">NAME-stale-&lt;time&gt;</span></code> (never kills it), and only when
+it is older than <code class="docutils literal notranslate"><span class="pre">DFLT_STALE_PANE_S</span></code> and no <code class="docutils literal notranslate"><span class="pre">claude</span></code> process runs inside it, since
+resuming beside a live one would put two processes on one conversation.</p>
+<p>Its state is one JSON document per name (<code class="docutils literal notranslate"><span class="pre">data_dir()/keep/NAME.json</span></code>, <a class="reference internal" href="#crowsnest.keep.dflt_store" title="crowsnest.keep.dflt_store"><code class="xref py py-func docutils literal notranslate"><span class="pre">dflt_store()</span></code></a>):
+<code class="docutils literal notranslate"><span class="pre">state</span></code> is <code class="docutils literal notranslate"><span class="pre">up</span></code>, <code class="docutils literal notranslate"><span class="pre">restarting</span></code>, <code class="docutils literal notranslate"><span class="pre">gave_up</span></code> or <code class="docutils literal notranslate"><span class="pre">off</span></code>, with <code class="docutils literal notranslate"><span class="pre">down_since</span></code>,
+<code class="docutils literal notranslate"><span class="pre">tries</span></code>, <code class="docutils literal notranslate"><span class="pre">next_try</span></code>, <code class="docutils literal notranslate"><span class="pre">last_try</span></code>, <code class="docutils literal notranslate"><span class="pre">last_error</span></code>. The page reads it (<a class="reference internal" href="#crowsnest.keep.down" title="crowsnest.keep.down"><code class="xref py py-func docutils literal notranslate"><span class="pre">down()</span></code></a>)
+and says plainly when a kept session is not running. <strong>The document is stored data</strong>:
+add a field only as optional.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.DFLT_FIRST_WAIT_S" title="crowsnest.keep.DFLT_FIRST_WAIT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_FIRST_WAIT_S</span></code></a></p></td>
+<td><p>The wait after the first failed try, and the longest wait between two tries.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.DFLT_ALERT_AFTER" title="crowsnest.keep.DFLT_ALERT_AFTER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_ALERT_AFTER</span></code></a></p></td>
+<td><p>The try after which the owner gets one push, and the one after which it stops.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.DFLT_STABLE_AFTER_S" title="crowsnest.keep.DFLT_STABLE_AFTER_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_STABLE_AFTER_S</span></code></a></p></td>
+<td><p>How long a restarted session must run before its outage is over.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.DFLT_STALE_PANE_S" title="crowsnest.keep.DFLT_STALE_PANE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_STALE_PANE_S</span></code></a></p></td>
+<td><p>a slow start may still be registering in a younger one.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.dflt_store" title="crowsnest.keep.dflt_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_store</span></code></a>([root])</p></td>
+<td><p>One JSON file per kept name under <a class="reference internal" href="#crowsnest.keep.keep_dir" title="crowsnest.keep.keep_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">keep_dir()</span></code></a>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.down" title="crowsnest.keep.down"><code class="xref py py-obj docutils literal notranslate"><span class="pre">down</span></code></a>([store])</p></td>
+<td><p>Every kept session that is not running, oldest outage first: what the page says.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.keep_dir" title="crowsnest.keep.keep_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keep_dir</span></code></a>([root])</p></td>
+<td><p>Where the documents live: <code class="docutils literal notranslate"><span class="pre">root</span></code>, else <code class="docutils literal notranslate"><span class="pre">data_dir()/keep</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.reset" title="crowsnest.keep.reset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reset</span></code></a>(name, *[, store, now])</p></td>
+<td><p>Forget the tries, so the next tick tries again at once (after <code class="docutils literal notranslate"><span class="pre">gave_up</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.set_aside_pane" title="crowsnest.keep.set_aside_pane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_aside_pane</span></code></a>(name, *[, now, grace, claude_in])</p></td>
+<td><p>Rename a leftover tmux session called <code class="docutils literal notranslate"><span class="pre">name</span></code> out of a restart's way.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.switch" title="crowsnest.keep.switch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">switch</span></code></a>(name, *, on[, store, now])</p></td>
+<td><p>Turn keeping <code class="docutils literal notranslate"><span class="pre">name</span></code> off (a session closed on purpose stays closed) or back on.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.tick" title="crowsnest.keep.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(name, *, live, restart[, notify, ...])</p></td>
+<td><p>One look at <code class="docutils literal notranslate"><span class="pre">name</span></code>; the document it leaves, with <code class="docutils literal notranslate"><span class="pre">action</span></code> saying what it did.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.wait_after" title="crowsnest.keep.wait_after"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wait_after</span></code></a>(tries, *[, first, most])</p></td>
+<td><p>Seconds to wait after the <code class="docutils literal notranslate"><span class="pre">tries</span></code>-th try.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.keep.DFLT_ALERT_AFTER">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">DFLT_ALERT_AFTER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a class="headerlink" href="#crowsnest.keep.DFLT_ALERT_AFTER" title="Link to this definition">#</a></dt>
+<dd><p>The try after which the owner gets one push, and the one after which it stops.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.keep.DFLT_FIRST_WAIT_S">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">DFLT_FIRST_WAIT_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">60.0</span></span><a class="headerlink" href="#crowsnest.keep.DFLT_FIRST_WAIT_S" title="Link to this definition">#</a></dt>
+<dd><p>The wait after the first failed try, and the longest wait between two tries.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.keep.DFLT_STABLE_AFTER_S">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">DFLT_STABLE_AFTER_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">600.0</span></span><a class="headerlink" href="#crowsnest.keep.DFLT_STABLE_AFTER_S" title="Link to this definition">#</a></dt>
+<dd><p>How long a restarted session must run before its outage is over.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.keep.DFLT_STALE_PANE_S">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">DFLT_STALE_PANE_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">300.0</span></span><a class="headerlink" href="#crowsnest.keep.DFLT_STALE_PANE_S" title="Link to this definition">#</a></dt>
+<dd><p>a slow start may
+still be registering in a younger one.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>How old a leftover tmux session must be before it is set aside</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.keep.dflt_store">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">dflt_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/keep.html#dflt_store"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.keep.dflt_store" title="Link to this definition">#</a></dt>
+<dd><p>One JSON file per kept name under <a class="reference internal" href="#crowsnest.keep.keep_dir" title="crowsnest.keep.keep_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">keep_dir()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.keep.down">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">down</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/keep.html#down"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.keep.down" title="Link to this definition">#</a></dt>
+<dd><p>Every kept session that is not running, oldest outage first: what the page says.
+A session turned <code class="docutils literal notranslate"><span class="pre">off</span></code> is not down: it was closed on purpose.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.keep.keep_dir">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">keep_dir</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/keep.html#keep_dir"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.keep.keep_dir" title="Link to this definition">#</a></dt>
+<dd><p>Where the documents live: <code class="docutils literal notranslate"><span class="pre">root</span></code>, else <code class="docutils literal notranslate"><span class="pre">data_dir()/keep</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.keep.reset">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">reset</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/keep.html#reset"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.keep.reset" title="Link to this definition">#</a></dt>
+<dd><p>Forget the tries, so the next tick tries again at once (after <code class="docutils literal notranslate"><span class="pre">gave_up</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.keep.set_aside_pane">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">set_aside_pane</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">grace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">300.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_in</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/keep.html#set_aside_pane"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.keep.set_aside_pane" title="Link to this definition">#</a></dt>
+<dd><p>Rename a leftover tmux session called <code class="docutils literal notranslate"><span class="pre">name</span></code> out of a restart’s way.</p>
+<p><code class="docutils literal notranslate"><span class="pre">''</span></code> when there is none (or no tmux). Raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when it must stay: it
+is younger than <code class="docutils literal notranslate"><span class="pre">grace</span></code> seconds (a start may still be registering), or a
+<code class="docutils literal notranslate"><span class="pre">claude</span></code> process runs in one of its panes (<code class="docutils literal notranslate"><span class="pre">claude_in</span></code>, default
+<code class="xref py py-func docutils literal notranslate"><span class="pre">_claude_under()</span></code>), whatever the registry says. Never kills anything.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.keep.switch">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">switch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">on</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/keep.html#switch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.keep.switch" title="Link to this definition">#</a></dt>
+<dd><p>Turn keeping <code class="docutils literal notranslate"><span class="pre">name</span></code> off (a session closed on purpose stays closed) or back on.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.keep.tick">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">tick</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">live</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">restart</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">set_aside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">first_wait</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">60.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_wait</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1800.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alert_after</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">give_up_after</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stable_after</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">600.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/keep.html#tick"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.keep.tick" title="Link to this definition">#</a></dt>
+<dd><p>One look at <code class="docutils literal notranslate"><span class="pre">name</span></code>; the document it leaves, with <code class="docutils literal notranslate"><span class="pre">action</span></code> saying what it did.</p>
+<p><code class="docutils literal notranslate"><span class="pre">live(name)</span></code> is the running session (an object with <code class="docutils literal notranslate"><span class="pre">pid</span></code> and
+<code class="docutils literal notranslate"><span class="pre">session_url</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code>. <code class="docutils literal notranslate"><span class="pre">restart(name)</span></code> brings it back and returns
+<a class="reference internal" href="crowsnest.tools.html#crowsnest.tools.revive" title="crowsnest.tools.revive"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.tools.revive()</span></code></a>’s answer (<code class="docutils literal notranslate"><span class="pre">action</span></code> <code class="docutils literal notranslate"><span class="pre">resumed</span></code>, <code class="docutils literal notranslate"><span class="pre">fresh</span></code> or
+<code class="docutils literal notranslate"><span class="pre">alive</span></code> with a <code class="docutils literal notranslate"><span class="pre">pid</span></code> is a start; anything else, or raising, a failure).
+<code class="docutils literal notranslate"><span class="pre">set_aside(name)</span></code> clears a leftover pane: <code class="docutils literal notranslate"><span class="pre">''</span></code> when there was none, the new name
+when one was moved, or raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> saying why it must not be (a <code class="docutils literal notranslate"><span class="pre">claude</span></code>
+still runs in it), which counts as a failed try. <code class="docutils literal notranslate"><span class="pre">notify(title,</span> <span class="pre">body)</span></code> pushes.</p>
+<p><code class="docutils literal notranslate"><span class="pre">action</span></code> is <code class="docutils literal notranslate"><span class="pre">alive</span></code>, <code class="docutils literal notranslate"><span class="pre">off</span></code>, <code class="docutils literal notranslate"><span class="pre">waiting</span></code> (backing off), <code class="docutils literal notranslate"><span class="pre">gave_up</span></code>,
+<code class="docutils literal notranslate"><span class="pre">restarted</span></code> or <code class="docutils literal notranslate"><span class="pre">failed</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.keep.wait_after">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">wait_after</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tries</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">first</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">60.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">most</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1800.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/keep.html#wait_after"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.keep.wait_after" title="Link to this definition">#</a></dt>
+<dd><p>Seconds to wait after the <code class="docutils literal notranslate"><span class="pre">tries</span></code>-th try.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">wait_after</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">first</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span> <span class="n">most</span><span class="o">=</span><span class="mi">600</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">9</span><span class="p">)]</span>
+</span><span data-line="2"><span class="go">[60, 120, 240, 480, 600, 600]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.jsonl.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.jsonl</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.lander.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.lander</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=a0a34e89"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

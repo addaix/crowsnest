@@ -1,0 +1,28 @@
+crowsnest.keep
+==============
+
+.. automodule:: crowsnest.keep
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_FIRST_WAIT_S
+      DFLT_ALERT_AFTER
+      DFLT_STABLE_AFTER_S
+      DFLT_STALE_PANE_S
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      dflt_store
+      down
+      keep_dir
+      reset
+      set_aside_pane
+      switch
+      tick
+      wait_after
+   

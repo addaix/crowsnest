@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.keep - crowsnest</title><link rel="index" title="Index" href="../../genindex.html" /><link rel="search" title="Search" href="../../search.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.keep"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">API reference</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../_autosummary/crowsnest.html">crowsnest</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.agents.html">crowsnest.agents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.autotrust.html">crowsnest.autotrust</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cards.html">crowsnest.cards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.changeset.html">crowsnest.changeset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.configget.html">crowsnest.configget</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.digest.html">crowsnest.digest</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.keep.html">crowsnest.keep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.memory.html">crowsnest.memory</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.modelscreen.html">crowsnest.modelscreen</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ownermark.html">crowsnest.ownermark</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.pace.html">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.pressure.html">crowsnest.pressure</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.prompt.html">crowsnest.prompt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.recent.html">crowsnest.recent</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.records.html">crowsnest.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.schedule.html">crowsnest.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.standing.html">crowsnest.standing</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">Module code</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.keep</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <h1>Source code for crowsnest.keep</h1><div class="highlight"><pre>
+<span></span><span data-line="1"><span class="sd">"""Keep a session running: the lookout's supervisor, one cheap tick at a time (#561).</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="sd">A scheduler runs ``crowsnest keep NAME`` every minute or few. A tick costs a registry</span>
+</span><span data-line="4"><span class="sd">read when all is well: no model, no transcript. It answers one question, *is a live</span>
+</span><span data-line="5"><span class="sd">session of that name running here?*, from the registry and the pid being a running</span>
+</span><span data-line="6"><span class="sd">``claude`` (:func:`crowsnest.guard.claude_alive`), never from a tmux pane: a pane where</span>
+</span><span data-line="7"><span class="sd">``claude`` has exited to its shell is not a running lookout.</span>
+</span><span data-line="8">
+</span><span data-line="9"><span class="sd">When it is not running, :func:`tick` restarts it through ``restart`` (by default</span>
+</span><span data-line="10"><span class="sd">:func:`crowsnest.tools.revive`: the last session of that name resumed, which keeps its</span>
+</span><span data-line="11"><span class="sd">Remote Control link, else a fresh one), and paces itself:</span>
+</span><span data-line="12">
+</span><span data-line="13"><span class="sd">- **backoff**: after the n-th try the next waits ``first_wait * 2**(n-1)``, at most</span>
+</span><span data-line="14"><span class="sd">  ``max_wait``. The wait runs from every try, whether it seemed to work or not, so a</span>
+</span><span data-line="15"><span class="sd">  session that comes up and dies at once is not restarted every minute;</span>
+</span><span data-line="16"><span class="sd">- **one push** after ``alert_after`` tries, one when it gives up, and one when the</span>
+</span><span data-line="17"><span class="sd">  session is back after either;</span>
+</span><span data-line="18"><span class="sd">- **a stop**: after ``give_up_after`` tries it tries nothing more (``gave_up``) until</span>
+</span><span data-line="19"><span class="sd">  :func:`reset` or until the session is seen running again;</span>
+</span><span data-line="20"><span class="sd">- **an outage ends** only when the session has run for ``stable_after`` since the last</span>
+</span><span data-line="21"><span class="sd">  try: until then a session that dies again counts against the same outage.</span>
+</span><span data-line="22">
+</span><span data-line="23"><span class="sd">A leftover tmux session with the same name blocks a restart (spawn refuses a name whose</span>
+</span><span data-line="24"><span class="sd">tmux session exists). ``set_aside`` deals with it: by default</span>
+</span><span data-line="25"><span class="sd">:func:`set_aside_pane` renames it ``NAME-stale-&lt;time&gt;`` (never kills it), and only when</span>
+</span><span data-line="26"><span class="sd">it is older than ``DFLT_STALE_PANE_S`` and no ``claude`` process runs inside it, since</span>
+</span><span data-line="27"><span class="sd">resuming beside a live one would put two processes on one conversation.</span>
+</span><span data-line="28">
+</span><span data-line="29"><span class="sd">Its state is one JSON document per name (``data_dir()/keep/NAME.json``, :func:`dflt_store`):</span>
+</span><span data-line="30"><span class="sd">``state`` is ``up``, ``restarting``, ``gave_up`` or ``off``, with ``down_since``,</span>
+</span><span data-line="31"><span class="sd">``tries``, ``next_try``, ``last_try``, ``last_error``. The page reads it (:func:`down`)</span>
+</span><span data-line="32"><span class="sd">and says plainly when a kept session is not running. **The document is stored data**:</span>
+</span><span data-line="33"><span class="sd">add a field only as optional.</span>
+</span><span data-line="34"><span class="sd">"""</span>
+</span><span data-line="35">
+</span><span data-line="36"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="37">
+</span><span data-line="38"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+</span><span data-line="39"><span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
+</span><span data-line="40"><span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+</span><span data-line="41"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">MutableMapping</span>
+</span><span data-line="42"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
+</span><span data-line="43"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="44"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+</span><span data-line="45">
+</span><span data-line="46"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="47">    <span class="s2">"DFLT_ALERT_AFTER"</span><span class="p">,</span>
+</span><span data-line="48">    <span class="s2">"DFLT_FIRST_WAIT_S"</span><span class="p">,</span>
+</span><span data-line="49">    <span class="s2">"DFLT_GIVE_UP_AFTER"</span><span class="p">,</span>
+</span><span data-line="50">    <span class="s2">"DFLT_MAX_WAIT_S"</span><span class="p">,</span>
+</span><span data-line="51">    <span class="s2">"DFLT_STABLE_AFTER_S"</span><span class="p">,</span>
+</span><span data-line="52">    <span class="s2">"DFLT_STALE_PANE_S"</span><span class="p">,</span>
+</span><span data-line="53">    <span class="s2">"STATES"</span><span class="p">,</span>
+</span><span data-line="54">    <span class="s2">"dflt_store"</span><span class="p">,</span>
+</span><span data-line="55">    <span class="s2">"down"</span><span class="p">,</span>
+</span><span data-line="56">    <span class="s2">"keep_dir"</span><span class="p">,</span>
+</span><span data-line="57">    <span class="s2">"reset"</span><span class="p">,</span>
+</span><span data-line="58">    <span class="s2">"set_aside_pane"</span><span class="p">,</span>
+</span><span data-line="59">    <span class="s2">"switch"</span><span class="p">,</span>
+</span><span data-line="60">    <span class="s2">"tick"</span><span class="p">,</span>
+</span><span data-line="61">    <span class="s2">"wait_after"</span><span class="p">,</span>
+</span><span data-line="62"><span class="p">]</span>
+</span><span data-line="63">
+</span><span data-line="64"><span class="c1">#: The wait after the first failed try, and the longest wait between two tries.</span>
+</span><span data-line="65"><span class="n">DFLT_FIRST_WAIT_S</span> <span class="o">=</span> <span class="mf">60.0</span>
+</span><span data-line="66"><span class="n">DFLT_MAX_WAIT_S</span> <span class="o">=</span> <span class="mi">30</span> <span class="o">*</span> <span class="mf">60.0</span>
+</span><span data-line="67">
+</span><span data-line="68"><span class="c1">#: The try after which the owner gets one push, and the one after which it stops.</span>
+</span><span data-line="69"><span class="n">DFLT_ALERT_AFTER</span> <span class="o">=</span> <span class="mi">3</span>
+</span><span data-line="70"><span class="n">DFLT_GIVE_UP_AFTER</span> <span class="o">=</span> <span class="mi">8</span>
+</span><span data-line="71">
+</span><span data-line="72"><span class="c1">#: How long a restarted session must run before its outage is over.</span>
+</span><span data-line="73"><span class="n">DFLT_STABLE_AFTER_S</span> <span class="o">=</span> <span class="mi">10</span> <span class="o">*</span> <span class="mf">60.0</span>
+</span><span data-line="74">
+</span><span data-line="75"><span class="c1">#: How old a leftover tmux session must be before it is set aside: a slow start may</span>
+</span><span data-line="76"><span class="c1">#: still be registering in a younger one.</span>
+</span><span data-line="77"><span class="n">DFLT_STALE_PANE_S</span> <span class="o">=</span> <span class="mi">5</span> <span class="o">*</span> <span class="mf">60.0</span>
+</span><span data-line="78">
+</span><span data-line="79"><span class="n">STATES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"up"</span><span class="p">,</span> <span class="s2">"restarting"</span><span class="p">,</span> <span class="s2">"gave_up"</span><span class="p">,</span> <span class="s2">"off"</span><span class="p">)</span>
+</span><span data-line="80">
+</span><span data-line="81"><span class="c1">#: What becomes of a message for a session that is down, in the keeper's words.</span>
+</span><span data-line="82"><span class="n">HELD_WORDS</span> <span class="o">=</span> <span class="s2">"Messages to it are held for the courier's hold, then marked not delivered."</span>
+</span><span data-line="83">
+</span><span data-line="84"><span class="c1">#: A name a document is kept under: a session name as people give them.</span>
+</span><span data-line="85"><span class="n">NAME</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z"</span><span class="p">)</span>
+</span><span data-line="86">
+</span><span data-line="87"><span class="n">VERSION</span> <span class="o">=</span> <span class="mi">1</span>
+</span><span data-line="88">
+</span><span data-line="89">
+<div class="viewcode-block" id="keep_dir">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.keep_dir">[docs]</a>
+</span><span data-line="90"><span class="k">def</span><span class="w"> </span><span class="nf">keep_dir</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="91"><span class="w">    </span><span class="sd">"""Where the documents live: ``root``, else ``data_dir()/keep``."""</span>
+</span><span data-line="92">    <span class="k">if</span> <span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="93">        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
+</span><span data-line="94">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.paths</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
+</span><span data-line="95">
+</span><span data-line="96">    <span class="k">return</span> <span class="n">data_dir</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"keep"</span></div>
+
+</span><span data-line="97">
+</span><span data-line="98">
+<div class="viewcode-block" id="dflt_store">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.dflt_store">[docs]</a>
+</span><span data-line="99"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_store</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="100"><span class="w">    </span><span class="sd">"""One JSON file per kept name under :func:`keep_dir`."""</span>
+</span><span data-line="101">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.recent</span><span class="w"> </span><span class="kn">import</span> <span class="n">JsonFiles</span>
+</span><span data-line="102">
+</span><span data-line="103">    <span class="k">return</span> <span class="n">JsonFiles</span><span class="p">(</span><span class="n">keep_dir</span><span class="p">(</span><span class="n">root</span><span class="p">),</span> <span class="n">key</span><span class="o">=</span><span class="n">NAME</span><span class="p">)</span></div>
+
+</span><span data-line="104">
+</span><span data-line="105">
+<div class="viewcode-block" id="wait_after">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.wait_after">[docs]</a>
+</span><span data-line="106"><span class="k">def</span><span class="w"> </span><span class="nf">wait_after</span><span class="p">(</span>
+</span><span data-line="107">    <span class="n">tries</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">first</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_FIRST_WAIT_S</span><span class="p">,</span> <span class="n">most</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_MAX_WAIT_S</span>
+</span><span data-line="108"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="109"><span class="w">    </span><span class="sd">"""Seconds to wait after the ``tries``-th try.</span>
+</span><span data-line="110">
+</span><span data-line="111"><span class="sd">    &gt;&gt;&gt; [wait_after(n, first=60, most=600) for n in (1, 2, 3, 4, 5, 9)]</span>
+</span><span data-line="112"><span class="sd">    [60, 120, 240, 480, 600, 600]</span>
+</span><span data-line="113"><span class="sd">    """</span>
+</span><span data-line="114">    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">first</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">**</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">tries</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span> <span class="n">most</span><span class="p">)</span></div>
+
+</span><span data-line="115">
+</span><span data-line="116">
+</span><span data-line="117"><span class="k">def</span><span class="w"> </span><span class="nf">_iso</span><span class="p">(</span><span class="n">moment</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="118">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="119">        <span class="n">moment</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="120">        <span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
+</span><span data-line="121">        <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"+00:00"</span><span class="p">,</span> <span class="s2">"Z"</span><span class="p">)</span>
+</span><span data-line="122">    <span class="p">)</span>
+</span><span data-line="123">
+</span><span data-line="124">
+</span><span data-line="125"><span class="k">def</span><span class="w"> </span><span class="nf">_at</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="126">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="127">        <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
+</span><span data-line="128">    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="129">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="130">    <span class="k">return</span> <span class="n">moment</span> <span class="k">if</span> <span class="n">moment</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="131">
+</span><span data-line="132">
+</span><span data-line="133"><span class="k">def</span><span class="w"> </span><span class="nf">_hhmm</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="134">    <span class="n">moment</span> <span class="o">=</span> <span class="n">_at</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="135">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">moment</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="si">:</span><span class="s2">%H:%M</span><span class="si">}</span><span class="s2"> UTC"</span> <span class="k">if</span> <span class="n">moment</span> <span class="k">else</span> <span class="s2">"?"</span>
+</span><span data-line="136">
+</span><span data-line="137">
+<div class="viewcode-block" id="tick">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.tick">[docs]</a>
+</span><span data-line="138"><span class="k">def</span><span class="w"> </span><span class="nf">tick</span><span class="p">(</span>
+</span><span data-line="139">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="140">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="141">    <span class="n">live</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Any</span><span class="p">],</span>
+</span><span data-line="142">    <span class="n">restart</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span><span class="p">],</span>
+</span><span data-line="143">    <span class="n">notify</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">title</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="144">    <span class="n">set_aside</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">name</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="145">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="146">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="147">    <span class="n">first_wait</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_FIRST_WAIT_S</span><span class="p">,</span>
+</span><span data-line="148">    <span class="n">max_wait</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_MAX_WAIT_S</span><span class="p">,</span>
+</span><span data-line="149">    <span class="n">alert_after</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_ALERT_AFTER</span><span class="p">,</span>
+</span><span data-line="150">    <span class="n">give_up_after</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_GIVE_UP_AFTER</span><span class="p">,</span>
+</span><span data-line="151">    <span class="n">stable_after</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_STABLE_AFTER_S</span><span class="p">,</span>
+</span><span data-line="152"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="153"><span class="w">    </span><span class="sd">"""One look at ``name``; the document it leaves, with ``action`` saying what it did.</span>
+</span><span data-line="154">
+</span><span data-line="155"><span class="sd">    ``live(name)`` is the running session (an object with ``pid`` and</span>
+</span><span data-line="156"><span class="sd">    ``session_url``), or ``None``. ``restart(name)`` brings it back and returns</span>
+</span><span data-line="157"><span class="sd">    :func:`crowsnest.tools.revive`'s answer (``action`` ``resumed``, ``fresh`` or</span>
+</span><span data-line="158"><span class="sd">    ``alive`` with a ``pid`` is a start; anything else, or raising, a failure).</span>
+</span><span data-line="159"><span class="sd">    ``set_aside(name)`` clears a leftover pane: ``''`` when there was none, the new name</span>
+</span><span data-line="160"><span class="sd">    when one was moved, or raises ``ValueError`` saying why it must not be (a ``claude``</span>
+</span><span data-line="161"><span class="sd">    still runs in it), which counts as a failed try. ``notify(title, body)`` pushes.</span>
+</span><span data-line="162">
+</span><span data-line="163"><span class="sd">    ``action`` is ``alive``, ``off``, ``waiting`` (backing off), ``gave_up``,</span>
+</span><span data-line="164"><span class="sd">    ``restarted`` or ``failed``.</span>
+</span><span data-line="165"><span class="sd">    """</span>
+</span><span data-line="166">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+</span><span data-line="167">    <span class="k">if</span> <span class="ow">not</span> <span class="n">NAME</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+</span><span data-line="168">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not a session name"</span><span class="p">)</span>
+</span><span data-line="169">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="170">    <span class="n">stamp</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="n">now</span><span class="p">)</span>
+</span><span data-line="171">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="172">        <span class="n">doc</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">])</span>
+</span><span data-line="173">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span data-line="174">        <span class="n">doc</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="175">    <span class="n">doc</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">v</span><span class="o">=</span><span class="n">VERSION</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">checked_at</span><span class="o">=</span><span class="n">stamp</span><span class="p">)</span>
+</span><span data-line="176">
+</span><span data-line="177">    <span class="k">def</span><span class="w"> </span><span class="nf">done</span><span class="p">(</span><span class="n">action</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="178">        <span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">doc</span>
+</span><span data-line="179">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">doc</span><span class="p">,</span> <span class="s2">"action"</span><span class="p">:</span> <span class="n">action</span><span class="p">}</span>
+</span><span data-line="180">
+</span><span data-line="181">    <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"off"</span><span class="p">:</span>
+</span><span data-line="182">        <span class="k">return</span> <span class="n">done</span><span class="p">(</span><span class="s2">"off"</span><span class="p">)</span>
+</span><span data-line="183">
+</span><span data-line="184">    <span class="n">session</span> <span class="o">=</span> <span class="n">live</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="185">    <span class="k">if</span> <span class="n">session</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="186">        <span class="n">doc</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+</span><span data-line="187">            <span class="n">state</span><span class="o">=</span><span class="s2">"up"</span><span class="p">,</span>
+</span><span data-line="188">            <span class="n">pid</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="s2">"pid"</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+</span><span data-line="189">            <span class="n">session_url</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="s2">"session_url"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="190">        <span class="p">)</span>
+</span><span data-line="191">        <span class="n">last</span> <span class="o">=</span> <span class="n">_at</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_try"</span><span class="p">))</span>
+</span><span data-line="192">        <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"down_since"</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
+</span><span data-line="193">            <span class="n">last</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">last</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">stable_after</span>
+</span><span data-line="194">        <span class="p">):</span>
+</span><span data-line="195">            <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alerted"</span><span class="p">):</span>
+</span><span data-line="196">                <span class="n">notify</span><span class="p">(</span>
+</span><span data-line="197">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is running again"</span><span class="p">,</span>
+</span><span data-line="198">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is back (pid </span><span class="si">{</span><span class="n">doc</span><span class="p">[</span><span class="s1">'pid'</span><span class="p">]</span><span class="si">}</span><span class="s2">) after </span><span class="si">{</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'tries'</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+</span><span data-line="199">                    <span class="sa">f</span><span class="s2">"restart(s); it was down from </span><span class="si">{</span><span class="n">_hhmm</span><span class="p">(</span><span class="n">doc</span><span class="p">[</span><span class="s1">'down_since'</span><span class="p">])</span><span class="si">}</span><span class="s2">."</span><span class="p">,</span>
+</span><span data-line="200">                <span class="p">)</span>
+</span><span data-line="201">            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"down_since"</span><span class="p">,</span> <span class="s2">"tries"</span><span class="p">,</span> <span class="s2">"next_try"</span><span class="p">,</span> <span class="s2">"last_error"</span><span class="p">,</span> <span class="s2">"alerted"</span><span class="p">):</span>
+</span><span data-line="202">                <span class="n">doc</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="203">            <span class="n">doc</span><span class="p">[</span><span class="s2">"up_since"</span><span class="p">]</span> <span class="o">=</span> <span class="n">stamp</span>
+</span><span data-line="204">        <span class="n">doc</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"up_since"</span><span class="p">,</span> <span class="n">stamp</span><span class="p">)</span>
+</span><span data-line="205">        <span class="k">return</span> <span class="n">done</span><span class="p">(</span><span class="s2">"alive"</span><span class="p">)</span>
+</span><span data-line="206">
+</span><span data-line="207">    <span class="n">doc</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="208">    <span class="n">doc</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"up_since"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="209">    <span class="k">if</span> <span class="ow">not</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"down_since"</span><span class="p">):</span>
+</span><span data-line="210">        <span class="n">doc</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">down_since</span><span class="o">=</span><span class="n">stamp</span><span class="p">,</span> <span class="n">tries</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+</span><span data-line="211">
+</span><span data-line="212">    <span class="k">def</span><span class="w"> </span><span class="nf">wait</span><span class="p">(</span><span class="n">tries</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="213">        <span class="k">return</span> <span class="n">_iso</span><span class="p">(</span>
+</span><span data-line="214">            <span class="n">now</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="n">wait_after</span><span class="p">(</span><span class="n">tries</span><span class="p">,</span> <span class="n">first</span><span class="o">=</span><span class="n">first_wait</span><span class="p">,</span> <span class="n">most</span><span class="o">=</span><span class="n">max_wait</span><span class="p">))</span>
+</span><span data-line="215">        <span class="p">)</span>
+</span><span data-line="216">
+</span><span data-line="217">    <span class="k">def</span><span class="w"> </span><span class="nf">give_up</span><span class="p">(</span><span class="n">error</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="218">        <span class="n">doc</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"gave_up"</span>
+</span><span data-line="219">        <span class="n">doc</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"next_try"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="220">        <span class="n">notify</span><span class="p">(</span>
+</span><span data-line="221">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is down: stopped trying"</span><span class="p">,</span>
+</span><span data-line="222">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> has not stayed up here since </span><span class="si">{</span><span class="n">_hhmm</span><span class="p">(</span><span class="n">doc</span><span class="p">[</span><span class="s1">'down_since'</span><span class="p">])</span><span class="si">}</span><span class="s2">; "</span>
+</span><span data-line="223">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'tries'</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2"> restarts (last: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">). </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2"> "</span>
+</span><span data-line="224">            <span class="sa">f</span><span class="s2">"To try again: crowsnest keep </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> --reset"</span><span class="p">,</span>
+</span><span data-line="225">        <span class="p">)</span>
+</span><span data-line="226">        <span class="n">doc</span><span class="p">[</span><span class="s2">"alerted"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="227">        <span class="k">return</span> <span class="n">done</span><span class="p">(</span><span class="s2">"gave_up"</span><span class="p">)</span>
+</span><span data-line="228">
+</span><span data-line="229">    <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"gave_up"</span><span class="p">:</span>
+</span><span data-line="230">        <span class="k">return</span> <span class="n">done</span><span class="p">(</span><span class="s2">"gave_up"</span><span class="p">)</span>
+</span><span data-line="231">    <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tries"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">give_up_after</span><span class="p">:</span>
+</span><span data-line="232">        <span class="c1"># Every try of this outage counts, the ones that seemed to work too: a session</span>
+</span><span data-line="233">        <span class="c1"># that comes up and dies each time is not restarted forever.</span>
+</span><span data-line="234">        <span class="k">return</span> <span class="n">give_up</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_error"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"it did not stay up"</span><span class="p">))</span>
+</span><span data-line="235">    <span class="n">nxt</span> <span class="o">=</span> <span class="n">_at</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next_try"</span><span class="p">))</span>
+</span><span data-line="236">    <span class="k">if</span> <span class="n">nxt</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">&lt;</span> <span class="n">nxt</span><span class="p">:</span>
+</span><span data-line="237">        <span class="n">doc</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"restarting"</span>
+</span><span data-line="238">        <span class="k">return</span> <span class="n">done</span><span class="p">(</span><span class="s2">"waiting"</span><span class="p">)</span>
+</span><span data-line="239">
+</span><span data-line="240">    <span class="n">tries</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tries"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+</span><span data-line="241">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="242">        <span class="n">moved</span> <span class="o">=</span> <span class="n">set_aside</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="243">        <span class="k">if</span> <span class="n">moved</span><span class="p">:</span>
+</span><span data-line="244">            <span class="n">doc</span><span class="p">[</span><span class="s2">"set_aside"</span><span class="p">]</span> <span class="o">=</span> <span class="n">moved</span>
+</span><span data-line="245">        <span class="n">result</span> <span class="o">=</span> <span class="n">restart</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="246">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a try that fails is counted, never raised</span>
+</span><span data-line="247">        <span class="n">result</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="p">{},</span> <span class="n">_one_line</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">repr</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span>
+</span><span data-line="248">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="249">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"alive"</span><span class="p">:</span>
+</span><span data-line="250">            <span class="c1"># It was running all along (under another name, or registered since the</span>
+</span><span data-line="251">            <span class="c1"># look above): nothing was started, so it is no try and no outage.</span>
+</span><span data-line="252">            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"down_since"</span><span class="p">,</span> <span class="s2">"tries"</span><span class="p">,</span> <span class="s2">"next_try"</span><span class="p">,</span> <span class="s2">"last_error"</span><span class="p">,</span> <span class="s2">"alerted"</span><span class="p">):</span>
+</span><span data-line="253">                <span class="n">doc</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="254">            <span class="n">doc</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+</span><span data-line="255">                <span class="n">state</span><span class="o">=</span><span class="s2">"up"</span><span class="p">,</span>
+</span><span data-line="256">                <span class="n">pid</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+</span><span data-line="257">                <span class="n">session_url</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_url"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="258">                <span class="n">up_since</span><span class="o">=</span><span class="n">stamp</span><span class="p">,</span>
+</span><span data-line="259">            <span class="p">)</span>
+</span><span data-line="260">            <span class="k">return</span> <span class="n">done</span><span class="p">(</span><span class="s2">"alive"</span><span class="p">)</span>
+</span><span data-line="261">        <span class="n">error</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="262">            <span class="s2">""</span>
+</span><span data-line="263">            <span class="k">if</span> <span class="n">_started</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+</span><span data-line="264">            <span class="k">else</span> <span class="n">_one_line</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"how"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"did not start"</span><span class="p">)</span>
+</span><span data-line="265">        <span class="p">)</span>
+</span><span data-line="266">    <span class="n">doc</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">tries</span><span class="o">=</span><span class="n">tries</span><span class="p">,</span> <span class="n">last_try</span><span class="o">=</span><span class="n">stamp</span><span class="p">)</span>
+</span><span data-line="267">
+</span><span data-line="268">    <span class="k">if</span> <span class="ow">not</span> <span class="n">error</span><span class="p">:</span>
+</span><span data-line="269">        <span class="n">doc</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+</span><span data-line="270">            <span class="n">state</span><span class="o">=</span><span class="s2">"up"</span><span class="p">,</span>
+</span><span data-line="271">            <span class="n">pid</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+</span><span data-line="272">            <span class="n">session_url</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_url"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="273">            <span class="n">restarted</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="274">            <span class="n">next_try</span><span class="o">=</span><span class="n">wait</span><span class="p">(</span><span class="n">tries</span><span class="p">),</span>
+</span><span data-line="275">        <span class="p">)</span>
+</span><span data-line="276">        <span class="n">doc</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"last_error"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="277">        <span class="n">action</span> <span class="o">=</span> <span class="s2">"restarted"</span>
+</span><span data-line="278">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="279">        <span class="n">doc</span><span class="p">[</span><span class="s2">"last_error"</span><span class="p">]</span> <span class="o">=</span> <span class="n">error</span>
+</span><span data-line="280">        <span class="n">action</span> <span class="o">=</span> <span class="s2">"failed"</span>
+</span><span data-line="281">        <span class="k">if</span> <span class="n">tries</span> <span class="o">&gt;=</span> <span class="n">give_up_after</span><span class="p">:</span>
+</span><span data-line="282">            <span class="n">give_up</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+</span><span data-line="283">            <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">doc</span><span class="p">,</span> <span class="s2">"action"</span><span class="p">:</span> <span class="n">action</span><span class="p">}</span>
+</span><span data-line="284">        <span class="n">doc</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"restarting"</span>
+</span><span data-line="285">        <span class="n">doc</span><span class="p">[</span><span class="s2">"next_try"</span><span class="p">]</span> <span class="o">=</span> <span class="n">wait</span><span class="p">(</span><span class="n">tries</span><span class="p">)</span>
+</span><span data-line="286">    <span class="k">if</span> <span class="n">tries</span> <span class="o">==</span> <span class="n">alert_after</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alerted"</span><span class="p">):</span>
+</span><span data-line="287">        <span class="n">last</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" (last: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">error</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="288">        <span class="n">notify</span><span class="p">(</span>
+</span><span data-line="289">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is down"</span><span class="p">,</span>
+</span><span data-line="290">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> has not stayed up since </span><span class="si">{</span><span class="n">_hhmm</span><span class="p">(</span><span class="n">doc</span><span class="p">[</span><span class="s1">'down_since'</span><span class="p">])</span><span class="si">}</span><span class="s2">; </span><span class="si">{</span><span class="n">tries</span><span class="si">}</span><span class="s2"> "</span>
+</span><span data-line="291">            <span class="sa">f</span><span class="s2">"restarts so far</span><span class="si">{</span><span class="n">last</span><span class="si">}</span><span class="s2">. Next try </span><span class="si">{</span><span class="n">_hhmm</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'next_try'</span><span class="p">))</span><span class="si">}</span><span class="s2">. </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="292">        <span class="p">)</span>
+</span><span data-line="293">        <span class="n">doc</span><span class="p">[</span><span class="s2">"alerted"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="294">    <span class="k">return</span> <span class="n">done</span><span class="p">(</span><span class="n">action</span><span class="p">)</span></div>
+
+</span><span data-line="295">
+</span><span data-line="296">
+</span><span data-line="297"><span class="k">def</span><span class="w"> </span><span class="nf">_started</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="298">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="299">        <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+</span><span data-line="300">        <span class="ow">and</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"alive"</span><span class="p">,</span> <span class="s2">"resumed"</span><span class="p">,</span> <span class="s2">"fresh"</span><span class="p">)</span>
+</span><span data-line="301">        <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">))</span>
+</span><span data-line="302">    <span class="p">)</span>
+</span><span data-line="303">
+</span><span data-line="304">
+</span><span data-line="305"><span class="k">def</span><span class="w"> </span><span class="nf">_one_line</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">200</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="306">    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+</span><span data-line="307">    <span class="k">return</span> <span class="n">text</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">limit</span> <span class="k">else</span> <span class="n">text</span><span class="p">[:</span> <span class="n">limit</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"…"</span>
+</span><span data-line="308">
+</span><span data-line="309">
+<div class="viewcode-block" id="switch">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.switch">[docs]</a>
+</span><span data-line="310"><span class="k">def</span><span class="w"> </span><span class="nf">switch</span><span class="p">(</span>
+</span><span data-line="311">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="312">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="313">    <span class="n">on</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+</span><span data-line="314">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="315">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="316"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="317"><span class="w">    </span><span class="sd">"""Turn keeping ``name`` off (a session closed on purpose stays closed) or back on."""</span>
+</span><span data-line="318">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+</span><span data-line="319">    <span class="k">if</span> <span class="ow">not</span> <span class="n">NAME</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+</span><span data-line="320">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not a session name"</span><span class="p">)</span>
+</span><span data-line="321">    <span class="n">stamp</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
+</span><span data-line="322">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"v"</span><span class="p">:</span> <span class="n">VERSION</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"checked_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">}</span>
+</span><span data-line="323">    <span class="n">doc</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"restarting"</span> <span class="k">if</span> <span class="n">on</span> <span class="k">else</span> <span class="s2">"off"</span>
+</span><span data-line="324">    <span class="k">if</span> <span class="ow">not</span> <span class="n">on</span><span class="p">:</span>
+</span><span data-line="325">        <span class="n">doc</span><span class="p">[</span><span class="s2">"off_since"</span><span class="p">]</span> <span class="o">=</span> <span class="n">stamp</span>
+</span><span data-line="326">    <span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">doc</span>
+</span><span data-line="327">    <span class="k">return</span> <span class="n">doc</span></div>
+
+</span><span data-line="328">
+</span><span data-line="329">
+<div class="viewcode-block" id="reset">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.reset">[docs]</a>
+</span><span data-line="330"><span class="k">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span>
+</span><span data-line="331">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="332">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="333">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="334">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="335"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="336"><span class="w">    </span><span class="sd">"""Forget the tries, so the next tick tries again at once (after ``gave_up``)."""</span>
+</span><span data-line="337">    <span class="k">return</span> <span class="n">switch</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span></div>
+
+</span><span data-line="338">
+</span><span data-line="339">
+<div class="viewcode-block" id="down">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.down">[docs]</a>
+</span><span data-line="340"><span class="k">def</span><span class="w"> </span><span class="nf">down</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="341"><span class="w">    </span><span class="sd">"""Every kept session that is not running, oldest outage first: what the page says.</span>
+</span><span data-line="342"><span class="sd">    A session turned ``off`` is not down: it was closed on purpose."""</span>
+</span><span data-line="343">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+</span><span data-line="344">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="345">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">store</span><span class="p">):</span>
+</span><span data-line="346">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="347">            <span class="n">doc</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+</span><span data-line="348">        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span data-line="349">            <span class="k">continue</span>
+</span><span data-line="350">        <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"restarting"</span><span class="p">,</span> <span class="s2">"gave_up"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"down_since"</span><span class="p">):</span>
+</span><span data-line="351">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">doc</span><span class="p">))</span>
+</span><span data-line="352">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">d</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"down_since"</span><span class="p">)))</span></div>
+
+</span><span data-line="353">
+</span><span data-line="354">
+</span><span data-line="355"><span class="k">def</span><span class="w"> </span><span class="nf">line</span><span class="p">(</span><span class="n">doc</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="356"><span class="w">    </span><span class="sd">"""What the page and the CLI say about one kept session that is not running.</span>
+</span><span data-line="357">
+</span><span data-line="358"><span class="sd">    &gt;&gt;&gt; print(line({'name': 'cn-mac', 'state': 'restarting', 'tries': 2,</span>
+</span><span data-line="359"><span class="sd">    ...             'down_since': '2026-12-09T08:00:00Z', 'next_try': '2026-12-09T08:05:00Z'}))</span>
+</span><span data-line="360"><span class="sd">    cn-mac is not running since 08:00 UTC: 2 restart(s) tried, the next at 08:05 UTC. Messages to it are held for the courier's hold, then marked not delivered.</span>
+</span><span data-line="361"><span class="sd">    """</span>
+</span><span data-line="362">    <span class="n">name</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">"?"</span><span class="p">)</span>
+</span><span data-line="363">    <span class="n">since</span> <span class="o">=</span> <span class="n">_hhmm</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"down_since"</span><span class="p">))</span>
+</span><span data-line="364">    <span class="n">tries</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tries"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="365">    <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"gave_up"</span><span class="p">:</span>
+</span><span data-line="366">        <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="367">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not running since </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">tries</span><span class="si">}</span><span class="s2"> restarts did not hold, so the keeper "</span>
+</span><span data-line="368">            <span class="sa">f</span><span class="s2">"stopped. </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2"> To try again: crowsnest keep </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> --reset"</span>
+</span><span data-line="369">        <span class="p">)</span>
+</span><span data-line="370">    <span class="k">if</span> <span class="ow">not</span> <span class="n">tries</span><span class="p">:</span>
+</span><span data-line="371">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not running since </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">: restarting it. </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="372">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="373">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not running since </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">tries</span><span class="si">}</span><span class="s2"> restart(s) tried, the next at "</span>
+</span><span data-line="374">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_hhmm</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'next_try'</span><span class="p">))</span><span class="si">}</span><span class="s2">. </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="375">    <span class="p">)</span>
+</span><span data-line="376">
+</span><span data-line="377">
+</span><span data-line="378"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="379"><span class="c1"># A leftover tmux pane</span>
+</span><span data-line="380">
+</span><span data-line="381">
+</span><span data-line="382"><span class="k">def</span><span class="w"> </span><span class="nf">_tmux</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">:</span>
+</span><span data-line="383">    <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span data-line="384">        <span class="p">[</span><span class="s2">"tmux"</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span>
+</span><span data-line="385">    <span class="p">)</span>
+</span><span data-line="386">
+</span><span data-line="387">
+<div class="viewcode-block" id="set_aside_pane">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.set_aside_pane">[docs]</a>
+</span><span data-line="388"><span class="k">def</span><span class="w"> </span><span class="nf">set_aside_pane</span><span class="p">(</span>
+</span><span data-line="389">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="390">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="391">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="392">    <span class="n">grace</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_STALE_PANE_S</span><span class="p">,</span>
+</span><span data-line="393">    <span class="n">claude_in</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="394"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="395"><span class="w">    </span><span class="sd">"""Rename a leftover tmux session called ``name`` out of a restart's way.</span>
+</span><span data-line="396">
+</span><span data-line="397"><span class="sd">    ``''`` when there is none (or no tmux). Raises ``ValueError`` when it must stay: it</span>
+</span><span data-line="398"><span class="sd">    is younger than ``grace`` seconds (a start may still be registering), or a</span>
+</span><span data-line="399"><span class="sd">    ``claude`` process runs in one of its panes (``claude_in``, default</span>
+</span><span data-line="400"><span class="sd">    :func:`_claude_under`), whatever the registry says. Never kills anything.</span>
+</span><span data-line="401"><span class="sd">    """</span>
+</span><span data-line="402">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">tmux_exact</span>
+</span><span data-line="403">
+</span><span data-line="404">    <span class="k">if</span> <span class="ow">not</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"tmux"</span><span class="p">):</span>
+</span><span data-line="405">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="406">    <span class="n">got</span> <span class="o">=</span> <span class="n">_tmux</span><span class="p">(</span><span class="s2">"display-message"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">tmux_exact</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="s2">"#</span><span class="si">{session_created}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="407">    <span class="k">if</span> <span class="n">got</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="408">        <span class="k">return</span> <span class="s2">""</span>  <span class="c1"># no such session</span>
+</span><span data-line="409">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="410">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="411">        <span class="n">age</span> <span class="o">=</span> <span class="n">now</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+</span><span data-line="412">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="413">        <span class="n">age</span> <span class="o">=</span> <span class="mf">0.0</span>
+</span><span data-line="414">    <span class="k">if</span> <span class="n">age</span> <span class="o">&lt;</span> <span class="n">grace</span><span class="p">:</span>
+</span><span data-line="415">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="416">            <span class="sa">f</span><span class="s2">"tmux session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">age</span><span class="p">)</span><span class="si">}</span><span class="s2">s old: a start may still be registering"</span>
+</span><span data-line="417">        <span class="p">)</span>
+</span><span data-line="418">    <span class="n">panes</span> <span class="o">=</span> <span class="n">_tmux</span><span class="p">(</span><span class="s2">"list-panes"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">tmux_exact</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="s2">"-F"</span><span class="p">,</span> <span class="s2">"#</span><span class="si">{pane_pid}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="419">    <span class="n">pids</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">panes</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()]</span>
+</span><span data-line="420">    <span class="k">if</span> <span class="p">(</span><span class="n">claude_in</span> <span class="ow">or</span> <span class="n">_claude_under</span><span class="p">)(</span><span class="n">pids</span><span class="p">):</span>
+</span><span data-line="421">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="422">            <span class="sa">f</span><span class="s2">"a claude process runs in tmux session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> but no live session is "</span>
+</span><span data-line="423">            <span class="s2">"registered by that name: not restarting beside it"</span>
+</span><span data-line="424">        <span class="p">)</span>
+</span><span data-line="425">    <span class="n">new</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-stale-</span><span class="si">{</span><span class="n">now</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="si">:</span><span class="s2">%Y%m%dT%H%M%S</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="426">    <span class="n">moved</span> <span class="o">=</span> <span class="n">_tmux</span><span class="p">(</span><span class="s2">"rename-session"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">tmux_exact</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="n">new</span><span class="p">)</span>
+</span><span data-line="427">    <span class="k">if</span> <span class="n">moved</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="428">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="429">            <span class="sa">f</span><span class="s2">"tmux session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> could not be renamed: </span><span class="si">{</span><span class="n">moved</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="430">        <span class="p">)</span>
+</span><span data-line="431">    <span class="k">return</span> <span class="n">new</span></div>
+
+</span><span data-line="432">
+</span><span data-line="433">
+</span><span data-line="434"><span class="k">def</span><span class="w"> </span><span class="nf">_claude_under</span><span class="p">(</span>
+</span><span data-line="435">    <span class="n">roots</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">table</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="436"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="437"><span class="w">    </span><span class="sd">"""Whether a ``claude`` process runs at or under any of ``roots``, read from the</span>
+</span><span data-line="438"><span class="sd">    process table's command lines (:func:`crowsnest.guard._is_claude`), never from a pid</span>
+</span><span data-line="439"><span class="sd">    being alive: on macOS that is every pane's shell. A table that cannot be read raises</span>
+</span><span data-line="440"><span class="sd">    ``ValueError``: doubt keeps the pane where it is.</span>
+</span><span data-line="441">
+</span><span data-line="442"><span class="sd">    &gt;&gt;&gt; rows = [(10, 1, '-zsh'), (11, 10, '/h/.local/bin/claude --resume x'), (20, 1, 'bash')]</span>
+</span><span data-line="443"><span class="sd">    &gt;&gt;&gt; _claude_under([10], table=lambda: rows), _claude_under([20], table=lambda: rows)</span>
+</span><span data-line="444"><span class="sd">    (True, False)</span>
+</span><span data-line="445"><span class="sd">    """</span>
+</span><span data-line="446">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">_is_claude</span>
+</span><span data-line="447">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">_process_table</span>
+</span><span data-line="448">
+</span><span data-line="449">    <span class="n">rows</span> <span class="o">=</span> <span class="p">(</span><span class="n">table</span> <span class="ow">or</span> <span class="n">_process_table</span><span class="p">)()</span>
+</span><span data-line="450">    <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="451">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the process table could not be read: the pane stays"</span><span class="p">)</span>
+</span><span data-line="452">    <span class="n">children</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="453">    <span class="n">command</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="454">    <span class="k">for</span> <span class="n">pid</span><span class="p">,</span> <span class="n">ppid</span><span class="p">,</span> <span class="n">cmd</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="455">        <span class="n">children</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">ppid</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="456">        <span class="n">command</span><span class="p">[</span><span class="n">pid</span><span class="p">]</span> <span class="o">=</span> <span class="n">cmd</span>
+</span><span data-line="457">    <span class="n">seen</span><span class="p">,</span> <span class="n">todo</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(),</span> <span class="nb">list</span><span class="p">(</span><span class="n">roots</span><span class="p">)</span>
+</span><span data-line="458">    <span class="k">while</span> <span class="n">todo</span><span class="p">:</span>
+</span><span data-line="459">        <span class="n">pid</span> <span class="o">=</span> <span class="n">todo</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+</span><span data-line="460">        <span class="k">if</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+</span><span data-line="461">            <span class="k">continue</span>
+</span><span data-line="462">        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="463">        <span class="k">if</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">command</span> <span class="ow">and</span> <span class="n">_is_claude</span><span class="p">(</span>
+</span><span data-line="464">            <span class="p">[</span><span class="n">part</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">command</span><span class="p">[</span><span class="n">pid</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">()]</span>
+</span><span data-line="465">        <span class="p">):</span>
+</span><span data-line="466">            <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="467">        <span class="n">todo</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">children</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="p">()))</span>
+</span><span data-line="468">    <span class="k">return</span> <span class="kc">False</span>
+</span></pre></div>
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../../_static/documentation_options.js?v=a0a34e89"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script></body>
+</html>

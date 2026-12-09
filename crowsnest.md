@@ -1,4 +1,4 @@
-> built 2026-12-08 17:48 UTC from 0d57960 (main) · crowsnest 0.0.318. Details: build_info.json
+> built 2026-12-09 09:43 UTC from 6b89a98 (main) · crowsnest 0.0.319. Details: build_info.json
 
 # index.html.md
 
@@ -95,6 +95,7 @@ crowsnest spawn <name> --cwd <dir> start a named session in <dir>, and wait for 
 crowsnest schedule add|ls|rm       start a session on a calendar; standing add|ls|rm: a watch that tells a session on one
 crowsnest close NAME...            close exactly those sessions, after the reaper's safety checks (--finished: what could be)
 crowsnest revive-killed            after a reboot, resume the unfinished sessions whose process is gone
+crowsnest keep NAME --cwd DIR      keep a session (the lookout) running: one tick, for a scheduler
 crowsnest changeset show|validate  the changes that need each other across repositories, and a test of them together
 crowsnest open <session>           raise its terminal on the desktop, or say where it runs
 crowsnest init                     this session's CLAUDE.md, the data directory, the hook lines
@@ -429,6 +430,8 @@ notify = "https://ntfy.sh/<topic>"   # closes, and a lookout's new link, are pus
 
 After a reboot, `crowsnest revive-killed` lists every unfinished session whose process is gone (`--status`, by default busy, waiting and shell: what was in flight) and resumes each on the model and effort it last ran on, read from its transcript, through the spawn gate; a machine too full to hold them all stops at its cap, and `--dry-run` only lists. A session the reaper or `crowsnest close` ended on purpose is never counted as killed, however late the registry notices the exit. `--armed` also takes an idle session whose transcript ends with a watcher still armed (a `Monitor`, a subagent sent to the background, or a background command that never reported, such as a lookout’s `crowsnest watch`): it was idle only between events, and the watcher died with it. The list then says what each was watching. `--confirm N` (on `revive` and `revive-killed`, off by default) watches each resumed process for N seconds before saying it resumed. Just after a boot a resumed process can exit seconds after it registered. One that exits is resumed once more, and the output says it took a second try. One that exits again counts as not resumed, and the output says why. `revive` then starts nothing fresh, so the session keeps its link for the next try, and `revive-killed` lists it under failed. A process the registry still lists as live is never started a second time. `--confirm` takes at most 120 seconds.
 
+**Keeping the lookout running (#561).** `crowsnest keep NAME --cwd DIR --prompt-file BRIEF`, from a scheduler every minute or few, is the watchdog: it costs a registry read when the session runs. NAME runs when a live session has the name and its process is a running `claude`, never because a tmux pane of that name exists (a pane whose `claude` exited is not a lookout). When it is not running, `keep` revives it (below), backing off between tries (1, 2, 4… minutes, at most 30, from every try, so a session that comes up and dies at once is not restarted every minute). After 3 tries you get one push; after 8 tries of one outage (counting starts that did not stay up) it stops trying, pushes again, and waits for `crowsnest keep NAME --reset`. One tick at a time per name: a tick that finds another still restarting does nothing. When it is back after a push, you get one more. A leftover tmux session of that name, older than five minutes, with no `claude` process in it, is renamed `NAME-stale-<time>` out of the way, never killed; one with a `claude` in it is never restarted beside. `--off` stops keeping a session you closed on purpose (`--on` resumes), and `--rewatch` also re-arms a running lookout’s watch. While a kept session is not running, the crowsnest page says so at the top, with how many tries and the next one. Its state is one small JSON document per name under the data directory (`keep/`).
+
 `crowsnest revive NAME --cwd DIR -p BRIEF` is the watchdog’s restart. If the session is live, it does nothing. Otherwise it **resumes** the last session that had that name, which keeps its Remote Control link, so a phone still open on it reconnects instead of facing a dead link. Only when there is nothing recent to resume does it start fresh with the brief, and then it pushes the new link to `notify`. `crowsnest spawn --resume SESSION_ID` does the same resume for one session.
 
 ## The ledger: what a session leaves behind
@@ -557,6 +560,8 @@ watcher = ["cn"]         # the watching session: posted to, not only logged for
 ```
 
 With `deliver_intents`, an intent reaches its session without a watching session in between: the session named exactly (never a prefix), and only when its home’s `crossSessionInbound` is `accept`, since otherwise it would sit unapproved. An Ask with no text becomes a status request. The session reads the text marked as typed on the console page, with no more authority than a message from another session; that is also the trust it changes: page text reaches a session without the watching session reading it first. A `start`, an intent for a session that is gone or has no inbox here, and one held past `hold_minutes` still go to the watching session, as before.
+
+**Busy with a background task is not busy (#561).** Claude Code’s registry says `shell` for a session whose turn has ended while a background task (a `run_in_background` command, a Monitor such as a lookout’s `crowsnest watch`) still runs. It sits at its prompt, so a message starts a turn as it does for an idle one, and the courier and `crowsnest tell` deliver to it at once. Everywhere you read the state (the roster, `show`, the watch’s lines, the tree, the page) it says **busy with a background task** (`bg task` in an eight-character column), never `shell`, which read as a pane that had dropped to its terminal; the JSON and the event log keep Claude Code’s word. Your own message (an `owner_sources` message that is proven, or one you approved on the page) also goes to a session that is busy, between two of its tool calls, as your own typing does: it waits only for a session that is waiting on you. If its hold still runs out, it is **not delivered**, said as such and pushed to you, never passed to the watching session as a request to weigh. A message no session took is `failed`, `undelivered`, never “handed”. Your own message (from a source in `owner_sources`, or typed on the page) held for five minutes gets one push (`approve_notify`, else `[guard] notify`), and so does one that is not delivered; several in one minute make one push, and the push carries its words only with `approve_reveal`. After delivery, the courier looks for the session taking it up (the message in its transcript as a prompt, or fed in between tool calls; its arrival in the inbox does not count) and the status then says when it started on it. While a message waits on the courier, `crowsnest intent status` also says when the courier last ran, once that is more than three minutes ago: its machine may be asleep or offline. The courier publishes which sources it holds for your tap (`approve_sources`, beside its limits in the store), and `intent put` on the store’s machine says “waiting for your approval” only for those.
 
 **Who wrote it decides whether it skips the watcher.** Every intent says its `source`: the page stamps `console`, and a confined surface pins its own (`crowsnest intent put --source claude-ai`, which hatchway’s claude.ai connector passes, its caller unable to change it). Only the sources in `deliver_sources` (default: `console` alone) are delivered directly; any other, and an intent that names no source, goes to the watching session first, marked `(from <source>)`. A listed connector’s intent arrives signed by that connector, under a note saying its words may carry text other people wrote. `--max-per-hour N` is one source’s hourly limit (see below: past it, messages wait their turn). So with `deliver_intents` on, `crowsnest intent put` from a shell reaches its session directly only with `--source console`, and an intent queued before sources existed (or from a page tab opened before) goes to the watching session, tagged `(source unknown)`: nothing is lost while a watcher runs.
 
@@ -4018,9 +4023,15 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), owner_keys=None, page_key='', mark_destination='', screen=None, burst=0, limiter=(), deliver_hosts=None, deliver_command='crowsnest')
+### crowsnest.courier.tick(remote, , mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), owner_keys=None, page_key='', mark_destination='', screen=None, burst=0, limiter=(), deliver_hosts=None, deliver_command='crowsnest', started=None)
 
 Carry the console store at `remote` both ways once; the summary of what moved.
+
+`started` (`(session, intent) -> bool`, default `started_in_transcript()`)
+says whether a session a message was delivered to has begun a turn on it: each tick
+asks it, for `STARTED_WINDOW` after delivery, of every message delivered and
+not yet seen started, and the first yes writes `started_at` and says so in the
+answer (#561). Only a message delivered by this courier, with `delivered_to`.
 
 `remote` is the store’s root, `[user@]host:path` or a directory. `home` /
 `all_homes` / `config` are the roster’s, as for the page, so a recap names the
@@ -4286,7 +4297,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_c366e8c6-1566-4f6b-8cda-491c2158f523', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1411', 'RUNNER_NAME': 'GitHub Actions 1000014199', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_c366e8c6-1566-4f6b-8cda-491c2158f523', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1968', 'GITHUB_SHA': '0d57960740cce95a36cdc5464a2f6259342cd2db', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_e5d8f24e-d4b5-45fa-a2e9-0c56b0684d91', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_c366e8c6-1566-4f6b-8cda-491c2158f523', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_c366e8c6-1566-4f6b-8cda-491c2158f523', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'e410ba8e138240bab6ccc38685b1ecbc', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48122082520', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_c366e8c6-1566-4f6b-8cda-491c2158f523', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '418756bc-d1cf-80b3-b172-205a51a7dad7.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_c366e8c6-1566-4f6b-8cda-491c2158f523', 'GITHUB_WORKFLOW_SHA': '0d57960740cce95a36cdc5464a2f6259342cd2db', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:15031', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_c366e8c6-1566-4f6b-8cda-491c2158f523', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-08T17:48:46Z", "package": {"name": "crowsnest", "version": "0.0.318", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "0d57960740cce95a36cdc5464a2f6259342cd2db", "short_commit": "0d57960", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/0d57960740cce95a36cdc5464a2f6259342cd2db", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "0d57960740cce95a36cdc5464a2f6259342cd2db", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48122082520", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48122082520", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.318", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 0d57960740cce95a36cdc5464a2f6259342cd2db\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_6ed9bcfb-4aef-4707-80af-3a5dd1ffb90a', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1418', 'RUNNER_NAME': 'GitHub Actions 1000014257', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_6ed9bcfb-4aef-4707-80af-3a5dd1ffb90a', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1967', 'GITHUB_SHA': '6b89a98c8cb509f7e672c55ef553013140ee3991', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_f825540b-0e9e-42ea-8380-877ac616fc52', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_6ed9bcfb-4aef-4707-80af-3a5dd1ffb90a', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_6ed9bcfb-4aef-4707-80af-3a5dd1ffb90a', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'd6d5d07cf2394f83bfacaaed49eb911a', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48272982303', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_6ed9bcfb-4aef-4707-80af-3a5dd1ffb90a', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '6920aea0-0c7c-8581-a59b-a6fe6b0269c4.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_6ed9bcfb-4aef-4707-80af-3a5dd1ffb90a', 'GITHUB_WORKFLOW_SHA': '6b89a98c8cb509f7e672c55ef553013140ee3991', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:15969', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_6ed9bcfb-4aef-4707-80af-3a5dd1ffb90a', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-09T09:43:05Z", "package": {"name": "crowsnest", "version": "0.0.319", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "6b89a98c8cb509f7e672c55ef553013140ee3991", "short_commit": "6b89a98", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/6b89a98c8cb509f7e672c55ef553013140ee3991", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "6b89a98c8cb509f7e672c55ef553013140ee3991", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48272982303", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48272982303", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.319", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 6b89a98c8cb509f7e672c55ef553013140ee3991\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -6758,6 +6769,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`init`](_autosummary/crowsnest.init.html.md#module-crowsnest.init)                     | Everything a crowsnest session needs before it can be one, set up in one command.                                                                                               |
 | [`intents`](_autosummary/crowsnest.intents.html.md#module-crowsnest.intents)               | Queue a console intent from the command line, and read back what became of it (#192).                                                                                           |
 | [`jsonl`](_autosummary/crowsnest.jsonl.html.md#module-crowsnest.jsonl)                   | Decode one line of a JSONL file: orjson where it provably agrees with `json.loads`.                                                                                             |
+| [`keep`](_autosummary/crowsnest.keep.html.md#module-crowsnest.keep)                     | Keep a session running: the lookout's supervisor, one cheap tick at a time (#561).                                                                                              |
 | [`lander`](_autosummary/crowsnest.lander.html.md#module-crowsnest.lander)                 | The standing lander: one per repository, it batches the changes handed to it, validates each batch once with mergeset, and squash-lands each change in mergeset's order (#304). |
 | [`ledger`](_autosummary/crowsnest.ledger.html.md#module-crowsnest.ledger)                 | The ledger: the durable page a session leaves for the watcher, one file per session.                                                                                            |
 | [`ledger_mirror`](_autosummary/crowsnest.ledger_mirror.html.md#module-crowsnest.ledger_mirror)   | Carry this machine's ledgers to the page that shows them, with no session remembering to.                                                                                       |
@@ -7046,6 +7058,7 @@ offer to batch further requests into one message to the lookout.
 | [`approval_link`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.approval_link)(page, intent)                      | The address of one approval: `page` (the page people open) followed by `#approvals/<intent id>`, which that page lands on; `""` when no page is named.                                                                                                                                             |
 |---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`approvals`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.approvals)(\*, store[, page])                     | Every intent that has an approval record, waiting or settled, oldest first.                                                                                                                                                                                                                        |
+| [`approvals_in_force`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.approvals_in_force)(store)                        | The sources whose messages the courier holds for the owner's tap, as it last published them in the store (`approve_sources` in [`LIMITS_DOC`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.LIMITS_DOC)), or `None` when it has published none (a courier older than #561, or none yet).                        |
 | [`budget`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.budget)(source, \*, store, pinned[, now])         | How much of `source`'s hourly limit is left: `{source, per_hour, used, left, frees_at}`, and `per_minute` (the burst limit) when there is one.                                                                                                                                                     |
 | [`budget_line`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.budget_line)(budget, \*[, warn_left, batch_left]) | The one line a sender's answer ends with: what is left this hour, and what the assistant should do about it, worded to be said aloud in one short sentence.                                                                                                                                        |
 | [`bursts_in_force`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.bursts_in_force)(store)                           | The per-minute burst limits the courier last published (`{source or "*": n}`), `{}` when none.                                                                                                                                                                                                     |
@@ -7059,7 +7072,7 @@ offer to batch further requests into one message to the lookout.
 | [`put`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                                                                                                                                                                                                                   |
 | [`queued`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.queued)(\*, store[, source])                      | The messages waiting behind their source's hourly or burst limit, oldest first (#435): what [`held()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.held) is for the ones waiting for a tap, so a sender that lost an id can find it and [`withdraw()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.withdraw) it. |
 | [`short_id`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.short_id)(intent)                                 | The few characters of an intent's id a person can say or type: the start of its random tail (ids begin with a time, which many share).                                                                                                                                                             |
-| [`status`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.status)(intent, \*, store)                        | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                                                                                                                                                                                                            |
+| [`status`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.status)(intent, \*, store[, now])                 | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                                                                                                                                                                                                            |
 | [`withdraw`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.                                                                                                                                                                                                                        |
 
 ### crowsnest.intents.BATCH_LEFT *= 2*
@@ -7120,6 +7133,29 @@ as a search that should lead to what became of it.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.intents.approvals_in_force(store)
+
+The sources whose messages the courier holds for the owner’s tap, as it last
+published them in the store (`approve_sources` in [`LIMITS_DOC`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.LIMITS_DOC)), or `None`
+when it has published none (a courier older than #561, or none yet).
+
+Display only, like [`limits_in_force()`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.limits_in_force): it decides what a sender is told, never
+what the courier holds.
+
+```pycon
+>>> import tempfile, json, pathlib
+>>> root = pathlib.Path(tempfile.mkdtemp())
+>>> approvals_in_force(root) is None
+True
+>>> (root / 'console').mkdir()
+>>> _ = (root / 'console' / 'limits.json').write_text(json.dumps({'approve_sources': []}))
+>>> approvals_in_force(root)
+()
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.intents.budget(source, , store, pinned, now=None)
 
@@ -7320,13 +7356,15 @@ random tail (ids begin with a time, which many share).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.intents.status(intent, , store)
+### crowsnest.intents.status(intent, , store, now=None)
 
 What became of one intent: `{"id", "status", "answer"}`, a fixed shape.
 
 `status` is one of [`STATUSES`](_autosummary/crowsnest.intents.html.md#crowsnest.intents.STATUSES), `unknown`, or `missing` (no such document);
 `answer` is one sanitised line, the courier’s or a session’s answer when there is
-one, else `WAITING`’s line for the status.
+one, else `WAITING`’s line for the status. A message the courier has not
+settled (queued, or held) also says when the courier last ran, once that is more
+than `COURIER_LATE` ago (#561): nothing moves while it does not run.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -7411,6 +7449,163 @@ A run of this many digits sends a line to `json.loads` (see the module docstring
 `json.loads(line)`, through orjson when that returns the same value.
 
 Raises `ValueError` for a line neither decoder reads.
+
+
+# _autosummary/crowsnest.keep.html.md
+
+# crowsnest.keep
+
+Keep a session running: the lookout’s supervisor, one cheap tick at a time (#561).
+
+A scheduler runs `crowsnest keep NAME` every minute or few. A tick costs a registry
+read when all is well: no model, no transcript. It answers one question, \*is a live
+session of that name running here?\*, from the registry and the pid being a running
+`claude` ([`crowsnest.guard.claude_alive()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.claude_alive)), never from a tmux pane: a pane where
+`claude` has exited to its shell is not a running lookout.
+
+When it is not running, [`tick()`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.tick) restarts it through `restart` (by default
+[`crowsnest.tools.revive()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.revive): the last session of that name resumed, which keeps its
+Remote Control link, else a fresh one), and paces itself:
+
+- **backoff**: after the n-th try the next waits `first_wait * 2**(n-1)`, at most
+  `max_wait`. The wait runs from every try, whether it seemed to work or not, so a
+  session that comes up and dies at once is not restarted every minute;
+- **one push** after `alert_after` tries, one when it gives up, and one when the
+  session is back after either;
+- **a stop**: after `give_up_after` tries it tries nothing more (`gave_up`) until
+  [`reset()`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.reset) or until the session is seen running again;
+- **an outage ends** only when the session has run for `stable_after` since the last
+  try: until then a session that dies again counts against the same outage.
+
+A leftover tmux session with the same name blocks a restart (spawn refuses a name whose
+tmux session exists). `set_aside` deals with it: by default
+[`set_aside_pane()`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.set_aside_pane) renames it `NAME-stale-<time>` (never kills it), and only when
+it is older than `DFLT_STALE_PANE_S` and no `claude` process runs inside it, since
+resuming beside a live one would put two processes on one conversation.
+
+Its state is one JSON document per name (`data_dir()/keep/NAME.json`, [`dflt_store()`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.dflt_store)):
+`state` is `up`, `restarting`, `gave_up` or `off`, with `down_since`,
+`tries`, `next_try`, `last_try`, `last_error`. The page reads it ([`down()`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.down))
+and says plainly when a kept session is not running. **The document is stored data**:
+add a field only as optional.
+
+### Module Attributes
+
+| [`DFLT_FIRST_WAIT_S`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.DFLT_FIRST_WAIT_S)   | The wait after the first failed try, and the longest wait between two tries.   |
+|----------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`DFLT_ALERT_AFTER`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.DFLT_ALERT_AFTER)    | The try after which the owner gets one push, and the one after which it stops. |
+| [`DFLT_STABLE_AFTER_S`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.DFLT_STABLE_AFTER_S) | How long a restarted session must run before its outage is over.               |
+| [`DFLT_STALE_PANE_S`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.DFLT_STALE_PANE_S)   | a slow start may still be registering in a younger one.                        |
+
+### Functions
+
+| [`dflt_store`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.dflt_store)([root])                                | One JSON file per kept name under [`keep_dir()`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.keep_dir).   |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`down`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.down)([store])                                     | Every kept session that is not running, oldest outage first: what the page says.                 |
+| [`keep_dir`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.keep_dir)([root])                                  | Where the documents live: `root`, else `data_dir()/keep`.                                        |
+| [`reset`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.reset)(name, \*[, store, now])                     | Forget the tries, so the next tick tries again at once (after `gave_up`).                        |
+| [`set_aside_pane`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.set_aside_pane)(name, \*[, now, grace, claude_in]) | Rename a leftover tmux session called `name` out of a restart's way.                             |
+| [`switch`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.switch)(name, \*, on[, store, now])                | Turn keeping `name` off (a session closed on purpose stays closed) or back on.                   |
+| [`tick`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.tick)(name, \*, live, restart[, notify, ...])      | One look at `name`; the document it leaves, with `action` saying what it did.                    |
+| [`wait_after`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.wait_after)(tries, \*[, first, most])              | Seconds to wait after the `tries`-th try.                                                        |
+
+### crowsnest.keep.DFLT_ALERT_AFTER *= 3*
+
+The try after which the owner gets one push, and the one after which it stops.
+
+### crowsnest.keep.DFLT_FIRST_WAIT_S *= 60.0*
+
+The wait after the first failed try, and the longest wait between two tries.
+
+### crowsnest.keep.DFLT_STABLE_AFTER_S *= 600.0*
+
+How long a restarted session must run before its outage is over.
+
+### crowsnest.keep.DFLT_STALE_PANE_S *= 300.0*
+
+a slow start may
+still be registering in a younger one.
+
+* **Type:**
+  How old a leftover tmux session must be before it is set aside
+
+### crowsnest.keep.dflt_store(root=None)
+
+One JSON file per kept name under [`keep_dir()`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.keep_dir).
+
+* **Return type:**
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.keep.down(store=None)
+
+Every kept session that is not running, oldest outage first: what the page says.
+A session turned `off` is not down: it was closed on purpose.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.keep.keep_dir(root=None)
+
+Where the documents live: `root`, else `data_dir()/keep`.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### crowsnest.keep.reset(name, , store=None, now=None)
+
+Forget the tries, so the next tick tries again at once (after `gave_up`).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.keep.set_aside_pane(name, , now=None, grace=300.0, claude_in=None)
+
+Rename a leftover tmux session called `name` out of a restart’s way.
+
+`''` when there is none (or no tmux). Raises `ValueError` when it must stay: it
+is younger than `grace` seconds (a start may still be registering), or a
+`claude` process runs in one of its panes (`claude_in`, default
+`_claude_under()`), whatever the registry says. Never kills anything.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.keep.switch(name, , on, store=None, now=None)
+
+Turn keeping `name` off (a session closed on purpose stays closed) or back on.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.keep.tick(name, \*, live, restart, notify=<function <lambda>>, set_aside=<function <lambda>>, store=None, now=None, first_wait=60.0, max_wait=1800.0, alert_after=3, give_up_after=8, stable_after=600.0)
+
+One look at `name`; the document it leaves, with `action` saying what it did.
+
+`live(name)` is the running session (an object with `pid` and
+`session_url`), or `None`. `restart(name)` brings it back and returns
+[`crowsnest.tools.revive()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.revive)’s answer (`action` `resumed`, `fresh` or
+`alive` with a `pid` is a start; anything else, or raising, a failure).
+`set_aside(name)` clears a leftover pane: `''` when there was none, the new name
+when one was moved, or raises `ValueError` saying why it must not be (a `claude`
+still runs in it), which counts as a failed try. `notify(title, body)` pushes.
+
+`action` is `alive`, `off`, `waiting` (backing off), `gave_up`,
+`restarted` or `failed`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.keep.wait_after(tries, , first=60.0, most=1800.0)
+
+Seconds to wait after the `tries`-th try.
+
+```pycon
+>>> [wait_after(n, first=60, most=600) for n in (1, 2, 3, 4, 5, 9)]
+[60, 120, 240, 480, 600, 600]
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
 
 # _autosummary/crowsnest.lander.html.md
@@ -12337,11 +12532,11 @@ process before it is reported, through the `is_alive` seam.
 
 ### Module Attributes
 
-| [`HOME_ENV_VAR`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.HOME_ENV_VAR)       | Claude Code's own variable for relocating its config directory.                                                                               |
-|---------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
-| [`CLAUDE_AI_SESSIONS`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.CLAUDE_AI_SESSIONS) | this prefix plus its bridge id.                                                                                                               |
-| [`STATUSES`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.STATUSES)           | what needs a human first, then what is working (`shell` is a session running a shell command, which is a kind of busy), then what is resting. |
-| [`MIRROR_STAMP`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.MIRROR_STAMP)       | its mtime is when the other machine last pushed.                                                                                              |
+| [`HOME_ENV_VAR`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.HOME_ENV_VAR)       | Claude Code's own variable for relocating its config directory.                                                                                                    |
+|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`CLAUDE_AI_SESSIONS`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.CLAUDE_AI_SESSIONS) | this prefix plus its bridge id.                                                                                                                                    |
+| [`STATUSES`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.STATUSES)           | what needs a human first, then what is working (`shell` is a session whose turn ended with a background task still running, a kind of busy), then what is resting. |
+| [`MIRROR_STAMP`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.MIRROR_STAMP)       | its mtime is when the other machine last pushed.                                                                                                                   |
 
 ### Functions
 
@@ -12352,6 +12547,7 @@ process before it is reported, through the `is_alive` seam.
 | [`mirror_fresh`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.mirror_fresh)(home, seconds, \*[, now])            | A liveness rule for a pushed mirror: every record is live while the mirror is fresh.     |
 | [`pid_alive`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.pid_alive)(pid)                                    | Is there a process with this pid? Signal 0, the portable minimum.                        |
 | [`project_slug`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.project_slug)(cwd)                                 | The directory name Claude Code files a working directory's transcripts under.            |
+| [`shown_status`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.shown_status)(status, \*[, short])                 | `status` as a person reads it: Claude Code's word, except where that misleads.           |
 | [`transcript_path`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.transcript_path)(cwd, session_id, \*[, home])      | Where the transcript for `(cwd, session_id)` is, or should be.                           |
 
 ### Classes
@@ -12431,8 +12627,9 @@ when the other machine last pushed. `xa push` writes it (same name, by contract)
 ### crowsnest.registry.STATUSES *= ('waiting', 'busy', 'shell', 'idle')*
 
 what needs a human
-first, then what is working (`shell` is a session running a shell command, which is
-a kind of busy), then what is resting. Anything unrecognised sorts last.
+first, then what is working (`shell` is a session whose turn ended with a background
+task still running, a kind of busy), then what is resting. Anything unrecognised sorts
+last.
 
 * **Type:**
   The statuses the registry reports, in the order a roster shows them
@@ -12513,6 +12710,18 @@ The directory name Claude Code files a working directory’s transcripts under.
 Lossy on purpose (theirs, not ours): every character outside `[A-Za-z0-9-]` becomes
 a dash, so `video_gen` and `video.gen` collide. [`transcript_path()`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.transcript_path) falls back
 to a search when the guess misses.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.registry.shown_status(status, , short=False)
+
+`status` as a person reads it: Claude Code’s word, except where that misleads.
+
+```pycon
+>>> shown_status('shell'), shown_status('shell', short=True), shown_status('idle')
+('busy with a background task', 'bg task', 'idle')
+```
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -13327,7 +13536,7 @@ the page is visible and never while it is hidden; a write re-reads its collectio
 once, and `refresh()` re-reads every watched path. A request that has not answered
 after one poll’s length is given up (code `timeout`). Credentials are the page’s own same-origin cookie: nothing here authenticates.
 
-### crowsnest.report.LIVE_SCRIPT *= '\\nconst cnLive = (() => {\\n  "use strict";\\n  const A = cnAttention;\\n  const FRESH = "fresh", STALE = "stale", UNKNOWN = "unknown", GONE = "gone";\\n  const TONES = { waiting: "needs", busy: "flight", shell: "flight", idle: "done" };\\n  const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);\\n  const isText = (value) => typeof value === "string";\\n\\n  /\*\* The document as far as it can be trusted -- {asOf, rows, counts} -- or null. One\\n   \* malformed entry makes the whole document unreadable: skipping it would call its\\n   \* session "not in live status", which is a claim the document did not make. \*/\\n  function read(data) {\\n    if (!isObject(data) || !Array.isArray(data.sessions)) return null;\\n    const asOf = A.instant(data.as_of);\\n    if (Number.isNaN(asOf)) return null;\\n    const rows = new Map(), counts = new Map();\\n    for (const row of data.sessions) {\\n      if (!isObject(row) || !isText(row.address) || !isText(row.status) || !isText(row.since)\\n        || !isText(row.waiting_for) || !Array.isArray(row.in_flight) || !row.in_flight.every(isText)) return null;\\n      counts.set(row.address, (counts.get(row.address) || 0) + 1);\\n      rows.set(row.address, row);\\n    }\\n    return { asOf, rows, counts };\\n  }\\n\\n  const detail = (row) => [\\n    row.waiting_for ? "waiting for: " + row.waiting_for : "",\\n    row.in_flight.length ? "running: " + row.in_flight[0] : "",\\n  ].filter(Boolean).join("; ");\\n\\n  /\*\* The live-status line, and a chip (or null: hidden) for each of \`addresses\`, the\\n   \* placeholders\\' addresses in page order. \`data\` is the document\\'s body; null or\\n   \* undefined when there is none. \*/\\n  function present(data, nowMs, tickSeconds, addresses) {\\n    const hidden = addresses.map(() => null);\\n    if (data === null || data === undefined) {\\n      return { line: "no live status yet: each row shows only this snapshot\\'s chip", chips: hidden };\\n    }\\n    const doc = read(data);\\n    if (doc === null) {\\n      return { line: "live status unreadable: each row shows only this snapshot\\'s chip", chips: hidden };\\n    }\\n    const onPage = new Map();\\n    addresses.forEach((address) => onPage.set(address, (onPage.get(address) || 0) + 1));\\n    const age = (nowMs - doc.asOf) / 1000;\\n    // Any negative age at all, not a tick\\'s worth of slack: a tolerance here is a wider\\n    // fresh window, and the line would claim an age the clock cannot support (#88).\\n    const ahead = age < 0;\\n    const stale = !ahead && age >= 2 \* tickSeconds;\\n    let line = "live status as of " + A.since(age) + " ago";\\n    // No figure under a second: A.since rounds it to "0 s", and "dated 0 s ahead ... so\\n    // how old it is is unknown" says two things that cannot both be true. Sub-second skew\\n    // between a courier and a phone is the ordinary case now that any negative age greys.\\n    if (ahead) line = "live status is dated " + (age > -1 ? "" : A.since(-age) + " ")\\n      + "ahead of this device\\'s clock, so how old it is is unknown: every chip is greyed";\\n    else if (stale) line = "live status is " + A.since(age) + " old, older than two ticks: every chip is greyed and says how old it is";\\n    const chips = addresses.map((address) => {\\n      if (!address) {\\n        return { text: "status unknown: this row has no address", tone: "", state: UNKNOWN, title: "" };\\n      }\\n      if (onPage.get(address) > 1 || (doc.counts.get(address) || 0) > 1) {\\n        return { text: "status unknown: two sessions share this name", tone: "", state: UNKNOWN, title: "" };\\n      }\\n      const row = doc.rows.get(address);\\n      const title = row ? detail(row) : "";\\n      if (ahead) {\\n        return { text: (row ? row.status || "unknown" : "not in live status") + " · age unknown", tone: "", state: UNKNOWN, title };\\n      }\\n      if (stale) {\\n        const ago = A.since(age) + " ago";\\n        return { text: row ? "was " + (row.status || "unknown") + ", " + ago : "not in live status, " + ago, tone: "", state: STALE, title };\\n      }\\n      if (!row) return { text: "not in live status", tone: "", state: GONE, title };\\n      const since = A.instant(row.since);\\n      // Held to \*now\*, because the chip says "now": measured to the document\\'s own as_of,\\n      // a chip a tick old would read "for 4 m" where the figure is 5 m (#88). What the\\n      // document could not have known -- a since after its as_of -- is still unknown.\\n      const held = Number.isNaN(since) || since - doc.asOf > tickSeconds \* 1000\\n        ? "since unknown" : "for " + A.since((nowMs - since) / 1000);\\n      const tone = Object.prototype.hasOwnProperty.call(TONES, row.status) ? TONES[row.status] : "";\\n      return { text: "now " + (row.status || "unknown") + " · " + held, tone, state: FRESH, title };\\n    });\\n    return { line, chips };\\n  }\\n\\n  return { FRESH, STALE, UNKNOWN, GONE, present };\\n})();\\n'*
+### crowsnest.report.LIVE_SCRIPT *= '\\nconst cnLive = (() => {\\n  "use strict";\\n  const A = cnAttention;\\n  const FRESH = "fresh", STALE = "stale", UNKNOWN = "unknown", GONE = "gone";\\n  const TONES = { waiting: "needs", busy: "flight", shell: "flight", idle: "done" };\\n  const SHOWN = {"shell": "busy with a background task"};  // registry.SHOWN: a status as a person reads it (#561)\\n  const shown = (status) => Object.prototype.hasOwnProperty.call(SHOWN, status) ? SHOWN[status] : status;\\n  const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);\\n  const isText = (value) => typeof value === "string";\\n\\n  /\*\* The document as far as it can be trusted -- {asOf, rows, counts} -- or null. One\\n   \* malformed entry makes the whole document unreadable: skipping it would call its\\n   \* session "not in live status", which is a claim the document did not make. \*/\\n  function read(data) {\\n    if (!isObject(data) || !Array.isArray(data.sessions)) return null;\\n    const asOf = A.instant(data.as_of);\\n    if (Number.isNaN(asOf)) return null;\\n    const rows = new Map(), counts = new Map();\\n    for (const row of data.sessions) {\\n      if (!isObject(row) || !isText(row.address) || !isText(row.status) || !isText(row.since)\\n        || !isText(row.waiting_for) || !Array.isArray(row.in_flight) || !row.in_flight.every(isText)) return null;\\n      counts.set(row.address, (counts.get(row.address) || 0) + 1);\\n      rows.set(row.address, row);\\n    }\\n    return { asOf, rows, counts };\\n  }\\n\\n  const detail = (row) => [\\n    row.waiting_for ? "waiting for: " + row.waiting_for : "",\\n    row.in_flight.length ? "running: " + row.in_flight[0] : "",\\n  ].filter(Boolean).join("; ");\\n\\n  /\*\* The live-status line, and a chip (or null: hidden) for each of \`addresses\`, the\\n   \* placeholders\\' addresses in page order. \`data\` is the document\\'s body; null or\\n   \* undefined when there is none. \*/\\n  function present(data, nowMs, tickSeconds, addresses) {\\n    const hidden = addresses.map(() => null);\\n    if (data === null || data === undefined) {\\n      return { line: "no live status yet: each row shows only this snapshot\\'s chip", chips: hidden };\\n    }\\n    const doc = read(data);\\n    if (doc === null) {\\n      return { line: "live status unreadable: each row shows only this snapshot\\'s chip", chips: hidden };\\n    }\\n    const onPage = new Map();\\n    addresses.forEach((address) => onPage.set(address, (onPage.get(address) || 0) + 1));\\n    const age = (nowMs - doc.asOf) / 1000;\\n    // Any negative age at all, not a tick\\'s worth of slack: a tolerance here is a wider\\n    // fresh window, and the line would claim an age the clock cannot support (#88).\\n    const ahead = age < 0;\\n    const stale = !ahead && age >= 2 \* tickSeconds;\\n    let line = "live status as of " + A.since(age) + " ago";\\n    // No figure under a second: A.since rounds it to "0 s", and "dated 0 s ahead ... so\\n    // how old it is is unknown" says two things that cannot both be true. Sub-second skew\\n    // between a courier and a phone is the ordinary case now that any negative age greys.\\n    if (ahead) line = "live status is dated " + (age > -1 ? "" : A.since(-age) + " ")\\n      + "ahead of this device\\'s clock, so how old it is is unknown: every chip is greyed";\\n    else if (stale) line = "live status is " + A.since(age) + " old, older than two ticks: every chip is greyed and says how old it is";\\n    const chips = addresses.map((address) => {\\n      if (!address) {\\n        return { text: "status unknown: this row has no address", tone: "", state: UNKNOWN, title: "" };\\n      }\\n      if (onPage.get(address) > 1 || (doc.counts.get(address) || 0) > 1) {\\n        return { text: "status unknown: two sessions share this name", tone: "", state: UNKNOWN, title: "" };\\n      }\\n      const row = doc.rows.get(address);\\n      const title = row ? detail(row) : "";\\n      if (ahead) {\\n        return { text: (row ? shown(row.status) || "unknown" : "not in live status") + " · age unknown", tone: "", state: UNKNOWN, title };\\n      }\\n      if (stale) {\\n        const ago = A.since(age) + " ago";\\n        return { text: row ? "was " + (shown(row.status) || "unknown") + ", " + ago : "not in live status, " + ago, tone: "", state: STALE, title };\\n      }\\n      if (!row) return { text: "not in live status", tone: "", state: GONE, title };\\n      const since = A.instant(row.since);\\n      // Held to \*now\*, because the chip says "now": measured to the document\\'s own as_of,\\n      // a chip a tick old would read "for 4 m" where the figure is 5 m (#88). What the\\n      // document could not have known -- a since after its as_of -- is still unknown.\\n      const held = Number.isNaN(since) || since - doc.asOf > tickSeconds \* 1000\\n        ? "since unknown" : "for " + A.since((nowMs - since) / 1000);\\n      const tone = Object.prototype.hasOwnProperty.call(TONES, row.status) ? TONES[row.status] : "";\\n      return { text: "now " + (shown(row.status) || "unknown") + " · " + held, tone, state: FRESH, title };\\n    });\\n    return { line, chips };\\n  }\\n\\n  return { FRESH, STALE, UNKNOWN, GONE, present };\\n})();\\n'*
 
 The live status chips as the console’s script paints them (crowsnest#58), with no DOM
 and no network, so `tests/test_live_script.py` runs it in node. It defines one
@@ -13402,9 +13611,12 @@ what they mean there.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.report.render_report(roster, , made_at, title='crowsnest', fragment=False, interactive=False, tz=None, stale_after=None, store=None, plain=False, row_context=None, links=True, attention_settings=None, open_helper=False, console=None, ref_state=None, action_line=None, owed=None, owed_check=False, blocked=None, themes=None, questions=None, only=None)
+### crowsnest.report.render_report(roster, , made_at, title='crowsnest', fragment=False, interactive=False, tz=None, stale_after=None, store=None, plain=False, row_context=None, links=True, attention_settings=None, open_helper=False, console=None, ref_state=None, action_line=None, owed=None, owed_check=False, blocked=None, themes=None, questions=None, only=None, down=())
 
 The roster [`crowsnest.tools.roster()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.roster) returns as one self-contained HTML page.
+
+`down` is one line per kept session that is not running ([`crowsnest.keep`](_autosummary/crowsnest.keep.html.md#module-crowsnest.keep),
+#561), drawn under the masthead; with none the page is what it was.
 
 `only="questions"` draws *Your questions* alone, on its own small page (#233): the
 masthead, the register and the footer, from the same `questions` rows, store and
@@ -14582,9 +14794,11 @@ the watching session’s privilege: the lookout becomes one caller among many.
 transport, and appends a `message` line to the event log ([`crowsnest.eventlog`](_autosummary/crowsnest.eventlog.html.md#module-crowsnest.eventlog)).
 [`deliverable()`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.deliverable) judges the status only:
 
-- `idle` takes a message;
-- `busy` (or `shell`) only with `busy_ok`: Claude Code hands it over between two
-  tool calls, which never interrupts a tool but does change what the turn was doing;
+- `idle` takes a message, and so does `shell`, a session whose turn ended with a
+  background task still running (a lookout’s watch, a `run_in_background` command): it
+  sits at its prompt, so a message starts a turn as it does for an idle one (#561);
+- `busy` only with `busy_ok`: Claude Code hands it over between two tool calls,
+  which never interrupts a tool but does change what the turn was doing;
 - `waiting` never: the session cannot act until its person answers, and a message
   would sit on top of the question it is asking them; nor any other status.
 
@@ -14674,6 +14888,8 @@ Why `session`’s status keeps a message from it now, or `''` when it can take o
 'w is busy; pass busy_ok to deliver between its tool calls'
 >>> deliverable(replace(s, status='busy'), busy_ok=True)
 ''
+>>> deliverable(replace(s, status='shell'))  # busy with a background task (#561)
+''
 >>> deliverable(replace(s, status='unknown'))
 'w is unknown, not idle'
 ```
@@ -14727,8 +14943,8 @@ machine; `{"to", "posted"}`.
 
 Refuses ([`Refused`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.Refused)) an id that is not one, a session that is not live \*on this
 machine\* (never one seen only through a synced home: there is no second hop), one whose
-home does not set `crossSessionInbound = "accept"`, one that is not idle (busy or
-running a shell is let through with `busy_ok`, as [`deliverable()`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.deliverable) does), and
+home does not set `crossSessionInbound = "accept"`, one [`deliverable()`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.deliverable) refuses
+(idle and busy with a background task take it; busy only with `busy_ok`), and
 empty or oversized text. A text already posted to that session within `POSTED_TTL`
 is not posted again (`posted: False`), so a retry is harmless. `sessions` lists
 this machine’s live sessions (default: every local home’s), `deliver` is
@@ -14825,8 +15041,8 @@ records; any other is refused, as [`socket_post()`](_autosummary/crowsnest.switc
 or timed-out hop all raise [`Refused`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.Refused), so the caller holds the message and tries
 again: the far side posts a repeated text once.
 
-A session handed over while it reads as busy (or running a shell) gets `--busy-ok`
-on the far command line: [`tell()`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.tell) hands a transport a working session only when
+A session handed over while it reads as `busy` gets `--busy-ok` on the far
+command line (one with a background task does not: the far side takes it as idle): [`tell()`](_autosummary/crowsnest.switchboard.html.md#crowsnest.switchboard.tell) hands a transport a working session only when
 its caller passed `busy_ok` (the courier does for its watching session, #452), so
 the far side may post it between two tool calls, as a local delivery would.
 
@@ -16596,9 +16812,9 @@ watcher for nothing, several times an hour per session. Observed 2026-09-07.
 
 ### crowsnest.watch.WORKING *= ('busy', 'shell')*
 
-the session is working. A session
-running shell commands flips between them several times a minute, and neither flip is
-news; a move in or out of the pair still is.
+the session is working. `shell` is a
+session busy with a background task (#561); one whose task wakes it flips between the
+two often, and neither flip is news; a move in or out of the pair still is.
 
 * **Type:**
   Statuses that mean the same thing to a watcher
@@ -16872,7 +17088,7 @@ How many wait in `place`, as a notification title or a heading says it.
 
 # About this build
 
-This documentation was built on **2026-12-08 17:48 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/0d57960740cce95a36cdc5464a2f6259342cd2db"><code>0d57960</code></a> on branch <code>main</code>, for **crowsnest 0.0.318** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-09 09:43 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/6b89a98c8cb509f7e672c55ef553013140ee3991"><code>6b89a98</code></a> on branch <code>main</code>, for **crowsnest 0.0.319** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -16881,7 +17097,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/crowsnest/commit/0d57960740cce95a36cdc5464a2f6259342cd2db"><code>0d57960740cce95a36cdc5464a2f6259342cd2db</code></a> |
+| Commit              | <a href="https://github.com/addaix/crowsnest/commit/6b89a98c8cb509f7e672c55ef553013140ee3991"><code>6b89a98c8cb509f7e672c55ef553013140ee3991</code></a> |
 | Branch              | <code>main</code>                                                                                                                                       |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -16892,9 +17108,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/crowsnest</code>                                                              |
-| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48122082520">48122082520</a>     |
+| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48272982303">48272982303</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0d57960740cce95a36cdc5464a2f6259342cd2db</code> (in the history of the built commit) |
+| Event commit | <code>6b89a98c8cb509f7e672c55ef553013140ee3991</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -16919,13 +17135,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.318/">0.0.318</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.319/">0.0.319</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 0d57960740cce95a36cdc5464a2f6259342cd2db
+git checkout 6b89a98c8cb509f7e672c55ef553013140ee3991
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
