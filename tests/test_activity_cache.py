@@ -6,10 +6,10 @@ import json
 import os
 
 import pytest
+from fixtures import assistant, stamp, user
 
 from crowsnest import activity
 from crowsnest.activity import dflt_cache, read_activity
-from fixtures import assistant, stamp, user
 
 
 def _write(path, records):
@@ -52,7 +52,14 @@ def test_an_unchanged_transcript_is_read_once(transcript, counted):
 def test_a_cached_reading_equals_a_fresh_one(transcript):
     tools_call = assistant(
         at=stamp(1, 9, 2),
-        blocks=[{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"description": "List"}}],
+        blocks=[
+            {
+                "type": "tool_use",
+                "id": "t1",
+                "name": "Bash",
+                "input": {"description": "List"},
+            }
+        ],
     )
     with transcript.open("a") as f:
         f.write(json.dumps(tools_call) + "\n")

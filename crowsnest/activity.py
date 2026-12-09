@@ -32,6 +32,7 @@ idle sessions (the roster, the reaper) pass it.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import hashlib
 import json
@@ -53,8 +54,8 @@ __all__ = [
     "Activity",
     "Turn",
     "armed_tasks",
-    "dflt_cache",
     "describe_tool",
+    "dflt_cache",
     "load_records",
     "read_activity",
     "read_turns",
@@ -377,9 +378,7 @@ def read_activity(
     where = Path(path)
     params = (_reader_version(), session_id, tail_bytes, recent)
     stamp = _stamp_of(where, extra=params)
-    key = hashlib.sha1(
-        json.dumps([str(where), *params[1:]]).encode("utf-8")
-    ).hexdigest()
+    key = hashlib.sha1(json.dumps([str(where), *params[1:]]).encode("utf-8")).hexdigest()
     if stamp is not None:
         try:
             doc = cache[key]
@@ -391,10 +390,10 @@ def read_activity(
         where, session_id=session_id, tail_bytes=tail_bytes, recent=recent
     )
     if stamp is not None and stamp == _stamp_of(where, extra=params):
-        try:  # kept only when the file did not change while it was read
+        # Kept only when the file did not change while it was read; a cache that cannot
+        # keep is no cache, never a failed read.
+        with contextlib.suppress(Exception):
             cache[key] = {"stamp": stamp, "activity": act.as_dict()}
-        except Exception:  # noqa: BLE001 -- a cache that cannot keep is no cache
-            pass
     return act
 
 
