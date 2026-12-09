@@ -595,12 +595,11 @@ def crossed(got: Mapping, settings: Any) -> dict[str, str]:
     out: dict[str, str] = {}
     load = got.get("load") or {}
     per_core = pressure.number(load.get("per_core"))
-    if settings.load_per_core_above > 0 and per_core is not None:
-        if per_core > settings.load_per_core_above:
-            out["load"] = (
-                f"load {load.get('5m'):g} on {load.get('cores')} cores "
-                f"({per_core:g} per core > {settings.load_per_core_above:g})"
-            )
+    if 0 < settings.load_per_core_above < (per_core or 0):
+        out["load"] = (
+            f"load {load.get('5m')} on {load.get('cores')} cores "
+            f"({per_core:g} per core > {settings.load_per_core_above:g})"
+        )
     try:
         why = pressure.strained(
             got.get("memory") or {}, below_percent=settings.pressure_below_percent
@@ -615,12 +614,10 @@ def crossed(got: Mapping, settings: Any) -> dict[str, str]:
         pressure.number(disk.get("free_percent")),
     )
     low = []
-    if settings.disk_free_below_percent > 0 and percent is not None:
-        if percent < settings.disk_free_below_percent:
-            low.append(f"{percent:g}% < {settings.disk_free_below_percent:g}%")
-    if settings.disk_free_below_gb > 0 and free is not None:
-        if free < settings.disk_free_below_gb:
-            low.append(f"< {settings.disk_free_below_gb:g} GB")
+    if percent is not None and percent < settings.disk_free_below_percent:
+        low.append(f"{percent:g}% < {settings.disk_free_below_percent:g}%")
+    if free is not None and free < settings.disk_free_below_gb:
+        low.append(f"< {settings.disk_free_below_gb:g} GB")
     if low and free is not None:
         more = pressure.number(disk.get("free_with_purgeable_gb"))
         tail = f"; {more:g} GB with purgeable space" if more is not None else ""
@@ -1150,10 +1147,12 @@ def render(state: Mapping, *, host: str = "") -> str:
         else "not yet"
     )
     parts = [
-        "<!doctype html><html><head><meta charset=utf-8>"
-        "<meta name=viewport content='width=device-width,initial-scale=1'>"
-        f"<title>Guard{(' · ' + _e(host)) if host else ''}</title><style>{_CSS}</style>"
-        "</head><body>",
+        (
+            "<!doctype html><html><head><meta charset=utf-8>"
+            "<meta name=viewport content='width=device-width,initial-scale=1'>"
+            f"<title>Guard{(' · ' + _e(host)) if host else ''}</title>"
+            f"<style>{_CSS}</style></head><body>"
+        ),
         f"<h1>Resource guard{(' · ' + _e(host)) if host else ''}</h1>",
         f"<p class=meta>Read {_e(when)}. Close pass {_e(passed_text)}.</p>",
         "<div class=figs>" + "".join(figs) + "</div>",
@@ -1203,8 +1202,11 @@ def render(state: Mapping, *, host: str = "") -> str:
         ("processes", "Processes", True),
     ]
     parts += [
-        f"<h2>Claude sessions by memory ({_e(claude.get('sessions', '?'))} live, "
-        f"{_e(claude.get('cpu_share', '?'))}% of CPU, {_e(claude.get('rss_share', '?'))}% of resident memory)</h2>",
+        (
+            f"<h2>Claude sessions by memory ({_e(claude.get('sessions', '?'))} live, "
+            f"{_e(claude.get('cpu_share', '?'))}% of CPU, "
+            f"{_e(claude.get('rss_share', '?'))}% of resident memory)</h2>"
+        ),
         _table(claude.get("by_memory") or (), cols),
         "<h2>Claude sessions by CPU</h2>",
         _table(claude.get("by_cpu") or (), cols),

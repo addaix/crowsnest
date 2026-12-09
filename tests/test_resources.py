@@ -4,6 +4,7 @@ proposal for the person, and the close pass kept rare."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -449,7 +450,7 @@ def test_the_report_renders_and_sends(tmp_path, monkeypatch):
     )
     assert sent and sent[0][1] == "box:/srv/guard.html"
     assert "load" in out["crossed"]
-    assert "Resource guard" in open(out["path"]).read()
+    assert "Resource guard" in Path(out["path"]).read_text()
 
 
 def test_the_config_reads_the_resource_keys(tmp_path):
