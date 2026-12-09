@@ -3348,12 +3348,21 @@ def _process_table_rows(table):
 
 
 def guard_tick(
-    *, home: str | Path | None = None, config: str | Path | None = None
+    *,
+    home: str | Path | None = None,
+    config: str | Path | None = None,
+    nice: int = 0,
 ) -> dict:
-    """The OOM pass, then the reaper in the mode ``[guard] reap`` names (report by default)."""
+    """The OOM pass, then the reaper in the mode ``[guard] reap`` names (report by default).
+    ``nice`` lowers the resource check's close pass that many steps (for good: only a
+    one-shot process should ask)."""
     from crowsnest import guard
 
-    return guard.tick(home=home, config=config)
+    return guard.tick(home=home, config=config, nice=nice)
+
+
+#: The guard page's file name in a destination that is a folder.
+GUARD_PAGE_NAME = "guard.html"
 
 
 def guard_report(
@@ -3407,6 +3416,8 @@ def guard_report(
     page.write_text(_resources.render(state, host=_guard.host_label()), encoding="utf-8")
     sent = ""
     if to:
+        # A folder gets the guard's own file name, never the report's index.html.
+        to = _beside_destination(to, [], GUARD_PAGE_NAME)
         sent = (publisher or _publish.dflt_publisher(to))(page, to)
     return {
         "path": str(page),

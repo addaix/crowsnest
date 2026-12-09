@@ -44,6 +44,7 @@ the free percentage. Without the extra the cap applies only when ``max_sessions`
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import os
@@ -2470,11 +2471,14 @@ def _resources(
     sessions: Sequence[LiveSession],
     home: str | Path | None,
     config: str | Path | None,
+    nice: int = 0,
 ) -> dict:
     """The tick's resource check (:mod:`crowsnest.resources`): its close pass is
-    :func:`finished`, run at a lower priority, and in ``reap = "apply"`` mode the reaper
-    closes what it calls safe among the finished sessions, at most ``max_closes``. The
-    push goes to ``[guard] notify``; the page is written to ``data_dir()/guard/``."""
+    :func:`finished`, run ``nice`` steps lower (``os.nice`` lowers the process for good,
+    so only the one-shot CLI asks), none with ``reap = "off"``, and in ``reap = "apply"``
+    mode the reaper closes what it calls safe among the finished sessions, read again
+    after the pass, at most ``max_closes``. The push goes to ``[guard] notify``; the page
+    is written to ``data_dir()/guard/``."""
     from crowsnest import resources
 
     url = notify_url(settings.notify)
@@ -2483,18 +2487,19 @@ def _resources(
         return notify(url, title, body)
 
     def found() -> dict:
-        try:
-            os.nice(10)  # the pass is git over every idle session: yield to real work
-        except OSError:
-            pass
+        if nice:  # the pass is git over every idle session: yield to real work
+            with contextlib.suppress(OSError):
+                os.nice(nice)
         return finished(home=home, config=config, settings=settings)
 
     reaper = None
     if settings.reap == "apply":
 
         def reaper(ids: Sequence[str]) -> dict:
+            # Read again: the pass took minutes, and the reaper plans on what it is handed.
             wanted = set(ids)
-            mine = [s for s in sessions if s.session_id in wanted]
+            now_live = _local_sessions(home=home, config=config, is_alive=claude_alive)
+            mine = [s for s in now_live if s.session_id in wanted]
             return reap(
                 apply=True,
                 settings=settings,
@@ -2508,7 +2513,7 @@ def _resources(
     got = resources.check(
         settings,
         sessions=sessions,
-        finished=found,
+        finished=None if settings.reap == "off" else found,
         reap=reaper,
         notify=push if url else None,
         causes_of=lambda reading: resources.causes(reading, roots=settings.scratch_roots),
@@ -2554,6 +2559,7 @@ def tick(
     home: str | Path | None = None,
     config: str | Path | None = None,
     settings: GuardSettings | None = None,
+    nice: int = 0,
 ) -> dict:
     """What the timer runs: the OOM pass, the reaper in ``[guard] reap``'s mode, then the
     memory-pressure proposal when ``[guard] pressure_below_percent`` is set
@@ -2586,7 +2592,7 @@ def tick(
         # git for every idle session, so they run in its close pass, at most every
         # `propose_every_hours`, never every tick.
         out["resources"] = _resources(
-            settings, sessions=sessions, home=home, config=config
+            settings, sessions=sessions, home=home, config=config, nice=nice
         )
     else:
         if settings.reap != "off":

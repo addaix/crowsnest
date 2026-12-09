@@ -60,7 +60,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -226,45 +226,60 @@ def is_claude(command: str) -> bool:
 
 
 def claude_trees(
-    procs: Sequence[Proc], *, claude: Callable[[str], bool] = is_claude
+    procs: Sequence[Proc],
+    *,
+    claude: Callable[[str], bool] = is_claude,
+    roots: Collection[int] = (),
 ) -> dict[int, list[Proc]]:
-    """Each Claude process no other Claude process is above, with everything under it.
+    """Each process tree a Claude process heads, with everything under it.
+
+    A tree's head is a registered session's pid (``roots``), whatever its command line
+    says, or a Claude process no other head is above. A tree stops where another head's
+    begins, so a session started from inside another one is its own tree.
 
     >>> procs = parse_ps(' 1 0 1 0 1:00 launchd\\n 10 1 100 1 1:00 claude\\n'
     ...                  ' 11 10 50 2 1:00 node mcp\\n 12 11 5 0 1:00 claude -p\\n'
-    ...                  ' 20 1 70 0 1:00 zsh\\n')
-    >>> {root: [p.pid for p in tree]
-    ...  for root, tree in claude_trees(procs, claude=lambda c: c.startswith('claude')).items()}
-    {10: [10, 11, 12]}
+    ...                  ' 13 10 7 0 1:00 claude --resume y\\n 20 1 70 0 1:00 zsh\\n')
+    >>> is_c = lambda c: c.startswith('claude')
+    >>> {r: [p.pid for p in t] for r, t in claude_trees(procs, claude=is_c).items()}
+    {10: [10, 11, 13, 12]}
+    >>> {r: [p.pid for p in t] for r, t in claude_trees(procs, claude=is_c, roots={10, 13}).items()}
+    {10: [10, 11, 12], 13: [13]}
     """
     by_pid = {p.pid: p for p in procs}
     children: dict[int, list[Proc]] = {}
     for p in procs:
-        children.setdefault(p.ppid, []).append(p)
+        if p.ppid != p.pid:
+            children.setdefault(p.ppid, []).append(p)
+    registered = set(roots)
 
-    def under_claude(p: Proc) -> bool:
-        seen = set()
+    def heads_above(p: Proc) -> bool:
+        seen = {p.pid}
         parent = by_pid.get(p.ppid)
         while parent is not None and parent.pid not in seen:
-            if claude(parent.command):
+            if parent.pid in registered or claude(parent.command):
                 return True
             seen.add(parent.pid)
             parent = by_pid.get(parent.ppid)
         return False
 
+    heads = [
+        p
+        for p in procs
+        if p.pid in registered or (claude(p.command) and not heads_above(p))
+    ]
+    head_pids = {h.pid for h in heads}
     trees = {}
-    for p in procs:
-        if not claude(p.command) or under_claude(p):
-            continue
-        tree, todo, seen = [], [p], set()
+    for head in heads:
+        tree, todo, seen = [], [head], set()
         while todo:
             node = todo.pop(0)
-            if node.pid in seen:
+            if node.pid in seen or (node is not head and node.pid in head_pids):
                 continue
             seen.add(node.pid)
             tree.append(node)
             todo.extend(children.get(node.pid, ()))
-        trees[p.pid] = tree
+        trees[head.pid] = tree
     return trees
 
 
@@ -282,8 +297,8 @@ def claude_usage(
     """The Claude trees' share of memory and CPU, by live session, with the trees no live
     session owns. ``sessions`` are :class:`crowsnest.registry.LiveSession`-like (``pid``,
     ``label``, ``session_id``, ``status``)."""
-    trees = claude_trees(procs, claude=claude)
     owner = {s.pid: s for s in sessions}
+    trees = claude_trees(procs, claude=claude, roots=owner)
     rows, stray = [], []
     for root, tree in trees.items():
         rss = sum(p.rss_kb for p in tree)
@@ -648,7 +663,22 @@ def dflt_snapshots() -> int | None:
         return None
     if done.returncode != 0:
         return None
-    return sum(1 for line in done.stdout.splitlines() if "snapshot" in line.lower())
+    return count_snapshots(done.stdout)
+
+
+def count_snapshots(text: str) -> int:
+    """The snapshots ``tmutil listlocalsnapshots`` lists, under its header line.
+
+    >>> count_snapshots('Snapshots for volume group containing disk /:\\n'
+    ...                 'com.apple.TimeMachine.2026-12-08-162408.local\\n'
+    ...                 'com.apple.TimeMachine.2026-12-08-172408.local\\n')
+    2
+    """
+    return sum(
+        1
+        for line in text.splitlines()
+        if line.strip() and not line.rstrip().endswith(":")
+    )
 
 
 def dflt_du(root: str, *, timeout: float) -> list[tuple[str, int]]:
@@ -716,101 +746,194 @@ def causes(
 # The proposal
 
 
-def proposal(found: Mapping | None, got: Mapping, settings: Any) -> dict:
-    """The one command line for the person: close the sessions the reaper did not, and
-    empty what has been in the bin ``bin_keep_days``.
-
-    ``found`` is :func:`crowsnest.guard.finished`'s answer (``None``: not looked at this
-    time). Proposed for closing: its finished sessions the reaper did not close, the ones
-    idle ``propose_idle_days`` or more that it lists for review (their ledger says
-    nothing), oldest first, and, on a line of its own kind, the ones that said they can
-    be archived. The bin is proposed when it crossed ``bin_above_gb`` or the disk is
-    short, and has something older than ``bin_keep_days``.
-
-    >>> from crowsnest.config import GuardSettings
-    >>> s = GuardSettings(resources=True)
-    >>> plan = [{'session': {'session_id': 'a', 'name': 'x', 'idle_hours': 100}},
-    ...         {'session': {'session_id': 'b', 'name': 'y', 'idle_hours': 10}},
-    ...         {'session': {'session_id': 'c', 'name': 'z', 'idle_hours': 200}}]
-    >>> got = proposal({'finished': [], 'review': ['a', 'b', 'c'], 'archivable': [],
-    ...                 'plan': plan}, {'bin': {'gb': 79.0, 'older_gb': 60.0}}, s)
-    >>> got['command']
-    'crowsnest close -- c a; agent-trash empty --older-than 7 --yes'
-    >>> got['sessions']
-    [{'session_id': 'c', 'name': 'z', 'idle_days': 8.3, 'why': 'idle, its ledger says nothing'}, {'session_id': 'a', 'name': 'x', 'idle_days': 4.2, 'why': 'idle, its ledger says nothing'}]
-    """
+def _bin_part(got: Mapping, settings: Any) -> dict | None:
+    """The bin's part of the proposal: proposed when the bin crossed ``bin_above_gb`` or
+    the disk is short, and something has been there ``bin_keep_days``."""
     from crowsnest import pressure
 
-    rows = {}
-    for row in (found or {}).get("plan") or ():
-        s = row.get("session") if isinstance(row, Mapping) else None
-        if isinstance(s, Mapping) and s.get("session_id"):
-            rows[s["session_id"]] = s
-    idle_min = settings.propose_idle_days * 24
+    bin_ = got.get("bin") or {}
+    gb, older = pressure.number(bin_.get("gb")), pressure.number(bin_.get("older_gb"))
+    bin_crossed = 0 < settings.bin_above_gb < (gb or 0)
+    if not ((bin_crossed or "disk" in crossed(got, settings)) and older):
+        return None
+    keep = settings.bin_keep_days
+    command = (
+        f"agent-trash empty --older-than {keep} --yes"
+        if keep
+        else "agent-trash empty --yes"
+    )
+    return {"command": command, "frees_gb": older}
 
-    def entry(sid: str, why: str) -> dict:
-        s = rows.get(sid, {})
-        return {
-            "session_id": sid,
-            "name": s.get("name") or "",
-            "idle_days": round((s.get("idle_hours") or 0) / 24, 1),
-            "why": why,
-        }
 
-    archivable = [str(i) for i in (found or {}).get("archivable") or ()]
-    picked = [
-        entry(i, "its ledger says it is done")
-        for i in (found or {}).get("finished") or ()
-        if i not in archivable
-    ]
-    picked += [
-        entry(i, "idle, its ledger says nothing")
-        for i in (found or {}).get("review") or ()
-        if (rows.get(i, {}).get("idle_hours") or 0) >= idle_min
-    ]
-    picked.sort(key=lambda e: -e["idle_days"])
+def command_of(prop: Mapping) -> str:
+    """The proposal as the one line the person runs (its parts joined with ``; ``).
+
+    >>> command_of({'sessions': [{'session_id': 'a b'}], 'archivable': [],
+    ...             'bin': {'command': 'agent-trash empty --yes'}})
+    "crowsnest close -- 'a b'; agent-trash empty --yes"
+    >>> command_of({})
+    ''
+    """
     parts = []
+    picked = [e["session_id"] for e in prop.get("sessions") or ()]
     if picked:
-        parts.append(
-            "crowsnest close -- " + " ".join(shlex.quote(e["session_id"]) for e in picked)
-        )
+        parts.append("crowsnest close -- " + " ".join(map(shlex.quote, picked)))
+    archivable = [e["session_id"] for e in prop.get("archivable") or ()]
     if archivable:
         parts.append(
             "crowsnest close --archivable -- " + " ".join(map(shlex.quote, archivable))
         )
-    bin_ = got.get("bin") or {}
-    disk_short = "disk" in crossed(got, settings)
-    gb, older = pressure.number(bin_.get("gb")), pressure.number(bin_.get("older_gb"))
-    bin_crossed = (
-        settings.bin_above_gb > 0 and gb is not None and gb > settings.bin_above_gb
-    )
-    empty = ""
-    if (bin_crossed or disk_short) and older:
-        keep = settings.bin_keep_days
-        empty = (
-            f"agent-trash empty --older-than {keep} --yes"
-            if keep
-            else "agent-trash empty --yes"
-        )
-        parts.append(empty)
-    return {
-        "command": "; ".join(parts),
+    if (prop.get("bin") or {}).get("command"):
+        parts.append(prop["bin"]["command"])
+    return "; ".join(parts)
+
+
+def _why_kept(row: Mapping, fallback: str) -> str:
+    kept = row.get("keep_because") if isinstance(row, Mapping) else None
+    return str(kept[0]) if isinstance(kept, list) and kept else fallback
+
+
+def proposal(
+    found: Mapping | None,
+    got: Mapping,
+    settings: Any,
+    *,
+    sessions: Sequence[Any] = (),
+    closed: Sequence[str] = (),
+) -> dict:
+    """The proposal for the person: close the sessions the reaper did not, and empty what
+    has been in the bin ``bin_keep_days`` (:func:`command_of` makes it one line).
+
+    ``found`` is :func:`crowsnest.guard.finished`'s answer (``None``: not looked at this
+    time). Proposed for closing: its finished sessions the reaper did not close, the ones
+    idle ``propose_idle_days`` or more that it lists for review (their ledger does not say
+    they are done), oldest first, and, as a part of its own, the ones that said they can
+    be archived. ``closed`` (ids the reaper just closed) are left out. Each entry keeps
+    the session's registry status time from ``sessions``: :func:`still_proposed` drops one
+    that has done anything since, and a session not live now is not proposed.
+
+    >>> from types import SimpleNamespace as S
+    >>> from crowsnest.config import GuardSettings
+    >>> s = GuardSettings(resources=True)
+    >>> plan = [{'session': {'session_id': i, 'name': n, 'idle_hours': h}}
+    ...         for i, n, h in (('a', 'x', 100), ('b', 'y', 10), ('c', 'z', 200))]
+    >>> live = [S(session_id=i, status_since=1.0) for i in 'abc']
+    >>> got = proposal({'finished': [], 'review': ['a', 'b', 'c'], 'archivable': [],
+    ...                 'plan': plan}, {'bin': {'gb': 79.0, 'older_gb': 60.0}}, s,
+    ...                sessions=live)
+    >>> command_of(got)
+    'crowsnest close -- c a; agent-trash empty --older-than 7 --yes'
+    >>> [(e['name'], e['idle_days']) for e in got['sessions']]
+    [('z', 8.3), ('x', 4.2)]
+    """
+    live = {s.session_id: getattr(s, "status_since", None) for s in sessions}
+    rows = {}
+    for row in (found or {}).get("plan") or ():
+        r = row.get("session") if isinstance(row, Mapping) else None
+        if isinstance(r, Mapping) and r.get("session_id"):
+            rows[r["session_id"]] = row
+    idle_min = settings.propose_idle_days * 24
+    gone = set(closed)
+
+    def entry(sid: str, why: str) -> dict:
+        r = (rows.get(sid) or {}).get("session") or {}
+        return {
+            "session_id": sid,
+            "name": r.get("name") or "",
+            "idle_days": round((r.get("idle_hours") or 0) / 24, 1),
+            "why": why,
+            "status_since": live.get(sid),
+        }
+
+    def wanted(sid: str) -> bool:
+        return sid not in gone and live.get(sid) is not None
+
+    archivable = [str(i) for i in (found or {}).get("archivable") or () if wanted(str(i))]
+    picked = [
+        entry(i, "its ledger says it is done")
+        for i in (found or {}).get("finished") or ()
+        if i not in archivable and wanted(i)
+    ]
+    picked += [
+        entry(i, _why_kept(rows.get(i) or {}, "its ledger does not say it is done"))
+        for i in (found or {}).get("review") or ()
+        if wanted(i)
+        and (((rows.get(i) or {}).get("session") or {}).get("idle_hours") or 0)
+        >= idle_min
+    ]
+    picked.sort(key=lambda e: -e["idle_days"])
+    prop = {
         "sessions": picked,
         "archivable": [entry(i, "it said it can be archived") for i in archivable],
-        "bin": {"command": empty, "frees_gb": older} if empty else None,
+        "bin": _bin_part(got, settings),
     }
+    return {**prop, "command": command_of(prop)}
+
+
+def still_proposed(prop: Mapping, got: Mapping, settings: Any, *, sessions) -> dict:
+    """A stored proposal brought up to date without a pass: a session is kept only while
+    it is live with the registry status time it had at the pass (one that has done
+    anything since, or is gone, drops out), and the bin's part follows the figures.
+
+    >>> from types import SimpleNamespace as S
+    >>> from crowsnest.config import GuardSettings
+    >>> prop = {'sessions': [{'session_id': 'a', 'status_since': 1.0},
+    ...                      {'session_id': 'b', 'status_since': 1.0},
+    ...                      {'session_id': 'c', 'status_since': 1.0}], 'archivable': []}
+    >>> live = [S(session_id='a', status_since=1.0), S(session_id='b', status_since=9.0)]
+    >>> still_proposed(prop, {}, GuardSettings(), sessions=live)['command']
+    'crowsnest close -- a'
+    """
+    live = {s.session_id: getattr(s, "status_since", None) for s in sessions}
+
+    def same(e: Mapping) -> bool:
+        at = e.get("status_since") if isinstance(e, Mapping) else None
+        return at is not None and live.get(e.get("session_id")) == at
+
+    out = {
+        **prop,
+        "sessions": [e for e in prop.get("sessions") or () if same(e)],
+        "archivable": [e for e in prop.get("archivable") or () if same(e)],
+        "bin": _bin_part(got, settings),
+    }
+    return {**out, "command": command_of(out)}
 
 
 # --------------------------------------------------------------------------------------
 # One check, for `guard tick`
 
 
+#: The shape each part of the state must have; a part that does not is read as empty, so
+#: a state file from another version, or a damaged one, never stops the guard.
+_STATE_SHAPES = {"alerts": dict, "closed": list, "proposal": dict, "causes": dict}
+
+
 def _load_state(path: Path) -> dict:
+    """The state file, each part checked (:data:`_STATE_SHAPES`); ``{}`` when unreadable.
+
+    >>> import tempfile
+    >>> bad = Path(tempfile.mkdtemp()) / 's.json'
+    >>> _ = bad.write_text('{"alerts": {"disk": "x"}, "closed": 3, "at": 1}')
+    >>> _load_state(bad)
+    {'alerts': {}, 'at': 1}
+    """
     try:
         got = json.loads(path.read_text())
     except (OSError, ValueError):
         return {}
-    return got if isinstance(got, dict) else {}
+    if not isinstance(got, dict):
+        return {}
+    for key, kind in _STATE_SHAPES.items():
+        if key in got and not isinstance(got[key], kind):
+            del got[key]
+    alerts = got.get("alerts")
+    if alerts is not None:
+        got["alerts"] = {
+            k: v for k, v in alerts.items() if k in FIGURES and isinstance(v, dict)
+        }
+    if "closed" in got:
+        got["closed"] = [c for c in got["closed"] if isinstance(c, dict)]
+    return got
 
 
 def _save_state(path: Path, state: Mapping) -> None:
@@ -831,47 +954,84 @@ def _recent(value: Any, now: float, hours: float) -> bool:
     return at is not None and at <= now and now - at < hours * 3600
 
 
+def _g(value: Any) -> str:
+    """A figure for a line: ``?`` when it is missing."""
+    from crowsnest.pressure import number
+
+    n = number(value)
+    return "?" if n is None else f"{n:g}"
+
+
 def _line(got: Mapping) -> list[str]:
-    """The figures as short lines, for a push and the page."""
+    """The figures as short lines, for a push, the tick's output and the page."""
     lines = []
     load = got.get("load") or {}
     if "per_core" in load:
         lines.append(
-            f"Load {load['1m']:g} / {load['5m']:g} / {load['15m']:g} on {load['cores']} "
-            f"cores ({load['per_core']:g} per core)"
+            f"Load {_g(load.get('1m'))} / {_g(load.get('5m'))} / {_g(load.get('15m'))} "
+            f"on {load.get('cores')} cores ({_g(load.get('per_core'))} per core)"
         )
     mem = got.get("memory") or {}
     if mem.get("available_percent") is not None:
         share = (
-            f"; Claude {mem['claude_mb'] / 1024:.1f} GB ({mem['claude_percent']:g}%)"
-            if mem.get("claude_mb") is not None and mem.get("claude_percent") is not None
+            f"; Claude {_g(round(mem['claude_mb'] / 1024, 1))} GB "
+            f"({_g(mem.get('claude_percent'))}%)"
+            if isinstance(mem.get("claude_mb"), (int, float))
             else ""
         )
-        lines.append(f"Memory {mem['available_percent']:g}% available{share}")
+        lines.append(f"Memory {_g(mem['available_percent'])}% available{share}")
     disk = got.get("disk") or {}
     if disk.get("free_gb") is not None:
         more = (
-            f", {disk['free_with_purgeable_gb']:g} GB with purgeable space"
+            f", {_g(disk['free_with_purgeable_gb'])} GB with purgeable space"
             if disk.get("free_with_purgeable_gb") is not None
             else ""
         )
         lines.append(
-            f"Disk {disk['free_gb']:g} GB free ({disk['free_percent']:g}%){more}"
+            f"Disk {_g(disk['free_gb'])} GB free ({_g(disk.get('free_percent'))}%){more}"
         )
     bin_ = got.get("bin") or {}
     if bin_.get("gb") is not None:
         oldest = (
-            f", oldest {bin_['oldest_days']:g} days" if bin_.get("oldest_days") else ""
+            f", oldest {_g(bin_['oldest_days'])} days" if bin_.get("oldest_days") else ""
         )
-        lines.append(f"Bin {bin_['gb']:g} GB in {bin_['items']} items{oldest}")
+        lines.append(f"Bin {_g(bin_['gb'])} GB in {bin_.get('items')} items{oldest}")
     claude = got.get("claude") or {}
     if claude.get("sessions") is not None and "cpu_share" in claude:
         lines.append(
-            f"Claude: {claude['sessions']} sessions, {claude['cpu_share']:g}% of CPU, "
+            f"Claude: {claude['sessions']} sessions, {_g(claude['cpu_share'])}% of CPU, "
             f"{len(claude.get('unregistered') or ())} other claude processes "
             f"({len(claude.get('orphans') or ())} orphaned)"
         )
     return lines
+
+
+def _alerts(
+    over: Mapping, alerts: Mapping, *, now: float, every_hours: float
+) -> tuple[dict, list[str], list[str]]:
+    """Each figure's alert state this tick, the figures whose crossing began now, and the
+    figures to push now.
+
+    A figure's state is ``since`` (when its crossing began), ``pending`` (the crossing has
+    not been pushed yet) and ``pushed_at``. A crossing is pending from its start until a
+    push for it goes out; it is pushed once ``pushed_at`` is ``every_hours`` old, so one
+    that recrosses inside the window is pushed when the window ends, and a push that
+    failed stays pending for the next tick without starting a new crossing.
+    """
+    states, new, due = {}, [], []
+    for name in FIGURES:
+        held = dict(alerts.get(name) or {})
+        if name not in over:
+            if held.get("pushed_at") is not None:
+                states[name] = {"pushed_at": held["pushed_at"]}
+            continue
+        if held.get("since") is None:
+            held.update(since=now, pending=True)
+            new.append(name)
+        if held.get("pending") and not _recent(held.get("pushed_at"), now, every_hours):
+            due.append(name)
+        states[name] = held
+    return states, new, due
 
 
 def check(
@@ -890,53 +1050,50 @@ def check(
     """One resource check: read, decide which figures crossed, run the close pass when it
     is due, push once per crossing, and keep the state the page renders.
 
-    ``finished`` (``() -> crowsnest.guard.finished()``) is the close pass; ``reap``
-    (``(session ids) -> crowsnest.guard.reap()``), given only in ``reap = "apply"`` mode,
-    closes what the reaper itself calls safe among the finished ones. ``notify(title,
-    body) -> bool`` is the push. ``causes_of(reading)`` names a full disk's causes.
+    ``finished`` (``() -> crowsnest.guard.finished()``) is the close pass; ``None`` runs
+    none (``reap = "off"``), and only the bin is ever proposed. ``reap`` (``(session ids)
+    -> crowsnest.guard.reap()``), given only in ``reap = "apply"`` mode, closes what the
+    reaper itself calls safe among the finished ones. ``notify(title, body) -> bool`` is
+    the push. ``causes_of(reading)`` names a full disk's causes, once per crossing.
+
+    The pass runs every ``propose_every_hours`` (``0``: never), waits while the load is
+    over its threshold until it is twice overdue, and runs early when a memory, disk or
+    bin crossing is pushed, at most every quarter of that interval (and never within
+    :data:`PROPOSE_RETRY_HOURS`), and not while the load waits it. Its time is saved
+    before it starts, so a tick killed during it does not run it again at once.
     """
     now = time.time() if now is None else now
     path = Path(state_path)
     state = _load_state(path)
     got = (read or reading)(sessions=sessions, settings=settings, now=now)
     over = crossed(got, settings)
-    alerts = dict(state.get("alerts") or {})  # figure -> {"since", "pushed_at"}
-    fresh, new = [], []
-    for name in FIGURES:
-        if name not in over:
-            if name in alerts:
-                alerts[name] = {"pushed_at": alerts[name].get("pushed_at")}
-            continue
-        held = alerts.get(name) or {}
-        if held.get("since") is None:  # a new crossing
-            held = {**held, "since": now}
-            new.append(name)
-            if not _recent(held.get("pushed_at"), now, settings.alert_every_hours):
-                fresh.append(name)
-        alerts[name] = held
+    alerts, new, fresh = _alerts(
+        over, state.get("alerts") or {}, now=now, every_hours=settings.alert_every_hours
+    )
     out: dict = {"reading": got, "crossed": over, "fresh": fresh}
 
-    # The close pass: due by the clock, but put off while the load is over its threshold
-    # (the pass is load, and closing idle sessions frees memory, not CPU) until it is
-    # twice overdue; and run for a new memory, disk or bin crossing, unless one just ran.
     last_pass = state.get("passed_at")
     every = settings.propose_every_hours
-    by_clock = not _recent(last_pass, now, every)
-    overdue = not _recent(last_pass, now, 2 * every)
-    relief = [n for n in new if n != "load"]
-    due = (by_clock and ("load" not in over or overdue)) or bool(
-        relief and not _recent(last_pass, now, PROPOSE_RETRY_HOURS)
-    )
-    if by_clock and not due:
-        out["pass_deferred"] = "the load is high: the close pass waits"
-    found = None
+    if every > 0 and finished is not None:
+        by_clock = not _recent(last_pass, now, every)
+        overdue = not _recent(last_pass, now, 2 * every)
+        early = any(n in fresh for n in ("memory", "disk", "bin")) and not _recent(
+            last_pass, now, max(PROPOSE_RETRY_HOURS, every / 4)
+        )
+        due = (by_clock or early) and ("load" not in over or overdue)
+        if (by_clock or early) and not due:
+            out["pass_deferred"] = "the load is high: the close pass waits"
+    else:
+        due = False
     closed: list[dict] = list(state.get("closed") or [])
-    if due and finished is not None:
+    if due:
+        state["passed_at"] = now
+        _save_state(path, state)
+        found, gone = None, []
         try:
             found = finished()
         except Exception as exc:  # noqa: BLE001 -- the tick goes on without a pass
             out["pass_error"] = f"finished: {type(exc).__name__}: {exc}"
-        state["passed_at"] = now
         if found is not None and reap is not None and found.get("finished"):
             try:
                 reaped = reap(list(found["finished"]))
@@ -948,32 +1105,21 @@ def check(
                     {k: c.get(k) for k in ("at", "name", "session_id", "resume")}
                     for c in done
                 ]
-                gone = {c.get("session_id") for c in done}
-                found = {
-                    **found,
-                    "finished": [i for i in found["finished"] if i not in gone],
-                }
+                gone = [c.get("session_id") for c in done]
             except Exception as exc:  # noqa: BLE001 -- a failed close is a result
                 out["reap_error"] = f"reap: {type(exc).__name__}: {exc}"
-        state["proposal"] = proposal(found, got, settings)
-        state["proposed_at"] = now
-    elif state.get("proposal"):
-        # The bin part follows the figures every tick; the sessions wait for the next pass.
-        kept = state["proposal"]
-        again = proposal(None, got, settings)
-        parts = [
-            p
-            for p in kept.get("command", "").split("; ")
-            if p and not p.startswith("agent-trash")
-        ]
-        if again["bin"]:
-            parts.append(again["bin"]["command"])
-        state["proposal"] = {**kept, "bin": again["bin"], "command": "; ".join(parts)}
-    else:
-        state["proposal"] = proposal(None, got, settings)
+        if found is not None:
+            state["proposal"] = proposal(
+                found, got, settings, sessions=sessions, closed=gone
+            )
+            state["proposed_at"] = now
+    if not due or "proposal" not in state:
+        state["proposal"] = still_proposed(
+            state.get("proposal") or {}, got, settings, sessions=sessions
+        )
     out["proposal"] = state["proposal"]
 
-    if "disk" in fresh and causes_of is not None:
+    if "disk" in new and causes_of is not None:
         try:
             state["causes"] = causes_of(got)
         except Exception as exc:  # noqa: BLE001
@@ -989,10 +1135,7 @@ def check(
         out["notified"] = sent
         if sent or notify is None:
             for name in fresh:
-                alerts[name] = {**alerts[name], "pushed_at": now}
-        else:  # not sent: the next tick tries again
-            for name in fresh:
-                alerts[name] = {k: v for k, v in alerts[name].items() if k != "since"}
+                alerts[name] = {**alerts[name], "pushed_at": now, "pending": False}
     state["alerts"] = alerts
     state["reading"] = got
     state["crossed"] = over
@@ -1034,7 +1177,14 @@ def _push_body(
         )
     command = (state.get("proposal") or {}).get("command")
     if command:
-        lines += ["Proposed (yours to run):", command]
+        made = state.get("proposed_at")
+        since = (
+            f" (sessions from the close pass at "
+            f"{time.strftime('%H:%M', time.localtime(float(made)))})"
+            if made
+            else ""
+        )
+        lines += [f"Proposed, yours to run{since}:", command]
     return "\n".join(lines)[:3800]
 
 

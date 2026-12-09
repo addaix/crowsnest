@@ -46,6 +46,12 @@ class Clock:
         self.found = {"finished": [], "review": [], "archivable": [], "plan": []}
         self.state = tmp_path / "resources.json"
         self.sent = True
+        self.sessions = [
+            SimpleNamespace(session_id=i, status_since=1.0, pid=n)
+            for n, i in enumerate(
+                ("a", "b", "c", "old", "fresh", "done1", "arch", "f1", "f2")
+            )
+        ]
 
     def read(self, **_):
         return json.loads(json.dumps(self.got))
@@ -66,7 +72,7 @@ class Clock:
             notify=self.push,
             state_path=self.state,
             now=self.now,
-            **kw,
+            **{"sessions": self.sessions, **kw},
         )
         self.now += 5 * 60
         return out
@@ -160,19 +166,120 @@ def test_the_close_pass_runs_on_its_own_clock_not_every_tick(tmp_path):
     assert c.passes == 2
 
 
-def test_a_new_crossing_runs_the_pass_unless_one_just_ran(tmp_path):
+def test_a_pushed_crossing_runs_the_pass_early_but_not_too_often(tmp_path):
     c = Clock(tmp_path)
+    s = _settings(pressure_below_percent=10)
+    c.tick(s)
+    assert c.passes == 1
+    c.got = _reading(memory={"available_percent": 5.0})
+    c.tick(s)  # pushed 5 minutes after a pass: within a quarter of the interval
+    assert c.passes == 1 and len(c.pushes) == 1
+    c.got = _reading()
+    c.now += 7 * HOUR
+    c.tick(s)
+    c.got = _reading(memory={"available_percent": 5.0})
+    c.tick(s)  # pushed again, 7 hours on: the pass runs early
+    assert len(c.pushes) == 2 and c.passes == 2
+
+
+def test_a_figure_hovering_at_its_threshold_does_not_run_the_pass_hourly(tmp_path):
+    c = Clock(tmp_path)
+    s = _settings(pressure_below_percent=10)
+    for i in range(72):  # six hours, alternating
+        c.got = _reading(memory={"available_percent": 5.0 if i % 2 else 50.0})
+        c.tick(s)
+    assert c.passes == 1
+    assert len(c.pushes) == 1
+
+
+def test_a_failed_push_is_retried_without_a_new_crossing(tmp_path):
+    c = Clock(tmp_path)
+    calls = []
+    c.got = _reading(disk={"free_gb": 60.0, "free_percent": 1.5})
+    c.sent = False
+    for _ in range(24):
+        c.tick(_settings(), causes_of=lambda got: calls.append(1) or {"largest": []})
+    assert calls == [1]  # the causes are read once per crossing
+    assert c.passes == 1
+    assert len(c.pushes) == 24
+    c.sent = True
+    c.tick(_settings())
+    c.tick(_settings())
+    assert len(c.pushes) == 25
+
+
+def test_a_recrossing_inside_the_window_is_pushed_when_the_window_ends(tmp_path):
+    c = Clock(tmp_path)
+    hot = _reading(disk={"free_gb": 60.0, "free_percent": 1.5})
+    c.got = hot
+    c.tick(_settings())
+    c.got = _reading()
+    c.tick(_settings())
+    c.got = hot
+    for _ in range(12):
+        c.tick(_settings())
+    assert len(c.pushes) == 1
+    c.now += 6 * HOUR
+    c.tick(_settings())
+    assert len(c.pushes) == 2
+    c.tick(_settings())
+    assert len(c.pushes) == 2
+
+
+def test_no_interval_or_no_finder_means_no_pass(tmp_path):
+    c = Clock(tmp_path)
+    for _ in range(3):
+        c.tick(_settings(propose_every_hours=0))
+    assert c.passes == 0
+    d = Clock(tmp_path / "d")
+    d.got = _reading(bin={"gb": 79.0, "older_gb": 60.0})
+    out = resources.check(
+        _settings(), read=d.read, finished=None, state_path=d.state, now=d.now
+    )
+    assert out["proposal"]["command"] == "agent-trash empty --older-than 7 --yes"
+
+
+def test_the_pass_time_is_saved_before_the_pass_runs(tmp_path):
+    c = Clock(tmp_path)
+
+    def dies():
+        c.passes += 1
+        assert json.loads(c.state.read_text())["passed_at"] == c.now
+        raise KeyboardInterrupt
+
+    c.finished = dies
+    with pytest.raises(KeyboardInterrupt):
+        c.tick(_settings())
+    c.finished = Clock(tmp_path).finished
     c.tick(_settings())
     assert c.passes == 1
-    c.got = _reading(memory={"available_percent": 5.0})
-    c.tick(_settings(pressure_below_percent=10))  # 5 minutes after a pass
-    assert c.passes == 1
-    c.got = _reading()
-    c.tick(_settings(pressure_below_percent=10))
-    c.now += 2 * HOUR
-    c.got = _reading(memory={"available_percent": 5.0})
-    c.tick(_settings(pressure_below_percent=10))
-    assert c.passes == 2
+
+
+def test_a_state_file_of_the_wrong_shape_is_read_as_empty(tmp_path):
+    c = Clock(tmp_path)
+    c.state.write_text(
+        json.dumps({"alerts": {"disk": "x", "load": 3}, "closed": 4, "proposal": "p"})
+    )
+    c.got = _reading(disk={"free_gb": 60.0, "free_percent": 1.5})
+    assert c.tick(_settings())["fresh"] == ["disk"]
+
+
+def test_a_proposed_session_that_did_anything_since_drops_out(tmp_path):
+    c = Clock(tmp_path)
+    c.found = {
+        "finished": [],
+        "review": ["old", "fresh"],
+        "archivable": [],
+        "plan": _plan(("old", "b", 100), ("fresh", "c", 100)),
+    }
+    assert c.tick(_settings())["proposal"]["command"] == "crowsnest close -- old fresh"
+    c.sessions = [
+        SimpleNamespace(session_id="old", status_since=1.0, pid=1),
+        SimpleNamespace(session_id="fresh", status_since=99.0, pid=2),
+    ]
+    assert c.tick(_settings())["proposal"]["command"] == "crowsnest close -- old"
+    c.sessions = []
+    assert c.tick(_settings())["proposal"]["command"] == ""
 
 
 def test_a_high_load_puts_the_pass_off_until_it_is_twice_overdue(tmp_path):
@@ -226,12 +333,14 @@ def test_the_proposal_closes_quiet_old_sessions_and_empties_the_bin(tmp_path):
         "agent-trash empty --older-than 7 --yes"
     )
     assert [e["session_id"] for e in out["proposal"]["sessions"]] == ["old", "done1"]
+    assert "fresh" not in out["proposal"]["command"]
     assert "agent-trash empty" in c.pushes[0][1]
 
 
 def test_the_bin_is_proposed_only_when_it_or_the_disk_crossed(tmp_path):
     s = _settings()
     calm = resources.proposal(None, _reading(), s)
+    assert calm["command"] == ""
     assert calm["command"] == ""
     short = resources.proposal(
         None, _reading(disk={"free_gb": 9.0, "free_percent": 1.0}), s
@@ -468,3 +577,67 @@ def test_the_config_reads_the_resource_keys(tmp_path):
     path.write_text('[guard]\nresources = "yes"\n')
     with pytest.raises(ValueError, match="resources must be true or false"):
         guard_settings(path=path)
+
+
+def test_with_resources_off_the_pressure_check_runs_as_before(monkeypatch):
+    monkeypatch.setattr(guard, "_local_sessions", lambda **kw: [])
+    monkeypatch.setattr(guard, "oom_pass", lambda **kw: {"set": [], "errors": []})
+    monkeypatch.setattr(guard, "reap", lambda **kw: {"plan": [], "closed": [], **kw})
+    seen = {}
+    monkeypatch.setattr(
+        guard, "_pressure", lambda settings, **kw: seen.update(kw) or {"strained": None}
+    )
+    out = guard.tick(settings=GuardSettings(pressure_below_percent=10, reap="report"))
+    assert out["pressure"] == {"strained": None}
+    assert seen["reaped"] is out["reap"]
+    assert out["reap"]["apply"] is False
+
+
+def test_apply_mode_hands_the_reaper_fresh_sessions_of_the_finished_ids(monkeypatch):
+    first = [
+        SimpleNamespace(session_id="f1", pid=1),
+        SimpleNamespace(session_id="x", pid=2),
+    ]
+    later = [SimpleNamespace(session_id="f1", pid=1, status="idle")]
+    reads = iter([first, later])
+    monkeypatch.setattr(guard, "_local_sessions", lambda **kw: next(reads))
+    monkeypatch.setattr(guard, "oom_pass", lambda **kw: {"set": [], "errors": []})
+    monkeypatch.setattr(
+        guard,
+        "finished",
+        lambda **kw: {"finished": ["f1"], "review": [], "archivable": [], "plan": []},
+    )
+    asked = {}
+
+    def reap(**kw):
+        asked.update(kw)
+        return {"closed": [], "plan": []}
+
+    monkeypatch.setattr(guard, "reap", reap)
+    monkeypatch.setattr(resources, "reading", lambda **kw: _reading())
+    guard.tick(settings=GuardSettings(resources=True, reap="apply"))
+    assert asked["apply"] is True and asked["why"] == "resources"
+    assert asked["sessions"] == later
+
+
+def test_reap_off_runs_no_close_pass(monkeypatch):
+    monkeypatch.setattr(guard, "_local_sessions", lambda **kw: [])
+    monkeypatch.setattr(guard, "oom_pass", lambda **kw: {"set": [], "errors": []})
+
+    def no_pass(**kw):
+        raise AssertionError("the close pass ran")
+
+    monkeypatch.setattr(guard, "finished", no_pass)
+    monkeypatch.setattr(resources, "reading", lambda **kw: _reading())
+    guard.tick(settings=GuardSettings(resources=True, reap="off"))
+
+
+def test_a_folder_destination_gets_the_guard_page_name(monkeypatch, tmp_path):
+    monkeypatch.setattr(guard, "_local_sessions", lambda **kw: [])
+    sent = []
+    tools.guard_report(
+        to="box:/srv/pages/",
+        publisher=lambda page, to: sent.append(to) or to,
+        read=lambda **kw: _reading(),
+    )
+    assert sent == ["box:/srv/pages/guard.html"]

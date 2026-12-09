@@ -3274,9 +3274,13 @@ def keep(
     )
 
 
+#: How much lower the one-shot `guard tick` runs the resource check's close pass.
+GUARD_PASS_NICE = 10
+
+
 def guard_tick(*, home: str | None = None) -> str:
     """What the guard timer runs: OOM tiers, then the reaper in `[guard] reap`'s mode."""
-    out = tools.guard_tick(home=home)
+    out = tools.guard_tick(home=home, nice=GUARD_PASS_NICE)
     mem = out["memory"]
     lines = [
         f"{out['at']} sessions {out['sessions']}/{out['cap'] or '-'} "

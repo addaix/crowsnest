@@ -2146,7 +2146,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         disk_free_below_gb = 0     # the same in gigabytes (0 = never)
         bin_above_gb = 20          # the agents' bin size that alerts (0 = never)
         alert_every_hours = 6      # at most one push per figure this often, and only on a crossing
-        propose_every_hours = 24   # how often the close proposal (a pass over git) is made
+        propose_every_hours = 24   # how often the close pass (git over every idle session) runs; 0 = never
         propose_idle_days = 3      # a session idle this long whose ledger says nothing is proposed
         bin_keep_days = 7          # the proposal empties what has been in the bin this long
         scratch_roots = ["~/Library/Caches"]  # folders whose largest children a disk alert names
