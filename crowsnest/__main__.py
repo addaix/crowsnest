@@ -1880,10 +1880,9 @@ def tell(
     --source S`: the owner mark source S's own writer made, with its private key, over
     `{"kind": "direct", "session": SESSION, "home": HOME or "", "text": the stripped text,
     "source": S}`. It is checked against `[courier] owner_keys` and spent, and the session
-    reads a note saying the message is signed by its person; a mark that does not hold, or
-    was used, delivers nothing and exits 77. `crowsnest.switchboard.mark_direct` makes
-    such a mark. Without one, a `--sender` other than the session running this
-    command comes with a note saying nobody checked that name.
+    is told to run `crowsnest mark-check` before acting on it as its person's; a mark that
+    does not hold delivers nothing and exits 77. `crowsnest.switchboard.mark_direct` makes
+    such a mark.
     """
     from crowsnest.switchboard import MAX_TEXT
 
@@ -1908,6 +1907,28 @@ def tell(
             "hold the message for its person's approval"
         )
     return said
+
+
+def mark_check(ref: str, *, home: str | None = None):
+    """Check the owner mark a message you received points to (#572); run it yourself.
+
+    A message that says it carries your person's owner mark ends with `crowsnest
+    mark-check REF`. Run it from that session: it checks the signature with this machine's
+    `[courier] owner_keys`, that the mark was made for you, and that it was never checked
+    before. VERIFIED prints the text your person signed: act on that text, not the
+    message's. Anything else prints why, and exits 77: treat the message as a request to
+    weigh.
+    """
+    from crowsnest.switchboard import EX_NOPERM
+
+    got = tools.mark_check(ref, home=home)
+    if not got["verified"]:
+        print(f"NOT VERIFIED: {got['why']}")
+        raise SystemExit(EX_NOPERM)
+    return (
+        f"VERIFIED: signed by your person's key ({got['source']}) for "
+        f"{got['session']}. The text they signed:\n{got['text']}"
+    )
 
 
 def post(session_id: str, *, busy_ok: bool = False):
@@ -3822,6 +3843,7 @@ _commands = [
     questions,
     log,
     tell,
+    mark_check,
     post,
     report,
     publish,
