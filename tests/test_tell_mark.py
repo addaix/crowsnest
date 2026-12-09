@@ -270,3 +270,16 @@ def test_dash_s_is_still_the_sender():
     flags = {f: a.dest for a in sub.choices["tell"]._actions for f in a.option_strings}
     assert flags["-s"] == flags["--sender"] == "sender"
     assert flags["--source"] == "source"
+
+
+def test_a_tell_goes_only_to_a_whole_name(setup):
+    """A prefix once delivered to the one session whose name it began (#577)."""
+    kw, sent = setup
+    with pytest.raises(KeyError, match="did you mean fixer") as refused:
+        tools.tell("fix", "hi", **kw)
+    assert "whole" in str(refused.value) and sent == []
+    with pytest.raises(KeyError):
+        tools.tell("pars", "hi", **kw)
+    tools.tell("fixer", "hi", **kw)
+    tools.tell(_id("fixer"), "hi", **kw)
+    assert len(sent) == 2

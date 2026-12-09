@@ -1869,7 +1869,9 @@ def tell(
 ):
     """Message a live session through its inbox socket, from any session or script.
 
-    SESSION is a name, `name@home` (with `--all-homes`), or an id. `--text` is the message;
+    SESSION is a whole name, `name@home` (with `--all-homes`), or a whole id: a prefix
+    is refused, naming the sessions it begins, so a message never reaches a session
+    whose name it merely starts. `--text` is the message;
     without it, stdin is read. The session reads it as from `--sender` (default: the
     session running this command, else "a crowsnest script"). Costs no model turn here.
 
@@ -1877,8 +1879,7 @@ def tell(
     unless `--busy-ok` (it then reads the message between two tool calls); one on another
     machine. Each message sent is a `message` line in the event log (`crowsnest log`).
     Whether the session accepts it is its own `crossSessionInbound` setting. `--exact`
-    takes only a whole name or id, never a prefix: for a script nobody watches.
-    `--expects-reply` says you wait on an answer: the relations graph then draws you as
+    is accepted for older scripts and changes nothing. `--expects-reply` says you wait on an answer: the relations graph then draws you as
     waiting on that session until it messages you back.
 
     Only a checked owner mark makes a message speak for the person (#572). `--mark M

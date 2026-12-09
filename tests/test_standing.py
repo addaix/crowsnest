@@ -222,11 +222,11 @@ def test_tell_exact_refuses_a_name_prefix(tmp_path, monkeypatch):
         sent.append(session.label)
 
     kw = {"home": home, "deliver": deliver, "events_path": tmp_path / "e.jsonl"}
-    tools.tell("fix", "hi", sender="t", **kw)  # a unique prefix still reaches it
-    with pytest.raises(KeyError):
-        tools.tell("fix", "hi", sender="t", exact=True, **kw)
+    for exact in (False, True):  # a prefix never reaches it, --exact or not (#577)
+        with pytest.raises(KeyError, match="did you mean"):
+            tools.tell("fix", "hi", sender="t", exact=exact, **kw)
     tools.tell("fixer", "hi", sender="t", exact=True, **kw)
-    assert sent == ["fixer", "fixer"]
+    assert sent == ["fixer"]
 
 
 def test_a_text_that_looks_like_a_flag_reaches_tell_as_text():

@@ -245,7 +245,13 @@ def resolve(
             raise AmbiguousSession(
                 f"{session!r} is the whole name or id of more than one live session"
             )
-        raise KeyError(f"{session!r} is the whole name or id of no live session")
+        near = _candidates(
+            c
+            for c in candidates
+            if wanted and (c.name.startswith(wanted) or c.session_id.startswith(wanted))
+        )
+        hint = f"; did you mean {', '.join(near)}? (name it whole)" if near else ""
+        raise KeyError(f"{session!r} is the whole name or id of no live session{hint}")
     sessions_ = candidates
     by_whole_id = [s for s in sessions_ if s.session_id == wanted]
     if len(by_whole_id) == 1:
@@ -2082,8 +2088,9 @@ def tell(
 ) -> dict:
     """Message a live session through its inbox socket, from any session or process.
 
-    ``session`` is resolved as :func:`resolve` does (``exact``: a whole name or id only,
-    for a sender nobody watches, such as a standing watch). A ``waiting`` session is refused, a
+    ``session`` is resolved as :func:`resolve` does with ``exact``, always: a whole name,
+    ``name@home`` or id, never a prefix or a pid (a prefix is refused, naming the sessions
+    it begins; ``exact`` is kept for older callers and changes nothing). A ``waiting`` session is refused, a
     busy one unless ``busy_ok``, and one with no inbox here always
     (:func:`crowsnest.switchboard.tell`, which also writes the ``message`` event line).
     ``deliver`` is the transport seam, ``(session, text) -> None``. ``expects_reply`` marks
@@ -2104,9 +2111,9 @@ def tell(
         raise switchboard.MarkRefused(
             "an owner mark needs its --source, and --source a --mark"
         )
-    target = resolve(
-        session, home=home, all_homes=all_homes, config=config, exact=exact or bool(mark)
-    )
+    # Whole names and ids only, always: a message delivered to the session whose name a
+    # prefix happened to begin is a message to the wrong session, and nobody stops it.
+    target = resolve(session, home=home, all_homes=all_homes, config=config, exact=True)
     note, own, extra, ref = "", (), None, ""
     if mark:
         from crowsnest.config import courier_settings
