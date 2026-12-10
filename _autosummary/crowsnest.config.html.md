@@ -176,7 +176,7 @@ Traceback (most recent call last):
 ValueError: reap must be one of off, report, apply, not 'kill'
 ```
 
-### *class* crowsnest.config.Home(name, path, remote=False, fresh_seconds=3600.0, liveness='', account='')
+### *class* crowsnest.config.Home(name, path, remote=False, fresh_seconds=3600.0, liveness='', account='', link_scheme='https')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -186,6 +186,14 @@ One Claude Code config directory to read, and how to judge liveness in it.
 
 The account’s name as the person says it (`iqc`), where it differs from the
 home’s name; a claim on a private repository shows it ([`crowsnest.ghclaims`](crowsnest.ghclaims.html.md#module-crowsnest.ghclaims)).
+
+#### link_scheme *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'https'*
+
+a browser’s own
+(`x-safari-https`) opens the link in the browser signed in to this account.
+
+* **Type:**
+  The scheme this home’s session links are printed with (#563)
 
 #### liveness *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 

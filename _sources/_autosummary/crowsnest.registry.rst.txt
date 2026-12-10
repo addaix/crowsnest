@@ -20,11 +20,13 @@ crowsnest.registry
       claude_home
       fresh_within
       live_sessions
+      markdown_link
       mirror_fresh
       pid_alive
       project_slug
       shown_status
       transcript_path
+      with_scheme
    
    .. rubric:: Classes
 

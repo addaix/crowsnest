@@ -269,6 +269,7 @@ path = "~/.claude"
 [[homes]]
 name = "work"
 path = "~/.claude-work"          # a second account on this machine
+link_scheme = "x-safari-https"   # its session links open in Safari, signed in to it
 
 [[homes]]
 name = "server"
@@ -277,6 +278,8 @@ remote = true                         # its pids are not ours: alive while fresh
 ```
 
 Every report row links to the session on claude.ai when it runs with Remote Control, and otherwise shows the `crowsnest open` command that reaches it. The spawn tree’s list does the same for every session it names. Rows also link to the session’s repository, and to the issues and pull requests it mentioned. Then `crowsnest --all-homes` prints every home with a column saying which — which is also how a session spawned with `--profile` shows up, on the account it actually runs on — `crowsnest show name@home --all-homes` picks one when a name exists in two, and `crowsnest watch --all-homes` streams events from all of them, each tagged `name@home`.
+
+A home’s `link_scheme` (default `https`) is the scheme its session links are printed with by `crowsnest link`, `crowsnest --links`, `spawn` and `revive`, so a link opens in the browser signed in to that account; with `--json` the roster keeps the `https` link as `session_url` and adds the printed one as `session_link`, and `crowsnest link` has them as `url` and `link`. `crowsnest link NAME --md` and `crowsnest --links --md` print `[name](link)`, to paste as it is. Report pages keep `https` links. A `link_scheme` that is not a URL scheme is warned about and read as `https`.
 
 A profile name is resolved against the `[[homes]]` names above first, then against a `claude-profile dir <name>` command on your `PATH` if you keep one; a name neither knows is an error, never a quiet fall back to the default account, and a home marked `remote` is refused — those are another machine’s, read-only.
 

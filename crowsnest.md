@@ -1,4 +1,4 @@
-> built 2026-12-10 02:22 UTC from e0e8861 (main) · crowsnest 0.0.335. Details: build_info.json
+> built 2026-12-10 02:52 UTC from 4c85845 (main) · crowsnest 0.0.336. Details: build_info.json
 
 # index.html.md
 
@@ -273,6 +273,7 @@ path = "~/.claude"
 [[homes]]
 name = "work"
 path = "~/.claude-work"          # a second account on this machine
+link_scheme = "x-safari-https"   # its session links open in Safari, signed in to it
 
 [[homes]]
 name = "server"
@@ -281,6 +282,8 @@ remote = true                         # its pids are not ours: alive while fresh
 ```
 
 Every report row links to the session on claude.ai when it runs with Remote Control, and otherwise shows the `crowsnest open` command that reaches it. The spawn tree’s list does the same for every session it names. Rows also link to the session’s repository, and to the issues and pull requests it mentioned. Then `crowsnest --all-homes` prints every home with a column saying which — which is also how a session spawned with `--profile` shows up, on the account it actually runs on — `crowsnest show name@home --all-homes` picks one when a name exists in two, and `crowsnest watch --all-homes` streams events from all of them, each tagged `name@home`.
+
+A home’s `link_scheme` (default `https`) is the scheme its session links are printed with by `crowsnest link`, `crowsnest --links`, `spawn` and `revive`, so a link opens in the browser signed in to that account; with `--json` the roster keeps the `https` link as `session_url` and adds the printed one as `session_link`, and `crowsnest link` has them as `url` and `link`. `crowsnest link NAME --md` and `crowsnest --links --md` print `[name](link)`, to paste as it is. Report pages keep `https` links. A `link_scheme` that is not a URL scheme is warned about and read as `https`.
 
 A profile name is resolved against the `[[homes]]` names above first, then against a `claude-profile dir <name>` command on your `PATH` if you keep one; a name neither knows is an error, never a quiet fall back to the default account, and a home marked `remote` is refused — those are another machine’s, read-only.
 
@@ -3516,7 +3519,7 @@ Traceback (most recent call last):
 ValueError: reap must be one of off, report, apply, not 'kill'
 ```
 
-### *class* crowsnest.config.Home(name, path, remote=False, fresh_seconds=3600.0, liveness='', account='')
+### *class* crowsnest.config.Home(name, path, remote=False, fresh_seconds=3600.0, liveness='', account='', link_scheme='https')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3526,6 +3529,14 @@ One Claude Code config directory to read, and how to judge liveness in it.
 
 The account’s name as the person says it (`iqc`), where it differs from the
 home’s name; a claim on a private repository shows it ([`crowsnest.ghclaims`](_autosummary/crowsnest.ghclaims.html.md#module-crowsnest.ghclaims)).
+
+#### link_scheme *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'https'*
+
+a browser’s own
+(`x-safari-https`) opens the link in the browser signed in to this account.
+
+* **Type:**
+  The scheme this home’s session links are printed with (#563)
 
 #### liveness *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
@@ -4665,7 +4676,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_8ab6b1e3-6a12-4de7-b3f8-19758575d851', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1524', 'RUNNER_NAME': 'GitHub Actions 1000016062', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_8ab6b1e3-6a12-4de7-b3f8-19758575d851', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1969', 'GITHUB_SHA': 'e0e886162add2f91a4fe3c1e04380049117b8196', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_8c1861eb-2714-4e2e-8a37-2c00fa29764e', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_8ab6b1e3-6a12-4de7-b3f8-19758575d851', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_8ab6b1e3-6a12-4de7-b3f8-19758575d851', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'd5c7492f562c453894c687d9ead92960', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48455461977', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_8ab6b1e3-6a12-4de7-b3f8-19758575d851', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'ad4a47b1-9caa-8875-b71b-a4b29a46ee79.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_8ab6b1e3-6a12-4de7-b3f8-19758575d851', 'GITHUB_WORKFLOW_SHA': 'e0e886162add2f91a4fe3c1e04380049117b8196', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:17669', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_8ab6b1e3-6a12-4de7-b3f8-19758575d851', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-10T02:22:44Z", "package": {"name": "crowsnest", "version": "0.0.335", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "e0e886162add2f91a4fe3c1e04380049117b8196", "short_commit": "e0e8861", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/e0e886162add2f91a4fe3c1e04380049117b8196", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "e0e886162add2f91a4fe3c1e04380049117b8196", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48455461977", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48455461977", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.335", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout e0e886162add2f91a4fe3c1e04380049117b8196\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_a3952ba6-13e2-4d2d-8216-54fc985cc2c0', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1533', 'RUNNER_NAME': 'GitHub Actions 1000016262', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_a3952ba6-13e2-4d2d-8216-54fc985cc2c0', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2136', 'GITHUB_SHA': '4c85845a593483185ccac10b6dc0132b052d163d', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_6085164e-06ac-4caa-9a35-7dbfdc4729aa', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_a3952ba6-13e2-4d2d-8216-54fc985cc2c0', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_a3952ba6-13e2-4d2d-8216-54fc985cc2c0', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'aa1f8cbe82474856b4d81c0b65237cf4', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48459398945', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_a3952ba6-13e2-4d2d-8216-54fc985cc2c0', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '4379e205-03f5-8be3-b587-c07e4fda4c6b.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_a3952ba6-13e2-4d2d-8216-54fc985cc2c0', 'GITHUB_WORKFLOW_SHA': '4c85845a593483185ccac10b6dc0132b052d163d', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:20521', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'aws', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_a3952ba6-13e2-4d2d-8216-54fc985cc2c0', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-10T02:52:18Z", "package": {"name": "crowsnest", "version": "0.0.336", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "4c85845a593483185ccac10b6dc0132b052d163d", "short_commit": "4c85845", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/4c85845a593483185ccac10b6dc0132b052d163d", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "4c85845a593483185ccac10b6dc0132b052d163d", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48459398945", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48459398945", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.336", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 4c85845a593483185ccac10b6dc0132b052d163d\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -13031,15 +13042,17 @@ process before it is reported, through the `is_alive` seam.
 
 ### Functions
 
-| [`claude_home`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.claude_home)([path])                               | The Claude Code config directory: `path`, else `$CLAUDE_CONFIG_DIR`, else `~/.claude`.   |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| [`fresh_within`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.fresh_within)(seconds, \*[, now])                  | A liveness rule for a synced copy of another machine's home: alive while fresh.          |
-| [`live_sessions`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.live_sessions)(\*[, home, is_alive, is_live, ...]) | Every registered session whose process is running, most urgent first.                    |
-| [`mirror_fresh`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.mirror_fresh)(home, seconds, \*[, now])            | A liveness rule for a pushed mirror: every record is live while the mirror is fresh.     |
-| [`pid_alive`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.pid_alive)(pid)                                    | Is there a process with this pid? Signal 0, the portable minimum.                        |
-| [`project_slug`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.project_slug)(cwd)                                 | The directory name Claude Code files a working directory's transcripts under.            |
-| [`shown_status`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.shown_status)(status, \*[, short])                 | `status` as a person reads it: Claude Code's word, except where that misleads.           |
-| [`transcript_path`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.transcript_path)(cwd, session_id, \*[, home])      | Where the transcript for `(cwd, session_id)` is, or should be.                           |
+| [`claude_home`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.claude_home)([path])                               | The Claude Code config directory: `path`, else `$CLAUDE_CONFIG_DIR`, else `~/.claude`.                                                                                                                                                            |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`fresh_within`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.fresh_within)(seconds, \*[, now])                  | A liveness rule for a synced copy of another machine's home: alive while fresh.                                                                                                                                                                   |
+| [`live_sessions`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.live_sessions)(\*[, home, is_alive, is_live, ...]) | Every registered session whose process is running, most urgent first.                                                                                                                                                                             |
+| [`markdown_link`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.markdown_link)(name, url)                          | `[name](url)`, to paste as it is (#563): the name on one line with its markdown escaped, and the URL percent-encoded wherever it could end the link or start another (its bridge id is the registry's, which any process of this user can write). |
+| [`mirror_fresh`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.mirror_fresh)(home, seconds, \*[, now])            | A liveness rule for a pushed mirror: every record is live while the mirror is fresh.                                                                                                                                                              |
+| [`pid_alive`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.pid_alive)(pid)                                    | Is there a process with this pid? Signal 0, the portable minimum.                                                                                                                                                                                 |
+| [`project_slug`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.project_slug)(cwd)                                 | The directory name Claude Code files a working directory's transcripts under.                                                                                                                                                                     |
+| [`shown_status`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.shown_status)(status, \*[, short])                 | `status` as a person reads it: Claude Code's word, except where that misleads.                                                                                                                                                                    |
+| [`transcript_path`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.transcript_path)(cwd, session_id, \*[, home])      | Where the transcript for `(cwd, session_id)` is, or should be.                                                                                                                                                                                    |
+| [`with_scheme`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.with_scheme)(url[, scheme])                        | `url` printed with `scheme` in place of `https` (#563), so it opens in the browser signed in to that session's account (`x-safari-https` opens Safari, say).                                                                                      |
 
 ### Classes
 
@@ -13173,6 +13186,22 @@ several homes can say where each row came from.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`LiveSession`](_autosummary/crowsnest.registry.html.md#crowsnest.registry.LiveSession)]
 
+### crowsnest.registry.markdown_link(name, url)
+
+`[name](url)`, to paste as it is (#563): the name on one line with its markdown
+escaped, and the URL percent-encoded wherever it could end the link or start another
+(its bridge id is the registry’s, which any process of this user can write).
+
+```pycon
+>>> markdown_link("b10 [a]", "https://claude.ai/code/session_1")
+'[b10 \\[a\\]](https://claude.ai/code/session_1)'
+>>> markdown_link("a\n\n*b*\x1b", "x-safari-https://claude.ai/code/x) [Go](https://e.x/")
+'[a \\*b\\*](x-safari-https://claude.ai/code/x%29%20%5BGo%5D%28https://e.x/)'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### crowsnest.registry.mirror_fresh(home, seconds, \*, now=<built-in function time>)
 
 A liveness rule for a pushed mirror: every record is live while the mirror is fresh.
@@ -13228,6 +13257,22 @@ caller can say *which* file is missing.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### crowsnest.registry.with_scheme(url, scheme='https')
+
+`url` printed with `scheme` in place of `https` (#563), so it opens in the
+browser signed in to that session’s account (`x-safari-https` opens Safari, say).
+Anything that is not an `https` link is left as it is.
+
+```pycon
+>>> with_scheme("https://claude.ai/code/session_1", "x-safari-https")
+'x-safari-https://claude.ai/code/session_1'
+>>> with_scheme("https://claude.ai/code/session_1"), with_scheme("", "x")
+('https://claude.ai/code/session_1', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/crowsnest.relations.html.md
@@ -18182,7 +18227,7 @@ How many wait in `place`, as a notification title or a heading says it.
 
 # About this build
 
-This documentation was built on **2026-12-10 02:22 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/e0e886162add2f91a4fe3c1e04380049117b8196"><code>e0e8861</code></a> on branch <code>main</code>, for **crowsnest 0.0.335** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 02:52 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/4c85845a593483185ccac10b6dc0132b052d163d"><code>4c85845</code></a> on branch <code>main</code>, for **crowsnest 0.0.336** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -18191,7 +18236,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/crowsnest/commit/e0e886162add2f91a4fe3c1e04380049117b8196"><code>e0e886162add2f91a4fe3c1e04380049117b8196</code></a> |
+| Commit              | <a href="https://github.com/addaix/crowsnest/commit/4c85845a593483185ccac10b6dc0132b052d163d"><code>4c85845a593483185ccac10b6dc0132b052d163d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                       |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -18202,9 +18247,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/crowsnest</code>                                                              |
-| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48455461977">48455461977</a>     |
+| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48459398945">48459398945</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>e0e886162add2f91a4fe3c1e04380049117b8196</code> (in the history of the built commit) |
+| Event commit | <code>4c85845a593483185ccac10b6dc0132b052d163d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -18229,13 +18274,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.335/">0.0.335</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.336/">0.0.336</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout e0e886162add2f91a4fe3c1e04380049117b8196
+git checkout 4c85845a593483185ccac10b6dc0132b052d163d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

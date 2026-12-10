@@ -32,15 +32,17 @@ process before it is reported, through the `is_alive` seam.
 
 ### Functions
 
-| [`claude_home`](#crowsnest.registry.claude_home)([path])                               | The Claude Code config directory: `path`, else `$CLAUDE_CONFIG_DIR`, else `~/.claude`.   |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| [`fresh_within`](#crowsnest.registry.fresh_within)(seconds, \*[, now])                  | A liveness rule for a synced copy of another machine's home: alive while fresh.          |
-| [`live_sessions`](#crowsnest.registry.live_sessions)(\*[, home, is_alive, is_live, ...]) | Every registered session whose process is running, most urgent first.                    |
-| [`mirror_fresh`](#crowsnest.registry.mirror_fresh)(home, seconds, \*[, now])            | A liveness rule for a pushed mirror: every record is live while the mirror is fresh.     |
-| [`pid_alive`](#crowsnest.registry.pid_alive)(pid)                                    | Is there a process with this pid? Signal 0, the portable minimum.                        |
-| [`project_slug`](#crowsnest.registry.project_slug)(cwd)                                 | The directory name Claude Code files a working directory's transcripts under.            |
-| [`shown_status`](#crowsnest.registry.shown_status)(status, \*[, short])                 | `status` as a person reads it: Claude Code's word, except where that misleads.           |
-| [`transcript_path`](#crowsnest.registry.transcript_path)(cwd, session_id, \*[, home])      | Where the transcript for `(cwd, session_id)` is, or should be.                           |
+| [`claude_home`](#crowsnest.registry.claude_home)([path])                               | The Claude Code config directory: `path`, else `$CLAUDE_CONFIG_DIR`, else `~/.claude`.                                                                                                                                                            |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`fresh_within`](#crowsnest.registry.fresh_within)(seconds, \*[, now])                  | A liveness rule for a synced copy of another machine's home: alive while fresh.                                                                                                                                                                   |
+| [`live_sessions`](#crowsnest.registry.live_sessions)(\*[, home, is_alive, is_live, ...]) | Every registered session whose process is running, most urgent first.                                                                                                                                                                             |
+| [`markdown_link`](#crowsnest.registry.markdown_link)(name, url)                          | `[name](url)`, to paste as it is (#563): the name on one line with its markdown escaped, and the URL percent-encoded wherever it could end the link or start another (its bridge id is the registry's, which any process of this user can write). |
+| [`mirror_fresh`](#crowsnest.registry.mirror_fresh)(home, seconds, \*[, now])            | A liveness rule for a pushed mirror: every record is live while the mirror is fresh.                                                                                                                                                              |
+| [`pid_alive`](#crowsnest.registry.pid_alive)(pid)                                    | Is there a process with this pid? Signal 0, the portable minimum.                                                                                                                                                                                 |
+| [`project_slug`](#crowsnest.registry.project_slug)(cwd)                                 | The directory name Claude Code files a working directory's transcripts under.                                                                                                                                                                     |
+| [`shown_status`](#crowsnest.registry.shown_status)(status, \*[, short])                 | `status` as a person reads it: Claude Code's word, except where that misleads.                                                                                                                                                                    |
+| [`transcript_path`](#crowsnest.registry.transcript_path)(cwd, session_id, \*[, home])      | Where the transcript for `(cwd, session_id)` is, or should be.                                                                                                                                                                                    |
+| [`with_scheme`](#crowsnest.registry.with_scheme)(url[, scheme])                        | `url` printed with `scheme` in place of `https` (#563), so it opens in the browser signed in to that session's account (`x-safari-https` opens Safari, say).                                                                                      |
 
 ### Classes
 
@@ -174,6 +176,22 @@ several homes can say where each row came from.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`LiveSession`](#crowsnest.registry.LiveSession)]
 
+### crowsnest.registry.markdown_link(name, url)
+
+`[name](url)`, to paste as it is (#563): the name on one line with its markdown
+escaped, and the URL percent-encoded wherever it could end the link or start another
+(its bridge id is the registry’s, which any process of this user can write).
+
+```pycon
+>>> markdown_link("b10 [a]", "https://claude.ai/code/session_1")
+'[b10 \\[a\\]](https://claude.ai/code/session_1)'
+>>> markdown_link("a\n\n*b*\x1b", "x-safari-https://claude.ai/code/x) [Go](https://e.x/")
+'[a \\*b\\*](x-safari-https://claude.ai/code/x%29%20%5BGo%5D%28https://e.x/)'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### crowsnest.registry.mirror_fresh(home, seconds, \*, now=<built-in function time>)
 
 A liveness rule for a pushed mirror: every record is live while the mirror is fresh.
@@ -229,3 +247,19 @@ caller can say *which* file is missing.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### crowsnest.registry.with_scheme(url, scheme='https')
+
+`url` printed with `scheme` in place of `https` (#563), so it opens in the
+browser signed in to that session’s account (`x-safari-https` opens Safari, say).
+Anything that is not an `https` link is left as it is.
+
+```pycon
+>>> with_scheme("https://claude.ai/code/session_1", "x-safari-https")
+'x-safari-https://claude.ai/code/session_1'
+>>> with_scheme("https://claude.ai/code/session_1"), with_scheme("", "x")
+('https://claude.ai/code/session_1', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

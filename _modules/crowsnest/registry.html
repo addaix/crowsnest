@@ -221,421 +221,469 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="26"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 </span><span data-line="27"><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 </span><span data-line="28"><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-</span><span data-line="29"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
-</span><span data-line="30"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span>
-</span><span data-line="31"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span data-line="32">
-</span><span data-line="33"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="34">    <span class="s2">"CLAUDE_AI_SESSIONS"</span><span class="p">,</span>
-</span><span data-line="35">    <span class="s2">"DFLT_HOME"</span><span class="p">,</span>
-</span><span data-line="36">    <span class="s2">"HOME_ENV_VAR"</span><span class="p">,</span>
-</span><span data-line="37">    <span class="s2">"MIRROR_STAMP"</span><span class="p">,</span>
-</span><span data-line="38">    <span class="s2">"STATUSES"</span><span class="p">,</span>
-</span><span data-line="39">    <span class="s2">"LiveSession"</span><span class="p">,</span>
-</span><span data-line="40">    <span class="s2">"claude_home"</span><span class="p">,</span>
-</span><span data-line="41">    <span class="s2">"fresh_within"</span><span class="p">,</span>
-</span><span data-line="42">    <span class="s2">"live_sessions"</span><span class="p">,</span>
-</span><span data-line="43">    <span class="s2">"mirror_fresh"</span><span class="p">,</span>
-</span><span data-line="44">    <span class="s2">"pid_alive"</span><span class="p">,</span>
-</span><span data-line="45">    <span class="s2">"project_slug"</span><span class="p">,</span>
-</span><span data-line="46">    <span class="s2">"shown_status"</span><span class="p">,</span>
-</span><span data-line="47">    <span class="s2">"transcript_path"</span><span class="p">,</span>
-</span><span data-line="48"><span class="p">]</span>
-</span><span data-line="49">
-</span><span data-line="50"><span class="c1">#: Claude Code's own variable for relocating its config directory. Honoured, not</span>
-</span><span data-line="51"><span class="c1">#: reinvented: the registry and the transcripts move with it.</span>
-</span><span data-line="52"><span class="n">HOME_ENV_VAR</span> <span class="o">=</span> <span class="s2">"CLAUDE_CONFIG_DIR"</span>
-</span><span data-line="53"><span class="n">DFLT_HOME</span> <span class="o">=</span> <span class="s2">"~/.claude"</span>
-</span><span data-line="54">
-</span><span data-line="55"><span class="c1">#: Where a Remote Control session opens on the web: this prefix plus its bridge id.</span>
-</span><span data-line="56"><span class="n">CLAUDE_AI_SESSIONS</span> <span class="o">=</span> <span class="s2">"https://claude.ai/code/"</span>
+</span><span data-line="29"><span class="kn">import</span><span class="w"> </span><span class="nn">unicodedata</span>
+</span><span data-line="30"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
+</span><span data-line="31"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span>
+</span><span data-line="32"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="33">
+</span><span data-line="34"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="35">    <span class="s2">"CLAUDE_AI_SESSIONS"</span><span class="p">,</span>
+</span><span data-line="36">    <span class="s2">"DFLT_HOME"</span><span class="p">,</span>
+</span><span data-line="37">    <span class="s2">"HOME_ENV_VAR"</span><span class="p">,</span>
+</span><span data-line="38">    <span class="s2">"MIRROR_STAMP"</span><span class="p">,</span>
+</span><span data-line="39">    <span class="s2">"STATUSES"</span><span class="p">,</span>
+</span><span data-line="40">    <span class="s2">"LiveSession"</span><span class="p">,</span>
+</span><span data-line="41">    <span class="s2">"claude_home"</span><span class="p">,</span>
+</span><span data-line="42">    <span class="s2">"fresh_within"</span><span class="p">,</span>
+</span><span data-line="43">    <span class="s2">"live_sessions"</span><span class="p">,</span>
+</span><span data-line="44">    <span class="s2">"markdown_link"</span><span class="p">,</span>
+</span><span data-line="45">    <span class="s2">"mirror_fresh"</span><span class="p">,</span>
+</span><span data-line="46">    <span class="s2">"pid_alive"</span><span class="p">,</span>
+</span><span data-line="47">    <span class="s2">"project_slug"</span><span class="p">,</span>
+</span><span data-line="48">    <span class="s2">"shown_status"</span><span class="p">,</span>
+</span><span data-line="49">    <span class="s2">"transcript_path"</span><span class="p">,</span>
+</span><span data-line="50">    <span class="s2">"with_scheme"</span><span class="p">,</span>
+</span><span data-line="51"><span class="p">]</span>
+</span><span data-line="52">
+</span><span data-line="53"><span class="c1">#: Claude Code's own variable for relocating its config directory. Honoured, not</span>
+</span><span data-line="54"><span class="c1">#: reinvented: the registry and the transcripts move with it.</span>
+</span><span data-line="55"><span class="n">HOME_ENV_VAR</span> <span class="o">=</span> <span class="s2">"CLAUDE_CONFIG_DIR"</span>
+</span><span data-line="56"><span class="n">DFLT_HOME</span> <span class="o">=</span> <span class="s2">"~/.claude"</span>
 </span><span data-line="57">
-</span><span data-line="58"><span class="c1">#: The statuses the registry reports, in the order a roster shows them: what needs a human</span>
-</span><span data-line="59"><span class="c1">#: first, then what is working (``shell`` is a session whose turn ended with a background</span>
-</span><span data-line="60"><span class="c1">#: task still running, a kind of busy), then what is resting. Anything unrecognised sorts</span>
-</span><span data-line="61"><span class="c1">#: last.</span>
-</span><span data-line="62"><span class="n">STATUSES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">,</span> <span class="s2">"idle"</span><span class="p">)</span>
-</span><span data-line="63">
-</span><span data-line="64"><span class="c1">#: How a status reads to a person where Claude Code's own word misleads (#561). ``shell``</span>
-</span><span data-line="65"><span class="c1">#: is a session whose turn has ended while a background task (a ``run_in_background``</span>
-</span><span data-line="66"><span class="c1">#: command, a Monitor) still runs: it sits at its prompt and takes a message as an idle</span>
-</span><span data-line="67"><span class="c1">#: one does, and the word read as a pane fallen back to its terminal. Stored values, JSON</span>
-</span><span data-line="68"><span class="c1">#: and the event log keep Claude Code's word; only what a person reads changes.</span>
-</span><span data-line="69"><span class="n">SHOWN</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"shell"</span><span class="p">:</span> <span class="s2">"busy with a background task"</span><span class="p">}</span>
-</span><span data-line="70">
-</span><span data-line="71"><span class="c1">#: The same, where a column is eight characters wide.</span>
-</span><span data-line="72"><span class="n">SHOWN_SHORT</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"shell"</span><span class="p">:</span> <span class="s2">"bg task"</span><span class="p">}</span>
-</span><span data-line="73">
-</span><span data-line="74">
-<div class="viewcode-block" id="shown_status">
-<a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.shown_status">[docs]</a>
-</span><span data-line="75"><span class="k">def</span><span class="w"> </span><span class="nf">shown_status</span><span class="p">(</span><span class="n">status</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">short</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="76"><span class="w">    </span><span class="sd">"""``status`` as a person reads it: Claude Code's word, except where that misleads.</span>
-</span><span data-line="77">
-</span><span data-line="78"><span class="sd">    &gt;&gt;&gt; shown_status('shell'), shown_status('shell', short=True), shown_status('idle')</span>
-</span><span data-line="79"><span class="sd">    ('busy with a background task', 'bg task', 'idle')</span>
-</span><span data-line="80"><span class="sd">    """</span>
-</span><span data-line="81">    <span class="k">return</span> <span class="p">(</span><span class="n">SHOWN_SHORT</span> <span class="k">if</span> <span class="n">short</span> <span class="k">else</span> <span class="n">SHOWN</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="n">status</span><span class="p">)</span></div>
+</span><span data-line="58"><span class="c1">#: Where a Remote Control session opens on the web: this prefix plus its bridge id.</span>
+</span><span data-line="59"><span class="n">CLAUDE_AI_SESSIONS</span> <span class="o">=</span> <span class="s2">"https://claude.ai/code/"</span>
+</span><span data-line="60">
+</span><span data-line="61">
+<div class="viewcode-block" id="with_scheme">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.with_scheme">[docs]</a>
+</span><span data-line="62"><span class="k">def</span><span class="w"> </span><span class="nf">with_scheme</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">scheme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"https"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="63"><span class="w">    </span><span class="sd">"""``url`` printed with ``scheme`` in place of ``https`` (#563), so it opens in the</span>
+</span><span data-line="64"><span class="sd">    browser signed in to that session's account (``x-safari-https`` opens Safari, say).</span>
+</span><span data-line="65"><span class="sd">    Anything that is not an ``https`` link is left as it is.</span>
+</span><span data-line="66">
+</span><span data-line="67"><span class="sd">    &gt;&gt;&gt; with_scheme("https://claude.ai/code/session_1", "x-safari-https")</span>
+</span><span data-line="68"><span class="sd">    'x-safari-https://claude.ai/code/session_1'</span>
+</span><span data-line="69"><span class="sd">    &gt;&gt;&gt; with_scheme("https://claude.ai/code/session_1"), with_scheme("", "x")</span>
+</span><span data-line="70"><span class="sd">    ('https://claude.ai/code/session_1', '')</span>
+</span><span data-line="71"><span class="sd">    """</span>
+</span><span data-line="72">    <span class="k">if</span> <span class="ow">not</span> <span class="n">url</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"https://"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">scheme</span> <span class="o">==</span> <span class="s2">"https"</span><span class="p">:</span>
+</span><span data-line="73">        <span class="k">return</span> <span class="n">url</span>
+</span><span data-line="74">    <span class="k">return</span> <span class="n">scheme</span> <span class="o">+</span> <span class="n">url</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="s2">"https"</span><span class="p">)</span> <span class="p">:]</span></div>
 
-</span><span data-line="82">
-</span><span data-line="83">
-</span><span data-line="84"><span class="n">_PID_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\d+$"</span><span class="p">)</span>
-</span><span data-line="85"><span class="n">_SLUG_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^A-Za-z0-9-]"</span><span class="p">)</span>
-</span><span data-line="86">
-</span><span data-line="87">
-<div class="viewcode-block" id="claude_home">
-<a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.claude_home">[docs]</a>
-</span><span data-line="88"><span class="k">def</span><span class="w"> </span><span class="nf">claude_home</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="89"><span class="w">    </span><span class="sd">"""The Claude Code config directory: ``path``, else ``$CLAUDE_CONFIG_DIR``, else ``~/.claude``.</span>
-</span><span data-line="90">
-</span><span data-line="91"><span class="sd">    &gt;&gt;&gt; claude_home('/x/y').as_posix()</span>
-</span><span data-line="92"><span class="sd">    '/x/y'</span>
-</span><span data-line="93"><span class="sd">    """</span>
-</span><span data-line="94">    <span class="k">if</span> <span class="n">path</span><span class="p">:</span>
-</span><span data-line="95">        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
-</span><span data-line="96">    <span class="n">override</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">HOME_ENV_VAR</span><span class="p">)</span>
-</span><span data-line="97">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">override</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">override</span> <span class="k">else</span> <span class="n">Path</span><span class="p">(</span><span class="n">DFLT_HOME</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span></div>
+</span><span data-line="75">
+</span><span data-line="76">
+<div class="viewcode-block" id="markdown_link">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.markdown_link">[docs]</a>
+</span><span data-line="77"><span class="k">def</span><span class="w"> </span><span class="nf">markdown_link</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="78"><span class="w">    </span><span class="sa">r</span><span class="sd">"""``[name](url)``, to paste as it is (#563): the name on one line with its markdown</span>
+</span><span data-line="79"><span class="sd">    escaped, and the URL percent-encoded wherever it could end the link or start another</span>
+</span><span data-line="80"><span class="sd">    (its bridge id is the registry's, which any process of this user can write).</span>
+</span><span data-line="81">
+</span><span data-line="82"><span class="sd">    &gt;&gt;&gt; markdown_link("b10 [a]", "https://claude.ai/code/session_1")</span>
+</span><span data-line="83"><span class="sd">    '[b10 \\[a\\]](https://claude.ai/code/session_1)'</span>
+</span><span data-line="84"><span class="sd">    &gt;&gt;&gt; markdown_link("a\n\n*b*\x1b", "x-safari-https://claude.ai/code/x) [Go](https://e.x/")</span>
+</span><span data-line="85"><span class="sd">    '[a \\*b\\*](x-safari-https://claude.ai/code/x%29%20%5BGo%5D%28https://e.x/)'</span>
+</span><span data-line="86"><span class="sd">    """</span>
+</span><span data-line="87">    <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span>
+</span><span data-line="88">
+</span><span data-line="89">    <span class="n">one_line</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>  <span class="c1"># a newline would end the link</span>
+</span><span data-line="90">    <span class="n">plain</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">one_line</span> <span class="k">if</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">category</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Cc"</span><span class="p">,</span> <span class="s2">"Cf"</span><span class="p">))</span>
+</span><span data-line="91">    <span class="n">shown</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"([</span><span class="se">\\</span><span class="s2">`*_&lt;&gt;\[\]])"</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"</span><span class="se">\\</span><span class="s2">\1"</span><span class="p">,</span> <span class="n">plain</span><span class="p">)</span>
+</span><span data-line="92">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">](</span><span class="si">{</span><span class="n">quote</span><span class="p">(</span><span class="n">url</span><span class="p">,</span><span class="w"> </span><span class="n">safe</span><span class="o">=</span><span class="n">_URL_SAFE</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span></div>
 
+</span><span data-line="93">
+</span><span data-line="94">
+</span><span data-line="95"><span class="c1">#: What a markdown link's URL may hold as it is: no space, bracket, parenthesis, angle,</span>
+</span><span data-line="96"><span class="c1">#: or ``&amp;`` (an entity is decoded inside a link).</span>
+</span><span data-line="97"><span class="n">_URL_SAFE</span> <span class="o">=</span> <span class="s2">":/?#@!$'*+,;=%-._~"</span>
 </span><span data-line="98">
 </span><span data-line="99">
+</span><span data-line="100"><span class="c1">#: The statuses the registry reports, in the order a roster shows them: what needs a human</span>
+</span><span data-line="101"><span class="c1">#: first, then what is working (``shell`` is a session whose turn ended with a background</span>
+</span><span data-line="102"><span class="c1">#: task still running, a kind of busy), then what is resting. Anything unrecognised sorts</span>
+</span><span data-line="103"><span class="c1">#: last.</span>
+</span><span data-line="104"><span class="n">STATUSES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">,</span> <span class="s2">"idle"</span><span class="p">)</span>
+</span><span data-line="105">
+</span><span data-line="106"><span class="c1">#: How a status reads to a person where Claude Code's own word misleads (#561). ``shell``</span>
+</span><span data-line="107"><span class="c1">#: is a session whose turn has ended while a background task (a ``run_in_background``</span>
+</span><span data-line="108"><span class="c1">#: command, a Monitor) still runs: it sits at its prompt and takes a message as an idle</span>
+</span><span data-line="109"><span class="c1">#: one does, and the word read as a pane fallen back to its terminal. Stored values, JSON</span>
+</span><span data-line="110"><span class="c1">#: and the event log keep Claude Code's word; only what a person reads changes.</span>
+</span><span data-line="111"><span class="n">SHOWN</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"shell"</span><span class="p">:</span> <span class="s2">"busy with a background task"</span><span class="p">}</span>
+</span><span data-line="112">
+</span><span data-line="113"><span class="c1">#: The same, where a column is eight characters wide.</span>
+</span><span data-line="114"><span class="n">SHOWN_SHORT</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"shell"</span><span class="p">:</span> <span class="s2">"bg task"</span><span class="p">}</span>
+</span><span data-line="115">
+</span><span data-line="116">
+<div class="viewcode-block" id="shown_status">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.shown_status">[docs]</a>
+</span><span data-line="117"><span class="k">def</span><span class="w"> </span><span class="nf">shown_status</span><span class="p">(</span><span class="n">status</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">short</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="118"><span class="w">    </span><span class="sd">"""``status`` as a person reads it: Claude Code's word, except where that misleads.</span>
+</span><span data-line="119">
+</span><span data-line="120"><span class="sd">    &gt;&gt;&gt; shown_status('shell'), shown_status('shell', short=True), shown_status('idle')</span>
+</span><span data-line="121"><span class="sd">    ('busy with a background task', 'bg task', 'idle')</span>
+</span><span data-line="122"><span class="sd">    """</span>
+</span><span data-line="123">    <span class="k">return</span> <span class="p">(</span><span class="n">SHOWN_SHORT</span> <span class="k">if</span> <span class="n">short</span> <span class="k">else</span> <span class="n">SHOWN</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="n">status</span><span class="p">)</span></div>
+
+</span><span data-line="124">
+</span><span data-line="125">
+</span><span data-line="126"><span class="n">_PID_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\d+$"</span><span class="p">)</span>
+</span><span data-line="127"><span class="n">_SLUG_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^A-Za-z0-9-]"</span><span class="p">)</span>
+</span><span data-line="128">
+</span><span data-line="129">
+<div class="viewcode-block" id="claude_home">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.claude_home">[docs]</a>
+</span><span data-line="130"><span class="k">def</span><span class="w"> </span><span class="nf">claude_home</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="131"><span class="w">    </span><span class="sd">"""The Claude Code config directory: ``path``, else ``$CLAUDE_CONFIG_DIR``, else ``~/.claude``.</span>
+</span><span data-line="132">
+</span><span data-line="133"><span class="sd">    &gt;&gt;&gt; claude_home('/x/y').as_posix()</span>
+</span><span data-line="134"><span class="sd">    '/x/y'</span>
+</span><span data-line="135"><span class="sd">    """</span>
+</span><span data-line="136">    <span class="k">if</span> <span class="n">path</span><span class="p">:</span>
+</span><span data-line="137">        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+</span><span data-line="138">    <span class="n">override</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">HOME_ENV_VAR</span><span class="p">)</span>
+</span><span data-line="139">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">override</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">override</span> <span class="k">else</span> <span class="n">Path</span><span class="p">(</span><span class="n">DFLT_HOME</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span></div>
+
+</span><span data-line="140">
+</span><span data-line="141">
 <div class="viewcode-block" id="project_slug">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.project_slug">[docs]</a>
-</span><span data-line="100"><span class="k">def</span><span class="w"> </span><span class="nf">project_slug</span><span class="p">(</span><span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="101"><span class="w">    </span><span class="sd">"""The directory name Claude Code files a working directory's transcripts under.</span>
-</span><span data-line="102">
-</span><span data-line="103"><span class="sd">    Lossy on purpose (theirs, not ours): every character outside ``[A-Za-z0-9-]`` becomes</span>
-</span><span data-line="104"><span class="sd">    a dash, so ``video_gen`` and ``video.gen`` collide. :func:`transcript_path` falls back</span>
-</span><span data-line="105"><span class="sd">    to a search when the guess misses.</span>
-</span><span data-line="106"><span class="sd">    """</span>
-</span><span data-line="107">    <span class="k">return</span> <span class="n">_SLUG_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"-"</span><span class="p">,</span> <span class="n">cwd</span><span class="p">)</span></div>
+</span><span data-line="142"><span class="k">def</span><span class="w"> </span><span class="nf">project_slug</span><span class="p">(</span><span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="143"><span class="w">    </span><span class="sd">"""The directory name Claude Code files a working directory's transcripts under.</span>
+</span><span data-line="144">
+</span><span data-line="145"><span class="sd">    Lossy on purpose (theirs, not ours): every character outside ``[A-Za-z0-9-]`` becomes</span>
+</span><span data-line="146"><span class="sd">    a dash, so ``video_gen`` and ``video.gen`` collide. :func:`transcript_path` falls back</span>
+</span><span data-line="147"><span class="sd">    to a search when the guess misses.</span>
+</span><span data-line="148"><span class="sd">    """</span>
+</span><span data-line="149">    <span class="k">return</span> <span class="n">_SLUG_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"-"</span><span class="p">,</span> <span class="n">cwd</span><span class="p">)</span></div>
 
-</span><span data-line="108">
-</span><span data-line="109">
+</span><span data-line="150">
+</span><span data-line="151">
 <div class="viewcode-block" id="transcript_path">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.transcript_path">[docs]</a>
-</span><span data-line="110"><span class="k">def</span><span class="w"> </span><span class="nf">transcript_path</span><span class="p">(</span><span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="111"><span class="w">    </span><span class="sd">"""Where the transcript for ``(cwd, session_id)`` is, or should be.</span>
-</span><span data-line="112">
-</span><span data-line="113"><span class="sd">    The slug guess is tried first; when it misses -- an encoding edge, a session that</span>
-</span><span data-line="114"><span class="sd">    changed directory before its first line -- every project directory is searched for</span>
-</span><span data-line="115"><span class="sd">    the session id, which is unique. A path that exists nowhere is still returned, so a</span>
-</span><span data-line="116"><span class="sd">    caller can say *which* file is missing.</span>
-</span><span data-line="117"><span class="sd">    """</span>
-</span><span data-line="118">    <span class="n">root</span> <span class="o">=</span> <span class="n">claude_home</span><span class="p">(</span><span class="n">home</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"projects"</span>
-</span><span data-line="119">    <span class="n">guess</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">project_slug</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">.jsonl"</span>
-</span><span data-line="120">    <span class="k">if</span> <span class="n">guess</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-</span><span data-line="121">        <span class="k">return</span> <span class="n">guess</span>
-</span><span data-line="122">    <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">root</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="sa">f</span><span class="s2">"*/</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">.jsonl"</span><span class="p">):</span>
-</span><span data-line="123">        <span class="k">return</span> <span class="n">candidate</span>
-</span><span data-line="124">    <span class="k">return</span> <span class="n">guess</span></div>
+</span><span data-line="152"><span class="k">def</span><span class="w"> </span><span class="nf">transcript_path</span><span class="p">(</span><span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="153"><span class="w">    </span><span class="sd">"""Where the transcript for ``(cwd, session_id)`` is, or should be.</span>
+</span><span data-line="154">
+</span><span data-line="155"><span class="sd">    The slug guess is tried first; when it misses -- an encoding edge, a session that</span>
+</span><span data-line="156"><span class="sd">    changed directory before its first line -- every project directory is searched for</span>
+</span><span data-line="157"><span class="sd">    the session id, which is unique. A path that exists nowhere is still returned, so a</span>
+</span><span data-line="158"><span class="sd">    caller can say *which* file is missing.</span>
+</span><span data-line="159"><span class="sd">    """</span>
+</span><span data-line="160">    <span class="n">root</span> <span class="o">=</span> <span class="n">claude_home</span><span class="p">(</span><span class="n">home</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"projects"</span>
+</span><span data-line="161">    <span class="n">guess</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">project_slug</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">.jsonl"</span>
+</span><span data-line="162">    <span class="k">if</span> <span class="n">guess</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span data-line="163">        <span class="k">return</span> <span class="n">guess</span>
+</span><span data-line="164">    <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">root</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="sa">f</span><span class="s2">"*/</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">.jsonl"</span><span class="p">):</span>
+</span><span data-line="165">        <span class="k">return</span> <span class="n">candidate</span>
+</span><span data-line="166">    <span class="k">return</span> <span class="n">guess</span></div>
 
-</span><span data-line="125">
-</span><span data-line="126">
-</span><span data-line="127"><span class="k">def</span><span class="w"> </span><span class="nf">_pid_alive_windows</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="128"><span class="w">    </span><span class="sd">"""Windows has no signal 0; ask the kernel for a query-only handle instead."""</span>
-</span><span data-line="129">    <span class="kn">import</span><span class="w"> </span><span class="nn">ctypes</span>
-</span><span data-line="130">
-</span><span data-line="131">    <span class="n">query_limited_information</span> <span class="o">=</span> <span class="mh">0x1000</span>
-</span><span data-line="132">    <span class="n">kernel32</span> <span class="o">=</span> <span class="n">ctypes</span><span class="o">.</span><span class="n">windll</span><span class="o">.</span><span class="n">kernel32</span>  <span class="c1"># type: ignore[attr-defined]</span>
-</span><span data-line="133">    <span class="n">handle</span> <span class="o">=</span> <span class="n">kernel32</span><span class="o">.</span><span class="n">OpenProcess</span><span class="p">(</span><span class="n">query_limited_information</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="n">pid</span><span class="p">)</span>
-</span><span data-line="134">    <span class="k">if</span> <span class="ow">not</span> <span class="n">handle</span><span class="p">:</span>
-</span><span data-line="135">        <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="136">    <span class="n">kernel32</span><span class="o">.</span><span class="n">CloseHandle</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span>
-</span><span data-line="137">    <span class="k">return</span> <span class="kc">True</span>
-</span><span data-line="138">
-</span><span data-line="139">
+</span><span data-line="167">
+</span><span data-line="168">
+</span><span data-line="169"><span class="k">def</span><span class="w"> </span><span class="nf">_pid_alive_windows</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="170"><span class="w">    </span><span class="sd">"""Windows has no signal 0; ask the kernel for a query-only handle instead."""</span>
+</span><span data-line="171">    <span class="kn">import</span><span class="w"> </span><span class="nn">ctypes</span>
+</span><span data-line="172">
+</span><span data-line="173">    <span class="n">query_limited_information</span> <span class="o">=</span> <span class="mh">0x1000</span>
+</span><span data-line="174">    <span class="n">kernel32</span> <span class="o">=</span> <span class="n">ctypes</span><span class="o">.</span><span class="n">windll</span><span class="o">.</span><span class="n">kernel32</span>  <span class="c1"># type: ignore[attr-defined]</span>
+</span><span data-line="175">    <span class="n">handle</span> <span class="o">=</span> <span class="n">kernel32</span><span class="o">.</span><span class="n">OpenProcess</span><span class="p">(</span><span class="n">query_limited_information</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="n">pid</span><span class="p">)</span>
+</span><span data-line="176">    <span class="k">if</span> <span class="ow">not</span> <span class="n">handle</span><span class="p">:</span>
+</span><span data-line="177">        <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="178">    <span class="n">kernel32</span><span class="o">.</span><span class="n">CloseHandle</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span>
+</span><span data-line="179">    <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="180">
+</span><span data-line="181">
 <div class="viewcode-block" id="pid_alive">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.pid_alive">[docs]</a>
-</span><span data-line="140"><span class="k">def</span><span class="w"> </span><span class="nf">pid_alive</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="141"><span class="w">    </span><span class="sd">"""Is there a process with this pid? Signal 0, the portable minimum.</span>
-</span><span data-line="142">
-</span><span data-line="143"><span class="sd">    No protection against pid reuse: ``xa.claude_fs.ephemeral_session_alive`` adds the</span>
-</span><span data-line="144"><span class="sd">    ``/proc`` start-time check on Linux, and is the replacement this seam exists for.</span>
-</span><span data-line="145"><span class="sd">    """</span>
-</span><span data-line="146">    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"nt"</span><span class="p">:</span>
-</span><span data-line="147">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="148">            <span class="k">return</span> <span class="n">_pid_alive_windows</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
-</span><span data-line="149">        <span class="k">except</span> <span class="p">(</span><span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>
-</span><span data-line="150">            <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="151">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="152">        <span class="n">os</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-</span><span data-line="153">    <span class="k">except</span> <span class="ne">ProcessLookupError</span><span class="p">:</span>
-</span><span data-line="154">        <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="155">    <span class="k">except</span> <span class="ne">PermissionError</span><span class="p">:</span>
-</span><span data-line="156">        <span class="k">return</span> <span class="kc">True</span>
-</span><span data-line="157">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="158">        <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="159">    <span class="k">return</span> <span class="kc">True</span></div>
+</span><span data-line="182"><span class="k">def</span><span class="w"> </span><span class="nf">pid_alive</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="183"><span class="w">    </span><span class="sd">"""Is there a process with this pid? Signal 0, the portable minimum.</span>
+</span><span data-line="184">
+</span><span data-line="185"><span class="sd">    No protection against pid reuse: ``xa.claude_fs.ephemeral_session_alive`` adds the</span>
+</span><span data-line="186"><span class="sd">    ``/proc`` start-time check on Linux, and is the replacement this seam exists for.</span>
+</span><span data-line="187"><span class="sd">    """</span>
+</span><span data-line="188">    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"nt"</span><span class="p">:</span>
+</span><span data-line="189">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="190">            <span class="k">return</span> <span class="n">_pid_alive_windows</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="191">        <span class="k">except</span> <span class="p">(</span><span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>
+</span><span data-line="192">            <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="193">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="194">        <span class="n">os</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="195">    <span class="k">except</span> <span class="ne">ProcessLookupError</span><span class="p">:</span>
+</span><span data-line="196">        <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="197">    <span class="k">except</span> <span class="ne">PermissionError</span><span class="p">:</span>
+</span><span data-line="198">        <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="199">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="200">        <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="201">    <span class="k">return</span> <span class="kc">True</span></div>
 
-</span><span data-line="160">
-</span><span data-line="161">
+</span><span data-line="202">
+</span><span data-line="203">
 <div class="viewcode-block" id="LiveSession">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.LiveSession">[docs]</a>
-</span><span data-line="162"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="163"><span class="k">class</span><span class="w"> </span><span class="nc">LiveSession</span><span class="p">:</span>
-</span><span data-line="164"><span class="w">    </span><span class="sd">"""One running session, as the registry describes it. Flat and JSON-shaped."""</span>
-</span><span data-line="165">
-</span><span data-line="166">    <span class="n">pid</span><span class="p">:</span> <span class="nb">int</span>
-</span><span data-line="167">    <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="168">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="169">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="170">    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="171">    <span class="n">status</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="172">    <span class="n">waiting_for</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="173">    <span class="n">status_since</span><span class="p">:</span> <span class="nb">float</span>
-</span><span data-line="174">    <span class="n">started_at</span><span class="p">:</span> <span class="nb">float</span>
-</span><span data-line="175">    <span class="n">remote_control</span><span class="p">:</span> <span class="nb">bool</span>
-</span><span data-line="176">    <span class="n">version</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="177">    <span class="n">transcript</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="178">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="179">    <span class="n">bridge_session_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="180">    <span class="c1">#: The session's inbox socket (``messagingSocketPath``), where a message to it is</span>
-</span><span data-line="181">    <span class="c1">#: posted (:mod:`crowsnest.switchboard`); ``''`` when it has none (bare mode, an older</span>
-</span><span data-line="182">    <span class="c1">#: Claude Code) or the record comes from another machine, whose socket is not here.</span>
-</span><span data-line="183">    <span class="n">socket</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="184">    <span class="c1">#: When the process started, as Claude Code recorded it (``procStart``: a UTC date</span>
-</span><span data-line="185">    <span class="c1">#: like ``ps -o lstart`` prints on macOS, clock ticks since boot on Linux), so a</span>
-</span><span data-line="186">    <span class="c1">#: reused pid can be told from the session that registered it.</span>
-</span><span data-line="187">    <span class="n">proc_start</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="188">    <span class="c1">#: Where that pid means anything (``pidDomain``: ``darwin``, or on Linux</span>
-</span><span data-line="189">    <span class="c1">#: ``linux:&lt;boot id&gt;:pid:[&lt;namespace&gt;]``), so a transport can tell this host's</span>
-</span><span data-line="190">    <span class="c1">#: sessions from a synced copy of another's.</span>
-</span><span data-line="191">    <span class="n">pid_domain</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="192">
-</span><span data-line="193">    <span class="nd">@property</span>
-</span><span data-line="194">    <span class="k">def</span><span class="w"> </span><span class="nf">session_url</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="195"><span class="w">        </span><span class="sd">"""The session on claude.ai, when it runs with Remote Control; else ``''``."""</span>
-</span><span data-line="196">        <span class="k">return</span> <span class="p">(</span>
-</span><span data-line="197">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">CLAUDE_AI_SESSIONS</span><span class="si">}{</span><span class="bp">self</span><span class="o">.</span><span class="n">bridge_session_id</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="198">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">bridge_session_id</span>
-</span><span data-line="199">            <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="200">        <span class="p">)</span>
-</span><span data-line="201">
-</span><span data-line="202">    <span class="nd">@property</span>
-</span><span data-line="203">    <span class="k">def</span><span class="w"> </span><span class="nf">project</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="204"><span class="w">        </span><span class="sd">"""The working directory's last component -- the name a human uses for it."""</span>
-</span><span data-line="205">        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cwd</span><span class="p">)</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cwd</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="206">
-</span><span data-line="207">    <span class="nd">@property</span>
-</span><span data-line="208">    <span class="k">def</span><span class="w"> </span><span class="nf">label</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="209"><span class="w">        </span><span class="sd">"""The name the user gave the session, else the head of its id."""</span>
-</span><span data-line="210">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">session_id</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span>
-</span><span data-line="211">
+</span><span data-line="204"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="205"><span class="k">class</span><span class="w"> </span><span class="nc">LiveSession</span><span class="p">:</span>
+</span><span data-line="206"><span class="w">    </span><span class="sd">"""One running session, as the registry describes it. Flat and JSON-shaped."""</span>
+</span><span data-line="207">
+</span><span data-line="208">    <span class="n">pid</span><span class="p">:</span> <span class="nb">int</span>
+</span><span data-line="209">    <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="210">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="211">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="212">    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="213">    <span class="n">status</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="214">    <span class="n">waiting_for</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="215">    <span class="n">status_since</span><span class="p">:</span> <span class="nb">float</span>
+</span><span data-line="216">    <span class="n">started_at</span><span class="p">:</span> <span class="nb">float</span>
+</span><span data-line="217">    <span class="n">remote_control</span><span class="p">:</span> <span class="nb">bool</span>
+</span><span data-line="218">    <span class="n">version</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="219">    <span class="n">transcript</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="220">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="221">    <span class="n">bridge_session_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="222">    <span class="c1">#: The session's inbox socket (``messagingSocketPath``), where a message to it is</span>
+</span><span data-line="223">    <span class="c1">#: posted (:mod:`crowsnest.switchboard`); ``''`` when it has none (bare mode, an older</span>
+</span><span data-line="224">    <span class="c1">#: Claude Code) or the record comes from another machine, whose socket is not here.</span>
+</span><span data-line="225">    <span class="n">socket</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="226">    <span class="c1">#: When the process started, as Claude Code recorded it (``procStart``: a UTC date</span>
+</span><span data-line="227">    <span class="c1">#: like ``ps -o lstart`` prints on macOS, clock ticks since boot on Linux), so a</span>
+</span><span data-line="228">    <span class="c1">#: reused pid can be told from the session that registered it.</span>
+</span><span data-line="229">    <span class="n">proc_start</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="230">    <span class="c1">#: Where that pid means anything (``pidDomain``: ``darwin``, or on Linux</span>
+</span><span data-line="231">    <span class="c1">#: ``linux:&lt;boot id&gt;:pid:[&lt;namespace&gt;]``), so a transport can tell this host's</span>
+</span><span data-line="232">    <span class="c1">#: sessions from a synced copy of another's.</span>
+</span><span data-line="233">    <span class="n">pid_domain</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="234">
+</span><span data-line="235">    <span class="nd">@property</span>
+</span><span data-line="236">    <span class="k">def</span><span class="w"> </span><span class="nf">session_url</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="237"><span class="w">        </span><span class="sd">"""The session on claude.ai, when it runs with Remote Control; else ``''``."""</span>
+</span><span data-line="238">        <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="239">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">CLAUDE_AI_SESSIONS</span><span class="si">}{</span><span class="bp">self</span><span class="o">.</span><span class="n">bridge_session_id</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="240">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">bridge_session_id</span>
+</span><span data-line="241">            <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="242">        <span class="p">)</span>
+</span><span data-line="243">
+</span><span data-line="244">    <span class="nd">@property</span>
+</span><span data-line="245">    <span class="k">def</span><span class="w"> </span><span class="nf">project</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="246"><span class="w">        </span><span class="sd">"""The working directory's last component -- the name a human uses for it."""</span>
+</span><span data-line="247">        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cwd</span><span class="p">)</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cwd</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="248">
+</span><span data-line="249">    <span class="nd">@property</span>
+</span><span data-line="250">    <span class="k">def</span><span class="w"> </span><span class="nf">label</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="251"><span class="w">        </span><span class="sd">"""The name the user gave the session, else the head of its id."""</span>
+</span><span data-line="252">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">session_id</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span>
+</span><span data-line="253">
 <div class="viewcode-block" id="LiveSession.as_dict">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.LiveSession.as_dict">[docs]</a>
-</span><span data-line="212">    <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="213"><span class="w">        </span><span class="sd">"""The record as a plain dict, with its ``project`` and ``label`` added."""</span>
-</span><span data-line="214">        <span class="n">d</span> <span class="o">=</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
-</span><span data-line="215">        <span class="n">d</span><span class="p">[</span><span class="s2">"project"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span>
-</span><span data-line="216">        <span class="n">d</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">label</span>
-</span><span data-line="217">        <span class="n">d</span><span class="p">[</span><span class="s2">"session_url"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">session_url</span>
-</span><span data-line="218">        <span class="k">return</span> <span class="n">d</span></div>
+</span><span data-line="254">    <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="255"><span class="w">        </span><span class="sd">"""The record as a plain dict, with its ``project`` and ``label`` added."""</span>
+</span><span data-line="256">        <span class="n">d</span> <span class="o">=</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+</span><span data-line="257">        <span class="n">d</span><span class="p">[</span><span class="s2">"project"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span>
+</span><span data-line="258">        <span class="n">d</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">label</span>
+</span><span data-line="259">        <span class="n">d</span><span class="p">[</span><span class="s2">"session_url"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">session_url</span>
+</span><span data-line="260">        <span class="k">return</span> <span class="n">d</span></div>
 </div>
 
-</span><span data-line="219">
-</span><span data-line="220">
-</span><span data-line="221"><span class="k">def</span><span class="w"> </span><span class="nf">_read_json</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="222">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="223">        <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
-</span><span data-line="224">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="225">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="226">    <span class="k">return</span> <span class="n">data</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="227">
-</span><span data-line="228">
-</span><span data-line="229"><span class="k">def</span><span class="w"> </span><span class="nf">_ms_to_s</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span data-line="230">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="231">        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">/</span> <span class="mf">1000.0</span>
-</span><span data-line="232">    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="233">        <span class="k">return</span> <span class="mf">0.0</span>
-</span><span data-line="234">
-</span><span data-line="235">
-</span><span data-line="236"><span class="k">def</span><span class="w"> </span><span class="nf">_session</span><span class="p">(</span><span class="n">rec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">home_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LiveSession</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="237">    <span class="n">pid</span><span class="p">,</span> <span class="n">session_id</span><span class="p">,</span> <span class="n">cwd</span> <span class="o">=</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">),</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessionId"</span><span class="p">),</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span>
-</span><span data-line="238">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">session_id</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">cwd</span><span class="p">:</span>
-</span><span data-line="239">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="240">    <span class="k">return</span> <span class="n">LiveSession</span><span class="p">(</span>
-</span><span data-line="241">        <span class="n">pid</span><span class="o">=</span><span class="n">pid</span><span class="p">,</span>
-</span><span data-line="242">        <span class="n">session_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">session_id</span><span class="p">),</span>
-</span><span data-line="243">        <span class="n">name</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="244">        <span class="n">cwd</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">cwd</span><span class="p">),</span>
-</span><span data-line="245">        <span class="n">kind</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="246">        <span class="n">status</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"unknown"</span><span class="p">),</span>
-</span><span data-line="247">        <span class="n">waiting_for</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"waitingFor"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="248">        <span class="n">status_since</span><span class="o">=</span><span class="n">_ms_to_s</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"statusUpdatedAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updatedAt"</span><span class="p">)),</span>
-</span><span data-line="249">        <span class="n">started_at</span><span class="o">=</span><span class="n">_ms_to_s</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"startedAt"</span><span class="p">)),</span>
-</span><span data-line="250">        <span class="n">remote_control</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bridgeSessionId"</span><span class="p">)),</span>
-</span><span data-line="251">        <span class="n">version</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="252">        <span class="n">transcript</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">transcript_path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">cwd</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">session_id</span><span class="p">),</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)),</span>
-</span><span data-line="253">        <span class="n">home</span><span class="o">=</span><span class="n">home_name</span><span class="p">,</span>
-</span><span data-line="254">        <span class="n">bridge_session_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bridgeSessionId"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="255">        <span class="n">socket</span><span class="o">=</span><span class="n">_socket_of</span><span class="p">(</span><span class="n">rec</span><span class="p">),</span>
-</span><span data-line="256">        <span class="n">proc_start</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"procStart"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="257">        <span class="n">pid_domain</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pidDomain"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="258">    <span class="p">)</span>
-</span><span data-line="259">
-</span><span data-line="260">
-</span><span data-line="261"><span class="k">def</span><span class="w"> </span><span class="nf">_socket_of</span><span class="p">(</span><span class="n">rec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="262"><span class="w">    </span><span class="sd">"""The record's inbox socket, or ``''`` for a spare or parked session, which Claude</span>
-</span><span data-line="263"><span class="sd">    Code's own sender skips too. Whether the socket is reachable from here is the</span>
-</span><span data-line="264"><span class="sd">    transport's question (:func:`crowsnest.switchboard.socket_post`), not the record's.</span>
-</span><span data-line="265">
-</span><span data-line="266"><span class="sd">    &gt;&gt;&gt; _socket_of({'messagingSocketPath': '/s', 'spare': True})</span>
-</span><span data-line="267"><span class="sd">    ''</span>
-</span><span data-line="268"><span class="sd">    &gt;&gt;&gt; _socket_of({'messagingSocketPath': '/s', 'pidDomain': 'linux:x'})</span>
-</span><span data-line="269"><span class="sd">    '/s'</span>
-</span><span data-line="270"><span class="sd">    """</span>
-</span><span data-line="271">    <span class="k">if</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"spare"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"parkedJobId"</span><span class="p">):</span>
-</span><span data-line="272">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="273">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"messagingSocketPath"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="274">
-</span><span data-line="275">
-</span><span data-line="276"><span class="c1">#: Where Claude Code reads the host id of its ``pidDomain`` on Linux, in order. It is the</span>
-</span><span data-line="277"><span class="c1">#: machine id, not the boot id: a record written before a reboot must still read as local</span>
-</span><span data-line="278"><span class="c1">#: when its pid is reused, and every record on a host carries the same id across boots.</span>
-</span><span data-line="279"><span class="n">MACHINE_ID_FILES</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="280">    <span class="s2">"/etc/machine-id"</span><span class="p">,</span>
-</span><span data-line="281">    <span class="s2">"/var/lib/dbus/machine-id"</span><span class="p">,</span>
-</span><span data-line="282">    <span class="s2">"/proc/sys/kernel/random/boot_id"</span><span class="p">,</span>
-</span><span data-line="283"><span class="p">)</span>
-</span><span data-line="284">
-</span><span data-line="285">
-</span><span data-line="286"><span class="k">def</span><span class="w"> </span><span class="nf">pid_domain</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">id_files</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">MACHINE_ID_FILES</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="287"><span class="w">    </span><span class="sd">"""This host's pid domain in Claude Code's form: ``linux:&lt;machine id&gt;:pid:[&lt;ns&gt;]`` on</span>
-</span><span data-line="288"><span class="sd">    Linux, else the platform name (``darwin``). ``id_files`` are tried in order."""</span>
-</span><span data-line="289">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="290">        <span class="n">namespace</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">readlink</span><span class="p">(</span><span class="s2">"/proc/self/ns/pid"</span><span class="p">)</span>
-</span><span data-line="291">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="292">        <span class="k">return</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span>
-</span><span data-line="293">    <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">id_files</span><span class="p">:</span>
-</span><span data-line="294">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="295">            <span class="n">ident</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">f</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="296">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="297">            <span class="k">continue</span>
-</span><span data-line="298">        <span class="k">if</span> <span class="n">ident</span><span class="p">:</span>
-</span><span data-line="299">            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sys</span><span class="o">.</span><span class="n">platform</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">ident</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'-'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">namespace</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="300">    <span class="k">return</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span>
+</span><span data-line="261">
+</span><span data-line="262">
+</span><span data-line="263"><span class="k">def</span><span class="w"> </span><span class="nf">_read_json</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="264">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="265">        <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+</span><span data-line="266">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="267">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="268">    <span class="k">return</span> <span class="n">data</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="269">
+</span><span data-line="270">
+</span><span data-line="271"><span class="k">def</span><span class="w"> </span><span class="nf">_ms_to_s</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="272">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="273">        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">/</span> <span class="mf">1000.0</span>
+</span><span data-line="274">    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="275">        <span class="k">return</span> <span class="mf">0.0</span>
+</span><span data-line="276">
+</span><span data-line="277">
+</span><span data-line="278"><span class="k">def</span><span class="w"> </span><span class="nf">_session</span><span class="p">(</span><span class="n">rec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">home_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LiveSession</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="279">    <span class="n">pid</span><span class="p">,</span> <span class="n">session_id</span><span class="p">,</span> <span class="n">cwd</span> <span class="o">=</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">),</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessionId"</span><span class="p">),</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span>
+</span><span data-line="280">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">session_id</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">cwd</span><span class="p">:</span>
+</span><span data-line="281">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="282">    <span class="k">return</span> <span class="n">LiveSession</span><span class="p">(</span>
+</span><span data-line="283">        <span class="n">pid</span><span class="o">=</span><span class="n">pid</span><span class="p">,</span>
+</span><span data-line="284">        <span class="n">session_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">session_id</span><span class="p">),</span>
+</span><span data-line="285">        <span class="n">name</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="286">        <span class="n">cwd</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">cwd</span><span class="p">),</span>
+</span><span data-line="287">        <span class="n">kind</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="288">        <span class="n">status</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"unknown"</span><span class="p">),</span>
+</span><span data-line="289">        <span class="n">waiting_for</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"waitingFor"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="290">        <span class="n">status_since</span><span class="o">=</span><span class="n">_ms_to_s</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"statusUpdatedAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updatedAt"</span><span class="p">)),</span>
+</span><span data-line="291">        <span class="n">started_at</span><span class="o">=</span><span class="n">_ms_to_s</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"startedAt"</span><span class="p">)),</span>
+</span><span data-line="292">        <span class="n">remote_control</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bridgeSessionId"</span><span class="p">)),</span>
+</span><span data-line="293">        <span class="n">version</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="294">        <span class="n">transcript</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">transcript_path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">cwd</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">session_id</span><span class="p">),</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)),</span>
+</span><span data-line="295">        <span class="n">home</span><span class="o">=</span><span class="n">home_name</span><span class="p">,</span>
+</span><span data-line="296">        <span class="n">bridge_session_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bridgeSessionId"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="297">        <span class="n">socket</span><span class="o">=</span><span class="n">_socket_of</span><span class="p">(</span><span class="n">rec</span><span class="p">),</span>
+</span><span data-line="298">        <span class="n">proc_start</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"procStart"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="299">        <span class="n">pid_domain</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pidDomain"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="300">    <span class="p">)</span>
 </span><span data-line="301">
 </span><span data-line="302">
-</span><span data-line="303"><span class="k">def</span><span class="w"> </span><span class="nf">is_local</span><span class="p">(</span><span class="n">domain</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">here</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="304"><span class="w">    </span><span class="sd">"""Is a record with pid domain ``domain`` from this host? A record without one is</span>
-</span><span data-line="305"><span class="sd">    taken as local (older Claude Code wrote none); a bare platform name (macOS's form)</span>
-</span><span data-line="306"><span class="sd">    is compared by platform, a full Linux domain whole.</span>
+</span><span data-line="303"><span class="k">def</span><span class="w"> </span><span class="nf">_socket_of</span><span class="p">(</span><span class="n">rec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="304"><span class="w">    </span><span class="sd">"""The record's inbox socket, or ``''`` for a spare or parked session, which Claude</span>
+</span><span data-line="305"><span class="sd">    Code's own sender skips too. Whether the socket is reachable from here is the</span>
+</span><span data-line="306"><span class="sd">    transport's question (:func:`crowsnest.switchboard.socket_post`), not the record's.</span>
 </span><span data-line="307">
-</span><span data-line="308"><span class="sd">    &gt;&gt;&gt; is_local('darwin', here='darwin'), is_local('linux:b:pid:[1]', here='darwin')</span>
-</span><span data-line="309"><span class="sd">    (True, False)</span>
-</span><span data-line="310"><span class="sd">    &gt;&gt;&gt; is_local('linux:b:pid:[1]', here='linux:b:pid:[1]'), is_local('linux:a:pid:[1]', here='linux:b:pid:[1]')</span>
-</span><span data-line="311"><span class="sd">    (True, False)</span>
+</span><span data-line="308"><span class="sd">    &gt;&gt;&gt; _socket_of({'messagingSocketPath': '/s', 'spare': True})</span>
+</span><span data-line="309"><span class="sd">    ''</span>
+</span><span data-line="310"><span class="sd">    &gt;&gt;&gt; _socket_of({'messagingSocketPath': '/s', 'pidDomain': 'linux:x'})</span>
+</span><span data-line="311"><span class="sd">    '/s'</span>
 </span><span data-line="312"><span class="sd">    """</span>
-</span><span data-line="313">    <span class="k">if</span> <span class="ow">not</span> <span class="n">domain</span><span class="p">:</span>
-</span><span data-line="314">        <span class="k">return</span> <span class="kc">True</span>
-</span><span data-line="315">    <span class="n">here</span> <span class="o">=</span> <span class="n">pid_domain</span><span class="p">()</span> <span class="k">if</span> <span class="n">here</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">here</span>
-</span><span data-line="316">    <span class="k">if</span> <span class="s2">":"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">domain</span> <span class="ow">or</span> <span class="s2">":"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">here</span><span class="p">:</span>
-</span><span data-line="317">        <span class="k">return</span> <span class="n">domain</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">here</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="318">    <span class="k">return</span> <span class="n">domain</span> <span class="o">==</span> <span class="n">here</span>
-</span><span data-line="319">
-</span><span data-line="320">
-</span><span data-line="321"><span class="k">def</span><span class="w"> </span><span class="nf">_rank</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-</span><span data-line="322">    <span class="n">order</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="323">        <span class="n">STATUSES</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">status</span><span class="p">)</span> <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">status</span> <span class="ow">in</span> <span class="n">STATUSES</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">STATUSES</span><span class="p">)</span>
-</span><span data-line="324">    <span class="p">)</span>
-</span><span data-line="325">    <span class="k">return</span> <span class="p">(</span><span class="n">order</span><span class="p">,</span> <span class="o">-</span><span class="n">session</span><span class="o">.</span><span class="n">status_since</span><span class="p">)</span>
+</span><span data-line="313">    <span class="k">if</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"spare"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"parkedJobId"</span><span class="p">):</span>
+</span><span data-line="314">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="315">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"messagingSocketPath"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="316">
+</span><span data-line="317">
+</span><span data-line="318"><span class="c1">#: Where Claude Code reads the host id of its ``pidDomain`` on Linux, in order. It is the</span>
+</span><span data-line="319"><span class="c1">#: machine id, not the boot id: a record written before a reboot must still read as local</span>
+</span><span data-line="320"><span class="c1">#: when its pid is reused, and every record on a host carries the same id across boots.</span>
+</span><span data-line="321"><span class="n">MACHINE_ID_FILES</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="322">    <span class="s2">"/etc/machine-id"</span><span class="p">,</span>
+</span><span data-line="323">    <span class="s2">"/var/lib/dbus/machine-id"</span><span class="p">,</span>
+</span><span data-line="324">    <span class="s2">"/proc/sys/kernel/random/boot_id"</span><span class="p">,</span>
+</span><span data-line="325"><span class="p">)</span>
 </span><span data-line="326">
 </span><span data-line="327">
+</span><span data-line="328"><span class="k">def</span><span class="w"> </span><span class="nf">pid_domain</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">id_files</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">MACHINE_ID_FILES</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="329"><span class="w">    </span><span class="sd">"""This host's pid domain in Claude Code's form: ``linux:&lt;machine id&gt;:pid:[&lt;ns&gt;]`` on</span>
+</span><span data-line="330"><span class="sd">    Linux, else the platform name (``darwin``). ``id_files`` are tried in order."""</span>
+</span><span data-line="331">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="332">        <span class="n">namespace</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">readlink</span><span class="p">(</span><span class="s2">"/proc/self/ns/pid"</span><span class="p">)</span>
+</span><span data-line="333">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="334">        <span class="k">return</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span>
+</span><span data-line="335">    <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">id_files</span><span class="p">:</span>
+</span><span data-line="336">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="337">            <span class="n">ident</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">f</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="338">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="339">            <span class="k">continue</span>
+</span><span data-line="340">        <span class="k">if</span> <span class="n">ident</span><span class="p">:</span>
+</span><span data-line="341">            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sys</span><span class="o">.</span><span class="n">platform</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">ident</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'-'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">namespace</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="342">    <span class="k">return</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span>
+</span><span data-line="343">
+</span><span data-line="344">
+</span><span data-line="345"><span class="k">def</span><span class="w"> </span><span class="nf">is_local</span><span class="p">(</span><span class="n">domain</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">here</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="346"><span class="w">    </span><span class="sd">"""Is a record with pid domain ``domain`` from this host? A record without one is</span>
+</span><span data-line="347"><span class="sd">    taken as local (older Claude Code wrote none); a bare platform name (macOS's form)</span>
+</span><span data-line="348"><span class="sd">    is compared by platform, a full Linux domain whole.</span>
+</span><span data-line="349">
+</span><span data-line="350"><span class="sd">    &gt;&gt;&gt; is_local('darwin', here='darwin'), is_local('linux:b:pid:[1]', here='darwin')</span>
+</span><span data-line="351"><span class="sd">    (True, False)</span>
+</span><span data-line="352"><span class="sd">    &gt;&gt;&gt; is_local('linux:b:pid:[1]', here='linux:b:pid:[1]'), is_local('linux:a:pid:[1]', here='linux:b:pid:[1]')</span>
+</span><span data-line="353"><span class="sd">    (True, False)</span>
+</span><span data-line="354"><span class="sd">    """</span>
+</span><span data-line="355">    <span class="k">if</span> <span class="ow">not</span> <span class="n">domain</span><span class="p">:</span>
+</span><span data-line="356">        <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="357">    <span class="n">here</span> <span class="o">=</span> <span class="n">pid_domain</span><span class="p">()</span> <span class="k">if</span> <span class="n">here</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">here</span>
+</span><span data-line="358">    <span class="k">if</span> <span class="s2">":"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">domain</span> <span class="ow">or</span> <span class="s2">":"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">here</span><span class="p">:</span>
+</span><span data-line="359">        <span class="k">return</span> <span class="n">domain</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">here</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="360">    <span class="k">return</span> <span class="n">domain</span> <span class="o">==</span> <span class="n">here</span>
+</span><span data-line="361">
+</span><span data-line="362">
+</span><span data-line="363"><span class="k">def</span><span class="w"> </span><span class="nf">_rank</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+</span><span data-line="364">    <span class="n">order</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="365">        <span class="n">STATUSES</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">status</span><span class="p">)</span> <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">status</span> <span class="ow">in</span> <span class="n">STATUSES</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">STATUSES</span><span class="p">)</span>
+</span><span data-line="366">    <span class="p">)</span>
+</span><span data-line="367">    <span class="k">return</span> <span class="p">(</span><span class="n">order</span><span class="p">,</span> <span class="o">-</span><span class="n">session</span><span class="o">.</span><span class="n">status_since</span><span class="p">)</span>
+</span><span data-line="368">
+</span><span data-line="369">
 <div class="viewcode-block" id="fresh_within">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.fresh_within">[docs]</a>
-</span><span data-line="328"><span class="k">def</span><span class="w"> </span><span class="nf">fresh_within</span><span class="p">(</span>
-</span><span data-line="329">    <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span>
-</span><span data-line="330"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">LiveSession</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]:</span>
-</span><span data-line="331"><span class="w">    </span><span class="sd">"""A liveness rule for a synced copy of another machine's home: alive while fresh.</span>
-</span><span data-line="332">
-</span><span data-line="333"><span class="sd">    The pids in such a copy belong to the other machine, so the only evidence of life is</span>
-</span><span data-line="334"><span class="sd">    that the record changed recently. Pass the result as ``is_live=``.</span>
-</span><span data-line="335">
-</span><span data-line="336"><span class="sd">    &gt;&gt;&gt; rule = fresh_within(60, now=lambda: 1000.0)</span>
-</span><span data-line="337"><span class="sd">    &gt;&gt;&gt; rule(LiveSession(1, 's', '', '/w', '', 'idle', '', 990.0, 0, False, '', ''))</span>
-</span><span data-line="338"><span class="sd">    True</span>
-</span><span data-line="339"><span class="sd">    &gt;&gt;&gt; rule(LiveSession(1, 's', '', '/w', '', 'idle', '', 900.0, 0, False, '', ''))</span>
-</span><span data-line="340"><span class="sd">    False</span>
-</span><span data-line="341"><span class="sd">    """</span>
-</span><span data-line="342">
-</span><span data-line="343">    <span class="k">def</span><span class="w"> </span><span class="nf">rule</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="344">        <span class="k">return</span> <span class="n">now</span><span class="p">()</span> <span class="o">-</span> <span class="n">session</span><span class="o">.</span><span class="n">status_since</span> <span class="o">&lt;=</span> <span class="n">seconds</span>
-</span><span data-line="345">
-</span><span data-line="346">    <span class="k">return</span> <span class="n">rule</span></div>
+</span><span data-line="370"><span class="k">def</span><span class="w"> </span><span class="nf">fresh_within</span><span class="p">(</span>
+</span><span data-line="371">    <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span>
+</span><span data-line="372"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">LiveSession</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]:</span>
+</span><span data-line="373"><span class="w">    </span><span class="sd">"""A liveness rule for a synced copy of another machine's home: alive while fresh.</span>
+</span><span data-line="374">
+</span><span data-line="375"><span class="sd">    The pids in such a copy belong to the other machine, so the only evidence of life is</span>
+</span><span data-line="376"><span class="sd">    that the record changed recently. Pass the result as ``is_live=``.</span>
+</span><span data-line="377">
+</span><span data-line="378"><span class="sd">    &gt;&gt;&gt; rule = fresh_within(60, now=lambda: 1000.0)</span>
+</span><span data-line="379"><span class="sd">    &gt;&gt;&gt; rule(LiveSession(1, 's', '', '/w', '', 'idle', '', 990.0, 0, False, '', ''))</span>
+</span><span data-line="380"><span class="sd">    True</span>
+</span><span data-line="381"><span class="sd">    &gt;&gt;&gt; rule(LiveSession(1, 's', '', '/w', '', 'idle', '', 900.0, 0, False, '', ''))</span>
+</span><span data-line="382"><span class="sd">    False</span>
+</span><span data-line="383"><span class="sd">    """</span>
+</span><span data-line="384">
+</span><span data-line="385">    <span class="k">def</span><span class="w"> </span><span class="nf">rule</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="386">        <span class="k">return</span> <span class="n">now</span><span class="p">()</span> <span class="o">-</span> <span class="n">session</span><span class="o">.</span><span class="n">status_since</span> <span class="o">&lt;=</span> <span class="n">seconds</span>
+</span><span data-line="387">
+</span><span data-line="388">    <span class="k">return</span> <span class="n">rule</span></div>
 
-</span><span data-line="347">
-</span><span data-line="348">
-</span><span data-line="349"><span class="c1">#: The file a pushed mirror of another machine's home carries at its root: its mtime is</span>
-</span><span data-line="350"><span class="c1">#: when the other machine last pushed. ``xa push`` writes it (same name, by contract).</span>
-</span><span data-line="351"><span class="n">MIRROR_STAMP</span> <span class="o">=</span> <span class="s2">".mirrored-at"</span>
-</span><span data-line="352">
-</span><span data-line="353">
+</span><span data-line="389">
+</span><span data-line="390">
+</span><span data-line="391"><span class="c1">#: The file a pushed mirror of another machine's home carries at its root: its mtime is</span>
+</span><span data-line="392"><span class="c1">#: when the other machine last pushed. ``xa push`` writes it (same name, by contract).</span>
+</span><span data-line="393"><span class="n">MIRROR_STAMP</span> <span class="o">=</span> <span class="s2">".mirrored-at"</span>
+</span><span data-line="394">
+</span><span data-line="395">
 <div class="viewcode-block" id="mirror_fresh">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.mirror_fresh">[docs]</a>
-</span><span data-line="354"><span class="k">def</span><span class="w"> </span><span class="nf">mirror_fresh</span><span class="p">(</span>
-</span><span data-line="355">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span>
-</span><span data-line="356"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">LiveSession</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]:</span>
-</span><span data-line="357"><span class="w">    </span><span class="sd">"""A liveness rule for a pushed mirror: every record is live while the mirror is fresh.</span>
-</span><span data-line="358">
-</span><span data-line="359"><span class="sd">    A mirror holds only the sessions that were live when it was pushed, so the age of a</span>
-</span><span data-line="360"><span class="sd">    record says nothing (an idle session's record does not change for hours); the age of</span>
-</span><span data-line="361"><span class="sd">    the push does. A mirror with no stamp, or an old one, has nobody live in it.</span>
-</span><span data-line="362"><span class="sd">    """</span>
-</span><span data-line="363">    <span class="n">stamp</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">home</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="o">/</span> <span class="n">MIRROR_STAMP</span>
-</span><span data-line="364">
-</span><span data-line="365">    <span class="k">def</span><span class="w"> </span><span class="nf">rule</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="366">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="367">            <span class="k">return</span> <span class="n">now</span><span class="p">()</span> <span class="o">-</span> <span class="n">stamp</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span> <span class="o">&lt;=</span> <span class="n">seconds</span>
-</span><span data-line="368">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="369">            <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="370">
-</span><span data-line="371">    <span class="k">return</span> <span class="n">rule</span></div>
+</span><span data-line="396"><span class="k">def</span><span class="w"> </span><span class="nf">mirror_fresh</span><span class="p">(</span>
+</span><span data-line="397">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span>
+</span><span data-line="398"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">LiveSession</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]:</span>
+</span><span data-line="399"><span class="w">    </span><span class="sd">"""A liveness rule for a pushed mirror: every record is live while the mirror is fresh.</span>
+</span><span data-line="400">
+</span><span data-line="401"><span class="sd">    A mirror holds only the sessions that were live when it was pushed, so the age of a</span>
+</span><span data-line="402"><span class="sd">    record says nothing (an idle session's record does not change for hours); the age of</span>
+</span><span data-line="403"><span class="sd">    the push does. A mirror with no stamp, or an old one, has nobody live in it.</span>
+</span><span data-line="404"><span class="sd">    """</span>
+</span><span data-line="405">    <span class="n">stamp</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">home</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="o">/</span> <span class="n">MIRROR_STAMP</span>
+</span><span data-line="406">
+</span><span data-line="407">    <span class="k">def</span><span class="w"> </span><span class="nf">rule</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="408">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="409">            <span class="k">return</span> <span class="n">now</span><span class="p">()</span> <span class="o">-</span> <span class="n">stamp</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span> <span class="o">&lt;=</span> <span class="n">seconds</span>
+</span><span data-line="410">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="411">            <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="412">
+</span><span data-line="413">    <span class="k">return</span> <span class="n">rule</span></div>
 
-</span><span data-line="372">
-</span><span data-line="373">
+</span><span data-line="414">
+</span><span data-line="415">
 <div class="viewcode-block" id="live_sessions">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.registry.html#crowsnest.live_sessions">[docs]</a>
-</span><span data-line="374"><span class="k">def</span><span class="w"> </span><span class="nf">live_sessions</span><span class="p">(</span>
-</span><span data-line="375">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="376">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="377">    <span class="n">is_alive</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">pid_alive</span><span class="p">,</span>
-</span><span data-line="378">    <span class="n">is_live</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">LiveSession</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="379">    <span class="n">home_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="380"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]:</span>
-</span><span data-line="381"><span class="w">    </span><span class="sd">"""Every registered session whose process is running, most urgent first.</span>
-</span><span data-line="382">
-</span><span data-line="383"><span class="sd">    Ordered by :data:`STATUSES` and then by how recently the status changed, so a roster</span>
-</span><span data-line="384"><span class="sd">    printed from this list reads top-down as: waiting on you, then working, then idle,</span>
-</span><span data-line="385"><span class="sd">    newest first within each.</span>
-</span><span data-line="386">
-</span><span data-line="387"><span class="sd">    ``home`` is the Claude Code config directory to read -- a synced copy of another</span>
-</span><span data-line="388"><span class="sd">    machine's works the same way, which is how one roster can cover several hosts.</span>
-</span><span data-line="389"><span class="sd">    ``is_alive`` decides whether a registry file still has a process behind it; for a</span>
-</span><span data-line="390"><span class="sd">    synced copy pass ``is_live=fresh_within(...)`` instead, which replaces the pid check</span>
-</span><span data-line="391"><span class="sd">    with a freshness rule. ``home_name`` is stamped on every record so a roster over</span>
-</span><span data-line="392"><span class="sd">    several homes can say where each row came from.</span>
-</span><span data-line="393"><span class="sd">    """</span>
-</span><span data-line="394">    <span class="n">root</span> <span class="o">=</span> <span class="n">claude_home</span><span class="p">(</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="395">    <span class="n">registry</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="s2">"sessions"</span>
-</span><span data-line="396">    <span class="k">if</span> <span class="ow">not</span> <span class="n">registry</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-</span><span data-line="397">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="398">    <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="399">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">registry</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
-</span><span data-line="400">        <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span> <span class="o">!=</span> <span class="s2">".json"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_PID_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="p">):</span>
-</span><span data-line="401">            <span class="k">continue</span>
-</span><span data-line="402">        <span class="n">rec</span> <span class="o">=</span> <span class="n">_read_json</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="403">        <span class="k">if</span> <span class="n">rec</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="404">            <span class="k">continue</span>
-</span><span data-line="405">        <span class="n">session</span> <span class="o">=</span> <span class="n">_session</span><span class="p">(</span><span class="n">rec</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">home_name</span><span class="o">=</span><span class="n">home_name</span><span class="p">)</span>
-</span><span data-line="406">        <span class="k">if</span> <span class="n">session</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="407">            <span class="k">continue</span>
-</span><span data-line="408">        <span class="k">if</span> <span class="n">is_live</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="409">            <span class="k">if</span> <span class="ow">not</span> <span class="n">is_live</span><span class="p">(</span><span class="n">session</span><span class="p">):</span>
-</span><span data-line="410">                <span class="k">continue</span>
-</span><span data-line="411">        <span class="k">elif</span> <span class="ow">not</span> <span class="n">is_alive</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">pid</span><span class="p">):</span>
-</span><span data-line="412">            <span class="k">continue</span>
-</span><span data-line="413">        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">session</span><span class="p">)</span>
-</span><span data-line="414">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_rank</span><span class="p">)</span></div>
+</span><span data-line="416"><span class="k">def</span><span class="w"> </span><span class="nf">live_sessions</span><span class="p">(</span>
+</span><span data-line="417">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="418">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="419">    <span class="n">is_alive</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">pid_alive</span><span class="p">,</span>
+</span><span data-line="420">    <span class="n">is_live</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">LiveSession</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="421">    <span class="n">home_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="422"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]:</span>
+</span><span data-line="423"><span class="w">    </span><span class="sd">"""Every registered session whose process is running, most urgent first.</span>
+</span><span data-line="424">
+</span><span data-line="425"><span class="sd">    Ordered by :data:`STATUSES` and then by how recently the status changed, so a roster</span>
+</span><span data-line="426"><span class="sd">    printed from this list reads top-down as: waiting on you, then working, then idle,</span>
+</span><span data-line="427"><span class="sd">    newest first within each.</span>
+</span><span data-line="428">
+</span><span data-line="429"><span class="sd">    ``home`` is the Claude Code config directory to read -- a synced copy of another</span>
+</span><span data-line="430"><span class="sd">    machine's works the same way, which is how one roster can cover several hosts.</span>
+</span><span data-line="431"><span class="sd">    ``is_alive`` decides whether a registry file still has a process behind it; for a</span>
+</span><span data-line="432"><span class="sd">    synced copy pass ``is_live=fresh_within(...)`` instead, which replaces the pid check</span>
+</span><span data-line="433"><span class="sd">    with a freshness rule. ``home_name`` is stamped on every record so a roster over</span>
+</span><span data-line="434"><span class="sd">    several homes can say where each row came from.</span>
+</span><span data-line="435"><span class="sd">    """</span>
+</span><span data-line="436">    <span class="n">root</span> <span class="o">=</span> <span class="n">claude_home</span><span class="p">(</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="437">    <span class="n">registry</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="s2">"sessions"</span>
+</span><span data-line="438">    <span class="k">if</span> <span class="ow">not</span> <span class="n">registry</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+</span><span data-line="439">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="440">    <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">LiveSession</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="441">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">registry</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
+</span><span data-line="442">        <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span> <span class="o">!=</span> <span class="s2">".json"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_PID_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="p">):</span>
+</span><span data-line="443">            <span class="k">continue</span>
+</span><span data-line="444">        <span class="n">rec</span> <span class="o">=</span> <span class="n">_read_json</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="445">        <span class="k">if</span> <span class="n">rec</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="446">            <span class="k">continue</span>
+</span><span data-line="447">        <span class="n">session</span> <span class="o">=</span> <span class="n">_session</span><span class="p">(</span><span class="n">rec</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">home_name</span><span class="o">=</span><span class="n">home_name</span><span class="p">)</span>
+</span><span data-line="448">        <span class="k">if</span> <span class="n">session</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="449">            <span class="k">continue</span>
+</span><span data-line="450">        <span class="k">if</span> <span class="n">is_live</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="451">            <span class="k">if</span> <span class="ow">not</span> <span class="n">is_live</span><span class="p">(</span><span class="n">session</span><span class="p">):</span>
+</span><span data-line="452">                <span class="k">continue</span>
+</span><span data-line="453">        <span class="k">elif</span> <span class="ow">not</span> <span class="n">is_alive</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">pid</span><span class="p">):</span>
+</span><span data-line="454">            <span class="k">continue</span>
+</span><span data-line="455">        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">session</span><span class="p">)</span>
+</span><span data-line="456">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_rank</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -664,7 +712,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=b6dec7a9"></script>
+      <script src="../../_static/documentation_options.js?v=81264dc3"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

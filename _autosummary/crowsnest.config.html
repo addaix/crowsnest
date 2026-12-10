@@ -172,6 +172,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.config.GuardSettings"><code class="docutils literal notranslate"><span class="pre">GuardSettings</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.config.Home"><code class="docutils literal notranslate"><span class="pre">Home</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.config.Home.account"><code class="docutils literal notranslate"><span class="pre">Home.account</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.config.Home.link_scheme"><code class="docutils literal notranslate"><span class="pre">Home.link_scheme</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.config.Home.liveness"><code class="docutils literal notranslate"><span class="pre">Home.liveness</span></code></a></li>
 </ul>
 </li>
@@ -478,7 +479,7 @@ memory (<a class="reference internal" href="crowsnest.guard.html#crowsnest.guard
 
 <dl class="py class">
 <dt class="sig sig-object py" id="crowsnest.config.Home">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.config.</span></span><span class="sig-name descname"><span class="pre">Home</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fresh_seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3600.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">liveness</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">account</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/config.html#Home"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.config.Home" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.config.</span></span><span class="sig-name descname"><span class="pre">Home</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fresh_seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3600.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">liveness</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">account</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">link_scheme</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'https'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/config.html#Home"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.config.Home" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>One Claude Code config directory to read, and how to judge liveness in it.</p>
 <dl class="field-list simple">
@@ -488,6 +489,18 @@ memory (<a class="reference internal" href="crowsnest.guard.html#crowsnest.guard
 <span class="sig-name descname"><span class="pre">account</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="headerlink" href="#crowsnest.config.Home.account" title="Link to this definition">#</a></dt>
 <dd><p>The account’s name as the person says it (<code class="docutils literal notranslate"><span class="pre">iqc</span></code>), where it differs from the
 home’s name; a claim on a private repository shows it (<a class="reference internal" href="crowsnest.ghclaims.html#module-crowsnest.ghclaims" title="crowsnest.ghclaims"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.ghclaims</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="crowsnest.config.Home.link_scheme">
+<span class="sig-name descname"><span class="pre">link_scheme</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'https'</span></span><a class="headerlink" href="#crowsnest.config.Home.link_scheme" title="Link to this definition">#</a></dt>
+<dd><p>a browser’s own
+(<code class="docutils literal notranslate"><span class="pre">x-safari-https</span></code>) opens the link in the browser signed in to this account.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The scheme this home’s session links are printed with (#563)</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py attribute">
@@ -862,7 +875,7 @@ a key the table does not know, is an error, as in <code class="docutils literal 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=b6dec7a9"></script>
+      <script src="../_static/documentation_options.js?v=81264dc3"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
