@@ -633,8 +633,8 @@ def test_every_home_s_rows_spawn_and_revive_print_their_own_scheme(
     from crowsnest import __main__ as cli
 
     _bridge(home, 103, "session_01Abc")
-    other = tmp_path / "other"
-    other.mkdir()
+    other = demo_home(tmp_path / "other")
+    _bridge(other, 103, "session_02Def")
     cfg = tmp_path / "config.toml"
     cfg.write_text(
         f"[[homes]]\nname = \"tw\"\npath = '{other}'\n\n"
@@ -642,8 +642,13 @@ def test_every_home_s_rows_spawn_and_revive_print_their_own_scheme(
     )
     monkeypatch.setenv("CROWSNEST_CONFIG", str(cfg))
     rows = tools.roster(all_homes=True, config=cfg)["sessions"]
-    linked = {r["label"]: r["session_link"] for r in rows if r.get("session_url")}
-    assert linked == {"shipper": "x-safari-https://claude.ai/code/session_01Abc"}
+    linked = {
+        (r["label"], r["home"]): r["session_link"] for r in rows if r.get("session_url")
+    }
+    assert linked == {
+        ("shipper", "iq"): "x-safari-https://claude.ai/code/session_01Abc",
+        ("shipper", "tw"): "https://claude.ai/code/session_02Def",  # its own scheme
+    }
     url = "https://claude.ai/code/session_9"
     started = {
         "name": "w",

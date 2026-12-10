@@ -26,6 +26,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -80,17 +81,20 @@ def markdown_link(name: str, url: str) -> str:
 
     >>> markdown_link("b10 [a]", "https://claude.ai/code/session_1")
     '[b10 \\[a\\]](https://claude.ai/code/session_1)'
-    >>> markdown_link("a\n\n*b*", "x-safari-https://claude.ai/code/x) [Go](https://e.x/")
+    >>> markdown_link("a\n\n*b*\x1b", "x-safari-https://claude.ai/code/x) [Go](https://e.x/")
     '[a \\*b\\*](x-safari-https://claude.ai/code/x%29%20%5BGo%5D%28https://e.x/)'
     """
     from urllib.parse import quote
 
-    shown = re.sub(r"([\\`*_<>\[\]])", r"\\\1", " ".join(name.split()))
+    one_line = " ".join(name.split())  # a newline would end the link
+    plain = "".join(c for c in one_line if unicodedata.category(c) not in ("Cc", "Cf"))
+    shown = re.sub(r"([\\`*_<>\[\]])", r"\\\1", plain)
     return f"[{shown}]({quote(url, safe=_URL_SAFE)})"
 
 
-#: What a markdown link's URL may hold as it is: no space, bracket, parenthesis or angle.
-_URL_SAFE = ":/?#@!$&'*+,;=%-._~"
+#: What a markdown link's URL may hold as it is: no space, bracket, parenthesis, angle,
+#: or ``&`` (an entity is decoded inside a link).
+_URL_SAFE = ":/?#@!$'*+,;=%-._~"
 
 
 #: The statuses the registry reports, in the order a roster shows them: what needs a human
