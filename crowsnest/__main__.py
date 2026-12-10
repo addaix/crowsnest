@@ -347,23 +347,32 @@ def _model_cell(row: dict) -> str:
     return f"{model}*" if model and row.get("model_source") == "settings" else model
 
 
-def serve(*, host: str = "127.0.0.1", port: int = 8765, beyond_loopback: bool = False):
+def serve(
+    *,
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    beyond_loopback: bool = False,
+    allow_host: str = "",
+):
     """Serve the fleet's pages live on this machine, installable as an app (#582).
 
     `/` is the relations page, made per request; `/annals/` is annals' own app; `/loops/`
     is the openloops dashboard, kept a minute. Open the address it prints and use the
-    browser's "Install as app". It listens on loopback only: another `--host` needs
-    `--beyond-loopback`, since nothing here asks who is reading. Needs the `local` extra
-    (`pip install 'crowsnest[local]'`); the annals and loops pages need those packages.
+    browser's "Install as app". It listens on loopback only and answers only requests
+    naming a loopback host. Another `--host` needs `--beyond-loopback`; it then answers
+    that host and the names in `--allow-host` (comma-separated), and leaves annals out,
+    since nothing here asks who is reading. Needs the `local` extra (`pip install 'crowsnest[local]'`); the
+    annals and loops pages need those packages.
     """
     from crowsnest import local_app
 
-    host = local_app.check_host(host, beyond_loopback=beyond_loopback)
-    print(
-        f"crowsnest: serving {local_app.address(host, port)} (Ctrl-C stops it)",
-        flush=True,
+    local_app.serve(
+        host=host,
+        port=port,
+        beyond_loopback=beyond_loopback,
+        allowed_hosts=tuple(_csv(allow_host)),
+        announce=lambda line: print(line, flush=True),
     )
-    local_app.serve(host=host, port=port, beyond_loopback=beyond_loopback)
 
 
 def link(session: str, *, home: str | None = None, all_homes: bool = False) -> str:

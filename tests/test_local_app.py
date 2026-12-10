@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from crowsnest import local_app
 from crowsnest.__main__ import main
 
+LOCAL = "http://127.0.0.1:8765"
 PAGE = "<!doctype html><html><head><title>{}</title></head><body>{}</body></html>"
 
 
@@ -40,7 +41,7 @@ def client(**kw):
     kw.setdefault("loops", lambda: PAGE.format("loops", "the loops"))
     kw.setdefault("annals", stub_annals())
     kw.setdefault("start", at_once)
-    return TestClient(local_app.mk_app(**kw))
+    return TestClient(local_app.mk_app(**kw), base_url=LOCAL)
 
 
 def test_each_route_serves_its_tool_s_page_with_the_manifest_in_its_head():
@@ -119,62 +120,127 @@ def test_a_page_s_error_is_escaped():
 
 
 def test_it_binds_to_loopback_by_default_and_refuses_another_address_unless_meant():
-    ran = []
+    ran, said = [], []
 
     def run(app, **kw):
         ran.append(kw)
 
-    local_app.serve(app=FastAPI(), run=run)
-    assert ran[-1]["host"] == "127.0.0.1"
+    local_app.serve(app=FastAPI(), run=run, announce=said.append)
+    assert ran[-1]["host"] == "127.0.0.1" and said == [
+        "crowsnest: serving http://127.0.0.1:8765/ (Ctrl-C stops it)"
+    ]
     for host in ("0.0.0.0", "192.168.1.5", "example.org", "::"):
         with pytest.raises(ValueError, match="loopback only"):
-            local_app.serve(host=host, app=FastAPI(), run=run)
+            local_app.serve(host=host, app=FastAPI(), run=run, announce=said.append)
     assert len(ran) == 1
-    local_app.serve(host="0.0.0.0", beyond_loopback=True, app=FastAPI(), run=run)
-    assert ran[-1]["host"] == "0.0.0.0"
-    assert local_app.check_host("127.0.0.2") == "127.0.0.2"
+    for host in ("127.0.0.2", "LOCALHOST", "[::1]", "::ffff:127.0.0.1"):
+        assert local_app.check_host(host) == host
 
 
-def test_the_cli_refuses_a_non_loopback_host_before_serving(monkeypatch, capsys):
+def test_beyond_loopback_answers_only_named_hosts_and_leaves_annals_out():
+    ran = []
+    local_app.serve(
+        host="0.0.0.0",
+        beyond_loopback=True,
+        allowed_hosts=("box.lan",),
+        run=lambda app, **kw: ran.append(app),
+        announce=lambda line: None,
+    )
+    c = TestClient(ran[0], base_url="http://box.lan:8765")
+    annals = c.get("/annals/")
+    assert annals.status_code == 503 and "own login" in annals.text
+    other = TestClient(ran[0], base_url="http://elsewhere.example:8765")
+    assert other.get("/manifest.webmanifest").status_code == 400
+
+
+def test_a_page_elsewhere_that_points_its_name_here_is_refused():
+    """Review of #582: DNS rebinding would read the sessions' words, and write annals."""
+    c = client()
+    for host in ("rebind.attacker.example:8765", "127.0.0.1.attacker.example", ""):
+        for path in ("/", "/loops/", "/annals/", "/manifest.webmanifest"):
+            got = c.get(path, headers={"host": host})
+            assert got.status_code == 400, (host, path)
+    for host in ("127.0.0.1:8765", "localhost:8765", "[::1]:8765", "LOCALHOST"):
+        assert c.get("/", headers={"host": host}).status_code == 200, host
+
+
+def test_every_answer_is_kept_off_disk_and_out_of_frames():
+    c = client()
+    for path in ("/", "/loops/", "/annals/", "/annals/d/x", "/icon-192.png"):
+        got = c.get(path)
+        assert got.headers["cache-control"] == "no-store", path
+        assert got.headers["x-frame-options"] == "DENY", path
+        assert "frame-ancestors 'none'" in got.headers["content-security-policy"]
+    assert c.head("/").status_code == 200 and c.head("/loops/").status_code == 200
+
+
+def test_the_cli_goes_through_the_one_serve_path(monkeypatch, capsys):
+    import sys
+    import types
+
     served = []
-    monkeypatch.setattr(local_app, "serve", lambda **kw: served.append(kw))
+    fake = types.SimpleNamespace(run=lambda app, **kw: served.append(kw))
+    monkeypatch.setitem(sys.modules, "uvicorn", fake)
+    monkeypatch.setattr(local_app, "mk_app", lambda **kw: FastAPI())
     with pytest.raises(SystemExit) as stopped:
         main(["serve", "--host", "0.0.0.0"])
     assert stopped.value.code != 0 and not served
     assert "loopback only" in capsys.readouterr().err
     main(["serve", "--port", "9001"])
-    assert served == [{"host": "127.0.0.1", "port": 9001, "beyond_loopback": False}]
+    assert served == [{"host": "127.0.0.1", "port": 9001, "log_level": "warning"}]
     assert "http://127.0.0.1:9001/" in capsys.readouterr().out
 
 
 def test_a_slow_page_never_holds_a_request_a_stale_copy_is_served_meanwhile():
     """#582's open question: the dashboard took 56 s to make, per request."""
+    import time
+
     pending, now, made = [], [0.0], []
 
     def loops():
         made.append(1)
         return PAGE.format("l", f"made {len(made)}")
 
-    c = client(loops=loops, start=pending.append, loops_wait_s=0, clock=lambda: now[0])
+    c = client(loops=loops, start=pending.append, loops_wait_s=5, clock=lambda: now[0])
+    asked = time.monotonic()
     first = c.get("/loops/")
     assert first.status_code == 202 and 'http-equiv="refresh"' in first.text
     assert len(pending) == 1
-    c.get("/loops/")
-    assert len(pending) == 1  # one at a time
     pending.pop()()
     assert "made 1" in c.get("/loops/").text
     now[0] = 61
-    assert "made 1" in c.get("/loops/").text  # stale, served at once
-    assert len(pending) == 1
+    asked = time.monotonic()
+    stale = c.get("/loops/")
+    assert "made 1" in stale.text and time.monotonic() - asked < 1  # not the 5 s wait
+    c.get("/loops/")
+    assert len(pending) == 1  # one at a time
     pending.pop()()
     assert "made 2" in c.get("/loops/").text
 
 
+def test_a_make_that_hangs_is_given_up_for_a_new_try():
+    pending, now = [], [0.0]
+    c = client(
+        loops=lambda: PAGE.format("l", "x"),
+        start=pending.append,
+        loops_wait_s=0,
+        clock=lambda: now[0],
+    )
+    c.get("/loops/")
+    now[0] = local_app.MAKE_DEADLINE_S - 1
+    c.get("/loops/")
+    assert len(pending) == 1  # still waiting on the first
+    now[0] = local_app.MAKE_DEADLINE_S + 1
+    c.get("/loops/")
+    assert len(pending) == 2  # the first is given up
+    pending[0]()  # a late answer is still a page
+    assert "x" in c.get("/loops/").text
+
+
 def test_a_slow_page_that_fails_says_so_once_and_is_tried_again():
-    pending, tries = [], []
+    pending = []
 
     def loops():
-        tries.append(1)
         raise RuntimeError("gh: not signed in")
 
     c = client(loops=loops, start=pending.append, loops_wait_s=0)
@@ -185,11 +251,25 @@ def test_a_slow_page_that_fails_says_so_once_and_is_tried_again():
     assert c.get("/loops/").status_code == 202 and len(pending) == 1  # tried again
 
 
+def test_a_failure_made_at_once_is_told_at_once():
+    import time
+
+    def loops():
+        raise SystemExit(3)
+
+    c = client(loops=loops, loops_wait_s=5)  # made in the request's own thread
+    asked = time.monotonic()
+    got = c.get("/loops/")
+    assert got.status_code == 500 and "SystemExit" in got.text
+    assert time.monotonic() - asked < 1
+
+
 def test_the_real_annals_app_mounts_without_a_redirect_loop(tmp_path):
     api = pytest.importorskip("annals.api")
     app = api.mk_app(data_dir=tmp_path, base_path="/annals", links=[])
     c = client(annals=app)
     got = c.get("/annals/")
+    assert got.headers["cache-control"] == "no-store"
     assert got.status_code == 200 and "<html" in got.text.lower()
     assert c.get("/annals", follow_redirects=False).headers["location"] == "/annals/"
     assert "the map" in c.get("/").text  # this app's root, not annals' redirect

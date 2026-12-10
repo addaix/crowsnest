@@ -549,7 +549,7 @@ crowsnest serve            # http://127.0.0.1:8765/ , then the browser's "Instal
 
 `crowsnest serve` is one local web app for the fleet's pages, each made by its own tool when you open it: the relations page at `/`, annals at `/annals/` (its own app, mounted), and the openloops dashboard at `/loops/`. The dashboard asks GitHub and takes about a minute to make, so it is kept a minute and an older copy is shown while a fresh one is made; a first visit says it is on its way and reloads itself. The app carries a web-app manifest and icons, so the browser installs it as a shortcut that opens the relations page. A tool that is not installed answers its page with how to install it.
 
-It listens on `127.0.0.1` only: the pages hold your sessions' words and nothing here asks who is reading, so another `--host` is refused unless you add `--beyond-loopback`.
+It listens on `127.0.0.1` only, and answers only a request that names a loopback host: the pages hold your sessions' words and nothing here asks who is reading, and a web page elsewhere could otherwise point its own name at this port (DNS rebinding) and read them. No answer is kept in the browser's cache or shown in another site's frame. Another `--host` is refused unless you add `--beyond-loopback`; the app then answers that host and the names you give with `--allow-host`, and leaves annals out, since annals refuses to be served open without its own login.
 
 ## Being told instead of polling
 

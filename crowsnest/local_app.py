@@ -48,7 +48,13 @@ LOOPS_CACHE_S = 60.0
 LOOPS_FIRST_WAIT_S = 5.0
 #: How often a page that is being made reloads itself.
 MAKING_RELOAD_S = 10
+#: How long a page may take to make before a new try starts beside it (a hung ``gh``).
+MAKE_DEADLINE_S = 600.0
 APP_NAME = "crow's nest"
+#: Why ``/annals/`` is empty when this app was built without it.
+ANNALS_OFF = (
+    "annals is not served here: beyond loopback it needs its own login (annals serve)"
+)
 #: The pages' links to each other, as the relations page's ``nav`` takes them.
 NAV = (("annals", "/annals/"), ("open loops", "/loops/"), ("relations", "/"))
 ICON_SIZES = (192, 512)
@@ -78,7 +84,7 @@ def check_host(host: str, *, beyond_loopback: bool = False) -> str:
     >>> check_host("0.0.0.0", beyond_loopback=True)
     '0.0.0.0'
     """
-    if host == "localhost" or _is_loopback(host) or beyond_loopback:
+    if _is_loopback(host) or beyond_loopback:
         return host
     raise ValueError(
         f"crowsnest serve listens on loopback only: {host!r} would let others on the "
@@ -88,10 +94,59 @@ def check_host(host: str, *, beyond_loopback: bool = False) -> str:
 
 
 def _is_loopback(host: str) -> bool:
+    """``localhost`` or a loopback address, as annals reads one (brackets, a scope and an
+    IPv4-mapped form allowed).
+
+    >>> [_is_loopback(h) for h in ("LOCALHOST", "[::1]", "::1%lo", "::ffff:127.0.0.1")]
+    [True, True, True, True]
+    >>> [_is_loopback(h) for h in ("0.0.0.0", "attacker.example", "")]
+    [False, False, False]
+    """
+    host = host.strip().lower()
+    if host == "localhost":
+        return True
     try:
-        return ipaddress.ip_address(host).is_loopback
+        ip = ipaddress.ip_address(host.strip("[]").partition("%")[0])
     except ValueError:
         return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_loopback
+
+
+def host_of(header: str) -> str:
+    """The name in a ``Host`` header, without its port or brackets, lower-cased.
+
+    >>> host_of("[::1]:8765"), host_of("LocalHost:80"), host_of("a.example"), host_of("")
+    ('::1', 'localhost', 'a.example', '')
+    """
+    host = header.strip().lower()
+    if host.startswith("["):
+        return host[1 : host.find("]")] if "]" in host else ""
+    return host.rpartition(":")[0] if host.count(":") == 1 else host
+
+
+def host_allowed(header: str, allowed: tuple[str, ...] = ()) -> bool:
+    """Whether a request naming ``header`` as its host is one this app answers: a loopback
+    name or address, or one of ``allowed``. Any other name is a page elsewhere that made
+    its own name point here (DNS rebinding) and would read the sessions' words.
+
+    >>> host_allowed("127.0.0.1:8765"), host_allowed("rebind.attacker.example:8765")
+    (True, False)
+    >>> host_allowed("box.lan:8765", ("box.lan",))
+    True
+    """
+    host = host_of(header)
+    return bool(host) and (_is_loopback(host) or host in {h.lower() for h in allowed})
+
+
+#: Every answer's headers: the pages hold the sessions' words, so no browser keeps them
+#: on disk and no other site may frame them.
+PRIVATE_HEADERS = {
+    "Cache-Control": "no-store",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+}
 
 
 @cache
@@ -236,35 +291,47 @@ def _kept(
     clock: Callable[[], float],
     wait_s: float,
     start: Callable[[Callable[[], None]], None] = _in_thread,
+    deadline_s: float = MAKE_DEADLINE_S,
 ) -> Callable[[], str | None]:
     """``make``'s page, kept ``seconds``, and never a long wait (#582: the openloops
     dashboard took 56 s to make). Past ``seconds`` the kept page is still served while
-    ``start`` makes a fresh one, one at a time. With no page yet a request waits up to
-    ``wait_s`` for the first, then gets ``None`` (its route says the page is being made).
-    A failure with no page to show is raised to the request that finds it, once; with a
-    page, the page stays and the next request past ``seconds`` tries again."""
+    ``start`` makes a fresh one, one at a time; one that has run ``deadline_s`` is given
+    up for a new try (a hung ``gh`` must not freeze the page). With no page yet a request
+    waits up to ``wait_s`` for the first, then gets ``None`` (its route says the page is
+    being made). A failure with no page to show is raised to the request that finds it,
+    once; with a page, the page stays and the next request past ``seconds`` tries again.
+    The page states when it was made, so a kept copy never passes for a new one."""
     lock = threading.RLock()
-    state: dict = {"page": None, "at": None, "error": None, "making": None}
+    state: dict = {"page": None, "at": None, "error": None, "making": None, "since": 0.0}
 
     def refresh(done: threading.Event) -> None:
         try:
             page = make()
-        except Exception as exc:  # noqa: BLE001 -- shown to the next request
+        except BaseException as exc:  # noqa: BLE001 -- a thread's SystemExit would vanish
             with lock:
-                state["error"] = exc
+                if state["making"] is done:
+                    state["error"] = (
+                        exc
+                        if isinstance(exc, Exception)
+                        else RuntimeError(f"{type(exc).__name__} while making the page")
+                    )
         else:
             with lock:
                 state.update(page=page, at=clock(), error=None)
         finally:
             with lock:
-                state["making"] = None
+                if state["making"] is done:
+                    state["making"] = None
             done.set()
 
     def making() -> threading.Event:
-        if state["making"] is None:
-            done = state["making"] = threading.Event()
-            start(lambda: refresh(done))
-        return state["making"] or threading.Event()
+        running = state["making"]
+        if running is not None and clock() - state["since"] < deadline_s:
+            return running
+        done = state["making"] = threading.Event()
+        state["since"] = clock()
+        start(lambda: refresh(done))
+        return done
 
     def failed() -> Exception | None:
         error, state["error"] = state["error"], None
@@ -298,15 +365,37 @@ def mk_app(
     start: Callable[[Callable[[], None]], None] = _in_thread,
     clock: Callable[[], float] = time.monotonic,
     name: str = APP_NAME,
+    allowed_hosts: tuple[str, ...] = (),
 ):
     """The local app (#582). ``relations`` and ``loops`` are ``() -> html`` (defaults:
-    :func:`dflt_relations`, :func:`dflt_loops`); ``annals`` is an ASGI app to mount at
-    ``/annals`` (default :func:`dflt_annals`; ``False``: none). A renderer that raises
-    answers its route with a 500 page naming the error, never a crash of the app."""
+    :func:`dflt_relations`, :func:`dflt_loops`); ``annals`` is annals' app, whose routes
+    carry ``/annals`` (default :func:`dflt_annals`; ``False``: none). A renderer that
+    raises answers its route with a 500 page naming the error, never a crash of the app.
+
+    Every request, annals' included, must name a loopback host or one of
+    ``allowed_hosts`` (:func:`host_allowed`: a page elsewhere that points its own name
+    here gets 400), and every answer carries :data:`PRIVATE_HEADERS`."""
     from fastapi import FastAPI
-    from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+    from fastapi.responses import (
+        HTMLResponse,
+        JSONResponse,
+        PlainTextResponse,
+        RedirectResponse,
+        Response,
+    )
 
     app = FastAPI(title=name, docs_url=None, redoc_url=None, openapi_url=None)
+    allowed = tuple(allowed_hosts)
+
+    @app.middleware("http")
+    async def private(request, call_next):
+        if not host_allowed(request.headers.get("host", ""), allowed):
+            answer = PlainTextResponse("not a host this app answers to", 400)
+        else:
+            answer = await call_next(request)
+        answer.headers.update(PRIVATE_HEADERS)
+        return answer
+
     make_relations = relations or dflt_relations
     make_loops = _kept(
         loops or dflt_loops,
@@ -335,7 +424,7 @@ def mk_app(
             return HTMLResponse(with_head_links(making_page(tool)), 202)
         return HTMLResponse(with_head_links(page))
 
-    @app.get("/", response_class=HTMLResponse)
+    @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
     def relations_route():
         return page_of(make_relations, "relations", "crowsnest")
 
@@ -343,7 +432,7 @@ def mk_app(
     def loops_bare():
         return RedirectResponse("/loops/")
 
-    @app.get("/loops/", response_class=HTMLResponse)
+    @app.api_route("/loops/", methods=["GET", "HEAD"], response_class=HTMLResponse)
     def loops_route():
         return page_of(make_loops, "open loops", "openloops")
 
@@ -363,11 +452,14 @@ def mk_app(
         app.add_api_route(f"/icon-{size}.png", png_route, methods=["GET"])
 
     mounted = dflt_annals() if annals is None else annals or None
+    annals_why = "" if annals is not False else ANNALS_OFF
     if mounted is None:
 
         @app.get("/annals/", response_class=HTMLResponse)
         def annals_missing():
-            return HTMLResponse(missing_page("annals", extra="annals"), 503)
+            return HTMLResponse(
+                missing_page("annals", extra="annals", why=annals_why), 503
+            )
 
         @app.get("/annals", include_in_schema=False)
         def annals_bare():
@@ -396,11 +488,17 @@ def serve(
     host: str = DFLT_HOST,
     port: int = DFLT_PORT,
     beyond_loopback: bool = False,
+    allowed_hosts: tuple[str, ...] = (),
     app=None,
     run: Callable | None = None,
+    announce: Callable[[str], None] = print,
 ) -> None:
-    """Run the app until interrupted. ``run`` is ``uvicorn.run`` unless given (a test
-    passes its own)."""
+    """Run the app until interrupted; ``announce`` says where first. ``run`` is
+    ``uvicorn.run`` unless given (a test passes its own).
+
+    Beyond loopback (``beyond_loopback``) the app answers only the names in
+    ``allowed_hosts`` besides loopback ones, and annals is left out: annals refuses to be
+    served open beyond loopback without its own login, and this app has none."""
     host = check_host(host, beyond_loopback=beyond_loopback)
     if run is None:
         try:
@@ -410,4 +508,11 @@ def serve(
                 "crowsnest serve needs the local extra: pip install 'crowsnest[local]'"
             ) from exc
         run = uvicorn.run
-    run(app or mk_app(), host=host, port=port, log_level="warning")
+    if app is None:
+        here = _is_loopback(host)
+        app = mk_app(
+            annals=None if here else False,
+            allowed_hosts=() if here else (host, *allowed_hosts),
+        )
+    announce(f"crowsnest: serving {address(host, port)} (Ctrl-C stops it)")
+    run(app, host=host, port=port, log_level="warning")
