@@ -423,7 +423,7 @@ systemctl daemon-reload && systemctl enable --now crowsnest-guard.timer
 journalctl -u crowsnest-guard -n 40     # what it would close, and why it keeps the rest
 ```
 
-On a Mac, where there is no systemd, whenthen runs it instead (#381): `crowsnest guard schedule -d` shows the job, then `crowsnest guard schedule --confirmed-by <who asked>` adds it. Because a tick in `apply` mode ends sessions, the job needs to say who asked for it. `whenthen runs crowsnest-guard` lists its runs, and `whenthen rm crowsnest-guard` stops it. One runner is enough: `guard schedule` refuses beside an active systemd timer and `guard units` beside a whenthen job, and should both run anyway (a job added by hand, say), each runner's tick says so in its output and in `last.json` (the timer's asks whenthen, whenthen's asks systemd; a tick you run by hand says nothing), and the guard's `notify` topic gets one push for it.
+On a Mac, where there is no systemd, whenthen runs it instead (#381): `crowsnest guard schedule -d` shows the job, then `crowsnest guard schedule --confirmed-by <who asked>` adds it. Because a tick in `apply` mode ends sessions, the job needs to say who asked for it. `whenthen runs crowsnest-guard` lists its runs, and `whenthen rm crowsnest-guard` stops it. One runner is enough: `guard schedule` refuses beside an active systemd timer and `guard units` beside a whenthen job, and should both run anyway (a `crowsnest-guard` job added by hand, say), each runner's tick says so in its output and in `last.json` (the timer's asks whenthen, whenthen's asks systemd; a tick you run by hand says nothing), and the guard's `notify` topic gets one push for it.
 
 ```toml
 [guard]

@@ -3027,8 +3027,7 @@ def test_a_push_that_failed_is_tried_at_the_next_tick(tmp_path, monkeypatch):
 def test_one_runner_leaves_the_tick_as_it_was(tmp_path, monkeypatch):
     monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
     monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
-    monkeypatch.delenv("INVOCATION_ID", raising=False)
-    out = guard.tick(settings=GuardSettings(reap="off"))
+    out = guard.tick(settings=GuardSettings(reap="off"), double_runner_of=lambda: None)
     assert "double_runner" not in out and "double_runner_pushed" not in out
     unit = lambda: "0::/system.slice/crowsnest-guard.service"  # noqa: E731
     assert guard.double_runner(environ={}, cgroup=unit, job=lambda: "") == ""
@@ -3045,15 +3044,38 @@ def test_the_runners_take_turns_and_the_spell_is_pushed_once(tmp_path, monkeypat
     monkeypatch.setattr(guard, "notify", lambda *a, **k: pushes.append(1) or True)
     settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
     unit = lambda: "0::/system.slice/crowsnest-guard.service"  # noqa: E731
-    by_systemd = lambda: guard.double_runner(  # noqa: E731
+    by_systemd = lambda: guard.runner_verdict(  # noqa: E731
         environ={}, cgroup=unit, job=lambda: "running"
     )
-    by_whenthen = lambda: guard.double_runner(  # noqa: E731
+    by_whenthen = lambda: guard.runner_verdict(  # noqa: E731
         environ={"WHENTHEN_JOB": "crowsnest-guard"}, cgroup=str, timer=lambda: True
     )
     for runner in (by_systemd, by_whenthen, lambda: None) * 3:
         guard.tick(settings=settings, double_runner_of=runner)
     assert pushes == [1]
+
+
+def test_a_runner_blind_to_the_other_cannot_end_the_spell(tmp_path, monkeypatch):
+    """Review 2: whenthen not importable where the timer's tick runs says "alone"."""
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    pushes = []
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: pushes.append(1) or True)
+    settings = GuardSettings(notify="https://ntfy.example/t")
+    say = lambda by, why, t: guard._say_double_runner_once(  # noqa: E731
+        why, by=by, settings=settings, now=t
+    )
+    for t in range(0, 3000, 300):  # whenthen sees two, the blind timer says alone
+        say("whenthen", "two", t)
+        say("systemd", "", t + 150)
+    assert pushes == [1]
+    # the whenthen job is removed: its last "two" ages out, the spell ends ...
+    late = 3000 + guard.VERDICT_FRESH_S + 1
+    say("systemd", "", late)
+    assert not json.loads((tmp_path / "guard" / "double_runner.json").read_text()).get(
+        "pushed"
+    )
+    say("whenthen", "two", late + 300)  # ... and a new spell is pushed again
+    assert pushes == [1, 1]
 
 
 def test_a_bad_state_file_never_breaks_the_tick(tmp_path, monkeypatch):
