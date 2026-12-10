@@ -2634,6 +2634,7 @@ def tick(
     config: str | Path | None = None,
     settings: GuardSettings | None = None,
     nice: int = 0,
+    double_runner_of: Callable[[], str] | None = None,
 ) -> dict:
     """What the timer runs: the OOM pass, the reaper in ``[guard] reap``'s mode, then the
     memory-pressure proposal when ``[guard] pressure_below_percent`` is set
@@ -2645,6 +2646,10 @@ def tick(
 
     ``"report"`` (the default) plans and closes nothing; ``"apply"`` closes; ``"off"``
     skips the reaper. The last result is kept at ``data_dir()/guard/last.json``.
+
+    A second runner (systemd's timer *and* whenthen's job, #552) is noted as
+    ``double_runner`` and pushed once per spell (:func:`double_runner`, the seam
+    ``double_runner_of``).
     """
     settings = guard_settings(path=config) if settings is None else settings
     sessions = _local_sessions(home=home, config=config, is_alive=claude_alive)
@@ -2681,6 +2686,12 @@ def tick(
             out["pressure"] = _pressure(
                 settings, home=home, config=config, reaped=out.get("reap")
             )
+    twice = (double_runner if double_runner_of is None else double_runner_of)()
+    if twice:
+        out["double_runner"] = twice
+    pushed = _say_double_runner_once(twice, settings=settings)
+    if pushed is not None:
+        out["double_runner_pushed"] = pushed
     last = data_dir() / "guard" / "last.json"
     try:
         last.parent.mkdir(parents=True, exist_ok=True)
@@ -2754,6 +2765,56 @@ def whenthen_guard_job(*, jobs=None, belongs=None) -> str:
         return "paused" if job.get("paused") else "running"
     except Exception:  # noqa: BLE001 - there but unreadable: it may still run
         return "running"
+
+
+def double_runner(
+    *,
+    environ: Mapping[str, str] | None = None,
+    job: Callable[[], str] | None = None,
+) -> str:
+    """Why two runners tick the guard, or ``""`` (#552): a tick systemd started
+    (``INVOCATION_ID`` is set in a unit's environment) while whenthen also holds a
+    running :data:`GUARD_JOB` here. ``guard schedule`` and ``guard units`` refuse to make
+    that pair; this catches the ways round them (a job added by hand, a ``systemctl``
+    that could not be asked, a warning nobody read).
+
+    >>> double_runner(environ={}, job=lambda: "running")
+    ''
+    >>> double_runner(environ={"INVOCATION_ID": "x"}, job=lambda: "paused")
+    ''
+    >>> double_runner(environ={"INVOCATION_ID": "x"}, job=lambda: "running")[:44]
+    'the systemd timer and the whenthen job crows'
+    """
+    environ = os.environ if environ is None else environ
+    if not environ.get("INVOCATION_ID"):
+        return ""
+    if (whenthen_guard_job if job is None else job)() != "running":
+        return ""
+    return (
+        f"the systemd timer and the whenthen job {GUARD_JOB} both run the guard; "
+        f"keep one: `whenthen rm {GUARD_JOB}`, or "
+        "`systemctl disable --now crowsnest-guard.timer`"
+    )
+
+
+def _say_double_runner_once(why: str, *, settings: GuardSettings) -> bool | None:
+    """Push ``why`` once per spell of two runners, kept in ``guard/double_runner.json``
+    (removed when the spell ends, so the next one is pushed again); a push that failed
+    is tried at the next tick. ``None`` when nothing was to be pushed."""
+    state = data_dir() / "guard" / "double_runner.json"
+    if not why:
+        with contextlib.suppress(OSError):
+            state.unlink()
+        return None
+    with contextlib.suppress(OSError, ValueError):
+        if json.loads(state.read_text()).get("pushed"):
+            return None
+    url = notify_url(settings.notify)
+    pushed = bool(url) and notify(url, "crowsnest guard runs twice", why)
+    with contextlib.suppress(OSError):
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps({"since": time.time(), "why": why, "pushed": pushed}))
+    return pushed
 
 
 def schedule_tick(

@@ -2983,3 +2983,61 @@ def test_the_cli_warns_on_stderr_and_keeps_stdout_pipe_safe(monkeypatch, capsys)
     out = capsys.readouterr()
     assert "warning: whenthen already runs the guard" in out.err
     assert "whenthen" not in out.out and "crowsnest-guard.timer" in out.out
+
+
+def test_two_runners_are_noted_every_tick_and_pushed_once_a_spell(tmp_path, monkeypatch):
+    """#552: systemd's timer and a whenthen guard job both ticking."""
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    pushes = []
+    monkeypatch.setattr(
+        guard, "notify", lambda url, title, body, **k: pushes.append(body) or True
+    )
+    settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
+    why = guard.double_runner(environ={"INVOCATION_ID": "x"}, job=lambda: "running")
+    twice = lambda: why  # noqa: E731
+
+    first = guard.tick(settings=settings, double_runner_of=twice)
+    again = guard.tick(settings=settings, double_runner_of=twice)
+    assert first["double_runner"] == again["double_runner"] == why
+    assert first["double_runner_pushed"] is True and "double_runner_pushed" not in again
+    assert pushes == [why] and "whenthen rm crowsnest-guard" in why
+    last = json.loads((tmp_path / "guard" / "last.json").read_text())
+    assert last["double_runner"] == why
+
+    ended = guard.tick(settings=settings, double_runner_of=lambda: "")
+    assert "double_runner" not in ended
+    guard.tick(settings=settings, double_runner_of=twice)  # a new spell is pushed again
+    assert pushes == [why, why]
+
+
+def test_a_push_that_failed_is_tried_at_the_next_tick(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    went = iter([False, True])
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: next(went))
+    settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
+    tick = lambda: guard.tick(settings=settings, double_runner_of=lambda: "two")  # noqa: E731
+    assert tick()["double_runner_pushed"] is False
+    assert tick()["double_runner_pushed"] is True
+    assert "double_runner_pushed" not in tick()
+
+
+def test_one_runner_leaves_the_tick_as_it_was(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    monkeypatch.delenv("INVOCATION_ID", raising=False)
+    out = guard.tick(settings=GuardSettings(reap="off"))
+    assert "double_runner" not in out and "double_runner_pushed" not in out
+    assert guard.double_runner(environ={"INVOCATION_ID": "x"}, job=lambda: "") == ""
+
+
+def test_the_tick_line_names_two_runners(monkeypatch):
+    from crowsnest import __main__ as cli
+
+    out = {"at": "t", "sessions": 0, "cap": 0, "mode": "off", "memory": {}}
+    out |= {"oom": {"set": [], "errors": []}, "double_runner": "two of them"}
+    monkeypatch.setattr(
+        cli.tools, "guard_tick", lambda **k: {**out, "double_runner_pushed": True}
+    )
+    assert "  two runners, pushed: two of them" in cli.guard_tick().splitlines()
