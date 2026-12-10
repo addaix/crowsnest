@@ -408,7 +408,7 @@ def _check(
             with warnings.catch_warnings():
                 warnings.simplefilter("error")
                 reader(path=tmp_path)
-        except Exception as exc:  # the reader's refusal is the answer
+        except Exception as exc:  # noqa: BLE001 -- the reader's refusal is the answer
             message = str(exc).replace(str(tmp_path), str(file))
             raise ConfigRefused(
                 f"the settings reader refused it, file unchanged: {message}"
