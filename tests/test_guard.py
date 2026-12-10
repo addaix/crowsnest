@@ -645,10 +645,13 @@ def test_a_check_with_no_name_of_its_own_still_answers(workers, timeout):
 
 
 def test_a_stage_outside_a_plan_is_noted_nowhere():
-    guard.at_stage(
-        "anything"
-    )  # no worker owns a stage here: nothing kept, nothing raised
-    assert guard._STAGE.get() is None
+    import contextvars
+
+    cell = ["kept"]
+    contextvars.copy_context().run(lambda: (guard._STAGE.set(cell), guard.at_stage("x")))
+    assert cell == ["x"]  # a cell set in a context is written there ...
+    guard.at_stage("anything")  # ... and here, where none is set, nothing is
+    assert cell == ["x"] and guard._STAGE.get() is None
 
 
 def test_the_unlanded_check_names_each_step(tmp_path, monkeypatch):

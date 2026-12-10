@@ -964,7 +964,10 @@ def at_stage(stage: str) -> None:
 def _check_name(check: Callable) -> str:
     """A check's name for a reason or a stage; a partial or a callable object has none
     of its own, so its type's (#558 review)."""
-    name = getattr(check, "__name__", None) or type(check).__name__
+    try:
+        name = getattr(check, "__name__", None) or type(check).__name__
+    except Exception:  # noqa: BLE001 -- a check object whose attributes raise
+        name = type(check).__name__
     return name.removeprefix("check_")
 
 

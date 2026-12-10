@@ -512,5 +512,5 @@ def test_each_checkout_is_named_as_it_is_begun_even_from_memo(repo, tmp_path):
             f"listing the worktrees of {repo}",
             f"checking its work in {repo}",
         ]
-        asked_first, asked[:] = list(asked), []
-    assert asked_first == [] and memo  # the second run was answered from the memo
+        this_run, asked[:] = list(asked), []
+    assert this_run == [] and memo  # the second run was answered from the memo
