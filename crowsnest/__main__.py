@@ -1528,7 +1528,8 @@ def config_get(key: str, *, quiet: bool = False, json: bool = False, config: str
 
     KEY is `SECTION.FIELD` (a dotted path goes on into a mapping: `courier.owner_keys.NAME`).
     FIELD is the settings field, which is the file's key for nearly every setting (a few
-    carry a unit: `[guard] min_available` is `guard.min_available_mb`).
+    carry a unit: `[guard] min_available` is `guard.min_available_mb`; either spelling is
+    read). A top-level key is named alone: `crowsnest config get spawn_model`.
     The value is what the running code sees (defaults applied, validated), never the raw
     file. Exit 0 when it is set, 1 when it is unset or empty (nothing is printed; an entry a mapping does not hold is
     unset), 2 when the section or field does not exist. `--quiet` prints nothing, for a check in a script
@@ -1540,6 +1541,130 @@ def config_get(key: str, *, quiet: bool = False, json: bool = False, config: str
     if not _configget.is_set(value):
         raise SystemExit(1)
     return None if quiet else _configget.render(value, as_json=json)
+
+
+def _config_change(
+    key: str,
+    value,
+    *,
+    remove: bool,
+    replace: bool,
+    dry_run: bool,
+    json: bool,
+    config: str,
+):
+    """The shared body of `config set` and `config unset`: change, then report."""
+    from crowsnest import configset as _configset
+
+    why_not: list[str] = []
+
+    def confirm(diff: str) -> bool:
+        why = _configset.no_person()
+        if why:
+            why_not.append(why)
+            return False
+        print(diff, end="", file=sys.stderr)
+        print(
+            f"{key} is a protected setting. Write this change? [y/N] ",
+            end="",
+            file=sys.stderr,
+            flush=True,
+        )
+        try:
+            answer = sys.stdin.readline()
+        except (EOFError, KeyboardInterrupt):
+            answer = ""
+        if answer.strip().lower() in ("y", "yes"):
+            return True
+        why_not.append("not confirmed")
+        return False
+
+    try:
+        done = _configset.change(
+            key,
+            value,
+            remove=remove,
+            replace=replace,
+            dry_run=dry_run,
+            path=config or None,
+            confirm=confirm,
+        )
+    except _configset.NeedsPerson as exc:
+        from crowsnest.switchboard import EX_NOPERM
+
+        because = f" (asked no one: {why_not[0]})" if why_not else ""
+        print(f"crowsnest: {exc}{because}", file=sys.stderr)
+        raise SystemExit(EX_NOPERM) from None
+    if json:
+        return _json.dumps(done, default=str, sort_keys=True)
+    if dry_run:
+        return done["diff"] or f"{key}: no change"
+    if not done["changed"]:
+        return f"{key}: no change ({'unset' if remove else 'already ' + _configset.toml_value(done['after'])})"
+
+    def shown(v):
+        return "(unset)" if v is None else _configset.toml_value(v)
+
+    lines = [
+        f"{key}: {shown(done['before'])} -> {shown(done['after'])}  ({done['file']})"
+    ]
+    if done["backup"]:
+        lines.append(f"backup: {done['backup']}")
+    return "\n".join(lines)
+
+
+def config_set(
+    key: str,
+    value: str,
+    *,
+    replace: bool = False,
+    dry_run: bool = False,
+    json: bool = False,
+    config: str = "",
+):
+    """Set one setting in the config file: `crowsnest config set guard.beacon mac` (#581).
+
+    KEY is `SECTION.KEY` as the file spells it (`guard.min_available`, not get's
+    `min_available_mb`), or a top-level key (`spawn_permission_mode`). VALUE is read as
+    TOML (`8`, `true`, `["a", "b"]`), else as a string; quote a string that reads as
+    another type (`'"8"'`). A key already set to another value is refused unless
+    `--replace`; the same value is a no-op. The edited file must pass the section's own
+    settings reader before it replaces the old one (written atomically, the old one kept
+    as `config.toml.bak`); comments and layout stay. `--dry-run` prints the diff and
+    writes nothing; `--dry-run --json` prints the result, whose `protected` says whether
+    the key needs a person (the probe for a runbook). Only thresholds, schedules and display settings are written freely
+    (`crowsnest.configset.SAFE`); any other key (the courier, `[trust]`, where data is
+    sent, what runs, the guard's closing) is written only by a person at a terminal who
+    confirms the diff, never from a Claude Code session. Prints the value before and
+    after. Exit 0 on success or no change, 77 when a protected key had no person's yes, 2
+    when refused otherwise (the file is unchanged).
+    """
+    from crowsnest import configset as _configset
+
+    return _config_change(
+        key,
+        _configset.parse_value(value),
+        remove=False,
+        replace=replace,
+        dry_run=dry_run,
+        json=json,
+        config=config,
+    )
+
+
+def config_unset(
+    key: str, *, dry_run: bool = False, json: bool = False, config: str = ""
+):
+    """Remove one setting from the config file: `crowsnest config unset guard.beacon` (#565).
+
+    The reverse of `config set`, with its checks: the file without the key must pass the
+    section's settings reader, the change is atomic with a `.bak`, a protected key needs a
+    person at a terminal (exit 77). A key that is not set is a no-op. Exit 0, or 2 when
+    refused.
+    """
+    return _config_change(
+        key, None, remove=True, replace=False, dry_run=dry_run, json=json, config=config
+    )
 
 
 def intent_mark_key(*, out: str = ""):
@@ -3955,7 +4080,7 @@ _groups = {
         "status": intent_status,
         "withdraw": intent_withdraw,
     },
-    "config": {"get": config_get},
+    "config": {"get": config_get, "set": config_set, "unset": config_unset},
     "guard": {
         "tick": guard_tick,
         "units": guard_units,

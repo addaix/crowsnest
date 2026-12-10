@@ -2175,6 +2175,15 @@ def _submodule_of(path: str, zone: str) -> bool:
     return target.startswith(modules + os.sep)
 
 
+#: ``[guard]`` keys written as a size (``"2G"``, ``512``) -> the settings field, in MB.
+#: The one place a file key and its field differ (``crowsnest config get``/``set`` take either).
+GUARD_SIZE_KEYS = {
+    "min_available": "min_available_mb",
+    "session_mb": "session_mb",
+    "reserve": "reserve_mb",
+}
+
+
 def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
     """The config file's ``[guard]`` table, or the defaults when it has none.
 
@@ -2226,11 +2235,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         return GuardSettings()
     if not isinstance(table, dict):
         raise ValueError(f"{file}: [{GUARD_KEY}] must be a table")  # noqa: TRY004
-    sizes = {
-        "min_available": "min_available_mb",
-        "session_mb": "session_mb",
-        "reserve": "reserve_mb",
-    }
+    sizes = GUARD_SIZE_KEYS
     known = {
         "protect",
         "max_sessions",

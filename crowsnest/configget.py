@@ -12,8 +12,10 @@ check agrees with what the running code sees. A dotted path may go on into a map
 (``courier.owner_keys.claude-ai``) or an attribute. Nothing is written.
 
 Seam: ``sections=``, a mapping of section name to a ``(*, path) -> settings`` loader
-(default :data:`SECTIONS`, every section that needs no further argument). A section that
-takes a name (``lander``, ``cadence``) is not reachable here.
+(default :data:`SECTIONS`, every section that needs no further argument, and then the
+top-level keys of :data:`TOP_LEVEL` too). A section that takes a name (``lander``,
+``cadence``) is not reachable here. :mod:`crowsnest.configset` writes through the same
+tables.
 
 >>> get('guard.min_available_mb', sections={'guard': lambda *, path=None: {'min_available_mb': 300}})
 300
@@ -47,7 +49,23 @@ SECTIONS: dict[str, Callable[..., Any]] = {
     _config.DISPATCH_OVERLAP_KEY: _config.dispatch_overlap_settings,
     _config.DEPENDS_ON_KEY: _config.depends_on_settings,
     _config.LEDGERS_KEY: _config.ledger_settings,
-    "guard": _config.guard_settings,
+    _config.GUARD_KEY: _config.guard_settings,
+    _config.TRUST_KEY: _config.trust_settings,
+}
+
+#: The keys above every table, by their reader (``crowsnest config get spawn_model``).
+TOP_LEVEL: dict[str, Callable[..., Any]] = {
+    _config.CLAUDE_BIN_KEY: _config.claude_bin_setting,
+    _config.SPAWN_PERMISSION_MODE_KEY: _config.spawn_permission_mode_setting,
+    _config.SPAWN_MODEL_KEY: _config.spawn_model_setting,
+    _config.ROOT_BYPASS_OK_KEY: _config.root_bypass_ok_setting,
+}
+
+#: A file key -> the settings field it is read into, where the two differ.
+FIELD_OF: dict[str, str] = {
+    f"{_config.GUARD_KEY}.{key}": f"{_config.GUARD_KEY}.{field}"
+    for key, field in _config.GUARD_SIZE_KEYS.items()
+    if key != field
 }
 
 
@@ -75,13 +93,25 @@ def get(
 ) -> Any:
     """The value at ``SECTION.KEY[.SUBKEY...]``; ``KeyError`` for a path that does not exist.
 
-    A section name alone returns the whole settings object.
+    A section name alone returns the whole settings object. A top-level key
+    (:data:`TOP_LEVEL`) is read by its own reader, and a file key that names its field
+    otherwise (:data:`FIELD_OF`, ``guard.min_available``) reads that field.
     """
     table = SECTIONS if sections is None else sections
+    if sections is None and dotted in TOP_LEVEL:
+        return TOP_LEVEL[dotted](path=path)
+    for key, field in FIELD_OF.items() if sections is None else ():
+        if dotted == key or dotted.startswith(key + "."):
+            dotted = field + dotted[len(key) :]
     head, *rest = dotted.split(".")
     if head not in table:
+        tops = (
+            f"; top-level keys: {', '.join(sorted(TOP_LEVEL))}"
+            if sections is None
+            else ""
+        )
         raise KeyError(
-            f"no config section {head!r}; sections: {', '.join(sorted(table))}"
+            f"no config section {head!r}; sections: {', '.join(sorted(table))}{tops}"
         )
     node: Any = table[head](path=path)
     trail = head
