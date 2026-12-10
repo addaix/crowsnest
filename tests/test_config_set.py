@@ -32,8 +32,8 @@ def cfg(tmp_path, monkeypatch):
     file = tmp_path / "config.toml"
     file.write_text(START)
     monkeypatch.setenv("CROWSNEST_CONFIG", str(file))
-    monkeypatch.delenv("CLAUDECODE", raising=False)
-    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    for var in configset.SESSION_VARS:
+        monkeypatch.delenv(var, raising=False)
     return file
 
 
@@ -110,12 +110,10 @@ def test_a_key_it_does_not_write_exits_2(cfg, capsys, key):
 
 
 def test_a_new_table_is_appended(cfg, capsys):
-    code, _, _ = run(capsys, "set", "report.ledger_dir", "/tmp/ledgers")
+    code, _, _ = run(capsys, "set", "attention.evening_hour", "20")
     assert code == 0
-    assert cfg.read_text().endswith(
-        'remote = true\n\n[report]\nledger_dir = "/tmp/ledgers"\n'
-    )
-    assert str(config.report_settings().ledger_dir) == "/tmp/ledgers"
+    assert cfg.read_text().endswith("remote = true\n\n[attention]\nevening_hour = 20\n")
+    assert config.attention_settings().evening_hour == 20
 
 
 def test_no_file_yet_makes_one_readable_by_the_owner_only(tmp_path, monkeypatch, capsys):
@@ -182,21 +180,46 @@ def test_a_symlinked_file_is_edited_where_it_points(tmp_path, monkeypatch):
     assert link.is_symlink() and "swap_above_gb = 8" in real.read_text()
 
 
-# -- trust anchors ---------------------------------------------------------------------
+# -- protected keys --------------------------------------------------------------------
 
 
-def test_a_trust_anchor_is_refused_without_a_persons_yes(cfg, capsys):
+def test_only_the_safe_keys_go_without_a_person(cfg, capsys):
     for key, value in [
         ("trust.roots", '["/x"]'),
         ("courier.watcher", '["lookout"]'),
         ("spawn_permission_mode", "bypass"),
+        ("publish.command", '["sh", "-c", "x {page}"]'),
+        ("guard.require_done", "false"),
+        ("depends_on.enabled", "false"),
     ]:
-        code, _, err = run(capsys, "set", key, value)
-        assert code == 2 and "trust anchor" in err
+        code, out, err = run(capsys, "set", key, value)
+        assert code == 77 and "protected" in err, key
     assert cfg.read_text() == START
+    code, out, _ = run(capsys, "set", "guard.reap", "apply", "--dry-run", "--json")
+    assert code == 0 and json.loads(out)["protected"] is True and cfg.read_text() == START
+    code, _, err = run(capsys, "unset", "guard.min_available")
+    assert code == 0  # min_available is a safe threshold
+    cfg.write_text(START.replace("[guard]\n", '[guard]\nreap = "apply"\n'))
+    code, _, err = run(capsys, "unset", "guard.reap")
+    assert code == 77 and "reap" in cfg.read_text()
 
 
-def test_a_trust_anchor_is_written_when_confirmed(cfg):
+def test_every_safe_key_is_one_its_reader_knows(tmp_path):
+    """A safe key that no reader knows is a typo or a key that was renamed."""
+    from crowsnest.configget import TOP_LEVEL
+
+    for dotted in configset.SAFE:
+        if dotted in TOP_LEVEL:
+            continue
+        section, key = dotted.split(".")
+        file = tmp_path / f"{section}.toml"
+        file.write_text(f"[{section}]\nzzz_not_a_key = 1\n")
+        with pytest.raises(ValueError) as got:
+            configset.SECTIONS[section](path=file)
+        assert key in str(got.value).split("it knows", 1)[1], dotted
+
+
+def test_a_protected_key_is_written_when_confirmed(cfg):
     seen = []
     configset.change(
         "guard.reap", "apply", confirm=lambda diff: seen.append(diff) or True
@@ -205,8 +228,8 @@ def test_a_trust_anchor_is_written_when_confirmed(cfg):
     assert config.guard_settings().reap == "apply"
 
 
-def test_a_trust_anchor_declined_leaves_the_file(cfg):
-    with pytest.raises(configset.ConfigRefused):
+def test_a_protected_key_declined_leaves_the_file(cfg):
+    with pytest.raises(configset.NeedsPerson):
         configset.change("guard.reap", "apply", confirm=lambda diff: False)
     assert cfg.read_text() == START and leftovers(cfg) == []
 
@@ -226,19 +249,102 @@ class _Tty(io.StringIO):
         return True
 
 
-def test_only_a_person_at_a_terminal_outside_a_session_is_asked():
-    tty = _Tty()
-    assert configset.person_at_terminal(environ={}, stdin=tty)
-    assert not configset.person_at_terminal(environ={"CLAUDECODE": "1"}, stdin=tty)
+def test_only_a_person_at_a_terminal_with_no_agent_in_sight_is_asked():
+    tty, none = _Tty(), (lambda: False)
+    assert configset.person_at_terminal(environ={}, stdin=tty, under_claude=none)
+    for var in configset.SESSION_VARS:
+        assert not configset.person_at_terminal(
+            environ={var: "1"}, stdin=tty, under_claude=none
+        ), var
     assert not configset.person_at_terminal(
-        environ={"CLAUDE_CODE_SESSION_ID": "s"}, stdin=tty
+        environ={}, stdin=io.StringIO(), under_claude=none
     )
-    assert not configset.person_at_terminal(environ={}, stdin=io.StringIO())
+    assert not configset.person_at_terminal(
+        environ={}, stdin=tty, under_claude=lambda: True
+    )
+
+
+def test_a_claude_ancestor_is_found_up_the_process_tree():
+    import os
+
+    me = os.getppid()
+    rows = [
+        (me, 50, "bash"),
+        (50, 40, "/usr/bin/script -qec x"),
+        (40, 1, "/root/.local/bin/claude --resume x"),
+    ]
+    assert configset._claude_ancestor(rows)
+    assert not configset._claude_ancestor([(me, 50, "bash"), (50, 1, "sshd: root")])
+    assert not configset._claude_ancestor([])
 
 
 def test_the_cli_asks_a_person_at_a_terminal(cfg, capsys, monkeypatch):
     monkeypatch.setattr("sys.stdin", _Tty("y\n"))
+    monkeypatch.setattr(configset, "_claude_ancestor", lambda: False)
     code, out, err = run(capsys, "set", "guard.reap", "apply")
-    assert code == 0 and '"report" -> "apply"' not in out  # it was unset, not "report"
+    assert code == 0
     assert '(unset) -> "apply"' in out and '+reap = "apply"' in err
     assert config.guard_settings().reap == "apply"
+
+
+# -- the review's edge cases (#581) ---------------------------------------------------
+
+
+def test_crlf_line_endings_are_kept(cfg, capsys):
+    cfg.write_bytes(b"[guard]\r\nmin_available = 300\r\n")
+    code, _, _ = run(capsys, "set", "guard.swap_above_gb", "8")
+    assert code == 0
+    assert cfg.read_bytes() == b"[guard]\r\nmin_available = 300\r\nswap_above_gb = 8\r\n"
+
+
+def test_a_reader_warning_is_a_refusal(cfg, monkeypatch):
+    import warnings
+
+    def warns(*, path=None):
+        warnings.warn("dropped a bad value", stacklevel=1)
+
+    readers = {**configset.SECTIONS, "guard": warns}
+    with pytest.raises(configset.ConfigRefused, match="dropped a bad value"):
+        configset.change("guard.swap_above_gb", 8, readers=readers)
+    assert cfg.read_text() == START
+
+
+def test_a_value_is_one_toml_value_or_text():
+    assert configset.parse_value("8\nmax_closes = 99") == "8\nmax_closes = 99"
+    with pytest.raises(configset.ConfigRefused, match="quote it"):
+        configset.toml_value(configset.parse_value("2026-01-01"))
+    assert configset.toml_value("a\x7fb") == '"a\\u007fb"'
+    with pytest.raises(configset.ConfigRefused, match="UTF-8"):
+        configset.toml_value("x\udcff")
+
+
+def test_an_int_and_its_float_are_the_same_value(cfg, capsys):
+    cfg.write_text("[guard]\nidle_hours = 24\n")
+    assert (
+        configset.change("guard.idle_hours", 24.0, confirm=lambda d: True)["changed"]
+        is False
+    )
+    assert configset.change("guard.resources", True)["changed"] is True
+    assert not configset._same(True, 1) and configset._same([1, 2.0], [1.0, 2])
+
+
+def test_a_replaced_line_keeps_its_indent(cfg):
+    cfg.write_text("[guard]\n  min_available = 300\n")
+    configset.change("guard.min_available", 400, replace=True)
+    assert cfg.read_text() == "[guard]\n  min_available = 400\n"
+
+
+def test_set_then_get_reads_it_back_by_either_spelling(cfg, capsys):
+    from crowsnest import configget
+
+    configset.change("guard.reserve_mb", 2000)
+    assert "reserve = 2000" in cfg.read_text()
+    assert configget.get("guard.reserve") == configget.get("guard.reserve_mb") == 2000
+    assert configget.get("spawn_model") == "sonnet"
+    assert configget.get("guard.min_available") == 300
+    code, _, _ = run(capsys, "set", "spawn_model", "haiku", "--replace")
+    assert code == 0
+    try:
+        main(["config", "get", "spawn_model", "--quiet"])
+    except SystemExit as exc:
+        assert not exc.code

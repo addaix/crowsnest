@@ -9,29 +9,37 @@ SECTION.KEY VALUE`` and ``crowsnest config unset SECTION.KEY`` are plain command
   unless ``replace=True``; setting it to the value it has is a no-op, so a runbook step
   can run twice.
 - **Checked by the real reader.** The edited file is loaded through the section's own
-  settings function (:data:`READERS`: the loaders ``config get`` reads through, plus
-  ``[trust]`` and the top-level keys) before it replaces the old one. An unknown key or a
-  bad value is the reader's error, and the file is left as it was.
+  settings function (``config get``'s tables, :data:`crowsnest.configget.SECTIONS` and
+  :data:`~crowsnest.configget.TOP_LEVEL`), with its warnings made errors, before it
+  replaces the old one. An unknown key or a bad value is the reader's error, and the
+  file is left as it was.
 - **Keeps the person's comments and layout.** One line is inserted, replaced or removed
   under its table header (a top-level key above the first header, where TOML reads it);
-  the file is never re-serialised. The edit is then parsed and must change exactly that
-  one value, or it is refused (a value spanning lines, an odd layout): edit those by hand.
+  the file is never re-serialised, and its line endings are kept. The edit is then parsed
+  and must change exactly that one value, or it is refused (a value spanning lines, an
+  odd layout): edit those by hand.
 - **Atomic, with a backup.** The new text goes to a temporary file beside the old one,
-  ``config.toml.bak`` keeps the old one, and a rename puts the new one in place. A file
-  changed by someone else while this ran is left alone.
-- **Trust anchors need a person.** A key in :data:`PROTECTED` (``[trust]``, the
-  courier's sources, keys and delivery, the guard's closing, the spawn mode and binary)
-  widens what one session may do to another, so it is written only when ``confirm``
-  approves the diff; without one it is refused. The CLI asks only at an interactive
-  terminal outside any Claude Code session (:func:`person_at_terminal`).
+  ``config.toml.bak`` keeps the one it replaces (one backup: the next change overwrites
+  it), and a rename puts the new one in place. A file changed by someone else while this
+  ran is left alone.
+- **Only a few keys without a person.** A key is written freely only when it is in
+  :data:`SAFE`: thresholds, schedules and display settings, whose worst effect is a
+  louder or quieter alert here. Every other key (the courier's sources, keys and
+  delivery, ``[trust]``, where data is sent, what runs, the guard's closing, any key added
+  later) is :func:`protected` and written only when ``confirm`` approves the diff; without
+  one it is refused with :class:`NeedsPerson`. The CLI asks only at an interactive
+  terminal with no Claude Code session in sight (:func:`person_at_terminal`). That is a
+  speed bump, not a boundary: a session can edit the file directly. What it makes sure is
+  that the sanctioned verb never widens what one session may do to another, and a
+  runbook guard can tell the two kinds of key apart (``--json``'s ``protected``).
 
-VALUE is read as a TOML value (``8``, ``true``, ``["a", "b"]``, ``"quoted"``); text that
+VALUE is read as one TOML value (``8``, ``true``, ``["a", "b"]``, ``"quoted"``); text that
 is not one is a string (``mac``, ``user@host:/srv/x``). Quote a string that would read as
 another type: ``'"8"'``.
 
-Seams: ``readers=`` (section name, or ``''`` for top-level keys, to a ``(*, path)``
-loader that raises on a file it refuses), ``protected=`` (dotted keys, ``SECTION.*`` for
-a whole section), ``confirm=`` (``(diff) -> bool``).
+Seams: ``readers=`` (section name to a ``(*, path)`` loader that raises on a file it
+refuses), ``safe=`` (the dotted keys written without a person), ``confirm=``
+(``(diff) -> bool``).
 
 >>> parse_value('8'), parse_value('mac'), parse_value('true'), parse_value('["a"]')
 (8, 'mac', True, ['a'])
@@ -42,6 +50,7 @@ a whole section), ``confirm=`` (``(diff) -> bool``).
 from __future__ import annotations
 
 import copy
+import datetime as _dt
 import difflib
 import math
 import os
@@ -49,61 +58,73 @@ import re
 import shutil
 import sys
 import tempfile
-from collections.abc import Callable, Collection, Mapping
+import warnings
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from crowsnest import config as _config
-from crowsnest.configget import SECTIONS
+from crowsnest.configget import FIELD_OF, SECTIONS, TOP_LEVEL
 
 if sys.version_info >= (3, 11):
     import tomllib
 else:  # pragma: no cover
     import tomli as tomllib  # type: ignore[no-redef]
 
-#: The top-level keys, by the reader that checks each (the key is ``''``'s field).
-TOP_LEVEL: dict[str, Callable[..., Any]] = {
-    _config.CLAUDE_BIN_KEY: _config.claude_bin_setting,
-    _config.SPAWN_PERMISSION_MODE_KEY: _config.spawn_permission_mode_setting,
-    _config.SPAWN_MODEL_KEY: _config.spawn_model_setting,
-    _config.ROOT_BYPASS_OK_KEY: _config.root_bypass_ok_setting,
-}
 
-#: Section name -> the loader that checks it: ``config get``'s, plus ``[trust]``.
-READERS: dict[str, Callable[..., Any]] = {
-    **SECTIONS,
-    _config.TRUST_KEY: _config.trust_settings,
-}
+def _keys(section: str, *keys: str) -> set[str]:
+    return {f"{section}.{k}" for k in keys}
 
-#: Keys that widen what one session may do to another: written only with a person's yes.
-PROTECTED: frozenset[str] = frozenset(
+
+#: The keys written without a person's yes: their worst effect is an alert, a schedule or
+#: a display here. Everything else needs one, including a key added later (#581 review).
+SAFE: frozenset[str] = frozenset(
     {
-        _config.CLAUDE_BIN_KEY,
-        _config.SPAWN_PERMISSION_MODE_KEY,
-        _config.ROOT_BYPASS_OK_KEY,
-        f"{_config.TRUST_KEY}.*",
-        *(
-            f"{_config.COURIER_KEY}.{k}"
-            for k in (
-                "remote",
-                "deliver_intents",
-                "deliver_sources",
-                "watcher",
-                "approve_sources",
-                "owner_sources",
-                "owner_screen",
-                "owner_keys",
-                "page_key",
-                "mark_destination",
-                "deliver_hosts",
-                "deliver_command",
-            )
+        _config.SPAWN_MODEL_KEY,
+        *_keys(
+            _config.ATTENTION_KEY,
+            "evening_hour",
+            "morning_hour",
+            "max_snoozes",
+            "stale_after",
+            "stuck_after",
         ),
-        *(
-            f"{_config.GUARD_KEY}.{k}"
-            for k in ("reap", "protect", "max_closes", "drop_zones")
+        *_keys(_config.QUESTIONS_KEY, "keep_days"),
+        *_keys(_config.RELATIONS_KEY, "title", "since", "nav", "entry"),
+        *_keys(_config.DISPATCH_OVERLAP_KEY, "budget", "fetch"),
+        *_keys(
+            _config.GUARD_KEY,
+            "alert_every_hours",
+            "beacon",
+            "bin_above_gb",
+            "bin_keep_days",
+            "disk_free_below_gb",
+            "disk_free_below_percent",
+            "load_per_core_above",
+            "max_sessions",
+            "min_available",
+            "pressure_below_percent",
+            "pressure_every_hours",
+            "propose_every_hours",
+            "propose_idle_days",
+            "recent_days",
+            "reserve",
+            "resources",
+            "session_mb",
+            "swap_above_gb",
+            "watch_queues",
+            "writers_window_hours",
         ),
     }
+)
+
+#: Environment variables a Claude Code session (or another agent) gives its commands.
+SESSION_VARS = (
+    "CLAUDECODE",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_PID",
+    "AI_AGENT",
 )
 
 #: A key this command writes: a bare TOML key.
@@ -117,19 +138,25 @@ class ConfigRefused(ValueError):
     """The edit was not made; the file is as it was."""
 
 
+class NeedsPerson(ConfigRefused):
+    """A protected key, and no person confirmed it (the CLI exits 77 for it)."""
+
+
 def parse_value(text: str) -> Any:
-    """VALUE as TOML when it is a TOML value, else the text itself, as a string."""
+    """VALUE as TOML when it is exactly one TOML value, else the text itself, a string."""
     try:
-        return tomllib.loads(f"v = {text}")["v"]
+        parsed = tomllib.loads(f"v = {text}")
     except tomllib.TOMLDecodeError:
         return text
+    return parsed["v"] if set(parsed) == {"v"} else text
 
 
 def toml_value(value: Any) -> str:
     """One TOML value on one line, for the types a setting takes.
 
-    A string goes through JSON's escaping, which TOML's basic strings accept (``ensure_ascii``
-    off, so no surrogate pair is written as two escapes TOML refuses).
+    A string goes through JSON's escaping, which TOML's basic strings accept
+    (``ensure_ascii`` off, so no surrogate pair is written as two escapes TOML refuses;
+    DEL, which JSON leaves alone and TOML refuses, escaped by hand).
     """
     import json
 
@@ -144,38 +171,64 @@ def toml_value(value: Any) -> str:
             return "inf" if value > 0 else "-inf"
         return repr(value)
     if isinstance(value, str):
-        return json.dumps(value, ensure_ascii=False)
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ConfigRefused("the value is not valid UTF-8 text") from None
+        return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")
     if isinstance(value, (list, tuple)):
         return "[" + ", ".join(toml_value(v) for v in value) + "]"
+    if isinstance(value, (_dt.date, _dt.time)):
+        raise ConfigRefused(
+            f"{value} reads as a date or time: quote it to set it as text"
+        )
     raise ConfigRefused(
         f"a {type(value).__name__} value is not written by `config set`: edit the file by hand"
     )
 
 
-def is_protected(dotted: str, *, protected: Collection[str] = PROTECTED) -> bool:
+def protected(dotted: str, *, safe: Collection[str] = SAFE) -> bool:
     """Whether ``dotted`` (``section.key`` or a top-level ``key``) needs a person's yes.
 
-    >>> is_protected('trust.roots'), is_protected('guard.beacon'), is_protected('guard.reap')
+    >>> protected('trust.roots'), protected('guard.beacon'), protected('guard.reap')
     (True, False, True)
     """
-    section = dotted.split(".", 1)[0]
-    return dotted in protected or f"{section}.*" in protected
+    return dotted not in safe
+
+
+def _claude_ancestor(rows: Sequence[tuple[int, int, str]] | None = None) -> bool:
+    """Whether a Claude Code process is above this one (``ps``; ``False`` when unknown)."""
+    from crowsnest.guard import _is_claude
+    from crowsnest.lineage import _process_table
+
+    rows = _process_table() if rows is None else rows
+    parent = {pid: (ppid, cmd) for pid, ppid, cmd in rows}
+    pid, seen = os.getppid(), set()
+    while pid in parent and pid not in seen and pid > 1:
+        seen.add(pid)
+        ppid, cmd = parent[pid]
+        if _is_claude([w.encode() for w in cmd.split()]):
+            return True
+        pid = ppid
+    return False
 
 
 def person_at_terminal(
-    *, environ: Mapping[str, str] | None = None, stdin: Any = None
+    *,
+    environ: Mapping[str, str] | None = None,
+    stdin: Any = None,
+    under_claude: Callable[[], bool] | None = None,
 ) -> bool:
-    """Whether a person may be asked: stdin is a terminal and no Claude Code session ran this.
-
-    A session's commands inherit ``CLAUDECODE`` and its session id, so a trust anchor
-    cannot be widened by a session's own ``config set``, even one that fakes a terminal.
-    """
+    """Whether a person may be asked: stdin is a terminal, and no agent is in sight
+    (none of :data:`SESSION_VARS` is set, and no ``claude`` process is an ancestor)."""
     environ = os.environ if environ is None else environ
     stdin = sys.stdin if stdin is None else stdin
-    if environ.get("CLAUDECODE") or environ.get("CLAUDE_CODE_SESSION_ID"):
+    if any(environ.get(var) for var in SESSION_VARS):
         return False
     isatty = getattr(stdin, "isatty", None)
-    return bool(isatty and isatty())
+    if not (isatty and isatty()):
+        return False
+    return not (_claude_ancestor if under_claude is None else under_claude)()
 
 
 def _split(dotted: str, readers: Mapping[str, Callable[..., Any]]) -> tuple[str, str]:
@@ -220,9 +273,8 @@ def _span(lines: list[str], section: str) -> tuple[int, int] | None:
 
 
 def _key_line(lines: list[str], span: tuple[int, int], key: str) -> int | None:
-    pattern = re.compile(
-        rf"""^\s*(?:{re.escape(key)}|"{re.escape(key)}"|'{re.escape(key)}')\s*="""
-    )
+    k = re.escape(key)
+    pattern = re.compile(rf"""^\s*(?:{k}|"{k}"|'{k}')\s*=""")
     for i in range(*span):
         if pattern.match(lines[i]):
             return i
@@ -267,7 +319,8 @@ def _edited(text: str, section: str, key: str, value: Any, *, remove: bool) -> s
         if remove:
             del lines[at]
         else:
-            lines[at] = line + _trailing_comment(lines[at]) + newline
+            indent = lines[at][: len(lines[at]) - len(lines[at].lstrip())]
+            lines[at] = indent + line + _trailing_comment(lines[at]) + newline
         return "".join(lines)
     if remove:
         return text
@@ -294,6 +347,17 @@ def _expected(old: dict, section: str, key: str, value: Any, *, remove: bool) ->
     return new
 
 
+def _same(a: Any, b: Any) -> bool:
+    """Equal values, ``24`` and ``24.0`` alike, ``True`` and ``1`` not (the readers tell)."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b) and a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a == b
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(map(_same, a, b))
+    return type(a) is type(b) and a == b
+
+
 def _diff(before: str, after: str, file: Path) -> str:
     return "".join(
         difflib.unified_diff(
@@ -306,7 +370,11 @@ def _diff(before: str, after: str, file: Path) -> str:
 
 
 def _read(file: Path) -> str:
-    return file.read_text(encoding="utf-8") if file.is_file() else ""
+    """The file's text with its line endings as they are."""
+    if not file.is_file():
+        return ""
+    with file.open(encoding="utf-8", newline="") as f:
+        return f.read()
 
 
 def _check(
@@ -317,7 +385,8 @@ def _check(
     readers: Mapping[str, Callable[..., Any]],
 ) -> Path:
     """Write ``new_text`` to a temporary file beside ``file`` and load it through the
-    reader; return that file, or raise :class:`ConfigRefused` (and remove it)."""
+    reader, warnings as errors; return that file, or raise :class:`ConfigRefused` (and
+    remove it)."""
     file.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=f".{file.name}.", suffix=".new", dir=file.parent)
     tmp_path = Path(tmp)
@@ -326,7 +395,9 @@ def _check(
             f.write(new_text)
         reader = TOP_LEVEL[key] if not section else readers[section]
         try:
-            reader(path=tmp_path)
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                reader(path=tmp_path)
         except Exception as exc:  # the reader's refusal is the answer
             message = str(exc).replace(str(tmp_path), str(file))
             raise ConfigRefused(
@@ -338,6 +409,26 @@ def _check(
     return tmp_path
 
 
+def _why_not_placed(old: dict, dotted: str) -> str:
+    """The reason the one-line edit did not give the expected file."""
+
+    def has_nan(node: Any) -> bool:
+        if isinstance(node, float):
+            return math.isnan(node)
+        if isinstance(node, dict):
+            return any(map(has_nan, node.values()))
+        if isinstance(node, list):
+            return any(map(has_nan, node))
+        return False
+
+    if has_nan(old):
+        return f"the file holds a nan, which no edit can be checked against: edit {dotted} by hand"
+    return (
+        f"could not change {dotted} by one line (a value over several lines, or a "
+        "layout this command does not edit): edit it by hand"
+    )
+
+
 def change(
     dotted: str,
     value: Any = None,
@@ -347,17 +438,20 @@ def change(
     dry_run: bool = False,
     path: str | Path | None = None,
     readers: Mapping[str, Callable[..., Any]] | None = None,
-    protected: Collection[str] = PROTECTED,
+    safe: Collection[str] = SAFE,
     confirm: Callable[[str], bool] | None = None,
 ) -> dict:
     """Set (or with ``remove``, unset) one key; the result says what happened.
 
-    ``{'key', 'file', 'before', 'after', 'changed', 'diff', 'backup'}``: ``before`` and
-    ``after`` are the file's own values (``None`` when unset), ``backup`` the ``.bak``
-    path when one was written. Raises ``KeyError`` for a key it does not write and
-    :class:`ConfigRefused` for an edit it did not make.
+    ``{'key', 'file', 'before', 'after', 'changed', 'protected', 'diff', 'backup'}``:
+    ``before`` and ``after`` are the file's own values (``None`` when unset), ``backup``
+    the ``.bak`` path when one was written. ``dotted`` may name a settings field whose
+    file key differs (``guard.min_available_mb``). Raises ``KeyError`` for a key it does
+    not write, :class:`NeedsPerson` for a protected key nobody confirmed and
+    :class:`ConfigRefused` for any other edit it did not make.
     """
-    readers = READERS if readers is None else readers
+    readers = SECTIONS if readers is None else readers
+    dotted = {field: key for key, field in FIELD_OF.items()}.get(dotted, dotted)
     section, key = _split(dotted, readers)
     file = _config.config_path(path)
     if file.is_symlink():
@@ -373,15 +467,21 @@ def change(
     if not isinstance(table, dict):
         raise ConfigRefused(f"{file}: {section} is not a table: edit it by hand")
     before = table.get(key)
-    result = {"key": dotted, "file": str(file), "before": before, "changed": False}
-    if remove:
-        after = None
-    else:
+    after = None if remove else value
+    if not remove:
         toml_value(value)  # refuses a type it does not write, before anything else
-        after = value
-    result["after"] = after
-    if before == after and type(before) is type(after):
-        return {**result, "diff": "", "backup": None}
+    result = {
+        "key": dotted,
+        "file": str(file),
+        "before": before,
+        "after": after,
+        "changed": False,
+        "protected": protected(dotted, safe=safe),
+    }
+    if (before is None and after is None) or (
+        before is not None and after is not None and _same(before, after)
+    ):
+        return {**result, "after": before, "diff": "", "backup": None}
     if before is not None and not remove and not replace:
         raise ConfigRefused(
             f"{dotted} is already set to {toml_value(before)} in {file}; "
@@ -395,19 +495,16 @@ def change(
     except tomllib.TOMLDecodeError:
         placed = False
     if not placed:
-        raise ConfigRefused(
-            f"could not change {dotted} in {file} by one line (a value over several "
-            "lines, or a layout this command does not edit): edit it by hand"
-        )
+        raise ConfigRefused(_why_not_placed(old, dotted) + f" ({file})")
     diff = _diff(text, new_text, file)
     tmp = _check(new_text, file, section, key, readers)
     try:
         if dry_run:
             return {**result, "diff": diff, "backup": None}
-        if is_protected(dotted, protected=protected) and not (confirm and confirm(diff)):
-            raise ConfigRefused(
-                f"{dotted} is a trust anchor: a person sets it, at a terminal, "
-                "and confirms the change"
+        if result["protected"] and not (confirm and confirm(diff)):
+            raise NeedsPerson(
+                f"{dotted} is a protected setting: a person sets it, at a terminal "
+                "outside any Claude Code session, and confirms the change"
             )
         if _read(file) != text:
             raise ConfigRefused(f"{file} changed while this ran: run it again")
