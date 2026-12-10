@@ -2121,8 +2121,9 @@ def tell(
     # Whole names and ids only, always: a message delivered to the session whose name a
     # prefix happened to begin is a message to the wrong session, and nobody stops it.
     target = resolve(session, home=home, all_homes=all_homes, config=config, exact=True)
-    if deliver is None and _elsewhere(target, config=config):
+    if deliver is None and not mark and _elsewhere(target, config=config):
         # Before its status: a far session waiting or busy is not "here, try later" (#564).
+        # A marked message is checked first, as before: its refusal is the mark's.
         raise switchboard.Refused(
             f"{target.label} runs on another machine; its inbox is not here",
             reason=switchboard.ELSEWHERE,

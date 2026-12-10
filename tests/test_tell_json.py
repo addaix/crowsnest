@@ -84,6 +84,17 @@ def test_another_machine_is_elsewhere_before_its_status(home, capsys):
     assert code == 68 and json.loads(out)["reason"] == "elsewhere" and home.sent == []
 
 
+def test_a_bad_mark_is_refused_as_a_mark_even_far_away(home, capsys):
+    """Plain text keeps main's exit 77 for a mark that does not check (#564 review 2)."""
+    from pathlib import Path
+
+    rec = registry_record(104, "s9", name="faraway")
+    write_registry(Path(home.path), {**rec, "pidDomain": "plan9:another-host"})
+    argv = ["s9", "--text", "hi", "--home", home.path, "--busy-ok", "--mark", "1.a.b.c"]
+    code, _, err = run(capsys, *argv, "--source", "claude-ai")
+    assert code == switchboard.EX_NOPERM and "another machine" not in err
+
+
 def test_a_remote_homes_session_is_elsewhere_whatever_its_domain(tmp_path):
     from crowsnest.registry import LiveSession
 
