@@ -40,11 +40,13 @@ __all__ = [
     "claude_home",
     "fresh_within",
     "live_sessions",
+    "markdown_link",
     "mirror_fresh",
     "pid_alive",
     "project_slug",
     "shown_status",
     "transcript_path",
+    "with_scheme",
 ]
 
 #: Claude Code's own variable for relocating its config directory. Honoured, not
@@ -54,6 +56,33 @@ DFLT_HOME = "~/.claude"
 
 #: Where a Remote Control session opens on the web: this prefix plus its bridge id.
 CLAUDE_AI_SESSIONS = "https://claude.ai/code/"
+
+
+def with_scheme(url: str, scheme: str = "https") -> str:
+    """``url`` printed with ``scheme`` in place of ``https`` (#563), so it opens in the
+    browser signed in to that session's account (``x-safari-https`` opens Safari, say).
+    Anything that is not an ``https`` link is left as it is.
+
+    >>> with_scheme("https://claude.ai/code/session_1", "x-safari-https")
+    'x-safari-https://claude.ai/code/session_1'
+    >>> with_scheme("https://claude.ai/code/session_1"), with_scheme("", "x")
+    ('https://claude.ai/code/session_1', '')
+    """
+    if not url.startswith("https://") or scheme == "https":
+        return url
+    return scheme + url[len("https") :]
+
+
+def markdown_link(name: str, url: str) -> str:
+    r"""``[name](url)``, the name's brackets and backslashes escaped, so a relaying agent
+    can paste the line as it is (#563).
+
+    >>> markdown_link("b10 [a]", "https://claude.ai/code/session_1")
+    '[b10 \\[a\\]](https://claude.ai/code/session_1)'
+    """
+    shown = re.sub(r"([\\\[\]])", r"\\\1", name)
+    return f"[{shown}]({url})"
+
 
 #: The statuses the registry reports, in the order a roster shows them: what needs a human
 #: first, then what is working (``shell`` is a session whose turn ended with a background

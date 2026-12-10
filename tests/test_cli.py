@@ -575,3 +575,48 @@ def test_all_homes_lists_the_blocked_background_sessions_of_each_home(
     out = capsys.readouterr().out
     assert "1 background session(s) wait on you" in out
     assert "CLAUDE_CONFIG_DIR=/h/iq claude attach iq-job" in out
+
+
+def test_a_home_s_links_carry_its_scheme_and_can_be_printed_as_markdown(
+    home, tmp_path, monkeypatch, capsys
+):
+    """#563: a link opens in the browser signed in to the session's account."""
+    _bridge(home, 103, "session_01Abc")
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(
+        f'[[homes]]\nname = "iq"\npath = \'{home}\'\nlink_scheme = "X-Safari-HTTPS"\n'
+    )
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(cfg))
+    safari = "x-safari-https://claude.ai/code/session_01Abc"
+    got = tools.link("shipper", home=str(home), config=cfg)
+    assert got["url"] == "https://claude.ai/code/session_01Abc"  # the stored link stays
+    assert got["link"] == safari and got["markdown"] == f"[shipper]({safari})"
+    main(["link", "shipper", "--home", str(home)])
+    assert capsys.readouterr().out.split() == ["shipper", "iq", safari]
+    main(["link", "shipper", "--home", str(home), "--md"])
+    assert capsys.readouterr().out.strip() == f"[shipper]({safari})  iq"
+    main(["--links", "--home", str(home)])
+    out = capsys.readouterr().out
+    assert safari in out and " https://claude.ai" not in out
+    main(["--links", "--md", "--home", str(home)])
+    assert f"[shipper]({safari})" in capsys.readouterr().out
+    rows = tools.roster(home=str(home), config=cfg)["sessions"]
+    linked = [r for r in rows if r.get("session_url")]
+    assert [r["session_link"] for r in linked] == [safari]
+
+
+def test_a_home_without_a_scheme_prints_https_and_a_bad_one_is_refused(home, tmp_path):
+    from crowsnest import config
+
+    _bridge(home, 103, "session_01Abc")
+    got = tools.link("shipper", home=str(home))
+    assert got["link"] == got["url"] == "https://claude.ai/code/session_01Abc"
+    for bad in ("javascript", "data:", "not a scheme", "1x"):
+        cfg = tmp_path / "bad.toml"
+        cfg.write_text(
+            f'[[homes]]\nname = "iq"\npath = \'{home}\'\nlink_scheme = "{bad}"\n'
+        )
+        with pytest.raises(ValueError, match="link_scheme"):
+            config.homes(path=cfg)
+        # a link is never refused for it: the default scheme prints
+        assert tools.session_link(got["url"], home="iq", config=cfg) == got["url"]

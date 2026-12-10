@@ -168,9 +168,15 @@ class Home:
     #: The account's name as the person says it (``iqc``), where it differs from the
     #: home's name; a claim on a private repository shows it (:mod:`crowsnest.ghclaims`).
     account: str = ""
+    #: The scheme this home's session links are printed with (#563): a browser's own
+    #: (``x-safari-https``) opens the link in the browser signed in to this account.
+    link_scheme: str = "https"
 
     def __post_init__(self) -> None:
-        """Default ``liveness`` to ``fresh`` for a remote home and ``pid`` for a local one; any other liveness implies a remote home."""
+        """Default ``liveness`` to ``fresh`` for a remote home and ``pid`` for a local one; any other liveness implies a remote home. Check ``link_scheme``."""
+        object.__setattr__(
+            self, "link_scheme", check_link_scheme(self.link_scheme, home=self.name)
+        )
         if not self.liveness:
             object.__setattr__(self, "liveness", "fresh" if self.remote else "pid")
         if self.liveness != "pid" and not self.remote:
@@ -184,6 +190,59 @@ class Home:
 #: How a home's sessions are judged live: by pid (this machine), by how recently each
 #: record changed (a pulled copy), or by the stamp a pushed mirror carries.
 LIVENESS = ("pid", "fresh", "mirror")
+
+#: A URL scheme as RFC 3986 spells one, kept short.
+_SCHEME = re.compile(r"[a-z][a-z0-9+.-]{0,31}")
+#: Schemes that run or read something instead of opening a page: never a session link.
+NEVER_SCHEMES = frozenset({"javascript", "vbscript", "data", "file", "blob", "about"})
+
+
+def check_link_scheme(value: object, *, home: str = "") -> str:
+    """``value`` as a session link's scheme, lower-cased, or a ``ValueError`` (#563).
+
+    >>> check_link_scheme("X-Safari-HTTPS")
+    'x-safari-https'
+    >>> check_link_scheme("javascript")
+    Traceback (most recent call last):
+    ...
+    ValueError: home '': link_scheme 'javascript' runs code or reads files; use a browser's scheme such as 'x-safari-https'
+    """
+    scheme = str(value or "").strip().lower().removesuffix("://").removesuffix(":")
+    if not _SCHEME.fullmatch(scheme):
+        raise ValueError(
+            f"home {home!r}: link_scheme {value!r} is not a URL scheme "
+            "(letters, digits, '+', '-', '.'; for example 'x-safari-https')"
+        )
+    if scheme in NEVER_SCHEMES:
+        raise ValueError(
+            f"home {home!r}: link_scheme {value!r} runs code or reads files; "
+            "use a browser's scheme such as 'x-safari-https'"
+        )
+    return scheme
+
+
+def link_scheme(home: str | Path | None = None, *, path: str | Path | None = None) -> str:
+    """The scheme ``home``'s session links are printed with (#563): its ``[[homes]]``
+    entry's ``link_scheme``, found by name or by folder (``None`` or ``""``: the default
+    home), else ``https``. A config file that cannot be read gives ``https``: a link is
+    never refused for it.
+
+    >>> link_scheme("main", path="/nonexistent-config-for-doctest")
+    'https'
+    """
+    try:
+        entries = configured_homes(path=path)
+    except (OSError, ValueError):
+        return "https"
+    named = str(home or "")
+    for entry in entries:
+        if named and entry.name == named:
+            return entry.link_scheme
+    folder = os.path.realpath(Path(named).expanduser() if named else claude_home())
+    for entry in entries:
+        if os.path.realpath(entry.path) == folder:
+            return entry.link_scheme
+    return "https"
 
 
 def liveness_rule(home: Home) -> Callable[..., bool] | None:
@@ -1724,6 +1783,7 @@ def configured_homes(*, path: str | Path | None = None) -> list[Home]:
                 fresh_seconds=float(entry.get("fresh_seconds", DFLT_FRESH_SECONDS)),
                 liveness=str(entry.get("liveness") or ""),
                 account=str(entry.get("account") or ""),
+                link_scheme=entry.get("link_scheme") or "https",
             )
         )
     return found
