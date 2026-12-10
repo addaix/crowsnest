@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import stat
 
 import pytest
@@ -134,7 +135,8 @@ def test_no_file_yet_makes_one_readable_by_the_owner_only(tmp_path, monkeypatch,
     code, _, _ = run(capsys, "set", "guard.swap_above_gb", "4")
     assert code == 0
     assert file.read_text() == "[guard]\nswap_above_gb = 4\n"
-    assert stat.S_IMODE(file.stat().st_mode) == 0o600
+    if os.name != "nt":  # Windows keeps no POSIX mode
+        assert stat.S_IMODE(file.stat().st_mode) == 0o600
 
 
 def test_a_top_level_key_goes_above_the_first_header(cfg, capsys, person):
