@@ -887,19 +887,66 @@ def test_the_beat_stops_while_nothing_moves_and_resumes_when_it_does():
 
 
 def test_a_watched_gate_notes_progress_and_keeps_what_mergeset_reads():
+    from mergeset.validation import (
+        ValidationOutcome,
+        fingerprint_of,
+        narrowed_validation,
+    )
+
     progress = lander._Progress()
-    progress.at -= 100
 
-    def gate(worktree):
-        return "ok"
+    class Gate:  # attributes on the class, as a callable object may hold them
+        validator_fingerprint = "command:abc"
+        component_local = True
 
-    gate.component_local = True
-    gate.narrow = lambda outcome: "narrowed"
-    watched = lander._watched(gate, progress)
-    assert watched("wt") == "ok" and progress.quiet_s() < 1
-    assert watched.component_local is True
+        def __call__(self, worktree):
+            return ValidationOutcome(True)
+
+        def narrow(self, outcome):
+            def screen(worktree):
+                progress.at -= 1000  # as if the narrowed run took long
+                return ValidationOutcome(False)
+
+            return screen
+
+    watched = lander._watched(Gate(), progress)
+    assert fingerprint_of(watched) == "command:abc" and watched.component_local
     progress.at -= 100
-    assert watched.narrow("x") == "narrowed" and progress.quiet_s() < 1
+    assert watched("wt").ok and progress.quiet_s() < 1
+    screen = narrowed_validation(watched, ValidationOutcome(False, failing_tests=["t"]))
+    progress.at -= 100
+    screen("wt")  # the narrowed check mergeset runs is watched too
+    assert progress.quiet_s() < 1
+
+
+def test_the_tick_hands_analyze_a_watched_gate_and_a_quiet_gate_stops_the_beat(
+    world, tmp_path, monkeypatch
+):
+    import time
+
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    monkeypatch.setattr(lander, "BEAT_EVERY_S", 0.01)
+    monkeypatch.setattr(lander, "quiet_limit_s", lambda settings: 0.15)
+    from mergeset import analyze as real
+
+    stamps = []
+    stamp = forge.set_variable
+    forge.set_variable = lambda n, v: (stamps.append(v), stamp(n, v))
+    seen = {}
+
+    def analyze(*a, **kw):
+        time.sleep(0.4)  # no gate run: the beat stops
+        quiet = len(stamps)
+        time.sleep(0.2)
+        seen["quiet"] = len(stamps) - quiet
+        kw["validate"](str(world.work))  # a run: the beat goes on
+        time.sleep(0.1)
+        seen["moving"] = len(stamps) - quiet - seen["quiet"]
+        return real(*a, **kw)
+
+    run_tick(world, forge, tmp_path, analyze=analyze)
+    assert seen["quiet"] == 0 and seen["moving"] > 0
 
 
 def test_a_dry_run_never_beats(world, tmp_path, monkeypatch):

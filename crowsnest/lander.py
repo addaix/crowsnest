@@ -508,10 +508,16 @@ def quiet_limit_s(settings: LanderSettings) -> float:
     return (run + settings.interval_minutes) * 60
 
 
+#: What mergeset reads off a validation callable (``mergeset.validation``), copied by
+#: name onto a watched one, since ``update_wrapper`` copies only the instance's own.
+_GATE_ATTRS = ("validator_fingerprint", "component_local", "made_for")
+
+
 def _watched(validate: Callable, progress: _Progress) -> Callable:
-    """``validate``, noting progress as each run starts and ends; its attributes (which
-    mergeset reads: narrowing, fingerprint, ``component_local``) kept, and a narrowing
-    function watched too."""
+    """``validate``, noting progress as each run starts and ends, with the attributes
+    mergeset reads kept (its fingerprint, so cached results are still reused). Its
+    ``narrow`` is kept too, and every narrowed check it returns is watched in turn: a
+    shrink runs several of them back to back (#569 review 3)."""
     import functools
 
     def run(*args, **kwargs):
@@ -522,9 +528,18 @@ def _watched(validate: Callable, progress: _Progress) -> Callable:
             progress.touch()
 
     functools.update_wrapper(run, validate)
+    for name in _GATE_ATTRS:
+        if hasattr(validate, name):
+            setattr(run, name, getattr(validate, name))
     narrow = getattr(validate, "narrow", None)
     if callable(narrow):
-        run.narrow = _watched(narrow, progress)  # type: ignore[attr-defined]
+
+        def narrowed(*args, **kwargs):
+            check = narrow(*args, **kwargs)
+            return check if check is None else _watched(check, progress)
+
+        functools.update_wrapper(narrowed, narrow)
+        run.narrow = narrowed  # type: ignore[attr-defined]
     return run
 
 
@@ -539,7 +554,8 @@ def _beating(
     """Restamp :data:`HEARTBEAT_VARIABLE` every ``every_s`` (:data:`BEAT_EVERY_S`) while
     the block runs (#569), from a daemon thread that stops with it, and only while
     ``alive()`` (none: always) says the work moves. A stamp that fails is skipped: the
-    heartbeat only says the lander is alive, and the next one may pass."""
+    heartbeat only says the lander is alive, and the next one may pass. One already
+    under way when the block ends may still land, up to the forge's call timeout later."""
     import threading
 
     if not on:
