@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.configset - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.conflictwarn" href="crowsnest.conflictwarn.html" /><link rel="prev" title="crowsnest.configget" href="crowsnest.configget.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.configset"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.configset.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.agents.html">crowsnest.agents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.autotrust.html">crowsnest.autotrust</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.beacon.html">crowsnest.beacon</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cards.html">crowsnest.cards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.changeset.html">crowsnest.changeset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.configget.html">crowsnest.configget</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.configset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.digest.html">crowsnest.digest</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.diskio.html">crowsnest.diskio</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.keep.html">crowsnest.keep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.memory.html">crowsnest.memory</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.modelscreen.html">crowsnest.modelscreen</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownermark.html">crowsnest.ownermark</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pace.html">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pressure.html">crowsnest.pressure</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.prompt.html">crowsnest.prompt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.recent.html">crowsnest.recent</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.records.html">crowsnest.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.resources.html">crowsnest.resources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.schedule.html">crowsnest.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.standing.html">crowsnest.standing</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.configset.ConfigRefused"><code class="docutils literal notranslate"><span class="pre">ConfigRefused</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.configset.NeedsPerson"><code class="docutils literal notranslate"><span class="pre">NeedsPerson</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.configset.SAFE"><code class="docutils literal notranslate"><span class="pre">SAFE</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.configset.SESSION_VARS"><code class="docutils literal notranslate"><span class="pre">SESSION_VARS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.configset.change"><code class="docutils literal notranslate"><span class="pre">change()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.configset.no_person"><code class="docutils literal notranslate"><span class="pre">no_person()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.configset.parse_value"><code class="docutils literal notranslate"><span class="pre">parse_value()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.configset.person_at_terminal"><code class="docutils literal notranslate"><span class="pre">person_at_terminal()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.configset.protected"><code class="docutils literal notranslate"><span class="pre">protected()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.configset.toml_value"><code class="docutils literal notranslate"><span class="pre">toml_value()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.configset</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.configset">
+<span id="crowsnest-configset"></span><h1>crowsnest.configset<a class="headerlink" href="#module-crowsnest.configset" title="Link to this heading">#</a></h1>
+<p>Write one setting into the config file, checked by the real reader (#581, #565).</p>
+<p>The writing half of <a class="reference internal" href="crowsnest.configget.html#module-crowsnest.configget" title="crowsnest.configget"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.configget</span></code></a>. Turning a feature on meant a hand edit of
+<code class="docutils literal notranslate"><span class="pre">config.toml</span></code> or a one-off script (a <code class="docutils literal notranslate"><span class="pre">printf</span> <span class="pre">…</span> <span class="pre">|</span> <span class="pre">cat</span> <span class="pre">-</span> <span class="pre">config.toml</span> <span class="pre">&gt;</span> <span class="pre">new</span> <span class="pre">&amp;&amp;</span> <span class="pre">mv</span></code>) that a
+runbook guard rightly refuses as a redirect into a config file. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">config</span> <span class="pre">set</span>
+<span class="pre">SECTION.KEY</span> <span class="pre">VALUE</span></code> and <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">config</span> <span class="pre">unset</span> <span class="pre">SECTION.KEY</span></code> are plain commands instead:</p>
+<ul>
+<li><p><strong>Adds, never overwrites, by default.</strong> A key already set to another value is refused
+unless <code class="docutils literal notranslate"><span class="pre">replace=True</span></code>; setting it to the value it has is a no-op, so a runbook step
+can run twice.</p></li>
+<li><p><strong>Checked by the real reader.</strong> The edited file is loaded through the section’s own
+settings function (<code class="docutils literal notranslate"><span class="pre">config</span> <span class="pre">get</span></code>’s tables, <a class="reference internal" href="crowsnest.configget.html#crowsnest.configget.SECTIONS" title="crowsnest.configget.SECTIONS"><code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.configget.SECTIONS</span></code></a> and
+<a class="reference internal" href="crowsnest.configget.html#crowsnest.configget.TOP_LEVEL" title="crowsnest.configget.TOP_LEVEL"><code class="xref py py-data docutils literal notranslate"><span class="pre">TOP_LEVEL</span></code></a>), with its warnings made errors, before it</p>
+<blockquote>
+<div><p>replaces the old one. An unknown key or a bad value is the reader’s error, and the
+file is left as it was.</p>
+</div></blockquote>
+</li>
+<li><p><strong>Keeps the person’s comments and layout.</strong> One line is inserted, replaced or removed
+under its table header (a top-level key above the first header, where TOML reads it);
+the file is never re-serialised, and its line endings are kept. The edit is then parsed
+and must change exactly that one value, or it is refused (a value spanning lines, an
+odd layout): edit those by hand.</p></li>
+<li><p><strong>Atomic, with a backup.</strong> The new text goes to a temporary file beside the old one,
+<code class="docutils literal notranslate"><span class="pre">config.toml.bak</span></code> keeps the one it replaces (one backup: the next change overwrites
+it), and a rename puts the new one in place. A file changed by someone else while this
+ran is left alone.</p></li>
+<li><p><strong>Only a few keys without a person.</strong> A key is written freely only when it is in
+<a class="reference internal" href="#crowsnest.configset.SAFE" title="crowsnest.configset.SAFE"><code class="xref py py-data docutils literal notranslate"><span class="pre">SAFE</span></code></a>: thresholds, schedules and display settings, whose worst effect is a</p>
+<blockquote>
+<div><p>louder or quieter alert here. Every other key (the courier’s sources, keys and
+delivery, <code class="docutils literal notranslate"><span class="pre">[trust]</span></code>, where data is sent, what runs, the guard’s closing, any key added
+later) is <a class="reference internal" href="#crowsnest.configset.protected" title="crowsnest.configset.protected"><code class="xref py py-func docutils literal notranslate"><span class="pre">protected()</span></code></a> and written only when <code class="docutils literal notranslate"><span class="pre">confirm</span></code> approves the diff; without
+one it is refused with <a class="reference internal" href="#crowsnest.configset.NeedsPerson" title="crowsnest.configset.NeedsPerson"><code class="xref py py-class docutils literal notranslate"><span class="pre">NeedsPerson</span></code></a>. The CLI asks only at an interactive
+terminal with no Claude Code session in sight (<a class="reference internal" href="#crowsnest.configset.person_at_terminal" title="crowsnest.configset.person_at_terminal"><code class="xref py py-func docutils literal notranslate"><span class="pre">person_at_terminal()</span></code></a>). That is a
+speed bump, not a boundary: a session can edit the file directly, and can pass the check
+itself, by detaching (<code class="docutils literal notranslate"><span class="pre">setsid</span></code>: its parent becomes pid 1) or by opening a window in a
+tmux server and typing the answer with <code class="docutils literal notranslate"><span class="pre">send-keys</span></code>. A gate that holds needs a mark only
+the person can make (#588). What it makes sure is
+that the sanctioned verb never widens what one session may do to another, and a
+runbook guard can tell the two kinds of key apart (<code class="docutils literal notranslate"><span class="pre">--json</span></code>’s <code class="docutils literal notranslate"><span class="pre">protected</span></code>).</p>
+</div></blockquote>
+</li>
+</ul>
+<p>VALUE is read as one TOML value (<code class="docutils literal notranslate"><span class="pre">8</span></code>, <code class="docutils literal notranslate"><span class="pre">true</span></code>, <code class="docutils literal notranslate"><span class="pre">[&quot;a&quot;,</span> <span class="pre">&quot;b&quot;]</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;quoted&quot;</span></code>); text that
+is not one is a string (<code class="docutils literal notranslate"><span class="pre">mac</span></code>, <code class="docutils literal notranslate"><span class="pre">user&#64;host:/srv/x</span></code>). Quote a string that would read as
+another type: <code class="docutils literal notranslate"><span class="pre">'&quot;8&quot;'</span></code>.</p>
+<p>Seams: <code class="docutils literal notranslate"><span class="pre">readers=</span></code> (section name to a <code class="docutils literal notranslate"><span class="pre">(*,</span> <span class="pre">path)</span></code> loader that raises on a file it
+refuses), <code class="docutils literal notranslate"><span class="pre">safe=</span></code> (the dotted keys written without a person), <code class="docutils literal notranslate"><span class="pre">confirm=</span></code>
+(<code class="docutils literal notranslate"><span class="pre">(diff)</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_value</span><span class="p">(</span><span class="s1">'8'</span><span class="p">),</span> <span class="n">parse_value</span><span class="p">(</span><span class="s1">'mac'</span><span class="p">),</span> <span class="n">parse_value</span><span class="p">(</span><span class="s1">'true'</span><span class="p">),</span> <span class="n">parse_value</span><span class="p">(</span><span class="s1">'["a"]'</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">(8, 'mac', True, ['a'])</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">toml_value</span><span class="p">(</span><span class="s1">'a "b"'</span><span class="p">),</span> <span class="n">toml_value</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mf">2.5</span><span class="p">,</span> <span class="kc">True</span><span class="p">])</span>
+</span><span data-line="4"><span class="go">('"a \\"b\\""', '[1, 2.5, true]')</span>
+</span></pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.configset.SAFE" title="crowsnest.configset.SAFE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SAFE</span></code></a></p></td>
+<td><p>their worst effect is an alert, a schedule or a display here.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.configset.SESSION_VARS" title="crowsnest.configset.SESSION_VARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SESSION_VARS</span></code></a></p></td>
+<td><p>Environment variables a Claude Code session (or another agent) gives its commands.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.configset.change" title="crowsnest.configset.change"><code class="xref py py-obj docutils literal notranslate"><span class="pre">change</span></code></a>(dotted[, value, remove, replace, ...])</p></td>
+<td><p>Set (or with <code class="docutils literal notranslate"><span class="pre">remove</span></code>, unset) one key; the result says what happened.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.configset.no_person" title="crowsnest.configset.no_person"><code class="xref py py-obj docutils literal notranslate"><span class="pre">no_person</span></code></a>(*[, environ, stdin, under_claude])</p></td>
+<td><p>Why no person may be asked (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when one may): stdin must be a terminal, and no agent in sight (none of <a class="reference internal" href="#crowsnest.configset.SESSION_VARS" title="crowsnest.configset.SESSION_VARS"><code class="xref py py-data docutils literal notranslate"><span class="pre">SESSION_VARS</span></code></a> set, no <code class="docutils literal notranslate"><span class="pre">claude</span></code> process an ancestor).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.configset.parse_value" title="crowsnest.configset.parse_value"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_value</span></code></a>(text)</p></td>
+<td><p>VALUE as TOML when it is exactly one TOML value, else the text itself, a string.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.configset.person_at_terminal" title="crowsnest.configset.person_at_terminal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">person_at_terminal</span></code></a>(**kwargs)</p></td>
+<td><p>Whether a person may be asked (<a class="reference internal" href="#crowsnest.configset.no_person" title="crowsnest.configset.no_person"><code class="xref py py-func docutils literal notranslate"><span class="pre">no_person()</span></code></a> has no reason against it).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.configset.protected" title="crowsnest.configset.protected"><code class="xref py py-obj docutils literal notranslate"><span class="pre">protected</span></code></a>(dotted, *[, safe])</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">dotted</span></code> (<code class="docutils literal notranslate"><span class="pre">section.key</span></code> or a top-level <code class="docutils literal notranslate"><span class="pre">key</span></code>) needs a person's yes.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.configset.toml_value" title="crowsnest.configset.toml_value"><code class="xref py py-obj docutils literal notranslate"><span class="pre">toml_value</span></code></a>(value)</p></td>
+<td><p>One TOML value on one line, for the types a setting takes.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Exceptions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.configset.ConfigRefused" title="crowsnest.configset.ConfigRefused"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigRefused</span></code></a></p></td>
+<td><p>The edit was not made; the file is as it was.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.configset.NeedsPerson" title="crowsnest.configset.NeedsPerson"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NeedsPerson</span></code></a></p></td>
+<td><p>A protected key, and no person confirmed it (the CLI exits 77 for it).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py exception">
+<dt class="sig sig-object py" id="crowsnest.configset.ConfigRefused">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.configset.</span></span><span class="sig-name descname"><span class="pre">ConfigRefused</span></span><a class="reference internal" href="../_modules/crowsnest/configset.html#ConfigRefused"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.configset.ConfigRefused" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a></p>
+<p>The edit was not made; the file is as it was.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="crowsnest.configset.NeedsPerson">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.configset.</span></span><span class="sig-name descname"><span class="pre">NeedsPerson</span></span><a class="reference internal" href="../_modules/crowsnest/configset.html#NeedsPerson"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.configset.NeedsPerson" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#crowsnest.configset.ConfigRefused" title="crowsnest.configset.ConfigRefused"><code class="xref py py-class docutils literal notranslate"><span class="pre">ConfigRefused</span></code></a></p>
+<p>A protected key, and no person confirmed it (the CLI exits 77 for it).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.configset.SAFE">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.configset.</span></span><span class="sig-name descname"><span class="pre">SAFE</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><span class="pre">frozenset</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'attention.evening_hour',</span> <span class="pre">'attention.max_snoozes',</span> <span class="pre">'attention.morning_hour',</span> <span class="pre">'attention.stale_after',</span> <span class="pre">'attention.stuck_after',</span> <span class="pre">'dispatch_overlap.fetch',</span> <span class="pre">'guard.alert_every_hours',</span> <span class="pre">'guard.bin_above_gb',</span> <span class="pre">'guard.disk_free_below_gb',</span> <span class="pre">'guard.disk_free_below_percent',</span> <span class="pre">'guard.load_per_core_above',</span> <span class="pre">'guard.pressure_below_percent',</span> <span class="pre">'guard.pressure_every_hours',</span> <span class="pre">'guard.swap_above_gb',</span> <span class="pre">'guard.watch_queues',</span> <span class="pre">'guard.writers_window_hours',</span> <span class="pre">'relations.entry',</span> <span class="pre">'relations.since',</span> <span class="pre">'relations.title'})</span></span><a class="headerlink" href="#crowsnest.configset.SAFE" title="Link to this definition">#</a></dt>
+<dd><p>their worst effect is an alert, a schedule or
+a display here. Everything else needs one, including a key added later (#581 review):
+the spawn gate (<code class="docutils literal notranslate"><span class="pre">max_sessions</span></code>, <code class="docutils literal notranslate"><span class="pre">min_available</span></code>, <code class="docutils literal notranslate"><span class="pre">reserve</span></code>, <code class="docutils literal notranslate"><span class="pre">session_mb</span></code>), what
+decides the close pass (<code class="docutils literal notranslate"><span class="pre">resources</span></code>, <code class="docutils literal notranslate"><span class="pre">propose_every_hours</span></code>), the bin’s age in the
+proposed <code class="docutils literal notranslate"><span class="pre">agent-trash</span> <span class="pre">empty</span></code>, <code class="docutils literal notranslate"><span class="pre">spawn_model</span></code> (every spawn’s spend), <code class="docutils literal notranslate"><span class="pre">beacon</span></code> (whose
+history a copy writes into), <code class="docutils literal notranslate"><span class="pre">recent_days</span></code> (how long closed sessions can be found),
+<code class="docutils literal notranslate"><span class="pre">propose_idle_days</span></code> (which sessions the close proposal names), and the budgets a
+reader takes unbounded (<code class="docutils literal notranslate"><span class="pre">dispatch_overlap.budget</span></code>, <code class="docutils literal notranslate"><span class="pre">questions.keep_days</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The keys written without a person’s yes</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.configset.SESSION_VARS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.configset.</span></span><span class="sig-name descname"><span class="pre">SESSION_VARS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('CLAUDECODE',</span> <span class="pre">'CLAUDE_CODE_SESSION_ID',</span> <span class="pre">'CLAUDE_CODE_ENTRYPOINT',</span> <span class="pre">'CLAUDE_PID',</span> <span class="pre">'AI_AGENT')</span></span><a class="headerlink" href="#crowsnest.configset.SESSION_VARS" title="Link to this definition">#</a></dt>
+<dd><p>Environment variables a Claude Code session (or another agent) gives its commands.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.configset.change">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.configset.</span></span><span class="sig-name descname"><span class="pre">change</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dotted</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">remove</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">replace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">readers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">safe</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({'attention.evening_hour',</span> <span class="pre">'attention.max_snoozes',</span> <span class="pre">'attention.morning_hour',</span> <span class="pre">'attention.stale_after',</span> <span class="pre">'attention.stuck_after',</span> <span class="pre">'dispatch_overlap.fetch',</span> <span class="pre">'guard.alert_every_hours',</span> <span class="pre">'guard.bin_above_gb',</span> <span class="pre">'guard.disk_free_below_gb',</span> <span class="pre">'guard.disk_free_below_percent',</span> <span class="pre">'guard.load_per_core_above',</span> <span class="pre">'guard.pressure_below_percent',</span> <span class="pre">'guard.pressure_every_hours',</span> <span class="pre">'guard.swap_above_gb',</span> <span class="pre">'guard.watch_queues',</span> <span class="pre">'guard.writers_window_hours',</span> <span class="pre">'relations.entry',</span> <span class="pre">'relations.since',</span> <span class="pre">'relations.title'})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">confirm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/configset.html#change"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.configset.change" title="Link to this definition">#</a></dt>
+<dd><p>Set (or with <code class="docutils literal notranslate"><span class="pre">remove</span></code>, unset) one key; the result says what happened.</p>
+<p><code class="docutils literal notranslate"><span class="pre">{'key',</span> <span class="pre">'file',</span> <span class="pre">'before',</span> <span class="pre">'after',</span> <span class="pre">'changed',</span> <span class="pre">'protected',</span> <span class="pre">'diff',</span> <span class="pre">'backup'}</span></code>:
+<code class="docutils literal notranslate"><span class="pre">before</span></code> and <code class="docutils literal notranslate"><span class="pre">after</span></code> are the file’s own values (<code class="docutils literal notranslate"><span class="pre">None</span></code> when unset), <code class="docutils literal notranslate"><span class="pre">backup</span></code>
+the <code class="docutils literal notranslate"><span class="pre">.bak</span></code> path when one was written. <code class="docutils literal notranslate"><span class="pre">dotted</span></code> may name a settings field whose
+file key differs (<code class="docutils literal notranslate"><span class="pre">guard.min_available_mb</span></code>). Raises <code class="docutils literal notranslate"><span class="pre">KeyError</span></code> for a key it does
+not write, <a class="reference internal" href="#crowsnest.configset.NeedsPerson" title="crowsnest.configset.NeedsPerson"><code class="xref py py-class docutils literal notranslate"><span class="pre">NeedsPerson</span></code></a> for a protected key nobody confirmed and
+<a class="reference internal" href="#crowsnest.configset.ConfigRefused" title="crowsnest.configset.ConfigRefused"><code class="xref py py-class docutils literal notranslate"><span class="pre">ConfigRefused</span></code></a> for any other edit it did not make.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.configset.no_person">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.configset.</span></span><span class="sig-name descname"><span class="pre">no_person</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">environ</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stdin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">under_claude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/configset.html#no_person"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.configset.no_person" title="Link to this definition">#</a></dt>
+<dd><p>Why no person may be asked (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when one may): stdin must be a terminal, and no
+agent in sight (none of <a class="reference internal" href="#crowsnest.configset.SESSION_VARS" title="crowsnest.configset.SESSION_VARS"><code class="xref py py-data docutils literal notranslate"><span class="pre">SESSION_VARS</span></code></a> set, no <code class="docutils literal notranslate"><span class="pre">claude</span></code> process an ancestor).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.configset.parse_value">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.configset.</span></span><span class="sig-name descname"><span class="pre">parse_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/configset.html#parse_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.configset.parse_value" title="Link to this definition">#</a></dt>
+<dd><p>VALUE as TOML when it is exactly one TOML value, else the text itself, a string.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.configset.person_at_terminal">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.configset.</span></span><span class="sig-name descname"><span class="pre">person_at_terminal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/configset.html#person_at_terminal"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.configset.person_at_terminal" title="Link to this definition">#</a></dt>
+<dd><p>Whether a person may be asked (<a class="reference internal" href="#crowsnest.configset.no_person" title="crowsnest.configset.no_person"><code class="xref py py-func docutils literal notranslate"><span class="pre">no_person()</span></code></a> has no reason against it).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.configset.protected">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.configset.</span></span><span class="sig-name descname"><span class="pre">protected</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dotted</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">safe</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({'attention.evening_hour',</span> <span class="pre">'attention.max_snoozes',</span> <span class="pre">'attention.morning_hour',</span> <span class="pre">'attention.stale_after',</span> <span class="pre">'attention.stuck_after',</span> <span class="pre">'dispatch_overlap.fetch',</span> <span class="pre">'guard.alert_every_hours',</span> <span class="pre">'guard.bin_above_gb',</span> <span class="pre">'guard.disk_free_below_gb',</span> <span class="pre">'guard.disk_free_below_percent',</span> <span class="pre">'guard.load_per_core_above',</span> <span class="pre">'guard.pressure_below_percent',</span> <span class="pre">'guard.pressure_every_hours',</span> <span class="pre">'guard.swap_above_gb',</span> <span class="pre">'guard.watch_queues',</span> <span class="pre">'guard.writers_window_hours',</span> <span class="pre">'relations.entry',</span> <span class="pre">'relations.since',</span> <span class="pre">'relations.title'})</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/configset.html#protected"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.configset.protected" title="Link to this definition">#</a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">dotted</span></code> (<code class="docutils literal notranslate"><span class="pre">section.key</span></code> or a top-level <code class="docutils literal notranslate"><span class="pre">key</span></code>) needs a person’s yes.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">protected</span><span class="p">(</span><span class="s1">'trust.roots'</span><span class="p">),</span> <span class="n">protected</span><span class="p">(</span><span class="s1">'guard.swap_above_gb'</span><span class="p">),</span> <span class="n">protected</span><span class="p">(</span><span class="s1">'guard.reap'</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">(True, False, True)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.configset.toml_value">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.configset.</span></span><span class="sig-name descname"><span class="pre">toml_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/configset.html#toml_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.configset.toml_value" title="Link to this definition">#</a></dt>
+<dd><p>One TOML value on one line, for the types a setting takes.</p>
+<p>A string goes through JSON’s escaping, which TOML’s basic strings accept
+(<code class="docutils literal notranslate"><span class="pre">ensure_ascii</span></code> off, so no surrogate pair is written as two escapes TOML refuses;
+DEL, which JSON leaves alone and TOML refuses, escaped by hand).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.configget.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.configget</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.conflictwarn.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.conflictwarn</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=7d575764"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

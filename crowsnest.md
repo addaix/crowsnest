@@ -1,4 +1,4 @@
-> built 2026-12-10 01:23 UTC from a38f1d5 (main) · crowsnest 0.0.331. Details: build_info.json
+> built 2026-12-10 01:28 UTC from 68caf3a (main) · crowsnest 0.0.332. Details: build_info.json
 
 # index.html.md
 
@@ -283,6 +283,17 @@ remote = true                         # its pids are not ours: alive while fresh
 Every report row links to the session on claude.ai when it runs with Remote Control, and otherwise shows the `crowsnest open` command that reaches it. The spawn tree’s list does the same for every session it names. Rows also link to the session’s repository, and to the issues and pull requests it mentioned. Then `crowsnest --all-homes` prints every home with a column saying which — which is also how a session spawned with `--profile` shows up, on the account it actually runs on — `crowsnest show name@home --all-homes` picks one when a name exists in two, and `crowsnest watch --all-homes` streams events from all of them, each tagged `name@home`.
 
 A profile name is resolved against the `[[homes]]` names above first, then against a `claude-profile dir <name>` command on your `PATH` if you keep one; a name neither knows is an error, never a quiet fall back to the default account, and a home marked `remote` is refused — those are another machine’s, read-only.
+
+### Changing one setting without opening the file
+
+```bash
+crowsnest config get guard.swap_above_gb            # what the running code sees; exit 1 when unset
+crowsnest config set guard.swap_above_gb 8          # adds the line under [guard]
+crowsnest config set guard.swap_above_gb 12 --replace
+crowsnest config unset guard.swap_above_gb
+```
+
+`set` and `unset` change one line and keep your comments and layout. The edited file must pass the same settings reader the code uses before it replaces the old one (an unknown key or a bad value is refused and the file stays as it was); the write is atomic and the old file is kept as `config.toml.bak`. A key already set is refused without `--replace`, and setting the value it already has does nothing, so a runbook step can run twice. `--dry-run` prints the diff. The VALUE is read as TOML (`8`, `true`, `["a", "b"]`), else as text; quote text that would read as another type (`'"8"'`). Only alert thresholds, schedules and display settings are written freely (`crowsnest.configset.SAFE`: the guard’s alert thresholds and `beacon`, the attention hours…). Every other key (the courier’s sources, keys and delivery, `[trust]`, where a page or a beacon is sent, what `publish` runs, the guard’s `reap`, `protect` and spawn gate, `spawn_model`, and any key added later) is written only when you type the command at a terminal and confirm the diff, never from inside a Claude Code session; otherwise it exits 77 and changes nothing. That keeps the verb from widening what one session may do to another; it is not a lock, since the file itself stays yours to edit. `--dry-run --json` says whether a key is `protected`, and a refusal says why no one was asked. One backup is kept: the next change overwrites `config.toml.bak`. `config get` takes a key as the file spells it or as its settings field (`guard.min_available` or `guard.min_available_mb`), and reads the top-level keys too.
 
 ### Which `claude` gets started
 
@@ -3814,8 +3825,10 @@ check agrees with what the running code sees. A dotted path may go on into a map
 (`courier.owner_keys.claude-ai`) or an attribute. Nothing is written.
 
 Seam: `sections=`, a mapping of section name to a `(*, path) -> settings` loader
-(default [`SECTIONS`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.SECTIONS), every section that needs no further argument). A section that
-takes a name (`lander`, `cadence`) is not reachable here.
+(default [`SECTIONS`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.SECTIONS), every section that needs no further argument, and then the
+top-level keys of [`TOP_LEVEL`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.TOP_LEVEL) too). A section that takes a name (`lander`,
+`cadence`) is not reachable here. [`crowsnest.configset`](_autosummary/crowsnest.configset.html.md#module-crowsnest.configset) writes through the same
+tables.
 
 ```pycon
 >>> get('guard.min_available_mb', sections={'guard': lambda *, path=None: {'min_available_mb': 300}})
@@ -3826,8 +3839,10 @@ takes a name (`lander`, `cadence`) is not reachable here.
 
 ### Module Attributes
 
-| [`SECTIONS`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.SECTIONS)   | Section name -> loader.   |
-|-------------------------------------------------------------|---------------------------|
+| [`SECTIONS`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.SECTIONS)   | Section name -> loader.                                                           |
+|-------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`TOP_LEVEL`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.TOP_LEVEL)  | The keys above every table, by their reader (`crowsnest config get spawn_model`). |
+| [`FIELD_OF`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.FIELD_OF)   | A file key -> the settings field it is read into, where the two differ.           |
 
 ### Functions
 
@@ -3836,16 +3851,26 @@ takes a name (`lander`, `cadence`) is not reachable here.
 | [`is_set`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.is_set)(value)                       | Whether a value counts as set: not `None`, `""` or an empty container.               |
 | [`render`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.render)(value, \*[, as_json])        | A scalar as its text, anything else as JSON; `as_json` makes every value JSON.       |
 
-### crowsnest.configget.SECTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'attention': <function attention_settings>, 'conflict_warn': <function conflict_warn_settings>, 'courier': <function courier_settings>, 'depends_on': <function depends_on_settings>, 'dispatch_overlap': <function dispatch_overlap_settings>, 'gh_claims': <function gh_claims_settings>, 'guard': <function guard_settings>, 'ledgers': <function ledger_settings>, 'pace': <function pace_settings>, 'publish': <function publish_settings>, 'questions': <function questions_settings>, 'relations': <function relations_settings>, 'report': <function report_settings>, 'watch': <function watch_settings>}*
+### crowsnest.configget.FIELD_OF *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'guard.min_available': 'guard.min_available_mb', 'guard.reserve': 'guard.reserve_mb'}*
+
+A file key -> the settings field it is read into, where the two differ.
+
+### crowsnest.configget.SECTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'attention': <function attention_settings>, 'conflict_warn': <function conflict_warn_settings>, 'courier': <function courier_settings>, 'depends_on': <function depends_on_settings>, 'dispatch_overlap': <function dispatch_overlap_settings>, 'gh_claims': <function gh_claims_settings>, 'guard': <function guard_settings>, 'ledgers': <function ledger_settings>, 'pace': <function pace_settings>, 'publish': <function publish_settings>, 'questions': <function questions_settings>, 'relations': <function relations_settings>, 'report': <function report_settings>, 'trust': <function trust_settings>, 'watch': <function watch_settings>}*
 
 Section name -> loader. Built from the config module’s own keys and loaders, so a new
 section reaches `config get` by one line here.
+
+### crowsnest.configget.TOP_LEVEL *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'claude_bin': <function claude_bin_setting>, 'root_bypass_ok': <function root_bypass_ok_setting>, 'spawn_model': <function spawn_model_setting>, 'spawn_permission_mode': <function spawn_permission_mode_setting>}*
+
+The keys above every table, by their reader (`crowsnest config get spawn_model`).
 
 ### crowsnest.configget.get(dotted, , path=None, sections=None)
 
 The value at `SECTION.KEY[.SUBKEY...]`; `KeyError` for a path that does not exist.
 
-A section name alone returns the whole settings object.
+A section name alone returns the whole settings object. A top-level key
+([`TOP_LEVEL`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.TOP_LEVEL)) is read by its own reader, and a file key that names its field
+otherwise ([`FIELD_OF`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.FIELD_OF), `guard.min_available`) reads that field.
 
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
@@ -3869,6 +3894,175 @@ A scalar as its text, anything else as JSON; `as_json` makes every value JSON.
 >>> render('x', as_json=True)
 '"x"'
 ```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
+# _autosummary/crowsnest.configset.html.md
+
+# crowsnest.configset
+
+Write one setting into the config file, checked by the real reader (#581, #565).
+
+The writing half of [`crowsnest.configget`](_autosummary/crowsnest.configget.html.md#module-crowsnest.configget). Turning a feature on meant a hand edit of
+`config.toml` or a one-off script (a `printf … | cat - config.toml > new && mv`) that a
+runbook guard rightly refuses as a redirect into a config file. `crowsnest config set
+SECTION.KEY VALUE` and `crowsnest config unset SECTION.KEY` are plain commands instead:
+
+- **Adds, never overwrites, by default.** A key already set to another value is refused
+  unless `replace=True`; setting it to the value it has is a no-op, so a runbook step
+  can run twice.
+- **Checked by the real reader.** The edited file is loaded through the section’s own
+  settings function (`config get`’s tables, [`crowsnest.configget.SECTIONS`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.SECTIONS) and
+  [`TOP_LEVEL`](_autosummary/crowsnest.configget.html.md#crowsnest.configget.TOP_LEVEL)), with its warnings made errors, before it
+  > replaces the old one. An unknown key or a bad value is the reader’s error, and the
+  > file is left as it was.
+- **Keeps the person’s comments and layout.** One line is inserted, replaced or removed
+  under its table header (a top-level key above the first header, where TOML reads it);
+  the file is never re-serialised, and its line endings are kept. The edit is then parsed
+  and must change exactly that one value, or it is refused (a value spanning lines, an
+  odd layout): edit those by hand.
+- **Atomic, with a backup.** The new text goes to a temporary file beside the old one,
+  `config.toml.bak` keeps the one it replaces (one backup: the next change overwrites
+  it), and a rename puts the new one in place. A file changed by someone else while this
+  ran is left alone.
+- **Only a few keys without a person.** A key is written freely only when it is in
+  [`SAFE`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.SAFE): thresholds, schedules and display settings, whose worst effect is a
+  > louder or quieter alert here. Every other key (the courier’s sources, keys and
+  > delivery, `[trust]`, where data is sent, what runs, the guard’s closing, any key added
+  > later) is [`protected()`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.protected) and written only when `confirm` approves the diff; without
+  > one it is refused with [`NeedsPerson`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.NeedsPerson). The CLI asks only at an interactive
+  > terminal with no Claude Code session in sight ([`person_at_terminal()`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.person_at_terminal)). That is a
+  > speed bump, not a boundary: a session can edit the file directly, and can pass the check
+  > itself, by detaching (`setsid`: its parent becomes pid 1) or by opening a window in a
+  > tmux server and typing the answer with `send-keys`. A gate that holds needs a mark only
+  > the person can make (#588). What it makes sure is
+  > that the sanctioned verb never widens what one session may do to another, and a
+  > runbook guard can tell the two kinds of key apart (`--json`’s `protected`).
+
+VALUE is read as one TOML value (`8`, `true`, `["a", "b"]`, `"quoted"`); text that
+is not one is a string (`mac`, `user@host:/srv/x`). Quote a string that would read as
+another type: `'"8"'`.
+
+Seams: `readers=` (section name to a `(*, path)` loader that raises on a file it
+refuses), `safe=` (the dotted keys written without a person), `confirm=`
+(`(diff) -> bool`).
+
+```pycon
+>>> parse_value('8'), parse_value('mac'), parse_value('true'), parse_value('["a"]')
+(8, 'mac', True, ['a'])
+>>> toml_value('a "b"'), toml_value([1, 2.5, True])
+('"a \\"b\\""', '[1, 2.5, true]')
+```
+
+### Module Attributes
+
+| [`SAFE`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.SAFE)         | their worst effect is an alert, a schedule or a display here.                      |
+|---------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [`SESSION_VARS`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.SESSION_VARS) | Environment variables a Claude Code session (or another agent) gives its commands. |
+
+### Functions
+
+| [`change`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.change)(dotted[, value, remove, replace, ...])   | Set (or with `remove`, unset) one key; the result says what happened.                                                                                                                                         |
+|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`no_person`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.no_person)(\*[, environ, stdin, under_claude])   | Why no person may be asked (`""` when one may): stdin must be a terminal, and no agent in sight (none of [`SESSION_VARS`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.SESSION_VARS) set, no `claude` process an ancestor). |
+| [`parse_value`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.parse_value)(text)                               | VALUE as TOML when it is exactly one TOML value, else the text itself, a string.                                                                                                                              |
+| [`person_at_terminal`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.person_at_terminal)(\*\*kwargs)                  | Whether a person may be asked ([`no_person()`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.no_person) has no reason against it).                                                                                        |
+| [`protected`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.protected)(dotted, \*[, safe])                   | Whether `dotted` (`section.key` or a top-level `key`) needs a person's yes.                                                                                                                                   |
+| [`toml_value`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.toml_value)(value)                               | One TOML value on one line, for the types a setting takes.                                                                                                                                                    |
+
+### Exceptions
+
+| [`ConfigRefused`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.ConfigRefused)   | The edit was not made; the file is as it was.                          |
+|------------------------------------------------------------------|------------------------------------------------------------------------|
+| [`NeedsPerson`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.NeedsPerson)     | A protected key, and no person confirmed it (the CLI exits 77 for it). |
+
+### *exception* crowsnest.configset.ConfigRefused
+
+Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
+
+The edit was not made; the file is as it was.
+
+### *exception* crowsnest.configset.NeedsPerson
+
+Bases: [`ConfigRefused`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.ConfigRefused)
+
+A protected key, and no person confirmed it (the CLI exits 77 for it).
+
+### crowsnest.configset.SAFE *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'relations.entry', 'relations.since', 'relations.title'})*
+
+their worst effect is an alert, a schedule or
+a display here. Everything else needs one, including a key added later (#581 review):
+the spawn gate (`max_sessions`, `min_available`, `reserve`, `session_mb`), what
+decides the close pass (`resources`, `propose_every_hours`), the bin’s age in the
+proposed `agent-trash empty`, `spawn_model` (every spawn’s spend), `beacon` (whose
+history a copy writes into), `recent_days` (how long closed sessions can be found),
+`propose_idle_days` (which sessions the close proposal names), and the budgets a
+reader takes unbounded (`dispatch_overlap.budget`, `questions.keep_days`).
+
+* **Type:**
+  The keys written without a person’s yes
+
+### crowsnest.configset.SESSION_VARS *= ('CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_PID', 'AI_AGENT')*
+
+Environment variables a Claude Code session (or another agent) gives its commands.
+
+### crowsnest.configset.change(dotted, value=None, , remove=False, replace=False, dry_run=False, path=None, readers=None, safe=frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'relations.entry', 'relations.since', 'relations.title'}), confirm=None)
+
+Set (or with `remove`, unset) one key; the result says what happened.
+
+`{'key', 'file', 'before', 'after', 'changed', 'protected', 'diff', 'backup'}`:
+`before` and `after` are the file’s own values (`None` when unset), `backup`
+the `.bak` path when one was written. `dotted` may name a settings field whose
+file key differs (`guard.min_available_mb`). Raises `KeyError` for a key it does
+not write, [`NeedsPerson`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.NeedsPerson) for a protected key nobody confirmed and
+[`ConfigRefused`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.ConfigRefused) for any other edit it did not make.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.configset.no_person(, environ=None, stdin=None, under_claude=None)
+
+Why no person may be asked (`""` when one may): stdin must be a terminal, and no
+agent in sight (none of [`SESSION_VARS`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.SESSION_VARS) set, no `claude` process an ancestor).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.configset.parse_value(text)
+
+VALUE as TOML when it is exactly one TOML value, else the text itself, a string.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
+
+### crowsnest.configset.person_at_terminal(\*\*kwargs)
+
+Whether a person may be asked ([`no_person()`](_autosummary/crowsnest.configset.html.md#crowsnest.configset.no_person) has no reason against it).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.configset.protected(dotted, , safe=frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'relations.entry', 'relations.since', 'relations.title'}))
+
+Whether `dotted` (`section.key` or a top-level `key`) needs a person’s yes.
+
+```pycon
+>>> protected('trust.roots'), protected('guard.swap_above_gb'), protected('guard.reap')
+(True, False, True)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.configset.toml_value(value)
+
+One TOML value on one line, for the types a setting takes.
+
+A string goes through JSON’s escaping, which TOML’s basic strings accept
+(`ensure_ascii` off, so no surrogate pair is written as two escapes TOML refuses;
+DEL, which JSON leaves alone and TOML refuses, escaped by hand).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -4471,7 +4665,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_bcbd56dc-457f-417a-bf88-98a3d42990db', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1498', 'RUNNER_NAME': 'GitHub Actions 1000015653', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_bcbd56dc-457f-417a-bf88-98a3d42990db', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1964', 'GITHUB_SHA': 'a38f1d5bcb52173771be8664ffc288b13c82c96b', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_f0e40b74-0fb0-4119-b165-5d6304fa7d66', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_bcbd56dc-457f-417a-bf88-98a3d42990db', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_bcbd56dc-457f-417a-bf88-98a3d42990db', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'ca143ba2f11347f7804656f2f4c41d0d', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48447514075', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_bcbd56dc-457f-417a-bf88-98a3d42990db', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'cdc3ed20-199b-80ae-a686-0c878215fd45.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_bcbd56dc-457f-417a-bf88-98a3d42990db', 'GITHUB_WORKFLOW_SHA': 'a38f1d5bcb52173771be8664ffc288b13c82c96b', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:15399', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_bcbd56dc-457f-417a-bf88-98a3d42990db', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-10T01:23:59Z", "package": {"name": "crowsnest", "version": "0.0.331", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "a38f1d5bcb52173771be8664ffc288b13c82c96b", "short_commit": "a38f1d5", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/a38f1d5bcb52173771be8664ffc288b13c82c96b", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "a38f1d5bcb52173771be8664ffc288b13c82c96b", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48447514075", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48447514075", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.331", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout a38f1d5bcb52173771be8664ffc288b13c82c96b\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_fab28d83-b4bc-4b4e-a3e2-efaaabbb1109', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1499', 'RUNNER_NAME': 'GitHub Actions 1000015670', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_fab28d83-b4bc-4b4e-a3e2-efaaabbb1109', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1962', 'GITHUB_SHA': '68caf3a2235085b92c2f655d20aa4b2bb0cbbc02', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_9ebf96d5-f9a4-49b2-b632-9dceda4038e8', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_fab28d83-b4bc-4b4e-a3e2-efaaabbb1109', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_fab28d83-b4bc-4b4e-a3e2-efaaabbb1109', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '57d6c274d2ab4188b528630ee6f07593', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '48448173771', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_fab28d83-b4bc-4b4e-a3e2-efaaabbb1109', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '3f427052-ec6c-8086-8b78-0615f61b7406.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_fab28d83-b4bc-4b4e-a3e2-efaaabbb1109', 'GITHUB_WORKFLOW_SHA': '68caf3a2235085b92c2f655d20aa4b2bb0cbbc02', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:14786', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_fab28d83-b4bc-4b4e-a3e2-efaaabbb1109', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-10T01:28:58Z", "package": {"name": "crowsnest", "version": "0.0.332", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "68caf3a2235085b92c2f655d20aa4b2bb0cbbc02", "short_commit": "68caf3a", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/68caf3a2235085b92c2f655d20aa4b2bb0cbbc02", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "68caf3a2235085b92c2f655d20aa4b2bb0cbbc02", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "48448173771", "run_url": "https://github.com/addaix/crowsnest/actions/runs/48448173771", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.333", "relation": "behind", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 68caf3a2235085b92c2f655d20aa4b2bb0cbbc02\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": false, "notes": ["The documented version (0.0.332) is behind the latest release on PyPI (0.0.333): \`pip install crowsnest\` gives newer code than these docs describe."]}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -7015,6 +7209,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`claims`](_autosummary/crowsnest.claims.html.md#module-crowsnest.claims)                 | A session's own "I can be archived" signal, kept by session id (#303).                                                                                                          |
 | [`config`](_autosummary/crowsnest.config.html.md#module-crowsnest.config)                 | The homes a roster covers, and the `claude` a spawn starts -- what a config file says.                                                                                          |
 | [`configget`](_autosummary/crowsnest.configget.html.md#module-crowsnest.configget)           | Read one value from the config file, from a shell, read-only (#526).                                                                                                            |
+| [`configset`](_autosummary/crowsnest.configset.html.md#module-crowsnest.configset)           | Write one setting into the config file, checked by the real reader (#581, #565).                                                                                                |
 | [`conflictwarn`](_autosummary/crowsnest.conflictwarn.html.md#module-crowsnest.conflictwarn)     | Early conflict warning: when a change opens as a PR, say what it will collide with (#305).                                                                                      |
 | [`courier`](_autosummary/crowsnest.courier.html.md#module-crowsnest.courier)               | The console's courier with no LLM: carry an owner-served console store both ways.                                                                                               |
 | [`dependsguard`](_autosummary/crowsnest.dependsguard.html.md#module-crowsnest.dependsguard)     | Land in order across repositories: refuse a merge whose declared dependencies are not in (#309).                                                                                |
@@ -17954,16 +18149,18 @@ How many wait in `place`, as a notification title or a heading says it.
 
 # About this build
 
-This documentation was built on **2026-12-10 01:23 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/a38f1d5bcb52173771be8664ffc288b13c82c96b"><code>a38f1d5</code></a> on branch <code>main</code>, for **crowsnest 0.0.331** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 01:28 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/68caf3a2235085b92c2f655d20aa4b2bb0cbbc02"><code>68caf3a</code></a> on branch <code>main</code>, for **crowsnest 0.0.332** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.332) is behind the latest release on PyPI (0.0.333): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/crowsnest/commit/a38f1d5bcb52173771be8664ffc288b13c82c96b"><code>a38f1d5bcb52173771be8664ffc288b13c82c96b</code></a> |
+| Commit              | <a href="https://github.com/addaix/crowsnest/commit/68caf3a2235085b92c2f655d20aa4b2bb0cbbc02"><code>68caf3a2235085b92c2f655d20aa4b2bb0cbbc02</code></a> |
 | Branch              | <code>main</code>                                                                                                                                       |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -17974,9 +18171,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/crowsnest</code>                                                              |
-| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48447514075">48447514075</a>     |
+| Run          | <a href="https://github.com/addaix/crowsnest/actions/runs/48448173771">48448173771</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a38f1d5bcb52173771be8664ffc288b13c82c96b</code> (in the history of the built commit) |
+| Event commit | <code>68caf3a2235085b92c2f655d20aa4b2bb0cbbc02</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -18001,13 +18198,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.331/">0.0.331</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.333/">0.0.333</a>, newer than the documented version (0.0.332).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout a38f1d5bcb52173771be8664ffc288b13c82c96b
+git checkout 68caf3a2235085b92c2f655d20aa4b2bb0cbbc02
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

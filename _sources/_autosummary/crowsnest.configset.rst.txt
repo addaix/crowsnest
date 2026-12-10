@@ -1,0 +1,31 @@
+crowsnest.configset
+===================
+
+.. automodule:: crowsnest.configset
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SAFE
+      SESSION_VARS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      change
+      no_person
+      parse_value
+      person_at_terminal
+      protected
+      toml_value
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      ConfigRefused
+      NeedsPerson
+   

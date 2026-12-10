@@ -79,6 +79,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.claims.html">crowsnest.claims</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.config.html">crowsnest.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.configget.html">crowsnest.configget</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.configset.html">crowsnest.configset</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.courier.html">crowsnest.courier</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
@@ -206,129 +207,159 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="12"><span class="sd">(``courier.owner_keys.claude-ai``) or an attribute. Nothing is written.</span>
 </span><span data-line="13">
 </span><span data-line="14"><span class="sd">Seam: ``sections=``, a mapping of section name to a ``(*, path) -&gt; settings`` loader</span>
-</span><span data-line="15"><span class="sd">(default :data:`SECTIONS`, every section that needs no further argument). A section that</span>
-</span><span data-line="16"><span class="sd">takes a name (``lander``, ``cadence``) is not reachable here.</span>
-</span><span data-line="17">
-</span><span data-line="18"><span class="sd">&gt;&gt;&gt; get('guard.min_available_mb', sections={'guard': lambda *, path=None: {'min_available_mb': 300}})</span>
-</span><span data-line="19"><span class="sd">300</span>
-</span><span data-line="20"><span class="sd">&gt;&gt;&gt; is_set(()), is_set({}), is_set(''), is_set(None), is_set(0), is_set(False)</span>
-</span><span data-line="21"><span class="sd">(False, False, False, False, True, True)</span>
-</span><span data-line="22"><span class="sd">"""</span>
-</span><span data-line="23">
-</span><span data-line="24"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="15"><span class="sd">(default :data:`SECTIONS`, every section that needs no further argument, and then the</span>
+</span><span data-line="16"><span class="sd">top-level keys of :data:`TOP_LEVEL` too). A section that takes a name (``lander``,</span>
+</span><span data-line="17"><span class="sd">``cadence``) is not reachable here. :mod:`crowsnest.configset` writes through the same</span>
+</span><span data-line="18"><span class="sd">tables.</span>
+</span><span data-line="19">
+</span><span data-line="20"><span class="sd">&gt;&gt;&gt; get('guard.min_available_mb', sections={'guard': lambda *, path=None: {'min_available_mb': 300}})</span>
+</span><span data-line="21"><span class="sd">300</span>
+</span><span data-line="22"><span class="sd">&gt;&gt;&gt; is_set(()), is_set({}), is_set(''), is_set(None), is_set(0), is_set(False)</span>
+</span><span data-line="23"><span class="sd">(False, False, False, False, True, True)</span>
+</span><span data-line="24"><span class="sd">"""</span>
 </span><span data-line="25">
-</span><span data-line="26"><span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
-</span><span data-line="27"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-</span><span data-line="28"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
-</span><span data-line="29"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span data-line="30"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
-</span><span data-line="31">
-</span><span data-line="32"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">config</span> <span class="k">as</span> <span class="n">_config</span>
+</span><span data-line="26"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="27">
+</span><span data-line="28"><span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
+</span><span data-line="29"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span data-line="30"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+</span><span data-line="31"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="32"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 </span><span data-line="33">
-</span><span data-line="34"><span class="c1">#: Section name -&gt; loader. Built from the config module's own keys and loaders, so a new</span>
-</span><span data-line="35"><span class="c1">#: section reaches ``config get`` by one line here.</span>
-</span><span data-line="36"><span class="n">SECTIONS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="37">    <span class="n">_config</span><span class="o">.</span><span class="n">ATTENTION_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">attention_settings</span><span class="p">,</span>
-</span><span data-line="38">    <span class="n">_config</span><span class="o">.</span><span class="n">REPORT_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">report_settings</span><span class="p">,</span>
-</span><span data-line="39">    <span class="n">_config</span><span class="o">.</span><span class="n">QUESTIONS_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">questions_settings</span><span class="p">,</span>
-</span><span data-line="40">    <span class="n">_config</span><span class="o">.</span><span class="n">PUBLISH_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">publish_settings</span><span class="p">,</span>
-</span><span data-line="41">    <span class="n">_config</span><span class="o">.</span><span class="n">RELATIONS_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">relations_settings</span><span class="p">,</span>
-</span><span data-line="42">    <span class="n">_config</span><span class="o">.</span><span class="n">WATCH_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">watch_settings</span><span class="p">,</span>
-</span><span data-line="43">    <span class="n">_config</span><span class="o">.</span><span class="n">COURIER_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">courier_settings</span><span class="p">,</span>
-</span><span data-line="44">    <span class="n">_config</span><span class="o">.</span><span class="n">PACE_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">pace_settings</span><span class="p">,</span>
-</span><span data-line="45">    <span class="n">_config</span><span class="o">.</span><span class="n">CONFLICT_WARN_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">conflict_warn_settings</span><span class="p">,</span>
-</span><span data-line="46">    <span class="n">_config</span><span class="o">.</span><span class="n">GH_CLAIMS_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">gh_claims_settings</span><span class="p">,</span>
-</span><span data-line="47">    <span class="n">_config</span><span class="o">.</span><span class="n">DISPATCH_OVERLAP_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">dispatch_overlap_settings</span><span class="p">,</span>
-</span><span data-line="48">    <span class="n">_config</span><span class="o">.</span><span class="n">DEPENDS_ON_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">depends_on_settings</span><span class="p">,</span>
-</span><span data-line="49">    <span class="n">_config</span><span class="o">.</span><span class="n">LEDGERS_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">ledger_settings</span><span class="p">,</span>
-</span><span data-line="50">    <span class="s2">"guard"</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">guard_settings</span><span class="p">,</span>
-</span><span data-line="51"><span class="p">}</span>
-</span><span data-line="52">
-</span><span data-line="53">
-</span><span data-line="54"><span class="k">def</span><span class="w"> </span><span class="nf">_step</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">part</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">trail</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span data-line="55"><span class="w">    </span><span class="sd">"""One step of the path: a mapping key or an attribute.</span>
-</span><span data-line="56">
-</span><span data-line="57"><span class="sd">    A key a mapping does not hold is **unset** (``None``: the mapping is data, such as</span>
-</span><span data-line="58"><span class="sd">    ``owner_keys`` by source, and a check asks whether an entry is there); a field the</span>
-</span><span data-line="59"><span class="sd">    settings do not have is a ``KeyError``, since that is a typo or a setting that is not</span>
-</span><span data-line="60"><span class="sd">    there."""</span>
-</span><span data-line="61">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-</span><span data-line="62">        <span class="k">return</span> <span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">part</span><span class="p">)</span>
-</span><span data-line="63">    <span class="k">if</span> <span class="n">node</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="64">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="65">    <span class="k">if</span> <span class="n">part</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">part</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">part</span><span class="p">):</span>
-</span><span data-line="66">        <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">part</span><span class="p">)</span>
-</span><span data-line="67">    <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no setting </span><span class="si">{</span><span class="n">trail</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="68">
-</span><span data-line="69">
+</span><span data-line="34"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">config</span> <span class="k">as</span> <span class="n">_config</span>
+</span><span data-line="35">
+</span><span data-line="36"><span class="c1">#: Section name -&gt; loader. Built from the config module's own keys and loaders, so a new</span>
+</span><span data-line="37"><span class="c1">#: section reaches ``config get`` by one line here.</span>
+</span><span data-line="38"><span class="n">SECTIONS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="39">    <span class="n">_config</span><span class="o">.</span><span class="n">ATTENTION_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">attention_settings</span><span class="p">,</span>
+</span><span data-line="40">    <span class="n">_config</span><span class="o">.</span><span class="n">REPORT_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">report_settings</span><span class="p">,</span>
+</span><span data-line="41">    <span class="n">_config</span><span class="o">.</span><span class="n">QUESTIONS_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">questions_settings</span><span class="p">,</span>
+</span><span data-line="42">    <span class="n">_config</span><span class="o">.</span><span class="n">PUBLISH_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">publish_settings</span><span class="p">,</span>
+</span><span data-line="43">    <span class="n">_config</span><span class="o">.</span><span class="n">RELATIONS_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">relations_settings</span><span class="p">,</span>
+</span><span data-line="44">    <span class="n">_config</span><span class="o">.</span><span class="n">WATCH_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">watch_settings</span><span class="p">,</span>
+</span><span data-line="45">    <span class="n">_config</span><span class="o">.</span><span class="n">COURIER_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">courier_settings</span><span class="p">,</span>
+</span><span data-line="46">    <span class="n">_config</span><span class="o">.</span><span class="n">PACE_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">pace_settings</span><span class="p">,</span>
+</span><span data-line="47">    <span class="n">_config</span><span class="o">.</span><span class="n">CONFLICT_WARN_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">conflict_warn_settings</span><span class="p">,</span>
+</span><span data-line="48">    <span class="n">_config</span><span class="o">.</span><span class="n">GH_CLAIMS_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">gh_claims_settings</span><span class="p">,</span>
+</span><span data-line="49">    <span class="n">_config</span><span class="o">.</span><span class="n">DISPATCH_OVERLAP_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">dispatch_overlap_settings</span><span class="p">,</span>
+</span><span data-line="50">    <span class="n">_config</span><span class="o">.</span><span class="n">DEPENDS_ON_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">depends_on_settings</span><span class="p">,</span>
+</span><span data-line="51">    <span class="n">_config</span><span class="o">.</span><span class="n">LEDGERS_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">ledger_settings</span><span class="p">,</span>
+</span><span data-line="52">    <span class="n">_config</span><span class="o">.</span><span class="n">GUARD_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">guard_settings</span><span class="p">,</span>
+</span><span data-line="53">    <span class="n">_config</span><span class="o">.</span><span class="n">TRUST_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">trust_settings</span><span class="p">,</span>
+</span><span data-line="54"><span class="p">}</span>
+</span><span data-line="55">
+</span><span data-line="56"><span class="c1">#: The keys above every table, by their reader (``crowsnest config get spawn_model``).</span>
+</span><span data-line="57"><span class="n">TOP_LEVEL</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="58">    <span class="n">_config</span><span class="o">.</span><span class="n">CLAUDE_BIN_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">claude_bin_setting</span><span class="p">,</span>
+</span><span data-line="59">    <span class="n">_config</span><span class="o">.</span><span class="n">SPAWN_PERMISSION_MODE_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">spawn_permission_mode_setting</span><span class="p">,</span>
+</span><span data-line="60">    <span class="n">_config</span><span class="o">.</span><span class="n">SPAWN_MODEL_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">spawn_model_setting</span><span class="p">,</span>
+</span><span data-line="61">    <span class="n">_config</span><span class="o">.</span><span class="n">ROOT_BYPASS_OK_KEY</span><span class="p">:</span> <span class="n">_config</span><span class="o">.</span><span class="n">root_bypass_ok_setting</span><span class="p">,</span>
+</span><span data-line="62"><span class="p">}</span>
+</span><span data-line="63">
+</span><span data-line="64"><span class="c1">#: A file key -&gt; the settings field it is read into, where the two differ.</span>
+</span><span data-line="65"><span class="n">FIELD_OF</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="66">    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_config</span><span class="o">.</span><span class="n">GUARD_KEY</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_config</span><span class="o">.</span><span class="n">GUARD_KEY</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="67">    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">_config</span><span class="o">.</span><span class="n">GUARD_SIZE_KEYS</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span data-line="68">    <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="n">field</span>
+</span><span data-line="69"><span class="p">}</span>
+</span><span data-line="70">
+</span><span data-line="71">
+</span><span data-line="72"><span class="k">def</span><span class="w"> </span><span class="nf">_step</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">part</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">trail</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span data-line="73"><span class="w">    </span><span class="sd">"""One step of the path: a mapping key or an attribute.</span>
+</span><span data-line="74">
+</span><span data-line="75"><span class="sd">    A key a mapping does not hold is **unset** (``None``: the mapping is data, such as</span>
+</span><span data-line="76"><span class="sd">    ``owner_keys`` by source, and a check asks whether an entry is there); a field the</span>
+</span><span data-line="77"><span class="sd">    settings do not have is a ``KeyError``, since that is a typo or a setting that is not</span>
+</span><span data-line="78"><span class="sd">    there."""</span>
+</span><span data-line="79">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+</span><span data-line="80">        <span class="k">return</span> <span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">part</span><span class="p">)</span>
+</span><span data-line="81">    <span class="k">if</span> <span class="n">node</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="82">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="83">    <span class="k">if</span> <span class="n">part</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">part</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">part</span><span class="p">):</span>
+</span><span data-line="84">        <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">part</span><span class="p">)</span>
+</span><span data-line="85">    <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no setting </span><span class="si">{</span><span class="n">trail</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="86">
+</span><span data-line="87">
 <div class="viewcode-block" id="get">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.configget.html#crowsnest.configget.get">[docs]</a>
-</span><span data-line="70"><span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span>
-</span><span data-line="71">    <span class="n">dotted</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="72">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="73">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="74">    <span class="n">sections</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="75"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span data-line="76"><span class="w">    </span><span class="sd">"""The value at ``SECTION.KEY[.SUBKEY...]``; ``KeyError`` for a path that does not exist.</span>
-</span><span data-line="77">
-</span><span data-line="78"><span class="sd">    A section name alone returns the whole settings object.</span>
-</span><span data-line="79"><span class="sd">    """</span>
-</span><span data-line="80">    <span class="n">table</span> <span class="o">=</span> <span class="n">SECTIONS</span> <span class="k">if</span> <span class="n">sections</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sections</span>
-</span><span data-line="81">    <span class="n">head</span><span class="p">,</span> <span class="o">*</span><span class="n">rest</span> <span class="o">=</span> <span class="n">dotted</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
-</span><span data-line="82">    <span class="k">if</span> <span class="n">head</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">table</span><span class="p">:</span>
-</span><span data-line="83">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span>
-</span><span data-line="84">            <span class="sa">f</span><span class="s2">"no config section </span><span class="si">{</span><span class="n">head</span><span class="si">!r}</span><span class="s2">; sections: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">table</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="85">        <span class="p">)</span>
-</span><span data-line="86">    <span class="n">node</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">table</span><span class="p">[</span><span class="n">head</span><span class="p">](</span><span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="87">    <span class="n">trail</span> <span class="o">=</span> <span class="n">head</span>
-</span><span data-line="88">    <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">rest</span><span class="p">:</span>
-</span><span data-line="89">        <span class="n">trail</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">trail</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">part</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="90">        <span class="n">node</span> <span class="o">=</span> <span class="n">_step</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">part</span><span class="p">,</span> <span class="n">trail</span><span class="p">)</span>
-</span><span data-line="91">    <span class="k">return</span> <span class="n">node</span></div>
+</span><span data-line="88"><span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span>
+</span><span data-line="89">    <span class="n">dotted</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="90">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="91">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="92">    <span class="n">sections</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="93"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span data-line="94"><span class="w">    </span><span class="sd">"""The value at ``SECTION.KEY[.SUBKEY...]``; ``KeyError`` for a path that does not exist.</span>
+</span><span data-line="95">
+</span><span data-line="96"><span class="sd">    A section name alone returns the whole settings object. A top-level key</span>
+</span><span data-line="97"><span class="sd">    (:data:`TOP_LEVEL`) is read by its own reader, and a file key that names its field</span>
+</span><span data-line="98"><span class="sd">    otherwise (:data:`FIELD_OF`, ``guard.min_available``) reads that field.</span>
+</span><span data-line="99"><span class="sd">    """</span>
+</span><span data-line="100">    <span class="n">table</span> <span class="o">=</span> <span class="n">SECTIONS</span> <span class="k">if</span> <span class="n">sections</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sections</span>
+</span><span data-line="101">    <span class="k">if</span> <span class="n">sections</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">dotted</span> <span class="ow">in</span> <span class="n">TOP_LEVEL</span><span class="p">:</span>
+</span><span data-line="102">        <span class="k">return</span> <span class="n">TOP_LEVEL</span><span class="p">[</span><span class="n">dotted</span><span class="p">](</span><span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="103">    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">FIELD_OF</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">sections</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">():</span>
+</span><span data-line="104">        <span class="k">if</span> <span class="n">dotted</span> <span class="o">==</span> <span class="n">key</span> <span class="ow">or</span> <span class="n">dotted</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">key</span> <span class="o">+</span> <span class="s2">"."</span><span class="p">):</span>
+</span><span data-line="105">            <span class="n">dotted</span> <span class="o">=</span> <span class="n">field</span> <span class="o">+</span> <span class="n">dotted</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="p">:]</span>
+</span><span data-line="106">    <span class="n">head</span><span class="p">,</span> <span class="o">*</span><span class="n">rest</span> <span class="o">=</span> <span class="n">dotted</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
+</span><span data-line="107">    <span class="k">if</span> <span class="n">head</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">table</span><span class="p">:</span>
+</span><span data-line="108">        <span class="n">tops</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="109">            <span class="sa">f</span><span class="s2">"; top-level keys: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">TOP_LEVEL</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="110">            <span class="k">if</span> <span class="n">sections</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span data-line="111">            <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="112">        <span class="p">)</span>
+</span><span data-line="113">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span>
+</span><span data-line="114">            <span class="sa">f</span><span class="s2">"no config section </span><span class="si">{</span><span class="n">head</span><span class="si">!r}</span><span class="s2">; sections: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">table</span><span class="p">))</span><span class="si">}{</span><span class="n">tops</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="115">        <span class="p">)</span>
+</span><span data-line="116">    <span class="n">node</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">table</span><span class="p">[</span><span class="n">head</span><span class="p">](</span><span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="117">    <span class="n">trail</span> <span class="o">=</span> <span class="n">head</span>
+</span><span data-line="118">    <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">rest</span><span class="p">:</span>
+</span><span data-line="119">        <span class="n">trail</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">trail</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">part</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="120">        <span class="n">node</span> <span class="o">=</span> <span class="n">_step</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">part</span><span class="p">,</span> <span class="n">trail</span><span class="p">)</span>
+</span><span data-line="121">    <span class="k">return</span> <span class="n">node</span></div>
 
-</span><span data-line="92">
-</span><span data-line="93">
+</span><span data-line="122">
+</span><span data-line="123">
 <div class="viewcode-block" id="is_set">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.configget.html#crowsnest.configget.is_set">[docs]</a>
-</span><span data-line="94"><span class="k">def</span><span class="w"> </span><span class="nf">is_set</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="95"><span class="w">    </span><span class="sd">"""Whether a value counts as set: not ``None``, ``""`` or an empty container.</span>
-</span><span data-line="96">
-</span><span data-line="97"><span class="sd">    ``0`` and ``False`` are values a person chose, so they count as set.</span>
-</span><span data-line="98"><span class="sd">    """</span>
-</span><span data-line="99">    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
-</span><span data-line="100">        <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="101">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="n">Mapping</span><span class="p">,</span> <span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">)):</span>
-</span><span data-line="102">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="103">    <span class="k">return</span> <span class="kc">True</span></div>
+</span><span data-line="124"><span class="k">def</span><span class="w"> </span><span class="nf">is_set</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="125"><span class="w">    </span><span class="sd">"""Whether a value counts as set: not ``None``, ``""`` or an empty container.</span>
+</span><span data-line="126">
+</span><span data-line="127"><span class="sd">    ``0`` and ``False`` are values a person chose, so they count as set.</span>
+</span><span data-line="128"><span class="sd">    """</span>
+</span><span data-line="129">    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
+</span><span data-line="130">        <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="131">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="n">Mapping</span><span class="p">,</span> <span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">)):</span>
+</span><span data-line="132">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="133">    <span class="k">return</span> <span class="kc">True</span></div>
 
-</span><span data-line="104">
-</span><span data-line="105">
-</span><span data-line="106"><span class="k">def</span><span class="w"> </span><span class="nf">_plain</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span data-line="107">    <span class="k">if</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
-</span><span data-line="108">        <span class="k">return</span> <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">_plain</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">))</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">fields</span><span class="p">(</span><span class="n">value</span><span class="p">)}</span>
-</span><span data-line="109">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-</span><span data-line="110">        <span class="k">return</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="n">_plain</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
-</span><span data-line="111">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">)):</span>
-</span><span data-line="112">        <span class="k">return</span> <span class="p">[</span><span class="n">_plain</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="p">]</span>
-</span><span data-line="113">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Path</span><span class="p">):</span>
-</span><span data-line="114">        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="115">    <span class="k">return</span> <span class="n">value</span>
-</span><span data-line="116">
-</span><span data-line="117">
+</span><span data-line="134">
+</span><span data-line="135">
+</span><span data-line="136"><span class="k">def</span><span class="w"> </span><span class="nf">_plain</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span data-line="137">    <span class="k">if</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
+</span><span data-line="138">        <span class="k">return</span> <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">_plain</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">))</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">fields</span><span class="p">(</span><span class="n">value</span><span class="p">)}</span>
+</span><span data-line="139">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+</span><span data-line="140">        <span class="k">return</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="n">_plain</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+</span><span data-line="141">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">)):</span>
+</span><span data-line="142">        <span class="k">return</span> <span class="p">[</span><span class="n">_plain</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="p">]</span>
+</span><span data-line="143">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Path</span><span class="p">):</span>
+</span><span data-line="144">        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="145">    <span class="k">return</span> <span class="n">value</span>
+</span><span data-line="146">
+</span><span data-line="147">
 <div class="viewcode-block" id="render">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.configget.html#crowsnest.configget.render">[docs]</a>
-</span><span data-line="118"><span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">as_json</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="119"><span class="w">    </span><span class="sd">"""A scalar as its text, anything else as JSON; ``as_json`` makes every value JSON.</span>
-</span><span data-line="120">
-</span><span data-line="121"><span class="sd">    &gt;&gt;&gt; render('x'), render(3), render({'a': (1, 2)})</span>
-</span><span data-line="122"><span class="sd">    ('x', '3', '{"a": [1, 2]}')</span>
-</span><span data-line="123"><span class="sd">    &gt;&gt;&gt; render('x', as_json=True)</span>
-</span><span data-line="124"><span class="sd">    '"x"'</span>
-</span><span data-line="125"><span class="sd">    """</span>
-</span><span data-line="126">    <span class="n">plain</span> <span class="o">=</span> <span class="n">_plain</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="127">    <span class="k">if</span> <span class="n">as_json</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">plain</span><span class="p">,</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">list</span><span class="p">)):</span>
-</span><span data-line="128">        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">plain</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="129">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">plain</span><span class="p">)</span></div>
+</span><span data-line="148"><span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">as_json</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="149"><span class="w">    </span><span class="sd">"""A scalar as its text, anything else as JSON; ``as_json`` makes every value JSON.</span>
+</span><span data-line="150">
+</span><span data-line="151"><span class="sd">    &gt;&gt;&gt; render('x'), render(3), render({'a': (1, 2)})</span>
+</span><span data-line="152"><span class="sd">    ('x', '3', '{"a": [1, 2]}')</span>
+</span><span data-line="153"><span class="sd">    &gt;&gt;&gt; render('x', as_json=True)</span>
+</span><span data-line="154"><span class="sd">    '"x"'</span>
+</span><span data-line="155"><span class="sd">    """</span>
+</span><span data-line="156">    <span class="n">plain</span> <span class="o">=</span> <span class="n">_plain</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="157">    <span class="k">if</span> <span class="n">as_json</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">plain</span><span class="p">,</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">list</span><span class="p">)):</span>
+</span><span data-line="158">        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">plain</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="159">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">plain</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -357,7 +388,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=4aafdd0e"></script>
+      <script src="../../_static/documentation_options.js?v=7d575764"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -9,6 +9,8 @@ crowsnest.configget
    .. autosummary::
    
       SECTIONS
+      TOP_LEVEL
+      FIELD_OF
    
    .. rubric:: Functions
 

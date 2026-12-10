@@ -24,6 +24,7 @@
 - [crowsnest.claims](_autosummary/crowsnest.claims.html.md): A session’s own “I can be archived” signal, kept by session id (#303).
 - [crowsnest.config](_autosummary/crowsnest.config.html.md): The homes a roster covers, and the &#96;claude&#96; a spawn starts – what a config file says.
 - [crowsnest.configget](_autosummary/crowsnest.configget.html.md): Read one value from the config file, from a shell, read-only (#526).
+- [crowsnest.configset](_autosummary/crowsnest.configset.html.md): Write one setting into the config file, checked by the real reader (#581, #565).
 - [crowsnest.conflictwarn](_autosummary/crowsnest.conflictwarn.html.md): Early conflict warning: when a change opens as a PR, say what it will collide with (#305).
 - [crowsnest.courier](_autosummary/crowsnest.courier.html.md): The console’s courier with no LLM: carry an owner-served console store both ways.
 - [crowsnest.dependsguard](_autosummary/crowsnest.dependsguard.html.md): Land in order across repositories: refuse a merge whose declared dependencies are not in (#309).
@@ -88,7 +89,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): &#96;crowsnest&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-10 01:23 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-10 01:28 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 
