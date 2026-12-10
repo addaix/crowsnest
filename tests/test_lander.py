@@ -826,3 +826,45 @@ def test_a_red_base_is_not_checked_again_until_something_changes(world, tmp_path
         world, forge, tmp_path, validate=red, analyze=analyze, now=t0 + timedelta(hours=3)
     )
     assert len(calls) > m  # the recheck interval passed
+
+
+def test_a_long_gate_keeps_the_heartbeat_fresh(world, tmp_path, monkeypatch):
+    """#569: a gate outlasting the stale window made the lander look absent mid-run."""
+    import threading
+
+    forge = FakeForge(world)
+    forge.vars[lander.HEARTBEAT_VARIABLE] = ""
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    from mergeset import analyze as real
+
+    monkeypatch.setattr(lander, "BEAT_EVERY_S", 0.01)
+    stamps, beat = [], threading.Event()
+    stamp = forge.set_variable
+
+    def set_variable(name, value):
+        stamp(name, value)
+        if name == lander.HEARTBEAT_VARIABLE:
+            stamps.append(value)
+            if len(stamps) >= 3:  # the tick's own stamp, then two while the gate runs
+                beat.set()
+
+    forge.set_variable = set_variable
+
+    def analyze(*a, **kw):
+        assert beat.wait(10), "no heartbeat while the gate ran"
+        return real(*a, **kw)
+
+    out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+    assert out["state"] == "landed", out
+    after = len(stamps)
+    import time
+
+    time.sleep(0.1)
+    assert len(stamps) == after  # the beat stopped with the gate
+
+
+def test_no_heartbeat_thread_outside_a_gate():
+    import threading
+
+    with lander._beating(None, on=False):
+        assert not any(t.name == "lander-heartbeat" for t in threading.enumerate())

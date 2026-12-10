@@ -37,7 +37,8 @@ The switch, and the heartbeat
     Whether a repository lands through the lander is a variable on the repository
     itself (:data:`SWITCH_VARIABLE`), so every machine a session runs on reads the same
     answer: ``crowsnest lander on|off owner/name``. Every tick also stamps
-    :data:`HEARTBEAT_VARIABLE`; a lander whose stamp is older than
+    :data:`HEARTBEAT_VARIABLE`, and stamps it again every :data:`BEAT_EVERY_S` while a
+    gate runs (#569: one can outlast the stale window); a lander whose stamp is older than
     :data:`STALE_AFTER_HOURS` is treated as absent (:func:`accepting`): ``crowsnest land``
     says so, and the merge hook lets sessions merge again. This machine's
     ``[lander."owner/name"]`` table says *how* (checkout, validation, batch size).
@@ -57,6 +58,7 @@ the settings with :func:`mergeset.command_validation`), ``depends=`` (default
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import socket
@@ -80,6 +82,11 @@ OFF = "off"
 
 #: A lander whose last tick is older than this is treated as absent.
 STALE_AFTER_HOURS = 3.0
+
+#: How often a lander restamps :data:`HEARTBEAT_VARIABLE` while it validates (#569): a
+#: gate can outrun :data:`STALE_AFTER_HOURS`, and a lander that looks absent mid-run
+#: lets sessions merge under it and halt the run. Well inside the stale window.
+BEAT_EVERY_S = 15 * 60
 
 #: How long a base tree gated by the last batch is trusted without checking it again.
 BASE_TRUST_HOURS = 12.0
@@ -471,6 +478,33 @@ def enrolled(repo: str, *, forge=None) -> bool:
     """Whether ``repo``'s switch is on (:data:`SWITCH_VARIABLE`)."""
     forge = forge or GhForge(repo)
     return forge.variable(SWITCH_VARIABLE).strip().lower() == ON
+
+
+@contextmanager
+def _beating(forge, *, every_s: float | None = None, on: bool = True):
+    """Restamp :data:`HEARTBEAT_VARIABLE` every ``every_s`` (:data:`BEAT_EVERY_S`) while
+    the block runs (#569), from a daemon thread that stops with it. A stamp that fails is
+    skipped: the heartbeat only says the lander is alive, and the next one may pass."""
+    import threading
+
+    if not on:
+        yield
+        return
+    every = BEAT_EVERY_S if every_s is None else every_s
+    stop = threading.Event()
+
+    def beat() -> None:
+        while not stop.wait(every):
+            with contextlib.suppress(Exception):  # a missed beat fails nothing
+                forge.set_variable(HEARTBEAT_VARIABLE, _iso(_now()))
+
+    thread = threading.Thread(target=beat, name="lander-heartbeat", daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        thread.join(timeout=5)
 
 
 def accepting(repo: str, *, forge=None, now: datetime | None = None) -> tuple[bool, str]:
@@ -1290,13 +1324,14 @@ def _tick_locked(
         f"the gate on {len(batch)} changes",
         interval_s=int((longest + settings.interval_minutes) * 60),
     )
-    analysis = analyze(
-        checkout,
-        [change_of(c) for c in batch],
-        check_base=check_base,
-        max_evaluations=settings.max_evaluations,
-        **common,
-    )
+    with _beating(forge, on=not dry_run):  # alive while the gate runs, for hours (#569)
+        analysis = analyze(
+            checkout,
+            [change_of(c) for c in batch],
+            check_base=check_base,
+            max_evaluations=settings.max_evaluations,
+            **common,
+        )
     run = {
         "at": _iso(now),
         "repo": repo,
@@ -1322,14 +1357,15 @@ def _tick_locked(
         once = validate or _default_validate(replace(settings, retries=0))
         mend = None
         for group in [batch] + [g for g in alone if g != batch][: settings.batch]:
-            fixed = analyze(
-                checkout,
-                [change_of(c) for c in group],
-                check_base=False,
-                max_evaluations=1,
-                log=EvaluationLog(MemoryLines()),
-                **{**common, "validate": once},
-            )
+            with _beating(forge, on=not dry_run):
+                fixed = analyze(
+                    checkout,
+                    [change_of(c) for c in group],
+                    check_base=False,
+                    max_evaluations=1,
+                    log=EvaluationLog(MemoryLines()),
+                    **{**common, "validate": once},
+                )
             run["evaluations"] += fixed.evaluations_this_run
             whole = {c.id for c in group}
             verified = [
