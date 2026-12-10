@@ -863,9 +863,8 @@ def test_a_long_gate_keeps_the_heartbeat_fresh(world, tmp_path, monkeypatch):
     assert len(stamps) == after  # the beat stopped with the gate
 
 
-def test_the_beat_stops_at_its_deadline_even_if_the_gate_never_ends():
+def test_the_beat_stops_while_nothing_moves_and_resumes_when_it_does():
     """Review: a gate stuck in an unbounded step must go stale again."""
-    import threading
     import time
 
     stamps = []
@@ -874,21 +873,62 @@ def test_the_beat_stops_at_its_deadline_even_if_the_gate_never_ends():
         def set_variable(self, name, value):
             stamps.append(value)
 
-    with lander._beating(Forge(), every_s=0.01, until_s=0.1):
-        time.sleep(0.4)
-        after_deadline = len(stamps)
+    moving = [True]
+    with lander._beating(Forge(), every_s=0.01, alive=lambda: moving[0]):
+        time.sleep(0.15)
+        moving[0] = False
+        time.sleep(0.05)
+        stuck = len(stamps)
         time.sleep(0.2)
-        assert len(stamps) == after_deadline and 0 < after_deadline < 15
-        assert not any(t.name == "lander-heartbeat" for t in threading.enumerate())
+        assert stuck > 0 and len(stamps) == stuck  # no beat while nothing moved
+        moving[0] = True
+        time.sleep(0.15)
+        assert len(stamps) > stuck
+
+
+def test_a_watched_gate_notes_progress_and_keeps_what_mergeset_reads():
+    progress = lander._Progress()
+    progress.at -= 100
+
+    def gate(worktree):
+        return "ok"
+
+    gate.component_local = True
+    gate.narrow = lambda outcome: "narrowed"
+    watched = lander._watched(gate, progress)
+    assert watched("wt") == "ok" and progress.quiet_s() < 1
+    assert watched.component_local is True
+    progress.at -= 100
+    assert watched.narrow("x") == "narrowed" and progress.quiet_s() < 1
 
 
 def test_a_dry_run_never_beats(world, tmp_path, monkeypatch):
+    import time
+
     forge = FakeForge(world)
-    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
-    beats = []
-    real = lander._beating
-    monkeypatch.setattr(
-        lander, "_beating", lambda f, **kw: beats.append(kw["on"]) or real(f, **kw)
-    )
-    run_tick(world, forge, tmp_path, dry_run=True)
-    assert beats in ([], [False])
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}), label=False)
+    before = forge.vars[lander.HEARTBEAT_VARIABLE]
+    monkeypatch.setattr(lander, "BEAT_EVERY_S", 0.01)
+    from mergeset import analyze as real
+
+    def slow(*a, **kw):
+        time.sleep(0.2)
+        return real(*a, **kw)
+
+    writes = []
+    real_init = lander.DryForge.__init__
+
+    def init(self, *a, **kw):
+        real_init(self, *a, **kw)
+        writes.append(self.writes)  # the list it records its writes in
+
+    monkeypatch.setattr(lander.DryForge, "__init__", init)
+    out, _ = run_tick(world, forge, tmp_path, dry_run=True, analyze=slow, only=[1])
+    assert out["state"] == "dry-run", out  # the gate ran
+    assert forge.vars[lander.HEARTBEAT_VARIABLE] == before
+    stamps = [
+        w
+        for w in writes[0]
+        if w[0] == "set_variable" and w[1][0] == lander.HEARTBEAT_VARIABLE
+    ]
+    assert writes and stamps == []  # not even recorded: the dry run's beat is off
