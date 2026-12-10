@@ -102,9 +102,30 @@ ANONYMOUS = "a crowsnest script"
 Deliver = Callable[[LiveSession, str], None]
 
 
+#: Why a message was refused, for a caller that acts on it (#564): ``crowsnest tell``'s
+#: ``--json`` ``reason`` field. Anything not named here is :data:`REFUSED`.
+WAITING, BUSY, ELSEWHERE, REFUSED = "waiting", "busy", "elsewhere", "refused"
+#: The reason for a name or id no live session has (:class:`crowsnest.tools.NoSuchSession`).
+NO_SESSION = "no_session"
+#: ``crowsnest tell --json``'s exit status by reason (#564); any other refusal exits 2,
+#: and a mark that does not hold :data:`EX_NOPERM`. Without ``--json`` every refusal
+#: still exits 2, as callers that read it expect. 67 and 68 are sysexits' "addressee
+#: unknown" and "host unknown", 75 its "try again later"; 80 is crowsnest's own.
+TELL_EXIT = {NO_SESSION: 67, ELSEWHERE: 68, BUSY: 75, WAITING: 80}
+
+
 class Refused(ValueError):
     """A message the switchboard would not post, and why. A ``ValueError``, so the CLI
-    prints the reason and exits 2."""
+    prints the reason and exits 2 (``crowsnest tell`` exits by :attr:`reason`, #564).
+
+    ``reason`` is one of :data:`WAITING` (the session waits on its person),
+    :data:`BUSY` (working, and no ``busy_ok``), :data:`ELSEWHERE` (it runs on another
+    machine), else :data:`REFUSED`.
+    """
+
+    def __init__(self, *args, reason: str = REFUSED):
+        super().__init__(*args)
+        self.reason = reason
 
 
 class Unanswered(Refused):
@@ -189,7 +210,10 @@ def socket_post(
     if not path:
         raise Refused(f"{session.label} has no inbox socket")
     if not is_local(session.pid_domain):
-        raise Refused(f"{session.label} runs on another machine; its inbox is not here")
+        raise Refused(
+            f"{session.label} runs on another machine; its inbox is not here",
+            reason=ELSEWHERE,
+        )
     if not hasattr(socket, "AF_UNIX"):
         raise Refused("this platform has no Unix sockets to post to")
     try:
@@ -249,6 +273,21 @@ def deliverable(session: LiveSession, *, busy_ok: bool = False) -> str:
             "its tool calls"
         )
     return f"{who} is {session.status or 'of no known status'}, not idle"
+
+
+def refusal_reason(session: LiveSession) -> str:
+    """The :class:`Refused` reason for a status :func:`deliverable` refuses.
+
+    >>> s = LiveSession(1, 'id', 'w', '/w', 'interactive', 'waiting', '', 0, 0, False, '', '')
+    >>> from dataclasses import replace
+    >>> refusal_reason(s), refusal_reason(replace(s, status='busy')), refusal_reason(replace(s, status='x'))
+    ('waiting', 'busy', 'refused')
+    """
+    if session.status == "waiting":
+        return WAITING
+    if session.status in WORKING:
+        return BUSY
+    return REFUSED
 
 
 def inbound_of(session: LiveSession) -> str:
@@ -883,7 +922,7 @@ def tell(
         )
     why = deliverable(session, busy_ok=busy_ok)
     if why:
-        raise Refused(why)
+        raise Refused(why, reason=refusal_reason(session))
     caller = _caller()
     sender = sender or caller
     caller_id = (
@@ -1217,7 +1256,10 @@ def post_here(
         raise Refused(f"no live session {session_id} on this machine")
     (session,) = found[:1]
     if not is_local(session.pid_domain):
-        raise Refused(f"{session.label} is not on this machine; it is not posted on")
+        raise Refused(
+            f"{session.label} is not on this machine; it is not posted on",
+            reason=ELSEWHERE,
+        )
     if inbound_of(session) != "accept":
         raise Refused(
             f'{session.label}\'s home does not set crossSessionInbound = "accept"'
@@ -1250,7 +1292,7 @@ def post_here(
         return {"to": session.label, "posted": False}
     why = deliverable(session, busy_ok=busy_ok)
     if why:
-        raise Refused(why)
+        raise Refused(why, reason=refusal_reason(session))
     (socket_post if deliver is None else deliver)(session, text)
     fresh[key] = now.isoformat(timespec="seconds")
     kept = dict(sorted(fresh.items(), key=lambda kv: kv[1])[-POSTED_KEPT:])

@@ -1863,6 +1863,7 @@ def tell(
     expects_reply: bool = False,
     mark: str = "",
     source: str = "",
+    json: bool = False,
 ):
     """Message a live session through its inbox socket, from any session or script.
 
@@ -1874,7 +1875,12 @@ def tell(
 
     Refused, with the reason and exit 2: a session waiting on its person; a busy one
     unless `--busy-ok` (it then reads the message between two tool calls); one on another
-    machine. Each message sent is a `message` line in the event log (`crowsnest log`).
+    machine; a name or id no live session has here. `--json` prints the answer as JSON on
+    stdout, refusals too, and exits by the reason (#564): `{"told": true, "to", "status",
+    "sender", "at", "inbound"}`, or `{"told": false, "to", "reason", "why"}` with exit 67
+    for `no_session`, 68 `elsewhere`, 75 `busy`, 80 `waiting`, 77 `mark`, and 2 for
+    `ambiguous` or `refused`.
+    Each message sent is a `message` line in the event log (`crowsnest log`).
     Whether the session accepts it is its own `crossSessionInbound` setting. `--exact`
     is accepted for older scripts and changes nothing. `--expects-reply` says you wait on an answer: the relations graph then draws you as
     waiting on that session until it messages you back.
@@ -1887,22 +1893,37 @@ def tell(
     does not hold delivers nothing and exits 77. `crowsnest.switchboard.mark_direct` makes
     such a mark.
     """
-    from crowsnest.switchboard import MAX_TEXT
+    from crowsnest import switchboard
 
     if not text and sys.stdin is not None and not sys.stdin.isatty():
-        text = sys.stdin.read(MAX_TEXT * 4 + 1)
-    sent = tools.tell(
-        session,
-        text,
-        busy_ok=busy_ok,
-        sender=sender,
-        home=home,
-        all_homes=all_homes,
-        exact=exact,
-        expects_reply=expects_reply,
-        mark=mark,
-        source=source,
-    )
+        text = sys.stdin.read(switchboard.MAX_TEXT * 4 + 1)
+    try:
+        sent = tools.tell(
+            session,
+            text,
+            busy_ok=busy_ok,
+            sender=sender,
+            home=home,
+            all_homes=all_homes,
+            exact=exact,
+            expects_reply=expects_reply,
+            mark=mark,
+            source=source,
+        )
+    except (ValueError, tools.NoSuchSession, tools.AmbiguousSession) as exc:
+        if not json:
+            raise  # the text answer: every refusal exits 2, as callers expect
+        reason, code = _tell_refusal(exc)
+        why = exc.args[0] if exc.args else str(exc)
+        print(
+            _json.dumps(
+                {"told": False, "to": session, "reason": reason, "why": why},
+                sort_keys=True,
+            )
+        )
+        raise SystemExit(code) from None
+    if json:
+        return _json.dumps({"told": True, **sent}, sort_keys=True)
     said = f"told {sent['to']} ({shown_status(sent['status'])}), as {sent['sender']}"
     if sent["inbound"] != "accept":
         said += (
@@ -1910,6 +1931,23 @@ def tell(
             "hold the message for its person's approval"
         )
     return said
+
+
+def _tell_refusal(exc: BaseException) -> tuple[str, int]:
+    """``(reason, exit status)`` for a refused ``tell`` (#564)."""
+    from crowsnest import switchboard
+
+    if isinstance(exc, switchboard.MarkRefused):
+        return "mark", switchboard.EX_NOPERM
+    if isinstance(exc, tools.AmbiguousSession):
+        return "ambiguous", 2
+    if isinstance(exc, tools.NoSuchSession):
+        reason = switchboard.NO_SESSION
+    elif isinstance(exc, switchboard.Refused):
+        reason = exc.reason
+    else:
+        reason = switchboard.REFUSED
+    return reason, switchboard.TELL_EXIT.get(reason, 2)
 
 
 #: Settings that move where ``mark-check`` reads its keys and records: refused, since a
