@@ -2885,7 +2885,7 @@ def _say_double_runner_once(
     state = data_dir() / "guard" / "double_runner.json"
     now = time.time() if now is None else now
     known: dict = {}
-    with contextlib.suppress(OSError, ValueError):
+    with contextlib.suppress(OSError, ValueError, RecursionError):  # a damaged file
         doc = json.loads(state.read_text())
         known = doc if isinstance(doc, dict) else {}
     verdicts = known.get("verdicts") if isinstance(known.get("verdicts"), dict) else {}
@@ -2915,7 +2915,7 @@ def _say_double_runner_once(
     if not on:
         write({"verdicts": verdicts})
         return None, ""
-    if known.get("pushed") and known.get("why"):
+    if known.get("pushed") is True and isinstance(known.get("why"), str) and known["why"]:
         write({**known, "verdicts": verdicts})
         return None, ""
     since = _when(known.get("since")) or now

@@ -3111,6 +3111,8 @@ def test_a_verdict_from_the_future_ages_out(tmp_path, monkeypatch):
     )
     (tmp_path / "guard" / "double_runner.json").write_text(huge)
     assert say("systemd", "two", 200) == (True, "two")  # read as no time, not raised
+    (tmp_path / "guard" / "double_runner.json").write_text("[" * 200_000)
+    assert say("systemd", "two", 300) == (True, "two")  # too deep: read as nothing
 
 
 def test_a_lone_runner_retrying_the_others_push_names_it(tmp_path, monkeypatch):
