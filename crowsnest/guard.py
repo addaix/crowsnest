@@ -48,6 +48,7 @@ import contextlib
 import contextvars
 import functools
 import json
+import math
 import os
 import re
 import shlex
@@ -2634,6 +2635,7 @@ def tick(
     config: str | Path | None = None,
     settings: GuardSettings | None = None,
     nice: int = 0,
+    double_runner_of: Callable[[], tuple[str, str | None] | str | None] | None = None,
 ) -> dict:
     """What the timer runs: the OOM pass, the reaper in ``[guard] reap``'s mode, then the
     memory-pressure proposal when ``[guard] pressure_below_percent`` is set
@@ -2645,6 +2647,10 @@ def tick(
 
     ``"report"`` (the default) plans and closes nothing; ``"apply"`` closes; ``"off"``
     skips the reaper. The last result is kept at ``data_dir()/guard/last.json``.
+
+    A second runner (systemd's timer *and* whenthen's job, #552) is noted as
+    ``double_runner`` and pushed once per spell (:func:`double_runner`, the seam
+    ``double_runner_of``).
     """
     settings = guard_settings(path=config) if settings is None else settings
     sessions = _local_sessions(home=home, config=config, is_alive=claude_alive)
@@ -2681,6 +2687,17 @@ def tick(
             out["pressure"] = _pressure(
                 settings, home=home, config=config, reaped=out.get("reap")
             )
+    try:  # a second runner is news for the tick, never its failure
+        said = (runner_verdict if double_runner_of is None else double_runner_of)()
+        by, twice = said if isinstance(said, tuple) else ("", said)
+        if twice:
+            out["double_runner"] = twice
+        pushed, told = _say_double_runner_once(twice, by=by, settings=settings)
+        if pushed is not None:
+            out["double_runner"] = told  # a runner that sees one may retry the other's
+            out["double_runner_pushed"] = pushed
+    except Exception as exc:  # noqa: BLE001
+        out["double_runner_error"] = str(exc)
     last = data_dir() / "guard" / "last.json"
     try:
         last.parent.mkdir(parents=True, exist_ok=True)
@@ -2754,6 +2771,169 @@ def whenthen_guard_job(*, jobs=None, belongs=None) -> str:
         return "paused" if job.get("paused") else "running"
     except Exception:  # noqa: BLE001 - there but unreadable: it may still run
         return "running"
+
+
+#: The unit the systemd timer starts (:data:`UNIT_NAMES`' first), read off the tick's
+#: own cgroup to tell a timer's tick from a person's.
+GUARD_SERVICE = "crowsnest-guard.service"
+
+
+def _started_by(environ: Mapping[str, str], cgroup: Callable[[], str]) -> str:
+    """Which runner started this tick: ``"systemd"`` (its cgroup is :data:`GUARD_SERVICE`'s),
+    ``"whenthen"`` (whenthen names the job it runs in ``WHENTHEN_JOB``), or ``""`` (a
+    person, or anything else). ``INVOCATION_ID`` alone would not do: every child of any
+    unit inherits it, a terminal's shells included."""
+    if environ.get("WHENTHEN_JOB") == GUARD_JOB:
+        return "whenthen"
+    lines: list[str] = []
+    with contextlib.suppress(Exception):  # no cgroup to read: not systemd's
+        lines = cgroup().splitlines()
+    ours = any(line.strip().endswith("/" + GUARD_SERVICE) for line in lines)
+    return "systemd" if ours else ""  # cgroup v1 has one line per hierarchy
+
+
+def _own_cgroup() -> str:
+    return Path("/proc/self/cgroup").read_text()
+
+
+def double_runner(
+    *,
+    environ: Mapping[str, str] | None = None,
+    cgroup: Callable[[], str] | None = None,
+    job: Callable[[], str] | None = None,
+    timer: Callable[[], bool] | None = None,
+) -> str | None:
+    """The reason two runners tick the guard, ``""`` or ``None``:
+    :func:`runner_verdict` without the runner."""
+    return runner_verdict(environ=environ, cgroup=cgroup, job=job, timer=timer)[1]
+
+
+def runner_verdict(
+    *,
+    environ: Mapping[str, str] | None = None,
+    cgroup: Callable[[], str] | None = None,
+    job: Callable[[], str] | None = None,
+    timer: Callable[[], bool] | None = None,
+) -> tuple[str, str | None]:
+    """``(runner, why)``: which runner started this tick (``"systemd"``, ``"whenthen"``,
+    ``""``) and why two runners tick the guard (#552); ``""`` when it saw no other
+    runner; ``None`` when this tick cannot tell (a person ran it). A tick systemd's timer
+    started asks whenthen whether it holds a running :data:`GUARD_JOB` here; a tick
+    whenthen started asks systemd whether its timer is active or enabled. ``guard
+    schedule`` and ``guard units`` refuse to make the pair; this catches the ways round
+    them (a job added by hand as ``crowsnest-guard``, a ``systemctl`` that could not be
+    asked, a warning nobody read); a job under another name is not seen. The seams: ``environ``, ``cgroup`` (``/proc/self/cgroup``'s text), ``job``
+    (:func:`whenthen_guard_job`), ``timer`` (:func:`systemd_timer_active`).
+
+    >>> unit = lambda: "0::/system.slice/crowsnest-guard.service"
+    >>> double_runner(environ={}, cgroup=lambda: "0::/user.slice", job=lambda: "running")
+    >>> double_runner(environ={}, cgroup=unit, job=lambda: "paused")
+    ''
+    >>> double_runner(environ={}, cgroup=unit, job=lambda: "running")[:44]
+    'the systemd timer and the whenthen job crows'
+    >>> double_runner(environ={"WHENTHEN_JOB": "crowsnest-guard"}, timer=lambda: True)[:7]
+    'the sys'
+    """
+    environ = os.environ if environ is None else environ
+    by = _started_by(environ, _own_cgroup if cgroup is None else cgroup)
+    if by == "systemd":
+        twice = (whenthen_guard_job if job is None else job)() == "running"
+    elif by == "whenthen":
+        twice = (systemd_timer_active if timer is None else timer)()
+    else:
+        return "", None
+    if not twice:
+        return by, ""
+    return by, (
+        f"the systemd timer and the whenthen job {GUARD_JOB} both run the guard; "
+        f"keep one: `whenthen rm {GUARD_JOB}`, or "
+        "`systemctl disable --now crowsnest-guard.timer`"
+    )
+
+
+#: How long one runner's verdict counts (#552 review 2): a runner that cannot see the
+#: other (whenthen not importable where the timer's tick runs, a user-scope timer) says
+#: "alone" every tick, so the spell lasts while *any* runner said "two" this recently.
+VERDICT_FRESH_S = 3600.0
+
+#: What a push says when the runner that saw two left no reason in the state.
+TWO_RUNNERS = (
+    f"two runners tick the guard (the systemd timer and the whenthen job {GUARD_JOB}); "
+    f"keep one: `whenthen rm {GUARD_JOB}`, or `systemctl disable --now crowsnest-guard.timer`"
+)
+
+
+def _when(value: object) -> float | None:
+    """A state file's time as a finite float, else ``None`` (a string, ``Infinity``, an
+    integer too large for a float)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        when = float(value)
+    except OverflowError:
+        return None
+    return when if math.isfinite(when) else None
+
+
+def _say_double_runner_once(
+    why: str | None, *, by: str = "", settings: GuardSettings, now: float | None = None
+) -> tuple[bool | None, str]:
+    """Push once per spell of two runners, kept in ``guard/double_runner.json``. Each
+    runner's tick records its verdict (``why``: a reason, or ``""`` for "alone"); the
+    spell lasts while any runner said "two" within :data:`VERDICT_FRESH_S`, so a runner
+    blind to the other cannot end it, and when it ends the next spell is pushed again.
+    ``None`` (a person's tick) changes nothing. A push that failed is tried at the next
+    tick, but only when the state could be written first: a full disk or an unwritable
+    folder pushes nothing rather than every tick. Returns ``(pushed, what)``: ``pushed``
+    is ``None`` when nothing was to be pushed."""
+    if why is None:
+        return None, ""
+    state = data_dir() / "guard" / "double_runner.json"
+    now = time.time() if now is None else now
+    known: dict = {}
+    with contextlib.suppress(OSError, ValueError, RecursionError):  # a damaged file
+        doc = json.loads(state.read_text())
+        known = doc if isinstance(doc, dict) else {}
+    verdicts = known.get("verdicts") if isinstance(known.get("verdicts"), dict) else {}
+    verdicts = {
+        k: v
+        for k, v in verdicts.items()
+        if isinstance(v, dict)
+        and (at := _when(v.get("at"))) is not None
+        and -VERDICT_FRESH_S <= now - at <= VERDICT_FRESH_S  # a clock set back
+    }
+    verdicts[by] = {"at": now, "two": bool(why)}
+    kept = known.get("why") if isinstance(known.get("why"), str) else ""
+    told = why or kept or TWO_RUNNERS
+    on = any(v.get("two") is True for v in verdicts.values())
+
+    def write(doc: dict) -> bool:
+        part = state.with_name(f".{state.name}.{os.getpid()}")
+        try:
+            state.parent.mkdir(parents=True, exist_ok=True)
+            part.write_text(json.dumps(doc))
+            os.replace(part, state)  # two runners' ticks may overlap
+            return True
+        except OSError:
+            with contextlib.suppress(OSError):
+                part.unlink(missing_ok=True)
+            return False
+
+    if not on:
+        write({"verdicts": verdicts})
+        return None, ""
+    if known.get("pushed") is True:
+        write({**known, "verdicts": verdicts})
+        return None, ""
+    since = _when(known.get("since")) or now
+    doc = {"verdicts": verdicts, "since": since, "why": told, "pushed": False}
+    if not write(doc):
+        return None, ""  # a push no state remembers would go out every tick
+    url = notify_url(settings.notify)
+    pushed = bool(url) and notify(url, "crowsnest guard runs twice", told)
+    if pushed:
+        write({**doc, "pushed": True})
+    return pushed, told
 
 
 def schedule_tick(

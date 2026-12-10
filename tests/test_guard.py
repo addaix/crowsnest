@@ -2983,3 +2983,190 @@ def test_the_cli_warns_on_stderr_and_keeps_stdout_pipe_safe(monkeypatch, capsys)
     out = capsys.readouterr()
     assert "warning: whenthen already runs the guard" in out.err
     assert "whenthen" not in out.out and "crowsnest-guard.timer" in out.out
+
+
+def test_two_runners_are_noted_every_tick_and_pushed_once_a_spell(tmp_path, monkeypatch):
+    """#552: systemd's timer and a whenthen guard job both ticking."""
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    pushes = []
+    monkeypatch.setattr(
+        guard, "notify", lambda url, title, body, **k: pushes.append(body) or True
+    )
+    settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
+    unit = lambda: "0::/system.slice/crowsnest-guard.service"  # noqa: E731
+    why = guard.double_runner(environ={}, cgroup=unit, job=lambda: "running")
+    twice = lambda: why  # noqa: E731
+
+    first = guard.tick(settings=settings, double_runner_of=twice)
+    again = guard.tick(settings=settings, double_runner_of=twice)
+    assert first["double_runner"] == again["double_runner"] == why
+    assert first["double_runner_pushed"] is True and "double_runner_pushed" not in again
+    assert pushes == [why] and "whenthen rm crowsnest-guard" in why
+    last = json.loads((tmp_path / "guard" / "last.json").read_text())
+    assert last["double_runner"] == why
+
+    ended = guard.tick(settings=settings, double_runner_of=lambda: "")
+    assert "double_runner" not in ended
+    guard.tick(settings=settings, double_runner_of=twice)  # a new spell is pushed again
+    assert pushes == [why, why]
+
+
+def test_a_push_that_failed_is_tried_at_the_next_tick(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    went = iter([False, True])
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: next(went))
+    settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
+    tick = lambda: guard.tick(settings=settings, double_runner_of=lambda: "two")  # noqa: E731
+    assert tick()["double_runner_pushed"] is False
+    assert tick()["double_runner_pushed"] is True
+    assert "double_runner_pushed" not in tick()
+
+
+def test_one_runner_leaves_the_tick_as_it_was(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    out = guard.tick(settings=GuardSettings(reap="off"), double_runner_of=lambda: None)
+    assert "double_runner" not in out and "double_runner_pushed" not in out
+    unit = lambda: "0::/system.slice/crowsnest-guard.service"  # noqa: E731
+    assert guard.double_runner(environ={}, cgroup=unit, job=lambda: "") == ""
+    # a shell under some other unit inherits INVOCATION_ID: still a person's tick
+    other = lambda: "0::/user.slice/user-0.slice/gnome-terminal-server.service"  # noqa: E731
+    assert guard.double_runner(environ={"INVOCATION_ID": "x"}, cgroup=other) is None
+
+
+def test_the_runners_take_turns_and_the_spell_is_pushed_once(tmp_path, monkeypatch):
+    """Review: each runner's tick says what it sees; a person's tick changes nothing."""
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    pushes = []
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: pushes.append(1) or True)
+    settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
+    unit = lambda: "0::/system.slice/crowsnest-guard.service"  # noqa: E731
+    by_systemd = lambda: guard.runner_verdict(  # noqa: E731
+        environ={}, cgroup=unit, job=lambda: "running"
+    )
+    by_whenthen = lambda: guard.runner_verdict(  # noqa: E731
+        environ={"WHENTHEN_JOB": "crowsnest-guard"}, cgroup=str, timer=lambda: True
+    )
+    for runner in (by_systemd, by_whenthen, lambda: None) * 3:
+        guard.tick(settings=settings, double_runner_of=runner)
+    assert pushes == [1]
+
+
+def test_a_runner_blind_to_the_other_cannot_end_the_spell(tmp_path, monkeypatch):
+    """Review 2: whenthen not importable where the timer's tick runs says "alone"."""
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    pushes = []
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: pushes.append(1) or True)
+    settings = GuardSettings(notify="https://ntfy.example/t")
+    say = lambda by, why, t: guard._say_double_runner_once(  # noqa: E731
+        why, by=by, settings=settings, now=t
+    )
+    for t in range(0, 3000, 300):  # whenthen sees two, the blind timer says alone
+        say("whenthen", "two", t)
+        say("systemd", "", t + 150)
+    assert pushes == [1]
+    # the whenthen job is removed: its last "two" ages out, the spell ends ...
+    late = 3000 + guard.VERDICT_FRESH_S + 1
+    say("systemd", "", late)
+    assert not json.loads((tmp_path / "guard" / "double_runner.json").read_text()).get(
+        "pushed"
+    )
+    say("whenthen", "two", late + 300)  # ... and a new spell is pushed again
+    assert pushes == [1, 1]
+
+
+def test_a_state_that_cannot_be_kept_pushes_nothing(tmp_path, monkeypatch):
+    """Review 3: a push no state remembers would go out every tick."""
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    pushes = []
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: pushes.append(1) or True)
+    (tmp_path / "guard" / "double_runner.json").mkdir(
+        parents=True
+    )  # not writable as a file
+    settings = GuardSettings(notify="https://ntfy.example/t")
+    for t in range(0, 3000, 300):
+        guard._say_double_runner_once("two", by="systemd", settings=settings, now=t)
+    assert pushes == [] and [p.name for p in (tmp_path / "guard").iterdir()] == [
+        "double_runner.json"
+    ]
+
+
+def test_a_verdict_from_the_future_ages_out(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: True)
+    settings = GuardSettings(notify="https://ntfy.example/t")
+    say = lambda by, why, t: guard._say_double_runner_once(  # noqa: E731
+        why, by=by, settings=settings, now=t
+    )
+    say("whenthen", "two", 100_000)  # the clock is then set back a day
+    assert say("systemd", "", 100) == (None, "")
+    state = json.loads((tmp_path / "guard" / "double_runner.json").read_text())
+    assert set(state["verdicts"]) == {"systemd"} and not state.get("pushed")
+    huge = '{"verdicts": {"whenthen": {"at": 1%s, "two": true}}, "since": 1%s}' % (
+        "0" * 400,
+        "0" * 400,
+    )
+    (tmp_path / "guard" / "double_runner.json").write_text(huge)
+    assert say("systemd", "two", 200) == (True, "two")  # read as no time, not raised
+    (tmp_path / "guard" / "double_runner.json").write_text("[" * 200_000)
+    assert say("systemd", "two", 300) == (True, "two")  # too deep: read as nothing
+    # a pushed spell holds whatever its reason says; a lone runner never pushes ""
+    bad = {
+        "verdicts": {"whenthen": {"at": 400, "two": True}},
+        "pushed": True,
+        "why": ["x"],
+    }
+    (tmp_path / "guard" / "double_runner.json").write_text(json.dumps(bad))
+    assert [say("systemd", "", t) for t in (410, 420)] == [(None, "")] * 2
+    bad = {"verdicts": {"whenthen": {"at": 500, "two": True}}}  # no reason kept
+    (tmp_path / "guard" / "double_runner.json").write_text(json.dumps(bad))
+    assert say("systemd", "", 510) == (True, guard.TWO_RUNNERS)
+    odd = {"verdicts": {"whenthen": {"at": 600, "two": "no"}}}  # only true is two
+    (tmp_path / "guard" / "double_runner.json").write_text(json.dumps(odd))
+    assert say("systemd", "", 610) == (None, "")
+
+
+def test_a_lone_runner_retrying_the_others_push_names_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    went = iter([False, True])
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: next(went))
+    settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
+    guard.tick(settings=settings, double_runner_of=lambda: ("whenthen", "W"))
+    out = guard.tick(settings=settings, double_runner_of=lambda: ("systemd", ""))
+    assert out["double_runner"] == "W" and out["double_runner_pushed"] is True
+    alone = guard.tick(settings=settings, double_runner_of=lambda: ("systemd", ""))
+    assert "double_runner" not in alone and "double_runner_pushed" not in alone
+
+
+def test_a_bad_state_file_never_breaks_the_tick(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: True)
+    (tmp_path / "guard").mkdir()
+    (tmp_path / "guard" / "double_runner.json").write_text("[]")
+    settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
+    out = guard.tick(settings=settings, double_runner_of=lambda: "two")
+    assert out["double_runner_pushed"] is True
+
+    def broken():
+        raise RuntimeError("no")
+
+    out = guard.tick(settings=settings, double_runner_of=broken)
+    assert (
+        out["double_runner_error"] == "no" and (tmp_path / "guard" / "last.json").exists()
+    )
+
+
+def test_the_tick_line_names_two_runners(monkeypatch):
+    from crowsnest import __main__ as cli
+
+    out = {"at": "t", "sessions": 0, "cap": 0, "mode": "off", "memory": {}}
+    out |= {"oom": {"set": [], "errors": []}, "double_runner": "two of them"}
+    monkeypatch.setattr(
+        cli.tools, "guard_tick", lambda **k: {**out, "double_runner_pushed": True}
+    )
+    assert "  two runners, pushed: two of them" in cli.guard_tick().splitlines()

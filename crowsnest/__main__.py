@@ -3501,6 +3501,10 @@ def guard_tick(*, home: str | None = None) -> str:
         f"oom tiers set on {len(out['oom']['set'])} pids"
         + (f", {len(out['oom']['errors'])} errors" if out["oom"]["errors"] else "")
     ]
+    if twice := out.get("double_runner"):
+        pushed = out.get("double_runner_pushed")
+        said = "" if pushed is None else (", pushed" if pushed else ", not pushed")
+        lines.append(f"  two runners{said}: {twice}")
     reaped = out.get("reap")
     if reaped:
         for row in reaped["plan"]:
