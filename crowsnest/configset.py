@@ -29,7 +29,10 @@ SECTION.KEY VALUE`` and ``crowsnest config unset SECTION.KEY`` are plain command
   later) is :func:`protected` and written only when ``confirm`` approves the diff; without
   one it is refused with :class:`NeedsPerson`. The CLI asks only at an interactive
   terminal with no Claude Code session in sight (:func:`person_at_terminal`). That is a
-  speed bump, not a boundary: a session can edit the file directly. What it makes sure is
+  speed bump, not a boundary: a session can edit the file directly, and can pass the check
+  itself, by detaching (``setsid``: its parent becomes pid 1) or by opening a window in a
+  tmux server and typing the answer with ``send-keys``. A gate that holds needs a mark only
+  the person can make (#588). What it makes sure is
   that the sanctioned verb never widens what one session may do to another, and a
   runbook guard can tell the two kinds of key apart (``--json``'s ``protected``).
 
@@ -94,7 +97,7 @@ SAFE: frozenset[str] = frozenset(
             "stale_after",
             "stuck_after",
         ),
-        *_keys(_config.RELATIONS_KEY, "title", "since", "nav", "entry"),
+        *_keys(_config.RELATIONS_KEY, "title", "since", "entry"),
         *_keys(_config.DISPATCH_OVERLAP_KEY, "fetch"),
         *_keys(
             _config.GUARD_KEY,
@@ -212,10 +215,19 @@ def _argv_of(pid: int, cmd: str) -> list[bytes]:
             check=False,
         )
         if done.returncode == 0 and done.stdout.strip():
-            return [done.stdout.strip().encode()]
+            return [done.stdout.strip().encode(), *_script_of(cmd)]
     except (OSError, subprocess.SubprocessError):
         pass
-    return [w.encode() for w in cmd.split()[:1]]
+    return [w.encode() for w in cmd.split()[:1]] + _script_of(cmd)
+
+
+def _script_of(cmd: str) -> list[bytes]:
+    """The words after a ``node``/``bun`` command line's first: the script it runs is what
+    says it is Claude Code (an npm install), and ``ps -o comm=`` gives the runtime only."""
+    words = cmd.split()
+    if words and Path(words[0]).name in ("node", "bun"):
+        return [w.encode() for w in words[1:]]
+    return []
 
 
 def _claude_ancestor(
@@ -517,9 +529,8 @@ def change(
     if before is None and after is None:
         return unchanged
     if before is not None and after is not None and _same(before, after):
-        if repr(before) != repr(
-            after
-        ):  # 24 for 24.0, [1] for [1.0]: if the reader takes it
+        # 24 for 24.0, [1] for [1.0]: written only if the reader takes it
+        if repr(before) != repr(after):
             same_text = _edited(text, section, key, value, remove=False)
             _check(same_text, file, section, key, readers).unlink(missing_ok=True)
         return unchanged

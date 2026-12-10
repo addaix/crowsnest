@@ -307,8 +307,40 @@ def test_a_claude_ancestor_is_found_up_the_process_tree():
     assert not configset._claude_ancestor([], argv_of=argv_of)
     # claude only among an ancestor's arguments: a tmux server spawn started, an editor
     tmux = "tmux new-session -d -s w env -u X /root/.local/bin/claude --resume x"
+    first_word = lambda pid, cmd: [w.encode() for w in cmd.split()[:1]]  # noqa: E731
     for cmd in (tmux, "vim /root/notes/claude", "bash /root/.claude/hooks/x.sh"):
-        assert not configset._claude_ancestor([(me, 60, "-bash"), (60, 1, cmd)]), cmd
+        rows = [(me, 60, "-bash"), (60, 1, cmd)]
+        assert not configset._claude_ancestor(rows, argv_of=first_word), cmd
+        # what the whole command line would have said: claude is among its words
+        assert configset._claude_ancestor(
+            rows, argv_of=lambda pid, c: [w.encode() for w in c.split()][-1:]
+        ) == cmd.endswith("claude"), cmd
+
+
+def test_an_ancestors_argv_comes_from_proc_else_ps(monkeypatch):
+    """#581 review: the default reader gives the executable, and node's script with it."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    if Path(f"/proc/{os.getpid()}/cmdline").exists():
+        argv = configset._argv_of(os.getpid(), "")
+        assert Path(argv[0].decode()).name == Path(sys.orig_argv[0]).name
+
+    def no_proc(self):
+        raise OSError("no /proc")
+
+    monkeypatch.setattr(Path, "read_bytes", no_proc)
+    npm = "node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js --resume x"
+    ps = subprocess.CompletedProcess([], 0, stdout="/usr/local/bin/node\n")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: ps)
+    argv = configset._argv_of(70, npm)
+    assert argv[0] == b"/usr/local/bin/node" and b"claude-code" in argv[1]
+    me = os.getppid()
+    assert configset._claude_ancestor([(me, 70, "bash"), (70, 1, npm)])
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(OSError))
+    assert configset._claude_ancestor([(me, 70, "bash"), (70, 1, npm)])  # first word
 
 
 def test_a_refusal_says_why_no_one_was_asked():
