@@ -488,3 +488,29 @@ def test_a_pr_merged_into_a_stacked_branch_is_not_landed(repo, tmp_path):
     assert _found(work, repo, prs=lambda slug, b: stacked)
     into_main = [{**stacked[0], "baseRefName": "main"}]
     assert _found(work, repo, prs=lambda slug, b: into_main) == []
+
+
+def test_each_checkout_is_named_as_it_is_begun_even_from_memo(repo, tmp_path):
+    """#558: a second session reading a shared checkout from the memo asks git nothing, so
+    only ``step`` can say where its checks are."""
+    work = _work(tmp_path, _tool("Bash", command=f"git -C {repo} status"), cwd=repo)
+    checkouts = guard._checkouts([str(repo)])
+    memo, asked = {}, []
+
+    def git(args, *, cwd):
+        asked.append(args[0])
+        return guard._git(args, cwd=cwd)
+
+    for _ in range(2):
+        steps = []
+        ownwork.own_unlanded(
+            work, checkouts, since=0.0, git=git, memo=memo, step=steps.append,
+            is_landed=lambda r, rev: guard.on_default_branch(r, rev),
+            prs=lambda slug, branch: [],
+        )  # fmt: skip
+        assert steps == [
+            f"listing the worktrees of {repo}",
+            f"checking its work in {repo}",
+        ]
+        this_run, asked[:] = list(asked), []
+    assert this_run == [] and memo  # the second run was answered from the memo

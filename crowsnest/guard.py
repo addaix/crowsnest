@@ -45,6 +45,7 @@ the free percentage. Without the extra the cap applies only when ``max_sessions`
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import functools
 import json
 import os
@@ -844,30 +845,53 @@ def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None
     from crowsnest import ownwork
 
     transcript = Path(session.transcript)
+    at_stage("reading which folders its transcript touched")
     dirs = {session.cwd, *_add_dirs(ctx.argv_of(session.pid))}
     dirs.update(_touched_dirs(transcript, cache_dir=ctx.touched_cache))
+    at_stage("finding the checkouts it touched")
     checkouts = _checkouts(dirs)
     if not checkouts:
         return "it touched no git checkout, so whether its work landed cannot be told"
+    at_stage(f"reading its transcript ({len(checkouts)} checkouts)")
     work = ownwork.own_work(_transcripts(transcript))
     since = min(filter(None, (_first_stamp(transcript), session.started_at)), default=0.0)
-    is_landed = ctx.is_landed
-    if is_landed is None:
+    asks_landed = ctx.is_landed
 
-        def is_landed(repo: Path, rev: str) -> bool:
+    def is_landed(repo: Path, rev: str) -> bool:
+        at_stage(f"asking whether {rev[:12]} landed in {repo}")
+        if asks_landed is not None:
+            landed = asks_landed(repo, rev)
+        else:
             key = ("targets", str(repo))
             if key not in ctx.memo:
                 ctx.memo[key] = _default_branches(repo)
-            return on_default_branch(repo, rev, targets=ctx.memo[key])
+            landed = on_default_branch(repo, rev, targets=ctx.memo[key])
+        at_stage(f"matching its commands against {repo}")
+        return landed
+
+    asks_prs = ownwork.gh_prs if ctx.prs is None else ctx.prs
+
+    def git(args: Sequence[str], *, cwd: str | Path) -> str:
+        at_stage(f"git {args[0] if args else ''} in {cwd}")
+        out = _git(args, cwd=cwd)
+        at_stage(f"matching its commands against {cwd}")  # #578's slow part was here
+        return out
+
+    def prs(slug: str, branch: str) -> list[dict]:
+        at_stage(f"asking GitHub for {slug}'s pull requests from {branch}")
+        found = asks_prs(slug, branch)
+        at_stage(f"matching its work against {slug}'s pull requests")
+        return found
 
     found = ownwork.own_unlanded(
         work,
         checkouts,
         since=since,
-        git=_git,
+        git=git,
         is_landed=is_landed,
-        prs=ownwork.gh_prs if ctx.prs is None else ctx.prs,
+        prs=prs,
         memo=ctx.memo,
+        step=at_stage,
         # An app's data folders, and the person's drop zones (#321): a deploy target is a
         # checkout every deploy rewrites, so its dirt is nobody's unlanded work.
         not_work=(
@@ -920,6 +944,33 @@ DFLT_CHECKS: tuple[Callable[[LiveSession, ReapContext], str | None], ...] = (
 )
 
 
+#: The step a session's checks are on, as a one-item list the plan's worker owns for
+#: that session (#558): a session kept for outlasting the timeout says where its checks
+#: were. Unset outside a worker, where :func:`at_stage` does nothing.
+_STAGE: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar(
+    "crowsnest_check_stage", default=None
+)
+
+
+def at_stage(stage: str) -> None:
+    """Note the step this session's checks are on (``"git status in /repo"``); a check
+    that may be slow calls it as each step starts and ends, and a timeout reports the
+    last one."""
+    cell = _STAGE.get()
+    if cell is not None:
+        cell[0] = stage
+
+
+def _check_name(check: Callable) -> str:
+    """A check's name for a reason or a stage; a partial or a callable object has none
+    of its own, so its type's (#558 review)."""
+    try:
+        name = getattr(check, "__name__", None) or type(check).__name__
+    except Exception:  # noqa: BLE001 -- a check object whose attributes raise
+        name = type(check).__name__
+    return name.removeprefix("check_")
+
+
 def _reasons(
     session: LiveSession,
     ctx: ReapContext,
@@ -930,9 +981,10 @@ def _reasons(
         if reasons and i == len(checks) - 1:
             break  # the expensive last check only decides between passes
         try:
+            at_stage(_check_name(check))
             why = check(session, ctx)
         except Exception as exc:  # noqa: BLE001 -- a check that cannot answer keeps it
-            why = f"{check.__name__.removeprefix('check_')} could not tell: {exc}"
+            why = f"{_check_name(check)} could not tell: {exc}"
         if why:
             reasons.append(why)
     return reasons
@@ -987,6 +1039,7 @@ def _reasons_each(
         jobs.put(i)
     results: list[list[str] | None] = [None] * total
     began: list[float | None] = [None] * total
+    stages: list[list[str]] = [[""] for _ in range(total)]
     finished = [threading.Event() for _ in range(total)]
     settle = threading.Lock()  # one answer per session: the check's, or the timeout's
 
@@ -997,10 +1050,13 @@ def _reasons_each(
             except queue.Empty:
                 return
             began[i] = time.monotonic()
+            token = _STAGE.set(stages[i])
             try:
                 found = _reasons(sessions[i], ctx, checks)
             except BaseException as exc:  # noqa: BLE001 -- unable to tell keeps it
                 found = [f"checks could not tell: {exc}"]
+            finally:
+                _STAGE.reset(token)
             with settle:
                 if not finished[i].is_set():  # a timed-out one's late answer is dropped
                     results[i] = found
@@ -1023,7 +1079,9 @@ def _reasons_each(
                 with settle:
                     if finished[i].is_set():
                         break
-                    results[i] = [f"{TIMED_OUT} after {timeout:g}s: kept"]
+                    stage = stages[i][0]
+                    where = f", at {stage}" if stage else ""
+                    results[i] = [f"{TIMED_OUT} after {timeout:g}s{where}: kept"]
                     finished[i].set()
                 start()  # the stuck worker is lost to the queue; replace it
         out.append(results[i] or [])
