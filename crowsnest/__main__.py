@@ -33,7 +33,7 @@ from crowsnest import tools
 from crowsnest import watch as _watch
 from crowsnest import words as _words
 from crowsnest.open import open_session as _open_session
-from crowsnest.registry import shown_status
+from crowsnest.registry import markdown_link, shown_status
 from crowsnest.rows import RowContext
 from crowsnest.spawn import DFLT_WAIT, unexpanded_vars
 from crowsnest.spawn import spawn as _spawn
@@ -144,6 +144,7 @@ def roster(
     width: int = 110,
     json: bool = False,
     links: bool = False,
+    md: bool = False,
     memory: bool = False,
 ):
     """Who is alive, most urgent first: waiting on you, then busy, then idle.
@@ -152,7 +153,8 @@ def roster(
     the resident size of its process tree, from one `ps` call (#516).
 
     `--links` puts each session's claude.ai (Remote Control) link under its row, for a
-    reader on a phone or in the desktop app, which have no search by name (#252).
+    reader on a phone or in the desktop app, which have no search by name (#252), with
+    its home's `link_scheme` (#563); `--md` writes it as `[name](link)`, to paste as is.
 
     `--brief` answers from the registry alone, without reading any transcript.
     `--all-homes` reads every home in the config file (accounts, synced machines) and
@@ -226,7 +228,10 @@ def roster(
             detail = mark + (when + quoted if quoted else "")
         lines.append((head + detail).rstrip())
         if links and row.get("session_url"):
-            lines.append(f"{'':<8}{row['session_url']}")
+            shown = row.get("session_link") or row["session_url"]
+            if md:
+                shown = markdown_link(row["label"], shown)
+            lines.append(f"{'':<8}{shown}")
     if result.get("archive_error"):
         lines.append(
             f"!! archivable marks skipped: {_one_line(result['archive_error'], 100)}"
@@ -347,19 +352,25 @@ def _model_cell(row: dict) -> str:
     return f"{model}*" if model and row.get("model_source") == "settings" else model
 
 
-def link(session: str, *, home: str | None = None, all_homes: bool = False) -> str:
+def link(
+    session: str, *, home: str | None = None, all_homes: bool = False, md: bool = False
+) -> str:
     """Print SESSION's claude.ai link and its account: `<name>  <home>  <url>`.
 
     For finding a session by its crowsnest name from the Claude app, which has no search
     by name. A session running with the bridge off has no link, and the line says so
-    (exit status 1).
+    (exit status 1). The link has its home's `link_scheme` (`[[homes]]`, #563), so it
+    opens in the browser signed in to that account; `--md` prints `[name](link)  <home>`,
+    to paste as it is.
     """
     got = tools.link(session, home=home, all_homes=all_homes)
     where = f"  {got['home']}" if got["home"] else ""
     if not got["url"]:
         print(f"{got['name']}{where}  {got['note']}")
         raise SystemExit(1)
-    return f"{got['name']}{where}  {got['url']}"
+    if md:
+        return f"{got['markdown']}{where}"
+    return f"{got['name']}{where}  {got['link']}"
 
 
 def show(
@@ -2729,7 +2740,11 @@ def spawn(
         row = (
             f"{result['name']:<20}pid {result['pid']:<8}"
             f"session {result['session_id'][:8]}  {how}  ({result['how']}){where}"
-            + (f"\n{'':<20}{result['session_url']}" if result.get("session_url") else "")
+            + (
+                f"\n{'':<20}{tools.session_link(url, home=result.get('home'))}"
+                if (url := result.get("session_url"))
+                else ""
+            )
         )
     text = "\n".join(filter(None, (row, advice)))
     if result.get("started") and not result["pid"]:
@@ -3316,7 +3331,10 @@ def revive(
         confirm=confirm,
         trust=trust,
     )
-    link = r["session_url"] or "no Remote Control link"
+    link = (
+        tools.session_link(r["session_url"], home=r.get("home") or home)
+        or "no Remote Control link"
+    )
     same = " (same link)" if r["action"] == "resumed" and r["same_link"] else ""
     if r.get("retried"):
         same += f" (on a second try: pid {r['retried']} exited)"

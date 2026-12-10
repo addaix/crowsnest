@@ -575,3 +575,105 @@ def test_all_homes_lists_the_blocked_background_sessions_of_each_home(
     out = capsys.readouterr().out
     assert "1 background session(s) wait on you" in out
     assert "CLAUDE_CONFIG_DIR=/h/iq claude attach iq-job" in out
+
+
+def test_a_home_s_links_carry_its_scheme_and_can_be_printed_as_markdown(
+    home, tmp_path, monkeypatch, capsys
+):
+    """#563: a link opens in the browser signed in to the session's account."""
+    _bridge(home, 103, "session_01Abc")
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(
+        f'[[homes]]\nname = "iq"\npath = \'{home}\'\nlink_scheme = "X-Safari-HTTPS"\n'
+    )
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(cfg))
+    safari = "x-safari-https://claude.ai/code/session_01Abc"
+    got = tools.link("shipper", home=str(home), config=cfg)
+    assert got["url"] == "https://claude.ai/code/session_01Abc"  # the stored link stays
+    assert got["link"] == safari and got["markdown"] == f"[shipper]({safari})"
+    main(["link", "shipper", "--home", str(home)])
+    assert capsys.readouterr().out.split() == ["shipper", "iq", safari]
+    main(["link", "shipper", "--home", str(home), "--md"])
+    assert capsys.readouterr().out.strip() == f"[shipper]({safari})  iq"
+    main(["--links", "--home", str(home)])
+    out = capsys.readouterr().out
+    assert safari in out and " https://claude.ai" not in out
+    main(["--links", "--md", "--home", str(home)])
+    assert f"[shipper]({safari})" in capsys.readouterr().out
+    rows = tools.roster(home=str(home), config=cfg)["sessions"]
+    linked = [r for r in rows if r.get("session_url")]
+    assert [r["session_link"] for r in linked] == [safari]
+
+
+def test_a_home_without_a_scheme_prints_https_and_a_bad_one_is_refused(home, tmp_path):
+    from crowsnest import config
+
+    _bridge(home, 103, "session_01Abc")
+    got = tools.link("shipper", home=str(home))
+    assert got["link"] == got["url"] == "https://claude.ai/code/session_01Abc"
+    for bad in ('"javascript"', '"data:"', '"not a scheme"', '"1x"', "true", "0"):
+        cfg = tmp_path / "bad.toml"
+        cfg.write_text(
+            f"[[homes]]\nname = \"iq\"\npath = '{home}'\nlink_scheme = {bad}\n"
+        )
+        with pytest.raises(ValueError, match="link_scheme"):
+            config.check_link_scheme(config._loaded(cfg)["homes"][0]["link_scheme"])
+        # a wrong one is warned about, never a reason the homes cannot be read
+        with pytest.warns(UserWarning, match="link_scheme"):
+            entries = config.homes(path=cfg)
+        assert [e.link_scheme for e in entries] == ["https"]
+        with pytest.warns(UserWarning):
+            assert tools.session_link(got["url"], home="iq", config=cfg) == got["url"]
+
+
+def test_every_home_s_rows_spawn_and_revive_print_their_own_scheme(
+    home, tmp_path, monkeypatch, capsys
+):
+    """#563 review: the two-home roster, and the lines spawn and revive print."""
+    from crowsnest import __main__ as cli
+
+    _bridge(home, 103, "session_01Abc")
+    other = demo_home(tmp_path / "other")
+    _bridge(other, 103, "session_02Def")
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(
+        f"[[homes]]\nname = \"tw\"\npath = '{other}'\n\n"
+        f'[[homes]]\nname = "iq"\npath = \'{home}\'\nlink_scheme = "x-safari-https"\n'
+    )
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(cfg))
+    rows = tools.roster(all_homes=True, config=cfg)["sessions"]
+    linked = {
+        (r["label"], r["home"]): r["session_link"] for r in rows if r.get("session_url")
+    }
+    assert linked == {
+        ("shipper", "iq"): "x-safari-https://claude.ai/code/session_01Abc",
+        ("shipper", "tw"): "https://claude.ai/code/session_02Def",  # its own scheme
+    }
+    url = "https://claude.ai/code/session_9"
+    started = {
+        "name": "w",
+        "pid": 7,
+        "session_id": "s" * 8,
+        "session_url": url,
+        "how": "tmux",
+        "home": str(home),
+        "model": "",
+        "model_source": "none",
+    }
+    monkeypatch.setattr(cli, "_spawn", lambda *a, **k: dict(started))
+    monkeypatch.setattr(cli.tools, "dispatch_overlap", lambda *a, **k: {})
+    main(["spawn", "w", "--cwd", str(tmp_path), "--prompt", "p"])
+    assert "x-safari-https://claude.ai/code/session_9" in capsys.readouterr().out
+    revived = {
+        "name": "w",
+        "action": "resumed",
+        "pid": 7,
+        "session_url": url,
+        "same_link": True,
+        "home": "iq",
+        "model": "",
+        "effort": "",
+    }
+    monkeypatch.setattr(cli.tools, "revive", lambda *a, **k: dict(revived))
+    main(["revive", "w", "--cwd", str(tmp_path)])
+    assert "x-safari-https://claude.ai/code/session_9" in capsys.readouterr().out
