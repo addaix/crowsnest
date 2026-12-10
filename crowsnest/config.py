@@ -207,7 +207,12 @@ def check_link_scheme(value: object, *, home: str = "") -> str:
     ...
     ValueError: home '': link_scheme 'javascript' runs code or reads files; use a browser's scheme such as 'x-safari-https'
     """
-    scheme = str(value or "").strip().lower().removesuffix("://").removesuffix(":")
+    if not isinstance(value, str):
+        raise ValueError(  # noqa: TRY004 -- a config error, like every other here
+            f"home {home!r}: link_scheme {value!r} is not a URL scheme "
+            "(text such as 'x-safari-https')"
+        )
+    scheme = value.strip().lower().removesuffix("://").removesuffix(":")
     if not _SCHEME.fullmatch(scheme):
         raise ValueError(
             f"home {home!r}: link_scheme {value!r} is not a URL scheme "
@@ -1783,10 +1788,23 @@ def configured_homes(*, path: str | Path | None = None) -> list[Home]:
                 fresh_seconds=float(entry.get("fresh_seconds", DFLT_FRESH_SECONDS)),
                 liveness=str(entry.get("liveness") or ""),
                 account=str(entry.get("account") or ""),
-                link_scheme=entry.get("link_scheme") or "https",
+                link_scheme=_link_scheme_of(entry, file),
             )
         )
     return found
+
+
+def _link_scheme_of(entry: dict, file) -> str:
+    """A ``[[homes]]`` entry's ``link_scheme``, else ``https``. One that is wrong is
+    warned about and read as ``https``: a key that only changes how links print must not
+    stop the roster, the courier or a spawn from reading the homes (#563 review)."""
+    if "link_scheme" not in entry:
+        return "https"
+    try:
+        return check_link_scheme(entry["link_scheme"], home=str(entry.get("name") or ""))
+    except ValueError as exc:
+        warnings.warn(f"{file}: {exc}; printing https links", stacklevel=3)
+        return "https"
 
 
 TRUST_KEY = "trust"

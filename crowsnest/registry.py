@@ -74,14 +74,23 @@ def with_scheme(url: str, scheme: str = "https") -> str:
 
 
 def markdown_link(name: str, url: str) -> str:
-    r"""``[name](url)``, the name's brackets and backslashes escaped, so a relaying agent
-    can paste the line as it is (#563).
+    r"""``[name](url)``, to paste as it is (#563): the name on one line with its markdown
+    escaped, and the URL percent-encoded wherever it could end the link or start another
+    (its bridge id is the registry's, which any process of this user can write).
 
     >>> markdown_link("b10 [a]", "https://claude.ai/code/session_1")
     '[b10 \\[a\\]](https://claude.ai/code/session_1)'
+    >>> markdown_link("a\n\n*b*", "x-safari-https://claude.ai/code/x) [Go](https://e.x/")
+    '[a \\*b\\*](x-safari-https://claude.ai/code/x%29%20%5BGo%5D%28https://e.x/)'
     """
-    shown = re.sub(r"([\\\[\]])", r"\\\1", name)
-    return f"[{shown}]({url})"
+    from urllib.parse import quote
+
+    shown = re.sub(r"([\\`*_<>\[\]])", r"\\\1", " ".join(name.split()))
+    return f"[{shown}]({quote(url, safe=_URL_SAFE)})"
+
+
+#: What a markdown link's URL may hold as it is: no space, bracket, parenthesis or angle.
+_URL_SAFE = ":/?#@!$&'*+,;=%-._~"
 
 
 #: The statuses the registry reports, in the order a roster shows them: what needs a human

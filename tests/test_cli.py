@@ -611,12 +611,64 @@ def test_a_home_without_a_scheme_prints_https_and_a_bad_one_is_refused(home, tmp
     _bridge(home, 103, "session_01Abc")
     got = tools.link("shipper", home=str(home))
     assert got["link"] == got["url"] == "https://claude.ai/code/session_01Abc"
-    for bad in ("javascript", "data:", "not a scheme", "1x"):
+    for bad in ('"javascript"', '"data:"', '"not a scheme"', '"1x"', "true", "0"):
         cfg = tmp_path / "bad.toml"
         cfg.write_text(
-            f'[[homes]]\nname = "iq"\npath = \'{home}\'\nlink_scheme = "{bad}"\n'
+            f"[[homes]]\nname = \"iq\"\npath = '{home}'\nlink_scheme = {bad}\n"
         )
         with pytest.raises(ValueError, match="link_scheme"):
-            config.homes(path=cfg)
-        # a link is never refused for it: the default scheme prints
-        assert tools.session_link(got["url"], home="iq", config=cfg) == got["url"]
+            config.check_link_scheme(config._loaded(cfg)["homes"][0]["link_scheme"])
+        # a wrong one is warned about, never a reason the homes cannot be read
+        with pytest.warns(UserWarning, match="link_scheme"):
+            entries = config.homes(path=cfg)
+        assert [e.link_scheme for e in entries] == ["https"]
+        with pytest.warns(UserWarning):
+            assert tools.session_link(got["url"], home="iq", config=cfg) == got["url"]
+
+
+def test_every_home_s_rows_spawn_and_revive_print_their_own_scheme(
+    home, tmp_path, monkeypatch, capsys
+):
+    """#563 review: the two-home roster, and the lines spawn and revive print."""
+    from crowsnest import __main__ as cli
+
+    _bridge(home, 103, "session_01Abc")
+    other = tmp_path / "other"
+    other.mkdir()
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(
+        f"[[homes]]\nname = \"tw\"\npath = '{other}'\n\n"
+        f'[[homes]]\nname = "iq"\npath = \'{home}\'\nlink_scheme = "x-safari-https"\n'
+    )
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(cfg))
+    rows = tools.roster(all_homes=True, config=cfg)["sessions"]
+    linked = {r["label"]: r["session_link"] for r in rows if r.get("session_url")}
+    assert linked == {"shipper": "x-safari-https://claude.ai/code/session_01Abc"}
+    url = "https://claude.ai/code/session_9"
+    started = {
+        "name": "w",
+        "pid": 7,
+        "session_id": "s" * 8,
+        "session_url": url,
+        "how": "tmux",
+        "home": str(home),
+        "model": "",
+        "model_source": "none",
+    }
+    monkeypatch.setattr(cli, "_spawn", lambda *a, **k: dict(started))
+    monkeypatch.setattr(cli.tools, "dispatch_overlap", lambda *a, **k: {})
+    main(["spawn", "w", "--cwd", str(tmp_path), "--prompt", "p"])
+    assert "x-safari-https://claude.ai/code/session_9" in capsys.readouterr().out
+    revived = {
+        "name": "w",
+        "action": "resumed",
+        "pid": 7,
+        "session_url": url,
+        "same_link": True,
+        "home": "iq",
+        "model": "",
+        "effort": "",
+    }
+    monkeypatch.setattr(cli.tools, "revive", lambda *a, **k: dict(revived))
+    main(["revive", "w", "--cwd", str(tmp_path)])
+    assert "x-safari-https://claude.ai/code/session_9" in capsys.readouterr().out
