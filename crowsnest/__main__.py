@@ -1873,13 +1873,13 @@ def tell(
     without it, stdin is read. The session reads it as from `--sender` (default: the
     session running this command, else "a crowsnest script"). Costs no model turn here.
 
-    Refused, with the reason: a session waiting on its person (exit 80); a busy one
-    unless `--busy-ok` (exit 75; it then reads the message between two tool calls); one on
-    another machine (exit 68); a name or id no live session has here (exit 67); anything
-    else exits 2. `--json` prints the answer as JSON on stdout, refusals too: `{"told":
-    true, "to", "status", "sender", "at", "inbound"}`, or `{"told": false, "to",
-    "reason", "why"}` with `reason` one of `no_session`, `elsewhere`, `busy`, `waiting`,
-    `ambiguous`, `mark`, `refused` (#564).
+    Refused, with the reason and exit 2: a session waiting on its person; a busy one
+    unless `--busy-ok` (it then reads the message between two tool calls); one on another
+    machine; a name or id no live session has here. `--json` prints the answer as JSON on
+    stdout, refusals too, and exits by the reason (#564): `{"told": true, "to", "status",
+    "sender", "at", "inbound"}`, or `{"told": false, "to", "reason", "why"}` with exit 67
+    for `no_session`, 68 `elsewhere`, 75 `busy`, 80 `waiting`, 77 `mark`, and 2 for
+    `ambiguous` or `refused`.
     Each message sent is a `message` line in the event log (`crowsnest log`).
     Whether the session accepts it is its own `crossSessionInbound` setting. `--exact`
     is accepted for older scripts and changes nothing. `--expects-reply` says you wait on an answer: the relations graph then draws you as
@@ -1910,18 +1910,17 @@ def tell(
             mark=mark,
             source=source,
         )
-    except (switchboard.Refused, KeyError) as exc:
+    except (ValueError, tools.NoSuchSession, tools.AmbiguousSession) as exc:
+        if not json:
+            raise  # the text answer: every refusal exits 2, as callers expect
         reason, code = _tell_refusal(exc)
         why = exc.args[0] if exc.args else str(exc)
-        if json:
-            print(
-                _json.dumps(
-                    {"told": False, "to": session, "reason": reason, "why": why},
-                    sort_keys=True,
-                )
+        print(
+            _json.dumps(
+                {"told": False, "to": session, "reason": reason, "why": why},
+                sort_keys=True,
             )
-        else:
-            print(f"crowsnest: {why}", file=sys.stderr)
+        )
         raise SystemExit(code) from None
     if json:
         return _json.dumps({"told": True, **sent}, sort_keys=True)

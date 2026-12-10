@@ -107,8 +107,9 @@ Deliver = Callable[[LiveSession, str], None]
 WAITING, BUSY, ELSEWHERE, REFUSED = "waiting", "busy", "elsewhere", "refused"
 #: The reason for a name or id no live session has (:class:`crowsnest.tools.NoSuchSession`).
 NO_SESSION = "no_session"
-#: ``crowsnest tell``'s exit status by reason (#564); any other refusal exits 2, and a
-#: mark that does not hold :data:`EX_NOPERM`. 67 and 68 are sysexits' "addressee
+#: ``crowsnest tell --json``'s exit status by reason (#564); any other refusal exits 2,
+#: and a mark that does not hold :data:`EX_NOPERM`. Without ``--json`` every refusal
+#: still exits 2, as callers that read it expect. 67 and 68 are sysexits' "addressee
 #: unknown" and "host unknown", 75 its "try again later"; 80 is crowsnest's own.
 TELL_EXIT = {NO_SESSION: 67, ELSEWHERE: 68, BUSY: 75, WAITING: 80}
 
@@ -1255,7 +1256,10 @@ def post_here(
         raise Refused(f"no live session {session_id} on this machine")
     (session,) = found[:1]
     if not is_local(session.pid_domain):
-        raise Refused(f"{session.label} is not on this machine; it is not posted on")
+        raise Refused(
+            f"{session.label} is not on this machine; it is not posted on",
+            reason=ELSEWHERE,
+        )
     if inbound_of(session) != "accept":
         raise Refused(
             f'{session.label}\'s home does not set crossSessionInbound = "accept"'

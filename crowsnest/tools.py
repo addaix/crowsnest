@@ -2121,6 +2121,12 @@ def tell(
     # Whole names and ids only, always: a message delivered to the session whose name a
     # prefix happened to begin is a message to the wrong session, and nobody stops it.
     target = resolve(session, home=home, all_homes=all_homes, config=config, exact=True)
+    if deliver is None and _elsewhere(target, config=config):
+        # Before its status: a far session waiting or busy is not "here, try later" (#564).
+        raise switchboard.Refused(
+            f"{target.label} runs on another machine; its inbox is not here",
+            reason=switchboard.ELSEWHERE,
+        )
     note, own, extra, ref = "", (), None, ""
     if mark:
         from crowsnest.config import courier_settings
@@ -2155,6 +2161,21 @@ def tell(
         if ref:
             switchboard.forget_signed(ref)
         raise
+
+
+def _elsewhere(session: LiveSession, *, config: str | Path | None = None) -> bool:
+    """Whether ``session`` runs on another machine: its pid domain is not this one's, or
+    its home is a ``remote`` one (a synced copy, whose domain may read as local)."""
+    from crowsnest.config import configured_homes
+    from crowsnest.registry import is_local
+
+    if not is_local(session.pid_domain):
+        return True
+    try:
+        far = {h.name for h in configured_homes(path=config) if h.remote}
+    except Exception:  # noqa: BLE001 -- an unreadable config names no far home
+        return False
+    return bool(session.home) and session.home in far
 
 
 def mark_check(ref: str, *, config: str | Path | None = None) -> dict:
