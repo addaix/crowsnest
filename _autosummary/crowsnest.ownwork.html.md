@@ -149,10 +149,12 @@ Is this open pull request parked on purpose: a draft, or a stated hold?
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.ownwork.own_unlanded(work, checkouts, \*, since, git, is_landed, prs=<function gh_prs>, memo=None, not_work=None)
+### crowsnest.ownwork.own_unlanded(work, checkouts, \*, since, git, is_landed, prs=<function gh_prs>, memo=None, not_work=None, step=None)
 
 Why this session’s *own* work in these checkouts is not landed; `[]` when all of
 it is, or is held. `checkouts` is `{git common dir: worktree roots it touched}`.
+`step(what)` is told each checkout and worktree as it is begun (the reaper names
+the one a timeout caught, #558); git answers from `memo` call nothing else.
 
 `git(args, cwd=)` raises when git cannot answer, and so does this (the caller keeps
 the session). `memo` carries git and pull-request answers across sessions of one run,
