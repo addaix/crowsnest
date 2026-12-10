@@ -849,24 +849,36 @@ def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None
     checkouts = _checkouts(dirs)
     if not checkouts:
         return "it touched no git checkout, so whether its work landed cannot be told"
+    at_stage(f"reading its transcript ({len(checkouts)} checkouts)")
     work = ownwork.own_work(_transcripts(transcript))
     since = min(filter(None, (_first_stamp(transcript), session.started_at)), default=0.0)
     is_landed = ctx.is_landed
     if is_landed is None:
 
         def is_landed(repo: Path, rev: str) -> bool:
+            at_stage(f"asking whether {rev[:12]} landed in {repo}")
             key = ("targets", str(repo))
             if key not in ctx.memo:
                 ctx.memo[key] = _default_branches(repo)
             return on_default_branch(repo, rev, targets=ctx.memo[key])
 
+    asks_prs = ownwork.gh_prs if ctx.prs is None else ctx.prs
+
+    def git(args: Sequence[str], *, cwd: str | Path) -> str:
+        at_stage(f"git {args[0] if args else ''} in {cwd}")
+        return _git(args, cwd=cwd)
+
+    def prs(slug: str, branch: str) -> list[dict]:
+        at_stage(f"asking GitHub for {slug}'s pull requests from {branch}")
+        return asks_prs(slug, branch)
+
     found = ownwork.own_unlanded(
         work,
         checkouts,
         since=since,
-        git=_git,
+        git=git,
         is_landed=is_landed,
-        prs=ownwork.gh_prs if ctx.prs is None else ctx.prs,
+        prs=prs,
         memo=ctx.memo,
         # An app's data folders, and the person's drop zones (#321): a deploy target is a
         # checkout every deploy rewrites, so its dirt is nobody's unlanded work.
@@ -920,21 +932,44 @@ DFLT_CHECKS: tuple[Callable[[LiveSession, ReapContext], str | None], ...] = (
 )
 
 
+#: What each checking thread is doing now, by thread id, so a session whose checks
+#: outlast the timeout is kept with where they were (#558): the slow checkout is named.
+_STAGES: dict[int, str] = {}
+
+
+def at_stage(stage: str) -> None:
+    """Note what this thread's checks are doing (``"git status in /repo"``); a check
+    that may be slow calls it before each step, and a timeout reports the last one."""
+    import threading
+
+    _STAGES[threading.get_ident()] = stage
+
+
+def _stage_of(thread: int | None) -> str:
+    return _STAGES.get(thread, "") if thread is not None else ""
+
+
 def _reasons(
     session: LiveSession,
     ctx: ReapContext,
     checks: Sequence[Callable[[LiveSession, ReapContext], str | None]],
 ) -> list[str]:
+    import threading
+
     reasons: list[str] = []
-    for i, check in enumerate(checks):
-        if reasons and i == len(checks) - 1:
-            break  # the expensive last check only decides between passes
-        try:
-            why = check(session, ctx)
-        except Exception as exc:  # noqa: BLE001 -- a check that cannot answer keeps it
-            why = f"{check.__name__.removeprefix('check_')} could not tell: {exc}"
-        if why:
-            reasons.append(why)
+    try:
+        for i, check in enumerate(checks):
+            if reasons and i == len(checks) - 1:
+                break  # the expensive last check only decides between passes
+            at_stage(check.__name__.removeprefix("check_"))
+            try:
+                why = check(session, ctx)
+            except Exception as exc:  # noqa: BLE001 -- a check that cannot answer keeps it
+                why = f"{check.__name__.removeprefix('check_')} could not tell: {exc}"
+            if why:
+                reasons.append(why)
+    finally:
+        _STAGES.pop(threading.get_ident(), None)
     return reasons
 
 
@@ -987,6 +1022,7 @@ def _reasons_each(
         jobs.put(i)
     results: list[list[str] | None] = [None] * total
     began: list[float | None] = [None] * total
+    thread_of: list[int | None] = [None] * total
     finished = [threading.Event() for _ in range(total)]
     settle = threading.Lock()  # one answer per session: the check's, or the timeout's
 
@@ -996,6 +1032,7 @@ def _reasons_each(
                 i = jobs.get_nowait()
             except queue.Empty:
                 return
+            thread_of[i] = threading.get_ident()
             began[i] = time.monotonic()
             try:
                 found = _reasons(sessions[i], ctx, checks)
@@ -1023,7 +1060,9 @@ def _reasons_each(
                 with settle:
                     if finished[i].is_set():
                         break
-                    results[i] = [f"{TIMED_OUT} after {timeout:g}s: kept"]
+                    stage = _stage_of(thread_of[i])
+                    where = f", at {stage}" if stage else ""
+                    results[i] = [f"{TIMED_OUT} after {timeout:g}s{where}: kept"]
                     finished[i].set()
                 start()  # the stuck worker is lost to the queue; replace it
         out.append(results[i] or [])

@@ -607,6 +607,45 @@ def test_a_session_whose_checks_outlast_the_timeout_is_kept_not_closed():
     assert rows[1]["keep_because"][0].startswith(guard.TIMED_OUT)
 
 
+def test_a_timed_out_session_says_where_its_checks_were():
+    """#558: "checks timed out" named nothing, so the slow checkout could not be found."""
+    import time as _time
+
+    def stuck(session, ctx):
+        guard.at_stage("git status in /repos/slow")
+        _time.sleep(0.6)
+
+    rows = guard.plan(
+        sessions=[_session(1)], ctx=_ctx(), checks=(stuck,), workers=1, timeout=0.2
+    )
+    why = rows[0]["keep_because"][0]
+    assert why.startswith(guard.TIMED_OUT) and "at git status in /repos/slow" in why
+    _time.sleep(0.5)  # the abandoned thread ends and forgets its stage
+    assert not guard._STAGES
+
+
+def test_the_unlanded_check_names_each_step(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(guard, "at_stage", seen.append)
+    monkeypatch.setattr(guard, "_git", lambda args, *, cwd: "")
+    monkeypatch.setattr(guard, "_checkouts", lambda dirs: {"/repos/a": ["/repos/a"]})
+    monkeypatch.setattr(guard, "_touched_dirs", lambda t, cache_dir=None: [])
+    monkeypatch.setattr(guard, "_transcripts", lambda t: [])
+    monkeypatch.setattr(guard, "_first_stamp", lambda t: None)
+    from crowsnest import ownwork
+
+    def own_unlanded(work, checkouts, *, git, prs, **kw):
+        git(["status"], cwd="/repos/a")
+        prs("o/a", "feat")
+        return []
+
+    monkeypatch.setattr(ownwork, "own_unlanded", own_unlanded)
+    guard.check_nothing_unlanded(_session(1), _ctx())
+    assert seen[0].startswith("reading its transcript")
+    assert "git status in /repos/a" in seen
+    assert any("o/a" in s and "feat" in s for s in seen)
+
+
 @pytest.mark.parametrize("sessions_n,workers", [(1, 4), (3, 1), (1, 1)])
 def test_a_timeout_bounds_one_session_and_a_single_worker_too(sessions_n, workers):
     """#400: ``close <one id>`` used to walk in this thread and wait for a hung check."""
