@@ -11,6 +11,7 @@ crowsnest.lander
       SWITCH_VARIABLE
       HEARTBEAT_VARIABLE
       STALE_AFTER_HOURS
+      BEAT_EVERY_S
       BASE_TRUST_HOURS
       RED_RECHECK_HOURS
       LABEL
@@ -37,6 +38,7 @@ crowsnest.lander
       parse_handoff
       pick_batch
       queue_name
+      quiet_limit_s
       send_back
       slug
       stacks_of

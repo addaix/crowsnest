@@ -43,7 +43,10 @@ The switch, and the heartbeat
 : Whether a repository lands through the lander is a variable on the repository
   itself ([`SWITCH_VARIABLE`](#crowsnest.lander.SWITCH_VARIABLE)), so every machine a session runs on reads the same
   answer: `crowsnest lander on|off owner/name`. Every tick also stamps
-  [`HEARTBEAT_VARIABLE`](#crowsnest.lander.HEARTBEAT_VARIABLE); a lander whose stamp is older than
+  [`HEARTBEAT_VARIABLE`](#crowsnest.lander.HEARTBEAT_VARIABLE), and stamps it again every [`BEAT_EVERY_S`](#crowsnest.lander.BEAT_EVERY_S) while it
+  runs and a gate run has started or ended within [`quiet_limit_s()`](#crowsnest.lander.quiet_limit_s) (#569: a gate
+  can outlast the stale window; a lander stuck in one step must not); a lander whose
+  stamp is older than
   [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS) is treated as absent ([`accepting()`](#crowsnest.lander.accepting)): `crowsnest land`
   says so, and the merge hook lets sessions merge again. This machine’s
   `[lander."owner/name"]` table says *how* (checkout, validation, batch size).
@@ -63,19 +66,20 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 
 ### Module Attributes
 
-| [`SWITCH_VARIABLE`](#crowsnest.lander.SWITCH_VARIABLE)    | `on` lands through the lander.                                                                                             |
-|---------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| [`HEARTBEAT_VARIABLE`](#crowsnest.lander.HEARTBEAT_VARIABLE) | The repository variable every tick stamps with the time it started.                                                        |
-| [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS)  | A lander whose last tick is older than this is treated as absent.                                                          |
-| [`BASE_TRUST_HOURS`](#crowsnest.lander.BASE_TRUST_HOURS)   | How long a base tree gated by the last batch is trusted without checking it again.                                         |
-| [`RED_RECHECK_HOURS`](#crowsnest.lander.RED_RECHECK_HOURS)  | How long a red default branch, with no new change handed off, is left before it is checked again.                          |
-| [`LABEL`](#crowsnest.lander.LABEL)              | The label that hands a change to the lander.                                                                               |
-| [`SENDER`](#crowsnest.lander.SENDER)             | The sender a told session sees, and the prefix of every comment the lander writes.                                         |
-| [`HANDOFF_MARK`](#crowsnest.lander.HANDOFF_MARK)       | The hidden line a hand-off comment carries, read back by [`parse_handoff()`](#crowsnest.lander.parse_handoff). |
-| [`CALL_TIMEOUT`](#crowsnest.lander.CALL_TIMEOUT)       | Seconds one `gh` or `git` call may take.                                                                                   |
-| [`LANDINGS`](#crowsnest.lander.LANDINGS)           | The landing strategies [`land_in_order()`](#crowsnest.lander.land_in_order) knows.                             |
-| [`KEEP_BRANCHES`](#crowsnest.lander.KEEP_BRANCHES)      | Branch names never deleted after a landing, whatever a PR's head is called.                                                |
-| [`PR_FIELDS`](#crowsnest.lander.PR_FIELDS)          | The PR fields the lander reads.                                                                                            |
+| [`SWITCH_VARIABLE`](#crowsnest.lander.SWITCH_VARIABLE)    | `on` lands through the lander.                                                                                                                                              |
+|---------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`HEARTBEAT_VARIABLE`](#crowsnest.lander.HEARTBEAT_VARIABLE) | The repository variable every tick stamps with the time it started.                                                                                                         |
+| [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS)  | A lander whose last tick is older than this is treated as absent.                                                                                                           |
+| [`BEAT_EVERY_S`](#crowsnest.lander.BEAT_EVERY_S)       | a gate can outrun [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS), and a lander that looks absent mid-run lets sessions merge under it and halt the run. |
+| [`BASE_TRUST_HOURS`](#crowsnest.lander.BASE_TRUST_HOURS)   | How long a base tree gated by the last batch is trusted without checking it again.                                                                                          |
+| [`RED_RECHECK_HOURS`](#crowsnest.lander.RED_RECHECK_HOURS)  | How long a red default branch, with no new change handed off, is left before it is checked again.                                                                           |
+| [`LABEL`](#crowsnest.lander.LABEL)              | The label that hands a change to the lander.                                                                                                                                |
+| [`SENDER`](#crowsnest.lander.SENDER)             | The sender a told session sees, and the prefix of every comment the lander writes.                                                                                          |
+| [`HANDOFF_MARK`](#crowsnest.lander.HANDOFF_MARK)       | The hidden line a hand-off comment carries, read back by [`parse_handoff()`](#crowsnest.lander.parse_handoff).                                                  |
+| [`CALL_TIMEOUT`](#crowsnest.lander.CALL_TIMEOUT)       | Seconds one `gh` or `git` call may take.                                                                                                                                    |
+| [`LANDINGS`](#crowsnest.lander.LANDINGS)           | The landing strategies [`land_in_order()`](#crowsnest.lander.land_in_order) knows.                                                                              |
+| [`KEEP_BRANCHES`](#crowsnest.lander.KEEP_BRANCHES)      | Branch names never deleted after a landing, whatever a PR's head is called.                                                                                                 |
+| [`PR_FIELDS`](#crowsnest.lander.PR_FIELDS)          | The PR fields the lander reads.                                                                                                                                             |
 
 ### Functions
 
@@ -92,6 +96,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`parse_handoff`](#crowsnest.lander.parse_handoff)(comments)                           | The last hand-off marker among `comments`: `{session, name, host, at}`, or `{}`.                                                                                                                       |
 | [`pick_batch`](#crowsnest.lander.pick_batch)(ready, size, \*, default)              | Up to `size` changes, whole stacks only, the stack holding the oldest hand-off first.                                                                                                                  |
 | [`queue_name`](#crowsnest.lander.queue_name)(repo)                                  | The repository's name in `crowsnest queue`.                                                                                                                                                            |
+| [`quiet_limit_s`](#crowsnest.lander.quiet_limit_s)(settings)                           | How long a tick may go without starting or finishing a gate run and still beat: one run with every retry at `timeout_minutes`, plus one `interval_minutes`.                                            |
 | [`send_back`](#crowsnest.lander.send_back)(forge, change, why, \*, tell, repo)     | Take `change` out of the queue, and say why on the PR and to its session.                                                                                                                              |
 | [`slug`](#crowsnest.lander.slug)(repo)                                        | A file-system name for `owner/name`.                                                                                                                                                                   |
 | [`stacks_of`](#crowsnest.lander.stacks_of)(ready, \*, default)                     | `ready` grouped into stacks, parents first; a change based on a branch that is neither `default` nor a ready change's is left out (it waits for its parent).                                           |
@@ -116,6 +121,15 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 ### crowsnest.lander.BASE_TRUST_HOURS *= 12.0*
 
 How long a base tree gated by the last batch is trusted without checking it again.
+
+### crowsnest.lander.BEAT_EVERY_S *= 900*
+
+a
+gate can outrun [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS), and a lander that looks absent mid-run
+lets sessions merge under it and halt the run. Well inside the stale window.
+
+* **Type:**
+  How often a lander restamps [`HEARTBEAT_VARIABLE`](#crowsnest.lander.HEARTBEAT_VARIABLE) while it validates (#569)
 
 ### crowsnest.lander.CALL_TIMEOUT *= 60*
 
@@ -478,6 +492,19 @@ The repository’s name in `crowsnest queue`.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.lander.quiet_limit_s(settings)
+
+How long a tick may go without starting or finishing a gate run and still beat:
+one run with every retry at `timeout_minutes`, plus one `interval_minutes`.
+
+```pycon
+>>> quiet_limit_s(LanderSettings()) / 3600
+4.25
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
 ### crowsnest.lander.send_back(forge, change, why, , tell, repo)
 
