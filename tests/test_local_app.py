@@ -164,14 +164,52 @@ def test_a_page_elsewhere_that_points_its_name_here_is_refused():
         assert c.get("/", headers={"host": host}).status_code == 200, host
 
 
-def test_every_answer_is_kept_off_disk_and_out_of_frames():
+def test_every_answer_of_its_own_is_kept_off_disk_and_out_of_frames():
     c = client()
-    for path in ("/", "/loops/", "/annals/", "/annals/d/x", "/icon-192.png"):
+    for path in ("/", "/loops/", "/icon-192.png", "/manifest.webmanifest"):
         got = c.get(path)
         assert got.headers["cache-control"] == "no-store", path
         assert got.headers["x-frame-options"] == "DENY", path
         assert "frame-ancestors 'none'" in got.headers["content-security-policy"]
-    assert c.head("/").status_code == 200 and c.head("/loops/").status_code == 200
+    own = (
+        "/",
+        "/loops/",
+        "/loops",
+        "/manifest.webmanifest",
+        "/icon.svg",
+        "/icon-192.png",
+    )
+    for path in own:
+        assert c.head(path, follow_redirects=False).status_code in (200, 307), path
+
+
+def test_annals_answers_keep_annals_own_headers():
+    """#582 review 2: a raw document's sandbox replaced by ours ran its scripts unsandboxed
+    in this origin, and annals' viewer could no longer frame it."""
+    app = stub_annals()
+    sandbox = "sandbox allow-scripts; default-src 'none'"
+
+    @app.get("/annals/api/raw/{doc}/index.html")
+    def raw(doc: str):
+        return PlainTextResponse(
+            "<p>doc</p>", headers={"Content-Security-Policy": sandbox}
+        )
+
+    got = client(annals=app).get("/annals/api/raw/d1/index.html")
+    assert got.headers["content-security-policy"] == sandbox
+    assert "x-frame-options" not in got.headers
+    off = client(annals=False).get("/annals/")  # annals left out: the page is ours
+    assert off.headers["x-frame-options"] == "DENY"
+
+
+def test_allow_host_needs_a_bind_beyond_loopback():
+    with pytest.raises(ValueError, match="allow-host"):
+        local_app.serve(
+            allowed_hosts=("proxy.example",),
+            app=FastAPI(),
+            run=lambda app, **kw: None,
+            announce=lambda line: None,
+        )
 
 
 def test_the_cli_goes_through_the_one_serve_path(monkeypatch, capsys):
@@ -233,8 +271,28 @@ def test_a_make_that_hangs_is_given_up_for_a_new_try():
     now[0] = local_app.MAKE_DEADLINE_S + 1
     c.get("/loops/")
     assert len(pending) == 2  # the first is given up
-    pending[0]()  # a late answer is still a page
+    pending[0]()  # a late answer is still a page while there is none
     assert "x" in c.get("/loops/").text
+
+
+def test_a_given_up_run_never_puts_an_older_page_back_and_hung_tries_do_not_pile_up():
+    pending, now, pages = [], [0.0], iter(["page1", "page2"])
+    c = client(
+        loops=lambda: PAGE.format("l", next(pages)),
+        start=pending.append,
+        loops_wait_s=0,
+        clock=lambda: now[0],
+    )
+    c.get("/loops/")  # run 1 hangs
+    now[0] = local_app.MAKE_DEADLINE_S + 1
+    c.get("/loops/")  # run 2 starts beside it
+    now[0] = 2 * local_app.MAKE_DEADLINE_S + 2
+    c.get("/loops/")
+    assert len(pending) == 2  # run 1 still hung: no third thread
+    run1, run2 = pending
+    run2()  # makes page1 (the first page made)
+    run1()  # the given-up run finishes later, with page2
+    assert "page1" in c.get("/loops/").text
 
 
 def test_a_slow_page_that_fails_says_so_once_and_is_tried_again():
@@ -269,7 +327,7 @@ def test_the_real_annals_app_mounts_without_a_redirect_loop(tmp_path):
     app = api.mk_app(data_dir=tmp_path, base_path="/annals", links=[])
     c = client(annals=app)
     got = c.get("/annals/")
-    assert got.headers["cache-control"] == "no-store"
+    assert got.headers["cache-control"] == "no-cache"  # annals' own, kept
     assert got.status_code == 200 and "<html" in got.text.lower()
     assert c.get("/annals", follow_redirects=False).headers["location"] == "/annals/"
     assert "the map" in c.get("/").text  # this app's root, not annals' redirect

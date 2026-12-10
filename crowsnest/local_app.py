@@ -51,6 +51,8 @@ MAKING_RELOAD_S = 10
 #: How long a page may take to make before a new try starts beside it (a hung ``gh``).
 MAKE_DEADLINE_S = 600.0
 APP_NAME = "crow's nest"
+#: Where annals' routes live; its answers keep its own headers.
+ANNALS_PATH = "/annals"
 #: Why ``/annals/`` is empty when this app was built without it.
 ANNALS_OFF = (
     "annals is not served here: beyond loopback it needs its own login (annals serve)"
@@ -302,7 +304,14 @@ def _kept(
     once; with a page, the page stays and the next request past ``seconds`` tries again.
     The page states when it was made, so a kept copy never passes for a new one."""
     lock = threading.RLock()
-    state: dict = {"page": None, "at": None, "error": None, "making": None, "since": 0.0}
+    state: dict = {
+        "page": None,
+        "at": None,
+        "error": None,
+        "making": None,
+        "since": 0.0,
+        "given_up": None,
+    }
 
     def refresh(done: threading.Event) -> None:
         try:
@@ -317,7 +326,9 @@ def _kept(
                     )
         else:
             with lock:
-                state.update(page=page, at=clock(), error=None)
+                # a run given up for a newer one must not put its older page back
+                if state["making"] is done or state["page"] is None:
+                    state.update(page=page, at=clock(), error=None)
         finally:
             with lock:
                 if state["making"] is done:
@@ -328,6 +339,10 @@ def _kept(
         running = state["making"]
         if running is not None and clock() - state["since"] < deadline_s:
             return running
+        given_up = state.get("given_up")
+        if running is not None and given_up is not None and not given_up.is_set():
+            return running  # two hung tries at once is enough: no thread pile-up
+        state["given_up"] = running
         done = state["making"] = threading.Event()
         state["since"] = clock()
         start(lambda: refresh(done))
@@ -386,6 +401,8 @@ def mk_app(
 
     app = FastAPI(title=name, docs_url=None, redoc_url=None, openapi_url=None)
     allowed = tuple(allowed_hosts)
+    mounted = dflt_annals() if annals is None else annals or None
+    annals_why = "" if annals is not False else ANNALS_OFF
 
     @app.middleware("http")
     async def private(request, call_next):
@@ -393,7 +410,10 @@ def mk_app(
             answer = PlainTextResponse("not a host this app answers to", 400)
         else:
             answer = await call_next(request)
-        answer.headers.update(PRIVATE_HEADERS)
+        if not (mounted is not None and request.url.path.startswith(ANNALS_PATH)):
+            # annals' answers keep annals' own headers: it frames its documents, and its
+            # raw files carry a sandbox that must not be replaced (#582 review 2)
+            answer.headers.update(PRIVATE_HEADERS)
         return answer
 
     make_relations = relations or dflt_relations
@@ -428,7 +448,7 @@ def mk_app(
     def relations_route():
         return page_of(make_relations, "relations", "crowsnest")
 
-    @app.get("/loops", include_in_schema=False)
+    @app.api_route("/loops", methods=["GET", "HEAD"], include_in_schema=False)
     def loops_bare():
         return RedirectResponse("/loops/")
 
@@ -436,11 +456,11 @@ def mk_app(
     def loops_route():
         return page_of(make_loops, "open loops", "openloops")
 
-    @app.get("/manifest.webmanifest")
+    @app.api_route("/manifest.webmanifest", methods=["GET", "HEAD"])
     def manifest_route():
         return JSONResponse(manifest(name=name), media_type="application/manifest+json")
 
-    @app.get("/icon.svg")
+    @app.api_route("/icon.svg", methods=["GET", "HEAD"])
     def svg_route():
         return Response(svg_icon(), media_type="image/svg+xml")
 
@@ -449,10 +469,8 @@ def mk_app(
         def png_route(size: int = size):
             return Response(png_icon(size), media_type="image/png")
 
-        app.add_api_route(f"/icon-{size}.png", png_route, methods=["GET"])
+        app.add_api_route(f"/icon-{size}.png", png_route, methods=["GET", "HEAD"])
 
-    mounted = dflt_annals() if annals is None else annals or None
-    annals_why = "" if annals is not False else ANNALS_OFF
     if mounted is None:
 
         @app.get("/annals/", response_class=HTMLResponse)
@@ -500,6 +518,12 @@ def serve(
     ``allowed_hosts`` besides loopback ones, and annals is left out: annals refuses to be
     served open beyond loopback without its own login, and this app has none."""
     host = check_host(host, beyond_loopback=beyond_loopback)
+    if allowed_hosts and _is_loopback(host):
+        raise ValueError(
+            "--allow-host is for --beyond-loopback with another --host; a proxy in front "
+            "of a loopback bind should send Host: 127.0.0.1 (annals would otherwise be "
+            "open to it without a login)"
+        )
     if run is None:
         try:
             import uvicorn
