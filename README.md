@@ -279,6 +279,17 @@ Every report row links to the session on claude.ai when it runs with Remote Cont
 
 A profile name is resolved against the `[[homes]]` names above first, then against a `claude-profile dir <name>` command on your `PATH` if you keep one; a name neither knows is an error, never a quiet fall back to the default account, and a home marked `remote` is refused — those are another machine's, read-only.
 
+### Changing one setting without opening the file
+
+```bash
+crowsnest config get guard.swap_above_gb            # what the running code sees; exit 1 when unset
+crowsnest config set guard.swap_above_gb 8          # adds the line under [guard]
+crowsnest config set guard.swap_above_gb 12 --replace
+crowsnest config unset guard.swap_above_gb
+```
+
+`set` and `unset` change one line and keep your comments and layout. The edited file must pass the same settings reader the code uses before it replaces the old one (an unknown key or a bad value is refused and the file stays as it was); the write is atomic and the old file is kept as `config.toml.bak`. A key already set is refused without `--replace`, and setting the value it already has does nothing, so a runbook step can run twice. `--dry-run` prints the diff. The VALUE is read as TOML (`8`, `true`, `["a", "b"]`), else as text; quote text that would read as another type (`'"8"'`). Keys that widen what one session may do to another (`[trust]`, the courier's sources, keys and delivery, the guard's `reap`, `protect`, `max_closes`, `drop_zones`, and `claude_bin`, `spawn_permission_mode`, `root_bypass_ok`) are written only when you type them at a terminal and confirm the diff, never from inside a Claude Code session.
+
 ### Which `claude` gets started
 
 By default, the one this session runs (`$CLAUDE_CODE_EXECPATH`) — so a spawned session is the same build, signed in the same way, even mid-upgrade. Say otherwise when your Claude Code is not the `claude` a login shell finds first:

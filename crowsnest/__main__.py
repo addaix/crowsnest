@@ -1542,6 +1542,104 @@ def config_get(key: str, *, quiet: bool = False, json: bool = False, config: str
     return None if quiet else _configget.render(value, as_json=json)
 
 
+def _config_change(
+    key: str,
+    value,
+    *,
+    remove: bool,
+    replace: bool,
+    dry_run: bool,
+    json: bool,
+    config: str,
+):
+    """The shared body of `config set` and `config unset`: change, then report."""
+    from crowsnest import configset as _configset
+
+    def confirm(diff: str) -> bool:
+        if not _configset.person_at_terminal():
+            return False
+        print(diff, end="", file=sys.stderr)
+        return input(
+            f"{key} is a trust anchor. Write this change? [y/N] "
+        ).strip().lower() in ("y", "yes")
+
+    done = _configset.change(
+        key,
+        value,
+        remove=remove,
+        replace=replace,
+        dry_run=dry_run,
+        path=config or None,
+        confirm=confirm,
+    )
+    if json:
+        return _json.dumps(done, default=str, sort_keys=True)
+    if dry_run:
+        return done["diff"] or f"{key}: no change"
+    if not done["changed"]:
+        return f"{key}: no change ({'unset' if remove else 'already ' + _configset.toml_value(done['after'])})"
+
+    def shown(v):
+        return "(unset)" if v is None else _configset.toml_value(v)
+
+    lines = [
+        f"{key}: {shown(done['before'])} -> {shown(done['after'])}  ({done['file']})"
+    ]
+    if done["backup"]:
+        lines.append(f"backup: {done['backup']}")
+    return "\n".join(lines)
+
+
+def config_set(
+    key: str,
+    value: str,
+    *,
+    replace: bool = False,
+    dry_run: bool = False,
+    json: bool = False,
+    config: str = "",
+):
+    """Set one setting in the config file: `crowsnest config set guard.beacon mac` (#581).
+
+    KEY is `SECTION.KEY` as the file spells it (`guard.min_available`, not get's
+    `min_available_mb`), or a top-level key (`spawn_permission_mode`). VALUE is read as
+    TOML (`8`, `true`, `["a", "b"]`), else as a string; quote a string that reads as
+    another type (`'"8"'`). A key already set to another value is refused unless
+    `--replace`; the same value is a no-op. The edited file must pass the section's own
+    settings reader before it replaces the old one (written atomically, the old one kept
+    as `config.toml.bak`); comments and layout stay. `--dry-run` prints the diff and
+    writes nothing. A trust anchor (`[trust]`, the courier's sources, keys and delivery,
+    the guard's closing, the spawn mode and binary) is written only by a person at a
+    terminal who confirms it, never from a Claude Code session. Prints the value before
+    and after. Exit 0 on success or no change, 2 when refused (the file is unchanged).
+    """
+    from crowsnest import configset as _configset
+
+    return _config_change(
+        key,
+        _configset.parse_value(value),
+        remove=False,
+        replace=replace,
+        dry_run=dry_run,
+        json=json,
+        config=config,
+    )
+
+
+def config_unset(
+    key: str, *, dry_run: bool = False, json: bool = False, config: str = ""
+):
+    """Remove one setting from the config file: `crowsnest config unset guard.beacon` (#565).
+
+    The reverse of `config set`, with its checks: the file without the key must pass the
+    section's settings reader, the change is atomic with a `.bak`, a trust anchor needs a
+    person at a terminal. A key that is not set is a no-op. Exit 0, or 2 when refused.
+    """
+    return _config_change(
+        key, None, remove=True, replace=False, dry_run=dry_run, json=json, config=config
+    )
+
+
 def intent_mark_key(*, out: str = ""):
     """Make an owner-mark key pair: the private key goes to OUT (made 0600, never
     overwritten), and the public key is printed, for `[courier] owner_keys` (#486).
@@ -3917,7 +4015,7 @@ _groups = {
         "status": intent_status,
         "withdraw": intent_withdraw,
     },
-    "config": {"get": config_get},
+    "config": {"get": config_get, "set": config_set, "unset": config_unset},
     "guard": {
         "tick": guard_tick,
         "units": guard_units,
