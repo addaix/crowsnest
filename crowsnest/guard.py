@@ -2857,9 +2857,21 @@ def runner_verdict(
 VERDICT_FRESH_S = 3600.0
 
 
+def _when(value: object) -> float | None:
+    """A state file's time as a finite float, else ``None`` (a string, ``Infinity``, an
+    integer too large for a float)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        when = float(value)
+    except OverflowError:
+        return None
+    return when if math.isfinite(when) else None
+
+
 def _say_double_runner_once(
     why: str | None, *, by: str = "", settings: GuardSettings, now: float | None = None
-) -> bool | None:
+) -> tuple[bool | None, str]:
     """Push once per spell of two runners, kept in ``guard/double_runner.json``. Each
     runner's tick records its verdict (``why``: a reason, or ``""`` for "alone"); the
     spell lasts while any runner said "two" within :data:`VERDICT_FRESH_S`, so a runner
@@ -2881,9 +2893,8 @@ def _say_double_runner_once(
         k: v
         for k, v in verdicts.items()
         if isinstance(v, dict)
-        and isinstance(v.get("at"), (int, float))
-        and math.isfinite(v["at"])
-        and -VERDICT_FRESH_S <= now - v["at"] <= VERDICT_FRESH_S  # a clock set back
+        and (at := _when(v.get("at"))) is not None
+        and -VERDICT_FRESH_S <= now - at <= VERDICT_FRESH_S  # a clock set back
     }
     verdicts[by] = {"at": now, "two": bool(why)}
     told = why or (known.get("why") if isinstance(known.get("why"), str) else "")
@@ -2907,8 +2918,7 @@ def _say_double_runner_once(
     if known.get("pushed") and known.get("why"):
         write({**known, "verdicts": verdicts})
         return None, ""
-    since = known.get("since")
-    since = since if isinstance(since, (int, float)) and math.isfinite(since) else now
+    since = _when(known.get("since")) or now
     doc = {"verdicts": verdicts, "since": since, "why": told, "pushed": False}
     if not write(doc):
         return None, ""  # a push no state remembers would go out every tick

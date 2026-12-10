@@ -3105,6 +3105,25 @@ def test_a_verdict_from_the_future_ages_out(tmp_path, monkeypatch):
     assert say("systemd", "", 100) == (None, "")
     state = json.loads((tmp_path / "guard" / "double_runner.json").read_text())
     assert set(state["verdicts"]) == {"systemd"} and not state.get("pushed")
+    huge = '{"verdicts": {"whenthen": {"at": 1%s, "two": true}}, "since": 1%s}' % (
+        "0" * 400,
+        "0" * 400,
+    )
+    (tmp_path / "guard" / "double_runner.json").write_text(huge)
+    assert say("systemd", "two", 200) == (True, "two")  # read as no time, not raised
+
+
+def test_a_lone_runner_retrying_the_others_push_names_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    went = iter([False, True])
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: next(went))
+    settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
+    guard.tick(settings=settings, double_runner_of=lambda: ("whenthen", "W"))
+    out = guard.tick(settings=settings, double_runner_of=lambda: ("systemd", ""))
+    assert out["double_runner"] == "W" and out["double_runner_pushed"] is True
+    alone = guard.tick(settings=settings, double_runner_of=lambda: ("systemd", ""))
+    assert "double_runner" not in alone and "double_runner_pushed" not in alone
 
 
 def test_a_bad_state_file_never_breaks_the_tick(tmp_path, monkeypatch):
