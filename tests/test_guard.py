@@ -609,19 +609,29 @@ def test_a_session_whose_checks_outlast_the_timeout_is_kept_not_closed():
 
 def test_a_timed_out_session_says_where_its_checks_were():
     """#558: "checks timed out" named nothing, so the slow checkout could not be found."""
-    import time as _time
+    import threading
+
+    release = threading.Event()
 
     def stuck(session, ctx):
         guard.at_stage("git status in /repos/slow")
-        _time.sleep(0.6)
+        release.wait(5)
 
-    rows = guard.plan(
-        sessions=[_session(1)], ctx=_ctx(), checks=(stuck,), workers=1, timeout=0.2
-    )
+    try:
+        rows = guard.plan(
+            sessions=[_session(1)], ctx=_ctx(), checks=(stuck,), workers=1, timeout=0.2
+        )
+    finally:
+        release.set()
     why = rows[0]["keep_because"][0]
     assert why.startswith(guard.TIMED_OUT) and "at git status in /repos/slow" in why
-    _time.sleep(0.5)  # the abandoned thread ends and forgets its stage
-    assert not guard._STAGES
+
+
+def test_a_stage_outside_a_plan_is_noted_nowhere():
+    guard.at_stage(
+        "anything"
+    )  # no worker owns a stage here: nothing kept, nothing raised
+    assert guard._STAGE.get() is None
 
 
 def test_the_unlanded_check_names_each_step(tmp_path, monkeypatch):
@@ -639,11 +649,17 @@ def test_the_unlanded_check_names_each_step(tmp_path, monkeypatch):
         prs("o/a", "feat")
         return []
 
+    monkeypatch.setattr(guard, "_git", lambda args, *, cwd: seen.append("ran git") or "")
+
     monkeypatch.setattr(ownwork, "own_unlanded", own_unlanded)
     guard.check_nothing_unlanded(_session(1), _ctx())
-    assert seen[0].startswith("reading its transcript")
-    assert "git status in /repos/a" in seen
+    assert seen[0] == "reading which folders its transcript touched"
+    assert any(s.startswith("reading its transcript") for s in seen)
+    at = seen.index("git status in /repos/a")
+    # the step after git is named too: #578's slow part came after the git call
+    assert seen[at + 1 : at + 3] == ["ran git", "matching its commands against /repos/a"]
     assert any("o/a" in s and "feat" in s for s in seen)
+    assert seen[-1] == "matching its work against o/a's pull requests"
 
 
 @pytest.mark.parametrize("sessions_n,workers", [(1, 4), (3, 1), (1, 1)])
