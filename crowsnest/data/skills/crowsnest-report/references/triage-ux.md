@@ -152,6 +152,8 @@ A collapsible **Review** band at the bottom of the page, computed by the watcher
 
 Design it to take two minutes, and give each row type its own interval, the way OmniFocus gives each project a "review every" interval and a "Mark Reviewed" that pushes the next review forward [31]. A 60 to 90 minute weekly block is precisely what practitioners with many projects skip [22].
 
+This band is not the weekly review. A person's commitments, the loops captured with `ol capture` or `ol remind`, are reviewed weekly with openloops' `ol review` (GTD's Weekly Review as exceptions), which never lists a session row, as the band never lists a loop. What each one covers, and which one to do weekly: [openloops' note on the two reviews](https://github.com/addaix/openloops/blob/main/docs/reviews.md); the research behind `ol review`: [GTD and other personal organisation systems](https://github.com/addaix/openloops/blob/main/docs/research/gtd-and-organisation-systems.md).
+
 ### 2.8 Notes vs comments
 
 | | Note | Comment |
