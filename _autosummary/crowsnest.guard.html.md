@@ -74,7 +74,7 @@ the free percentage. Without the extra the cap applies only when `max_sessions` 
 | [`resume_line`](#crowsnest.guard.resume_line)(session, \*[, settings])               | The shell line that brings a closed session back, in its own account and on its own model.                                                                                                                                                                                          |
 | [`scoped_home`](#crowsnest.guard.scoped_home)(home, \*[, config])                    | The one home `home` names, or `None` for "this machine's homes".                                                                                                                                                                                                                    |
 | [`session_cap`](#crowsnest.guard.session_cap)(settings, mem)                         | How many sessions this machine may run: `max_sessions`, else derived from memory.                                                                                                                                                                                                   |
-| [`tick`](#crowsnest.guard.tick)(\*[, home, config, settings, nice])           | What the timer runs: the OOM pass, the reaper in `[guard] reap`'s mode, then the memory-pressure proposal when `[guard] pressure_below_percent` is set ([`crowsnest.pressure`](crowsnest.pressure.html.md#module-crowsnest.pressure)), from the reaper's own plan. |
+| [`tick`](#crowsnest.guard.tick)(\*[, home, config, settings, nice, ...])      | What the timer runs: the OOM pass, the reaper in `[guard] reap`'s mode, then the memory-pressure proposal when `[guard] pressure_below_percent` is set ([`crowsnest.pressure`](crowsnest.pressure.html.md#module-crowsnest.pressure)), from the reaper's own plan. |
 | [`tier_of`](#crowsnest.guard.tier_of)(session, settings)                         | The `oom_score_adj` a session's processes get, by what it is doing.                                                                                                                                                                                                                 |
 | [`units`](#crowsnest.guard.units)(\*[, python, home, path])                    | The systemd units that run [`tick()`](#crowsnest.guard.tick), rendered for this machine.                                                                                                                                                                      |
 | [`unlanded`](#crowsnest.guard.unlanded)(dirs, \*, since[, is_landed])             | Why work in these directories is not landed; `[]` when all of it is.                                                                                                                                                                                                                |
@@ -446,7 +446,7 @@ left for sessions after everything else and the headroom a tool call’s spike n
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.guard.tick(, home=None, config=None, settings=None, nice=0)
+### crowsnest.guard.tick(, home=None, config=None, settings=None, nice=0, double_runner_of=None)
 
 What the timer runs: the OOM pass, the reaper in `[guard] reap`’s mode, then the
 memory-pressure proposal when `[guard] pressure_below_percent` is set
@@ -458,6 +458,10 @@ tick, one push per crossing, and the reaper only in its rare close pass.
 
 `"report"` (the default) plans and closes nothing; `"apply"` closes; `"off"`
 skips the reaper. The last result is kept at `data_dir()/guard/last.json`.
+
+A second runner (systemd’s timer *and* whenthen’s job, #552) is noted as
+`double_runner` and pushed once per spell (`double_runner()`, the seam
+`double_runner_of`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
