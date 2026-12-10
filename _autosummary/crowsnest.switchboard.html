@@ -306,7 +306,7 @@ shown whole, with the harness’s paragraph on peer messages under it, every tim
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.switchboard.Refused" title="crowsnest.switchboard.Refused"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Refused</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.switchboard.Refused" title="crowsnest.switchboard.Refused"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Refused</span></code></a>(*args[, reason])</p></td>
 <td><p>A message the switchboard would not post, and why.</p></td>
 </tr>
 </tbody>
@@ -321,10 +321,15 @@ million; a message to a session is a brief, and a brief this long belongs in a f
 
 <dl class="py exception">
 <dt class="sig sig-object py" id="crowsnest.switchboard.Refused">
-<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.switchboard.</span></span><span class="sig-name descname"><span class="pre">Refused</span></span><a class="reference internal" href="../_modules/crowsnest/switchboard.html#Refused"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.switchboard.Refused" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.switchboard.</span></span><span class="sig-name descname"><span class="pre">Refused</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'refused'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/switchboard.html#Refused"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.switchboard.Refused" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a></p>
 <p>A message the switchboard would not post, and why. A <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, so the CLI
-prints the reason and exits 2.</p>
+prints the reason and exits 2 (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">tell</span></code> exits by <code class="xref py py-attr docutils literal notranslate"><span class="pre">reason</span></code>, #564).</p>
+<p><code class="docutils literal notranslate"><span class="pre">reason</span></code> is one of <code class="xref py py-data docutils literal notranslate"><span class="pre">WAITING</span></code> (the session waits on its person),
+<code class="xref py py-data docutils literal notranslate"><span class="pre">BUSY</span></code> (working, and no <code class="docutils literal notranslate"><span class="pre">busy_ok</span></code>), <code class="xref py py-data docutils literal notranslate"><span class="pre">ELSEWHERE</span></code> (it runs on another
+machine), else <code class="xref py py-data docutils literal notranslate"><span class="pre">REFUSED</span></code>.</p>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -586,7 +591,7 @@ checked here, never from the text. <code class="docutils literal notranslate"><s
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=eed75917"></script>
+      <script src="../_static/documentation_options.js?v=4aafdd0e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

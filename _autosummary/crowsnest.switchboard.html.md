@@ -67,20 +67,24 @@ shown whole, with the harness’s paragraph on peer messages under it, every tim
 
 ### Exceptions
 
-| [`Refused`](#crowsnest.switchboard.Refused)   | A message the switchboard would not post, and why.   |
-|------------------------------------------------------------|------------------------------------------------------|
+| [`Refused`](#crowsnest.switchboard.Refused)(\*args[, reason])   | A message the switchboard would not post, and why.   |
+|------------------------------------------------------------------------------|------------------------------------------------------|
 
 ### crowsnest.switchboard.MAX_TEXT *= 64000*
 
 The longest text [`tell()`](#crowsnest.switchboard.tell) sends, in characters. Claude Code refuses past about a
 million; a message to a session is a brief, and a brief this long belongs in a file.
 
-### *exception* crowsnest.switchboard.Refused
+### *exception* crowsnest.switchboard.Refused(\*args, reason='refused')
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
 A message the switchboard would not post, and why. A `ValueError`, so the CLI
-prints the reason and exits 2.
+prints the reason and exits 2 (`crowsnest tell` exits by `reason`, #564).
+
+`reason` is one of `WAITING` (the session waits on its person),
+`BUSY` (working, and no `busy_ok`), `ELSEWHERE` (it runs on another
+machine), else `REFUSED`.
 
 ### crowsnest.switchboard.clean(text)
 
