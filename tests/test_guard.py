@@ -3113,6 +3113,20 @@ def test_a_verdict_from_the_future_ages_out(tmp_path, monkeypatch):
     assert say("systemd", "two", 200) == (True, "two")  # read as no time, not raised
     (tmp_path / "guard" / "double_runner.json").write_text("[" * 200_000)
     assert say("systemd", "two", 300) == (True, "two")  # too deep: read as nothing
+    # a pushed spell holds whatever its reason says; a lone runner never pushes ""
+    bad = {
+        "verdicts": {"whenthen": {"at": 400, "two": True}},
+        "pushed": True,
+        "why": ["x"],
+    }
+    (tmp_path / "guard" / "double_runner.json").write_text(json.dumps(bad))
+    assert [say("systemd", "", t) for t in (410, 420)] == [(None, "")] * 2
+    bad = {"verdicts": {"whenthen": {"at": 500, "two": True}}}  # no reason kept
+    (tmp_path / "guard" / "double_runner.json").write_text(json.dumps(bad))
+    assert say("systemd", "", 510) == (True, guard.TWO_RUNNERS)
+    odd = {"verdicts": {"whenthen": {"at": 600, "two": "no"}}}  # only true is two
+    (tmp_path / "guard" / "double_runner.json").write_text(json.dumps(odd))
+    assert say("systemd", "", 610) == (None, "")
 
 
 def test_a_lone_runner_retrying_the_others_push_names_it(tmp_path, monkeypatch):

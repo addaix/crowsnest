@@ -2856,6 +2856,12 @@ def runner_verdict(
 #: "alone" every tick, so the spell lasts while *any* runner said "two" this recently.
 VERDICT_FRESH_S = 3600.0
 
+#: What a push says when the runner that saw two left no reason in the state.
+TWO_RUNNERS = (
+    f"two runners tick the guard (the systemd timer and the whenthen job {GUARD_JOB}); "
+    f"keep one: `whenthen rm {GUARD_JOB}`, or `systemctl disable --now crowsnest-guard.timer`"
+)
+
 
 def _when(value: object) -> float | None:
     """A state file's time as a finite float, else ``None`` (a string, ``Infinity``, an
@@ -2897,8 +2903,9 @@ def _say_double_runner_once(
         and -VERDICT_FRESH_S <= now - at <= VERDICT_FRESH_S  # a clock set back
     }
     verdicts[by] = {"at": now, "two": bool(why)}
-    told = why or (known.get("why") if isinstance(known.get("why"), str) else "")
-    on = any(v.get("two") for v in verdicts.values())
+    kept = known.get("why") if isinstance(known.get("why"), str) else ""
+    told = why or kept or TWO_RUNNERS
+    on = any(v.get("two") is True for v in verdicts.values())
 
     def write(doc: dict) -> bool:
         part = state.with_name(f".{state.name}.{os.getpid()}")
@@ -2915,7 +2922,7 @@ def _say_double_runner_once(
     if not on:
         write({"verdicts": verdicts})
         return None, ""
-    if known.get("pushed") is True and isinstance(known.get("why"), str) and known["why"]:
+    if known.get("pushed") is True:
         write({**known, "verdicts": verdicts})
         return None, ""
     since = _when(known.get("since")) or now
