@@ -855,17 +855,19 @@ def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None
     at_stage(f"reading its transcript ({len(checkouts)} checkouts)")
     work = ownwork.own_work(_transcripts(transcript))
     since = min(filter(None, (_first_stamp(transcript), session.started_at)), default=0.0)
-    is_landed = ctx.is_landed
-    if is_landed is None:
+    asks_landed = ctx.is_landed
 
-        def is_landed(repo: Path, rev: str) -> bool:
-            at_stage(f"asking whether {rev[:12]} landed in {repo}")
+    def is_landed(repo: Path, rev: str) -> bool:
+        at_stage(f"asking whether {rev[:12]} landed in {repo}")
+        if asks_landed is not None:
+            landed = asks_landed(repo, rev)
+        else:
             key = ("targets", str(repo))
             if key not in ctx.memo:
                 ctx.memo[key] = _default_branches(repo)
             landed = on_default_branch(repo, rev, targets=ctx.memo[key])
-            at_stage(f"matching its commands against {repo}")
-            return landed
+        at_stage(f"matching its commands against {repo}")
+        return landed
 
     asks_prs = ownwork.gh_prs if ctx.prs is None else ctx.prs
 
@@ -889,6 +891,7 @@ def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None
         is_landed=is_landed,
         prs=prs,
         memo=ctx.memo,
+        step=at_stage,
         # An app's data folders, and the person's drop zones (#321): a deploy target is a
         # checkout every deploy rewrites, so its dirt is nobody's unlanded work.
         not_work=(
@@ -958,6 +961,13 @@ def at_stage(stage: str) -> None:
         cell[0] = stage
 
 
+def _check_name(check: Callable) -> str:
+    """A check's name for a reason or a stage; a partial or a callable object has none
+    of its own, so its type's (#558 review)."""
+    name = getattr(check, "__name__", None) or type(check).__name__
+    return name.removeprefix("check_")
+
+
 def _reasons(
     session: LiveSession,
     ctx: ReapContext,
@@ -967,11 +977,11 @@ def _reasons(
     for i, check in enumerate(checks):
         if reasons and i == len(checks) - 1:
             break  # the expensive last check only decides between passes
-        at_stage(check.__name__.removeprefix("check_"))
         try:
+            at_stage(_check_name(check))
             why = check(session, ctx)
         except Exception as exc:  # noqa: BLE001 -- a check that cannot answer keeps it
-            why = f"{check.__name__.removeprefix('check_')} could not tell: {exc}"
+            why = f"{_check_name(check)} could not tell: {exc}"
         if why:
             reasons.append(why)
     return reasons

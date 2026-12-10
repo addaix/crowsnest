@@ -552,9 +552,12 @@ def own_unlanded(
     prs: Callable[[str, str], list[dict]] = gh_prs,
     memo: MutableMapping | None = None,
     not_work: Sequence[str] | None = None,
+    step: Callable[[str], None] | None = None,
 ) -> list[str]:
     """Why this session's *own* work in these checkouts is not landed; ``[]`` when all of
     it is, or is held. ``checkouts`` is ``{git common dir: worktree roots it touched}``.
+    ``step(what)`` is told each checkout and worktree as it is begun (the reaper names
+    the one a timeout caught, #558); git answers from ``memo`` call nothing else.
 
     ``git(args, cwd=)`` raises when git cannot answer, and so does this (the caller keeps
     the session). ``memo`` carries git and pull-request answers across sessions of one run,
@@ -567,6 +570,10 @@ def own_unlanded(
     for common, touched in sorted(checkouts.items()):
         repo = Path(common)
         name = repo.parent.name if repo.name == ".git" else repo.name
+        if step:
+            step(
+                f"listing the worktrees of {repo.parent if repo.name == '.git' else repo}"
+            )
         entries = _worktree_entries(
             run.ask(["worktree", "list", "--porcelain"], cwd=repo)
         )
@@ -576,6 +583,8 @@ def own_unlanded(
         for wt in sorted({os.path.realpath(t) for t in touched}):
             if not Path(wt).is_dir():
                 continue
+            if step:
+                step(f"checking its work in {wt}")
             git_dir = Path(run.ask(["rev-parse", "--absolute-git-dir"], cwd=wt).strip())
             busy = [m for m in _IN_PROGRESS if (git_dir / m).exists()]
             if busy:
