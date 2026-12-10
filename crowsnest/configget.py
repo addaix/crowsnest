@@ -100,13 +100,18 @@ def get(
     table = SECTIONS if sections is None else sections
     if sections is None and dotted in TOP_LEVEL:
         return TOP_LEVEL[dotted](path=path)
-    for key, field in FIELD_OF.items():
+    for key, field in FIELD_OF.items() if sections is None else ():
         if dotted == key or dotted.startswith(key + "."):
             dotted = field + dotted[len(key) :]
     head, *rest = dotted.split(".")
     if head not in table:
+        tops = (
+            f"; top-level keys: {', '.join(sorted(TOP_LEVEL))}"
+            if sections is None
+            else ""
+        )
         raise KeyError(
-            f"no config section {head!r}; sections: {', '.join(sorted(table))}"
+            f"no config section {head!r}; sections: {', '.join(sorted(table))}{tops}"
         )
     node: Any = table[head](path=path)
     trail = head

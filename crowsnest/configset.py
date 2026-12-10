@@ -77,10 +77,12 @@ def _keys(section: str, *keys: str) -> set[str]:
 
 
 #: The keys written without a person's yes: their worst effect is an alert, a schedule or
-#: a display here. Everything else needs one, including a key added later (#581 review).
+#: a display here. Everything else needs one, including a key added later (#581 review):
+#: the spawn gate (``max_sessions``, ``min_available``, ``reserve``, ``session_mb``), what
+#: decides the close pass (``resources``, ``propose_every_hours``), the bin's age in the
+#: proposed ``agent-trash empty``, and ``spawn_model``, which sets every spawn's spend.
 SAFE: frozenset[str] = frozenset(
     {
-        _config.SPAWN_MODEL_KEY,
         *_keys(
             _config.ATTENTION_KEY,
             "evening_hour",
@@ -97,20 +99,13 @@ SAFE: frozenset[str] = frozenset(
             "alert_every_hours",
             "beacon",
             "bin_above_gb",
-            "bin_keep_days",
             "disk_free_below_gb",
             "disk_free_below_percent",
             "load_per_core_above",
-            "max_sessions",
-            "min_available",
             "pressure_below_percent",
             "pressure_every_hours",
-            "propose_every_hours",
             "propose_idle_days",
             "recent_days",
-            "reserve",
-            "resources",
-            "session_mb",
             "swap_above_gb",
             "watch_queues",
             "writers_window_hours",
@@ -148,7 +143,9 @@ def parse_value(text: str) -> Any:
         parsed = tomllib.loads(f"v = {text}")
     except tomllib.TOMLDecodeError:
         return text
-    return parsed["v"] if set(parsed) == {"v"} else text
+    if set(parsed) != {"v"} or _trailing_comment(f"v = {text}"):
+        return text  # more than one value, or a comment that would be dropped
+    return parsed["v"]
 
 
 def toml_value(value: Any) -> str:
@@ -196,6 +193,11 @@ def protected(dotted: str, *, safe: Collection[str] = SAFE) -> bool:
     return dotted not in safe
 
 
+#: A ``claude`` binary as a command line's first word, its path holding spaces or not
+#: (Claude Desktop's bundled CLI is under ``Application Support``).
+_CLAUDE_BINARY = re.compile(r"(^|/)claude(\s|$)")
+
+
 def _claude_ancestor(rows: Sequence[tuple[int, int, str]] | None = None) -> bool:
     """Whether a Claude Code process is above this one (``ps``; ``False`` when unknown)."""
     from crowsnest.guard import _is_claude
@@ -207,28 +209,36 @@ def _claude_ancestor(rows: Sequence[tuple[int, int, str]] | None = None) -> bool
     while pid in parent and pid not in seen and pid > 1:
         seen.add(pid)
         ppid, cmd = parent[pid]
-        if _is_claude([w.encode() for w in cmd.split()]):
+        if _CLAUDE_BINARY.search(cmd) or _is_claude([w.encode() for w in cmd.split()]):
             return True
         pid = ppid
     return False
 
 
-def person_at_terminal(
+def no_person(
     *,
     environ: Mapping[str, str] | None = None,
     stdin: Any = None,
     under_claude: Callable[[], bool] | None = None,
-) -> bool:
-    """Whether a person may be asked: stdin is a terminal, and no agent is in sight
-    (none of :data:`SESSION_VARS` is set, and no ``claude`` process is an ancestor)."""
+) -> str:
+    """Why no person may be asked (``""`` when one may): stdin must be a terminal, and no
+    agent in sight (none of :data:`SESSION_VARS` set, no ``claude`` process an ancestor)."""
     environ = os.environ if environ is None else environ
     stdin = sys.stdin if stdin is None else stdin
-    if any(environ.get(var) for var in SESSION_VARS):
-        return False
+    found = [var for var in SESSION_VARS if environ.get(var)]
+    if found:
+        return f"{found[0]} is set: this runs inside an agent's session"
     isatty = getattr(stdin, "isatty", None)
     if not (isatty and isatty()):
-        return False
-    return not (_claude_ancestor if under_claude is None else under_claude)()
+        return "its input is not a terminal"
+    if (_claude_ancestor if under_claude is None else under_claude)():
+        return "a claude process is among its parents"
+    return ""
+
+
+def person_at_terminal(**kwargs: Any) -> bool:
+    """Whether a person may be asked (:func:`no_person` has no reason against it)."""
+    return not no_person(**kwargs)
 
 
 def _split(dotted: str, readers: Mapping[str, Callable[..., Any]]) -> tuple[str, str]:
@@ -478,10 +488,14 @@ def change(
         "changed": False,
         "protected": protected(dotted, safe=safe),
     }
-    if (before is None and after is None) or (
-        before is not None and after is not None and _same(before, after)
-    ):
-        return {**result, "after": before, "diff": "", "backup": None}
+    unchanged = {**result, "after": before, "diff": "", "backup": None}
+    if before is None and after is None:
+        return unchanged
+    if before is not None and after is not None and _same(before, after):
+        if type(before) is not type(after):  # 24 for 24.0: only if the reader takes it
+            same_text = _edited(text, section, key, value, remove=False)
+            _check(same_text, file, section, key, readers).unlink(missing_ok=True)
+        return unchanged
     if before is not None and not remove and not replace:
         raise ConfigRefused(
             f"{dotted} is already set to {toml_value(before)} in {file}; "

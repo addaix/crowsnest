@@ -1556,13 +1556,28 @@ def _config_change(
     """The shared body of `config set` and `config unset`: change, then report."""
     from crowsnest import configset as _configset
 
+    why_not: list[str] = []
+
     def confirm(diff: str) -> bool:
-        if not _configset.person_at_terminal():
+        why = _configset.no_person()
+        if why:
+            why_not.append(why)
             return False
         print(diff, end="", file=sys.stderr)
-        return input(
-            f"{key} is a protected setting. Write this change? [y/N] "
-        ).strip().lower() in ("y", "yes")
+        print(
+            f"{key} is a protected setting. Write this change? [y/N] ",
+            end="",
+            file=sys.stderr,
+            flush=True,
+        )
+        try:
+            answer = sys.stdin.readline()
+        except (EOFError, KeyboardInterrupt):
+            answer = ""
+        if answer.strip().lower() in ("y", "yes"):
+            return True
+        why_not.append("not confirmed")
+        return False
 
     try:
         done = _configset.change(
@@ -1577,7 +1592,8 @@ def _config_change(
     except _configset.NeedsPerson as exc:
         from crowsnest.switchboard import EX_NOPERM
 
-        print(f"crowsnest: {exc}", file=sys.stderr)
+        because = f" (asked no one: {why_not[0]})" if why_not else ""
+        print(f"crowsnest: {exc}{because}", file=sys.stderr)
         raise SystemExit(EX_NOPERM) from None
     if json:
         return _json.dumps(done, default=str, sort_keys=True)
@@ -1615,8 +1631,8 @@ def config_set(
     `--replace`; the same value is a no-op. The edited file must pass the section's own
     settings reader before it replaces the old one (written atomically, the old one kept
     as `config.toml.bak`); comments and layout stay. `--dry-run` prints the diff and
-    writes nothing; `--json` prints the result, whose `protected` says whether the key
-    needs a person. Only thresholds, schedules and display settings are written freely
+    writes nothing; `--dry-run --json` prints the result, whose `protected` says whether
+    the key needs a person (the probe for a runbook). Only thresholds, schedules and display settings are written freely
     (`crowsnest.configset.SAFE`); any other key (the courier, `[trust]`, where data is
     sent, what runs, the guard's closing) is written only by a person at a terminal who
     confirms the diff, never from a Claude Code session. Prints the value before and

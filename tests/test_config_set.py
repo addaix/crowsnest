@@ -37,6 +37,18 @@ def cfg(tmp_path, monkeypatch):
     return file
 
 
+class _Tty(io.StringIO):
+    def isatty(self):
+        return True
+
+
+@pytest.fixture
+def person(monkeypatch):
+    """A person at a terminal who answers yes, for the mechanics of a protected key."""
+    monkeypatch.setattr(configset, "no_person", lambda **kw: "")
+    monkeypatch.setattr("sys.stdin", _Tty("y\n" * 20))
+
+
 def run(capsys, verb, *argv):
     try:
         out = main(["config", verb, *argv])
@@ -77,7 +89,7 @@ def test_a_key_already_set_is_refused_without_replace(cfg, capsys):
     assert cfg.read_text() == START
 
 
-def test_replace_keeps_the_lines_comment(cfg, capsys):
+def test_replace_keeps_the_lines_comment(cfg, capsys, person):
     code, out, _ = run(capsys, "set", "guard.min_available", "500", "--replace")
     assert code == 0 and "300 -> 500" in out
     assert "min_available = 500  # MB\n" in cfg.read_text()
@@ -125,7 +137,7 @@ def test_no_file_yet_makes_one_readable_by_the_owner_only(tmp_path, monkeypatch,
     assert stat.S_IMODE(file.stat().st_mode) == 0o600
 
 
-def test_a_top_level_key_goes_above_the_first_header(cfg, capsys):
+def test_a_top_level_key_goes_above_the_first_header(cfg, capsys, person):
     cfg.write_text(START.replace('spawn_model = "sonnet"\n', ""))
     before = cfg.read_text()
     code, _, _ = run(capsys, "set", "spawn_model", "haiku")
@@ -142,7 +154,7 @@ def test_dry_run_prints_the_diff_and_writes_nothing(cfg, capsys):
     assert cfg.read_text() == START and leftovers(cfg) == []
 
 
-def test_unset_removes_the_line_and_again_is_a_no_op(cfg, capsys):
+def test_unset_removes_the_line_and_again_is_a_no_op(cfg, capsys, person):
     code, out, _ = run(capsys, "unset", "guard.min_available")
     assert code == 0 and "300 -> (unset)" in out
     assert "min_available" not in cfg.read_text()
@@ -191,6 +203,13 @@ def test_only_the_safe_keys_go_without_a_person(cfg, capsys):
         ("publish.command", '["sh", "-c", "x {page}"]'),
         ("guard.require_done", "false"),
         ("depends_on.enabled", "false"),
+        # the spawn gate, the close pass, the bin, every spawn's spend (#581 review 2)
+        ("guard.max_sessions", "100000"),
+        ("guard.session_mb", "1"),
+        ("guard.reserve", "0"),
+        ("guard.resources", "true"),
+        ("guard.propose_every_hours", "0"),
+        ("guard.bin_keep_days", "0"),
     ]:
         code, out, err = run(capsys, "set", key, value)
         assert code == 77 and "protected" in err, key
@@ -198,7 +217,9 @@ def test_only_the_safe_keys_go_without_a_person(cfg, capsys):
     code, out, _ = run(capsys, "set", "guard.reap", "apply", "--dry-run", "--json")
     assert code == 0 and json.loads(out)["protected"] is True and cfg.read_text() == START
     code, _, err = run(capsys, "unset", "guard.min_available")
-    assert code == 0  # min_available is a safe threshold
+    assert code == 77 and "min_available" in cfg.read_text()  # the spawn gate
+    code, _, err = run(capsys, "set", "spawn_model", "opus", "--replace")
+    assert code == 77 and "asked no one" in err
     cfg.write_text(START.replace("[guard]\n", '[guard]\nreap = "apply"\n'))
     code, _, err = run(capsys, "unset", "guard.reap")
     assert code == 77 and "reap" in cfg.read_text()
@@ -244,11 +265,6 @@ def test_a_file_changed_meanwhile_is_left_alone(cfg):
     assert cfg.read_text().endswith("# someone else\n") and leftovers(cfg) == []
 
 
-class _Tty(io.StringIO):
-    def isatty(self):
-        return True
-
-
 def test_only_a_person_at_a_terminal_with_no_agent_in_sight_is_asked():
     tty, none = _Tty(), (lambda: False)
     assert configset.person_at_terminal(environ={}, stdin=tty, under_claude=none)
@@ -276,6 +292,27 @@ def test_a_claude_ancestor_is_found_up_the_process_tree():
     assert configset._claude_ancestor(rows)
     assert not configset._claude_ancestor([(me, 50, "bash"), (50, 1, "sshd: root")])
     assert not configset._claude_ancestor([])
+    desktop = (
+        "/Users/x/Library/Application Support/Claude/claude-code/2.1.0/claude --resume"
+    )
+    assert configset._claude_ancestor([(me, 1, desktop)])
+    assert not configset._claude_ancestor([(me, 1, "bash /root/.claude/hooks/x.sh")])
+
+
+def test_a_refusal_says_why_no_one_was_asked():
+    tty, none = _Tty(), (lambda: False)
+    assert "CLAUDE_PID" in configset.no_person(
+        environ={"CLAUDE_PID": "1"}, stdin=tty, under_claude=none
+    )
+    assert "terminal" in configset.no_person(environ={}, stdin=io.StringIO())
+    assert "claude" in configset.no_person(
+        environ={}, stdin=tty, under_claude=lambda: True
+    )
+
+
+def test_a_trailing_comment_makes_the_value_text():
+    assert configset.parse_value("true # c") == "true # c"
+    assert configset.parse_value('"x#y"') == "x#y"
 
 
 def test_the_cli_asks_a_person_at_a_terminal(cfg, capsys, monkeypatch):
@@ -324,20 +361,23 @@ def test_an_int_and_its_float_are_the_same_value(cfg, capsys):
         configset.change("guard.idle_hours", 24.0, confirm=lambda d: True)["changed"]
         is False
     )
-    assert configset.change("guard.resources", True)["changed"] is True
+    assert configset.change("guard.swap_above_gb", 4)["changed"] is True
+    cfg.write_text("[guard]\nmax_sessions = 3\n")  # an int field: 3.0 is no "no change"
+    with pytest.raises(configset.ConfigRefused, match="max_sessions"):
+        configset.change("guard.max_sessions", 3.0, confirm=lambda d: True)
     assert not configset._same(True, 1) and configset._same([1, 2.0], [1.0, 2])
 
 
 def test_a_replaced_line_keeps_its_indent(cfg):
     cfg.write_text("[guard]\n  min_available = 300\n")
-    configset.change("guard.min_available", 400, replace=True)
+    configset.change("guard.min_available", 400, replace=True, confirm=lambda d: True)
     assert cfg.read_text() == "[guard]\n  min_available = 400\n"
 
 
-def test_set_then_get_reads_it_back_by_either_spelling(cfg, capsys):
+def test_set_then_get_reads_it_back_by_either_spelling(cfg, capsys, person):
     from crowsnest import configget
 
-    configset.change("guard.reserve_mb", 2000)
+    configset.change("guard.reserve_mb", 2000, confirm=lambda d: True)
     assert "reserve = 2000" in cfg.read_text()
     assert configget.get("guard.reserve") == configget.get("guard.reserve_mb") == 2000
     assert configget.get("spawn_model") == "sonnet"
