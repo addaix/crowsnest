@@ -863,8 +863,32 @@ def test_a_long_gate_keeps_the_heartbeat_fresh(world, tmp_path, monkeypatch):
     assert len(stamps) == after  # the beat stopped with the gate
 
 
-def test_no_heartbeat_thread_outside_a_gate():
+def test_the_beat_stops_at_its_deadline_even_if_the_gate_never_ends():
+    """Review: a gate stuck in an unbounded step must go stale again."""
     import threading
+    import time
 
-    with lander._beating(None, on=False):
+    stamps = []
+
+    class Forge:
+        def set_variable(self, name, value):
+            stamps.append(value)
+
+    with lander._beating(Forge(), every_s=0.01, until_s=0.1):
+        time.sleep(0.4)
+        after_deadline = len(stamps)
+        time.sleep(0.2)
+        assert len(stamps) == after_deadline and 0 < after_deadline < 15
         assert not any(t.name == "lander-heartbeat" for t in threading.enumerate())
+
+
+def test_a_dry_run_never_beats(world, tmp_path, monkeypatch):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    beats = []
+    real = lander._beating
+    monkeypatch.setattr(
+        lander, "_beating", lambda f, **kw: beats.append(kw["on"]) or real(f, **kw)
+    )
+    run_tick(world, forge, tmp_path, dry_run=True)
+    assert beats in ([], [False])

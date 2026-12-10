@@ -37,8 +37,9 @@ The switch, and the heartbeat
     Whether a repository lands through the lander is a variable on the repository
     itself (:data:`SWITCH_VARIABLE`), so every machine a session runs on reads the same
     answer: ``crowsnest lander on|off owner/name``. Every tick also stamps
-    :data:`HEARTBEAT_VARIABLE`, and stamps it again every :data:`BEAT_EVERY_S` while a
-    gate runs (#569: one can outlast the stale window); a lander whose stamp is older than
+    :data:`HEARTBEAT_VARIABLE`, and stamps it again every :data:`BEAT_EVERY_S` while it
+    runs, up to :func:`longest_tick_s` (#569: a gate can outlast the stale window); a
+    lander whose stamp is older than
     :data:`STALE_AFTER_HOURS` is treated as absent (:func:`accepting`): ``crowsnest land``
     says so, and the merge hook lets sessions merge again. This machine's
     ``[lander."owner/name"]`` table says *how* (checkout, validation, batch size).
@@ -480,21 +481,45 @@ def enrolled(repo: str, *, forge=None) -> bool:
     return forge.variable(SWITCH_VARIABLE).strip().lower() == ON
 
 
+def longest_tick_s(settings: LanderSettings) -> float:
+    """The longest a tick's gates may run, in seconds: every evaluation of the batch
+    (``max_evaluations`` and the base check, each tried ``retries`` more times) and every
+    red-base try (the batch and each change alone), each at most ``timeout_minutes``,
+    plus one ``interval_minutes``. Past it a tick stops restamping the heartbeat, so a
+    gate stuck in a step no timeout bounds goes stale and sessions may merge again.
+
+    >>> round(longest_tick_s(LanderSettings()) / 3600, 2)
+    38.25
+    """
+    runs = (settings.max_evaluations + 1) * (settings.retries + 1) + settings.batch + 1
+    return (settings.timeout_minutes * runs + settings.interval_minutes) * 60
+
+
 @contextmanager
-def _beating(forge, *, every_s: float | None = None, on: bool = True):
+def _beating(
+    forge,
+    *,
+    every_s: float | None = None,
+    until_s: float | None = None,
+    on: bool = True,
+):
     """Restamp :data:`HEARTBEAT_VARIABLE` every ``every_s`` (:data:`BEAT_EVERY_S`) while
-    the block runs (#569), from a daemon thread that stops with it. A stamp that fails is
-    skipped: the heartbeat only says the lander is alive, and the next one may pass."""
+    the block runs (#569), from a daemon thread that stops with it, or once ``until_s``
+    has passed (none: no end). A stamp that fails is skipped: the heartbeat only says the
+    lander is alive, and the next one may pass."""
     import threading
 
     if not on:
         yield
         return
     every = BEAT_EVERY_S if every_s is None else every_s
+    ends = None if until_s is None else time.monotonic() + until_s
     stop = threading.Event()
 
     def beat() -> None:
         while not stop.wait(every):
+            if ends is not None and time.monotonic() > ends:
+                return  # a gate past every bound: let the lander go stale
             with contextlib.suppress(Exception):  # a missed beat fails nothing
                 forge.set_variable(HEARTBEAT_VARIABLE, _iso(_now()))
 
@@ -1134,22 +1159,24 @@ def tick(
                 return result
             if not dry_run:
                 forge.set_variable(HEARTBEAT_VARIABLE, _iso(now))
-            return _tick_locked(
-                repo,
-                settings=settings,
-                forge=forge,
-                analyze=analyze,
-                validate=validate,
-                depends=depends,
-                tell=tell,
-                load=load,
-                now=now,
-                folder=folder,
-                result=result,
-                finish=finish,
-                publish=publish,
-                dry_run=dry_run,
-            )
+            beat = _beating(forge, on=not dry_run, until_s=longest_tick_s(settings))
+            with beat:  # alive while the gate runs, for hours, but not forever (#569)
+                return _tick_locked(
+                    repo,
+                    settings=settings,
+                    forge=forge,
+                    analyze=analyze,
+                    validate=validate,
+                    depends=depends,
+                    tell=tell,
+                    load=load,
+                    now=now,
+                    folder=folder,
+                    result=result,
+                    finish=finish,
+                    publish=publish,
+                    dry_run=dry_run,
+                )
     except Exception as exc:  # noqa: BLE001 -- a timer must survive one bad tick; the status says why
         return finish("error", note=f"{type(exc).__name__}: {exc}")
 
@@ -1324,14 +1351,13 @@ def _tick_locked(
         f"the gate on {len(batch)} changes",
         interval_s=int((longest + settings.interval_minutes) * 60),
     )
-    with _beating(forge, on=not dry_run):  # alive while the gate runs, for hours (#569)
-        analysis = analyze(
-            checkout,
-            [change_of(c) for c in batch],
-            check_base=check_base,
-            max_evaluations=settings.max_evaluations,
-            **common,
-        )
+    analysis = analyze(
+        checkout,
+        [change_of(c) for c in batch],
+        check_base=check_base,
+        max_evaluations=settings.max_evaluations,
+        **common,
+    )
     run = {
         "at": _iso(now),
         "repo": repo,
@@ -1357,15 +1383,14 @@ def _tick_locked(
         once = validate or _default_validate(replace(settings, retries=0))
         mend = None
         for group in [batch] + [g for g in alone if g != batch][: settings.batch]:
-            with _beating(forge, on=not dry_run):
-                fixed = analyze(
-                    checkout,
-                    [change_of(c) for c in group],
-                    check_base=False,
-                    max_evaluations=1,
-                    log=EvaluationLog(MemoryLines()),
-                    **{**common, "validate": once},
-                )
+            fixed = analyze(
+                checkout,
+                [change_of(c) for c in group],
+                check_base=False,
+                max_evaluations=1,
+                log=EvaluationLog(MemoryLines()),
+                **{**common, "validate": once},
+            )
             run["evaluations"] += fixed.evaluations_this_run
             whole = {c.id for c in group}
             verified = [
