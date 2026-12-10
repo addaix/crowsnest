@@ -1863,6 +1863,7 @@ def tell(
     expects_reply: bool = False,
     mark: str = "",
     source: str = "",
+    json: bool = False,
 ):
     """Message a live session through its inbox socket, from any session or script.
 
@@ -1872,9 +1873,14 @@ def tell(
     without it, stdin is read. The session reads it as from `--sender` (default: the
     session running this command, else "a crowsnest script"). Costs no model turn here.
 
-    Refused, with the reason and exit 2: a session waiting on its person; a busy one
-    unless `--busy-ok` (it then reads the message between two tool calls); one on another
-    machine. Each message sent is a `message` line in the event log (`crowsnest log`).
+    Refused, with the reason: a session waiting on its person (exit 80); a busy one
+    unless `--busy-ok` (exit 75; it then reads the message between two tool calls); one on
+    another machine (exit 68); a name or id no live session has here (exit 67); anything
+    else exits 2. `--json` prints the answer as JSON on stdout, refusals too: `{"told":
+    true, "to", "status", "sender", "at", "inbound"}`, or `{"told": false, "to",
+    "reason", "why"}` with `reason` one of `no_session`, `elsewhere`, `busy`, `waiting`,
+    `ambiguous`, `mark`, `refused` (#564).
+    Each message sent is a `message` line in the event log (`crowsnest log`).
     Whether the session accepts it is its own `crossSessionInbound` setting. `--exact`
     is accepted for older scripts and changes nothing. `--expects-reply` says you wait on an answer: the relations graph then draws you as
     waiting on that session until it messages you back.
@@ -1887,22 +1893,38 @@ def tell(
     does not hold delivers nothing and exits 77. `crowsnest.switchboard.mark_direct` makes
     such a mark.
     """
-    from crowsnest.switchboard import MAX_TEXT
+    from crowsnest import switchboard
 
     if not text and sys.stdin is not None and not sys.stdin.isatty():
-        text = sys.stdin.read(MAX_TEXT * 4 + 1)
-    sent = tools.tell(
-        session,
-        text,
-        busy_ok=busy_ok,
-        sender=sender,
-        home=home,
-        all_homes=all_homes,
-        exact=exact,
-        expects_reply=expects_reply,
-        mark=mark,
-        source=source,
-    )
+        text = sys.stdin.read(switchboard.MAX_TEXT * 4 + 1)
+    try:
+        sent = tools.tell(
+            session,
+            text,
+            busy_ok=busy_ok,
+            sender=sender,
+            home=home,
+            all_homes=all_homes,
+            exact=exact,
+            expects_reply=expects_reply,
+            mark=mark,
+            source=source,
+        )
+    except (switchboard.Refused, KeyError) as exc:
+        reason, code = _tell_refusal(exc)
+        why = exc.args[0] if exc.args else str(exc)
+        if json:
+            print(
+                _json.dumps(
+                    {"told": False, "to": session, "reason": reason, "why": why},
+                    sort_keys=True,
+                )
+            )
+        else:
+            print(f"crowsnest: {why}", file=sys.stderr)
+        raise SystemExit(code) from None
+    if json:
+        return _json.dumps({"told": True, **sent}, sort_keys=True)
     said = f"told {sent['to']} ({shown_status(sent['status'])}), as {sent['sender']}"
     if sent["inbound"] != "accept":
         said += (
@@ -1910,6 +1932,23 @@ def tell(
             "hold the message for its person's approval"
         )
     return said
+
+
+def _tell_refusal(exc: BaseException) -> tuple[str, int]:
+    """``(reason, exit status)`` for a refused ``tell`` (#564)."""
+    from crowsnest import switchboard
+
+    if isinstance(exc, switchboard.MarkRefused):
+        return "mark", switchboard.EX_NOPERM
+    if isinstance(exc, tools.AmbiguousSession):
+        return "ambiguous", 2
+    if isinstance(exc, tools.NoSuchSession):
+        reason = switchboard.NO_SESSION
+    elif isinstance(exc, switchboard.Refused):
+        reason = exc.reason
+    else:
+        reason = switchboard.REFUSED
+    return reason, switchboard.TELL_EXIT.get(reason, 2)
 
 
 #: Settings that move where ``mark-check`` reads its keys and records: refused, since a

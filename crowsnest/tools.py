@@ -208,6 +208,11 @@ class AmbiguousSession(KeyError):
     none is a plain one, and the courier tells the two apart, #460)."""
 
 
+class NoSuchSession(KeyError):
+    """A name or id that matches no live session (#564): ``crowsnest tell`` exits with its
+    own status for it, so a caller can deliver elsewhere. Still a ``KeyError``."""
+
+
 def resolve(
     session: str,
     *,
@@ -251,7 +256,9 @@ def resolve(
             if wanted and (c.name.startswith(wanted) or c.session_id.startswith(wanted))
         )
         hint = f"; did you mean {', '.join(near)}? (name it whole)" if near else ""
-        raise KeyError(f"{session!r} is the whole name or id of no live session{hint}")
+        raise NoSuchSession(
+            f"{session!r} is the whole name or id of no live session{hint}"
+        )
     sessions_ = candidates
     by_whole_id = [s for s in sessions_ if s.session_id == wanted]
     if len(by_whole_id) == 1:
@@ -268,7 +275,7 @@ def resolve(
     matches = _candidates(exact + by_name + by_id + by_pid)
     if matches:
         raise AmbiguousSession(f"{wanted!r} is ambiguous: {', '.join(matches)}")
-    raise KeyError(f"no live session matches {wanted!r}")
+    raise NoSuchSession(f"no live session matches {wanted!r}")
 
 
 def roster(
