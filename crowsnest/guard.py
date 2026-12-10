@@ -48,6 +48,7 @@ import contextlib
 import contextvars
 import functools
 import json
+import math
 import os
 import re
 import shlex
@@ -2691,8 +2692,9 @@ def tick(
         by, twice = said if isinstance(said, tuple) else ("", said)
         if twice:
             out["double_runner"] = twice
-        pushed = _say_double_runner_once(twice, by=by, settings=settings)
+        pushed, told = _say_double_runner_once(twice, by=by, settings=settings)
         if pushed is not None:
+            out["double_runner"] = told  # a runner that sees one may retry the other's
             out["double_runner_pushed"] = pushed
     except Exception as exc:  # noqa: BLE001
         out["double_runner_error"] = str(exc)
@@ -2863,9 +2865,11 @@ def _say_double_runner_once(
     spell lasts while any runner said "two" within :data:`VERDICT_FRESH_S`, so a runner
     blind to the other cannot end it, and when it ends the next spell is pushed again.
     ``None`` (a person's tick) changes nothing. A push that failed is tried at the next
-    tick. Returns ``None`` when nothing was to be pushed."""
+    tick, but only when the state could be written first: a full disk or an unwritable
+    folder pushes nothing rather than every tick. Returns ``(pushed, what)``: ``pushed``
+    is ``None`` when nothing was to be pushed."""
     if why is None:
-        return None
+        return None, ""
     state = data_dir() / "guard" / "double_runner.json"
     now = time.time() if now is None else now
     known: dict = {}
@@ -2878,28 +2882,41 @@ def _say_double_runner_once(
         for k, v in verdicts.items()
         if isinstance(v, dict)
         and isinstance(v.get("at"), (int, float))
-        and now - v["at"] <= VERDICT_FRESH_S
+        and math.isfinite(v["at"])
+        and -VERDICT_FRESH_S <= now - v["at"] <= VERDICT_FRESH_S  # a clock set back
     }
     verdicts[by] = {"at": now, "two": bool(why)}
     told = why or (known.get("why") if isinstance(known.get("why"), str) else "")
     on = any(v.get("two") for v in verdicts.values())
-    pushed: bool | None = None
-    if not on:
-        doc = {"verdicts": verdicts}
-    elif known.get("pushed") and known.get("why"):
-        doc = {**known, "verdicts": verdicts}
-    else:
-        url = notify_url(settings.notify)
-        pushed = bool(url) and notify(url, "crowsnest guard runs twice", told)
-        since = known.get("since")
-        since = since if isinstance(since, (int, float)) else now
-        doc = {"verdicts": verdicts, "since": since, "why": told, "pushed": pushed}
-    with contextlib.suppress(OSError):
-        state.parent.mkdir(parents=True, exist_ok=True)
+
+    def write(doc: dict) -> bool:
         part = state.with_name(f".{state.name}.{os.getpid()}")
-        part.write_text(json.dumps(doc))
-        os.replace(part, state)  # two runners' ticks may overlap
-    return pushed
+        try:
+            state.parent.mkdir(parents=True, exist_ok=True)
+            part.write_text(json.dumps(doc))
+            os.replace(part, state)  # two runners' ticks may overlap
+            return True
+        except OSError:
+            with contextlib.suppress(OSError):
+                part.unlink(missing_ok=True)
+            return False
+
+    if not on:
+        write({"verdicts": verdicts})
+        return None, ""
+    if known.get("pushed") and known.get("why"):
+        write({**known, "verdicts": verdicts})
+        return None, ""
+    since = known.get("since")
+    since = since if isinstance(since, (int, float)) and math.isfinite(since) else now
+    doc = {"verdicts": verdicts, "since": since, "why": told, "pushed": False}
+    if not write(doc):
+        return None, ""  # a push no state remembers would go out every tick
+    url = notify_url(settings.notify)
+    pushed = bool(url) and notify(url, "crowsnest guard runs twice", told)
+    if pushed:
+        write({**doc, "pushed": True})
+    return pushed, told
 
 
 def schedule_tick(

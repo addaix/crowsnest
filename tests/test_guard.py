@@ -3078,6 +3078,35 @@ def test_a_runner_blind_to_the_other_cannot_end_the_spell(tmp_path, monkeypatch)
     assert pushes == [1, 1]
 
 
+def test_a_state_that_cannot_be_kept_pushes_nothing(tmp_path, monkeypatch):
+    """Review 3: a push no state remembers would go out every tick."""
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    pushes = []
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: pushes.append(1) or True)
+    (tmp_path / "guard" / "double_runner.json").mkdir(
+        parents=True
+    )  # not writable as a file
+    settings = GuardSettings(notify="https://ntfy.example/t")
+    for t in range(0, 3000, 300):
+        guard._say_double_runner_once("two", by="systemd", settings=settings, now=t)
+    assert pushes == [] and [p.name for p in (tmp_path / "guard").iterdir()] == [
+        "double_runner.json"
+    ]
+
+
+def test_a_verdict_from_the_future_ages_out(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: True)
+    settings = GuardSettings(notify="https://ntfy.example/t")
+    say = lambda by, why, t: guard._say_double_runner_once(  # noqa: E731
+        why, by=by, settings=settings, now=t
+    )
+    say("whenthen", "two", 100_000)  # the clock is then set back a day
+    assert say("systemd", "", 100) == (None, "")
+    state = json.loads((tmp_path / "guard" / "double_runner.json").read_text())
+    assert set(state["verdicts"]) == {"systemd"} and not state.get("pushed")
+
+
 def test_a_bad_state_file_never_breaks_the_tick(tmp_path, monkeypatch):
     monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
     monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
