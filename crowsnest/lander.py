@@ -37,7 +37,10 @@ The switch, and the heartbeat
     Whether a repository lands through the lander is a variable on the repository
     itself (:data:`SWITCH_VARIABLE`), so every machine a session runs on reads the same
     answer: ``crowsnest lander on|off owner/name``. Every tick also stamps
-    :data:`HEARTBEAT_VARIABLE`; a lander whose stamp is older than
+    :data:`HEARTBEAT_VARIABLE`, and stamps it again every :data:`BEAT_EVERY_S` while it
+    runs and a gate run has started or ended within :func:`quiet_limit_s` (#569: a gate
+    can outlast the stale window; a lander stuck in one step must not); a lander whose
+    stamp is older than
     :data:`STALE_AFTER_HOURS` is treated as absent (:func:`accepting`): ``crowsnest land``
     says so, and the merge hook lets sessions merge again. This machine's
     ``[lander."owner/name"]`` table says *how* (checkout, validation, batch size).
@@ -57,6 +60,7 @@ the settings with :func:`mergeset.command_validation`), ``depends=`` (default
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import socket
@@ -80,6 +84,11 @@ OFF = "off"
 
 #: A lander whose last tick is older than this is treated as absent.
 STALE_AFTER_HOURS = 3.0
+
+#: How often a lander restamps :data:`HEARTBEAT_VARIABLE` while it validates (#569): a
+#: gate can outrun :data:`STALE_AFTER_HOURS`, and a lander that looks absent mid-run
+#: lets sessions merge under it and halt the run. Well inside the stale window.
+BEAT_EVERY_S = 15 * 60
 
 #: How long a base tree gated by the last batch is trusted without checking it again.
 BASE_TRUST_HOURS = 12.0
@@ -471,6 +480,106 @@ def enrolled(repo: str, *, forge=None) -> bool:
     """Whether ``repo``'s switch is on (:data:`SWITCH_VARIABLE`)."""
     forge = forge or GhForge(repo)
     return forge.variable(SWITCH_VARIABLE).strip().lower() == ON
+
+
+class _Progress:
+    """When a tick last started or finished a gate run (:func:`_watched`): the heartbeat
+    goes on only while one did so recently (#569), so a lander stuck in a step no
+    timeout bounds (a hung git call) goes stale, however long its gate may run."""
+
+    def __init__(self) -> None:
+        self.at = time.monotonic()
+
+    def touch(self) -> None:
+        self.at = time.monotonic()
+
+    def quiet_s(self) -> float:
+        return time.monotonic() - self.at
+
+
+def quiet_limit_s(settings: LanderSettings) -> float:
+    """How long a tick may go without starting or finishing a gate run and still beat:
+    one run with every retry at ``timeout_minutes``, plus one ``interval_minutes``.
+
+    >>> quiet_limit_s(LanderSettings()) / 3600
+    4.25
+    """
+    run = settings.timeout_minutes * (settings.retries + 1)
+    return (run + settings.interval_minutes) * 60
+
+
+#: What mergeset reads off a validation callable (``mergeset.validation``), copied by
+#: name onto a watched one, since ``update_wrapper`` copies only the instance's own.
+_GATE_ATTRS = ("validator_fingerprint", "component_local", "made_for")
+
+
+def _watched(validate: Callable, progress: _Progress) -> Callable:
+    """``validate``, noting progress as each run starts and ends, with the attributes
+    mergeset reads kept (its fingerprint, so cached results are still reused). Its
+    ``narrow`` is kept too, and every narrowed check it returns is watched in turn: a
+    shrink runs several of them back to back (#569 review 3)."""
+    import functools
+
+    def run(*args, **kwargs):
+        progress.touch()
+        try:
+            return validate(*args, **kwargs)
+        finally:
+            progress.touch()
+
+    functools.update_wrapper(run, validate)
+    for name in _GATE_ATTRS:
+        if hasattr(validate, name):
+            setattr(run, name, getattr(validate, name))
+    narrow = getattr(validate, "narrow", None)
+    if callable(narrow):
+
+        def narrowed(*args, **kwargs):
+            check = narrow(*args, **kwargs)
+            return check if check is None else _watched(check, progress)
+
+        functools.update_wrapper(narrowed, narrow)
+        run.narrow = narrowed  # type: ignore[attr-defined]
+    return run
+
+
+@contextmanager
+def _beating(
+    forge,
+    *,
+    every_s: float | None = None,
+    alive: Callable[[], bool] | None = None,
+    on: bool = True,
+):
+    """Restamp :data:`HEARTBEAT_VARIABLE` every ``every_s`` (:data:`BEAT_EVERY_S`) while
+    the block runs (#569), from a daemon thread that stops with it, and only while
+    ``alive()`` (none: always) says the work moves. A stamp that fails is skipped: the
+    heartbeat only says the lander is alive, and the next one may pass. One already
+    under way when the block ends may still land, up to the forge's call timeout later."""
+    import threading
+
+    if not on:
+        yield
+        return
+    every = BEAT_EVERY_S if every_s is None else every_s
+    stop = threading.Event()
+
+    def beat() -> None:
+        while not stop.wait(every):
+            if alive is not None and not alive():
+                continue  # nothing moved for too long: let the lander go stale
+            if stop.is_set():
+                return
+            with contextlib.suppress(Exception):  # a missed beat fails nothing
+                forge.set_variable(HEARTBEAT_VARIABLE, _iso(_now()))
+
+    thread = threading.Thread(target=beat, name="lander-heartbeat", daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        thread.join(timeout=5)
 
 
 def accepting(repo: str, *, forge=None, now: datetime | None = None) -> tuple[bool, str]:
@@ -1100,22 +1209,29 @@ def tick(
                 return result
             if not dry_run:
                 forge.set_variable(HEARTBEAT_VARIABLE, _iso(now))
-            return _tick_locked(
-                repo,
-                settings=settings,
-                forge=forge,
-                analyze=analyze,
-                validate=validate,
-                depends=depends,
-                tell=tell,
-                load=load,
-                now=now,
-                folder=folder,
-                result=result,
-                finish=finish,
-                publish=publish,
-                dry_run=dry_run,
+            progress = _Progress()
+            quiet = quiet_limit_s(settings)
+            beat = _beating(
+                forge, on=not dry_run, alive=lambda: progress.quiet_s() < quiet
             )
+            with beat:  # alive while its gate runs move, for hours if they do (#569)
+                return _tick_locked(
+                    repo,
+                    settings=settings,
+                    forge=forge,
+                    analyze=analyze,
+                    validate=validate,
+                    depends=depends,
+                    tell=tell,
+                    load=load,
+                    now=now,
+                    folder=folder,
+                    result=result,
+                    finish=finish,
+                    publish=publish,
+                    dry_run=dry_run,
+                    progress=progress,
+                )
     except Exception as exc:  # noqa: BLE001 -- a timer must survive one bad tick; the status says why
         return finish("error", note=f"{type(exc).__name__}: {exc}")
 
@@ -1216,6 +1332,7 @@ def _tick_locked(
     finish,
     publish,
     dry_run=False,
+    progress: _Progress | None = None,
 ):
     checkout = os.path.expanduser(settings.checkout)
     default = forge.default_branch()
@@ -1278,7 +1395,9 @@ def _tick_locked(
         from mergeset import analyze
     common = {
         "base": base_sha,
-        "validate": validate or _default_validate(settings),
+        "validate": _watched(validate or _default_validate(settings), progress)
+        if progress
+        else validate or _default_validate(settings),
         "base_failure": "report",
         "narrow_to_failing": bool(settings.narrow),
         "use_ci_status": False,
@@ -1320,6 +1439,8 @@ def _tick_locked(
         # A failing candidate proves nothing here, so a flake costs only a missed fix:
         # no reruns, which would double the cost of every candidate that fails.
         once = validate or _default_validate(replace(settings, retries=0))
+        if progress:
+            once = _watched(once, progress)
         mend = None
         for group in [batch] + [g for g in alone if g != batch][: settings.batch]:
             fixed = analyze(

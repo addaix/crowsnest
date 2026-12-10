@@ -826,3 +826,156 @@ def test_a_red_base_is_not_checked_again_until_something_changes(world, tmp_path
         world, forge, tmp_path, validate=red, analyze=analyze, now=t0 + timedelta(hours=3)
     )
     assert len(calls) > m  # the recheck interval passed
+
+
+def test_a_long_gate_keeps_the_heartbeat_fresh(world, tmp_path, monkeypatch):
+    """#569: a gate outlasting the stale window made the lander look absent mid-run."""
+    import threading
+
+    forge = FakeForge(world)
+    forge.vars[lander.HEARTBEAT_VARIABLE] = ""
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    from mergeset import analyze as real
+
+    monkeypatch.setattr(lander, "BEAT_EVERY_S", 0.01)
+    stamps, beat = [], threading.Event()
+    stamp = forge.set_variable
+
+    def set_variable(name, value):
+        stamp(name, value)
+        if name == lander.HEARTBEAT_VARIABLE:
+            stamps.append(value)
+            if len(stamps) >= 3:  # the tick's own stamp, then two while the gate runs
+                beat.set()
+
+    forge.set_variable = set_variable
+
+    def analyze(*a, **kw):
+        assert beat.wait(10), "no heartbeat while the gate ran"
+        return real(*a, **kw)
+
+    out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+    assert out["state"] == "landed", out
+    after = len(stamps)
+    import time
+
+    time.sleep(0.1)
+    assert len(stamps) == after  # the beat stopped with the gate
+
+
+def test_the_beat_stops_while_nothing_moves_and_resumes_when_it_does():
+    """Review: a gate stuck in an unbounded step must go stale again."""
+    import time
+
+    stamps = []
+
+    class Forge:
+        def set_variable(self, name, value):
+            stamps.append(value)
+
+    moving = [True]
+    with lander._beating(Forge(), every_s=0.01, alive=lambda: moving[0]):
+        time.sleep(0.15)
+        moving[0] = False
+        time.sleep(0.05)
+        stuck = len(stamps)
+        time.sleep(0.2)
+        assert stuck > 0 and len(stamps) == stuck  # no beat while nothing moved
+        moving[0] = True
+        time.sleep(0.15)
+        assert len(stamps) > stuck
+
+
+def test_a_watched_gate_notes_progress_and_keeps_what_mergeset_reads():
+    from mergeset.validation import (
+        ValidationOutcome,
+        fingerprint_of,
+        narrowed_validation,
+    )
+
+    progress = lander._Progress()
+
+    class Gate:  # attributes on the class, as a callable object may hold them
+        validator_fingerprint = "command:abc"
+        component_local = True
+
+        def __call__(self, worktree):
+            return ValidationOutcome(True)
+
+        def narrow(self, outcome):
+            def screen(worktree):
+                progress.at -= 1000  # as if the narrowed run took long
+                return ValidationOutcome(False)
+
+            return screen
+
+    watched = lander._watched(Gate(), progress)
+    assert fingerprint_of(watched) == "command:abc" and watched.component_local
+    progress.at -= 100
+    assert watched("wt").ok and progress.quiet_s() < 1
+    screen = narrowed_validation(watched, ValidationOutcome(False, failing_tests=["t"]))
+    progress.at -= 100
+    screen("wt")  # the narrowed check mergeset runs is watched too
+    assert progress.quiet_s() < 1
+
+
+def test_the_tick_hands_analyze_a_watched_gate_and_a_quiet_gate_stops_the_beat(
+    world, tmp_path, monkeypatch
+):
+    import time
+
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    monkeypatch.setattr(lander, "BEAT_EVERY_S", 0.01)
+    monkeypatch.setattr(lander, "quiet_limit_s", lambda settings: 0.15)
+    from mergeset import analyze as real
+
+    stamps = []
+    stamp = forge.set_variable
+    forge.set_variable = lambda n, v: (stamps.append(v), stamp(n, v))
+    seen = {}
+
+    def analyze(*a, **kw):
+        time.sleep(0.4)  # no gate run: the beat stops
+        quiet = len(stamps)
+        time.sleep(0.2)
+        seen["quiet"] = len(stamps) - quiet
+        kw["validate"](str(world.work))  # a run: the beat goes on
+        time.sleep(0.1)
+        seen["moving"] = len(stamps) - quiet - seen["quiet"]
+        return real(*a, **kw)
+
+    run_tick(world, forge, tmp_path, analyze=analyze)
+    assert seen["quiet"] == 0 and seen["moving"] > 0
+
+
+def test_a_dry_run_never_beats(world, tmp_path, monkeypatch):
+    import time
+
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}), label=False)
+    before = forge.vars[lander.HEARTBEAT_VARIABLE]
+    monkeypatch.setattr(lander, "BEAT_EVERY_S", 0.01)
+    from mergeset import analyze as real
+
+    def slow(*a, **kw):
+        time.sleep(0.2)
+        return real(*a, **kw)
+
+    writes = []
+    real_init = lander.DryForge.__init__
+
+    def init(self, *a, **kw):
+        real_init(self, *a, **kw)
+        writes.append(self.writes)  # the list it records its writes in
+
+    monkeypatch.setattr(lander.DryForge, "__init__", init)
+    out, _ = run_tick(world, forge, tmp_path, dry_run=True, analyze=slow, only=[1])
+    assert out["state"] == "dry-run", out  # the gate ran
+    assert forge.vars[lander.HEARTBEAT_VARIABLE] == before
+    stamps = [
+        w
+        for w in writes[0]
+        if w[0] == "set_variable" and w[1][0] == lander.HEARTBEAT_VARIABLE
+    ]
+    assert writes and stamps == []  # not even recorded: the dry run's beat is off
