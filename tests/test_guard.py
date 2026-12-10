@@ -681,8 +681,9 @@ def test_the_unlanded_check_names_each_step(tmp_path, monkeypatch):
     assert seen[at + 1 : at + 3] == ["ran git", "matching its commands against /repos/a"]
     assert seen[at - 1] == "checking its work in /repos/a"
     # a landed check, the seam's or the default, is a stage between two others
-    landed = seen.index("asking whether abc landed in /repos/a")
-    assert seen[landed + 1] == "matching its commands against /repos/a"
+    repo = Path("/repos/a")  # as the check is given it: \repos\a on Windows
+    landed = seen.index(f"asking whether abc landed in {repo}")
+    assert seen[landed + 1] == f"matching its commands against {repo}"
     assert any("o/a" in s and "feat" in s for s in seen)
     assert seen[-1] == "matching its work against o/a's pull requests"
 
