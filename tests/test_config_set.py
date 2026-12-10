@@ -210,10 +210,16 @@ def test_only_the_safe_keys_go_without_a_person(cfg, capsys):
         ("guard.resources", "true"),
         ("guard.propose_every_hours", "0"),
         ("guard.bin_keep_days", "0"),
+        # what a copy writes into, retention, the close proposal, unbounded budgets (#581 review 3)
+        ("guard.recent_days", "1"),
+        ("guard.propose_idle_days", "0"),
+        ("dispatch_overlap.budget", "inf"),
+        ("questions.keep_days", "inf"),
     ]:
         code, out, err = run(capsys, "set", key, value)
         assert code == 77 and "protected" in err, key
     assert cfg.read_text() == START
+    assert configset.protected("guard.beacon")  # its history is where a copy writes
     code, out, _ = run(capsys, "set", "guard.reap", "apply", "--dry-run", "--json")
     assert code == 0 and json.loads(out)["protected"] is True and cfg.read_text() == START
     code, _, err = run(capsys, "unset", "guard.min_available")
@@ -284,19 +290,25 @@ def test_a_claude_ancestor_is_found_up_the_process_tree():
     import os
 
     me = os.getppid()
-    rows = [
-        (me, 50, "bash"),
-        (50, 40, "/usr/bin/script -qec x"),
-        (40, 1, "/root/.local/bin/claude --resume x"),
-    ]
-    assert configset._claude_ancestor(rows)
-    assert not configset._claude_ancestor([(me, 50, "bash"), (50, 1, "sshd: root")])
-    assert not configset._claude_ancestor([])
-    desktop = (
-        "/Users/x/Library/Application Support/Claude/claude-code/2.1.0/claude --resume"
+
+    def argv_of(pid, cmd):  # as /proc or `ps -o comm=` would give the executable
+        exe = {
+            40: "/root/.local/bin/claude",
+            41: "/Users/x/Library/Application Support/Claude/claude-code/2.1.0/claude",
+        }
+        return [exe.get(pid, cmd.split()[0]).encode()]
+
+    rows = [(me, 50, "bash"), (50, 40, "/usr/bin/script -qec x"), (40, 1, "claude ...")]
+    assert configset._claude_ancestor(rows, argv_of=argv_of)
+    assert configset._claude_ancestor([(me, 41, "bash"), (41, 1, "x")], argv_of=argv_of)
+    assert not configset._claude_ancestor(
+        [(me, 50, "bash"), (50, 1, "sshd: root")], argv_of=argv_of
     )
-    assert configset._claude_ancestor([(me, 1, desktop)])
-    assert not configset._claude_ancestor([(me, 1, "bash /root/.claude/hooks/x.sh")])
+    assert not configset._claude_ancestor([], argv_of=argv_of)
+    # claude only among an ancestor's arguments: a tmux server spawn started, an editor
+    tmux = "tmux new-session -d -s w env -u X /root/.local/bin/claude --resume x"
+    for cmd in (tmux, "vim /root/notes/claude", "bash /root/.claude/hooks/x.sh"):
+        assert not configset._claude_ancestor([(me, 60, "-bash"), (60, 1, cmd)]), cmd
 
 
 def test_a_refusal_says_why_no_one_was_asked():
@@ -366,6 +378,11 @@ def test_an_int_and_its_float_are_the_same_value(cfg, capsys):
     with pytest.raises(configset.ConfigRefused, match="max_sessions"):
         configset.change("guard.max_sessions", 3.0, confirm=lambda d: True)
     assert not configset._same(True, 1) and configset._same([1, 2.0], [1.0, 2])
+    cfg.write_text(
+        "[guard]\nprotect = [1]\n"
+    )  # [1.0] over [1] is checked by the reader too
+    with pytest.raises(configset.ConfigRefused):
+        configset.change("guard.protect", [1.0], confirm=lambda d: True)
 
 
 def test_a_replaced_line_keeps_its_indent(cfg):

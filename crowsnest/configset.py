@@ -80,7 +80,10 @@ def _keys(section: str, *keys: str) -> set[str]:
 #: a display here. Everything else needs one, including a key added later (#581 review):
 #: the spawn gate (``max_sessions``, ``min_available``, ``reserve``, ``session_mb``), what
 #: decides the close pass (``resources``, ``propose_every_hours``), the bin's age in the
-#: proposed ``agent-trash empty``, and ``spawn_model``, which sets every spawn's spend.
+#: proposed ``agent-trash empty``, ``spawn_model`` (every spawn's spend), ``beacon`` (whose
+#: history a copy writes into), ``recent_days`` (how long closed sessions can be found),
+#: ``propose_idle_days`` (which sessions the close proposal names), and the budgets a
+#: reader takes unbounded (``dispatch_overlap.budget``, ``questions.keep_days``).
 SAFE: frozenset[str] = frozenset(
     {
         *_keys(
@@ -91,21 +94,17 @@ SAFE: frozenset[str] = frozenset(
             "stale_after",
             "stuck_after",
         ),
-        *_keys(_config.QUESTIONS_KEY, "keep_days"),
         *_keys(_config.RELATIONS_KEY, "title", "since", "nav", "entry"),
-        *_keys(_config.DISPATCH_OVERLAP_KEY, "budget", "fetch"),
+        *_keys(_config.DISPATCH_OVERLAP_KEY, "fetch"),
         *_keys(
             _config.GUARD_KEY,
             "alert_every_hours",
-            "beacon",
             "bin_above_gb",
             "disk_free_below_gb",
             "disk_free_below_percent",
             "load_per_core_above",
             "pressure_below_percent",
             "pressure_every_hours",
-            "propose_idle_days",
-            "recent_days",
             "swap_above_gb",
             "watch_queues",
             "writers_window_hours",
@@ -187,19 +186,45 @@ def toml_value(value: Any) -> str:
 def protected(dotted: str, *, safe: Collection[str] = SAFE) -> bool:
     """Whether ``dotted`` (``section.key`` or a top-level ``key``) needs a person's yes.
 
-    >>> protected('trust.roots'), protected('guard.beacon'), protected('guard.reap')
+    >>> protected('trust.roots'), protected('guard.swap_above_gb'), protected('guard.reap')
     (True, False, True)
     """
     return dotted not in safe
 
 
-#: A ``claude`` binary as a command line's first word, its path holding spaces or not
-#: (Claude Desktop's bundled CLI is under ``Application Support``).
-_CLAUDE_BINARY = re.compile(r"(^|/)claude(\s|$)")
+def _argv_of(pid: int, cmd: str) -> list[bytes]:
+    """The process's argv, so only its executable is judged: ``/proc`` on Linux, the
+    executable's whole path from ``ps -o comm=`` elsewhere (a path may hold spaces), else
+    the command line's first word. A tmux server started to run ``claude`` names it only
+    in its arguments, and is not one (#581 review 3)."""
+    import subprocess
+
+    try:
+        return Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+    except OSError:
+        pass
+    try:
+        done = subprocess.run(
+            ["ps", "-o", "comm=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if done.returncode == 0 and done.stdout.strip():
+            return [done.stdout.strip().encode()]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return [w.encode() for w in cmd.split()[:1]]
 
 
-def _claude_ancestor(rows: Sequence[tuple[int, int, str]] | None = None) -> bool:
-    """Whether a Claude Code process is above this one (``ps``; ``False`` when unknown)."""
+def _claude_ancestor(
+    rows: Sequence[tuple[int, int, str]] | None = None,
+    *,
+    argv_of: Callable[[int, str], Sequence[bytes]] = _argv_of,
+) -> bool:
+    """Whether a Claude Code process is above this one (``ps``; ``False`` when unknown).
+    Each ancestor is judged by its executable (``argv_of``), never its arguments."""
     from crowsnest.guard import _is_claude
     from crowsnest.lineage import _process_table
 
@@ -209,7 +234,7 @@ def _claude_ancestor(rows: Sequence[tuple[int, int, str]] | None = None) -> bool
     while pid in parent and pid not in seen and pid > 1:
         seen.add(pid)
         ppid, cmd = parent[pid]
-        if _CLAUDE_BINARY.search(cmd) or _is_claude([w.encode() for w in cmd.split()]):
+        if _is_claude(list(argv_of(pid, cmd))):
             return True
         pid = ppid
     return False
@@ -492,7 +517,9 @@ def change(
     if before is None and after is None:
         return unchanged
     if before is not None and after is not None and _same(before, after):
-        if type(before) is not type(after):  # 24 for 24.0: only if the reader takes it
+        if repr(before) != repr(
+            after
+        ):  # 24 for 24.0, [1] for [1.0]: if the reader takes it
             same_text = _edited(text, section, key, value, remove=False)
             _check(same_text, file, section, key, readers).unlink(missing_ok=True)
         return unchanged
