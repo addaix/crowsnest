@@ -418,9 +418,42 @@ def roster(
         waiting = [w for w in background() or [] if w.get("session_id") not in shown]
         if waiting:
             out["background_blocked"] = waiting
+    _add_session_links(rows, home=home, config=config)
     from crowsnest.said import with_said
 
     return {"sessions": [with_said(r) for r in rows], "counts": _counts(rows), **out}
+
+
+def _add_session_links(rows: list[dict], *, home=None, config=None) -> None:
+    """Give each row with a claude.ai link a ``session_link``: the same link with its
+    home's ``link_scheme`` (#563). A row of a one-home roster names no home: it is the
+    one asked about, else the default one."""
+    from crowsnest.config import link_scheme
+    from crowsnest.registry import with_scheme
+
+    schemes: dict[str, str] = {}
+    for row in rows:
+        if not row.get("session_url"):
+            continue
+        where = str(row.get("home") or home or "")
+        if where not in schemes:
+            schemes[where] = link_scheme(where, path=config)
+        row["session_link"] = with_scheme(row["session_url"], schemes[where])
+
+
+def session_link(
+    url: str, *, home: str | Path | None = None, config: str | Path | None = None
+) -> str:
+    """``url`` with the ``link_scheme`` of ``home`` (a ``[[homes]]`` name or folder;
+    none: the default home), for a surface that prints a session's link (#563).
+
+    >>> session_link("", home="main")
+    ''
+    """
+    from crowsnest.config import link_scheme
+    from crowsnest.registry import with_scheme
+
+    return with_scheme(url, link_scheme(home, path=config)) if url else ""
 
 
 def memory(*, top: int | None = None, ps=None, sessions=None, machine=None) -> dict:
@@ -905,12 +938,15 @@ def link(
 ) -> dict:
     """Where ``session`` is on claude.ai, and which account (home) it runs under (#252).
 
-    ``{"name", "session_id", "home", "account", "remote_control", "url", "note"}``: ``url``
-    is the Remote Control link, ``""`` with a ``note`` saying so plainly when the session
-    runs with the bridge off (a link is only made from what its registry record holds).
-    ``account`` is the ``[[homes]]`` entry's account for that home, else its name.
+    ``{"name", "session_id", "home", "account", "remote_control", "url", "link",
+    "markdown", "note"}``: ``url`` is the Remote Control link, ``""`` with a ``note``
+    saying so plainly when the session runs with the bridge off (a link is only made from
+    what its registry record holds). ``link`` is ``url`` with the home's ``link_scheme``
+    and ``markdown`` is ``[name](link)`` (#563), both ``""`` without a link. ``account``
+    is the ``[[homes]]`` entry's account for that home, else its name.
     """
     from crowsnest.config import homes as _homes
+    from crowsnest.registry import markdown_link
 
     found = resolve(session, home=home, all_homes=all_homes, config=config)
     entries = _homes(path=config)
@@ -934,6 +970,8 @@ def link(
         "account": account,
         "remote_control": bool(found.bridge_session_id),
         "url": found.session_url,
+        "link": (shown := session_link(found.session_url, home=where, config=config)),
+        "markdown": markdown_link(found.label, shown) if shown else "",
         "note": (
             ""
             if found.session_url
