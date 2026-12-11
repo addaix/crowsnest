@@ -1,0 +1,333 @@
+"""The local app (#582): its routes, manifest and icons, and its loopback-only bind."""
+
+import struct
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse
+from fastapi.testclient import TestClient
+
+from crowsnest import local_app
+from crowsnest.__main__ import main
+
+LOCAL = "http://127.0.0.1:8765"
+PAGE = "<!doctype html><html><head><title>{}</title></head><body>{}</body></html>"
+
+
+def stub_annals():
+    """Like annals' own app: its routes carry its base path."""
+    app = FastAPI()
+
+    @app.get("/annals/")
+    def home():
+        return PlainTextResponse("annals home")
+
+    @app.get("/annals/d/{doc}")
+    def doc(doc: str):
+        return PlainTextResponse(f"annals doc {doc}")
+
+    return app
+
+
+def at_once(work):
+    work()
+
+
+def client(**kw):
+    kw.setdefault("relations", lambda: PAGE.format("relations", "the map"))
+    kw.setdefault("loops", lambda: PAGE.format("loops", "the loops"))
+    kw.setdefault("annals", stub_annals())
+    kw.setdefault("start", at_once)
+    return TestClient(local_app.mk_app(**kw), base_url=LOCAL)
+
+
+def test_each_route_serves_its_tool_s_page_with_the_manifest_in_its_head():
+    c = client()
+    root = c.get("/")
+    assert root.status_code == 200 and "the map" in root.text
+    head = root.text[: root.text.index("</head>")]
+    assert '<link rel="manifest" href="/manifest.webmanifest">' in head
+    loops = c.get("/loops/")
+    assert "the loops" in loops.text and 'rel="manifest"' in loops.text
+    assert c.get("/annals/").text == "annals home"
+    assert c.get("/annals/d/x1").text == "annals doc x1"  # mounted, not copied
+
+
+def test_the_manifest_and_its_icons_make_it_installable():
+    c = client()
+    got = c.get("/manifest.webmanifest")
+    assert got.headers["content-type"].startswith("application/manifest+json")
+    doc = got.json()
+    assert doc["start_url"] == "/" and doc["display"] == "standalone"
+    for icon in doc["icons"]:
+        served = c.get(icon["src"])
+        assert served.status_code == 200
+        assert served.headers["content-type"] == icon["type"]
+        if icon["type"] == "image/png":
+            body = served.content
+            assert body[:8] == local_app.PNG_SIGNATURE
+            width, height = struct.unpack(">II", body[16:24])
+            assert f"{width}x{height}" == icon["sizes"]
+
+
+def test_pages_are_made_per_request_and_loops_are_kept_a_while():
+    made = {"relations": 0, "loops": 0}
+    now = [0.0]
+
+    def relations():
+        made["relations"] += 1
+        return PAGE.format("r", f"made {made['relations']}")
+
+    def loops():
+        made["loops"] += 1
+        return PAGE.format("l", f"made {made['loops']}")
+
+    c = client(relations=relations, loops=loops, loops_cache_s=60, clock=lambda: now[0])
+    assert "made 1" in c.get("/").text and "made 2" in c.get("/").text  # live
+    assert "made 1" in c.get("/loops/").text
+    now[0] = 59
+    assert "made 1" in c.get("/loops/").text  # kept: it asks GitHub
+    now[0] = 61
+    assert "made 2" in c.get("/loops/").text
+
+
+def test_a_page_that_fails_or_a_tool_not_installed_answers_its_route_alone():
+    def broken():
+        raise RuntimeError("gh is not signed in")
+
+    def absent():
+        raise ImportError("No module named 'openloops'")
+
+    c = client(relations=broken, loops=absent, annals=False)
+    root = c.get("/")
+    assert root.status_code == 500 and "gh is not signed in" in root.text
+    loops = c.get("/loops/")
+    assert loops.status_code == 503 and "pip install openloops" in loops.text
+    annals = c.get("/annals/")
+    assert annals.status_code == 503 and "pip install annals" in annals.text
+    assert c.get("/manifest.webmanifest").status_code == 200  # the rest still serves
+
+
+def test_a_page_s_error_is_escaped():
+    def broken():
+        raise RuntimeError("<script>x</script>")
+
+    got = client(relations=broken).get("/")
+    assert "<script>x" not in got.text and "&lt;script&gt;x" in got.text
+
+
+def test_it_binds_to_loopback_by_default_and_refuses_another_address_unless_meant():
+    ran, said = [], []
+
+    def run(app, **kw):
+        ran.append(kw)
+
+    local_app.serve(app=FastAPI(), run=run, announce=said.append)
+    assert ran[-1]["host"] == "127.0.0.1" and said == [
+        "crowsnest: serving http://127.0.0.1:8765/ (Ctrl-C stops it)"
+    ]
+    for host in ("0.0.0.0", "192.168.1.5", "example.org", "::"):
+        with pytest.raises(ValueError, match="loopback only"):
+            local_app.serve(host=host, app=FastAPI(), run=run, announce=said.append)
+    assert len(ran) == 1
+    for host in ("127.0.0.2", "LOCALHOST", "[::1]", "::ffff:127.0.0.1"):
+        assert local_app.check_host(host) == host
+
+
+def test_beyond_loopback_answers_only_named_hosts_and_leaves_annals_out():
+    ran = []
+    local_app.serve(
+        host="0.0.0.0",
+        beyond_loopback=True,
+        allowed_hosts=("box.lan",),
+        run=lambda app, **kw: ran.append(app),
+        announce=lambda line: None,
+    )
+    c = TestClient(ran[0], base_url="http://box.lan:8765")
+    annals = c.get("/annals/")
+    assert annals.status_code == 503 and "own login" in annals.text
+    other = TestClient(ran[0], base_url="http://elsewhere.example:8765")
+    assert other.get("/manifest.webmanifest").status_code == 400
+
+
+def test_a_page_elsewhere_that_points_its_name_here_is_refused():
+    """Review of #582: DNS rebinding would read the sessions' words, and write annals."""
+    c = client()
+    for host in ("rebind.attacker.example:8765", "127.0.0.1.attacker.example", ""):
+        for path in ("/", "/loops/", "/annals/", "/manifest.webmanifest"):
+            got = c.get(path, headers={"host": host})
+            assert got.status_code == 400, (host, path)
+    for host in ("127.0.0.1:8765", "localhost:8765", "[::1]:8765", "LOCALHOST"):
+        assert c.get("/", headers={"host": host}).status_code == 200, host
+
+
+def test_every_answer_of_its_own_is_kept_off_disk_and_out_of_frames():
+    c = client()
+    for path in ("/", "/loops/", "/icon-192.png", "/manifest.webmanifest"):
+        got = c.get(path)
+        assert got.headers["cache-control"] == "no-store", path
+        assert got.headers["x-frame-options"] == "DENY", path
+        assert "frame-ancestors 'none'" in got.headers["content-security-policy"]
+    own = (
+        "/",
+        "/loops/",
+        "/loops",
+        "/manifest.webmanifest",
+        "/icon.svg",
+        "/icon-192.png",
+    )
+    for path in own:
+        assert c.head(path, follow_redirects=False).status_code in (200, 307), path
+
+
+def test_annals_answers_keep_annals_own_headers():
+    """#582 review 2: a raw document's sandbox replaced by ours ran its scripts unsandboxed
+    in this origin, and annals' viewer could no longer frame it."""
+    app = stub_annals()
+    sandbox = "sandbox allow-scripts; default-src 'none'"
+
+    @app.get("/annals/api/raw/{doc}/index.html")
+    def raw(doc: str):
+        return PlainTextResponse(
+            "<p>doc</p>", headers={"Content-Security-Policy": sandbox}
+        )
+
+    got = client(annals=app).get("/annals/api/raw/d1/index.html")
+    assert got.headers["content-security-policy"] == sandbox
+    assert "x-frame-options" not in got.headers
+    off = client(annals=False).get("/annals/")  # annals left out: the page is ours
+    assert off.headers["x-frame-options"] == "DENY"
+
+
+def test_allow_host_needs_a_bind_beyond_loopback():
+    with pytest.raises(ValueError, match="allow-host"):
+        local_app.serve(
+            allowed_hosts=("proxy.example",),
+            app=FastAPI(),
+            run=lambda app, **kw: None,
+            announce=lambda line: None,
+        )
+
+
+def test_the_cli_goes_through_the_one_serve_path(monkeypatch, capsys):
+    import sys
+    import types
+
+    served = []
+    fake = types.SimpleNamespace(run=lambda app, **kw: served.append(kw))
+    monkeypatch.setitem(sys.modules, "uvicorn", fake)
+    monkeypatch.setattr(local_app, "mk_app", lambda **kw: FastAPI())
+    with pytest.raises(SystemExit) as stopped:
+        main(["serve", "--host", "0.0.0.0"])
+    assert stopped.value.code != 0 and not served
+    assert "loopback only" in capsys.readouterr().err
+    main(["serve", "--port", "9001"])
+    assert served == [{"host": "127.0.0.1", "port": 9001, "log_level": "warning"}]
+    assert "http://127.0.0.1:9001/" in capsys.readouterr().out
+
+
+def test_a_slow_page_never_holds_a_request_a_stale_copy_is_served_meanwhile():
+    """#582's open question: the dashboard took 56 s to make, per request."""
+    import time
+
+    pending, now, made = [], [0.0], []
+
+    def loops():
+        made.append(1)
+        return PAGE.format("l", f"made {len(made)}")
+
+    c = client(loops=loops, start=pending.append, loops_wait_s=5, clock=lambda: now[0])
+    asked = time.monotonic()
+    first = c.get("/loops/")
+    assert first.status_code == 202 and 'http-equiv="refresh"' in first.text
+    assert len(pending) == 1
+    pending.pop()()
+    assert "made 1" in c.get("/loops/").text
+    now[0] = 61
+    asked = time.monotonic()
+    stale = c.get("/loops/")
+    assert "made 1" in stale.text and time.monotonic() - asked < 1  # not the 5 s wait
+    c.get("/loops/")
+    assert len(pending) == 1  # one at a time
+    pending.pop()()
+    assert "made 2" in c.get("/loops/").text
+
+
+def test_a_make_that_hangs_is_given_up_for_a_new_try():
+    pending, now = [], [0.0]
+    c = client(
+        loops=lambda: PAGE.format("l", "x"),
+        start=pending.append,
+        loops_wait_s=0,
+        clock=lambda: now[0],
+    )
+    c.get("/loops/")
+    now[0] = local_app.MAKE_DEADLINE_S - 1
+    c.get("/loops/")
+    assert len(pending) == 1  # still waiting on the first
+    now[0] = local_app.MAKE_DEADLINE_S + 1
+    c.get("/loops/")
+    assert len(pending) == 2  # the first is given up
+    pending[0]()  # a late answer is still a page while there is none
+    assert "x" in c.get("/loops/").text
+
+
+def test_a_given_up_run_never_puts_an_older_page_back_and_hung_tries_do_not_pile_up():
+    pending, now, pages = [], [0.0], iter(["page1", "page2"])
+    c = client(
+        loops=lambda: PAGE.format("l", next(pages)),
+        start=pending.append,
+        loops_wait_s=0,
+        clock=lambda: now[0],
+    )
+    c.get("/loops/")  # run 1 hangs
+    now[0] = local_app.MAKE_DEADLINE_S + 1
+    c.get("/loops/")  # run 2 starts beside it
+    now[0] = 2 * local_app.MAKE_DEADLINE_S + 2
+    c.get("/loops/")
+    assert len(pending) == 2  # run 1 still hung: no third thread
+    run1, run2 = pending
+    run2()  # makes page1 (the first page made)
+    run1()  # the given-up run finishes later, with page2
+    assert "page1" in c.get("/loops/").text
+
+
+def test_a_slow_page_that_fails_says_so_once_and_is_tried_again():
+    pending = []
+
+    def loops():
+        raise RuntimeError("gh: not signed in")
+
+    c = client(loops=loops, start=pending.append, loops_wait_s=0)
+    c.get("/loops/")
+    pending.pop()()
+    failed = c.get("/loops/")
+    assert failed.status_code == 500 and "not signed in" in failed.text
+    assert c.get("/loops/").status_code == 202 and len(pending) == 1  # tried again
+
+
+def test_a_failure_made_at_once_is_told_at_once():
+    import time
+
+    def loops():
+        raise SystemExit(3)
+
+    c = client(loops=loops, loops_wait_s=5)  # made in the request's own thread
+    asked = time.monotonic()
+    got = c.get("/loops/")
+    assert got.status_code == 500 and "SystemExit" in got.text
+    assert time.monotonic() - asked < 1
+
+
+def test_the_real_annals_app_mounts_without_a_redirect_loop(tmp_path):
+    api = pytest.importorskip("annals.api")
+    app = api.mk_app(data_dir=tmp_path, base_path="/annals", links=[])
+    c = client(annals=app)
+    got = c.get("/annals/")
+    assert got.headers["cache-control"] == "no-cache"  # annals' own, kept
+    assert got.status_code == 200 and "<html" in got.text.lower()
+    assert c.get("/annals", follow_redirects=False).headers["location"] == "/annals/"
+    assert "the map" in c.get("/").text  # this app's root, not annals' redirect

@@ -543,6 +543,17 @@ website = ["web/*"]
 
 A session that no value matches is placed by its repository's owner. Failing that, it takes the theme of the session that started it, then the repository most of its references point at, and otherwise lands in `unthemed`. `crowsnest groups` prints the result.
 
+## The pages, live, as an app on this machine
+
+```bash
+pip install 'crowsnest[local]'
+crowsnest serve            # http://127.0.0.1:8765/ , then the browser's "Install as app"
+```
+
+`crowsnest serve` is one local web app for the fleet's pages, each made by its own tool when you open it: the relations page at `/`, annals at `/annals/` (its own app, mounted), and the openloops dashboard at `/loops/`. The dashboard asks GitHub and takes about a minute to make, so it is kept a minute and an older copy is shown while a fresh one is made; a first visit says it is on its way and reloads itself. The app carries a web-app manifest and icons, so the browser installs it as a shortcut that opens the relations page. A tool that is not installed answers its page with how to install it.
+
+It listens on `127.0.0.1` only, and answers only a request that names a loopback host: the pages hold your sessions' words and nothing here asks who is reading, and a web page elsewhere could otherwise point its own name at this port (DNS rebinding) and read them. Its own pages are never kept in the browser's cache or shown in another site's frame; annals' pages keep annals' own rules. Another `--host` is refused unless you add `--beyond-loopback`; the app then answers that host and the names you give with `--allow-host`, and leaves annals out, since annals refuses to be served open without its own login.
+
 ## Being told instead of polling
 
 `crowsnest watch` notices a change within a poll and has to read a transcript to guess why. Claude Code knows both exactly and immediately, and will say so — if you give it a line to say it on:

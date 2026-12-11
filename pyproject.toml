@@ -47,11 +47,13 @@ schedule = ["whenthen>=0.0.58"]
 memory = ["ps>=0.1.25"]
 # The page server (crowsnest.page_server.mk_app), run behind enlace on thorwhalen.com.
 server = ["fastapi>=0.110"]
+# The local app (`crowsnest serve`, #582): the fleet's pages live on localhost.
+local = ["fastapi>=0.110", "uvicorn>=0.23"]
 # The owner's mark (#486): checking and making Ed25519 signatures.
 marks = ["cryptography>=42"]
 # The resource guard's beacon ([guard] beacon): its figures as beaconry notices.
 beacon = ["beaconry>=0.0.11"]
-dev = ["pytest>=7.0", "ruff>=0.1.0", "orjson>=3.9.15", "fastapi>=0.110", "httpx>=0.27", "whenthen>=0.0.58", "ps>=0.1.25", "cryptography>=42", "beaconry>=0.0.11"]
+dev = ["pytest>=7.0", "ruff>=0.1.0", "orjson>=3.9.15", "fastapi>=0.110", "httpx>=0.27", "uvicorn>=0.23", "whenthen>=0.0.58", "ps>=0.1.25", "cryptography>=42", "beaconry>=0.0.11"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["crowsnest"]
