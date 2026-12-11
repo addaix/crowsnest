@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.local_app - crowsnest</title><link rel="index" title="Index" href="../../genindex.html" /><link rel="search" title="Search" href="../../search.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.local_app"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">API reference</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../_autosummary/crowsnest.html">crowsnest</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.agents.html">crowsnest.agents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.autotrust.html">crowsnest.autotrust</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.beacon.html">crowsnest.beacon</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cards.html">crowsnest.cards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.changeset.html">crowsnest.changeset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.configget.html">crowsnest.configget</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.configset.html">crowsnest.configset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.digest.html">crowsnest.digest</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.diskio.html">crowsnest.diskio</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.keep.html">crowsnest.keep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.local_app.html">crowsnest.local_app</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.memory.html">crowsnest.memory</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.modelscreen.html">crowsnest.modelscreen</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ownermark.html">crowsnest.ownermark</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.pace.html">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.pressure.html">crowsnest.pressure</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.prompt.html">crowsnest.prompt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.recent.html">crowsnest.recent</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.records.html">crowsnest.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.resources.html">crowsnest.resources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.schedule.html">crowsnest.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.standing.html">crowsnest.standing</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">Module code</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.local_app</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <h1>Source code for crowsnest.local_app</h1><div class="highlight"><pre>
+<span></span><span data-line="1"><span class="sd">"""One local web app for the fleet's pages, live, installable as an app (#582).</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="sd">``crowsnest serve`` runs :func:`mk_app` on ``127.0.0.1``: the relations page at ``/``,</span>
+</span><span data-line="4"><span class="sd">annals' own app at ``/annals/``, the openloops dashboard at ``/loops/``, and a web-app</span>
+</span><span data-line="5"><span class="sd">manifest with its icons, so the browser's "Install as app" makes it a shortcut. Each page</span>
+</span><span data-line="6"><span class="sd">is the other tool's own, made by its public function per request: nothing is copied, and</span>
+</span><span data-line="7"><span class="sd">none of those tools knows this one exists.</span>
+</span><span data-line="8">
+</span><span data-line="9"><span class="sd">* ``/`` -- :func:`crowsnest.tools.relations_page`, rendered per request, its navigation</span>
+</span><span data-line="10"><span class="sd">  pointing at the two pages below.</span>
+</span><span data-line="11"><span class="sd">* ``/annals/`` -- ``annals.api.mk_app(base_path="/annals", links=...)``, mounted at the</span>
+</span><span data-line="12"><span class="sd">  root (its routes carry their base path), after this app's own routes.</span>
+</span><span data-line="13"><span class="sd">* ``/loops/`` -- ``openloops.tools.dashboard()``, kept :data:`LOOPS_CACHE_S` seconds,</span>
+</span><span data-line="14"><span class="sd">  since it asks GitHub; it takes about a minute to make, so a stale copy is served while</span>
+</span><span data-line="15"><span class="sd">  a fresh one is made, and a first visit waits :data:`LOOPS_FIRST_WAIT_S` at most.</span>
+</span><span data-line="16"><span class="sd">* ``/manifest.webmanifest``, ``/icon-192.png``, ``/icon-512.png``, ``/icon.svg``.</span>
+</span><span data-line="17">
+</span><span data-line="18"><span class="sd">Every renderer is a seam (``relations=``, ``annals=``, ``loops=``); a tool that is not</span>
+</span><span data-line="19"><span class="sd">installed answers its route with a page saying how to install it, never a crash. The app</span>
+</span><span data-line="20"><span class="sd">listens on loopback only: :func:`check_host` refuses any other address unless asked in so</span>
+</span><span data-line="21"><span class="sd">many words (``crowsnest serve --beyond-loopback``), since the pages hold the words of the</span>
+</span><span data-line="22"><span class="sd">owner's sessions and nothing here asks who is reading. Needs the ``local`` extra</span>
+</span><span data-line="23"><span class="sd">(``pip install crowsnest[local]``).</span>
+</span><span data-line="24">
+</span><span data-line="25"><span class="sd">&gt;&gt;&gt; check_host("127.0.0.1"), check_host("::1"), check_host("localhost")</span>
+</span><span data-line="26"><span class="sd">('127.0.0.1', '::1', 'localhost')</span>
+</span><span data-line="27"><span class="sd">&gt;&gt;&gt; PNG_SIGNATURE == png_icon(8)[:8]</span>
+</span><span data-line="28"><span class="sd">True</span>
+</span><span data-line="29"><span class="sd">"""</span>
+</span><span data-line="30">
+</span><span data-line="31"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="32">
+</span><span data-line="33"><span class="kn">import</span><span class="w"> </span><span class="nn">html</span>
+</span><span data-line="34"><span class="kn">import</span><span class="w"> </span><span class="nn">ipaddress</span>
+</span><span data-line="35"><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+</span><span data-line="36"><span class="kn">import</span><span class="w"> </span><span class="nn">struct</span>
+</span><span data-line="37"><span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
+</span><span data-line="38"><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+</span><span data-line="39"><span class="kn">import</span><span class="w"> </span><span class="nn">zlib</span>
+</span><span data-line="40"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
+</span><span data-line="41"><span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">cache</span>
+</span><span data-line="42">
+</span><span data-line="43"><span class="n">DFLT_HOST</span> <span class="o">=</span> <span class="s2">"127.0.0.1"</span>
+</span><span data-line="44"><span class="n">DFLT_PORT</span> <span class="o">=</span> <span class="mi">8765</span>
+</span><span data-line="45"><span class="c1">#: How long the openloops dashboard is kept: it asks GitHub, and a reload should not.</span>
+</span><span data-line="46"><span class="n">LOOPS_CACHE_S</span> <span class="o">=</span> <span class="mf">60.0</span>
+</span><span data-line="47"><span class="c1">#: How long a first visit waits for it before being told it is on its way.</span>
+</span><span data-line="48"><span class="n">LOOPS_FIRST_WAIT_S</span> <span class="o">=</span> <span class="mf">5.0</span>
+</span><span data-line="49"><span class="c1">#: How often a page that is being made reloads itself.</span>
+</span><span data-line="50"><span class="n">MAKING_RELOAD_S</span> <span class="o">=</span> <span class="mi">10</span>
+</span><span data-line="51"><span class="c1">#: How long a page may take to make before a new try starts beside it (a hung ``gh``).</span>
+</span><span data-line="52"><span class="n">MAKE_DEADLINE_S</span> <span class="o">=</span> <span class="mf">600.0</span>
+</span><span data-line="53"><span class="n">APP_NAME</span> <span class="o">=</span> <span class="s2">"crow's nest"</span>
+</span><span data-line="54"><span class="c1">#: Where annals' routes live; its answers keep its own headers.</span>
+</span><span data-line="55"><span class="n">ANNALS_PATH</span> <span class="o">=</span> <span class="s2">"/annals"</span>
+</span><span data-line="56"><span class="c1">#: Why ``/annals/`` is empty when this app was built without it.</span>
+</span><span data-line="57"><span class="n">ANNALS_OFF</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="58">    <span class="s2">"annals is not served here: beyond loopback it needs its own login (annals serve)"</span>
+</span><span data-line="59"><span class="p">)</span>
+</span><span data-line="60"><span class="c1">#: The pages' links to each other, as the relations page's ``nav`` takes them.</span>
+</span><span data-line="61"><span class="n">NAV</span> <span class="o">=</span> <span class="p">((</span><span class="s2">"annals"</span><span class="p">,</span> <span class="s2">"/annals/"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"open loops"</span><span class="p">,</span> <span class="s2">"/loops/"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"relations"</span><span class="p">,</span> <span class="s2">"/"</span><span class="p">))</span>
+</span><span data-line="62"><span class="n">ICON_SIZES</span> <span class="o">=</span> <span class="p">(</span><span class="mi">192</span><span class="p">,</span> <span class="mi">512</span><span class="p">)</span>
+</span><span data-line="63"><span class="n">PNG_SIGNATURE</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\x89</span><span class="s2">PNG</span><span class="se">\r\n\x1a\n</span><span class="s2">"</span>
+</span><span data-line="64"><span class="c1">#: The icon's two colours: a ring on a dark field, a lookout's eye.</span>
+</span><span data-line="65"><span class="n">_FIELD</span> <span class="o">=</span> <span class="p">(</span><span class="mh">0x1B</span><span class="p">,</span> <span class="mh">0x26</span><span class="p">,</span> <span class="mh">0x3B</span><span class="p">)</span>
+</span><span data-line="66"><span class="n">_RING</span> <span class="o">=</span> <span class="p">(</span><span class="mh">0xF2</span><span class="p">,</span> <span class="mh">0xB7</span><span class="p">,</span> <span class="mh">0x05</span><span class="p">)</span>
+</span><span data-line="67">
+</span><span data-line="68">
+</span><span data-line="69"><span class="k">def</span><span class="w"> </span><span class="nf">_hex</span><span class="p">(</span><span class="n">colour</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="70"><span class="w">    </span><span class="sd">"""``#rrggbb``.</span>
+</span><span data-line="71">
+</span><span data-line="72"><span class="sd">    &gt;&gt;&gt; _hex((0x1B, 0x26, 0x3B))</span>
+</span><span data-line="73"><span class="sd">    '#1b263b'</span>
+</span><span data-line="74"><span class="sd">    """</span>
+</span><span data-line="75">    <span class="k">return</span> <span class="s2">"#"</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">c</span><span class="si">:</span><span class="s2">02x</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">colour</span><span class="p">)</span>
+</span><span data-line="76">
+</span><span data-line="77">
+<div class="viewcode-block" id="check_host">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.check_host">[docs]</a>
+</span><span data-line="78"><span class="k">def</span><span class="w"> </span><span class="nf">check_host</span><span class="p">(</span><span class="n">host</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">beyond_loopback</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="79"><span class="w">    </span><span class="sd">"""``host`` when it is a loopback address, or when ``beyond_loopback`` says so; a</span>
+</span><span data-line="80"><span class="sd">    ``ValueError`` otherwise.</span>
+</span><span data-line="81">
+</span><span data-line="82"><span class="sd">    &gt;&gt;&gt; check_host("0.0.0.0")</span>
+</span><span data-line="83"><span class="sd">    Traceback (most recent call last):</span>
+</span><span data-line="84"><span class="sd">    ...</span>
+</span><span data-line="85"><span class="sd">    ValueError: crowsnest serve listens on loopback only: '0.0.0.0' would let others on the network read your sessions' pages, and nothing here asks who they are. Pass --beyond-loopback to mean it.</span>
+</span><span data-line="86"><span class="sd">    &gt;&gt;&gt; check_host("0.0.0.0", beyond_loopback=True)</span>
+</span><span data-line="87"><span class="sd">    '0.0.0.0'</span>
+</span><span data-line="88"><span class="sd">    """</span>
+</span><span data-line="89">    <span class="k">if</span> <span class="n">_is_loopback</span><span class="p">(</span><span class="n">host</span><span class="p">)</span> <span class="ow">or</span> <span class="n">beyond_loopback</span><span class="p">:</span>
+</span><span data-line="90">        <span class="k">return</span> <span class="n">host</span>
+</span><span data-line="91">    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="92">        <span class="sa">f</span><span class="s2">"crowsnest serve listens on loopback only: </span><span class="si">{</span><span class="n">host</span><span class="si">!r}</span><span class="s2"> would let others on the "</span>
+</span><span data-line="93">        <span class="s2">"network read your sessions' pages, and nothing here asks who they are. "</span>
+</span><span data-line="94">        <span class="s2">"Pass --beyond-loopback to mean it."</span>
+</span><span data-line="95">    <span class="p">)</span></div>
+
+</span><span data-line="96">
+</span><span data-line="97">
+</span><span data-line="98"><span class="k">def</span><span class="w"> </span><span class="nf">_is_loopback</span><span class="p">(</span><span class="n">host</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="99"><span class="w">    </span><span class="sd">"""``localhost`` or a loopback address, as annals reads one (brackets, a scope and an</span>
+</span><span data-line="100"><span class="sd">    IPv4-mapped form allowed).</span>
+</span><span data-line="101">
+</span><span data-line="102"><span class="sd">    &gt;&gt;&gt; [_is_loopback(h) for h in ("LOCALHOST", "[::1]", "::1%lo", "::ffff:127.0.0.1")]</span>
+</span><span data-line="103"><span class="sd">    [True, True, True, True]</span>
+</span><span data-line="104"><span class="sd">    &gt;&gt;&gt; [_is_loopback(h) for h in ("0.0.0.0", "attacker.example", "")]</span>
+</span><span data-line="105"><span class="sd">    [False, False, False]</span>
+</span><span data-line="106"><span class="sd">    """</span>
+</span><span data-line="107">    <span class="n">host</span> <span class="o">=</span> <span class="n">host</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="108">    <span class="k">if</span> <span class="n">host</span> <span class="o">==</span> <span class="s2">"localhost"</span><span class="p">:</span>
+</span><span data-line="109">        <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="110">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="111">        <span class="n">ip</span> <span class="o">=</span> <span class="n">ipaddress</span><span class="o">.</span><span class="n">ip_address</span><span class="p">(</span><span class="n">host</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"[]"</span><span class="p">)</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"%"</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+</span><span data-line="112">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="113">        <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="114">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ip</span><span class="p">,</span> <span class="n">ipaddress</span><span class="o">.</span><span class="n">IPv6Address</span><span class="p">)</span> <span class="ow">and</span> <span class="n">ip</span><span class="o">.</span><span class="n">ipv4_mapped</span><span class="p">:</span>
+</span><span data-line="115">        <span class="n">ip</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">ipv4_mapped</span>
+</span><span data-line="116">    <span class="k">return</span> <span class="n">ip</span><span class="o">.</span><span class="n">is_loopback</span>
+</span><span data-line="117">
+</span><span data-line="118">
+<div class="viewcode-block" id="host_of">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.host_of">[docs]</a>
+</span><span data-line="119"><span class="k">def</span><span class="w"> </span><span class="nf">host_of</span><span class="p">(</span><span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="120"><span class="w">    </span><span class="sd">"""The name in a ``Host`` header, without its port or brackets, lower-cased.</span>
+</span><span data-line="121">
+</span><span data-line="122"><span class="sd">    &gt;&gt;&gt; host_of("[::1]:8765"), host_of("LocalHost:80"), host_of("a.example"), host_of("")</span>
+</span><span data-line="123"><span class="sd">    ('::1', 'localhost', 'a.example', '')</span>
+</span><span data-line="124"><span class="sd">    """</span>
+</span><span data-line="125">    <span class="n">host</span> <span class="o">=</span> <span class="n">header</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="126">    <span class="k">if</span> <span class="n">host</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"["</span><span class="p">):</span>
+</span><span data-line="127">        <span class="k">return</span> <span class="n">host</span><span class="p">[</span><span class="mi">1</span> <span class="p">:</span> <span class="n">host</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"]"</span><span class="p">)]</span> <span class="k">if</span> <span class="s2">"]"</span> <span class="ow">in</span> <span class="n">host</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="128">    <span class="k">return</span> <span class="n">host</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">host</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">host</span></div>
+
+</span><span data-line="129">
+</span><span data-line="130">
+<div class="viewcode-block" id="host_allowed">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.host_allowed">[docs]</a>
+</span><span data-line="131"><span class="k">def</span><span class="w"> </span><span class="nf">host_allowed</span><span class="p">(</span><span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">allowed</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="132"><span class="w">    </span><span class="sd">"""Whether a request naming ``header`` as its host is one this app answers: a loopback</span>
+</span><span data-line="133"><span class="sd">    name or address, or one of ``allowed``. Any other name is a page elsewhere that made</span>
+</span><span data-line="134"><span class="sd">    its own name point here (DNS rebinding) and would read the sessions' words.</span>
+</span><span data-line="135">
+</span><span data-line="136"><span class="sd">    &gt;&gt;&gt; host_allowed("127.0.0.1:8765"), host_allowed("rebind.attacker.example:8765")</span>
+</span><span data-line="137"><span class="sd">    (True, False)</span>
+</span><span data-line="138"><span class="sd">    &gt;&gt;&gt; host_allowed("box.lan:8765", ("box.lan",))</span>
+</span><span data-line="139"><span class="sd">    True</span>
+</span><span data-line="140"><span class="sd">    """</span>
+</span><span data-line="141">    <span class="n">host</span> <span class="o">=</span> <span class="n">host_of</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
+</span><span data-line="142">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">host</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">_is_loopback</span><span class="p">(</span><span class="n">host</span><span class="p">)</span> <span class="ow">or</span> <span class="n">host</span> <span class="ow">in</span> <span class="p">{</span><span class="n">h</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">allowed</span><span class="p">})</span></div>
+
+</span><span data-line="143">
+</span><span data-line="144">
+</span><span data-line="145"><span class="c1">#: Every answer's headers: the pages hold the sessions' words, so no browser keeps them</span>
+</span><span data-line="146"><span class="c1">#: on disk and no other site may frame them.</span>
+</span><span data-line="147"><span class="n">PRIVATE_HEADERS</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="148">    <span class="s2">"Cache-Control"</span><span class="p">:</span> <span class="s2">"no-store"</span><span class="p">,</span>
+</span><span data-line="149">    <span class="s2">"X-Frame-Options"</span><span class="p">:</span> <span class="s2">"DENY"</span><span class="p">,</span>
+</span><span data-line="150">    <span class="s2">"Content-Security-Policy"</span><span class="p">:</span> <span class="s2">"frame-ancestors 'none'"</span><span class="p">,</span>
+</span><span data-line="151"><span class="p">}</span>
+</span><span data-line="152">
+</span><span data-line="153">
+<div class="viewcode-block" id="png_icon">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.png_icon">[docs]</a>
+</span><span data-line="154"><span class="nd">@cache</span>
+</span><span data-line="155"><span class="k">def</span><span class="w"> </span><span class="nf">png_icon</span><span class="p">(</span><span class="n">size</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+</span><span data-line="156"><span class="w">    </span><span class="sd">"""A ``size`` square PNG of the app's icon, drawn with the standard library alone."""</span>
+</span><span data-line="157">    <span class="n">middle</span> <span class="o">=</span> <span class="p">(</span><span class="n">size</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span>
+</span><span data-line="158">    <span class="n">outer</span><span class="p">,</span> <span class="n">inner</span> <span class="o">=</span> <span class="n">size</span> <span class="o">*</span> <span class="mf">0.36</span><span class="p">,</span> <span class="n">size</span> <span class="o">*</span> <span class="mf">0.24</span>
+</span><span data-line="159">    <span class="n">rows</span> <span class="o">=</span> <span class="nb">bytearray</span><span class="p">()</span>
+</span><span data-line="160">    <span class="k">for</span> <span class="n">y</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">size</span><span class="p">):</span>
+</span><span data-line="161">        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># no filter on this row</span>
+</span><span data-line="162">        <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">size</span><span class="p">):</span>
+</span><span data-line="163">            <span class="n">rows</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+</span><span data-line="164">                <span class="n">_RING</span> <span class="k">if</span> <span class="n">inner</span> <span class="o">&lt;=</span> <span class="n">math</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="n">middle</span><span class="p">,</span> <span class="n">y</span> <span class="o">-</span> <span class="n">middle</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">outer</span> <span class="k">else</span> <span class="n">_FIELD</span>
+</span><span data-line="165">            <span class="p">)</span>
+</span><span data-line="166">
+</span><span data-line="167">    <span class="k">def</span><span class="w"> </span><span class="nf">chunk</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+</span><span data-line="168">        <span class="n">body</span> <span class="o">=</span> <span class="n">kind</span> <span class="o">+</span> <span class="n">data</span>
+</span><span data-line="169">        <span class="k">return</span> <span class="n">struct</span><span class="o">.</span><span class="n">pack</span><span class="p">(</span><span class="s2">"&gt;I"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">))</span> <span class="o">+</span> <span class="n">body</span> <span class="o">+</span> <span class="n">struct</span><span class="o">.</span><span class="n">pack</span><span class="p">(</span><span class="s2">"&gt;I"</span><span class="p">,</span> <span class="n">zlib</span><span class="o">.</span><span class="n">crc32</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
+</span><span data-line="170">
+</span><span data-line="171">    <span class="n">header</span> <span class="o">=</span> <span class="n">struct</span><span class="o">.</span><span class="n">pack</span><span class="p">(</span><span class="s2">"&gt;IIBBBBB"</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>  <span class="c1"># 8-bit RGB</span>
+</span><span data-line="172">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="173">        <span class="n">PNG_SIGNATURE</span>
+</span><span data-line="174">        <span class="o">+</span> <span class="n">chunk</span><span class="p">(</span><span class="sa">b</span><span class="s2">"IHDR"</span><span class="p">,</span> <span class="n">header</span><span class="p">)</span>
+</span><span data-line="175">        <span class="o">+</span> <span class="n">chunk</span><span class="p">(</span><span class="sa">b</span><span class="s2">"IDAT"</span><span class="p">,</span> <span class="n">zlib</span><span class="o">.</span><span class="n">compress</span><span class="p">(</span><span class="nb">bytes</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="mi">9</span><span class="p">))</span>
+</span><span data-line="176">        <span class="o">+</span> <span class="n">chunk</span><span class="p">(</span><span class="sa">b</span><span class="s2">"IEND"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span>
+</span><span data-line="177">    <span class="p">)</span></div>
+
+</span><span data-line="178">
+</span><span data-line="179">
+<div class="viewcode-block" id="svg_icon">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.svg_icon">[docs]</a>
+</span><span data-line="180"><span class="k">def</span><span class="w"> </span><span class="nf">svg_icon</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="181"><span class="w">    </span><span class="sd">"""The same icon as SVG, for a browser that takes any size."""</span>
+</span><span data-line="182">    <span class="n">field</span><span class="p">,</span> <span class="n">ring</span> <span class="o">=</span> <span class="n">_hex</span><span class="p">(</span><span class="n">_FIELD</span><span class="p">),</span> <span class="n">_hex</span><span class="p">(</span><span class="n">_RING</span><span class="p">)</span>
+</span><span data-line="183">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="184">        <span class="s1">'&lt;svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"&gt;'</span>
+</span><span data-line="185">        <span class="sa">f</span><span class="s1">'&lt;rect width="100" height="100" fill="</span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s1">"/&gt;'</span>
+</span><span data-line="186">        <span class="sa">f</span><span class="s1">'&lt;circle cx="50" cy="50" r="30" fill="none" stroke="</span><span class="si">{</span><span class="n">ring</span><span class="si">}</span><span class="s1">" stroke-width="12"/&gt;'</span>
+</span><span data-line="187">        <span class="s2">"&lt;/svg&gt;"</span>
+</span><span data-line="188">    <span class="p">)</span></div>
+
+</span><span data-line="189">
+</span><span data-line="190">
+<div class="viewcode-block" id="manifest">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.manifest">[docs]</a>
+</span><span data-line="191"><span class="k">def</span><span class="w"> </span><span class="nf">manifest</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">APP_NAME</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="192"><span class="w">    </span><span class="sd">"""The web-app manifest: what "Install as app" reads.</span>
+</span><span data-line="193">
+</span><span data-line="194"><span class="sd">    &gt;&gt;&gt; [i["sizes"] for i in manifest()["icons"]]</span>
+</span><span data-line="195"><span class="sd">    ['192x192', '512x512', 'any']</span>
+</span><span data-line="196"><span class="sd">    """</span>
+</span><span data-line="197">    <span class="n">icons</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="198">        <span class="p">{</span><span class="s2">"src"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"/icon-</span><span class="si">{</span><span class="n">s</span><span class="si">}</span><span class="s2">.png"</span><span class="p">,</span> <span class="s2">"sizes"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">s</span><span class="si">}</span><span class="s2">x</span><span class="si">{</span><span class="n">s</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"image/png"</span><span class="p">}</span>
+</span><span data-line="199">        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">ICON_SIZES</span>
+</span><span data-line="200">    <span class="p">]</span>
+</span><span data-line="201">    <span class="n">icons</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"src"</span><span class="p">:</span> <span class="s2">"/icon.svg"</span><span class="p">,</span> <span class="s2">"sizes"</span><span class="p">:</span> <span class="s2">"any"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"image/svg+xml"</span><span class="p">})</span>
+</span><span data-line="202">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="203">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="204">        <span class="s2">"short_name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="205">        <span class="s2">"start_url"</span><span class="p">:</span> <span class="s2">"/"</span><span class="p">,</span>
+</span><span data-line="206">        <span class="s2">"scope"</span><span class="p">:</span> <span class="s2">"/"</span><span class="p">,</span>
+</span><span data-line="207">        <span class="s2">"display"</span><span class="p">:</span> <span class="s2">"standalone"</span><span class="p">,</span>
+</span><span data-line="208">        <span class="s2">"background_color"</span><span class="p">:</span> <span class="n">_hex</span><span class="p">(</span><span class="n">_FIELD</span><span class="p">),</span>
+</span><span data-line="209">        <span class="s2">"theme_color"</span><span class="p">:</span> <span class="n">_hex</span><span class="p">(</span><span class="n">_FIELD</span><span class="p">),</span>
+</span><span data-line="210">        <span class="s2">"icons"</span><span class="p">:</span> <span class="n">icons</span><span class="p">,</span>
+</span><span data-line="211">    <span class="p">}</span></div>
+
+</span><span data-line="212">
+</span><span data-line="213">
+</span><span data-line="214"><span class="c1">#: What the served pages get in their ``&lt;head&gt;``: the manifest and the icon.</span>
+</span><span data-line="215"><span class="n">HEAD_LINKS</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="216">    <span class="s1">'&lt;link rel="manifest" href="/manifest.webmanifest"&gt;'</span>
+</span><span data-line="217">    <span class="s1">'&lt;link rel="icon" href="/icon.svg" type="image/svg+xml"&gt;'</span>
+</span><span data-line="218">    <span class="s1">'&lt;link rel="apple-touch-icon" href="/icon-192.png"&gt;'</span>
+</span><span data-line="219"><span class="p">)</span>
+</span><span data-line="220">
+</span><span data-line="221">
+<div class="viewcode-block" id="with_head_links">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.with_head_links">[docs]</a>
+</span><span data-line="222"><span class="k">def</span><span class="w"> </span><span class="nf">with_head_links</span><span class="p">(</span><span class="n">page</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">links</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">HEAD_LINKS</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="223"><span class="w">    </span><span class="sd">"""``page`` with ``links`` just before its ``&lt;/head&gt;``, else after ``&lt;head&gt;``, else first.</span>
+</span><span data-line="224">
+</span><span data-line="225"><span class="sd">    &gt;&gt;&gt; with_head_links("&lt;html&gt;&lt;head&gt;&lt;title&gt;t&lt;/title&gt;&lt;/head&gt;&lt;/html&gt;", "&lt;L&gt;")</span>
+</span><span data-line="226"><span class="sd">    '&lt;html&gt;&lt;head&gt;&lt;title&gt;t&lt;/title&gt;&lt;L&gt;&lt;/head&gt;&lt;/html&gt;'</span>
+</span><span data-line="227"><span class="sd">    &gt;&gt;&gt; with_head_links("&lt;p&gt;no head&lt;/p&gt;", "&lt;L&gt;")</span>
+</span><span data-line="228"><span class="sd">    '&lt;L&gt;&lt;p&gt;no head&lt;/p&gt;'</span>
+</span><span data-line="229"><span class="sd">    """</span>
+</span><span data-line="230">    <span class="n">lower</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="231">    <span class="n">at</span> <span class="o">=</span> <span class="n">lower</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"&lt;/head&gt;"</span><span class="p">)</span>
+</span><span data-line="232">    <span class="k">if</span> <span class="n">at</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="233">        <span class="n">opened</span> <span class="o">=</span> <span class="n">lower</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"&lt;head"</span><span class="p">)</span>
+</span><span data-line="234">        <span class="n">at</span> <span class="o">=</span> <span class="n">lower</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"&gt;"</span><span class="p">,</span> <span class="n">opened</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">opened</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="mi">0</span>
+</span><span data-line="235">    <span class="k">return</span> <span class="n">page</span><span class="p">[:</span><span class="n">at</span><span class="p">]</span> <span class="o">+</span> <span class="n">links</span> <span class="o">+</span> <span class="n">page</span><span class="p">[</span><span class="n">at</span><span class="p">:]</span></div>
+
+</span><span data-line="236">
+</span><span data-line="237">
+<div class="viewcode-block" id="missing_page">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.missing_page">[docs]</a>
+</span><span data-line="238"><span class="k">def</span><span class="w"> </span><span class="nf">missing_page</span><span class="p">(</span><span class="n">tool</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">extra</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="239"><span class="w">    </span><span class="sd">"""A page for a route whose tool is not installed here, saying how to install it."""</span>
+</span><span data-line="240">    <span class="n">said</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"&lt;p&gt;&lt;code&gt;</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">why</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/code&gt;&lt;/p&gt;"</span> <span class="k">if</span> <span class="n">why</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="241">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="242">        <span class="sa">f</span><span class="s2">"&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;title&gt;</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">tool</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/title&gt;&lt;/head&gt;&lt;body&gt;"</span>
+</span><span data-line="243">        <span class="sa">f</span><span class="s2">"&lt;h1&gt;</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">tool</span><span class="p">)</span><span class="si">}</span><span class="s2"> is not available here&lt;/h1&gt;</span><span class="si">{</span><span class="n">said</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="244">        <span class="sa">f</span><span class="s2">"&lt;p&gt;Install it beside crowsnest: &lt;code&gt;pip install </span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">extra</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/code&gt;, "</span>
+</span><span data-line="245">        <span class="s1">'then restart &lt;code&gt;crowsnest serve&lt;/code&gt;. &lt;a href="/"&gt;Back&lt;/a&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;'</span>
+</span><span data-line="246">    <span class="p">)</span></div>
+
+</span><span data-line="247">
+</span><span data-line="248">
+<div class="viewcode-block" id="making_page">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.making_page">[docs]</a>
+</span><span data-line="249"><span class="k">def</span><span class="w"> </span><span class="nf">making_page</span><span class="p">(</span><span class="n">tool</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">every</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">MAKING_RELOAD_S</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="250"><span class="w">    </span><span class="sd">"""A page saying ``tool``'s page is being made; it reloads itself every ``every`` s."""</span>
+</span><span data-line="251">    <span class="n">shown</span> <span class="o">=</span> <span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">tool</span><span class="p">)</span>
+</span><span data-line="252">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="253">        <span class="sa">f</span><span class="s1">'&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta http-equiv="refresh" content="</span><span class="si">{</span><span class="n">every</span><span class="si">}</span><span class="s1">"&gt;'</span>
+</span><span data-line="254">        <span class="sa">f</span><span class="s2">"&lt;title&gt;</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">&lt;/title&gt;&lt;/head&gt;&lt;body&gt;&lt;h1&gt;Making the </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2"> page&lt;/h1&gt;"</span>
+</span><span data-line="255">        <span class="s2">"&lt;p&gt;It asks GitHub, which can take a minute. This page reloads itself.&lt;/p&gt;"</span>
+</span><span data-line="256">        <span class="s2">"&lt;/body&gt;&lt;/html&gt;"</span>
+</span><span data-line="257">    <span class="p">)</span></div>
+
+</span><span data-line="258">
+</span><span data-line="259">
+<div class="viewcode-block" id="dflt_relations">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.dflt_relations">[docs]</a>
+</span><span data-line="260"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_relations</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="261"><span class="w">    </span><span class="sd">"""The relations page, made now, its navigation pointing at this app's pages."""</span>
+</span><span data-line="262">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
+</span><span data-line="263">
+</span><span data-line="264">    <span class="k">return</span> <span class="n">tools</span><span class="o">.</span><span class="n">relations_page</span><span class="p">(</span><span class="n">nav</span><span class="o">=</span><span class="n">NAV</span><span class="p">)[</span><span class="s2">"html"</span><span class="p">]</span></div>
+
+</span><span data-line="265">
+</span><span data-line="266">
+<div class="viewcode-block" id="dflt_loops">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.dflt_loops">[docs]</a>
+</span><span data-line="267"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_loops</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="268"><span class="w">    </span><span class="sd">"""The openloops dashboard, made now (it asks GitHub through ``gh``)."""</span>
+</span><span data-line="269">    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">loops_tools</span>
+</span><span data-line="270">
+</span><span data-line="271">    <span class="k">return</span> <span class="n">loops_tools</span><span class="o">.</span><span class="n">dashboard</span><span class="p">()[</span><span class="s2">"html"</span><span class="p">]</span></div>
+
+</span><span data-line="272">
+</span><span data-line="273">
+<div class="viewcode-block" id="dflt_annals">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.dflt_annals">[docs]</a>
+</span><span data-line="274"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_annals</span><span class="p">():</span>
+</span><span data-line="275"><span class="w">    </span><span class="sd">"""annals' own app, mounted at ``/annals``, linking back to the other pages; ``None``</span>
+</span><span data-line="276"><span class="sd">    when annals is not installed."""</span>
+</span><span data-line="277">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="278">        <span class="kn">from</span><span class="w"> </span><span class="nn">annals.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">mk_app</span> <span class="k">as</span> <span class="n">annals_app</span>
+</span><span data-line="279">    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+</span><span data-line="280">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="281">    <span class="n">links</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"label"</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span> <span class="s2">"href"</span><span class="p">:</span> <span class="n">href</span><span class="p">}</span> <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">href</span> <span class="ow">in</span> <span class="n">NAV</span> <span class="k">if</span> <span class="n">href</span> <span class="o">!=</span> <span class="s2">"/annals/"</span><span class="p">]</span>
+</span><span data-line="282">    <span class="k">return</span> <span class="n">annals_app</span><span class="p">(</span><span class="n">base_path</span><span class="o">=</span><span class="s2">"/annals"</span><span class="p">,</span> <span class="n">links</span><span class="o">=</span><span class="n">links</span><span class="p">)</span></div>
+
+</span><span data-line="283">
+</span><span data-line="284">
+</span><span data-line="285"><span class="k">def</span><span class="w"> </span><span class="nf">_in_thread</span><span class="p">(</span><span class="n">work</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="286">    <span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">work</span><span class="p">,</span> <span class="n">daemon</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"crowsnest-serve-page"</span><span class="p">)</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</span><span data-line="287">
+</span><span data-line="288">
+</span><span data-line="289"><span class="k">def</span><span class="w"> </span><span class="nf">_kept</span><span class="p">(</span>
+</span><span data-line="290">    <span class="n">make</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="291">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="292">    <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+</span><span data-line="293">    <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">],</span>
+</span><span data-line="294">    <span class="n">wait_s</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+</span><span data-line="295">    <span class="n">start</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Callable</span><span class="p">[[],</span> <span class="kc">None</span><span class="p">]],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">_in_thread</span><span class="p">,</span>
+</span><span data-line="296">    <span class="n">deadline_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">MAKE_DEADLINE_S</span><span class="p">,</span>
+</span><span data-line="297"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+</span><span data-line="298"><span class="w">    </span><span class="sd">"""``make``'s page, kept ``seconds``, and never a long wait (#582: the openloops</span>
+</span><span data-line="299"><span class="sd">    dashboard took 56 s to make). Past ``seconds`` the kept page is still served while</span>
+</span><span data-line="300"><span class="sd">    ``start`` makes a fresh one, one at a time; one that has run ``deadline_s`` is given</span>
+</span><span data-line="301"><span class="sd">    up for a new try (a hung ``gh`` must not freeze the page). With no page yet a request</span>
+</span><span data-line="302"><span class="sd">    waits up to ``wait_s`` for the first, then gets ``None`` (its route says the page is</span>
+</span><span data-line="303"><span class="sd">    being made). A failure with no page to show is raised to the request that finds it,</span>
+</span><span data-line="304"><span class="sd">    once; with a page, the page stays and the next request past ``seconds`` tries again.</span>
+</span><span data-line="305"><span class="sd">    The page states when it was made, so a kept copy never passes for a new one."""</span>
+</span><span data-line="306">    <span class="n">lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">RLock</span><span class="p">()</span>
+</span><span data-line="307">    <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="308">        <span class="s2">"page"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="309">        <span class="s2">"at"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="310">        <span class="s2">"error"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="311">        <span class="s2">"making"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="312">        <span class="s2">"since"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+</span><span data-line="313">        <span class="s2">"given_up"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="314">    <span class="p">}</span>
+</span><span data-line="315">
+</span><span data-line="316">    <span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span><span class="n">done</span><span class="p">:</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="317">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="318">            <span class="n">page</span> <span class="o">=</span> <span class="n">make</span><span class="p">()</span>
+</span><span data-line="319">        <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a thread's SystemExit would vanish</span>
+</span><span data-line="320">            <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span data-line="321">                <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="ow">is</span> <span class="n">done</span><span class="p">:</span>
+</span><span data-line="322">                    <span class="n">state</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="323">                        <span class="n">exc</span>
+</span><span data-line="324">                        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="ne">Exception</span><span class="p">)</span>
+</span><span data-line="325">                        <span class="k">else</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> while making the page"</span><span class="p">)</span>
+</span><span data-line="326">                    <span class="p">)</span>
+</span><span data-line="327">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="328">            <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span data-line="329">                <span class="c1"># a run given up for a newer one must not put its older page back</span>
+</span><span data-line="330">                <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="ow">is</span> <span class="n">done</span> <span class="ow">or</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="331">                    <span class="n">state</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">page</span><span class="o">=</span><span class="n">page</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">clock</span><span class="p">(),</span> <span class="n">error</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="332">        <span class="k">finally</span><span class="p">:</span>
+</span><span data-line="333">            <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span data-line="334">                <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="ow">is</span> <span class="n">done</span><span class="p">:</span>
+</span><span data-line="335">                    <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="336">            <span class="n">done</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
+</span><span data-line="337">
+</span><span data-line="338">    <span class="k">def</span><span class="w"> </span><span class="nf">making</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">:</span>
+</span><span data-line="339">        <span class="n">running</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span>
+</span><span data-line="340">        <span class="k">if</span> <span class="n">running</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">state</span><span class="p">[</span><span class="s2">"since"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">deadline_s</span><span class="p">:</span>
+</span><span data-line="341">            <span class="k">return</span> <span class="n">running</span>
+</span><span data-line="342">        <span class="n">given_up</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"given_up"</span><span class="p">)</span>
+</span><span data-line="343">        <span class="k">if</span> <span class="n">running</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">given_up</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">given_up</span><span class="o">.</span><span class="n">is_set</span><span class="p">():</span>
+</span><span data-line="344">            <span class="k">return</span> <span class="n">running</span>  <span class="c1"># two hung tries at once is enough: no thread pile-up</span>
+</span><span data-line="345">        <span class="n">state</span><span class="p">[</span><span class="s2">"given_up"</span><span class="p">]</span> <span class="o">=</span> <span class="n">running</span>
+</span><span data-line="346">        <span class="n">done</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
+</span><span data-line="347">        <span class="n">state</span><span class="p">[</span><span class="s2">"since"</span><span class="p">]</span> <span class="o">=</span> <span class="n">clock</span><span class="p">()</span>
+</span><span data-line="348">        <span class="n">start</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">refresh</span><span class="p">(</span><span class="n">done</span><span class="p">))</span>
+</span><span data-line="349">        <span class="k">return</span> <span class="n">done</span>
+</span><span data-line="350">
+</span><span data-line="351">    <span class="k">def</span><span class="w"> </span><span class="nf">failed</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="ne">Exception</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="352">        <span class="n">error</span><span class="p">,</span> <span class="n">state</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"error"</span><span class="p">],</span> <span class="kc">None</span>
+</span><span data-line="353">        <span class="k">return</span> <span class="n">error</span> <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="354">
+</span><span data-line="355">    <span class="k">def</span><span class="w"> </span><span class="nf">page</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="356">        <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span data-line="357">            <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">state</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">seconds</span><span class="p">:</span>
+</span><span data-line="358">                <span class="k">return</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span>
+</span><span data-line="359">            <span class="k">if</span> <span class="p">(</span><span class="n">error</span> <span class="o">:=</span> <span class="n">failed</span><span class="p">())</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="360">                <span class="k">raise</span> <span class="n">error</span>
+</span><span data-line="361">            <span class="n">done</span> <span class="o">=</span> <span class="n">making</span><span class="p">()</span>
+</span><span data-line="362">            <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="363">                <span class="k">return</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span>
+</span><span data-line="364">        <span class="n">done</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">wait_s</span><span class="p">)</span>
+</span><span data-line="365">        <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span data-line="366">            <span class="k">if</span> <span class="p">(</span><span class="n">error</span> <span class="o">:=</span> <span class="n">failed</span><span class="p">())</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="367">                <span class="k">raise</span> <span class="n">error</span>
+</span><span data-line="368">            <span class="k">return</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span>
+</span><span data-line="369">
+</span><span data-line="370">    <span class="k">return</span> <span class="n">page</span>
+</span><span data-line="371">
+</span><span data-line="372">
+<div class="viewcode-block" id="mk_app">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.mk_app">[docs]</a>
+</span><span data-line="373"><span class="k">def</span><span class="w"> </span><span class="nf">mk_app</span><span class="p">(</span>
+</span><span data-line="374">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="375">    <span class="n">relations</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="376">    <span class="n">loops</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="377">    <span class="n">annals</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="378">    <span class="n">loops_cache_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">LOOPS_CACHE_S</span><span class="p">,</span>
+</span><span data-line="379">    <span class="n">loops_wait_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">LOOPS_FIRST_WAIT_S</span><span class="p">,</span>
+</span><span data-line="380">    <span class="n">start</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Callable</span><span class="p">[[],</span> <span class="kc">None</span><span class="p">]],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">_in_thread</span><span class="p">,</span>
+</span><span data-line="381">    <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">,</span>
+</span><span data-line="382">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">APP_NAME</span><span class="p">,</span>
+</span><span data-line="383">    <span class="n">allowed_hosts</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="384"><span class="p">):</span>
+</span><span data-line="385"><span class="w">    </span><span class="sd">"""The local app (#582). ``relations`` and ``loops`` are ``() -&gt; html`` (defaults:</span>
+</span><span data-line="386"><span class="sd">    :func:`dflt_relations`, :func:`dflt_loops`); ``annals`` is annals' app, whose routes</span>
+</span><span data-line="387"><span class="sd">    carry ``/annals`` (default :func:`dflt_annals`; ``False``: none). A renderer that</span>
+</span><span data-line="388"><span class="sd">    raises answers its route with a 500 page naming the error, never a crash of the app.</span>
+</span><span data-line="389">
+</span><span data-line="390"><span class="sd">    Every request, annals' included, must name a loopback host or one of</span>
+</span><span data-line="391"><span class="sd">    ``allowed_hosts`` (:func:`host_allowed`: a page elsewhere that points its own name</span>
+</span><span data-line="392"><span class="sd">    here gets 400), and every answer carries :data:`PRIVATE_HEADERS`."""</span>
+</span><span data-line="393">    <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">FastAPI</span>
+</span><span data-line="394">    <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi.responses</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="395">        <span class="n">HTMLResponse</span><span class="p">,</span>
+</span><span data-line="396">        <span class="n">JSONResponse</span><span class="p">,</span>
+</span><span data-line="397">        <span class="n">PlainTextResponse</span><span class="p">,</span>
+</span><span data-line="398">        <span class="n">RedirectResponse</span><span class="p">,</span>
+</span><span data-line="399">        <span class="n">Response</span><span class="p">,</span>
+</span><span data-line="400">    <span class="p">)</span>
+</span><span data-line="401">
+</span><span data-line="402">    <span class="n">app</span> <span class="o">=</span> <span class="n">FastAPI</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">docs_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">redoc_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">openapi_url</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="403">    <span class="n">allowed</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">allowed_hosts</span><span class="p">)</span>
+</span><span data-line="404">    <span class="n">mounted</span> <span class="o">=</span> <span class="n">dflt_annals</span><span class="p">()</span> <span class="k">if</span> <span class="n">annals</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">annals</span> <span class="ow">or</span> <span class="kc">None</span>
+</span><span data-line="405">    <span class="n">annals_why</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">annals</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span> <span class="k">else</span> <span class="n">ANNALS_OFF</span>
+</span><span data-line="406">
+</span><span data-line="407">    <span class="nd">@app</span><span class="o">.</span><span class="n">middleware</span><span class="p">(</span><span class="s2">"http"</span><span class="p">)</span>
+</span><span data-line="408">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">private</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">call_next</span><span class="p">):</span>
+</span><span data-line="409">        <span class="k">if</span> <span class="ow">not</span> <span class="n">host_allowed</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"host"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="n">allowed</span><span class="p">):</span>
+</span><span data-line="410">            <span class="n">answer</span> <span class="o">=</span> <span class="n">PlainTextResponse</span><span class="p">(</span><span class="s2">"not a host this app answers to"</span><span class="p">,</span> <span class="mi">400</span><span class="p">)</span>
+</span><span data-line="411">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="412">            <span class="n">answer</span> <span class="o">=</span> <span class="k">await</span> <span class="n">call_next</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+</span><span data-line="413">        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">mounted</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">request</span><span class="o">.</span><span class="n">url</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">ANNALS_PATH</span><span class="p">)):</span>
+</span><span data-line="414">            <span class="c1"># annals' answers keep annals' own headers: it frames its documents, and its</span>
+</span><span data-line="415">            <span class="c1"># raw files carry a sandbox that must not be replaced (#582 review 2)</span>
+</span><span data-line="416">            <span class="n">answer</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">PRIVATE_HEADERS</span><span class="p">)</span>
+</span><span data-line="417">        <span class="k">return</span> <span class="n">answer</span>
+</span><span data-line="418">
+</span><span data-line="419">    <span class="n">make_relations</span> <span class="o">=</span> <span class="n">relations</span> <span class="ow">or</span> <span class="n">dflt_relations</span>
+</span><span data-line="420">    <span class="n">make_loops</span> <span class="o">=</span> <span class="n">_kept</span><span class="p">(</span>
+</span><span data-line="421">        <span class="n">loops</span> <span class="ow">or</span> <span class="n">dflt_loops</span><span class="p">,</span>
+</span><span data-line="422">        <span class="n">seconds</span><span class="o">=</span><span class="n">loops_cache_s</span><span class="p">,</span>
+</span><span data-line="423">        <span class="n">clock</span><span class="o">=</span><span class="n">clock</span><span class="p">,</span>
+</span><span data-line="424">        <span class="n">wait_s</span><span class="o">=</span><span class="n">loops_wait_s</span><span class="p">,</span>
+</span><span data-line="425">        <span class="n">start</span><span class="o">=</span><span class="n">start</span><span class="p">,</span>
+</span><span data-line="426">    <span class="p">)</span>
+</span><span data-line="427">
+</span><span data-line="428">    <span class="k">def</span><span class="w"> </span><span class="nf">page_of</span><span class="p">(</span><span class="n">make</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">],</span> <span class="n">tool</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">extra</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">HTMLResponse</span><span class="p">:</span>
+</span><span data-line="429">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="430">            <span class="n">page</span> <span class="o">=</span> <span class="n">make</span><span class="p">()</span>
+</span><span data-line="431">        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="432">            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span><span class="n">missing_page</span><span class="p">(</span><span class="n">tool</span><span class="p">,</span> <span class="n">extra</span><span class="o">=</span><span class="n">extra</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)),</span> <span class="mi">503</span><span class="p">)</span>
+</span><span data-line="433">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- one page failing is that page's answer</span>
+</span><span data-line="434">            <span class="n">said</span> <span class="o">=</span> <span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="435">            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span>
+</span><span data-line="436">                <span class="n">with_head_links</span><span class="p">(</span>
+</span><span data-line="437">                    <span class="sa">f</span><span class="s2">"&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;title&gt;</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">tool</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/title&gt;"</span>
+</span><span data-line="438">                    <span class="sa">f</span><span class="s2">"&lt;/head&gt;&lt;body&gt;&lt;h1&gt;</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">tool</span><span class="p">)</span><span class="si">}</span><span class="s2"> could not be made&lt;/h1&gt;"</span>
+</span><span data-line="439">                    <span class="sa">f</span><span class="s2">"&lt;p&gt;&lt;code&gt;</span><span class="si">{</span><span class="n">said</span><span class="si">}</span><span class="s2">&lt;/code&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;"</span>
+</span><span data-line="440">                <span class="p">),</span>
+</span><span data-line="441">                <span class="mi">500</span><span class="p">,</span>
+</span><span data-line="442">            <span class="p">)</span>
+</span><span data-line="443">        <span class="k">if</span> <span class="n">page</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="444">            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span><span class="n">with_head_links</span><span class="p">(</span><span class="n">making_page</span><span class="p">(</span><span class="n">tool</span><span class="p">)),</span> <span class="mi">202</span><span class="p">)</span>
+</span><span data-line="445">        <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span><span class="n">with_head_links</span><span class="p">(</span><span class="n">page</span><span class="p">))</span>
+</span><span data-line="446">
+</span><span data-line="447">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">],</span> <span class="n">response_class</span><span class="o">=</span><span class="n">HTMLResponse</span><span class="p">)</span>
+</span><span data-line="448">    <span class="k">def</span><span class="w"> </span><span class="nf">relations_route</span><span class="p">():</span>
+</span><span data-line="449">        <span class="k">return</span> <span class="n">page_of</span><span class="p">(</span><span class="n">make_relations</span><span class="p">,</span> <span class="s2">"relations"</span><span class="p">,</span> <span class="s2">"crowsnest"</span><span class="p">)</span>
+</span><span data-line="450">
+</span><span data-line="451">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/loops"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">],</span> <span class="n">include_in_schema</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="452">    <span class="k">def</span><span class="w"> </span><span class="nf">loops_bare</span><span class="p">():</span>
+</span><span data-line="453">        <span class="k">return</span> <span class="n">RedirectResponse</span><span class="p">(</span><span class="s2">"/loops/"</span><span class="p">)</span>
+</span><span data-line="454">
+</span><span data-line="455">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/loops/"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">],</span> <span class="n">response_class</span><span class="o">=</span><span class="n">HTMLResponse</span><span class="p">)</span>
+</span><span data-line="456">    <span class="k">def</span><span class="w"> </span><span class="nf">loops_route</span><span class="p">():</span>
+</span><span data-line="457">        <span class="k">return</span> <span class="n">page_of</span><span class="p">(</span><span class="n">make_loops</span><span class="p">,</span> <span class="s2">"open loops"</span><span class="p">,</span> <span class="s2">"openloops"</span><span class="p">)</span>
+</span><span data-line="458">
+</span><span data-line="459">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/manifest.webmanifest"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">])</span>
+</span><span data-line="460">    <span class="k">def</span><span class="w"> </span><span class="nf">manifest_route</span><span class="p">():</span>
+</span><span data-line="461">        <span class="k">return</span> <span class="n">JSONResponse</span><span class="p">(</span><span class="n">manifest</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">),</span> <span class="n">media_type</span><span class="o">=</span><span class="s2">"application/manifest+json"</span><span class="p">)</span>
+</span><span data-line="462">
+</span><span data-line="463">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/icon.svg"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">])</span>
+</span><span data-line="464">    <span class="k">def</span><span class="w"> </span><span class="nf">svg_route</span><span class="p">():</span>
+</span><span data-line="465">        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">svg_icon</span><span class="p">(),</span> <span class="n">media_type</span><span class="o">=</span><span class="s2">"image/svg+xml"</span><span class="p">)</span>
+</span><span data-line="466">
+</span><span data-line="467">    <span class="k">for</span> <span class="n">size</span> <span class="ow">in</span> <span class="n">ICON_SIZES</span><span class="p">:</span>
+</span><span data-line="468">
+</span><span data-line="469">        <span class="k">def</span><span class="w"> </span><span class="nf">png_route</span><span class="p">(</span><span class="n">size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">size</span><span class="p">):</span>
+</span><span data-line="470">            <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">png_icon</span><span class="p">(</span><span class="n">size</span><span class="p">),</span> <span class="n">media_type</span><span class="o">=</span><span class="s2">"image/png"</span><span class="p">)</span>
+</span><span data-line="471">
+</span><span data-line="472">        <span class="n">app</span><span class="o">.</span><span class="n">add_api_route</span><span class="p">(</span><span class="sa">f</span><span class="s2">"/icon-</span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2">.png"</span><span class="p">,</span> <span class="n">png_route</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">])</span>
+</span><span data-line="473">
+</span><span data-line="474">    <span class="k">if</span> <span class="n">mounted</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="475">
+</span><span data-line="476">        <span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/annals/"</span><span class="p">,</span> <span class="n">response_class</span><span class="o">=</span><span class="n">HTMLResponse</span><span class="p">)</span>
+</span><span data-line="477">        <span class="k">def</span><span class="w"> </span><span class="nf">annals_missing</span><span class="p">():</span>
+</span><span data-line="478">            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span>
+</span><span data-line="479">                <span class="n">missing_page</span><span class="p">(</span><span class="s2">"annals"</span><span class="p">,</span> <span class="n">extra</span><span class="o">=</span><span class="s2">"annals"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="n">annals_why</span><span class="p">),</span> <span class="mi">503</span>
+</span><span data-line="480">            <span class="p">)</span>
+</span><span data-line="481">
+</span><span data-line="482">        <span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/annals"</span><span class="p">,</span> <span class="n">include_in_schema</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="483">        <span class="k">def</span><span class="w"> </span><span class="nf">annals_bare</span><span class="p">():</span>
+</span><span data-line="484">            <span class="k">return</span> <span class="n">RedirectResponse</span><span class="p">(</span><span class="s2">"/annals/"</span><span class="p">)</span>
+</span><span data-line="485">
+</span><span data-line="486">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="487">        <span class="c1"># annals' app routes under its own base path (``/annals/...``), so it is mounted</span>
+</span><span data-line="488">        <span class="c1"># at the root, last: this app's routes above answer first, and every other path</span>
+</span><span data-line="489">        <span class="c1"># is annals'.</span>
+</span><span data-line="490">        <span class="n">app</span><span class="o">.</span><span class="n">mount</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">mounted</span><span class="p">)</span>
+</span><span data-line="491">    <span class="k">return</span> <span class="n">app</span></div>
+
+</span><span data-line="492">
+</span><span data-line="493">
+<div class="viewcode-block" id="address">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.address">[docs]</a>
+</span><span data-line="494"><span class="k">def</span><span class="w"> </span><span class="nf">address</span><span class="p">(</span><span class="n">host</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="495"><span class="w">    </span><span class="sd">"""Where the app answers.</span>
+</span><span data-line="496">
+</span><span data-line="497"><span class="sd">    &gt;&gt;&gt; address("127.0.0.1", 8765), address("::1", 80)</span>
+</span><span data-line="498"><span class="sd">    ('http://127.0.0.1:8765/', 'http://[::1]:80/')</span>
+</span><span data-line="499"><span class="sd">    """</span>
+</span><span data-line="500">    <span class="n">shown</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">host</span><span class="si">}</span><span class="s2">]"</span> <span class="k">if</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">host</span> <span class="k">else</span> <span class="n">host</span>
+</span><span data-line="501">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"http://</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">port</span><span class="si">}</span><span class="s2">/"</span></div>
+
+</span><span data-line="502">
+</span><span data-line="503">
+<div class="viewcode-block" id="serve">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.serve">[docs]</a>
+</span><span data-line="504"><span class="k">def</span><span class="w"> </span><span class="nf">serve</span><span class="p">(</span>
+</span><span data-line="505">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="506">    <span class="n">host</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_HOST</span><span class="p">,</span>
+</span><span data-line="507">    <span class="n">port</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_PORT</span><span class="p">,</span>
+</span><span data-line="508">    <span class="n">beyond_loopback</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="509">    <span class="n">allowed_hosts</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="510">    <span class="n">app</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="511">    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="512">    <span class="n">announce</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="nb">print</span><span class="p">,</span>
+</span><span data-line="513"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="514"><span class="w">    </span><span class="sd">"""Run the app until interrupted; ``announce`` says where first. ``run`` is</span>
+</span><span data-line="515"><span class="sd">    ``uvicorn.run`` unless given (a test passes its own).</span>
+</span><span data-line="516">
+</span><span data-line="517"><span class="sd">    Beyond loopback (``beyond_loopback``) the app answers only the names in</span>
+</span><span data-line="518"><span class="sd">    ``allowed_hosts`` besides loopback ones, and annals is left out: annals refuses to be</span>
+</span><span data-line="519"><span class="sd">    served open beyond loopback without its own login, and this app has none."""</span>
+</span><span data-line="520">    <span class="n">host</span> <span class="o">=</span> <span class="n">check_host</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">beyond_loopback</span><span class="o">=</span><span class="n">beyond_loopback</span><span class="p">)</span>
+</span><span data-line="521">    <span class="k">if</span> <span class="n">allowed_hosts</span> <span class="ow">and</span> <span class="n">_is_loopback</span><span class="p">(</span><span class="n">host</span><span class="p">):</span>
+</span><span data-line="522">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="523">            <span class="s2">"--allow-host is for --beyond-loopback with another --host; a proxy in front "</span>
+</span><span data-line="524">            <span class="s2">"of a loopback bind should send Host: 127.0.0.1 (annals would otherwise be "</span>
+</span><span data-line="525">            <span class="s2">"open to it without a login)"</span>
+</span><span data-line="526">        <span class="p">)</span>
+</span><span data-line="527">    <span class="k">if</span> <span class="n">run</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="528">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="529">            <span class="kn">import</span><span class="w"> </span><span class="nn">uvicorn</span>
+</span><span data-line="530">        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="531">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="532">                <span class="s2">"crowsnest serve needs the local extra: pip install 'crowsnest[local]'"</span>
+</span><span data-line="533">            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+</span><span data-line="534">        <span class="n">run</span> <span class="o">=</span> <span class="n">uvicorn</span><span class="o">.</span><span class="n">run</span>
+</span><span data-line="535">    <span class="k">if</span> <span class="n">app</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="536">        <span class="n">here</span> <span class="o">=</span> <span class="n">_is_loopback</span><span class="p">(</span><span class="n">host</span><span class="p">)</span>
+</span><span data-line="537">        <span class="n">app</span> <span class="o">=</span> <span class="n">mk_app</span><span class="p">(</span>
+</span><span data-line="538">            <span class="n">annals</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">here</span> <span class="k">else</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="539">            <span class="n">allowed_hosts</span><span class="o">=</span><span class="p">()</span> <span class="k">if</span> <span class="n">here</span> <span class="k">else</span> <span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="o">*</span><span class="n">allowed_hosts</span><span class="p">),</span>
+</span><span data-line="540">        <span class="p">)</span>
+</span><span data-line="541">    <span class="n">announce</span><span class="p">(</span><span class="sa">f</span><span class="s2">"crowsnest: serving </span><span class="si">{</span><span class="n">address</span><span class="p">(</span><span class="n">host</span><span class="p">,</span><span class="w"> </span><span class="n">port</span><span class="p">)</span><span class="si">}</span><span class="s2"> (Ctrl-C stops it)"</span><span class="p">)</span>
+</span><span data-line="542">    <span class="n">run</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">host</span><span class="o">=</span><span class="n">host</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="n">port</span><span class="p">,</span> <span class="n">log_level</span><span class="o">=</span><span class="s2">"warning"</span><span class="p">)</span></div>
+
+</span></pre></div>
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../../_static/documentation_options.js?v=cd446a18"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script></body>
+</html>

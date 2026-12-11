@@ -1,0 +1,40 @@
+crowsnest.local\_app
+====================
+
+.. automodule:: crowsnest.local_app
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      LOOPS_CACHE_S
+      LOOPS_FIRST_WAIT_S
+      MAKING_RELOAD_S
+      MAKE_DEADLINE_S
+      ANNALS_PATH
+      ANNALS_OFF
+      NAV
+      PRIVATE_HEADERS
+      HEAD_LINKS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      address
+      check_host
+      dflt_annals
+      dflt_loops
+      dflt_relations
+      host_allowed
+      host_of
+      making_page
+      manifest
+      missing_page
+      mk_app
+      png_icon
+      serve
+      svg_icon
+      with_head_links
+   

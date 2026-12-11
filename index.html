@@ -106,6 +106,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.lineage.html">crowsnest.lineage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.links.html">crowsnest.links</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.local_app.html">crowsnest.local_app</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.locks.html">crowsnest.locks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.mdlite.html">crowsnest.mdlite</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.memory.html">crowsnest.memory</a></li>
@@ -189,6 +190,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li><a class="reference internal" href="#a-page-that-stays-fresh-without-a-session">A page that stays fresh without a session</a></li>
+<li><a class="reference internal" href="#the-pages-live-as-an-app-on-this-machine">The pages, live, as an app on this machine</a></li>
 <li><a class="reference internal" href="#being-told-instead-of-polling">Being told instead of polling</a></li>
 <li><a class="reference internal" href="#the-event-log-and-messaging-from-anywhere">The event log, and messaging from anywhere</a><ul>
 <li><a class="reference internal" href="#a-connector-that-speaks-for-you-one-yes-and-a-canary">A connector that speaks for you: one yes, and a canary</a></li>
@@ -695,6 +697,15 @@ data-aria-dark="Switch to auto color mode">
 </div>
 <p>A session that no value matches is placed by its repository’s owner. Failing that, it takes the theme of the session that started it, then the repository most of its references point at, and otherwise lands in <code class="docutils literal notranslate"><span class="pre">unthemed</span></code>. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">groups</span></code> prints the result.</p>
 </section>
+<section id="the-pages-live-as-an-app-on-this-machine">
+<h2>The pages, live, as an app on this machine<a class="headerlink" href="#the-pages-live-as-an-app-on-this-machine" title="Link to this heading">#</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'crowsnest[local]'</span>
+</span><span data-line="2">crowsnest<span class="w"> </span>serve<span class="w">            </span><span class="c1"># http://127.0.0.1:8765/ , then the browser's "Install as app"</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">serve</span></code> is one local web app for the fleet’s pages, each made by its own tool when you open it: the relations page at <code class="docutils literal notranslate"><span class="pre">/</span></code>, annals at <code class="docutils literal notranslate"><span class="pre">/annals/</span></code> (its own app, mounted), and the openloops dashboard at <code class="docutils literal notranslate"><span class="pre">/loops/</span></code>. The dashboard asks GitHub and takes about a minute to make, so it is kept a minute and an older copy is shown while a fresh one is made; a first visit says it is on its way and reloads itself. The app carries a web-app manifest and icons, so the browser installs it as a shortcut that opens the relations page. A tool that is not installed answers its page with how to install it.</p>
+<p>It listens on <code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code> only, and answers only a request that names a loopback host: the pages hold your sessions’ words and nothing here asks who is reading, and a web page elsewhere could otherwise point its own name at this port (DNS rebinding) and read them. Its own pages are never kept in the browser’s cache or shown in another site’s frame; annals’ pages keep annals’ own rules. Another <code class="docutils literal notranslate"><span class="pre">--host</span></code> is refused unless you add <code class="docutils literal notranslate"><span class="pre">--beyond-loopback</span></code>; the app then answers that host and the names you give with <code class="docutils literal notranslate"><span class="pre">--allow-host</span></code>, and leaves annals out, since annals refuses to be served open without its own login.</p>
+</section>
 <section id="being-told-instead-of-polling">
 <h2>Being told instead of polling<a class="headerlink" href="#being-told-instead-of-polling" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span></code> notices a change within a poll and has to read a transcript to guess why. Claude Code knows both exactly and immediately, and will say so — if you give it a line to say it on:</p>
@@ -912,7 +923,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-10 06:23 UTC from <a href="https://github.com/addaix/crowsnest/commit/8134bf83489beebca94c2075b1a72fe4edfcb8ee">8134bf8</a> (main) · crowsnest 0.0.337 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-11 01:58 UTC from <a href="https://github.com/addaix/crowsnest/commit/9aa00561b684a26a3d75534c6a80bb0976deaf1d">9aa0056</a> (main) · crowsnest 0.0.338 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -947,7 +958,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=255ec9da"></script>
+      <script src="_static/documentation_options.js?v=cd446a18"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

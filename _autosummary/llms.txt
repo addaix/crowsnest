@@ -46,6 +46,7 @@
 - [crowsnest.lineage](crowsnest.lineage.html.md): Who started whom: the spawn graph, as data.
 - [crowsnest.links](crowsnest.links.html.md): References in a session’s own words, turned into links you can click.
 - [crowsnest.live](crowsnest.live.html.md): What a published page may know about the sessions &#42;now&#42;: one small document, and a recap.
+- [crowsnest.local_app](crowsnest.local_app.html.md): One local web app for the fleet’s pages, live, installable as an app (#582).
 - [crowsnest.locks](crowsnest.locks.html.md): One process at a time: a non-blocking file lock for a tick (the lander, a cadence).
 - [crowsnest.mdlite](crowsnest.mdlite.html.md): A small, safe markdown to HTML renderer for a session’s reply (#234).
 - [crowsnest.memory](crowsnest.memory.html.md): What each live session holds in memory: its process tree’s resident size (#516).
