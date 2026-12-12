@@ -5,7 +5,8 @@ change says so in its description, ``Depends-On: owner/lib#12`` (Zuul's word), a
 mergeset reads the declaration and the state of each change it names
 (:func:`mergeset.depends.check_change`): landed on the default branch, and released
 where the repository makes releases, since a consumer that installs from a registry
-sees nothing before that. This module is the mode around it: *when* to ask (just before
+sees nothing before that. A dependency in the PR's own repository needs only to land
+(addaix/crowsnest#603): the PR is built on that default branch, not on a release. This module is the mode around it: *when* to ask (just before
 a merge), and what to do with a change that must not land yet (refuse, and say what it
 waits on).
 

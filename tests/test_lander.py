@@ -391,14 +391,14 @@ def test_a_red_base_holds_everything_and_blames_no_change(world, tmp_path):
     assert forge.labels[1] == {"lander"} and forge.squashed == [] and told == []
 
 
-def test_main_moving_during_validation_lands_nothing(world, tmp_path):
-    forge = FakeForge(world)
-    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+def _moving_main(world, files):
+    """An ``analyze`` after which ``main`` moves by one commit writing ``files``: a merge
+    that did not go through the lander, while the batch was validated."""
     from mergeset import analyze as real
 
     def analyze(*a, **kw):
         result = real(*a, **kw)
-        world.branch("hotfix", {"c.txt": "hotfix\n"})
+        world.branch("hotfix", files)
         sh(
             world.origin,
             "update-ref",
@@ -407,9 +407,44 @@ def test_main_moving_during_validation_lands_nothing(world, tmp_path):
         )
         return result
 
+    return analyze
+
+
+def test_main_moving_during_validation_rebases_checks_again_and_lands(world, tmp_path):
+    """#592: a move that changes none of the batch's files costs one more gate run, not
+    the whole run."""
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    analyze = _moving_main(world, {"c.txt": "hotfix\n"})
     out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+    assert out["state"] == "landed" and [x["id"] for x in out["landed"]] == ["#1"]
+    assert (
+        world.file_on_main("a.txt") == "one" and world.file_on_main("c.txt") == "hotfix"
+    )
+    runs = (tmp_path / "lander").rglob("runs.jsonl")
+    assert any('"rebased"' in r.read_text() for r in runs)
+
+
+def test_main_moving_over_the_batchs_files_lands_nothing_and_says_so(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    analyze = _moving_main(world, {"a.txt": "hot\n"})
+    out, told = run_tick(world, forge, tmp_path, analyze=analyze)
     assert out["state"] == "halted" and "moved" in out["note"]
     assert forge.squashed == [] and forge.labels[1] == {"lander"}
+    said = forge.said(1)
+    assert "Still queued" in said and "`a.txt`" in said and "next tick" in said
+    assert [x["id"] for x in out["requeued"]] == ["#1"] and told
+
+
+def test_a_batch_that_fails_its_gate_on_the_moved_base_stays_queued(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    analyze = _moving_main(world, {"c.txt": "bad\n"})
+    out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+    assert out["state"] == "halted" and forge.squashed == []
+    assert forge.labels[1] == {"lander"}
+    assert "its gate fails on the new default branch" in forge.said(1)
 
 
 def test_a_head_pushed_during_validation_lands_nothing(world, tmp_path):

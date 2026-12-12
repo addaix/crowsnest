@@ -858,9 +858,10 @@ def land_in_order(
     does a merge the forge refuses (its message is in ``refused``, keyed by id).
 
     Returns ``{"landed": [(id, sha)], "halted": str, "refused": {id: message},
-    "unreproducible": id}`` (the last only when nothing was merged because the squash
-    sequence would not give the validated tree); it never raises once a merge may have
-    happened, so the caller always replies for what landed.
+    "unreproducible": id, "moved_to": sha}`` (``unreproducible`` only when nothing was
+    merged because the squash sequence would not give the validated tree, ``moved_to``
+    only when it stopped because the default branch had moved there); it never raises
+    once a merge may have happened, so the caller always replies for what landed.
     """
     if landing not in LANDINGS:
         raise ValueError(f"landing must be one of {LANDINGS}, not {landing!r}")
@@ -891,6 +892,7 @@ def land_in_order(
                     f"the default branch moved to {now_at[:8]} (not {tip[:8]}) before "
                     f"{member.id}: stopped landing"
                 )
+                result["moved_to"] = now_at
                 return result
             why = still_ok(member) if still_ok else ""
             if why:
@@ -932,6 +934,63 @@ def land_in_order(
             return result
         tip = new_tip
     return result
+
+
+#: How many times one run rebases its validated batch onto a default branch that moved
+#: under it (a person's merge in the web UI, a tool that does not ask the hook) and runs
+#: the gate once more, before it leaves the batch to the next tick (#592).
+REBASES = 2
+
+
+def rebased_tree(
+    checkout: str,
+    *,
+    old: str,
+    new: str,
+    heads: Sequence[tuple[str, str]],
+    validate: Callable,
+    worktree: str | None = None,
+) -> tuple[str, str]:
+    """The tree of the batch ``heads`` rebased from ``old`` onto ``new``, checked once by
+    ``validate``: ``(tree, "")``, or ``("", why)`` when it cannot be landed this run.
+
+    Only a move that is safe to build on is taken: ``new`` must descend from ``old``,
+    the commits between them may change no file the batch changes (a change there may
+    break what the batch relies on in ways its own files do not show), the batch must
+    still merge cleanly, and the gate must pass on the result. Anything else, the batch
+    stays queued for the next tick, which validates it from the start.
+    """
+    from mergeset.gitops import (
+        changed_files,
+        is_ancestor,
+        merge_sequence,
+        merged_worktree,
+    )
+
+    if not is_ancestor(checkout, old, new):
+        return "", "the default branch was rewritten, not moved forward"
+    before = merge_sequence(checkout, old, heads)
+    if not before.ok:
+        return "", "the batch no longer merges on the base it was validated on"
+    theirs = set(changed_files(checkout, old, new))
+    shared = sorted(theirs & set(changed_files(checkout, old, before.commit)))
+    if shared:
+        listed = ", ".join(f"`{f}`" for f in shared[:3])
+        more = f" and {len(shared) - 3} more" if len(shared) > 3 else ""
+        return (
+            "",
+            f"the commits that moved it change {listed}{more}, which it changes too",
+        )
+    after = merge_sequence(checkout, new, heads)
+    if not after.ok:
+        return "", "it does not merge cleanly on the new default branch"
+    with merged_worktree(checkout, new, heads, reuse=worktree) as (tree_dir, _):
+        if tree_dir is None:
+            return "", "it does not merge cleanly on the new default branch"
+        outcome = validate(tree_dir)
+    if not getattr(outcome, "ok", False):
+        return "", "its gate fails on the new default branch"
+    return tree_of(checkout, after.commit), ""
 
 
 # --------------------------------------------------------------------------- the tick
@@ -1534,6 +1593,8 @@ def _tick_locked(
             result=result,
             folder=folder,
             now=now,
+            recheck=common["validate"],
+            worktree=worktree,
         )
     unproven_alone = False
     for change_id in plan["dropped"]:
@@ -1578,15 +1639,23 @@ def _land(
     result,
     folder,
     now,
+    recheck=None,
+    worktree=None,
 ):
     """Land ``plan``'s tips, reply for every change that landed (a stack's lower
     changes inside their tip's commit), send back what the forge refused.
-    ``(landed ids, halted)``."""
+    ``(landed ids, halted)``.
+
+    When the default branch moved under the run before anything landed, the batch is
+    rebased onto it and checked once by ``recheck`` (:func:`rebased_tree`), up to
+    :data:`REBASES` times; when that cannot be done, each change it did not land is told
+    it stays queued, and why (#592)."""
     from mergeset.gitops import merge_sequence
 
     members = [by_id[i] for i in plan["changes"]]
     tips = [by_id[i] for i in plan["merge"]]
-    merged = merge_sequence(checkout, base_sha, [(t.id, t.head) for t in tips])
+    heads = [(t.id, t.head) for t in tips]
+    merged = merge_sequence(checkout, base_sha, heads)
     gated_tree = tree_of(checkout, merged.commit)
 
     def still_ok(member: Queued) -> str:
@@ -1606,16 +1675,38 @@ def _land(
                 return f"{m.id} was taken out of the queue"
         return ""
 
-    outcome = land_in_order(
-        checkout,
-        forge,
-        default=default,
-        base_sha=base_sha,
-        tips=tips,
-        gated_tree=gated_tree,
-        landing=settings.landing,
-        still_ok=still_ok,
-    )
+    def land(base: str, tree: str) -> dict:
+        return land_in_order(
+            checkout,
+            forge,
+            default=default,
+            base_sha=base,
+            tips=tips,
+            gated_tree=tree,
+            landing=settings.landing,
+            still_ok=still_ok,
+        )
+
+    outcome = land(base_sha, gated_tree)
+    requeue_why = ""
+    for _ in range(REBASES if recheck is not None else 0):
+        moved_to = outcome.get("moved_to")
+        if not moved_to or outcome["landed"] or outcome["refused"]:
+            break
+        run["evaluations"] += 1
+        tree, requeue_why = rebased_tree(
+            checkout,
+            old=base_sha,
+            new=moved_to,
+            heads=heads,
+            validate=recheck,
+            worktree=worktree,
+        )
+        if not tree:
+            break
+        run["rebased"] = [*run.get("rebased", []), moved_to]
+        base_sha, gated_tree = moved_to, tree
+        outcome = land(base_sha, gated_tree)
     tip_ids = [i for i, _ in outcome["landed"]]
     # A stack's lower changes ride in the first landed tip above them (a parent that
     # is itself a tip, because its child lags it, lands on its own).
@@ -1630,6 +1721,26 @@ def _land(
         ]
         seen.update(riders[t])
     landed_ids = tip_ids + [r for t in tip_ids for r in riders[t]]
+    if outcome.get("moved_to"):
+        if requeue_why:
+            why = requeue_why
+        elif outcome["landed"]:
+            why = "a batch is rebased only while none of it has landed"
+        elif run.get("rebased"):
+            why = "it moved again after the batch was rebased onto it"
+        else:
+            why = "this run could not check it again"
+        for member in members:
+            if member.id in landed_ids or member.id in outcome["refused"]:
+                continue
+            text = (
+                f"**Still queued**: `{default}` moved under this run to "
+                f"{outcome['moved_to'][:8]} before this change landed, and {why}. "
+                "It is validated again on the next tick; nothing to do."
+            )
+            result.setdefault("requeued", []).append(
+                _reply(forge, member, text, tell=tell, repo=repo)
+            )
     for tip_id, sha in outcome["landed"]:
         others = [i for i in landed_ids if i != tip_id and i not in riders[tip_id]]
         text = f"**Landed** as {sha[:8] or 'a squash commit'} on `{default}`"
