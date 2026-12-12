@@ -822,7 +822,9 @@ def _not_done(session: LiveSession, ctx: ReapContext) -> str | None:
     # The all-clear must be this session's, and newer than the last thing it was asked:
     # a ledger is keyed by name, so a reused name inherits one, and a session given new
     # work after writing it is no longer done.
-    said = _epoch(str(verdict.get("said_at") or "")) or _state_written_at(session, ctx)
+    said = _epoch(str(verdict.get("said_at") or ""))
+    if not said and verdict.get("source") == STATE_SOURCE:
+        said = _state_written_at(session, ctx)
     if not said:
         return (
             "its ledger's all-clear has no time (no `state at` stamp, and no write of "
@@ -843,10 +845,16 @@ def _not_done(session: LiveSession, ctx: ReapContext) -> str | None:
     return None
 
 
+#: The triage source of a verdict read off the ledger's ``state`` field: the only one
+#: :func:`_state_written_at` may date (#583).
+STATE_SOURCE = "ledger:state"
+
+
 def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
-    """When the session wrote its ledger's current ``state`` by hand, from its own tool
-    calls (#583): a ``state`` edited in place has no ``state at`` stamp, so triage dates
-    it nowhere. ``0.0`` when no call of this session wrote those words, or on any doubt."""
+    """When the session last wrote its ledger's current ``state`` by hand, from its own
+    tool calls (:func:`crowsnest.ownwork.wrote_words_at`, #583): a ``state`` edited in
+    place has no ``state at`` stamp, so triage dates it nowhere. ``0.0`` when no call of
+    this session definitely wrote those words, or on any doubt."""
     from crowsnest import ownwork
     from crowsnest.ledger import ledger_path, read_ledger
 
@@ -1184,6 +1192,7 @@ def _context(
                 verdicts[str(row["session_id"])] = {
                     "group": group,
                     "said_at": str(row.get("said_at") or ""),
+                    "source": str((row.get("verdict") or {}).get("source") or ""),
                 }
     live, live_error = _live_pairs(sessions, config=config)
     edges = list(from_records())

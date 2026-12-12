@@ -453,6 +453,20 @@ def test_a_cd_inside_the_checkout_still_writes_at_its_root(repo, tmp_path):
     assert _found(work, repo)
 
 
+def test_a_cd_through_a_symlink_inside_the_checkout_stays_in_it(repo, tmp_path):
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    (repo / "pkg").symlink_to(outside)
+    (repo / "a.txt").write_text("written by the install\n")
+    work = _work(tmp_path, _tool("Bash", command="cd pkg && npm install foo"), cwd=repo)
+    assert _found(work, repo)
+
+
+def test_a_branch_named_after_a_lone_ampersand_is_named():
+    work = ownwork.OwnWork(commands=(ownwork.Command("git log B & git switch -c B2"),))
+    assert work.names_branch("B2") and not work.names_branch("B")
+
+
 def test_a_branch_it_checked_out_without_naming_it_keeps_it_once_it_commits(
     repo, tmp_path
 ):

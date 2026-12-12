@@ -396,9 +396,10 @@ def _ctx(**kw):
     return ReapContext(**kw)
 
 
-def _done(*sessions, said_at="2099-01-01T00:00:00Z"):
+def _done(*sessions, said_at="2099-01-01T00:00:00Z", source=""):
     return {
-        s.session_id: {"group": "safe_to_close", "said_at": said_at} for s in sessions
+        s.session_id: {"group": "safe_to_close", "said_at": said_at, "source": source}
+        for s in sessions
     }
 
 
@@ -1254,7 +1255,7 @@ def _hand_written_done(tmp_path, *calls, state="done — every PR merged, CI gre
     from fixtures import assistant, tool_use, user
 
     ledgers = tmp_path / "ledgers"
-    ledgers.mkdir()
+    ledgers.mkdir(parents=True)
     (ledgers / "worker.md").write_text(
         f"# worker\n\nstate: {state}\nopen questions: none\n\n## Notes\n"
     )
@@ -1264,103 +1265,174 @@ def _hand_written_done(tmp_path, *calls, state="done — every PR merged, CI gre
         for i, (at, tool, given) in enumerate(calls)
     ]
     s = _session(transcript=str(_transcript(tmp_path, records)))
-    return (
-        s,
-        _ctx(verdicts=_done(s, said_at=""), ledger_dir=ledgers),
-        ledgers / "worker.md",
-    )
+    verdicts = _done(s, said_at="", source=guard.STATE_SOURCE)
+    return s, _ctx(verdicts=verdicts, ledger_dir=ledgers), ledgers / "worker.md"
+
+
+DONE_LINE = "state: done — every PR merged, CI green"
+DONE_EARLY, DONE_LATE = "2026-10-24T15:00:00Z", "2026-10-24T17:00:00Z"
+
+
+def _calls(path, *calls):
+    """``(at, tool, input)`` triples, ``{p}`` in a string input replaced by ``path``."""
+
+    def fill(v):
+        return v.replace("{p}", str(path)) if isinstance(v, str) else v
+
+    return [
+        (at, tool, {k: fill(v) for k, v in given.items()}) for at, tool, given in calls
+    ]
+
+
+def _verdict_with(tmp_path, *calls, source=guard.STATE_SOURCE):
+    """``check_ledger_done`` after the prompt at 16:00 and ``calls``; the ledger at
+    ``{p}``."""
+    from fixtures import assistant, tool_use, user
+
+    path = tmp_path / "ledgers" / "worker.md"
+    s, ctx, _ = _hand_written_done(tmp_path)
+    before = [(at, t, g) for at, t, g in _calls(path, *calls) if at < "2026-10-24T16"]
+    after = [(at, t, g) for at, t, g in _calls(path, *calls) if at >= "2026-10-24T16"]
+
+    def said(rows, k):
+        return [
+            assistant(at=at, blocks=[tool_use(tool, given, call_id=f"{k}{i}")])
+            for i, (at, tool, given) in enumerate(rows)
+        ]
+
+    records = [
+        *said(before, "b"),
+        user("one more thing", at="2026-10-24T16:00:00Z"),
+        *said(after, "a"),
+    ]
+    Path(s.transcript).write_text("".join(json.dumps(r) + "\n" for r in records))
+    ctx = _ctx(verdicts=_done(s, said_at="", source=source), ledger_dir=ctx.ledger_dir)
+    return guard.check_ledger_done(s, ctx)
 
 
 def test_a_state_written_by_hand_after_the_last_prompt_is_done(tmp_path):
-    """#583: a worker rewrites its `state:` line itself (an Edit, a heredoc, a sed), so
-    the ledger carries no stamp; its own write, after its last prompt, dates it."""
-    line = "state: done — every PR merged, CI green"
-    later = "2026-10-24T17:00:00Z"
-    for tool, given in [
-        ("Edit", lambda p: {"file_path": str(p), "old_string": "x", "new_string": line}),
-        ("Write", lambda p: {"file_path": str(p), "content": f"# w\n\n{line}\n"}),
-        (
-            "Bash",
-            lambda p: {"command": f"sed -i '' 's/^state: .*/{line}/' {p}"},
-        ),
-    ]:
-        root = tmp_path / tool
-        root.mkdir()
-        path = root / "ledgers" / "worker.md"
-        s, ctx, _ = _hand_written_done(root, (later, tool, given(path)))
-        assert guard.check_ledger_done(s, ctx) is None, tool
+    """#583: a worker rewrites its `state:` line itself, so the ledger carries no stamp;
+    its own definite write, after its last prompt, dates it."""
+    for k, calls in enumerate(
+        [
+            [
+                (
+                    DONE_LATE,
+                    "Edit",
+                    {"file_path": "{p}", "old_string": "x", "new_string": DONE_LINE},
+                )
+            ],
+            # A value replaced alone.
+            [
+                (
+                    DONE_LATE,
+                    "Edit",
+                    {
+                        "file_path": "{p}",
+                        "old_string": "working on #12",
+                        "new_string": "done — every PR merged, CI green",
+                    },
+                )
+            ],
+            [
+                (
+                    DONE_LATE,
+                    "Bash",
+                    {"command": f"sed -i '' 's/^state: .*/{DONE_LINE}/' {{p}}"},
+                )
+            ],
+            [
+                (
+                    DONE_LATE,
+                    "Bash",
+                    {"command": f"cat > {{p}} <<'EOF'\n# w\n{DONE_LINE}\nEOF"},
+                )
+            ],
+            # A Write counts when this session's previous Write did not hold the words.
+            [
+                (
+                    DONE_EARLY,
+                    "Write",
+                    {"file_path": "{p}", "content": "state: working\n"},
+                ),
+                (DONE_LATE, "Write", {"file_path": "{p}", "content": f"{DONE_LINE}\n"}),
+            ],
+        ]
+    ):
+        assert _verdict_with(tmp_path / str(k), *calls) is None, calls
 
 
 def test_a_hand_written_state_older_than_the_last_prompt_keeps(tmp_path):
-    line = "state: done — every PR merged, CI green"
-    path = tmp_path / "ledgers" / "worker.md"
-    s, ctx, _ = _hand_written_done(tmp_path)
-    assert "no time" in guard.check_ledger_done(s, ctx)  # nothing wrote it: kept
-    # Written before the last prompt: the session was given work after it.
-    from fixtures import assistant, tool_use, user
-
-    t = Path(s.transcript)
-    early = assistant(
-        at="2026-10-24T15:00:00Z",
-        blocks=[
-            tool_use("Edit", {"file_path": str(path), "new_string": line}, call_id="e")
-        ],
+    assert "no time" in _verdict_with(tmp_path / "none")  # nothing wrote it
+    edit = {"file_path": "{p}", "old_string": "x", "new_string": DONE_LINE}
+    assert "older than its last prompt" in _verdict_with(
+        tmp_path / "early", (DONE_EARLY, "Edit", edit)
     )
-    t.write_text(
-        "".join(
-            json.dumps(r) + "\n"
-            for r in [early, user("one more thing", at="2026-10-24T16:00:00Z")]
+    # Only a verdict read off the state field is dated this way.
+    assert "no time" in _verdict_with(
+        tmp_path / "other", (DONE_LATE, "Edit", edit), source="ledger:last section"
+    )
+
+
+def test_a_call_that_only_carries_the_state_does_not_date_it(tmp_path):
+    """A `done` written before the last prompt stays dated before it, whatever later
+    calls hold the words without writing them (round-2 review of #583)."""
+    value_only = {
+        "file_path": "{p}",
+        "old_string": "working on #12",
+        "new_string": "done — every PR merged, CI green",
+    }
+    carriers = [
+        ("Write", {"file_path": "{p}", "content": f"{DONE_LINE}\n- a note\n"}),
+        (
+            "Edit",
+            {
+                "file_path": "{p}",
+                "old_string": DONE_LINE,
+                "new_string": f"{DONE_LINE}\nx",
+            },
+        ),
+        ("Bash", {"command": f"grep -q '{DONE_LINE}' {{p}} >/dev/null && echo ok"}),
+        (
+            "Bash",
+            {"command": f"python3 -c \"print('{DONE_LINE}' in open('{{p}}').read())\""},
+        ),
+        ("Bash", {"command": f"echo '{DONE_LINE} except #12' >> {{p}}"}),
+    ]
+    for k, (tool, given) in enumerate(carriers):
+        got = _verdict_with(
+            tmp_path / str(k), (DONE_EARLY, "Edit", value_only), (DONE_LATE, tool, given)
         )
+        assert "older than its last prompt" in got, (tool, given)
+        alone = _verdict_with(tmp_path / f"alone{k}", (DONE_LATE, tool, given))
+        assert "no time" in alone, (tool, given)
+
+
+def test_written_again_after_the_last_prompt_is_done(tmp_path):
+    """done -> working -> done with the same words: the latest write dates them."""
+    add = {"file_path": "{p}", "old_string": "state: working", "new_string": DONE_LINE}
+    back = {"file_path": "{p}", "old_string": DONE_LINE, "new_string": "state: working"}
+    got = _verdict_with(
+        tmp_path,
+        (DONE_EARLY, "Edit", add),
+        (DONE_EARLY, "Edit", back),
+        (DONE_LATE, "Edit", add),
     )
-    assert "older than its last prompt" in guard.check_ledger_done(s, ctx)
-
-
-def test_a_later_call_that_only_carries_an_old_state_does_not_date_it(tmp_path):
-    """The earliest write dates the words: a `Write` after the last prompt that keeps a
-    `done` written before it (to add a note) did not write it, nor did an Edit whose
-    context holds it, nor a longer line that starts with the same words."""
-    from fixtures import assistant, tool_use
-
-    line = "state: done — every PR merged, CI green"
-    path = tmp_path / "ledgers" / "worker.md"
-    later = "2026-10-24T17:00:00Z"
-    note = {"file_path": str(path), "content": f"{line}\n- a note\n"}
-    s, ctx, _ = _hand_written_done(tmp_path, (later, "Write", note))
-    assert guard.check_ledger_done(s, ctx) is None  # alone, the Write dates it
-    t = Path(s.transcript)
-    first = {"file_path": str(path), "new_string": line}
-    early = assistant(
-        at="2026-10-24T15:00:00Z", blocks=[tool_use("Edit", first, call_id="e")]
-    )
-    records = [json.loads(x) for x in t.read_text().splitlines()]
-    t.write_text("".join(json.dumps(r) + "\n" for r in [early, *records]))
-    assert "older than its last prompt" in guard.check_ledger_done(s, ctx)
-
-    other = tmp_path / "b"
-    other.mkdir()
-    where = other / "ledgers" / "worker.md"
-    context = {"file_path": str(where), "old_string": line, "new_string": f"{line}\nx"}
-    longer = {"command": f"echo '{line} except #12' >> {where}"}
-    s2, ctx2, _ = _hand_written_done(
-        other, (later, "Edit", context), (later, "Bash", longer)
-    )
-    assert "no time" in guard.check_ledger_done(s2, ctx2)
+    assert got is None
 
 
 def test_a_write_to_the_ledger_that_does_not_carry_the_state_dates_nothing(tmp_path):
-    path = tmp_path / "ledgers" / "worker.md"
-    later = "2026-10-24T17:00:00Z"
-    s, ctx, _ = _hand_written_done(
+    got = _verdict_with(
         tmp_path,
-        (later, "Edit", {"file_path": str(path), "new_string": "- a note"}),
-        (later, "Bash", {"command": f"grep 'state: done' {path}"}),  # a read
+        (DONE_LATE, "Edit", {"file_path": "{p}", "new_string": "- a note"}),
+        (DONE_LATE, "Bash", {"command": "grep 'state: done' {p}"}),
         (
-            later,
+            DONE_LATE,
             "Edit",
-            {"file_path": "/elsewhere/worker.md", "new_string": "state: done"},
+            {"file_path": "/elsewhere/worker.md", "new_string": DONE_LINE},
         ),
     )
-    assert "no time" in guard.check_ledger_done(s, ctx)
+    assert "no time" in got
 
 
 def test_a_reused_pid_is_not_the_session_that_wrote_the_record(tmp_path):
@@ -1783,7 +1855,7 @@ def two_accounts(tmp_path, monkeypatch):
         )
         homes[key] = home
     ledgers = tmp_path / "ledgers"
-    ledgers.mkdir()
+    ledgers.mkdir(parents=True)
     for key in homes:
         (ledgers / f"w-{key}.md").write_text(f"state: done - everything merged ({key})\n")
     config = tmp_path / "config.toml"
