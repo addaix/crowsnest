@@ -272,12 +272,17 @@ def test_a_proposed_session_that_did_anything_since_drops_out(tmp_path):
         "archivable": [],
         "plan": _plan(("old", "b", 100), ("fresh", "c", 100)),
     }
-    assert c.tick(_settings())["proposal"]["command"] == "crowsnest close --all-homes -- old fresh"
+    assert (
+        c.tick(_settings())["proposal"]["command"]
+        == "crowsnest close --all-homes -- old fresh"
+    )
     c.sessions = [
         SimpleNamespace(session_id="old", status_since=1.0, pid=1),
         SimpleNamespace(session_id="fresh", status_since=99.0, pid=2),
     ]
-    assert c.tick(_settings())["proposal"]["command"] == "crowsnest close --all-homes -- old"
+    assert (
+        c.tick(_settings())["proposal"]["command"] == "crowsnest close --all-homes -- old"
+    )
     c.sessions = []
     assert c.tick(_settings())["proposal"]["command"] == ""
 
@@ -370,7 +375,9 @@ def test_the_bin_part_follows_the_figures_between_passes(tmp_path):
         "crowsnest close --all-homes -- old; agent-trash empty --older-than 7 --yes"
     )
     c.got = _reading()
-    assert c.tick(_settings())["proposal"]["command"] == "crowsnest close --all-homes -- old"
+    assert (
+        c.tick(_settings())["proposal"]["command"] == "crowsnest close --all-homes -- old"
+    )
 
 
 def test_apply_mode_closes_through_the_reaper_and_proposes_the_rest(tmp_path):
