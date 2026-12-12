@@ -2849,7 +2849,12 @@ def overlap(
 
 
 def reap(
-    *, apply: bool = False, home: str | None = None, why: str = "", json: bool = False
+    *,
+    apply: bool = False,
+    home: str | None = None,
+    all_homes: bool = False,
+    why: str = "",
+    json: bool = False,
 ) -> str:
     """List the sessions safe to close, and why every other one is kept; `--apply` closes.
 
@@ -2868,9 +2873,12 @@ def reap(
     `--why` names what started the run (`nightly`, `memory`) and is logged with each close.
 
     `--home` takes a path or the name of a `[[homes]]` entry (`iq`, `main`) and covers that
-    home alone; without it the reaper covers this machine's every local home.
+    home alone. Without it, run by a Claude Code session, it covers that session's own
+    home, and `--all-homes` every local home; run from a shell or a timer, every local
+    home (#181: one account's lookout once closed another account's sessions). The first
+    line says which.
     """
-    result = tools.reap(apply=apply, home=home, why=why)
+    result = tools.reap(apply=apply, home=home, why=why, all_homes=all_homes)
     if json:
         return _json.dumps(result, indent=2)
     lines = []
@@ -2888,6 +2896,7 @@ def reap(
     head = (
         f"{len(result['would_close'])} of {len(result['plan'])} sessions would close"
         + ("" if apply else " (dry run; --apply closes them)")
+        + f"; {result['scope']}"
     )
     return "\n".join([head, *lines])
 
@@ -3181,11 +3190,16 @@ def close(
     archivable: bool = False,
     idle_hours: float | None = None,
     home: str | None = None,
+    all_homes: bool = False,
     json: bool = False,
     with_children: bool = False,
     include_shell: bool = False,
 ) -> str:
     """Close the sessions you name; `--finished` lists what to name, and closes nothing.
+
+    Which home it looks in is `crowsnest reap`'s rule (#181): run by a session without
+    `--home`, its own home; `--all-homes` every local home. The lines `--finished`
+    proposes carry the same scope, so they run the same wherever they are pasted.
 
     `--include-shell` (#532) also closes a named session that is running a command of its
     own (`shell` in the roster) when its ledger says it is done: a finished session left
@@ -3221,7 +3235,10 @@ def close(
         )
     if finished:
         result = tools.finished(
-            idle_hours=idle_hours, home=home, progress=_checked_on_stderr
+            idle_hours=idle_hours,
+            home=home,
+            all_homes=all_homes,
+            progress=_checked_on_stderr,
         )
         return _json.dumps(result, indent=2) if json else _finished_page(result)
     if not names:
@@ -3231,6 +3248,7 @@ def close(
         apply=not dry_run,
         archivable=archivable,
         home=home,
+        all_homes=all_homes,
         with_children=with_children,
         include_shell=include_shell,
     )
@@ -3254,6 +3272,7 @@ def close(
     )
     if extra:
         head += f", and {len(extra)} of their children"
+    head += f"; {result['scope']}"
     return "\n".join([head, *lines])
 
 
@@ -3269,8 +3288,8 @@ def _finished_page(result: dict) -> str:
     finished = [i for i in result["finished"] if i not in archivable]
     head = (
         f"{len(archivable)} archivable, {len(result['finished'])} finished, "
-        f"{len(result['review'])} to review, of {len(result['plan'])} live sessions; "
-        "nothing was closed."
+        f"{len(result['review'])} to review, of {len(result['plan'])} live sessions "
+        f"in {result.get('scope') or 'every local home'}; nothing was closed."
     )
     out = [head]
     if result.get("not_checked"):

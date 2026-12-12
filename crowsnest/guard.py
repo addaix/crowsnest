@@ -277,6 +277,40 @@ def scoped_home(
     return Path(profile_home(text, config=config)).expanduser()
 
 
+#: Environment variables Claude Code gives the commands a session runs: one set means
+#: the caller is a session, whose sweep covers its own home (#181).
+IN_SESSION_VARS = ("CLAUDE_CODE_SESSION_ID", "CLAUDECODE")  # lineage.SESSION_ID_VAR first
+
+
+def sweep_home(
+    home: str | Path | None,
+    *,
+    all_homes: bool = False,
+    environ: Mapping[str, str] | None = None,
+) -> tuple[str | Path | None, str]:
+    """The home a closing verb covers, and the words saying which (#181).
+
+    ``home`` given: that home. ``all_homes``: every local home (``None``). Neither, run by
+    a session (:data:`IN_SESSION_VARS`): the caller's own home, since "close what can be
+    closed", said to one account's lookout, once closed 53 sessions of another account.
+    Neither, from a shell or a timer (the nightly reap): every local home, as before.
+
+    >>> sweep_home(None, environ={})
+    (None, 'every local home')
+    >>> sweep_home("/h", environ={"CLAUDECODE": "1"})
+    ('/h', 'the home you named')
+    """
+    environ = os.environ if environ is None else environ
+    if home not in (None, "") and all_homes:
+        raise ValueError("name a home or pass --all-homes, not both")
+    if home not in (None, ""):
+        return home, "the home you named"
+    if all_homes or not any(environ.get(v) for v in IN_SESSION_VARS):
+        return None, "every local home"
+    own = claude_home(environ.get("CLAUDE_CONFIG_DIR") or None)
+    return str(own), "your own home (--all-homes covers every home)"
+
+
 def _local_sessions(
     *,
     home: str | Path | None,

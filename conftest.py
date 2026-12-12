@@ -41,7 +41,8 @@ def _no_ambient_configuration(_absent_config, monkeypatch):
     # `lineage.current_session` reads exactly those variables, so a test about parentage
     # would otherwise be handed the identity of whoever ran it -- and pass on that
     # machine only. A test that wants a caller sets these itself, afterwards.
-    for identity in (SESSION_ID_VAR, SESSION_PID_VAR):
+    # `CLAUDECODE` too: a closing verb run by a session covers its own home (#181).
+    for identity in (SESSION_ID_VAR, SESSION_PID_VAR, "CLAUDECODE"):
         monkeypatch.delenv(identity, raising=False)
     # A server's launcher may export it, and then bypass is allowed under root (#161).
     monkeypatch.delenv(SANDBOX_VAR, raising=False)

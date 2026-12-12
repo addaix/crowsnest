@@ -1696,6 +1696,49 @@ def test_a_home_name_is_resolved_and_a_reap_covers_that_home_alone(two_accounts)
     assert guard.reap(config=config, home="b")["plan"][0]["session"]["name"] == "w-b"
 
 
+def test_a_session_s_sweep_covers_its_own_home_unless_told_otherwise(
+    two_accounts, monkeypatch
+):
+    """#181: a lookout of one account, asked to close what can be closed, closed 53
+    sessions of the other. Run by a session, the closing verbs cover its own home;
+    `--all-homes` widens them; from a shell or a timer they cover every home, as before."""
+    config, homes = two_accounts
+    shell = tools.reap(config=config)
+    assert (
+        _names(shell["plan"]) == ["w-a", "w-b"] and shell["scope"] == "every local home"
+    )
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "the-lookout")
+    own = tools.reap(config=config)
+    assert _names(own["plan"]) == ["w-a"] and own["scope"].startswith("your own home")
+    assert _names(tools.reap(config=config, all_homes=True)["plan"]) == ["w-a", "w-b"]
+    assert _names(tools.reap(config=config, home="b")["plan"]) == ["w-b"]
+    with pytest.raises(ValueError, match="not both"):
+        tools.reap(config=config, home="b", all_homes=True)
+    # By name: the other home's session is not found, and the answer says how to reach it.
+    got = tools.close(["w-b"], apply=False, config=config)
+    assert got["unknown"] and "--all-homes" in got["unknown"]["w-b"]
+    got = tools.close(["w-b"], apply=False, config=config, all_homes=True)
+    assert not got["unknown"]
+    assert _names(tools.finished(config=config)["plan"]) == ["w-a"]
+
+
+def test_the_close_lines_finished_proposes_cover_the_homes_it_read(
+    two_accounts, monkeypatch
+):
+    config, _ = two_accounts
+    monkeypatch.setattr(
+        guard,
+        "finished",
+        lambda **kw: {"command": "crowsnest close -- x", "archive_command": ""},
+    )
+    assert tools.finished(config=config)["command"] == "crowsnest close --all-homes -- x"
+    assert tools.finished(config=config, home="b")["command"] == (
+        "crowsnest close --home b -- x"
+    )
+    monkeypatch.setenv("CLAUDECODE", "1")
+    assert tools.finished(config=config)["command"] == "crowsnest close -- x"
+
+
 def test_an_unknown_home_name_is_an_error_not_a_relative_directory(two_accounts):
     config, _ = two_accounts
     with pytest.raises(ValueError, match="unknown profile 'c'"):
