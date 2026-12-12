@@ -148,3 +148,42 @@ def test_the_transport_names_another_machine():
     with pytest.raises(switchboard.Refused) as got:
         switchboard.socket_post(other, "x", confirm=lambda s: True)
     assert got.value.reason == switchboard.ELSEWHERE
+
+
+def test_a_name_not_in_the_callers_home_is_found_in_another(tmp_path, monkeypatch):
+    """#602: a worker on one account reports to its dispatcher on the other by its bare
+    name; exactly one live session of that name in any configured home is told, and the
+    answer says which home."""
+    from crowsnest.registry import live_sessions
+
+    mine, theirs = tmp_path / "main", tmp_path / "iq"
+    write_registry(mine, registry_record(201, "m1", name="worker"))
+    write_registry(theirs, registry_record(202, "i1", name="dispatcher"))
+    config = tmp_path / "config.toml"
+    config.write_text(
+        f'[[homes]]\nname = "main"\npath = "{mine}"\n\n'
+        f'[[homes]]\nname = "iq"\npath = "{theirs}"\n'
+    )
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(mine))
+    monkeypatch.setattr(
+        tools, "live_sessions", partial(live_sessions, is_alive=lambda p: p in (201, 202))
+    )
+    sent = []
+
+    def deliver(s, text):
+        sent.append((s.label, s.home))
+
+    got = tools.tell("dispatcher", "done", config=config, deliver=deliver)
+    assert sent == [("dispatcher", "iq")] and got["found_in"] == "iq"
+    # Its own home's session is told as before, with no found_in.
+    got = tools.tell("worker", "hi", config=config, deliver=deliver)
+    assert "found_in" not in got and sent[-1][0] == "worker"
+    # An explicit home is never widened.
+    with pytest.raises(tools.NoSuchSession):
+        tools.tell("dispatcher", "x", home=mine, config=config, deliver=deliver)
+    # Several sessions of that name elsewhere: refused, naming each one to re-run with.
+    write_registry(theirs, registry_record(204, "i2", name="twin"))
+    write_registry(theirs, registry_record(205, "i3", name="twin"))
+    monkeypatch.setattr(tools, "live_sessions", partial(live_sessions, is_alive=bool))
+    with pytest.raises(tools.AmbiguousSession, match="i2, i3"):
+        tools.tell("twin", "x", config=config, deliver=deliver)

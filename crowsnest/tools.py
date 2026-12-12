@@ -248,7 +248,8 @@ def resolve(
             return found[0]
         if found:
             raise AmbiguousSession(
-                f"{session!r} is the whole name or id of more than one live session"
+                f"{session!r} is the whole name or id of more than one live session: "
+                f"{', '.join(_candidates(found))}"
             )
         near = _candidates(
             c
@@ -2135,7 +2136,9 @@ def tell(
 
     ``session`` is resolved as :func:`resolve` does with ``exact``, always: a whole name,
     ``name@home`` or id, never a prefix or a pid (a prefix is refused, naming the sessions
-    it begins; ``exact`` is kept for older callers and changes nothing). A ``waiting`` session is refused, a
+    it begins; ``exact`` is kept for older callers and changes nothing). With no ``home``
+    and no ``all_homes``, a name the caller's home does not have is looked up in every
+    configured home, and the answer's ``found_in`` names the home it was found in (#602). A ``waiting`` session is refused, a
     busy one unless ``busy_ok``, and one with no inbox here always
     (:func:`crowsnest.switchboard.tell`, which also writes the ``message`` event line).
     ``deliver`` is the transport seam, ``(session, text) -> None``. ``expects_reply`` marks
@@ -2158,7 +2161,9 @@ def tell(
         )
     # Whole names and ids only, always: a message delivered to the session whose name a
     # prefix happened to begin is a message to the wrong session, and nobody stops it.
-    target = resolve(session, home=home, all_homes=all_homes, config=config, exact=True)
+    target, found_in = _tell_target(
+        session, home=home, all_homes=all_homes, config=config
+    )
     if deliver is None and not mark and _elsewhere(target, config=config):
         # Before its status: a far session waiting or busy is not "here, try later" (#564).
         # A marked message is checked first, as before: its refusal is the mark's.
@@ -2184,7 +2189,7 @@ def tell(
         note, own = switchboard.MARKED_NOTE, (switchboard.mark_check_line(ref),)
         extra = {"marked": source, "mark_ref": ref}
     try:
-        return switchboard.tell(
+        sent = switchboard.tell(
             target,
             text,
             sender=sender,
@@ -2196,10 +2201,42 @@ def tell(
             own=own,
             extra=extra,
         )
+        return {**sent, "found_in": found_in} if found_in else sent
     except switchboard.Refused:
         if ref:
             switchboard.forget_signed(ref)
         raise
+
+
+def _tell_target(
+    session: str,
+    *,
+    home: str | Path | None,
+    all_homes: bool,
+    config: str | Path | None,
+) -> tuple[LiveSession, str]:
+    """The session ``tell`` means, and the home it was found in when that is not the
+    caller's (``""`` otherwise).
+
+    A whole name or id first, in the home asked for. When no home was asked for and the
+    caller's own home has no such session, every configured home is asked (#602): a
+    worker started on one account reports to a dispatcher on the other by its bare name,
+    and cannot know which home that is. Exactly one session must match there; several
+    are named, and none leaves the first answer standing.
+    """
+    try:
+        return (
+            resolve(session, home=home, all_homes=all_homes, config=config, exact=True),
+            "",
+        )
+    except NoSuchSession as missed:
+        if all_homes or home is not None:
+            raise
+        try:
+            found = resolve(session, all_homes=True, config=config, exact=True)
+        except NoSuchSession:
+            raise missed from None
+        return found, found.home
 
 
 def _elsewhere(session: LiveSession, *, config: str | Path | None = None) -> bool:

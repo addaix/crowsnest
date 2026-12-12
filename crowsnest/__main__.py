@@ -2039,7 +2039,9 @@ def tell(
 
     Refused, with the reason and exit 2: a session waiting on its person; a busy one
     unless `--busy-ok` (it then reads the message between two tool calls); one on another
-    machine; a name or id no live session has here. `--json` prints the answer as JSON on
+    machine; a name or id no live session has here. Without `--home`, a name your own home
+    does not have is looked up in every configured home and told there when exactly one
+    session has it (the answer says which home; `found_in` in JSON). `--json` prints the answer as JSON on
     stdout, refusals too, and exits by the reason (#564): `{"told": true, "to", "status",
     "sender", "at", "inbound"}`, or `{"told": false, "to", "reason", "why"}` with exit 67
     for `no_session`, 68 `elsewhere`, 75 `busy`, 80 `waiting`, 77 `mark`, and 2 for
@@ -2089,6 +2091,10 @@ def tell(
     if json:
         return _json.dumps({"told": True, **sent}, sort_keys=True)
     said = f"told {sent['to']} ({shown_status(sent['status'])}), as {sent['sender']}"
+    if sent.get("found_in"):
+        said += (
+            f"; it is not in your home, so it was found in the {sent['found_in']} home"
+        )
     if sent["inbound"] != "accept":
         said += (
             f"; its home's crossSessionInbound is {sent['inbound'] or 'unset'}, so it may "
