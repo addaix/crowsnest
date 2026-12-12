@@ -215,8 +215,6 @@ def test_only_the_safe_keys_go_without_a_person(cfg, capsys):
         # what a copy writes into, retention, the close proposal, unbounded budgets (#581 review 3)
         ("guard.recent_days", "1"),
         ("guard.propose_idle_days", "0"),
-        ("dispatch_overlap.budget", "inf"),
-        ("questions.keep_days", "inf"),
     ]:
         code, out, err = run(capsys, "set", key, value)
         assert code == 77 and "protected" in err, key
@@ -231,6 +229,26 @@ def test_only_the_safe_keys_go_without_a_person(cfg, capsys):
     cfg.write_text(START.replace("[guard]\n", '[guard]\nreap = "apply"\n'))
     code, _, err = run(capsys, "unset", "guard.reap")
     assert code == 77 and "reap" in cfg.read_text()
+
+
+def test_the_two_budgets_are_safe_and_their_readers_refuse_past_a_cap(cfg, capsys):
+    """#587: `inf` passed `> 0`, then made `spawn` crash after its session started
+    (`dispatch_overlap.budget`) or every questions scan read every transcript ever
+    written (`questions.keep_days`). Their readers cap them, so they are safe again."""
+    for key, bad in [
+        ("dispatch_overlap.budget", "inf"),
+        ("dispatch_overlap.budget", "1e9"),
+        ("questions.keep_days", "inf"),
+        ("questions.keep_days", "1e12"),
+        ("questions.keep_days", "nan"),
+    ]:
+        code, _, err = run(capsys, "set", key, bad)
+        assert code != 0 and "protected" not in err, (key, bad)
+        assert cfg.read_text() == START, (key, bad)
+    for key, good in [("dispatch_overlap.budget", "30"), ("questions.keep_days", "30")]:
+        assert not configset.protected(key)
+        code, _, err = run(capsys, "set", key, good)
+        assert code == 0, (key, err)
 
 
 def test_every_safe_key_is_one_its_reader_knows(tmp_path):

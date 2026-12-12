@@ -659,9 +659,15 @@ def questions_settings(*, path: str | Path | None = None) -> QuestionsSettings:
             f"it knows {', '.join(sorted(known))}"
         )
     days = table.get("keep_days", QuestionsSettings.keep_days)
-    if isinstance(days, bool) or not isinstance(days, (int, float)) or days <= 0:
+    if (
+        isinstance(days, bool)
+        or not isinstance(days, (int, float))
+        or not 0 < days <= MAX_KEEP_DAYS
+    ):
+        # `inf` or `1e12` would make every scan read every transcript ever written (#587)
         raise ValueError(
-            f"{file}: [{QUESTIONS_KEY}] keep_days must be a positive number, not {days!r}"
+            f"{file}: [{QUESTIONS_KEY}] keep_days must be above 0 and at most "
+            f"{MAX_KEEP_DAYS} days, not {days!r}"
         )
     to = table.get("to", QuestionsSettings.to)
     if not isinstance(to, str):
@@ -702,6 +708,10 @@ def questions_settings(*, path: str | Path | None = None) -> QuestionsSettings:
             f"{file}: [{QUESTIONS_KEY}] pages_to must name a folder, not {texts['pages_to']!r}"
         )
     return QuestionsSettings(keep_days=float(days), to=to.strip(), pages=pages, **texts)
+
+
+#: The most days ``[questions] keep_days`` may reach back: a year (#587).
+MAX_KEEP_DAYS = 366
 
 
 def question_keep_days(*, path: str | Path | None = None, dflt: float = 14.0) -> float:
@@ -1361,10 +1371,16 @@ def _typed_values(file: Path, key: str, table: Any, cls: type) -> Any:
             raise ValueError(
                 f"{file}: [{key}] {name} must be a {wanted.__name__}, not {value!r}"
             )
-        if wanted is float and value <= 0:
-            raise ValueError(f"{file}: [{key}] {name} must be positive, not {value!r}")
+        if wanted is float and (value <= 0 or not math.isfinite(value)):
+            # `inf` passes `> 0` and then overflows whatever takes it (#587)
+            raise ValueError(
+                f"{file}: [{key}] {name} must be a positive, finite number, not {value!r}"
+            )
         values[name] = value
-    return cls(**values)
+    try:
+        return cls(**values)
+    except ValueError as exc:
+        raise ValueError(f"{file}: [{key}] {exc}") from None
 
 
 #: The config file's table for the weekly-usage pace guard (:mod:`crowsnest.pace`, #249).
@@ -1530,6 +1546,18 @@ class DispatchOverlapSettings:
     enabled: bool = True
     fetch: bool = False
     budget: float = 20.0
+
+    def __post_init__(self) -> None:
+        if not 0 < self.budget <= MAX_OVERLAP_BUDGET:
+            raise ValueError(
+                f"budget must be above 0 and at most {MAX_OVERLAP_BUDGET:g} seconds, "
+                f"not {self.budget!r}"
+            )
+
+
+#: The longest the dispatch overlap check may take, in seconds: it runs after a spawn,
+#: on the dispatcher's time (#587).
+MAX_OVERLAP_BUDGET = 300.0
 
 
 def dispatch_overlap_settings(
