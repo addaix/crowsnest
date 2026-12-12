@@ -93,7 +93,8 @@
       writeHash();
       return;
     }
-    new URLSearchParams(location.hash.slice(1)).forEach(function (v, k) {
+    var given = new URLSearchParams(location.hash.slice(1));
+    given.forEach(function (v, k) {
       if (k === 'on') S.on = v ? v.split(',') : [];
       else if (k === 'refs') S.refs = v === '1';
       else if (Object.prototype.hasOwnProperty.call(S, k)) S[k] = v;
@@ -101,13 +102,18 @@
     if (S.lens === 'docket') S.lens = 'inbox'; /* its former name, in links made before */
     if (S.view === 'needs') { /* the map's former Needs-you view: Inbox › Asks lists the same sessions (#332) */
       S.view = 'all';
-      if (S.lens === 'map' && !S.sel && !S.explore) { S.lens = 'inbox'; S.box = ANSWERS ? 'asks' : 'all'; }
+      if (!given.has('lens') || S.lens === 'map') { /* a view is the map's, whatever the page opens on */
+        if (S.sel || S.explore) S.lens = 'map';
+        else { S.lens = 'inbox'; S.box = ANSWERS ? 'asks' : 'all'; }
+      }
+      var said = true;
     }
     if (S.lens === 'approvals' && !APPROVALS_ON) S.lens = OPENS_ON;
     if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) S.lens = 'map';
     if (S.lens !== 'approvals') S.approval = '';
     if (['all', 'asks', 'answers'].indexOf(S.box) < 0 || !ANSWERS) S.box = 'all';
     if (!BUILD[S.view]) S.view = 'all';
+    if (said) writeHash(); /* the address says where the page is, not where the old link pointed */
     if (!SHOW.hasOwnProperty(S.show)) S.show = 'key';
   }
   function writeHash(push) {
@@ -1080,10 +1086,15 @@
   function inSessions() { return S.lens === 'map' || S.lens === 'board'; }
   function formsSwitch() { /* one switch, in one place for both forms: the board takes the map's place under it */
     var group = el('div', { class: 'seg forms', role: 'group', 'aria-label': 'Map or board' });
-    chips(group, FORMS, S.lens, pickLens);
+    chips(group, FORMS, S.lens, function (v) {
+      pickLens(v);
+      var now = $('forms').querySelector('[aria-pressed="true"]'); /* the buttons were drawn again: keep the keyboard on the switch */
+      if (now) now.focus({ preventScroll: true });
+    });
     return group;
   }
   function pickLens(v) {
+    var form = inSessions() && (v === 'map' || v === 'board' || v === 'sessions'); /* the same place in another form */
     if (v === 'sessions') v = inSessions() ? S.lens : lastForm; /* back to the form last used */
     if (v === 'map' || v === 'board') lastForm = v;
     var into = v === 'approvals' && S.lens !== 'approvals';
@@ -1092,7 +1103,7 @@
     writeHash(into); /* opening Approvals is going somewhere: Back returns to where one was */
     if (into) apRefresh();
     render();
-    window.scrollTo(0, 0);
+    if (!form) window.scrollTo(0, 0); /* the switch stays where the finger is */
   }
 
   /* ---------- search: one box over everything the page holds ----------
@@ -1117,7 +1128,7 @@
     sheetPushed = false; layersOpen(false);
   }
   function goNode(id) { leaveFind(); S.sel = ''; select(id, true); }
-  function goLens(lens, box) { leaveFind(); S.lens = lens; S.box = box || 'all'; if (lens !== 'approvals') S.approval = ''; writeHash(true); render(); window.scrollTo(0, 0); }
+  function goLens(lens, box) { leaveFind(); if (lens === 'sessions') lens = inSessions() ? S.lens : lastForm; S.lens = lens; S.box = box || 'all'; if (lens !== 'approvals') S.approval = ''; writeHash(true); render(); window.scrollTo(0, 0); }
   function goApproval(id) { leaveFind(); S.lens = 'approvals'; S.approval = id; AP.landed = ''; writeHash(true); render(); }
   function goAnswer(a) {
     goLens('inbox', 'answers');
@@ -1139,9 +1150,9 @@
       if (n.type === 'repo' || n.type === 'folder') out.push(rec('place', n.id, d.label, d.org || d.path || '', '', '', false, function () { goNode(n.id); }, n.type === 'repo' ? 'repository' : 'folder'));
       else if (n.type === 'issue' || n.type === 'pr' || n.type === 'doc') out.push(rec('ref', n.id, d.label, d.repo || '', '', '', false, function () { goNode(n.id); }, n.type === 'pr' ? 'pull request' : n.type === 'doc' ? 'page' : 'issue'));
     });
-    var places = [['inbox', 'Inbox'], ['map', 'Map'], ['board', 'Board']];
-    if (APPROVALS_ON) places.unshift(['approvals', WORD.label]);
-    places.forEach(function (v) { out.push(rec('go', 'lens:' + v[0], v[1], '', '', '', false, function () { goLens(v[0]); }, 'on this page')); });
+    var places = [['inbox', 'Inbox', ''], ['sessions', 'Sessions', 'map board']]; /* the bar's places; Map and Board are found as Sessions */
+    if (APPROVALS_ON) places.unshift(['approvals', WORD.label, '']);
+    places.forEach(function (v) { out.push(rec('go', 'lens:' + v[0], v[1], v[2], '', '', false, function () { goLens(v[0]); }, 'on this page')); });
     Array.prototype.forEach.call($('nav').querySelectorAll('a'), function (a) {
       out.push(rec('go', 'page:' + a.getAttribute('href'), a.textContent, '', '', '', false, function () { leaveFind(); around().location.href = a.href; }, 'another page'));
     });

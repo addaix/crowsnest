@@ -74,13 +74,13 @@ def test_words_find_items_of_every_kind_grouped_and_capped(served):
     type_(page, "session")
     # eight sessions: four ask something, four work; each group shows three and says how many
     heads = page.locator("#find-list h3").all_inner_texts()
-    # (and the other page named "Every session" is a place to go to)
+    # (and the page's own Sessions, and the other page named "Every session", are places to go to)
     assert [h.split("\n")[0].upper() for h in heads] == ["ASKS", "SESSIONS", "GO TO"]
     assert page.locator("#find-list .to-all").all_inner_texts() == [
         "Show all 4",
         "Show all 4",
     ]
-    expect(rows(page)).to_have_count(7)
+    expect(rows(page)).to_have_count(8)
     # the group's count is its chip: choosing it lists that kind alone
     page.locator("#find-list .to-all").first.tap()
     expect(rows(page)).to_have_count(4)
@@ -197,3 +197,19 @@ def test_a_result_opens_what_it_names_and_the_keys_open_the_box_on_a_wide_window
     assert page.locator("#find-q").input_value() == "a/b"
     page.keyboard.press("Escape")
     expect(page.locator("#finder")).to_be_hidden()
+
+
+def test_the_bar_s_places_are_found_by_their_names_and_sessions_by_map_and_board(served):
+    """#612 review: search taught the old lenses (Map, Board) and could not find Sessions."""
+    page = served()
+    open_search(page)
+    goes = page.locator("#find-list .find-row", has_text="on this page")
+    assert [t.split("\n")[0] for t in goes.all_inner_texts()][-2:] == [
+        "Inbox",
+        "Sessions",
+    ]
+    for words in ("sessions", "board"):
+        type_(page, words)
+        expect(rows(page).first).to_contain_text("Sessions")
+    page.locator("#find-q").press("Enter")
+    lens_is(page, "map")  # the form last used, which is the map on a fresh page

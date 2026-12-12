@@ -269,6 +269,9 @@ body.finding{overflow:hidden}
   #sheet,#layers{left:auto;top:0;bottom:0;width:24rem;max-height:none;border-radius:0;border-top:0;border-left:1px solid var(--rule);padding-top:.8rem}
   body.sheet-open .stage{margin-right:24rem}
   body.sheet-open[data-lens="inbox"] #inbox{width:calc(100% - 24rem);margin:0 24rem 0 auto}
+}
+@media (min-width:60rem) and (max-width:75rem){
+  body.sheet-open.hybrid[data-lens="board"] #brief{display:none} /* the board would be a strip between the brief and the sheet */
   .backdrop{display:none}
 }
 @media (hover:hover) and (pointer:fine){

@@ -617,3 +617,31 @@ def test_reload_says_so_when_there_is_nothing_newer_and_loads_what_is(served):
     assert page.evaluate("() => window.__same_document") is None
     assert "view=places" in page.url
     assert "this is the latest" not in page.locator("#foot").inner_text()
+
+
+def test_the_switch_stays_put_and_keeps_the_keyboard_from_a_scrolled_board(phone):
+    """#612 review: a change of form is the same place, so the page does not jump."""
+    form(phone, "Board")
+    phone.evaluate(
+        "() => window.scrollTo(0, 60)"
+    )  # within what the map's page can scroll
+    phone.wait_for_timeout(200)
+    before = phone.locator("#forms").bounding_box()["y"]
+    phone.locator("#forms .pick", has_text="Map").focus()
+    phone.keyboard.press("Enter")
+    phone.wait_for_timeout(500)
+    assert phone.get_attribute("body", "data-lens") == "map"
+    assert abs(phone.locator("#forms").bounding_box()["y"] - before) <= 1
+    assert phone.evaluate("() => document.activeElement.textContent") == "Map"
+
+
+def test_an_old_needs_you_link_opens_the_asks_whatever_the_page_opens_on(inbox):
+    inbox.goto(inbox.target.as_uri() + "#lens=board")
+    inbox.goto(inbox.target.as_uri() + "#view=needs")
+    inbox.reload()
+    inbox.wait_for_timeout(400)
+    assert inbox.get_attribute("body", "data-lens") == "inbox"
+    assert (
+        inbox.locator('#boxes .pick[aria-pressed="true"]').inner_text().startswith("Asks")
+    )
+    assert "needs" not in inbox.url.split("#")[1]  # the address says where the page is
