@@ -374,3 +374,9 @@ def test_the_tick_says_what_the_beacon_did():
     assert beacon_line(
         {"beacon": {"source": "mac", "notice": "mac/1", "copied": True}}
     ) == ("Beacon mac: recorded mac/1, copied")
+
+
+def test_a_memory_remedy_frees_the_machine_not_one_account():
+    """#608 review: run by a session, `close --finished` looks only in its own home."""
+    for figure in ("memory", "swap"):
+        assert "close --finished --all-homes" in beacon.REMEDIES[figure]

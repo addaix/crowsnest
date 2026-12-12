@@ -789,7 +789,7 @@ def digest(
                 f"{len(refreshed['failed'])} of {len(repos)} repositories could not be "
                 "listed; their issues read as not cached"
             )
-    # the finished list covers what the triage read, whoever runs it (#181)
+    # every local home, or `home` alone, whoever runs it (#181)
     done = (
         finished(home=home, all_homes=home in (None, ""), config=config)
         if with_finished

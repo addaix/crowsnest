@@ -270,7 +270,7 @@ def scoped_home(
     if home is None or home == "":
         return None
     text = str(home)
-    if "/" in text or "\\" in text or text.startswith(("~", ".")):
+    if is_home_path(text):
         return claude_home(text)
     from crowsnest.account import profile_home
 
@@ -280,6 +280,15 @@ def scoped_home(
 #: Environment variables Claude Code gives the commands a session runs: one set means
 #: the caller is a session, whose sweep covers its own home (#181).
 IN_SESSION_VARS = ("CLAUDE_CODE_SESSION_ID", "CLAUDECODE")  # lineage.SESSION_ID_VAR first
+
+
+def is_home_path(text: str) -> bool:
+    """Whether a ``--home`` value is a path rather than a ``[[homes]]`` name.
+
+    >>> [is_home_path(t) for t in ("iq", "/h", "~/x", ".claude")]
+    [False, True, True, True]
+    """
+    return "/" in text or "\\" in text or text.startswith(("~", "."))
 
 
 def close_scope(home: str | Path | None) -> str:
@@ -292,13 +301,13 @@ def close_scope(home: str | Path | None) -> str:
 
     >>> close_scope(None), close_scope("iq"), close_scope("/h/my home")
     ('--all-homes', '--home iq', "--home '/h/my home'")
-    >>> close_scope("./x") == "--home " + shlex.quote(str(Path("x").resolve()))
+    >>> close_scope(".claude") == "--home " + shlex.quote(str(Path(".claude").resolve()))
     True
     """
     if home in (None, ""):
         return "--all-homes"
     text = str(home)
-    if isinstance(home, Path) or "/" in text or text.startswith("~"):
+    if is_home_path(text):  # the test `scoped_home` reads it back with
         text = str(Path(text).expanduser().resolve())
     return ("--home=" if text.startswith("-") else "--home ") + shlex.quote(text)
 
