@@ -14,6 +14,7 @@ import json
 import os
 import re
 import subprocess
+import time
 import warnings
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
@@ -3584,6 +3585,43 @@ def guard_tick(
 
 #: The guard page's file name in a destination that is a folder.
 GUARD_PAGE_NAME = "guard.html"
+
+
+def guard_history(
+    *,
+    since: float | str | None = "1d",
+    host: str | None = None,
+    root: str | Path | None = None,
+    now: float | None = None,
+) -> dict:
+    """The guard's metrics history (:mod:`crowsnest.history`): one line per resource
+    tick, kept by ``guard tick`` with ``[guard] resources = true`` (and ``history`` left
+    on), for capacity planning.
+
+    ``since`` is epoch seconds, or how far back as text (``"90m"``, ``"24h"``, ``"7d"``),
+    or ``None`` for all of it; ``host`` keeps one machine's lines (a synced copy of
+    another machine's history sits beside this one's). Returns ``{rows, hosts, root,
+    since}``, ``rows`` oldest first within each host.
+    """
+    from crowsnest import history
+    from crowsnest.config import duration
+
+    now = time.time() if now is None else now
+    start = (
+        None
+        if since is None or since == ""
+        else float(since)
+        if isinstance(since, (int, float)) and not isinstance(since, bool)
+        else now - duration(since, key="since").total_seconds()
+    )
+    base = history.history_root(root)
+    got = list(history.rows(base, since=start, host=host))
+    return {
+        "rows": got,
+        "hosts": sorted({str(r.get("host")) for r in got}),
+        "root": str(base),
+        "since": start,
+    }
 
 
 def guard_report(

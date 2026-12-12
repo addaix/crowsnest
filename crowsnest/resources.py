@@ -1229,6 +1229,7 @@ def check(
     notify: Callable[[str, str], bool] | None = None,
     causes_of: Callable[[Mapping], Mapping] | None = None,
     beacon: Callable[..., Mapping] | None = None,
+    history: Callable[[Mapping], Any] | None = None,
     state_path: str | Path,
     host: str = "",
     now: float | None = None,
@@ -1244,6 +1245,10 @@ def check(
     ``beacon(reading, crossed, last=<its previous result>) -> result`` hands the tick to
     another monitor (:func:`crowsnest.beacon.publish`, ``[guard] beacon``); ``None``
     (the default) hands it nowhere, and the state then carries no ``beacon`` key.
+    ``history(row)`` keeps one line per tick (:func:`crowsnest.history.sample` of the
+    reading, the live sessions' statuses and the crossed figures; default store
+    :func:`crowsnest.history.appender`); ``None`` keeps none. It runs after the state is
+    saved, and a failure is ``history_error`` in the result, never the tick's.
 
     The pass runs every ``propose_every_hours`` (``0``: never), waits while the load is
     over its threshold until it is twice overdue, and runs early when a memory, swap, disk
@@ -1334,6 +1339,21 @@ def check(
     state["closed"] = closed[:CLOSED_KEPT]
     state["at"] = now
     _save_state(path, state)
+    if history is not None:
+        from crowsnest import history as _history
+
+        try:
+            history(
+                _history.sample(
+                    got,
+                    host=host,
+                    now=now,
+                    statuses=[getattr(s, "status", None) for s in sessions],
+                    crossed=over,
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 -- the history must never stop the tick
+            out["history_error"] = f"history: {type(exc).__name__}: {exc}"
     if beacon is not None:
         # After the save: the beacon may wait on a network copy, and a tick killed
         # during it must not lose what was pushed.

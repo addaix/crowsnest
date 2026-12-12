@@ -3624,6 +3624,49 @@ def guard_report(*, to: str = "", stale: bool = False) -> str:
     return "\n".join(lines)
 
 
+def guard_history(
+    *, since: str = "1d", host: str = "", csv: bool = False, json: bool = False
+) -> str:
+    """The guard's metrics history: one line of figures per tick, for capacity planning.
+
+    Kept by `guard tick` with `[guard] resources = true` (turn it off with `[guard]
+    history = false`) under the data folder, one file per machine and month: load,
+    memory, swap, disk, the bin, sessions by status, the largest sessions. `--since`
+    is how far back (`90m`, `24h`, `7d`; `all` for everything), `--host` one machine's
+    lines, `--csv` the flat columns for a spreadsheet or a plot, `--json` the lines.
+    """
+    import csv as _csv_mod
+    import io
+
+    from crowsnest import history
+
+    out = tools.guard_history(since=None if since == "all" else since, host=host or None)
+    if json:
+        return _json.dumps(out, indent=2)
+    rows = out["rows"]
+    if csv:
+        buffer = io.StringIO()
+        writer = _csv_mod.DictWriter(buffer, fieldnames=list(history.COLUMNS))
+        writer.writeheader()
+        writer.writerows(history.flat(r) for r in rows)
+        return buffer.getvalue().rstrip("\n")
+    if not rows:
+        return f"no history since {since} under {out['root']} (it needs [guard] resources = true)."
+    lines = [
+        "time              host        load/core  avail%  swap GB  free GB  bin GB  sessions"
+    ]
+    for r in rows:
+        f = history.flat(r)
+        lines.append(
+            f"{str(f['at'])[:16]:<17} {str(f['host'])[:11]:<11} "
+            f"{f['load.per_core']!s:>9}  {f['mem.available_percent']!s:>6}  "
+            f"{f['mem.swap_gb']!s:>7}  {f['disk.free_gb']!s:>7}  {f['bin.gb']!s:>6}  "
+            f"{f['claude.sessions']!s:>8}"
+            + (f"  crossed: {f['crossed']}" if f["crossed"] else "")
+        )
+    return "\n".join(lines)
+
+
 def guard_schedule(
     *,
     every: str = "5m",
@@ -4162,6 +4205,7 @@ _groups = {
         "units": guard_units,
         "schedule": guard_schedule,
         "report": guard_report,
+        "history": guard_history,
     },
     "lander": {"tick": lander_tick, "on": lander_on, "off": lander_off},
     "standing": {"add": standing_add, "ls": standing_ls, "rm": standing_rm},

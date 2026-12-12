@@ -488,10 +488,10 @@ def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _duration(value: Any, *, key: str) -> timedelta:
+def duration(value: Any, *, key: str) -> timedelta:
     """A config duration: a number of hours, or text like ``"90m"``, ``"24h"``, ``"2d"``.
 
-    >>> _duration(24, key='x'), _duration('90m', key='x')
+    >>> duration(24, key='x'), duration('90m', key='x')
     (datetime.timedelta(days=1), datetime.timedelta(seconds=5400))
     """
     if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -511,6 +511,9 @@ def _duration(value: Any, *, key: str) -> timedelta:
         return timedelta(**{_DURATION_UNITS[unit]: amount})
     except OverflowError:
         raise ValueError(f"{key} must be a finite duration, not {value!r}") from None
+
+
+_duration = duration  # the older private name, kept for its callers
 
 
 def attention_settings(*, path: str | Path | None = None) -> AttentionSettings:
@@ -2044,6 +2047,7 @@ class GuardSettings:
     writers_window_hours: float = 3.0
     beacon: str = ""
     beacon_to: str = ""
+    history: bool = True
     oom: dict = field(default_factory=lambda: dict(DFLT_OOM_TIERS))
 
     def __post_init__(self) -> None:
@@ -2149,7 +2153,7 @@ class GuardSettings:
             )
         if self.beacon_to and not self.beacon:
             raise ValueError("beacon_to needs beacon: the source whose notices it copies")
-        for flag in ("resources", "watch_queues"):
+        for flag in ("resources", "watch_queues", "history"):
             if not isinstance(getattr(self, flag), bool):
                 raise ValueError(  # noqa: TRY004 -- see require_done below
                     f"{flag} must be true or false, not {getattr(self, flag)!r}"
@@ -2331,6 +2335,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         writers_window_hours = 3   # the report's biggest writers and free-space change cover this long
         beacon = "mac"             # record memory, swap and disk as beaconry notices of this source (needs resources)
         beacon_to = "user@host:/srv/beaconry/history"  # copy them to the machine that reads them
+        history = true             # keep one line of figures per tick under data_dir()/guard/history/ (needs resources)
 
         [guard.oom]
         protected = -300
@@ -2378,6 +2383,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "writers_window_hours",
         "beacon",
         "beacon_to",
+        "history",
         "oom",
     }
     unknown = sorted(set(table) - known)
