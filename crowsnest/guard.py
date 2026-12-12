@@ -755,11 +755,16 @@ class ReapContext:
     (:func:`crowsnest.prompt.dflt_peek` in a reaper run; nothing to read by default).
     ``ledger_dir`` is where the ledgers triage read live (``None``: the default folder);
     a ``state`` written by hand is dated from the session's own write to it (#583).
+    ``ledger_verdicts`` maps the id of a session running a command (``shell``) to the
+    verdict its ledger alone gives (:func:`ledger_only_verdicts`): triage's own verdict
+    for it is the registry's ``working``, which outranks the ledger, so ``close
+    --include-shell`` reads this one instead (#532).
     """
 
     settings: GuardSettings
     now: float = field(default_factory=time.time)
     verdicts: Mapping[str, Mapping] = field(default_factory=dict)
+    ledger_verdicts: Mapping[str, Mapping] = field(default_factory=dict)
     parents: frozenset[str] = frozenset()
     live: frozenset[tuple[str, str]] = frozenset()
     live_error: str = ""
@@ -856,7 +861,12 @@ def check_resting_or_done_shell(session: LiveSession, ctx: ReapContext) -> str |
         return None
     if session.status != "shell":
         return f"it is {session.status}"
-    why = _not_done(session, ctx)
+    # Triage's verdict for a session running a command is the registry's `working`,
+    # whatever its ledger says, so the ledger's own verdict is read here (#532).
+    verdict = ctx.ledger_verdicts.get(session.session_id)
+    # The all-clear must also be newer than the command it is running: one started after
+    # it is work the all-clear never covered (a deploy, a watch it will act on).
+    why = _not_done(session, ctx, verdict=verdict, not_before=session.status_since)
     return f"it is running a command and {why}" if why else None
 
 
@@ -873,16 +883,25 @@ def check_ledger_done(session: LiveSession, ctx: ReapContext) -> str | None:
     return _not_done(session, ctx)
 
 
-def _not_done(session: LiveSession, ctx: ReapContext) -> str | None:
+def _not_done(
+    session: LiveSession,
+    ctx: ReapContext,
+    *,
+    verdict: Mapping | None = None,
+    not_before: float = 0.0,
+) -> str | None:
     """Why the ledger does not say this session is done now, or ``None`` when it does.
 
     A session that made a claim (#303) is done only while :func:`check_claimed` holds:
     its ``state`` was written by the claim, and triage dates a state by the ledger
-    file's time, which the Stop hook moves every turn.
+    file's time, which the Stop hook moves every turn. ``verdict`` is the one to judge
+    (default: triage's, ``ctx.verdicts``); ``not_before`` a time the all-clear must also
+    be newer than (``close --include-shell``: when the running command began).
     """
     if session.session_id in _claims(ctx):
         return check_claimed(session, ctx)
-    verdict = ctx.verdicts.get(session.session_id) or {}
+    if verdict is None:
+        verdict = ctx.verdicts.get(session.session_id) or {}
     group = verdict.get("group", "unclassified")
     if group != "safe_to_close":
         return f"its ledger does not say it is done ({group})"
@@ -909,6 +928,8 @@ def _not_done(session: LiveSession, ctx: ReapContext) -> str | None:
     began = _first_stamp(Path(session.transcript)) or session.started_at
     if said < max(asked, began):
         return "its ledger's all-clear is older than its last prompt"
+    if not_before and said < not_before:
+        return "its ledger's all-clear is older than the command it is running"
     return None
 
 
@@ -1267,9 +1288,16 @@ def _context(
     edges = list(from_records())
     me = current_session()  # the caller is in its own home, whatever home is scoped
     ledgers = tools._configured_ledgers(None, config=config)
+    shell_rows = [
+        row
+        for rows in found["groups"].values()
+        for row in rows
+        if row.get("session_id") and row.get("status") == "shell"
+    ]
     return ReapContext(
         settings=settings,
         verdicts=verdicts,
+        ledger_verdicts=ledger_only_verdicts(shell_rows, ledger_dir=ledgers),
         ledger_dir=Path(ledgers) if ledgers else None,
         parents=_every_parent(edges) if live_error else _live_parents(edges, live),
         live=live,
@@ -1278,6 +1306,37 @@ def _context(
         argv_of=_process_argv,
         peek=peek or peek_tmux(),
     )
+
+
+def ledger_only_verdicts(
+    rows: Iterable[Mapping], *, ledger_dir: str | Path | None = None
+) -> dict[str, dict]:
+    """Each row's verdict from its ledger alone, by session id, in the shape of
+    :attr:`ReapContext.verdicts` (#532).
+
+    Triage reads the registry before the ledger, and calls a session running a command
+    (``shell``) ``working`` whatever its ledger says: right for a report, and the reason
+    ``close --include-shell`` never found such a session done. Here the registry is left
+    out and every other reader triage uses runs in its order, so a ledger that says
+    nothing is still ``unclassified``, never guessed done.
+    """
+    from crowsnest import tools, triage
+
+    rows = list(rows)
+    if not rows:
+        return {}
+    readers = tuple(r for r in triage.dflt_verdicts() if r is not triage.from_registry)
+    pages = tools._ledgers_for({str(r.get("label") or "") for r in rows}, ledger_dir)
+    found = {}
+    for row in rows:
+        page = pages.get(str(row.get("label") or "")) or {}
+        verdict = triage.classify_row(row, ledger=page, verdicts=readers)
+        found[str(row["session_id"])] = {
+            "group": verdict["group"],
+            "said_at": str(verdict.get("said_at") or ""),
+            "source": str(verdict.get("source") or ""),
+        }
+    return found
 
 
 def _with_peek(ctx: ReapContext, peek: Callable | None) -> ReapContext:
