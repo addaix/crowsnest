@@ -49,13 +49,14 @@ pull-request lookup that fails reads as “no pull request”, so nothing is cre
 
 ### Functions
 
-| [`data_roots`](#crowsnest.ownwork.data_roots)()                                       | Where apps keep their data: `$XDG_DATA_HOME`, else `~/.local/share`.                                                                                            |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`gh_prs`](#crowsnest.ownwork.gh_prs)(slug, branch)                               | The pull requests whose head branch is `branch`, any state, from the `gh` CLI: `[{state, headRefOid, headRepositoryOwner, baseRefName, isDraft, title, body}]`. |
-| [`is_held`](#crowsnest.ownwork.is_held)(pr)                                        | Is this open pull request parked on purpose: a draft, or a stated hold?                                                                                         |
-| [`own_unlanded`](#crowsnest.ownwork.own_unlanded)(work, checkouts, \*, since, git, ...) | Why this session's *own* work in these checkouts is not landed; `[]` when all of it is, or is held.                                                             |
-| [`own_work`](#crowsnest.ownwork.own_work)(transcripts)                              | The session's own acts, read from its tool *calls* in these transcripts (the main one and its subagents').                                                      |
-| [`standing`](#crowsnest.ownwork.standing)(repo, rev, branch, \*, is_landed, ...)    | `"landed"`, `"held"`, or `None` (unlanded) for `rev`, the tip of `branch` (`""` for a detached HEAD, which only ancestry can land).                             |
+| [`data_roots`](#crowsnest.ownwork.data_roots)()                                       | Where apps keep their data: `$XDG_DATA_HOME`, else `~/.local/share`.                                                                                                                                                                                                                                                                                             |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`gh_prs`](#crowsnest.ownwork.gh_prs)(slug, branch)                               | The pull requests whose head branch is `branch`, any state, from the `gh` CLI: `[{state, headRefOid, headRepositoryOwner, baseRefName, isDraft, title, body}]`.                                                                                                                                                                                                  |
+| [`is_held`](#crowsnest.ownwork.is_held)(pr)                                        | Is this open pull request parked on purpose: a draft, or a stated hold?                                                                                                                                                                                                                                                                                          |
+| [`own_unlanded`](#crowsnest.ownwork.own_unlanded)(work, checkouts, \*, since, git, ...) | Why this session's *own* work in these checkouts is not landed; `[]` when all of it is, or is held.                                                                                                                                                                                                                                                              |
+| [`own_work`](#crowsnest.ownwork.own_work)(transcripts)                              | The session's own acts, read from its tool *calls* in these transcripts (the main one and its subagents').                                                                                                                                                                                                                                                       |
+| [`standing`](#crowsnest.ownwork.standing)(repo, rev, branch, \*, is_landed, ...)    | `"landed"`, `"held"`, or `None` (unlanded) for `rev`, the tip of `branch` (`""` for a detached HEAD, which only ancestry can land).                                                                                                                                                                                                                              |
+| [`wrote_words_at`](#crowsnest.ownwork.wrote_words_at)(transcript, path, words, \*[, ...]) | When the session last *wrote* `words` (`label: value`) as the file's `label` field: the time of its latest `Edit` or `MultiEdit` of the file that succeeded and, applied to the file as its result recorded it (`originalFile`), turned the file's one first-column `label:` line (the field, as the ledger's parser reads it) from something else into `words`. |
 
 ### Classes
 
@@ -69,6 +70,15 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 A session’s own acts: files its edits wrote, its shell commands, where it ran, and
 the branch names it named without a command (`EnterWorktree`).
 
+#### *property* acting_text *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+a
+`git show B:file` or `git log main..B` reads a branch, it does not make it
+theirs (#583).
+
+* **Type:**
+  [`text`](#crowsnest.ownwork.OwnWork.text) without the read-only parts of its commands (`_READS`)
+
 #### committed_in(worktree)
 
 Did a commit-making command run in or name this worktree?
@@ -78,7 +88,8 @@ Did a commit-making command run in or name this worktree?
 
 #### names_branch(branch)
 
-Whether a command or name mentions `branch` as a whole word.
+Whether a command that may act on it (not a read, `_READS`), or a name,
+mentions `branch` as a whole word.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -186,3 +197,34 @@ branch never reached main (the rule priv#443 uses too).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.ownwork.wrote_words_at(transcript, path, words, , field_of=None)
+
+When the session last *wrote* `words` (`label: value`) as the file’s
+`label` field: the time of its latest `Edit` or `MultiEdit` of the file that
+succeeded and, applied to the file as its result recorded it (`originalFile`),
+turned the file’s one first-column `label:` line (the field, as the ledger’s parser
+reads it) from something else into `words`. `0.0` when none did (#583).
+
+A ledger’s `state` written by hand has no stamp of its own; this is the one
+evidence trusted for when it was written. Nothing else dates it, since a call that
+merely carries the words would date an older `done` as new and the reaper would
+close the session: a `Write` or a shell redirect may keep the line while adding a
+note, a shell line may only read it or write something beside it, and an edit is
+judged on the whole file, never on its strings alone (a note’s `state:` looks like
+the field in an `old_string`). An edit with no result, or an error, counts for
+nothing. A file with more than one first-column `label:` line now, or before the
+edit, dates nothing. A state written any other way stays undated and the session is
+kept, which is the safe way to be wrong. The latest such edit, since its time is a
+lower bound on when the words it holds now were written. Only the main transcript.
+Raises `OSError` when a file cannot be read, so the caller keeps the session.
+
+`field_of` reads the field’s value from a file’s text, as its real reader does
+(the guard passes `crowsnest.ledger.field_value()`, so `state:done` and
+`state: done` are one value); the default reads the one first-column line. Each
+call is read from the first `assistant` record that carries it and its result from
+the first `user` record: Claude Code also writes copies of both (`api-request-blob`
+records) with no time and no recorded file, and a copy must never stand for the call.
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)

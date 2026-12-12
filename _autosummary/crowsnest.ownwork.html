@@ -165,6 +165,7 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork"><code class="docutils literal notranslate"><span class="pre">OwnWork</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.acting_text"><code class="docutils literal notranslate"><span class="pre">OwnWork.acting_text</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.committed_in"><code class="docutils literal notranslate"><span class="pre">OwnWork.committed_in()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.names_branch"><code class="docutils literal notranslate"><span class="pre">OwnWork.names_branch()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.ran_in"><code class="docutils literal notranslate"><span class="pre">OwnWork.ran_in()</span></code></a></li>
@@ -181,6 +182,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.ownwork.own_unlanded"><code class="docutils literal notranslate"><span class="pre">own_unlanded()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.own_work"><code class="docutils literal notranslate"><span class="pre">own_work()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.standing"><code class="docutils literal notranslate"><span class="pre">standing()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ownwork.wrote_words_at"><code class="docutils literal notranslate"><span class="pre">wrote_words_at()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -294,6 +296,9 @@ pull-request lookup that fails reads as “no pull request”, so nothing is cre
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ownwork.standing" title="crowsnest.ownwork.standing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">standing</span></code></a>(repo, rev, branch, *, is_landed, ...)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">&quot;landed&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;held&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> (unlanded) for <code class="docutils literal notranslate"><span class="pre">rev</span></code>, the tip of <code class="docutils literal notranslate"><span class="pre">branch</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for a detached HEAD, which only ancestry can land).</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ownwork.wrote_words_at" title="crowsnest.ownwork.wrote_words_at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wrote_words_at</span></code></a>(transcript, path, words, *[, ...])</p></td>
+<td><p>When the session last <em>wrote</em> <code class="docutils literal notranslate"><span class="pre">words</span></code> (<code class="docutils literal notranslate"><span class="pre">label:</span> <span class="pre">value</span></code>) as the file's <code class="docutils literal notranslate"><span class="pre">label</span></code> field: the time of its latest <code class="docutils literal notranslate"><span class="pre">Edit</span></code> or <code class="docutils literal notranslate"><span class="pre">MultiEdit</span></code> of the file that succeeded and, applied to the file as its result recorded it (<code class="docutils literal notranslate"><span class="pre">originalFile</span></code>), turned the file's one first-column <code class="docutils literal notranslate"><span class="pre">label:</span></code> line (the field, as the ledger's parser reads it) from something else into <code class="docutils literal notranslate"><span class="pre">words</span></code>.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -315,6 +320,19 @@ pull-request lookup that fails reads as “no pull request”, so nothing is cre
 the branch names it named without a command (<code class="docutils literal notranslate"><span class="pre">EnterWorktree</span></code>).</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.acting_text">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">acting_text</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.ownwork.OwnWork.acting_text" title="Link to this definition">#</a></dt>
+<dd><p>a
+<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">show</span> <span class="pre">B:file</span></code> or <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">log</span> <span class="pre">main..B</span></code> reads a branch, it does not make it
+theirs (#583).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#crowsnest.ownwork.OwnWork.text" title="crowsnest.ownwork.OwnWork.text"><code class="xref py py-attr docutils literal notranslate"><span class="pre">text</span></code></a> without the read-only parts of its commands (<code class="xref py py-data docutils literal notranslate"><span class="pre">_READS</span></code>)</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.committed_in">
 <span class="sig-name descname"><span class="pre">committed_in</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">worktree</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.committed_in"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.committed_in" title="Link to this definition">#</a></dt>
@@ -329,7 +347,8 @@ the branch names it named without a command (<code class="docutils literal notra
 <dl class="py method">
 <dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.names_branch">
 <span class="sig-name descname"><span class="pre">names_branch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">branch</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.names_branch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.names_branch" title="Link to this definition">#</a></dt>
-<dd><p>Whether a command or name mentions <code class="docutils literal notranslate"><span class="pre">branch</span></code> as a whole word.</p>
+<dd><p>Whether a command that may act on it (not a read, <code class="xref py py-data docutils literal notranslate"><span class="pre">_READS</span></code>), or a name,
+mentions <code class="docutils literal notranslate"><span class="pre">branch</span></code> as a whole word.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
@@ -482,6 +501,39 @@ branch never reached main (the rule priv#443 uses too).</p>
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.ownwork.wrote_words_at">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ownwork.</span></span><span class="sig-name descname"><span class="pre">wrote_words_at</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">transcript</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">words</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">field_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#wrote_words_at"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.wrote_words_at" title="Link to this definition">#</a></dt>
+<dd><p>When the session last <em>wrote</em> <code class="docutils literal notranslate"><span class="pre">words</span></code> (<code class="docutils literal notranslate"><span class="pre">label:</span> <span class="pre">value</span></code>) as the file’s
+<code class="docutils literal notranslate"><span class="pre">label</span></code> field: the time of its latest <code class="docutils literal notranslate"><span class="pre">Edit</span></code> or <code class="docutils literal notranslate"><span class="pre">MultiEdit</span></code> of the file that
+succeeded and, applied to the file as its result recorded it (<code class="docutils literal notranslate"><span class="pre">originalFile</span></code>),
+turned the file’s one first-column <code class="docutils literal notranslate"><span class="pre">label:</span></code> line (the field, as the ledger’s parser
+reads it) from something else into <code class="docutils literal notranslate"><span class="pre">words</span></code>. <code class="docutils literal notranslate"><span class="pre">0.0</span></code> when none did (#583).</p>
+<p>A ledger’s <code class="docutils literal notranslate"><span class="pre">state</span></code> written by hand has no stamp of its own; this is the one
+evidence trusted for when it was written. Nothing else dates it, since a call that
+merely carries the words would date an older <code class="docutils literal notranslate"><span class="pre">done</span></code> as new and the reaper would
+close the session: a <code class="docutils literal notranslate"><span class="pre">Write</span></code> or a shell redirect may keep the line while adding a
+note, a shell line may only read it or write something beside it, and an edit is
+judged on the whole file, never on its strings alone (a note’s <code class="docutils literal notranslate"><span class="pre">state:</span></code> looks like
+the field in an <code class="docutils literal notranslate"><span class="pre">old_string</span></code>). An edit with no result, or an error, counts for
+nothing. A file with more than one first-column <code class="docutils literal notranslate"><span class="pre">label:</span></code> line now, or before the
+edit, dates nothing. A state written any other way stays undated and the session is
+kept, which is the safe way to be wrong. The latest such edit, since its time is a
+lower bound on when the words it holds now were written. Only the main transcript.
+Raises <code class="docutils literal notranslate"><span class="pre">OSError</span></code> when a file cannot be read, so the caller keeps the session.</p>
+<p><code class="docutils literal notranslate"><span class="pre">field_of</span></code> reads the field’s value from a file’s text, as its real reader does
+(the guard passes <code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.ledger.field_value()</span></code>, so <code class="docutils literal notranslate"><span class="pre">state:done</span></code> and
+<code class="docutils literal notranslate"><span class="pre">state:</span> <span class="pre">done</span></code> are one value); the default reads the one first-column line. Each
+call is read from the first <code class="docutils literal notranslate"><span class="pre">assistant</span></code> record that carries it and its result from
+the first <code class="docutils literal notranslate"><span class="pre">user</span></code> record: Claude Code also writes copies of both (<code class="docutils literal notranslate"><span class="pre">api-request-blob</span></code>
+records) with no time and no recorded file, and a copy must never stand for the call.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
         </article><button class="back-to-top" type="button">
@@ -524,7 +576,7 @@ branch never reached main (the rule priv#443 uses too).</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=cd446a18"></script>
+      <script src="../_static/documentation_options.js?v=693cee01"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

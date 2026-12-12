@@ -111,7 +111,7 @@ reaper’s checks – how long it has been idle, and whether its ledger says it 
 (most ledgers say nothing) – and for nothing else: a protected session, one at work,
 the parent of a live session, or one with unlanded work is still kept.
 
-### *class* crowsnest.guard.ReapContext(settings, now=time(), verdicts=dict(), parents=frozenset({}), live=frozenset({}), live_error='', callers=frozenset({}), argv_of=<function ReapContext.<lambda>>, touched_cache=None, is_landed=None, prs=None, memo=dict(), claims=None, peek=<function ReapContext.<lambda>>)
+### *class* crowsnest.guard.ReapContext(settings, now=time(), verdicts=dict(), parents=frozenset({}), live=frozenset({}), live_error='', callers=frozenset({}), argv_of=<function ReapContext.<lambda>>, touched_cache=None, is_landed=None, prs=None, memo=dict(), claims=None, peek=<function ReapContext.<lambda>>, ledger_dir=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -131,6 +131,8 @@ keeps git and pull-request answers for the run, so a shared checkout is asked on
 `None` reads [`crowsnest.claims.dflt_store()`](crowsnest.claims.html.md#crowsnest.claims.dflt_store) when a check first needs it.
 `peek(session)` is its tmux pane with escapes, `None` when it has none
 ([`crowsnest.prompt.dflt_peek()`](crowsnest.prompt.html.md#crowsnest.prompt.dflt_peek) in a reaper run; nothing to read by default).
+`ledger_dir` is where the ledgers triage read live (`None`: the default folder);
+a `state` written by hand is dated from the session’s own write to it (#583).
 
 ### crowsnest.guard.SELECT_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_prompt_empty>, <function check_nothing_unlanded>)*
 
