@@ -238,6 +238,7 @@ def test_the_two_budgets_are_safe_and_their_readers_refuse_past_a_cap(cfg, capsy
     for key, bad in [
         ("dispatch_overlap.budget", "inf"),
         ("dispatch_overlap.budget", "1e9"),
+        ("dispatch_overlap.budget", "nan"),
         ("questions.keep_days", "inf"),
         ("questions.keep_days", "1e12"),
         ("questions.keep_days", "nan"),
@@ -250,6 +251,8 @@ def test_the_two_budgets_are_safe_and_their_readers_refuse_past_a_cap(cfg, capsy
     ]:
         code, _, err = run(capsys, "set", key, bad)
         assert code != 0 and "protected" not in err, (key, bad)
+        if bad != "nan":  # `nan` is refused before its reader: it is no TOML number
+            assert "finite" in err or "from 1" in err, (key, bad, err)  # what it takes
         assert cfg.read_text() == START, (key, bad)
     for key, good in [
         ("dispatch_overlap.budget", "60"),
