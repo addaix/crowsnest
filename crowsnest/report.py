@@ -697,6 +697,24 @@ const cnAttention = (() => {
   /** _extras: the one key carried through beyond the record. */
   const extOf = (doc) => (isObject(doc) && isObject(doc.ext) ? { ...doc.ext } : null);
 
+  /**
+   * _merge_stamped: ``mine`` (the ext this page last read) with each entry of ``stored`` (the
+   * ext the store holds now) that carries its own newer ``at`` stamp. Such an entry is a
+   * register another page writes (an item's labels, on the relations page): writing the
+   * document whole must not put an older copy of it back, or drop it.
+   */
+  const keepStamped = (mine, stored) => {
+    const stamp = (v) => (isObject(v) && typeof v.at === "string" ? Date.parse(v.at) : NaN);
+    const out = { ...(mine || {}) };
+    for (const [key, value] of Object.entries(stored || {})) {
+      const theirs = stamp(value);
+      if (Number.isNaN(theirs)) continue;
+      const ours = stamp(out[key]);
+      if (!(key in out) || (!Number.isNaN(ours) && theirs > ours)) out[key] = value;
+    }
+    return Object.keys(out).length ? out : null;
+  };
+
   /** later_until in the viewer's local time: a time for 1h, evening and tomorrow; null for change. */
   function laterUntil(preset, nowMs, { eveningHour, morningHour }) {
     const local = new Date(nowMs);
@@ -738,7 +756,7 @@ const cnAttention = (() => {
   return {
     ACTIVE, LATER, DONE, NEW, CHANGED, WOKE, SEEN, SOON, EVENING, TOMORROW, ON_CHANGE,
     isItemId, instant, strip, readRecord, present, seenAsOf, seen, unseen, later, done, note,
-    undo, asDoc, extOf, laterUntil, eveningIsOver, firstLine, since,
+    undo, asDoc, extOf, keepStamped, laterUntil, eveningIsOver, firstLine, since,
   };
 })();
 """
@@ -746,7 +764,7 @@ const cnAttention = (() => {
 #: The console's store when the page is served by its owner rather than the claude.ai
 #: viewer (:class:`ConsoleStore`, crowsnest#111). It defines one global, ``cnHttpStore``,
 #: whose ``make(base)`` answers exactly the part of the viewer's ``db`` the console uses --
-#: ``collection(c).add``, ``.doc(id).set``, ``.onSnapshot``, ``.orderBy().limit().onSnapshot``
+#: ``collection(c).add``, ``.doc(id).get``, ``.doc(id).set``, ``.onSnapshot``, ``.orderBy().limit().onSnapshot``
 #: and ``doc("c/id").onSnapshot`` -- over ``fetch`` against the protocol
 #: :class:`ConsoleStore` documents, so :data:`CONSOLE_SCRIPT` runs unchanged on either.
 #: A subscription is a poll, one per path however many listen, every ``pollSeconds`` while
@@ -868,6 +886,7 @@ const cnHttpStore = (() => {
       return Object.assign(query(null, 0), {
         add: async (data) => { const b = await call("POST", name, undefined, data); list().now(); return { id: b && b.id }; },
         doc: (id) => ({
+          get: async () => { const b = await call("GET", name, id); return snapDoc(id, b ? b.data : null); },
           set: async (data) => { await call("PUT", name, id, data); list().now(); },
           onSnapshot: (next, error) => docFeed(name, id, next, error),
         }),
@@ -1413,10 +1432,22 @@ CONSOLE_SCRIPT = r"""
       entry.lines.forEach((line) => line.classList.toggle("is-seen", resolved || away));
     }
 
-    // Write the whole document; every write waits for the one before it.
+    // Write the whole document; every write waits for the one before it. What another page
+    // keeps in the document's ext under its own stamp (an item's labels) is read back first,
+    // where the store can be asked for one document, so this write does not undo it.
     function save(item, record, ext) {
-      const body = A.asDoc(item, record, ext);
-      const next = writing.catch(() => undefined).then(() => collection.doc(item).set(body));
+      const ref = collection.doc(item);
+      const next = writing.catch(() => undefined).then(async () => {
+        let kept = ext;
+        if (typeof ref.get === "function") {
+          try {
+            const snap = await ref.get();
+            const has = snap && (typeof snap.exists === "function" ? snap.exists() : snap.exists);
+            kept = A.keepStamped(ext, has ? A.extOf(snap.data()) : null);
+          } catch (e) { /* the write still goes: the record is what the tap was for */ }
+        }
+        return ref.set(A.asDoc(item, record, kept));
+      });
       writing = next;
       return next;
     }

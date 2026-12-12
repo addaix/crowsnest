@@ -1212,6 +1212,60 @@ def _extras(doc: Mapping | None) -> dict:
     return {EXT_KEY: dict(ext)} if isinstance(ext, Mapping) else {}
 
 
+#: The keys of a stored document that say something of the person's attention.
+_ATTENTION_KEYS = frozenset(
+    {"seen_rev", "state", "later", "done_rev", "note", "prev", "seen_as"}
+)
+
+
+def _is_bare(doc: Mapping | None) -> bool:
+    """Whether a stored document says nothing of the person's attention: only its ``id``,
+    an ``updated_at`` and extras. A page writes one to hold an item's labels where the store
+    has no record of the item; it is not a record that the item is new.
+
+    >>> _is_bare({'id': 'x', 'updated_at': 't', 'ext': {'labels': {}}}), _is_bare({'id': 'x', 'state': 'active'})
+    (True, False)
+    """
+    return doc is not None and not (_ATTENTION_KEYS & set(doc))
+
+
+def _merge_stamped(winner: Mapping, loser: Mapping) -> dict:
+    """``winner``'s extras, with each entry of ``loser``'s that carries a newer ``at`` stamp.
+
+    A value in ``ext`` that is an object with an ``at`` instant is its own small register
+    (an item's labels, say: :mod:`crowsnest.labels`): written by one page while another
+    writer changes the record, it must not be lost because the record's ``updated_at``
+    belongs to the other write. Such an entry travels by its own stamp, whichever document
+    wins; everything else in ``ext`` is the winner's.
+
+    >>> _merge_stamped({'ext': {'session_id': 'a'}}, {'ext': {'labels': {'ids': ['saved'], 'at': '2026-12-12T10:00:00Z'}}})
+    {'ext': {'session_id': 'a', 'labels': {'ids': ['saved'], 'at': '2026-12-12T10:00:00Z'}}}
+    >>> _merge_stamped({'ext': {'labels': {'ids': [], 'at': '2026-12-12T11:00:00Z'}}}, {'ext': {'labels': {'ids': ['saved'], 'at': '2026-12-12T10:00:00Z'}}})
+    {'ext': {'labels': {'ids': [], 'at': '2026-12-12T11:00:00Z'}}}
+    >>> _merge_stamped({'ext': {'labels': {'ids': ['x'], 'at': 'garbage'}}}, {'ext': {'labels': {'ids': [], 'at': '2026-12-12T10:00:00Z'}}})
+    {'ext': {'labels': {'ids': [], 'at': '2026-12-12T10:00:00Z'}}}
+    """
+
+    def stamp(value) -> datetime | None:
+        if not isinstance(value, Mapping) or not isinstance(value.get("at"), str):
+            return None
+        try:  # a stored time carries its offset, or a page reads it as its own local time
+            return _stored_instant(value["at"], "at")
+        except ValueError:
+            return None
+
+    mine = dict(winner.get(EXT_KEY) or {})
+    for key, value in (loser.get(EXT_KEY) or {}).items():
+        theirs = stamp(value)
+        if theirs is None:
+            continue
+        ours = stamp(mine.get(key))
+        # An entry here with no readable stamp cannot say it is newer: the stamped one stands.
+        if ours is None or theirs > ours:
+            mine[key] = value
+    return {EXT_KEY: mine} if mine else {}
+
+
 def as_doc(item: str, record: Record, *, extras: Mapping | None = None) -> dict:
     """The stored document: ``extras``, then the record's fields and its ``id``.
 
@@ -1335,7 +1389,15 @@ def import_docs(docs: Iterable[Mapping], *, store: MutableMapping | None = None)
     Every document is checked before any is written, so a batch with one bad document
     changes nothing. A tie keeps the copy already here: the same write arriving twice is a
     no-op. A local copy that cannot be read is replaced. The winning document's ``ext``
-    object travels with it; any other key a mirror adds (its own ``version``, say) does not. Returns ``{"written", "kept", "total"}``.
+    object travels with it, except that an entry of either ``ext`` carrying its own ``at``
+    stamp (an item's labels) is kept from whichever copy wrote it last; any other key a
+    mirror adds (its own ``version``, say) does not. Returns ``{"written", "kept", "total"}``.
+
+    A document that says nothing of the person's attention (:func:`_is_bare`: a page made it
+    to hold an item's labels, where its store had no record of the item) never replaces a
+    record here, whatever its ``updated_at``: it gives the record its stamped ``ext``
+    entries. A page stamps such a document with the oldest time there is
+    (:data:`crowsnest.labels.NO_RECORD_AT`), so once stored it loses to any record too.
     """
     store = dflt_store() if store is None else store
     parsed = []
@@ -1351,16 +1413,23 @@ def import_docs(docs: Iterable[Mapping], *, store: MutableMapping | None = None)
                 raise ValueError("it has no updated_at, which last-write-wins needs")
         except ValueError as exc:
             raise ValueError(f"{where}: {exc}") from None
-        parsed.append((item, record, _extras(doc)))
+        parsed.append((item, record, _extras(doc), _is_bare(doc)))
     written = kept = 0
-    for item, record, extras in parsed:
+    for item, record, extras, bare in parsed:
         try:
-            current = read_record(item, store=store)
+            here = read_doc(item, store=store)
+            current = None if here is None else Record.from_dict(here)
         except ValueError:
-            current = None
-        if current is not None and _updated(current) >= _updated(record):
+            here, current = None, None
+        local = _extras(here)
+        if current is not None and (bare or _updated(current) >= _updated(record)):
+            # The copy here stays, but an entry of the other's `ext` with its own newer
+            # stamp is taken into it (`_merge_stamped`): the record's stamp is not its.
+            merged = _merge_stamped(local, extras)
+            if merged != local:
+                write_record(item, current, store=store, extras=merged)
             kept += 1
             continue
-        write_record(item, record, store=store, extras=extras)
+        write_record(item, record, store=store, extras=_merge_stamped(extras, local))
         written += 1
     return {"written": written, "kept": kept, "total": len(parsed)}
