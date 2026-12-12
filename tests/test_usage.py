@@ -251,7 +251,7 @@ def test_a_probe_never_writes_into_a_log_it_only_guessed_at(tmp_path, monkeypatc
     assert ok["errors"] == {} and len(ran) == 1
 
 
-def test_lines_written_under_another_accounts_home_are_dropped(tmp_path):
+def test_lines_written_under_another_accounts_home_are_dropped(tmp_path, monkeypatch):
     """#490: a status line with a wrong label wrote its account's reading into this log."""
     mine, other = tmp_path / "mine", tmp_path / "other"
     mine.mkdir(), other.mkdir()
@@ -263,6 +263,9 @@ def test_lines_written_under_another_accounts_home_are_dropped(tmp_path):
     # profile's home is not known
     _log(tmp_path, "old", _line(40), _line(46))
     assert usage.read_usage("old", usage_dir_=tmp_path, now=NOW, home=mine).pct == 46
+    # "not known" must not depend on the machine running the test, whose own config or
+    # `claude-profile` may well know a "tw" home
+    monkeypatch.setattr(usage, "_profile_home", lambda profile, config: None)
     assert usage.read_usage("tw", usage_dir_=tmp_path, now=NOW).pct == 82
 
 
