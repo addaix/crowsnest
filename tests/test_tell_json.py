@@ -161,8 +161,8 @@ def test_a_name_not_in_the_callers_home_is_found_in_another(tmp_path, monkeypatc
     write_registry(theirs, registry_record(202, "i1", name="dispatcher"))
     config = tmp_path / "config.toml"
     config.write_text(
-        f'[[homes]]\nname = "main"\npath = "{mine}"\n\n'
-        f'[[homes]]\nname = "iq"\npath = "{theirs}"\n'
+        f"[[homes]]\nname = 'main'\npath = '{mine}'\n\n"
+        f"[[homes]]\nname = 'iq'\npath = '{theirs}'\n"
     )
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(mine))
     monkeypatch.setattr(
