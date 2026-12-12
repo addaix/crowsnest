@@ -112,7 +112,7 @@
     if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) S.lens = 'map';
     if (S.lens !== 'approvals') S.approval = '';
     var lane = ['all', 'asks', 'answers'].indexOf(S.box) >= 0;
-    if (lane ? (!ANSWERS && S.box !== 'all') : !(LCFG && LOGIC && /^[a-z0-9][a-z0-9_\/-]*$/.test(S.box))) S.box = 'all'; /* a label's name is a box too; one nothing holds falls back when the inbox is drawn */
+    if (lane ? (!ANSWERS && S.box !== 'all') : !(LCFG && LOGIC && S.box.length <= 82 && !/\s/.test(S.box))) S.box = 'all'; /* a label's name is a box too; one nothing holds falls back when the inbox is drawn */
     if (!BUILD[S.view]) S.view = 'all';
     if (!SHOW.hasOwnProperty(S.show)) S.show = 'key';
     if (said) writeHash(); /* the address says where the page is, not where the old link pointed */
@@ -183,7 +183,7 @@
     var box = $('sentence');
     box.textContent = '';
     var why = { decision: 0, action: 0, question: 0 };
-    BY_CLASS.needs.forEach(function (n) { why[n.data.why in why ? n.data.why : 'question'] += 1; });
+    asks().forEach(function (n) { why[n.data.why in why ? n.data.why : 'question'] += 1; }); /* less what the owner put away: the same number as the Asks chip */
     var mine = [[why.decision, 'decision', 'decisions'], [why.action, 'errand', 'errands']].filter(function (p) { return p[0]; })
       .map(function (p) { return p[0] + ' ' + (p[0] === 1 ? p[1] : p[2]); });
     var lead = mine.length ? mine.join(' and ') + (why.decision + why.action === 1 ? ' waits on you' : ' wait on you') : (why.question ? 'No decision or errand waits on you' : 'Nothing waits on you');
@@ -755,93 +755,142 @@
     return svg;
   }
   function copyText(text) { /* resolves to whether the text is on the clipboard */
-    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return oldCopy(text); });
+    return Promise.resolve(oldCopy(text));
+  }
+  function oldCopy(text) { /* where the clipboard API is missing or refuses (an insecure origin, a frame without the permission) */
     var box = el('textarea', { readonly: '', 'aria-hidden': 'true', style: 'position:fixed;top:0;left:0;opacity:0' });
     box.value = text; document.body.appendChild(box); box.select();
     var ok = false;
     try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
     box.remove();
-    return Promise.resolve(ok);
+    return ok;
   }
   function mkLabels() {
-    var scheme = LCFG.scheme, GONE = 'deleted', PINNED = 'saved/pinned', KEY = 'crowsnest.labels.v1', KEEP_MS = 90 * 864e5;
+    var scheme = LCFG.scheme, GONE = 'deleted', PINNED = 'saved/pinned', COPIED = 'copied', KEY = 'crowsnest.labels.v1', KEEP_MS = 90 * 864e5;
     var hides = {};
     scheme.families.forEach(function (f) { if (f.hides) hides[f.id] = true; });
     function at(iso) { var v = Date.parse(iso || ''); return isNaN(v) ? 0 : v; }
+    function away(l) { return !!hides[LOGIC.labelHead(l)] || l === GONE; } /* a label that takes its item out of the lists */
 
-    /* What can be labelled: an item id of the owner's record -> the row it is and its revision. */
+    /* What can be labelled: an item id of the owner's record -> the row it is, its revision and when it last spoke. */
     var info = {};
     Object.keys(LCFG.asks || {}).forEach(function (node) {
       var m = LCFG.asks[node], n = N.get(node);
-      if (m && m.item && n) info[m.item] = { id: m.item, kind: 'ask', node: n, rev: m.rev || '', baked: m.at ? { ids: m.ids || [], rev: m.rev || '', at: m.at } : null };
+      if (m && m.item && n) info[m.item] = { id: m.item, kind: 'ask', node: n, rev: m.rev || '', said: m.said || '', baked: m.at ? { ids: m.ids || [], rev: m.rev || '', at: m.at } : null };
     });
     (ANSWERS ? ANSWERS.rows : []).forEach(function (a) {
-      if (a.id) info[a.id] = { id: a.id, kind: 'answer', row: a, rev: a.rev || '', baked: a.labelled ? { ids: a.labels || [], rev: a.rev || '', at: a.labelled } : null };
+      if (a.id) info[a.id] = { id: a.id, kind: 'answer', row: a, rev: a.rev || '', said: a.answered || '', baked: a.labelled ? { ids: a.labels || [], rev: a.rev || '', at: a.labelled } : null };
     });
 
     /* Where a label set on this page waits until the snapshot carries it: this browser. One
-       object with read and write, so keeping it elsewhere is a change in this one place. */
+       object, so keeping it elsewhere is a change in this one place. Another tab of the page
+       writes the same key: what it wrote later is taken in before anything is written. */
+    var mine = {};
     var local = (function () {
       var box = null;
       try { box = window.localStorage; box.getItem(KEY); } catch (e) { box = null; }
-      return {
-        read: function () { try { var v = JSON.parse((box && box.getItem(KEY)) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } },
-        write: function (all) { try { if (box) box.setItem(KEY, JSON.stringify(all)); } catch (e) { /* a private window: the label holds until the page is closed */ } }
-      };
+      function read() {
+        var out = {};
+        try {
+          var v = JSON.parse((box && box.getItem(KEY)) || '{}');
+          if (v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (item) {
+            var e = v[item];
+            if (e && Array.isArray(e.ids) && typeof e.at === 'string') out[item] = { ids: e.ids.filter(function (l) { return typeof l === 'string'; }), rev: String(e.rev || ''), at: e.at, sent: !!e.sent };
+          });
+        } catch (e) { /* unreadable: start over */ }
+        return out;
+      }
+      function sync(dropped) { /* take in what was written elsewhere since, then write; answers the items that changed here */
+        var theirs = read(), taken = [];
+        (dropped || []).forEach(function (item) { delete theirs[item]; delete mine[item]; });
+        Object.keys(theirs).forEach(function (item) { if (!mine[item] || at(theirs[item].at) > at(mine[item].at)) { mine[item] = theirs[item]; taken.push(item); } });
+        try { if (box) box.setItem(KEY, JSON.stringify(mine)); } catch (e) { /* a private window: the label holds until the page is closed */ }
+        return taken;
+      }
+      return { sync: sync };
     })();
-    var mine = local.read();
-    Object.keys(mine).forEach(function (item) { /* forget what the snapshot has caught up with, and what is long past */
+    var db = null; /* the owner's record, through the page's store (the one the approvals use) */
+    try { if (CFG.console && CFG.console.url && typeof cnHttpStore !== 'undefined' && /^https?:$/.test(location.protocol)) db = cnHttpStore.make(CFG.console.url).collection('attention'); } catch (e) { db = null; }
+    local.sync();
+    /* Forget what the snapshot has caught up with, and what was sent long ago. What was never sent is kept: it is the only copy. */
+    local.sync(Object.keys(mine).filter(function (item) {
       var e = mine[item], known = info[item];
-      if (!e || !Array.isArray(e.ids) || (known && known.baked && at(known.baked.at) >= at(e.at)) || Date.now() - at(e.at) > KEEP_MS) delete mine[item];
-      else e.ids = e.ids.filter(function (l) { return typeof l === 'string'; });
-    });
-    local.write(mine);
-    function held(item) { /* the newer of what the snapshot says and what was set here; a label that hides lapses once the item changed */
+      return (known && known.baked && at(known.baked.at) >= at(e.at)) || ((e.sent || !db) && !known && Date.now() - at(e.at) > KEEP_MS);
+    }));
+    function held(item) { /* the newer of what the snapshot says and what was set here; a label that hides lapses once the item said something new */
       var known = info[item], e = mine[item] && (!known.baked || at(mine[item].at) > at(known.baked.at)) ? mine[item] : known.baked;
       if (!e) return [];
-      if (!e.rev || !known.rev || e.rev === known.rev) return e.ids.slice();
-      return e.ids.filter(function (l) { return !hides[LOGIC.labelHead(l)] && l !== GONE; });
+      var same = !e.rev || !known.rev || e.rev === known.rev, since = /T/.test(known.said) && at(known.said) > at(e.at);
+      return same && !since ? e.ids.slice() : e.ids.filter(function (l) { return !away(l); });
     }
 
-    /* The owner's record: read the item's document, set its labels, write it back whole.
-       One write at a time. A label set elsewhere since stands. */
-    var base = CFG.console && CFG.console.url ? String(CFG.console.url).replace(/\/+$/, '') : '';
-    var REMOTE = !!base && /^https?:$/.test(location.protocol) && !!window.fetch;
-    var sending = Promise.resolve();
+    /* Writing the record: read the item's document, set its labels, write it back whole, one at
+       a time. A label set here just now is the later act, whatever another clock stamped; one
+       that waited from an earlier visit gives way to what was set elsewhere since. */
+    var sending = Promise.resolve(), failed = '', fresh = {};
+    var notice = el('p', { class: 'reg-note unsent', role: 'status', hidden: '' });
+    function unsent() { return db ? Object.keys(mine).filter(function (item) { return !mine[item].sent; }) : []; }
+    function tell() {
+      var n = unsent().length;
+      if (!n) failed = '';
+      notice.textContent = '';
+      notice.hidden = !(n && failed);
+      if (notice.hidden) return;
+      notice.appendChild(document.createTextNode((n === 1 ? '1 label is' : n + ' labels are') + ' kept on this device only: ' + (failed === 'signed-out' ? 'you are signed out. ' : 'the record could not be reached. ')));
+      notice.appendChild(failed === 'signed-out'
+        ? el('button', { type: 'button', class: 'linkish', text: 'Sign in', on: { click: function () { signIn(); } } })
+        : el('button', { type: 'button', class: 'linkish', text: 'Retry', on: { click: function () { this.textContent = 'Sending…'; flush(); } } }));
+    }
     function send(item, entry) {
-      var url = base + '/docs/attention/' + encodeURIComponent(item);
-      function answered(r) { if (!r.ok) throw new Error('the server answered ' + r.status); return r; }
       var next = sending.catch(function () {}).then(function () {
-        return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.status === 404 ? null : answered(r).json(); }).then(function (found) {
-          var doc = found && found.data && typeof found.data === 'object' ? found.data : { id: item, updated_at: entry.at };
-          var ext = doc.ext && typeof doc.ext === 'object' ? doc.ext : {};
-          if (ext.labels && at(ext.labels.at) > at(entry.at)) return null;
-          var body = Object.assign({}, doc, { id: item, ext: Object.assign({}, ext, { labels: { ids: entry.ids, rev: entry.rev, at: entry.at } }) });
-          if (!body.updated_at) body.updated_at = entry.at;
-          return fetch(url, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(answered);
+        if (mine[item] !== entry || entry.sent) return null; /* a later change to the item took its place */
+        var doc = db.doc(item);
+        return doc.get().then(function (snap) {
+          var found = snap.exists ? snap.data() : null;
+          /* No record of the item yet: the document made here says nothing of the owner's attention,
+             so it is stamped older than any record and the first real one wins, labels and all. */
+          found = found && typeof found === 'object' ? found : { id: item, updated_at: LCFG.no_record_at || '1970-01-01T00:00:00.000Z' };
+          var ext = found.ext && typeof found.ext === 'object' ? found.ext : {}, theirs = ext.labels ? at(ext.labels.at) : 0;
+          if (theirs >= at(entry.at)) {
+            if (fresh[item] !== entry) return 'theirs';
+            entry.at = new Date(Math.max(Date.now(), theirs + 1)).toISOString();
+          }
+          var body = Object.assign({}, found, { id: item, ext: Object.assign({}, ext, { labels: { ids: entry.ids, rev: entry.rev, at: entry.at } }) });
+          if (!body.updated_at) body.updated_at = LCFG.no_record_at || '1970-01-01T00:00:00.000Z';
+          return doc.set(body).then(function () { return 'ours'; });
         });
       });
       sending = next;
-      return next;
+      return next.then(function (won) {
+        if (mine[item] !== entry) return;
+        if (won === 'ours') { entry.sent = true; local.sync(); }
+        if (won === 'theirs') { local.sync([item]); if (info[item]) { rows.setLabels(item, held(item)); redraw(); } } /* the snapshot will bring what was set elsewhere */
+        tell();
+      }, function (err) { failed = err && err.code === 'signed-out' ? 'signed-out' : 'offline'; tell(); });
     }
-    function sent(item, entry) { return function () { if (mine[item] === entry) { entry.sent = true; local.write(mine); } }; }
+    function flush() { unsent().forEach(function (item) { send(item, mine[item]); }); }
     function keep(item, ids) { /* this browser first, so the label holds at once and with no network; then the record */
-      var entry = { ids: ids, rev: info[item].rev, at: new Date().toISOString() };
+      var last = Math.max(at(mine[item] && mine[item].at), at(info[item].baked && info[item].baked.at));
+      var entry = { ids: ids, rev: info[item].rev, at: new Date(Math.max(Date.now(), last + 1)).toISOString(), sent: false };
       mine[item] = entry;
-      local.write(mine);
-      if (REMOTE) send(item, entry).then(sent(item, entry), function () { /* kept here; sent again when the page next opens */ });
+      fresh[item] = entry;
+      taken(local.sync());
+      if (db) send(item, entry);
     }
-    if (REMOTE) Object.keys(mine).forEach(function (item) { if (!mine[item].sent) send(item, mine[item]).then(sent(item, mine[item]), function () {}); });
+    function taken(items) { /* labels another tab of this page set: shown here too */
+      items = items.filter(function (item) { return info[item]; });
+      items.forEach(function (item) { rows.setLabels(item, held(item)); });
+      return items.length;
+    }
+    window.addEventListener('storage', function (ev) { if (ev.key === KEY && taken(local.sync())) redraw(); });
+    window.addEventListener('online', flush);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && failed) flush(); });
 
-    var gone = {}, start = {};
-    Object.keys(info).forEach(function (item) {
-      var ids = held(item);
-      gone[item] = ids.indexOf(GONE) >= 0;
-      start[item] = ids.filter(function (l) { return l !== GONE; });
-    });
-    function stored(item) { return rows.labelsOf(item).concat(gone[item] ? [GONE] : []); }
+    var start = {};
+    Object.keys(info).forEach(function (item) { start[item] = held(item); });
     function say(text) { ZodalLabelledRows.announcePolitely(text); }
-    function redraw() { if (S.lens === 'inbox') drawInbox(); else render(); }
+    function redraw() { sentence(); if (S.lens === 'inbox') drawInbox(); else render(); }
     function placeOfRow(item) {
       var all = $('inbox').querySelectorAll('[data-labelled-id]');
       for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-labelled-id') === item) return i;
@@ -853,38 +902,39 @@
       var to = same || all[Math.min(was, all.length - 1)], target = to && to.querySelector('button.row, summary');
       if (target) target.focus({ preventScroll: true });
     }
-    function offer(message, undo, context) { if (window.UndoToast) window.UndoToast.offerUndo({ message: message, undo: undo, context: context }); }
     function shown(item) { return isView(S.box) ? inView(item, S.box) : !hidden(item); }
     var rows = ZodalLabelledRows.createLabelledRows({
       scheme: scheme,
       labels: start,
       icons: icon,
-      save: function (item, ids) { keep(item, ids.concat(gone[item] ? [GONE] : [])); },
-      onChange: function (c) {
-        var was = placeOfRow(c.id);
+      save: function (item, ids) { keep(item, ids); },
+      onChange: function (c) { /* one item or several: one message and one Undo, which takes back exactly this change */
+        var first = c.changes[0].id, was = placeOfRow(first);
+        var left = c.changes.some(function (x) { return !shown(x.id); }), del = c.changes.some(function (x) { return x.change.added.indexOf(GONE) >= 0; });
         redraw();
-        /* A row that stays shows its own new chip; one that left the list gets the way back. */
-        if (c.via !== 'undo' && !shown(c.id)) offer(c.message, function () { rows.undo(); }, 'move-to-trash');
-        if (c.via !== 'full-swipe') refocus(was, c.id);
+        /* A row that stays shows its own new chip; one that left the list, or several at once, get the way back. */
+        if (c.via !== 'undo' && (left || c.changes.length > 1) && window.UndoToast) window.UndoToast.offerUndo({ message: c.message, undo: function () { c.undo(); }, context: del ? 'remove-item' : 'move-to-trash' });
+        if (c.via !== 'full-swipe') refocus(was, first);
       },
       rowActions: function (item) {
-        var url = urlOf(item), out = [
+        var url = urlOf(item), ids = rows.labelsOf(item), out = [
           { id: 'copy-text', name: 'Copy text', icon: 'copy', keepOpen: true },
           { id: 'copy-ref', name: 'Copy reference', hint: 'Where an agent finds it', icon: 'link', keepOpen: true }];
         if (url) out.push({ id: 'open', name: 'Open the session', icon: 'external-link' });
-        if (LOGIC.isHidden(scheme, rows.labelsOf(item))) out.push({ id: 'delete', name: 'Delete', hint: 'Off every list here. Its session keeps it.', icon: 'trash', variant: 'destructive', placement: 'end' });
+        if (ids.indexOf(GONE) >= 0) out.push({ id: 'undelete', name: 'Restore', hint: 'Back to Archived', icon: 'archive-restore', placement: 'end' });
+        else if (LOGIC.isHidden(scheme, ids)) out.push({ id: 'delete', name: 'Delete', hint: 'Off every list here until its session says something new. The session keeps it.', icon: 'trash', variant: 'destructive', placement: 'end' });
         return out;
       },
-      onRowAction: function (item, action) {
+      onRowAction: function (item, action, handle) {
         if (action.id === 'open') { window.open(urlOf(item), '_blank', 'noopener,noreferrer'); return; }
         if (action.id === 'delete') { remove([item]); return; }
-        var name = document.querySelector('dialog.zodal-sheet [data-action="' + action.id + '"] .zodal-sheet-text'), word = name && name.firstChild, before = word ? word.textContent : '';
+        if (action.id === 'undelete') { restore([item]); return; }
         copyText(action.id === 'copy-ref' ? reference(item) : words(item)).then(function (ok) {
-          if (word) word.textContent = ok ? 'Copied' : 'Could not copy';
+          handle.setText(ok ? 'Copied' : 'Could not copy');
           say(ok ? 'Copied' : 'Could not copy');
-          if (ok && rows.labelsOf(item).indexOf('copied') < 0) { rows.setLabels(item, rows.labelsOf(item).concat(['copied'])); keep(item, stored(item)); }
+          if (ok && rows.labelsOf(item).indexOf(COPIED) < 0) { rows.setLabels(item, rows.labelsOf(item).concat([COPIED])); keep(item, rows.labelsOf(item)); }
           /* the menu shows the result where the finger is, then gives the list back with the row marked */
-          setTimeout(function () { if (!ok) { if (word) word.textContent = before; return; } var was = placeOfRow(item); rows.closeAll(); redraw(); refocus(was, item); }, ok ? 700 : 2000);
+          setTimeout(function () { if (!ok) { handle.setText(action.name); return; } var was = placeOfRow(item); handle.close(); redraw(); refocus(was, item); }, ok ? 700 : 2000);
         });
       }
     });
@@ -907,47 +957,37 @@
       if (LCFG.reference) lines.push('Full text: ' + LCFG.reference + ' ' + item);
       return lines.join('\n');
     }
+    /* Several at once go through the same door as one: one change, one message, one Undo (the key too). */
     function counted(items, word) { return items.length === 1 ? word : items.length + ' ' + word.toLowerCase(); }
-    function remove(items) { /* out of the archive too. Their sessions still hold them, and the toast is the way back: one Undo for all of them. */
-      var was = placeOfRow(items[0]), message = counted(items, 'Deleted');
-      function set(value) { items.forEach(function (item) { gone[item] = value; keep(item, stored(item)); }); redraw(); }
-      set(true);
-      say(message);
-      offer(message, function () { set(false); }, 'remove-item');
-      refocus(was, items[0]);
-    }
-    function relabel(items, change, word) { /* one change to several items: one message, one Undo */
-      var before = {}, message = counted(items, word);
-      items.forEach(function (item) { before[item] = rows.labelsOf(item); });
-      function put(of) { items.forEach(function (item) { rows.setLabels(item, of(item)); keep(item, stored(item)); }); redraw(); }
-      put(function (item) { return change(before[item]); });
-      say(message);
-      offer(message, function () { put(function (item) { return before[item]; }); }, 'move-to-trash');
-    }
-    var away = scheme.families.filter(function (f) { return f.hides; })[0];
-    function batch(view) { /* what a selection in this view can do: out of a family that hides, or into it */
+    function remove(items) { rows.apply(items, GONE, { via: 'menu', message: counted(items, 'Deleted') }); } /* out of the archive too; its session still holds it, and it is listed under Deleted */
+    function restore(items) { rows.remove(items, GONE, { via: 'menu', message: counted(items, 'Restored') }); }
+    var hider = scheme.families.filter(function (f) { return f.hides; })[0];
+    function batch(view) { /* what a selection in this view can do: out of the view, and into or out of the archive */
       var family = LOGIC.familyOf(scheme, view), out = [];
-      if (family && family.hides) {
-        out.push({ id: 'restore', name: family.undoVerb || 'Restore', icon: family.undoIcon || family.icon, run: function (items) { relabel(items, function (ids) { return LOGIC.removeLabel(scheme, ids, family.id).after; }, family.removedText || 'Restored'); } });
-        out.push({ id: 'delete', name: 'Delete', icon: 'trash', run: remove });
-      } else if (away) {
-        out.push({ id: 'archive', name: away.verb || away.name, icon: away.icon, run: function (items) { relabel(items, function (ids) { return LOGIC.applyLabel(scheme, ids, away.id).after; }, away.appliedText || away.name); } });
-      }
+      function off(id, name, word) { return { id: id, name: name, run: function (items) { rows.remove(items, view, { via: 'menu', message: counted(items, word) }); } }; }
+      var archive = hider && { id: 'archive', name: hider.verb || hider.name, run: function (items) { rows.apply(items, hider.id, { via: 'menu', message: counted(items, hider.appliedText || hider.name) }); } };
+      if (view === GONE) out.push({ id: 'restore', name: 'Restore', run: restore });
+      else if (family && family.hides) out.push(off('restore', family.undoVerb || 'Restore', family.removedText || 'Restored'), { id: 'delete', name: 'Delete', run: remove });
+      else if (family) out.push(off('remove', family.undoVerb || 'Remove', family.removedText || 'Removed'));
+      else out.push(off('remove', 'Remove label', 'Label removed'));
+      if (archive && !(family && family.hides) && view !== GONE) out.push(archive);
       return out;
     }
-    function hidden(item) { return !!info[item] && (gone[item] || LOGIC.isHidden(scheme, rows.labelsOf(item))); }
-    function inView(item, view) { return !!info[item] && !gone[item] && LOGIC.inLabelView(scheme, rows.labelsOf(item), view); }
+    function gone(item) { return rows.labelsOf(item).indexOf(GONE) >= 0; }
+    function hidden(item) { return !!info[item] && (gone(item) || LOGIC.isHidden(scheme, rows.labelsOf(item))); }
+    function inView(item, view) { return !!info[item] && (view === GONE ? gone(item) : !gone(item) && LOGIC.inLabelView(scheme, rows.labelsOf(item), view)); }
     function isView(box) { return ['all', 'asks', 'answers'].indexOf(box) < 0; }
+    function count(view) { return Object.keys(info).filter(function (item) { return inView(item, view); }).length; }
     function views() { /* what the inbox can be narrowed to beyond its two lanes: each family in use, then each label of the owner's own */
       var out = [], free = [];
       scheme.families.slice().sort(function (a, b) { return (a.hides ? 1 : 0) - (b.hides ? 1 : 0); }).forEach(function (f) { out.push([f.id, f.appliedText || f.name]); });
       Object.keys(info).forEach(function (item) {
-        if (gone[item]) return;
+        if (gone(item)) return;
         rows.labelsOf(item).forEach(function (l) { if (!LOGIC.familyOf(scheme, l) && free.indexOf(l) < 0) free.push(l); });
       });
       free.sort().forEach(function (l) { out.push([l, LOGIC.describeLabel(scheme, l).name]); });
-      return out.map(function (v) { return [v[0], v[1], Object.keys(info).filter(function (item) { return inView(item, v[0]); }).length]; })
-        .filter(function (v) { return v[2] > 0 || v[0] === S.box; });
+      if (S.box === GONE) out.push([GONE, 'Deleted']); /* reached from the end of the archive, never a chip of its own otherwise */
+      return out.map(function (v) { return [v[0], v[1], count(v[0])]; }).filter(function (v) { return v[2] > 0 || (v[0] === S.box && v[0] !== GONE); });
     }
     function wrap(item, content, kind, still) { /* the row as a card that swipes, with its menu and its labels; `still` while the list is being ticked */
       var chips = rows.chips(item);
@@ -960,13 +1000,19 @@
     }
     rows.bindKeys($('inbox'), function (target) { var row = target.closest('[data-labelled-id]'); return row ? row.getAttribute('data-labelled-id') : null; }, rowOf);
     if (window.UndoToast) window.UndoToast.mountUndoToast();
+    if (db) flush(); /* what an earlier visit could not send */
     return {
       rows: rows, has: function (item) { return !!info[item]; }, itemOf: function (n) { var m = (LCFG.asks || {})[n.id]; return m && info[m.item] ? m.item : ''; },
-      hidden: hidden, inView: inView, isView: isView, views: views, wrap: wrap, batch: batch, titleOf: titleOf,
+      hidden: hidden, inView: inView, isView: isView, views: views, wrap: wrap, batch: batch, titleOf: titleOf, notice: notice, count: count, GONE: GONE,
+      holds: function (view) { var f = LOGIC.familyOf(scheme, view); return !!(f && f.hides && f.id === view); },
       pinned: function (item) { return !!info[item] && rows.labelsOf(item).indexOf(PINNED) >= 0; },
       items: function (view) { return Object.keys(info).filter(function (item) { return inView(item, view); }).map(function (item) { return info[item]; }); },
-      name: function (view) { var f = LOGIC.familyOf(scheme, view); return f && f.id === view ? (f.appliedText || f.name) : LOGIC.describeLabel(scheme, view).name; },
-      note: function (view) { var f = LOGIC.familyOf(scheme, view); return f && f.hides ? 'Out of the inbox, kept. An item comes back when its session says something new.' : ''; }
+      name: function (view) { if (view === GONE) return 'Deleted'; var f = LOGIC.familyOf(scheme, view); return f && f.id === view ? (f.appliedText || f.name) : LOGIC.describeLabel(scheme, view).name; },
+      note: function (view) {
+        if (view === GONE) return 'Off every list. Their sessions still hold them; one comes back when its session says something new.';
+        var f = LOGIC.familyOf(scheme, view);
+        return f && f.hides ? 'Out of the inbox, kept. An item comes back when its session says something new.' : '';
+      }
     };
   }
   var LAB = null;
@@ -1070,10 +1116,11 @@
     return item(a.id, row, 'answer');
   }
   function more(text, box) {
-    var b = el('button', { class: 'to-all', type: 'button', text: text, on: { click: function () { press(this); S.box = box; writeHash(); render(); window.scrollTo(0, 0); } } });
+    var b = el('button', { class: 'to-all', type: 'button', text: text, on: { click: function () { press(this); S.box = box; writeHash(placeOfBox(box)); render(); window.scrollTo(0, 0); } } });
     b.insertAdjacentHTML('beforeend', CHEVRON);
     return b;
   }
+  function placeOfBox(box) { return !!(LAB && LAB.isView(box)); } /* a label's own list, as against a lane of the inbox */
   function head(title, count, word) { return el('h2', {}, [title, el('span', { class: 'count', text: count + (word ? ' ' + word : '') })]); }
   function asksLane(list, cap) {
     var box = el('section', { class: 'reg lane', id: 'asks' }, [head('Asks', list.length)]);
@@ -1127,7 +1174,7 @@
         var n = ticked().length;
         count.textContent = n + ' selected';
         all.textContent = n === found.length ? 'None' : 'All';
-        runs.forEach(function (b) { b.disabled = !n; });
+        runs.forEach(function (b) { b.setAttribute('aria-disabled', String(!n)); });
       };
       all.addEventListener('click', function () {
         var on = ticked().length !== found.length;
@@ -1136,7 +1183,7 @@
         tell();
       });
       acts.forEach(function (act) {
-        var b = el('button', { type: 'button', class: 'tool', 'data-batch': act.id, on: { click: function () { var items = ticked(); if (!items.length) return; press(this); PICK = null; act.run(items); var to = $('pick-on') || $('inbox').querySelector('h2'); if (to) { if (!to.hasAttribute('tabindex') && to.tagName === 'H2') to.setAttribute('tabindex', '-1'); to.focus({ preventScroll: true }); } } } }, [act.name]);
+        var b = el('button', { type: 'button', class: 'tool', 'data-batch': act.id, on: { click: function () { var items = ticked(); if (!items.length) { count.textContent = 'Tick items first'; return; } press(this); PICK = null; act.run(items); var to = $('pick-on') || $('inbox').querySelector('h2'); if (to) { if (!to.hasAttribute('tabindex') && to.tagName === 'H2') to.setAttribute('tabindex', '-1'); to.focus({ preventScroll: true }); } } } }, [act.name]);
         runs.push(b);
       });
       /* The selection takes the place of the chips under the bar, where it stays in reach on a long list. */
@@ -1158,6 +1205,8 @@
     }
     found.filter(function (it) { return it.kind === 'ask'; }).forEach(put);
     found.filter(function (it) { return it.kind === 'answer'; }).forEach(put);
+    var del = !PICK && LAB.holds(view) ? LAB.count(LAB.GONE) : 0;
+    if (del) box.appendChild(more(del + ' deleted', LAB.GONE)); /* nothing leaves for good: what was deleted is listed, and comes back from there */
     tell();
     return box;
   }
@@ -1189,7 +1238,7 @@
     bar.textContent = '';
     bar.hidden = !boxes.length;
     boxes.forEach(function (b) {
-      bar.appendChild(el('button', { type: 'button', class: 'pick', 'data-box': b[0], 'aria-pressed': String(b[0] === S.box), on: { click: function () { press(this); S.box = b[0]; writeHash(); render(); window.scrollTo(0, 0); } } }, [b[1], b[2] === null ? null : el('span', { class: 'n', text: String(b[2]) })]));
+      bar.appendChild(el('button', { type: 'button', class: 'pick', 'data-box': b[0], 'aria-pressed': String(b[0] === S.box), on: { click: function () { if (b[0] === S.box) return; var step = placeOfBox(b[0]) && !placeOfBox(S.box); /* a label's list is a place gone to; the lanes are one screen filtered */ press(this); S.box = b[0]; writeHash(step); render(); window.scrollTo(0, 0); } } }, [b[1], b[2] === null ? null : el('span', { class: 'n', text: String(b[2]) })]));
     });
     /* The row of chips scrolls. A chip that has just appeared is brought into sight (the toast speaks of it);
        otherwise the chosen one is, when the choice changed. Its ends fade where more lies beyond. */
@@ -1201,10 +1250,11 @@
     fades();
     if (!(LAB && LAB.isView(S.box))) PICK = null;
     into.textContent = '';
+    if (LAB) into.appendChild(LAB.notice); /* labels that could not be sent, if any */
     if (LAB && LAB.isView(S.box)) { into.appendChild(keptLane(S.box)); picking(); return; }
     picking();
     if (S.box !== 'answers') into.appendChild(asksLane(mine, S.box === 'all' ? 3 : Infinity));
-    if (ANSWERS && S.box !== 'asks') into.appendChild(answersLane(theirs, S.box === 'all' ? 2 : Infinity, S.box === 'answers'));
+    if (ANSWERS && S.box !== 'asks') into.appendChild(answersLane(S.box === 'all' ? theirs.filter(function (a) { return !a.read; }) : theirs, S.box === 'all' ? 2 : Infinity, S.box === 'answers'));
     if (S.box !== 'all') return;
     var rest = el('section', { class: 'reg lane', id: 'not-waiting' }, [el('h2', { class: 'quiet', text: 'Not waiting on you' })]);
     [['Working', BY_CLASS.working], ['Can be closed', BY_CLASS.closable], ['Quiet', BY_CLASS.quiet]].forEach(function (g) {
@@ -1805,7 +1855,7 @@
     if ((ev.key === 'k' || ev.key === 'K') && (ev.metaKey || ev.ctrlKey) && !ev.altKey) { ev.preventDefault(); openFind(); }
     else if (ev.key === '/' && !typing && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { ev.preventDefault(); openFind(); }
   });
-  document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if (S.find !== null) closeFind(); else if (!$('layers').hidden) layersOpen(false); else if (!$('sheet').hidden) closeSheet(); else if (exploring()) explore(false); });
+  document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if (S.find !== null) closeFind(); else if (!$('layers').hidden) layersOpen(false); else if (!$('sheet').hidden) closeSheet(); else if (PICK && !document.querySelector('dialog[open]')) { PICK = null; drawInbox(); var on = $('pick-on'); if (on) on.focus({ preventScroll: true }); } else if (exploring()) explore(false); });
   var lastWidth = 0, lastWindow = window.innerWidth;
   function refit() {
     var w = $('cy').clientWidth;

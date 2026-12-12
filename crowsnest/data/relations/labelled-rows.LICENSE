@@ -22,7 +22,7 @@ SOFTWARE.
 
 
 ----
-This bundle includes the label and swipe logic of @zodal/ui (https://github.com/i2mint/zodal), licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Its NOTICE:
+This bundle includes the label and swipe logic of @zodal/ui (https://github.com/i2mint/zodal), licensed under the Apache License, Version 2.0, whose full text is beside this file in labelled-rows.Apache-2.0.txt. Its NOTICE:
 
 zodal
 Copyright 2026 Thor Whalen

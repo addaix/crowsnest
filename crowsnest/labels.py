@@ -15,8 +15,8 @@ more thing a page may write: ``labels``, an entry ``{"ids": [...], "rev": ..., "
   keeps the newer entry whichever document wins, so a label is not lost to a mark made
   elsewhere in the same minute.
 
-The scheme here is what the page is built with (it is passed to the page's label component,
-which has the same default); Python reads it only to know which families hide. The page's
+The scheme here is crowsnest's own and travels one way: the page's label component is built
+with it; Python reads it only to know which families hide. The page's
 side is ``crowsnest/data/relations/page.js``; the component is ``@zodal/ui-vanilla``'s
 labelled rows, vendored beside it.
 
@@ -30,6 +30,7 @@ labelled rows, vendored beside it.
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Iterable, Mapping, MutableMapping
 from typing import Any
 
@@ -44,16 +45,31 @@ SEPARATOR = "/"
 #: it holds only while the item stays as it was.
 DELETED = "deleted"
 
-#: The most labels one item may hold, and the longest id: what a page wrote is input.
+#: The most labels one item may hold: what a page wrote is input.
 MAX_LABELS = 12
-MAX_ID_LENGTH = 82
+
+#: The longest segment of a label id (the label component's own limit), and so the longest
+#: id: a family, the separator, a specific label.
+MAX_SEGMENT_LENGTH = 40
+MAX_ID_LENGTH = 2 * MAX_SEGMENT_LENGTH + len(SEPARATOR)
+
+#: The ``updated_at`` a page gives a document it makes to hold an item's labels where its
+#: store has no record of the item: older than any record, so the first real record of the
+#: item wins the import, and takes the labels with it (:func:`crowsnest.attention.import_docs`).
+NO_RECORD_AT = "1970-01-01T00:00:00.000Z"
+
+#: Ids a label typed by the owner may not take: the names of the inbox's own lists. The
+#: page's label component refuses them (its scheme's ``reserved``), and so does
+#: :func:`read_entry`, since a page wrote what it reads.
+RESERVED = ("asks", "answers", "all", "main")
 
 
 def is_label_id(label: Any) -> bool:
-    """Whether ``label`` is a label id: one or two lowercase segments of letters, digits, ``-`` or ``_``.
+    """Whether ``label`` is a label id: one or two lowercase segments, each starting with a
+    letter or a digit and made of letters (with their combining marks), digits and ``-_+#``.
 
-    >>> [is_label_id(x) for x in ("archive/done", "wait-for-bob", "Archive", "a/b/c", "", 3)]
-    [True, True, False, False, False, False]
+    >>> [is_label_id(x) for x in ("archive/done", "wait-for-bob", "c++", "Archive", "a/b/c", "", 3)]
+    [True, True, True, False, False, False, False]
     """
     if not isinstance(label, str) or not 0 < len(label) <= MAX_ID_LENGTH:
         return False
@@ -63,10 +79,13 @@ def is_label_id(label: Any) -> bool:
 
 def _is_segment(part: str) -> bool:
     return (
-        bool(part)
+        0 < len(part) <= MAX_SEGMENT_LENGTH
         and part == part.lower()
         and part[0].isalnum()
-        and all(ch.isalnum() or ch in "-_" for ch in part)
+        and all(
+            ch.isalnum() or ch in "-_+#" or unicodedata.category(ch).startswith("M")
+            for ch in part
+        )
     )
 
 
@@ -79,9 +98,9 @@ SCHEME: dict[str, Any] = {
             "id": "archive",
             "name": "Archive",
             "verb": "Archive",
-            "undoVerb": "Restore",
+            "undoVerb": "Unarchive",
             "appliedText": "Archived",
-            "removedText": "Restored",
+            "removedText": "Back in the inbox",
             "icon": "archive",
             "undoIcon": "archive-restore",
             "description": "Out of the inbox, kept",
@@ -149,8 +168,12 @@ SCHEME: dict[str, Any] = {
             "name": "Copied",
             "icon": "copy-check",
             "description": "Taken elsewhere",
-        }
+        },
+        # Set by the page's Delete, never typed: being a mark keeps the name from being
+        # taken by a label of the owner's own, which would take the item off every list.
+        {"id": DELETED, "name": "Deleted", "icon": "trash"},
     ],
+    "reserved": list(RESERVED),
 }
 
 
@@ -163,20 +186,23 @@ def head(label: str) -> str:
     return label.split(SEPARATOR, 1)[0]
 
 
-def hiding(scheme: Mapping | None = None) -> frozenset[str]:
+def hiding() -> frozenset[str]:
     """The ids of the families whose items leave the inbox's lists.
 
     >>> sorted(hiding())
     ['archive']
     """
-    families = (SCHEME if scheme is None else scheme).get("families") or ()
-    return frozenset(str(f.get("id")) for f in families if f.get("hides"))
+    return frozenset(str(f.get("id")) for f in SCHEME["families"] if f.get("hides"))
 
 
-def hidden(ids: Iterable[str], *, scheme: Mapping | None = None) -> bool:
+def _takes_away(label: str) -> bool:
+    """Whether ``label`` takes its item out of the inbox's lists (a hiding family's, or deleted)."""
+    return head(label) in hiding() or label == DELETED
+
+
+def hidden(ids: Iterable[str]) -> bool:
     """Whether an item holding ``ids`` is out of the inbox's lists."""
-    away = hiding(scheme)
-    return any(head(label) in away or label == DELETED for label in ids)
+    return any(_takes_away(label) for label in ids)
 
 
 def gone(ids: Iterable[str]) -> bool:
@@ -191,10 +217,11 @@ def gone(ids: Iterable[str]) -> bool:
 def read_entry(doc: Mapping | None) -> dict | None:
     """The labels entry of an attention document, or ``None`` when it has none worth reading.
 
-    A page wrote it, so it is input: ids that are not label ids are dropped, and so is
-    anything past :data:`MAX_LABELS`.
+    A page wrote it, so it is input: ids that are not label ids or that name one of the
+    inbox's own lists (:data:`RESERVED`) are dropped, and so is anything past
+    :data:`MAX_LABELS`, the labels that take the item out of view being kept first.
 
-    >>> read_entry({"ext": {"labels": {"ids": ["saved", "No Good", 3], "rev": "ab", "at": "t"}}})
+    >>> read_entry({"ext": {"labels": {"ids": ["saved", "No Good", 3, "asks"], "rev": "ab", "at": "t"}}})
     {'ids': ['saved'], 'rev': 'ab', 'at': 't'}
     >>> read_entry({"ext": {"session_id": "x"}}) is None
     True
@@ -205,8 +232,10 @@ def read_entry(doc: Mapping | None) -> dict | None:
         return None
     ids: list[str] = []
     for label in entry["ids"]:
-        if is_label_id(label) and label not in ids:
+        if is_label_id(label) and label not in ids and label not in RESERVED:
             ids.append(label)
+    if len(ids) > MAX_LABELS:  # never lose what hides the item to twelve labels before it
+        ids.sort(key=lambda label: not _takes_away(label))
     rev, at = entry.get("rev"), entry.get("at")
     return {
         "ids": ids[:MAX_LABELS],
@@ -215,21 +244,45 @@ def read_entry(doc: Mapping | None) -> dict | None:
     }
 
 
-def effective(
-    entry: Mapping | None, *, rev: str = "", scheme: Mapping | None = None
-) -> list[str]:
-    """The labels an item holds now: a hiding label lapses once the item has changed.
+def _said_since(said_at: str, at: str) -> bool:
+    """Whether the instant ``said_at`` is later than the instant ``at``. A bare date, an
+    unknown time or anything unreadable is not: only a known instant brings an item back.
 
-    ``rev`` is the item's revision today. An entry written before the item changed keeps
-    its other labels (a saved item stays saved); only what took it out of view goes.
+    >>> _said_since("2026-12-12T10:00:00Z", "2026-12-12T09:00:00Z"), _said_since("2026-12-13", "2026-12-12T09:00:00Z")
+    (True, False)
+    """
+    from crowsnest import attention
+
+    if "T" not in str(said_at) or "T" not in str(at):
+        return False
+    try:
+        return attention.instant(str(said_at)) > attention.instant(str(at))
+    except ValueError:
+        return False
+
+
+def effective(entry: Mapping | None, *, rev: str = "", said_at: str = "") -> list[str]:
+    """The labels an item holds now: a hiding label lapses once the item says something new.
+
+    ``rev`` is the item's revision today and ``said_at`` when it last spoke (an ask's own
+    time, an answer's). The item said something new when its revision differs from the
+    entry's, or when it spoke after the entry was written: a session that asks the same
+    words again has the same revision, and still asks again. An entry written before that
+    keeps its other labels (a saved item stays saved); only what took it out of view goes.
+
+    >>> held = {"ids": ["archive/done", "saved"], "rev": "r1", "at": "2026-12-12T09:00:00Z"}
+    >>> effective(held, rev="r1"), effective(held, rev="r2")
+    (['archive/done', 'saved'], ['saved'])
+    >>> effective(held, rev="r1", said_at="2026-12-12T10:00:00Z")
+    ['saved']
     """
     if not entry:
         return []
     ids = [str(label) for label in entry.get("ids") or ()]
-    if not rev or not entry.get("rev") or entry.get("rev") == rev:
+    same = not rev or not entry.get("rev") or entry.get("rev") == rev
+    if same and not _said_since(said_at, str(entry.get("at") or "")):
         return ids
-    away = hiding(scheme)
-    return [label for label in ids if head(label) not in away and label != DELETED]
+    return [label for label in ids if not _takes_away(label)]
 
 
 def of_items(

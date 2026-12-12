@@ -2952,7 +2952,8 @@ def _ask_marks(
 
     The item is the session's (an ask has no identity of its own) and the revision is what
     the session says now, so a label that hides an ask lapses when the session asks
-    something else.
+    something else; ``said`` is when it said it, so one that asks the same words again
+    is back too.
     """
     from crowsnest import labels as _labels
     from crowsnest.relations import _session_id_of
@@ -2963,14 +2964,20 @@ def _ask_marks(
         if not row.get("session_id"):
             continue
         try:
-            marks[_session_id_of(row)] = {"item": ctx.item(row), "rev": ctx.rev(row)}
+            verdict = row.get("verdict")
+            said = verdict.get("said_at") if isinstance(verdict, Mapping) else ""
+            marks[_session_id_of(row)] = {
+                "item": ctx.item(row),
+                "rev": ctx.rev(row),
+                "said": str(said or ""),
+            }
         except (KeyError, TypeError, ValueError):
             continue
     held = _labels.of_items([m["item"] for m in marks.values()], store=store)
     for mark in marks.values():
         entry = held.get(mark["item"])
         if entry:  # also when every label was taken off: the page must know when
-            mark["ids"] = _labels.effective(entry, rev=mark["rev"])
+            mark["ids"] = _labels.effective(entry, rev=mark["rev"], said_at=mark["said"])
             mark["at"] = entry.get("at") or ""
     return marks
 
@@ -2985,6 +2992,9 @@ def item(
     *,
     home: str | Path | None = None,
     config: str | Path | None = None,
+    rows: Sequence[Mapping] | None = None,
+    asked: Sequence[Mapping] | None = None,
+    store: MutableMapping[str, Any] | None = None,
 ) -> dict:
     """One inbox item by its id: a question the owner asked with its answer, or a session
     and what it asks.
@@ -2994,6 +3004,12 @@ def item(
     unless ``home`` names one. The result says its ``kind`` (``answer`` or ``ask``), the
     session, the full text, when, where to open it, and the ``labels`` it holds. Raises
     ``KeyError`` when no item has that id, ``ValueError`` when several start with it.
+
+    ``rows`` (the sessions with their triage verdicts) and ``asked`` (the owner's questions)
+    are read from the machine when not given; ``store`` is the owner's record.
+
+    The result is the owner's private content, as the sessions said it: for the owner's
+    terminal or an agent working for them, never for an issue, a pull request or a commit.
     """
     from crowsnest import labels as _labels
     from crowsnest.report import question_marks
@@ -3008,11 +3024,15 @@ def item(
     def matches(candidate: str) -> bool:
         return bool(candidate) and (candidate == wanted or candidate.startswith(wanted))
 
-    data = roster(home=home, all_homes=everywhere, config=config)
-    asked = questions_rows(
-        data["sessions"], home=home, all_homes=everywhere, config=config
-    )
-    for row, mark in zip(asked, question_marks(asked, row_context=ctx)):
+    if asked is None:
+        data = roster(home=home, all_homes=everywhere, config=config)
+        asked = questions_rows(
+            data["sessions"], home=home, all_homes=everywhere, config=config
+        )
+    if rows is None:
+        rows = _triaged_rows(home=home, all_homes=everywhere, config=config)
+    marks = question_marks(asked, row_context=ctx, store=store)
+    for row, mark in zip(asked, marks):
         if matches(str(mark.get("item") or "")):
             found[mark["item"]] = {
                 "kind": "answer",
@@ -3027,11 +3047,15 @@ def item(
                 "answered_at": row.get("answered_at") or "",
                 "url": row.get("answered_url") or row.get("session_url") or "",
             }
-    for row in _triaged_rows(home=home, all_homes=everywhere, config=config):
+    for row in rows:
         try:
             candidate = ctx.item(row)
         except (KeyError, TypeError, ValueError):
             continue
+        # What a session asks is in its triage verdict, as the page reads it.
+        verdict = row.get("verdict")
+        verdict = verdict if isinstance(verdict, Mapping) else {}
+        waits = verdict.get("group") == "needs_you"
         if matches(candidate) and candidate not in found:
             found[candidate] = {
                 "kind": "ask",
@@ -3039,12 +3063,10 @@ def item(
                 "rev": ctx.rev(row),
                 "session": row.get("label") or "",
                 "session_id": row.get("session_id") or "",
-                "ask": row.get("ask")
-                or row.get("reason")
-                or row.get("waiting_for")
-                or "",
-                "status": row.get("status") or "",
-                "said_at": row.get("said_at") or "",
+                "ask": str(verdict.get("reason") or "") if waits else "",
+                "why": str(verdict.get("why") or ""),
+                "status": str(verdict.get("group") or row.get("status") or ""),
+                "said_at": str(verdict.get("said_at") or row.get("said_at") or ""),
                 "cwd": row.get("cwd") or "",
                 "url": row.get("session_url") or "",
             }
@@ -3059,8 +3081,11 @@ def item(
             f"({', '.join(sorted(found))})"
         )
     (one,) = found.values()
-    entry = _labels.of_items([one["item"]]).get(one["item"])
-    one["labels"] = _labels.effective(entry, rev=one["rev"]) if entry else []
+    entry = _labels.of_items([one["item"]], store=store).get(one["item"])
+    said = one.get("said_at") or one.get("answered_at") or ""
+    one["labels"] = (
+        _labels.effective(entry, rev=one["rev"], said_at=said) if entry else []
+    )
     return one
 
 
@@ -3092,6 +3117,7 @@ def relations_page(
     as_of: str | None = None,
     questions: Sequence[Mapping] | None = None,
     console=None,
+    store: MutableMapping[str, Any] | None = None,
     **read,
 ) -> dict:
     """The relations document as one self-contained page: ``{"html", "made_at", "counts"}``.
@@ -3115,6 +3141,7 @@ def relations_page(
     Every inbox row can be labelled (archived, saved, given a label of the owner's own:
     :mod:`crowsnest.labels`). The labels are read from the owner's record and drawn into
     the page; with ``console`` a label set on the page is written back to that record.
+    ``store`` is that record (the attention store), the machine's own by default.
     """
     from crowsnest import labels as _labels
     from crowsnest.config import relations_settings
@@ -3129,7 +3156,9 @@ def relations_page(
     )
     answers = None
     if questions is not None:
-        held = _labels.of_items(str(q.get("item") or "") for q in questions)
+        held = _labels.of_items(
+            (str(q.get("item") or "") for q in questions), store=store
+        )
         answers = inbox_answers(questions, labels=held)
     html = render_relations_page(
         doc,
@@ -3140,7 +3169,7 @@ def relations_page(
         answers=answers,
         questions_href=settings.questions_page,
         console=console,
-        asks=_ask_marks(rows, config=config),
+        asks=_ask_marks(rows, config=config, store=store),
         reference=ITEM_COMMAND,
     )
     return {

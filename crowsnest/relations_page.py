@@ -312,7 +312,13 @@ def inbox_answers(
     def held(row) -> list[str]:
         """The labels the row holds now: a hiding one lapses when the answer changed."""
         entry = marks.get(str(row.get("item") or ""))
-        return _labels.effective(entry, rev=str(row.get("rev") or "")) if entry else []
+        if not entry:
+            return []
+        return _labels.effective(
+            entry,
+            rev=str(row.get("rev") or ""),
+            said_at=str(row.get("answered_at") or ""),
+        )
 
     def is_unread(row) -> bool:
         return bool(row.get("probably_unread", row.get("unread")))
@@ -420,7 +426,7 @@ def render_relations_page(
     asks nothing of anyone and has no such place.
 
     ``asks`` says, by session node id, what the owner's record needs to label that
-    session's ask: ``{"item", "rev"}`` and, when it is labelled, ``"ids"`` and ``"at"``
+    session's ask: ``{"item", "rev", "said"}`` and, when it is labelled, ``"ids"`` and ``"at"``
     (:func:`crowsnest.tools.relations_page` builds it). Every inbox row can be labelled
     either way; with ``asks`` and a console store a label is written to the owner's
     record and reaches every device, without them it stays in the browser that set it.
@@ -458,12 +464,14 @@ def render_relations_page(
             str(node): {
                 "item": _text(entry.get("item"), limit=80),
                 "rev": _text(entry.get("rev"), limit=80),
+                "said": _text(entry.get("said"), limit=40),
                 "ids": [str(i) for i in entry.get("ids") or () if _labels.is_label_id(i)],
                 "at": _text(entry.get("at"), limit=40),
             }
             for node, entry in (asks or {}).items()
         },
         "reference": _text(reference, limit=80),
+        "no_record_at": _labels.NO_RECORD_AT,
     }
     store = ""
     if console is not None:

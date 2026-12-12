@@ -950,6 +950,8 @@ def item(item_id: str, *, home: str | None = None, json: bool = False):
     its first eight characters or more). Prints who, when, the full question and answer
     (or what the session asks), its labels and where to open it; `--json` gives the
     record whole. Every home is searched unless `--home` names one.
+
+    What it prints is your own sessions' text: keep it out of public issues and commits.
     """
     import json as _json
 
@@ -972,8 +974,9 @@ def item(item_id: str, *, home: str | None = None, json: bool = False):
             found["answer"] or f"({found['state'] or 'no answer yet'})",
         ]
     else:
+        said = f" ({_when(found['said_at'])})" if found.get("said_at") else ""
         lines += [
-            f"status: {found['status']}",
+            f"status: {found['status']}{said}",
             "",
             "Asks:",
             found["ask"] or "(nothing now)",

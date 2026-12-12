@@ -35,9 +35,12 @@ def entry(ids, *, rev="r1", at=T2):
     return {"ids": list(ids), "rev": rev, "at": at}
 
 
-def record(item, *, updated_at=T1, **ext):
-    """An attention document as a page or a verb writes it."""
+def record(item, *, updated_at=T1, state="active", **ext):
+    """An attention document as a verb or a page that keeps the record writes it;
+    ``state=None`` for one a page made to hold labels alone, which says nothing else."""
     doc = {"id": item, "updated_at": updated_at}
+    if state:
+        doc["state"] = state
     if ext:
         doc["ext"] = ext
     return doc
@@ -56,6 +59,16 @@ def test_a_hiding_label_lapses_when_the_item_changes_and_the_others_stay():
     assert labels.gone(["archive", "deleted"]) and not labels.gone(["archive"])
 
 
+def test_a_hiding_label_lapses_when_the_session_says_the_same_words_again():
+    """The revision is of the words: an ask repeated later is the same revision, and new."""
+    held = entry(["archive/done", "saved"], at=T2)
+    assert labels.effective(held, rev="r1", said_at=T1) == held["ids"]
+    assert labels.effective(held, rev="r1", said_at=T3) == ["saved"]
+    # a bare date or an unknown time is no instant: it brings nothing back
+    assert labels.effective(held, rev="r1", said_at="2026-01-02") == held["ids"]
+    assert labels.effective(held, rev="r1", said_at="") == held["ids"]
+
+
 def test_an_entry_a_page_wrote_is_read_as_input():
     doc = record(
         ITEM[0], labels={"ids": ["saved", "Not An Id", 7, "a/b/c", "saved"], "at": 3}
@@ -68,6 +81,17 @@ def test_an_entry_a_page_wrote_is_read_as_input():
         len(labels.read_entry(record(ITEM[0], labels=entry(too_many)))["ids"])
         == labels.MAX_LABELS
     )
+    # what takes the item out of view is never the label that falls off the end
+    kept = labels.read_entry(record(ITEM[0], labels=entry([*too_many, "archive/done"])))
+    assert "archive/done" in kept["ids"] and len(kept["ids"]) == labels.MAX_LABELS
+
+
+def test_a_label_cannot_take_the_name_of_a_list_or_of_delete():
+    """A label typed "Asks" or "Deleted" would take the item off a list it does not name."""
+    doc = record(ITEM[0], labels=entry(["asks", "answers", "all", "main", "idée", "c++"]))
+    assert labels.read_entry(doc)["ids"] == ["idée", "c++"]
+    assert set(labels.RESERVED) <= set(labels.SCHEME["reserved"])
+    assert labels.DELETED in [mark["id"] for mark in labels.SCHEME["marks"]]
 
 
 def test_the_scheme_is_one_the_label_component_accepts():
@@ -97,6 +121,43 @@ def test_labels_here_survive_an_import_of_a_newer_record_that_lacks_them():
     assert store[ITEM[0]]["ext"] == {"session_id": "s1", "labels": entry(["saved"])}
 
 
+def test_a_document_a_page_made_for_labels_never_replaces_a_record():
+    """The page's store had no record of the item, so the page made a document to hold
+    the labels. It says nothing of the owner's attention: a record marked done here stays
+    done, and takes the labels."""
+    done = {"id": ITEM[0], "updated_at": T1, "state": "done", "done_rev": "r1"}
+    made = record(ITEM[0], updated_at=T3, state=None, labels=entry(["saved"], at=T3))
+    store = {ITEM[0]: dict(done)}
+    assert attention.import_docs([made], store=store) == {
+        "written": 0,
+        "kept": 1,
+        "total": 1,
+    }
+    assert store[ITEM[0]]["state"] == "done" and store[ITEM[0]]["updated_at"] == T1
+    assert store[ITEM[0]]["ext"]["labels"] == entry(["saved"], at=T3)
+    # and the page stamps what it makes older than any record, so the record wins there too
+    made = record(
+        ITEM[1], updated_at=labels.NO_RECORD_AT, state=None, labels=entry(["x"])
+    )
+    store = {ITEM[1]: made}
+    later = {"id": ITEM[1], "updated_at": T1, "state": "done", "done_rev": "r1"}
+    assert attention.import_docs([later], store=store)["written"] == 1
+    assert store[ITEM[1]]["state"] == "done"
+    assert store[ITEM[1]]["ext"]["labels"] == entry(["x"])
+
+
+def test_an_entry_whose_stamp_cannot_be_read_gives_way_to_one_that_can():
+    for bad in ("garbage", None, "2026-01-01T10:00:00"):  # the last has no offset
+        mine = {"ids": ["archive"], "rev": "r1"}
+        if bad is not None:
+            mine["at"] = bad
+        store = {ITEM[0]: record(ITEM[0], updated_at=T3, labels=mine)}
+        attention.import_docs(
+            [record(ITEM[0], updated_at=T1, labels=entry([], at=T2))], store=store
+        )
+        assert store[ITEM[0]]["ext"]["labels"] == entry([], at=T2), bad
+
+
 def test_the_newer_labels_entry_wins_whichever_document_wins():
     older, newer = entry(["archive"], at=T1), entry([], at=T3)
     store = {ITEM[0]: record(ITEM[0], updated_at=T3, labels=older)}
@@ -110,7 +171,9 @@ def test_the_newer_labels_entry_wins_whichever_document_wins():
 def test_a_document_a_page_made_for_a_label_alone_is_a_record():
     """The page creates the document when the item had none: an id, a time, the labels."""
     store: dict = {}
-    made = record(ITEM[2], updated_at="2026-01-01T10:00:00.123Z", labels=entry(["saved"]))
+    made = record(
+        ITEM[2], updated_at=labels.NO_RECORD_AT, state=None, labels=entry(["saved"])
+    )
     assert attention.import_docs([made], store=store)["written"] == 1
     assert labels.of_items([ITEM[2], ITEM[3], "not-an-id"], store=store) == {
         ITEM[2]: entry(["saved"])
@@ -179,19 +242,107 @@ def test_the_page_carries_the_scheme_the_asks_and_both_libraries():
     config = _config(html)["labels"]
     assert config["scheme"] == labels.SCHEME
     assert config["asks"] == {
-        "session:s0": {"item": ITEM[0], "rev": "r0", "ids": ["saved"], "at": T2}
+        "session:s0": {
+            "item": ITEM[0],
+            "rev": "r0",
+            "said": "",
+            "ids": ["saved"],
+            "at": T2,
+        }
     }
+    assert config["no_record_at"] == labels.NO_RECORD_AT
     assert config["reference"] == "crowsnest item"
     assert "ZodalLabelledRows" in html and "UndoToast" in html
 
 
-@pytest.mark.parametrize("name", [LABELS_LIBRARY, TOAST_LIBRARY, "undo-toast.css"])
+def test_the_page_is_built_from_the_record_end_to_end(tmp_path):
+    """Store -> ``tools.relations_page`` -> the page's config: an archived ask is carried
+    with its label, and one whose session spoke after the label is back in the inbox."""
+    from crowsnest import tools
+    from crowsnest.rows import dflt_row_context
+
+    config = tmp_path / "none.toml"
+    ctx = dflt_row_context(config=config)
+    rows = _rows()  # every ask was said at 11:00
+    items = [ctx.item(row) for row in rows]
+    store = {
+        items[0]: record(
+            items[0], labels=entry(["archive/done"], rev=ctx.rev(rows[0]), at=T3)
+        ),
+        items[1]: record(
+            items[1], labels=entry(["archive", "saved"], rev=ctx.rev(rows[1]), at=T1)
+        ),
+    }
+    made = tools.relations_page(
+        rows=rows,
+        config=config,
+        sources=[],
+        store=store,
+        as_of="2026-01-01T12:00:00+00:00",
+    )
+    asks = _config(made["html"])["labels"]["asks"]
+    assert (
+        asks["session:s0"]["ids"] == ["archive/done"] and asks["session:s0"]["at"] == T3
+    )
+    assert asks["session:s1"]["ids"] == [
+        "saved"
+    ]  # archived at 10:00, asked again at 11:00
+    assert asks["session:s1"]["said"] == "2026-01-01T11:00:00+00:00"
+    assert asks["session:s2"]["ids"] == [] and asks["session:s2"]["at"] == ""
+
+
+VENDORED = [LABELS_LIBRARY, TOAST_LIBRARY, "undo-toast.css"]
+
+
+@pytest.mark.parametrize("name", VENDORED)
+def test_a_vendored_file_starts_with_its_notice(name):
+    """Name, version, licence and holder on the first line, so they are in every page
+    built from the file; the version is the one ``VENDORED.md`` records."""
+    from crowsnest.relations_page import _DATA
+
+    first = (_DATA / name).read_text(encoding="utf-8").splitlines()[0]
+    assert first.startswith("/*!") and first.endswith("*/")
+    assert "Copyright" in first and "MIT" in first and "https://" in first
+    versions = re.findall(r"(@?[\w/-]+) (\d+\.\d+\.\d+)", first)
+    assert versions, first
+    recorded = (_DATA / "VENDORED.md").read_text(encoding="utf-8")
+    for package, version in versions:
+        row_ = next(line for line in recorded.splitlines() if f"`{package}`" in line)
+        assert version in row_, (package, version)
+    if name == LABELS_LIBRARY:
+        assert "Apache-2.0" in first
+        assert "Apache License" in (_DATA / "labelled-rows.Apache-2.0.txt").read_text()
+
+
+@pytest.mark.parametrize("name", VENDORED)
 def test_a_vendored_file_can_sit_inside_the_page(name):
     """Inlined in a ``<script>`` or ``<style>`` element: nothing in it may close one."""
     from crowsnest.relations_page import _DATA
 
     text = (_DATA / name).read_text(encoding="utf-8").lower()
     assert "</script" not in text and "</style" not in text and "<!--" not in text
+
+
+def test_an_item_is_found_by_its_id_with_what_its_session_asks(tmp_path):
+    """``tools.item`` itself, on rows as triage gives them: the ask is in the verdict."""
+    from crowsnest import tools
+    from crowsnest.rows import dflt_row_context
+
+    config = tmp_path / "none.toml"
+    ctx = dflt_row_context(config=config)
+    rows = _rows()
+    wanted = ctx.item(rows[2])
+    store = {wanted: record(wanted, labels=entry(["saved"], rev=ctx.rev(rows[2]), at=T3))}
+    found = tools.item(wanted[:8], config=config, rows=rows, asked=[], store=store)
+    assert found["kind"] == "ask" and found["item"] == wanted
+    assert found["ask"] == "choose between the two ways of doing thing 2"
+    assert found["status"] == "needs_you" and found["why"] == "decision"
+    assert found["said_at"] == "2026-01-01T11:00:00+00:00"
+    assert found["labels"] == ["saved"]
+    working = tools.item(ctx.item(rows[5]), config=config, rows=rows, asked=[], store={})
+    assert working["ask"] == "" and working["status"] == "working"
+    with pytest.raises(KeyError):
+        tools.item("0" * 8, config=config, rows=rows, asked=[], store={})
 
 
 def test_the_item_command_prints_what_a_reference_points_to(monkeypatch):
@@ -265,7 +416,10 @@ def _asks(marks=None):
     """What the snapshot says of each session's ask: item ``ITEM[i]`` for session ``i``."""
     out = {f"session:s{i}": {"item": ITEM[i], "rev": f"r{i}"} for i in range(6)}
     for i, held in (marks or {}).items():
-        out[f"session:s{i}"].update(ids=held["ids"], at=held["at"])
+        if "said" in held:  # when the session last spoke, as the snapshot says it
+            out[f"session:s{i}"]["said"] = held["said"]
+        if "ids" in held:
+            out[f"session:s{i}"].update(ids=held["ids"], at=held["at"])
     return out
 
 
@@ -624,7 +778,7 @@ def test_what_the_snapshot_says_is_drawn_and_archived_items_have_their_own_list(
     # out of the archive: back in its lane
     row(page, 0).locator(".zodal-row-more").tap()
     page.locator('dialog.zodal-sheet [data-label="archive"]').tap()
-    expect(page.locator(".undo-toast")).to_contain_text("Restored")
+    expect(page.locator(".undo-toast")).to_contain_text("Back in the inbox")
     assert chips(page)[-1] == "Archived 1"
 
 
@@ -722,7 +876,11 @@ def test_archived_items_are_selected_and_deleted_or_restored_together(served):
     )
     assert bar.locator("#pick-off").inner_text() == "Cancel"  # not a label's name
     expect(bar.locator(".pick-count")).to_have_text("0 selected")
-    assert bar.locator('[data-batch="delete"]').is_disabled()
+    # nothing ticked: the actions can be reached, and say what they wait for
+    assert bar.locator('[data-batch="delete"]').get_attribute("aria-disabled") == "true"
+    bar.locator('[data-batch="delete"]').tap(force=True)
+    expect(bar.locator(".pick-count")).to_have_text("Tick items first")
+    assert served.store.puts == []
     cards = page.locator("#kept .pick-row")
     cards.nth(0).locator(".item").tap(force=True)  # anywhere on the card ticks it
     cards.nth(1).locator("input").tap()
@@ -744,14 +902,185 @@ def test_archived_items_are_selected_and_deleted_or_restored_together(served):
     page.locator("#pick-on").tap()
     page.locator("#pick-all").tap()
     expect(page.locator("#pickbar .pick-count")).to_have_text("3 selected")
+    assert page.locator('#pickbar [data-batch="restore"]').inner_text() == "Unarchive"
     page.locator('#pickbar [data-batch="restore"]').tap()
-    expect(page.locator(".undo-toast")).to_contain_text("3 restored")
+    expect(page.locator(".undo-toast")).to_contain_text("3 back in the inbox")
     assert page.locator("#pickbar").is_hidden() and page.locator("#boxes").is_visible()
     assert chips(page) == ["All", "Asks 4", "Answers 1", "Archived 0"]
     wrote(page, served.store, 2, [])
     page.locator(".undo-toast").get_by_role("button", name="Undo").tap()
     assert chips(page) == ["All", "Asks 1", "Answers 1", "Archived 3"]
     wrote(page, served.store, 2, ["archive/done"])
+
+
+def test_what_was_deleted_is_listed_and_comes_back_from_there(served):
+    """Delete takes an item off every list, never out of reach: the archive ends with the
+    way to what was deleted, long after the toast is gone."""
+    marks = {0: entry(["archive/done", "deleted"]), 1: entry(["archive"])}
+    page = served("#lens=inbox&box=archive", marks=marks)
+    assert chips(page) == ["All", "Asks 2", "Answers 1", "Archived 1"]
+    expect(row(page, 0)).to_have_count(0)
+    to_deleted = page.locator("#kept .to-all")
+    expect(to_deleted).to_have_text("1 deleted")
+    to_deleted.tap()
+    assert "box=deleted" in page.url
+    assert chips(page)[-1] == "Deleted 1"
+    expect(row(page, 0)).to_have_count(1)
+    row(page, 0).locator(".zodal-row-more").tap()
+    last = page.locator("dialog.zodal-sheet .zodal-sheet-item").last
+    assert last.get_attribute("data-action") == "undelete"
+    expect(last).to_contain_text("Restore")
+    last.tap()
+    wrote(page, served.store, 0, ["archive/done"])
+    expect(page.locator(".undo-toast")).to_contain_text("Restored")
+    assert chips(page) == ["All", "Asks 2", "Answers 1", "Archived 2"]
+
+
+def test_a_labels_list_is_a_step_back_returns_from(served):
+    """A label's list is a place gone to: Back returns to where it was opened from, not
+    off the page. The lanes stay one screen: choosing one adds nothing to go back through."""
+    marks = {0: entry(["archive"]), 1: entry(["archive", "deleted"])}
+    page = served("#lens=inbox", marks=marks)
+    pressed = page.locator('#boxes .pick[aria-pressed="true"]')
+    entries = page.evaluate("history.length")
+    page.locator("#boxes .pick", has_text="Asks").tap()  # a lane: the same screen, filtered
+    assert "box=asks" in page.url and page.evaluate("history.length") == entries
+    page.locator("#boxes .pick", has_text="Archived").tap()  # a label's list: a place
+    assert "box=archive" in page.url
+    page.locator("#kept .to-all").tap()  # and what was deleted, from there
+    assert "box=deleted" in page.url
+    page.go_back()
+    expect(pressed).to_contain_text("Archived")
+    page.go_back()
+    expect(pressed).to_contain_text("Asks")
+    assert page.url.startswith(ORIGIN)
+
+
+def test_several_at_once_are_one_change_the_undo_key_takes_back(served):
+    page = served(
+        "#lens=inbox&box=saved",
+        marks={0: entry(["saved"]), 1: entry(["saved/pinned"]), 2: entry(["saved"])},
+        touch=False,
+    )
+    page.locator("#pick-on").click()
+    bar = page.locator("#pickbar")
+    assert [b.inner_text() for b in bar.locator("[data-batch]").all()] == [
+        "Unsave",
+        "Archive",
+    ]
+    page.locator("#pick-all").click()
+    bar.locator('[data-batch="archive"]').click()
+    expect(page.locator(".undo-toast")).to_contain_text("3 archived")
+    wrote(page, served.store, 1, ["archive"])  # archived is no longer saved
+    assert chips(page) == ["All", "Asks 1", "Answers 1", "Saved 0", "Archived 3"]
+    # the key takes back the same change as the toast: all three, once, each as it was
+    page.locator("#inbox").press("z")
+    wrote(page, served.store, 0, ["saved"])
+    wrote(page, served.store, 1, ["saved/pinned"])
+    wrote(page, served.store, 2, ["saved"])
+    assert chips(page) == ["All", "Asks 4", "Answers 1", "Saved 3"]
+    # Escape leaves a selection
+    page.locator("#pick-on").click()
+    expect(bar).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(bar).to_be_hidden()
+
+
+def test_a_label_that_could_not_be_sent_is_said_and_can_be_sent_again(served):
+    served.store.status = 500
+    page = served()
+    expect(page.locator("#inbox .unsent")).to_be_hidden()
+    drag(page, row(page, 1), by=-330)
+    notice = page.locator("#inbox .unsent")
+    expect(notice).to_contain_text("1 label is kept on this device only")
+    served.store.status = 200
+    notice.get_by_role("button", name="Retry").tap()
+    wrote(page, served.store, 1, ["archive"])
+    expect(notice).to_be_hidden()
+    # signed out: the way on is to sign in, not to try again
+    served.store.status = 401
+    drag(page, row(page, 2), by=-330)
+    expect(notice).to_contain_text("you are signed out")
+    expect(notice.get_by_role("button", name="Sign in")).to_be_visible()
+
+
+def test_a_label_set_here_is_the_later_act_whatever_another_clock_stamped(served):
+    """The record holds a labels entry stamped ahead of this clock. What the owner does now
+    is still the later act: it is written, with a stamp after the one it replaces."""
+    ahead = "2099-01-01T00:00:00.000Z"
+    served.store.docs[ITEM[1]] = record(ITEM[1], labels=entry(["saved"], at=ahead))
+    page = served(marks={1: entry(["saved"], at=T2)})
+    drag(page, row(page, 1), by=-330)
+    held = wrote(page, served.store, 1, ["archive"])
+    assert held["at"] > ahead
+    assert served.store.docs[ITEM[1]]["state"] == "active"  # the record kept what it had
+    # an item the record did not know: the document made for its labels is no record
+    drag(page, row(page, 2), by=-330)
+    wrote(page, served.store, 2, ["archive"])
+    assert served.store.docs[ITEM[2]]["updated_at"] == labels.NO_RECORD_AT
+    assert "state" not in served.store.docs[ITEM[2]]
+
+
+def test_two_tabs_of_the_page_keep_one_set_of_labels(served):
+    one, two = served(console=None), served(console=None)
+    drag(one, row(one, 0), by=-330)
+    expect(row(two, 0)).to_have_count(0)  # told at once, with no reload
+    drag(two, row(two, 1), by=-330)
+    expect(row(one, 1)).to_have_count(0)
+    kept = one.evaluate("() => JSON.parse(localStorage.getItem('crowsnest.labels.v1'))")
+    assert sorted(kept) == [ITEM[0], ITEM[1]]  # neither tab wrote over the other
+
+
+def test_an_archived_ask_is_back_when_its_session_asks_the_same_words_again(served):
+    page = served(console=None)
+    drag(page, row(page, 0), by=-330)
+    expect(row(page, 0)).to_have_count(0)
+    same = served(console=None, marks={0: {"said": T1}})  # spoke before the label
+    expect(row(same, 0)).to_have_count(0)
+    again = served(console=None, marks={0: {"said": "2099-01-01T00:00:00Z"}})
+    expect(row(again, 0)).to_have_count(1)
+
+
+def test_the_count_in_the_sentence_is_the_count_on_the_chip(served):
+    page = served()
+    expect(page.locator("#sentence")).to_contain_text("4 decisions wait on you")
+    drag(page, row(page, 1), by=-330)
+    expect(page.locator("#sentence")).to_contain_text("3 decisions wait on you")
+    assert "Asks 3" in chips(page)
+
+
+def test_the_scheme_passes_the_components_own_check_and_keeps_its_names(served):
+    page = served()
+    problems = page.evaluate(
+        "() => ZodalLabelledRows.logic.labelSchemeProblems("
+        "JSON.parse(document.getElementById('relations-config').textContent).labels.scheme)"
+    )
+    assert problems == []
+    # a label typed with the name of a list, or of Delete, is refused: it would move the item
+    for typed in ("Deleted", "Asks"):
+        row(page, 1).locator(".zodal-row-more").tap()
+        page.locator("dialog.zodal-sheet [data-new]").tap()
+        field = page.locator("dialog.zodal-sheet input")
+        field.fill(typed)
+        field.press("Enter")
+        expect(page.locator("dialog.zodal-sheet")).to_be_visible()  # still asking
+        page.keyboard.press("Escape")
+        expect(row(page, 1).locator(".zodal-label-chip")).to_have_count(0)
+    assert served.store.puts == []
+
+
+def test_a_pinned_answer_already_read_takes_no_unread_answers_place(served):
+    answers = inbox_answers(
+        [question(4), question(5), question(6), {**question(7), "unread": False}],
+        labels={ITEM[7]: entry(["saved/pinned"], rev="r7")},
+    )
+    page = served("#lens=inbox", answers=answers)
+    shown = page.locator("#answers [data-labelled-id]")
+    ids = [shown.nth(i).get_attribute("data-labelled-id") for i in range(shown.count())]
+    assert len(ids) == 2 and ITEM[7] not in ids  # the two newest unread ones
+    page.locator("#boxes .pick", has_text="Answers").tap()
+    first = page.locator("#answers [data-labelled-id]").first
+    assert first.get_attribute("data-labelled-id") == ITEM[7]  # pinned: first in its list
 
 
 def test_on_a_wide_window_the_menu_opens_under_its_button(served):
