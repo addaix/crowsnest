@@ -37,7 +37,13 @@ Replies
   session that handed it off, when it is alive on this machine and takes messages, is
   told the same line. A change is sent back only when mergeset proved it bad (it does
   not merge, it fails alone on a base checked this tick, or it fails with changes
-  that landed) or the forge refused to merge it; anything else stays queued.
+  that landed) or the forge refused to merge it; anything else stays queued. When the
+  default branch moves under a run before anything lands, the batch is rebased onto it
+  and gated once more ([`rebased_tree()`](#crowsnest.lander.rebased_tree), up to [`REBASES`](#crowsnest.lander.REBASES) times), and lands
+  if that passes; otherwise each change gets one `Still queued` comment per head
+  (no session is woken: there is nothing to do). After a landing on a moved base,
+  nothing dropped is sent back that tick, since mergeset’s evidence was against the
+  old base (#592).
 
 The switch, and the heartbeat
 : Whether a repository lands through the lander is a variable on the repository
@@ -66,20 +72,22 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 
 ### Module Attributes
 
-| [`SWITCH_VARIABLE`](#crowsnest.lander.SWITCH_VARIABLE)    | `on` lands through the lander.                                                                                                                                              |
-|---------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`HEARTBEAT_VARIABLE`](#crowsnest.lander.HEARTBEAT_VARIABLE) | The repository variable every tick stamps with the time it started.                                                                                                         |
-| [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS)  | A lander whose last tick is older than this is treated as absent.                                                                                                           |
-| [`BEAT_EVERY_S`](#crowsnest.lander.BEAT_EVERY_S)       | a gate can outrun [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS), and a lander that looks absent mid-run lets sessions merge under it and halt the run. |
-| [`BASE_TRUST_HOURS`](#crowsnest.lander.BASE_TRUST_HOURS)   | How long a base tree gated by the last batch is trusted without checking it again.                                                                                          |
-| [`RED_RECHECK_HOURS`](#crowsnest.lander.RED_RECHECK_HOURS)  | How long a red default branch, with no new change handed off, is left before it is checked again.                                                                           |
-| [`LABEL`](#crowsnest.lander.LABEL)              | The label that hands a change to the lander.                                                                                                                                |
-| [`SENDER`](#crowsnest.lander.SENDER)             | The sender a told session sees, and the prefix of every comment the lander writes.                                                                                          |
-| [`HANDOFF_MARK`](#crowsnest.lander.HANDOFF_MARK)       | The hidden line a hand-off comment carries, read back by [`parse_handoff()`](#crowsnest.lander.parse_handoff).                                                  |
-| [`CALL_TIMEOUT`](#crowsnest.lander.CALL_TIMEOUT)       | Seconds one `gh` or `git` call may take.                                                                                                                                    |
-| [`LANDINGS`](#crowsnest.lander.LANDINGS)           | The landing strategies [`land_in_order()`](#crowsnest.lander.land_in_order) knows.                                                                              |
-| [`KEEP_BRANCHES`](#crowsnest.lander.KEEP_BRANCHES)      | Branch names never deleted after a landing, whatever a PR's head is called.                                                                                                 |
-| [`PR_FIELDS`](#crowsnest.lander.PR_FIELDS)          | The PR fields the lander reads.                                                                                                                                             |
+| [`SWITCH_VARIABLE`](#crowsnest.lander.SWITCH_VARIABLE)    | `on` lands through the lander.                                                                                                                                                                                                                    |
+|---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`HEARTBEAT_VARIABLE`](#crowsnest.lander.HEARTBEAT_VARIABLE) | The repository variable every tick stamps with the time it started.                                                                                                                                                                               |
+| [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS)  | A lander whose last tick is older than this is treated as absent.                                                                                                                                                                                 |
+| [`BEAT_EVERY_S`](#crowsnest.lander.BEAT_EVERY_S)       | a gate can outrun [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS), and a lander that looks absent mid-run lets sessions merge under it and halt the run.                                                                       |
+| [`BASE_TRUST_HOURS`](#crowsnest.lander.BASE_TRUST_HOURS)   | How long a base tree gated by the last batch is trusted without checking it again.                                                                                                                                                                |
+| [`RED_RECHECK_HOURS`](#crowsnest.lander.RED_RECHECK_HOURS)  | How long a red default branch, with no new change handed off, is left before it is checked again.                                                                                                                                                 |
+| [`LABEL`](#crowsnest.lander.LABEL)              | The label that hands a change to the lander.                                                                                                                                                                                                      |
+| [`SENDER`](#crowsnest.lander.SENDER)             | The sender a told session sees, and the prefix of every comment the lander writes.                                                                                                                                                                |
+| [`HANDOFF_MARK`](#crowsnest.lander.HANDOFF_MARK)       | The hidden line a hand-off comment carries, read back by [`parse_handoff()`](#crowsnest.lander.parse_handoff).                                                                                                                        |
+| [`CALL_TIMEOUT`](#crowsnest.lander.CALL_TIMEOUT)       | Seconds one `gh` or `git` call may take.                                                                                                                                                                                                          |
+| [`LANDINGS`](#crowsnest.lander.LANDINGS)           | The landing strategies [`land_in_order()`](#crowsnest.lander.land_in_order) knows.                                                                                                                                                    |
+| [`KEEP_BRANCHES`](#crowsnest.lander.KEEP_BRANCHES)      | Branch names never deleted after a landing, whatever a PR's head is called.                                                                                                                                                                       |
+| [`PR_FIELDS`](#crowsnest.lander.PR_FIELDS)          | The PR fields the lander reads.                                                                                                                                                                                                                   |
+| [`REBASES`](#crowsnest.lander.REBASES)            | How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592). |
+| [`CONFLICTS_NOW`](#crowsnest.lander.CONFLICTS_NOW)      | The reason [`rebased_tree()`](#crowsnest.lander.rebased_tree) gives when the batch conflicts with the moved base: the one case where the next tick will likely send a change back.                                                   |
 
 ### Functions
 
@@ -97,6 +105,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`pick_batch`](#crowsnest.lander.pick_batch)(ready, size, \*, default)              | Up to `size` changes, whole stacks only, the stack holding the oldest hand-off first.                                                                                                                  |
 | [`queue_name`](#crowsnest.lander.queue_name)(repo)                                  | The repository's name in `crowsnest queue`.                                                                                                                                                            |
 | [`quiet_limit_s`](#crowsnest.lander.quiet_limit_s)(settings)                           | How long a tick may go without starting or finishing a gate run and still beat: one run with every retry at `timeout_minutes`, plus one `interval_minutes`.                                            |
+| [`rebased_tree`](#crowsnest.lander.rebased_tree)(checkout, \*, old, new, heads, ...)  | The tree of the batch `heads` rebased from `old` onto `new`, checked once by `validate`: `(tree, "")`, or `("", why)` when it cannot be landed this run.                                               |
 | [`send_back`](#crowsnest.lander.send_back)(forge, change, why, \*, tell, repo)     | Take `change` out of the queue, and say why on the PR and to its session.                                                                                                                              |
 | [`slug`](#crowsnest.lander.slug)(repo)                                        | A file-system name for `owner/name`.                                                                                                                                                                   |
 | [`stacks_of`](#crowsnest.lander.stacks_of)(ready, \*, default)                     | `ready` grouped into stacks, parents first; a change based on a branch that is neither `default` nor a ready change's is left out (it waits for its parent).                                           |
@@ -134,6 +143,11 @@ lets sessions merge under it and halt the run. Well inside the stale window.
 ### crowsnest.lander.CALL_TIMEOUT *= 60*
 
 Seconds one `gh` or `git` call may take.
+
+### crowsnest.lander.CONFLICTS_NOW *= 'it does not merge cleanly on the new default branch'*
+
+The reason [`rebased_tree()`](#crowsnest.lander.rebased_tree) gives when the batch conflicts with the moved base:
+the one case where the next tick will likely send a change back.
 
 ### *class* crowsnest.lander.DryForge(forge, , only=())
 
@@ -330,6 +344,12 @@ The pull request’s number.
 
 The pull request’s title.
 
+### crowsnest.lander.REBASES *= 2*
+
+How many times one run rebases its validated batch onto a default branch that moved
+under it (a person’s merge in the web UI, a tool that does not ask the hook) and runs
+the gate once more, before it leaves the batch to the next tick (#592).
+
 ### crowsnest.lander.RED_RECHECK_HOURS *= 2.0*
 
 How long a red default branch, with no new change handed off, is left before it is
@@ -436,9 +456,10 @@ exactly one commit to exactly the expected tree. Anything else stops there, and 
 does a merge the forge refuses (its message is in `refused`, keyed by id).
 
 Returns `{"landed": [(id, sha)], "halted": str, "refused": {id: message},
-"unreproducible": id}` (the last only when nothing was merged because the squash
-sequence would not give the validated tree); it never raises once a merge may have
-happened, so the caller always replies for what landed.
+"unreproducible": id, "moved_to": sha}` (`unreproducible` only when nothing was
+merged because the squash sequence would not give the validated tree, `moved_to`
+only when it stopped because the default branch had moved there); it never raises
+once a merge may have happened, so the caller always replies for what landed.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -505,6 +526,20 @@ one run with every retry at `timeout_minutes`, plus one `interval_minutes`.
 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### crowsnest.lander.rebased_tree(checkout, , old, new, heads, validate, worktree=None)
+
+The tree of the batch `heads` rebased from `old` onto `new`, checked once by
+`validate`: `(tree, "")`, or `("", why)` when it cannot be landed this run.
+
+Only a move that is safe to build on is taken: `new` must descend from `old`,
+the commits between them may change no file the batch changes (a change there may
+break what the batch relies on in ways its own files do not show), the batch must
+still merge cleanly, and the gate must pass on the result. Anything else, the batch
+stays queued for the next tick, which validates it from the start.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### crowsnest.lander.send_back(forge, change, why, , tell, repo)
 

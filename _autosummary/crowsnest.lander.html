@@ -167,6 +167,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.lander.BASE_TRUST_HOURS"><code class="docutils literal notranslate"><span class="pre">BASE_TRUST_HOURS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.BEAT_EVERY_S"><code class="docutils literal notranslate"><span class="pre">BEAT_EVERY_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.CALL_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">CALL_TIMEOUT</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.CONFLICTS_NOW"><code class="docutils literal notranslate"><span class="pre">CONFLICTS_NOW</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.DryForge"><code class="docutils literal notranslate"><span class="pre">DryForge</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.lander.DryForge.queued"><code class="docutils literal notranslate"><span class="pre">DryForge.queued()</span></code></a></li>
 </ul>
@@ -206,6 +207,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.lander.Queued.title"><code class="docutils literal notranslate"><span class="pre">Queued.title</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#crowsnest.lander.REBASES"><code class="docutils literal notranslate"><span class="pre">REBASES</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.RED_RECHECK_HOURS"><code class="docutils literal notranslate"><span class="pre">RED_RECHECK_HOURS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.SENDER"><code class="docutils literal notranslate"><span class="pre">SENDER</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.STALE_AFTER_HOURS"><code class="docutils literal notranslate"><span class="pre">STALE_AFTER_HOURS</span></code></a></li>
@@ -224,6 +226,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.lander.pick_batch"><code class="docutils literal notranslate"><span class="pre">pick_batch()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.queue_name"><code class="docutils literal notranslate"><span class="pre">queue_name()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.quiet_limit_s"><code class="docutils literal notranslate"><span class="pre">quiet_limit_s()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.rebased_tree"><code class="docutils literal notranslate"><span class="pre">rebased_tree()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.send_back"><code class="docutils literal notranslate"><span class="pre">send_back()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.slug"><code class="docutils literal notranslate"><span class="pre">slug()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.stacks_of"><code class="docutils literal notranslate"><span class="pre">stacks_of()</span></code></a></li>
@@ -303,7 +306,13 @@ exactly that tree. Anything else stops the landing there (<a class="reference in
 session that handed it off, when it is alive on this machine and takes messages, is
 told the same line. A change is sent back only when mergeset proved it bad (it does
 not merge, it fails alone on a base checked this tick, or it fails with changes
-that landed) or the forge refused to merge it; anything else stays queued.</p>
+that landed) or the forge refused to merge it; anything else stays queued. When the
+default branch moves under a run before anything lands, the batch is rebased onto it
+and gated once more (<a class="reference internal" href="#crowsnest.lander.rebased_tree" title="crowsnest.lander.rebased_tree"><code class="xref py py-func docutils literal notranslate"><span class="pre">rebased_tree()</span></code></a>, up to <a class="reference internal" href="#crowsnest.lander.REBASES" title="crowsnest.lander.REBASES"><code class="xref py py-data docutils literal notranslate"><span class="pre">REBASES</span></code></a> times), and lands
+if that passes; otherwise each change gets one <code class="docutils literal notranslate"><span class="pre">Still</span> <span class="pre">queued</span></code> comment per head
+(no session is woken: there is nothing to do). After a landing on a moved base,
+nothing dropped is sent back that tick, since mergeset’s evidence was against the
+old base (#592).</p>
 </dd>
 <dt>The switch, and the heartbeat</dt><dd><p>Whether a repository lands through the lander is a variable on the repository
 itself (<a class="reference internal" href="#crowsnest.lander.SWITCH_VARIABLE" title="crowsnest.lander.SWITCH_VARIABLE"><code class="xref py py-data docutils literal notranslate"><span class="pre">SWITCH_VARIABLE</span></code></a>), so every machine a session runs on reads the same
@@ -371,6 +380,12 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.PR_FIELDS" title="crowsnest.lander.PR_FIELDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PR_FIELDS</span></code></a></p></td>
 <td><p>The PR fields the lander reads.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.REBASES" title="crowsnest.lander.REBASES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REBASES</span></code></a></p></td>
+<td><p>How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.CONFLICTS_NOW" title="crowsnest.lander.CONFLICTS_NOW"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONFLICTS_NOW</span></code></a></p></td>
+<td><p>The reason <a class="reference internal" href="#crowsnest.lander.rebased_tree" title="crowsnest.lander.rebased_tree"><code class="xref py py-func docutils literal notranslate"><span class="pre">rebased_tree()</span></code></a> gives when the batch conflicts with the moved base: the one case where the next tick will likely send a change back.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -417,25 +432,28 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.quiet_limit_s" title="crowsnest.lander.quiet_limit_s"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quiet_limit_s</span></code></a>(settings)</p></td>
 <td><p>How long a tick may go without starting or finishing a gate run and still beat: one run with every retry at <code class="docutils literal notranslate"><span class="pre">timeout_minutes</span></code>, plus one <code class="docutils literal notranslate"><span class="pre">interval_minutes</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.send_back" title="crowsnest.lander.send_back"><code class="xref py py-obj docutils literal notranslate"><span class="pre">send_back</span></code></a>(forge, change, why, *, tell, repo)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.rebased_tree" title="crowsnest.lander.rebased_tree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rebased_tree</span></code></a>(checkout, *, old, new, heads, ...)</p></td>
+<td><p>The tree of the batch <code class="docutils literal notranslate"><span class="pre">heads</span></code> rebased from <code class="docutils literal notranslate"><span class="pre">old</span></code> onto <code class="docutils literal notranslate"><span class="pre">new</span></code>, checked once by <code class="docutils literal notranslate"><span class="pre">validate</span></code>: <code class="docutils literal notranslate"><span class="pre">(tree,</span> <span class="pre">&quot;&quot;)</span></code>, or <code class="docutils literal notranslate"><span class="pre">(&quot;&quot;,</span> <span class="pre">why)</span></code> when it cannot be landed this run.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.send_back" title="crowsnest.lander.send_back"><code class="xref py py-obj docutils literal notranslate"><span class="pre">send_back</span></code></a>(forge, change, why, *, tell, repo)</p></td>
 <td><p>Take <code class="docutils literal notranslate"><span class="pre">change</span></code> out of the queue, and say why on the PR and to its session.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.slug" title="crowsnest.lander.slug"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slug</span></code></a>(repo)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.slug" title="crowsnest.lander.slug"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slug</span></code></a>(repo)</p></td>
 <td><p>A file-system name for <code class="docutils literal notranslate"><span class="pre">owner/name</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.stacks_of" title="crowsnest.lander.stacks_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stacks_of</span></code></a>(ready, *, default)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.stacks_of" title="crowsnest.lander.stacks_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stacks_of</span></code></a>(ready, *, default)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ready</span></code> grouped into stacks, parents first; a change based on a branch that is neither <code class="docutils literal notranslate"><span class="pre">default</span></code> nor a ready change's is left out (it waits for its parent).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.switch" title="crowsnest.lander.switch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">switch</span></code></a>(repo, on, *[, forge, tell])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.switch" title="crowsnest.lander.switch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">switch</span></code></a>(repo, on, *[, forge, tell])</p></td>
 <td><p>Turn <code class="docutils literal notranslate"><span class="pre">repo</span></code>'s lander on or off: one variable on the repository.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.tick" title="crowsnest.lander.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(repo, *[, settings, forge, analyze, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.tick" title="crowsnest.lander.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(repo, *[, settings, forge, analyze, ...])</p></td>
 <td><p>One pass of the lander over <code class="docutils literal notranslate"><span class="pre">repo</span></code>: collect, validate one batch, land, reply.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.tree_of" title="crowsnest.lander.tree_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tree_of</span></code></a>(checkout, ref)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.tree_of" title="crowsnest.lander.tree_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tree_of</span></code></a>(checkout, ref)</p></td>
 <td><p>The tree object id of <code class="docutils literal notranslate"><span class="pre">ref</span></code> in <code class="docutils literal notranslate"><span class="pre">checkout</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.why_dropped" title="crowsnest.lander.why_dropped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">why_dropped</span></code></a>(change_id, analysis, *[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.why_dropped" title="crowsnest.lander.why_dropped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">why_dropped</span></code></a>(change_id, analysis, *[, ...])</p></td>
 <td><p>Why mergeset kept <code class="docutils literal notranslate"><span class="pre">change_id</span></code> out, in one sentence, or <code class="docutils literal notranslate"><span class="pre">''</span></code> when it was not proven bad against what landed: then the change stays queued.</p></td>
 </tr>
 </tbody>
@@ -493,6 +511,13 @@ lets sessions merge under it and halt the run. Well inside the stale window.</p>
 <dt class="sig sig-object py" id="crowsnest.lander.CALL_TIMEOUT">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">CALL_TIMEOUT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">60</span></span><a class="headerlink" href="#crowsnest.lander.CALL_TIMEOUT" title="Link to this definition">#</a></dt>
 <dd><p>Seconds one <code class="docutils literal notranslate"><span class="pre">gh</span></code> or <code class="docutils literal notranslate"><span class="pre">git</span></code> call may take.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.lander.CONFLICTS_NOW">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">CONFLICTS_NOW</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'it</span> <span class="pre">does</span> <span class="pre">not</span> <span class="pre">merge</span> <span class="pre">cleanly</span> <span class="pre">on</span> <span class="pre">the</span> <span class="pre">new</span> <span class="pre">default</span> <span class="pre">branch'</span></span><a class="headerlink" href="#crowsnest.lander.CONFLICTS_NOW" title="Link to this definition">#</a></dt>
+<dd><p>The reason <a class="reference internal" href="#crowsnest.lander.rebased_tree" title="crowsnest.lander.rebased_tree"><code class="xref py py-func docutils literal notranslate"><span class="pre">rebased_tree()</span></code></a> gives when the batch conflicts with the moved base:
+the one case where the next tick will likely send a change back.</p>
 </dd></dl>
 
 <dl class="py class">
@@ -789,6 +814,14 @@ not configurable per machine.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.lander.REBASES">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">REBASES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a class="headerlink" href="#crowsnest.lander.REBASES" title="Link to this definition">#</a></dt>
+<dd><p>How many times one run rebases its validated batch onto a default branch that moved
+under it (a person’s merge in the web UI, a tool that does not ask the hook) and runs
+the gate once more, before it leaves the batch to the next tick (#592).</p>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.lander.RED_RECHECK_HOURS">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">RED_RECHECK_HOURS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2.0</span></span><a class="headerlink" href="#crowsnest.lander.RED_RECHECK_HOURS" title="Link to this definition">#</a></dt>
 <dd><p>How long a red default branch, with no new change handed off, is left before it is
@@ -931,9 +964,10 @@ Before each merge the default branch must still be the previous tip and
 exactly one commit to exactly the expected tree. Anything else stops there, and so
 does a merge the forge refuses (its message is in <code class="docutils literal notranslate"><span class="pre">refused</span></code>, keyed by id).</p>
 <p>Returns <code class="docutils literal notranslate"><span class="pre">{&quot;landed&quot;:</span> <span class="pre">[(id,</span> <span class="pre">sha)],</span> <span class="pre">&quot;halted&quot;:</span> <span class="pre">str,</span> <span class="pre">&quot;refused&quot;:</span> <span class="pre">{id:</span> <span class="pre">message},</span>
-<span class="pre">&quot;unreproducible&quot;:</span> <span class="pre">id}</span></code> (the last only when nothing was merged because the squash
-sequence would not give the validated tree); it never raises once a merge may have
-happened, so the caller always replies for what landed.</p>
+<span class="pre">&quot;unreproducible&quot;:</span> <span class="pre">id,</span> <span class="pre">&quot;moved_to&quot;:</span> <span class="pre">sha}</span></code> (<code class="docutils literal notranslate"><span class="pre">unreproducible</span></code> only when nothing was
+merged because the squash sequence would not give the validated tree, <code class="docutils literal notranslate"><span class="pre">moved_to</span></code>
+only when it stopped because the default branch had moved there); it never raises
+once a merge may have happened, so the caller always replies for what landed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -1016,6 +1050,23 @@ one run with every retry at <code class="docutils literal notranslate"><span cla
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.lander.rebased_tree">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">rebased_tree</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">checkout</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">old</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">new</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">heads</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">validate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">worktree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#rebased_tree"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.rebased_tree" title="Link to this definition">#</a></dt>
+<dd><p>The tree of the batch <code class="docutils literal notranslate"><span class="pre">heads</span></code> rebased from <code class="docutils literal notranslate"><span class="pre">old</span></code> onto <code class="docutils literal notranslate"><span class="pre">new</span></code>, checked once by
+<code class="docutils literal notranslate"><span class="pre">validate</span></code>: <code class="docutils literal notranslate"><span class="pre">(tree,</span> <span class="pre">&quot;&quot;)</span></code>, or <code class="docutils literal notranslate"><span class="pre">(&quot;&quot;,</span> <span class="pre">why)</span></code> when it cannot be landed this run.</p>
+<p>Only a move that is safe to build on is taken: <code class="docutils literal notranslate"><span class="pre">new</span></code> must descend from <code class="docutils literal notranslate"><span class="pre">old</span></code>,
+the commits between them may change no file the batch changes (a change there may
+break what the batch relies on in ways its own files do not show), the batch must
+still merge cleanly, and the gate must pass on the result. Anything else, the batch
+stays queued for the next tick, which validates it from the start.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1164,7 +1215,7 @@ textual conflict) with other changes only when every one of them landed.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=693cee01"></script>
+      <script src="../_static/documentation_options.js?v=0bc96e8a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

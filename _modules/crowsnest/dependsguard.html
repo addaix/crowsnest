@@ -201,402 +201,403 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="5"><span class="sd">mergeset reads the declaration and the state of each change it names</span>
 </span><span data-line="6"><span class="sd">(:func:`mergeset.depends.check_change`): landed on the default branch, and released</span>
 </span><span data-line="7"><span class="sd">where the repository makes releases, since a consumer that installs from a registry</span>
-</span><span data-line="8"><span class="sd">sees nothing before that. This module is the mode around it: *when* to ask (just before</span>
-</span><span data-line="9"><span class="sd">a merge), and what to do with a change that must not land yet (refuse, and say what it</span>
-</span><span data-line="10"><span class="sd">waits on).</span>
-</span><span data-line="11">
-</span><span data-line="12"><span class="sd">When</span>
-</span><span data-line="13"><span class="sd">    ``PreToolUse`` hooks (:data:`crowsnest.init.HOOKS`), all answered by :func:`handle`:</span>
-</span><span data-line="14"><span class="sd">    ``Bash`` filtered by Claude Code's ``if`` to ``gh pr merge`` (``pre-merge``) and to</span>
-</span><span data-line="15"><span class="sd">    ``gh api ... /pulls/N/merge`` (``pre-merge-api``), and the GitHub connector's</span>
-</span><span data-line="16"><span class="sd">    ``merge_pull_request`` tool (``pre-merge-tool``). A merge the session's own tool</span>
-</span><span data-line="17"><span class="sd">    call does not show is not seen: one run inside a script or another command (a</span>
-</span><span data-line="18"><span class="sd">    landing tool that calls ``gh`` itself must ask mergeset on its own), a ``git push``</span>
-</span><span data-line="19"><span class="sd">    to the default branch, a merge in the forge's web page.</span>
-</span><span data-line="20"><span class="sd">What it says</span>
-</span><span data-line="21"><span class="sd">    Nothing, when the PR declares no dependency or every one is ready. Otherwise a</span>
-</span><span data-line="22"><span class="sd">    ``deny`` whose reason is mergeset's report: each dependency waiting (open, merged</span>
-</span><span data-line="23"><span class="sd">    into another branch, or landed and not yet released), blocked (closed without</span>
-</span><span data-line="24"><span class="sd">    landing) or unknown, or a declaration that cannot be read; and how to wait.</span>
-</span><span data-line="25"><span class="sd">The switch</span>
-</span><span data-line="26"><span class="sd">    ``[depends_on] enabled`` in the config file, on by default: the declaration is the</span>
-</span><span data-line="27"><span class="sd">    opt-in, and a PR without a ``Depends-On`` line costs one GraphQL call.</span>
-</span><span data-line="28">
-</span><span data-line="29"><span class="sd">A hook runs inside somebody else's turn, so :func:`handle` never raises. It fails open</span>
-</span><span data-line="30"><span class="sd">on what it cannot read about the merge itself (which PR it is, or the PR's own</span>
-</span><span data-line="31"><span class="sd">description): the merge goes ahead and ``hook.log`` says why. It never fails open on a</span>
-</span><span data-line="32"><span class="sd">declaration: a line it cannot read, a dependency it cannot read, and a check that does</span>
-</span><span data-line="33"><span class="sd">not finish within :data:`DEADLINE` seconds all refuse. ``mergeset`` is the</span>
-</span><span data-line="34"><span class="sd">``integrate`` extra; without it (or with one too old to have ``mergeset.depends``)</span>
-</span><span data-line="35"><span class="sd">the mode is silent.</span>
-</span><span data-line="36"><span class="sd">"""</span>
-</span><span data-line="37">
-</span><span data-line="38"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span data-line="39">
-</span><span data-line="40"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-</span><span data-line="41"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-</span><span data-line="42"><span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
-</span><span data-line="43"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span>
-</span><span data-line="44"><span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span>
-</span><span data-line="45"><span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="ne">TimeoutError</span> <span class="k">as</span> <span class="n">FutureTimeout</span>
-</span><span data-line="46">
-</span><span data-line="47"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.conflictwarn</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-</span><span data-line="48">    <span class="n">_branch_at</span><span class="p">,</span>
-</span><span data-line="49">    <span class="n">_command_of</span><span class="p">,</span>
-</span><span data-line="50">    <span class="n">_repo_spec_at</span><span class="p">,</span>
-</span><span data-line="51">    <span class="n">directories_named</span><span class="p">,</span>
-</span><span data-line="52">    <span class="n">open_pr_of</span><span class="p">,</span>
-</span><span data-line="53"><span class="p">)</span>
-</span><span data-line="54"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">_log</span>
-</span><span data-line="55"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.links</span><span class="w"> </span><span class="kn">import</span> <span class="n">github_ref</span>
-</span><span data-line="56">
-</span><span data-line="57"><span class="c1">#: The hook kinds this module answers (``crowsnest hook &lt;kind&gt;``). Three commands, not</span>
-</span><span data-line="58"><span class="c1">#: one, because ``crowsnest init`` registers a command once per event.</span>
-</span><span data-line="59"><span class="n">PRE_MERGE</span> <span class="o">=</span> <span class="s2">"pre-merge"</span>
-</span><span data-line="60"><span class="n">PRE_MERGE_API</span> <span class="o">=</span> <span class="s2">"pre-merge-api"</span>
-</span><span data-line="61"><span class="n">PRE_MERGE_TOOL</span> <span class="o">=</span> <span class="s2">"pre-merge-tool"</span>
-</span><span data-line="62"><span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="n">PRE_MERGE</span><span class="p">,</span> <span class="n">PRE_MERGE_API</span><span class="p">,</span> <span class="n">PRE_MERGE_TOOL</span><span class="p">)</span>
-</span><span data-line="63">
-</span><span data-line="64"><span class="c1">#: The GitHub connector's merge tool, as Claude Code names an MCP tool.</span>
-</span><span data-line="65"><span class="n">MCP_MERGE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^mcp__.*github.*__merge_pull_request$"</span><span class="p">)</span>
-</span><span data-line="66">
-</span><span data-line="67"><span class="c1">#: Seconds the whole check may take: under the hooks' own timeout (60 s), past which</span>
-</span><span data-line="68"><span class="c1">#: Claude Code would let the merge go unchecked.</span>
-</span><span data-line="69"><span class="n">DEADLINE</span> <span class="o">=</span> <span class="mf">45.0</span>
-</span><span data-line="70">
-</span><span data-line="71"><span class="c1">#: ``gh pr merge`` anywhere in a command. Claude Code's ``if`` filters first; this holds</span>
-</span><span data-line="72"><span class="c1">#: when a build ignores ``if``.</span>
-</span><span data-line="73"><span class="n">_MERGES</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bgh\s+pr\s+merge\b"</span><span class="p">)</span>
-</span><span data-line="74"><span class="c1">#: ``gh api`` merging a pull request through the REST endpoint.</span>
-</span><span data-line="75"><span class="n">_API_MERGE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\brepos/(?P&lt;repo&gt;[\w.-]+/[\w.-]+)/pulls/(?P&lt;n&gt;\d+)/merge\b"</span><span class="p">)</span>
-</span><span data-line="76">
-</span><span data-line="77"><span class="c1">#: ``gh pr merge`` options that take a value (so the value is not read as the PR).</span>
-</span><span data-line="78"><span class="n">_VALUED</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="79">    <span class="s2">"-R"</span><span class="p">,</span>
-</span><span data-line="80">    <span class="s2">"--repo"</span><span class="p">,</span>
-</span><span data-line="81">    <span class="s2">"-b"</span><span class="p">,</span>
-</span><span data-line="82">    <span class="s2">"--body"</span><span class="p">,</span>
-</span><span data-line="83">    <span class="s2">"-F"</span><span class="p">,</span>
-</span><span data-line="84">    <span class="s2">"--body-file"</span><span class="p">,</span>
-</span><span data-line="85">    <span class="s2">"-t"</span><span class="p">,</span>
-</span><span data-line="86">    <span class="s2">"--subject"</span><span class="p">,</span>
-</span><span data-line="87">    <span class="s2">"-A"</span><span class="p">,</span>
-</span><span data-line="88">    <span class="s2">"--author-email"</span><span class="p">,</span>
-</span><span data-line="89">    <span class="s2">"--match-head-commit"</span><span class="p">,</span>
-</span><span data-line="90"><span class="p">}</span>
-</span><span data-line="91">
-</span><span data-line="92"><span class="c1">#: True once a check was abandoned at its deadline with ``gh`` calls still running in</span>
-</span><span data-line="93"><span class="c1">#: worker threads; the CLI then exits without waiting for them.</span>
-</span><span data-line="94"><span class="n">abandoned</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="95">
-</span><span data-line="96"><span class="c1">#: A target that only the shell knows (a variable, a substitution, piped arguments).</span>
-</span><span data-line="97"><span class="n">UNRESOLVABLE</span> <span class="o">=</span> <span class="s2">"?"</span>
-</span><span data-line="98">
-</span><span data-line="99"><span class="c1">#: Where a PR's description and a dependency's state come from:</span>
-</span><span data-line="100"><span class="c1">#: ``(repo_spec, number) -&gt; mergeset.depends.DependsReport``; raises when the PR itself</span>
-</span><span data-line="101"><span class="c1">#: cannot be read.</span>
-</span><span data-line="102"><span class="n">Checker</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">object</span><span class="p">]</span>
-</span><span data-line="103">
+</span><span data-line="8"><span class="sd">sees nothing before that. A dependency in the PR's own repository needs only to land</span>
+</span><span data-line="9"><span class="sd">(addaix/crowsnest#603): the PR is built on that default branch, not on a release. This module is the mode around it: *when* to ask (just before</span>
+</span><span data-line="10"><span class="sd">a merge), and what to do with a change that must not land yet (refuse, and say what it</span>
+</span><span data-line="11"><span class="sd">waits on).</span>
+</span><span data-line="12">
+</span><span data-line="13"><span class="sd">When</span>
+</span><span data-line="14"><span class="sd">    ``PreToolUse`` hooks (:data:`crowsnest.init.HOOKS`), all answered by :func:`handle`:</span>
+</span><span data-line="15"><span class="sd">    ``Bash`` filtered by Claude Code's ``if`` to ``gh pr merge`` (``pre-merge``) and to</span>
+</span><span data-line="16"><span class="sd">    ``gh api ... /pulls/N/merge`` (``pre-merge-api``), and the GitHub connector's</span>
+</span><span data-line="17"><span class="sd">    ``merge_pull_request`` tool (``pre-merge-tool``). A merge the session's own tool</span>
+</span><span data-line="18"><span class="sd">    call does not show is not seen: one run inside a script or another command (a</span>
+</span><span data-line="19"><span class="sd">    landing tool that calls ``gh`` itself must ask mergeset on its own), a ``git push``</span>
+</span><span data-line="20"><span class="sd">    to the default branch, a merge in the forge's web page.</span>
+</span><span data-line="21"><span class="sd">What it says</span>
+</span><span data-line="22"><span class="sd">    Nothing, when the PR declares no dependency or every one is ready. Otherwise a</span>
+</span><span data-line="23"><span class="sd">    ``deny`` whose reason is mergeset's report: each dependency waiting (open, merged</span>
+</span><span data-line="24"><span class="sd">    into another branch, or landed and not yet released), blocked (closed without</span>
+</span><span data-line="25"><span class="sd">    landing) or unknown, or a declaration that cannot be read; and how to wait.</span>
+</span><span data-line="26"><span class="sd">The switch</span>
+</span><span data-line="27"><span class="sd">    ``[depends_on] enabled`` in the config file, on by default: the declaration is the</span>
+</span><span data-line="28"><span class="sd">    opt-in, and a PR without a ``Depends-On`` line costs one GraphQL call.</span>
+</span><span data-line="29">
+</span><span data-line="30"><span class="sd">A hook runs inside somebody else's turn, so :func:`handle` never raises. It fails open</span>
+</span><span data-line="31"><span class="sd">on what it cannot read about the merge itself (which PR it is, or the PR's own</span>
+</span><span data-line="32"><span class="sd">description): the merge goes ahead and ``hook.log`` says why. It never fails open on a</span>
+</span><span data-line="33"><span class="sd">declaration: a line it cannot read, a dependency it cannot read, and a check that does</span>
+</span><span data-line="34"><span class="sd">not finish within :data:`DEADLINE` seconds all refuse. ``mergeset`` is the</span>
+</span><span data-line="35"><span class="sd">``integrate`` extra; without it (or with one too old to have ``mergeset.depends``)</span>
+</span><span data-line="36"><span class="sd">the mode is silent.</span>
+</span><span data-line="37"><span class="sd">"""</span>
+</span><span data-line="38">
+</span><span data-line="39"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="40">
+</span><span data-line="41"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+</span><span data-line="42"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+</span><span data-line="43"><span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
+</span><span data-line="44"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span>
+</span><span data-line="45"><span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span>
+</span><span data-line="46"><span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="ne">TimeoutError</span> <span class="k">as</span> <span class="n">FutureTimeout</span>
+</span><span data-line="47">
+</span><span data-line="48"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.conflictwarn</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="49">    <span class="n">_branch_at</span><span class="p">,</span>
+</span><span data-line="50">    <span class="n">_command_of</span><span class="p">,</span>
+</span><span data-line="51">    <span class="n">_repo_spec_at</span><span class="p">,</span>
+</span><span data-line="52">    <span class="n">directories_named</span><span class="p">,</span>
+</span><span data-line="53">    <span class="n">open_pr_of</span><span class="p">,</span>
+</span><span data-line="54"><span class="p">)</span>
+</span><span data-line="55"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">_log</span>
+</span><span data-line="56"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.links</span><span class="w"> </span><span class="kn">import</span> <span class="n">github_ref</span>
+</span><span data-line="57">
+</span><span data-line="58"><span class="c1">#: The hook kinds this module answers (``crowsnest hook &lt;kind&gt;``). Three commands, not</span>
+</span><span data-line="59"><span class="c1">#: one, because ``crowsnest init`` registers a command once per event.</span>
+</span><span data-line="60"><span class="n">PRE_MERGE</span> <span class="o">=</span> <span class="s2">"pre-merge"</span>
+</span><span data-line="61"><span class="n">PRE_MERGE_API</span> <span class="o">=</span> <span class="s2">"pre-merge-api"</span>
+</span><span data-line="62"><span class="n">PRE_MERGE_TOOL</span> <span class="o">=</span> <span class="s2">"pre-merge-tool"</span>
+</span><span data-line="63"><span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="n">PRE_MERGE</span><span class="p">,</span> <span class="n">PRE_MERGE_API</span><span class="p">,</span> <span class="n">PRE_MERGE_TOOL</span><span class="p">)</span>
+</span><span data-line="64">
+</span><span data-line="65"><span class="c1">#: The GitHub connector's merge tool, as Claude Code names an MCP tool.</span>
+</span><span data-line="66"><span class="n">MCP_MERGE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^mcp__.*github.*__merge_pull_request$"</span><span class="p">)</span>
+</span><span data-line="67">
+</span><span data-line="68"><span class="c1">#: Seconds the whole check may take: under the hooks' own timeout (60 s), past which</span>
+</span><span data-line="69"><span class="c1">#: Claude Code would let the merge go unchecked.</span>
+</span><span data-line="70"><span class="n">DEADLINE</span> <span class="o">=</span> <span class="mf">45.0</span>
+</span><span data-line="71">
+</span><span data-line="72"><span class="c1">#: ``gh pr merge`` anywhere in a command. Claude Code's ``if`` filters first; this holds</span>
+</span><span data-line="73"><span class="c1">#: when a build ignores ``if``.</span>
+</span><span data-line="74"><span class="n">_MERGES</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bgh\s+pr\s+merge\b"</span><span class="p">)</span>
+</span><span data-line="75"><span class="c1">#: ``gh api`` merging a pull request through the REST endpoint.</span>
+</span><span data-line="76"><span class="n">_API_MERGE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\brepos/(?P&lt;repo&gt;[\w.-]+/[\w.-]+)/pulls/(?P&lt;n&gt;\d+)/merge\b"</span><span class="p">)</span>
+</span><span data-line="77">
+</span><span data-line="78"><span class="c1">#: ``gh pr merge`` options that take a value (so the value is not read as the PR).</span>
+</span><span data-line="79"><span class="n">_VALUED</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="80">    <span class="s2">"-R"</span><span class="p">,</span>
+</span><span data-line="81">    <span class="s2">"--repo"</span><span class="p">,</span>
+</span><span data-line="82">    <span class="s2">"-b"</span><span class="p">,</span>
+</span><span data-line="83">    <span class="s2">"--body"</span><span class="p">,</span>
+</span><span data-line="84">    <span class="s2">"-F"</span><span class="p">,</span>
+</span><span data-line="85">    <span class="s2">"--body-file"</span><span class="p">,</span>
+</span><span data-line="86">    <span class="s2">"-t"</span><span class="p">,</span>
+</span><span data-line="87">    <span class="s2">"--subject"</span><span class="p">,</span>
+</span><span data-line="88">    <span class="s2">"-A"</span><span class="p">,</span>
+</span><span data-line="89">    <span class="s2">"--author-email"</span><span class="p">,</span>
+</span><span data-line="90">    <span class="s2">"--match-head-commit"</span><span class="p">,</span>
+</span><span data-line="91"><span class="p">}</span>
+</span><span data-line="92">
+</span><span data-line="93"><span class="c1">#: True once a check was abandoned at its deadline with ``gh`` calls still running in</span>
+</span><span data-line="94"><span class="c1">#: worker threads; the CLI then exits without waiting for them.</span>
+</span><span data-line="95"><span class="n">abandoned</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="96">
+</span><span data-line="97"><span class="c1">#: A target that only the shell knows (a variable, a substitution, piped arguments).</span>
+</span><span data-line="98"><span class="n">UNRESOLVABLE</span> <span class="o">=</span> <span class="s2">"?"</span>
+</span><span data-line="99">
+</span><span data-line="100"><span class="c1">#: Where a PR's description and a dependency's state come from:</span>
+</span><span data-line="101"><span class="c1">#: ``(repo_spec, number) -&gt; mergeset.depends.DependsReport``; raises when the PR itself</span>
+</span><span data-line="102"><span class="c1">#: cannot be read.</span>
+</span><span data-line="103"><span class="n">Checker</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">object</span><span class="p">]</span>
 </span><span data-line="104">
+</span><span data-line="105">
 <div class="viewcode-block" id="merge_targets">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.dependsguard.html#crowsnest.dependsguard.merge_targets">[docs]</a>
-</span><span data-line="105"><span class="k">def</span><span class="w"> </span><span class="nf">merge_targets</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="106"><span class="w">    </span><span class="sd">"""Every merge in ``command``: ``{"pr": number | url | branch | "" | "?", "repo": spec | ""}``.</span>
-</span><span data-line="107">
-</span><span data-line="108"><span class="sd">    ``"?"`` is a PR only the shell knows (``$n``, ``$(...)``, ``xargs``).</span>
-</span><span data-line="109">
-</span><span data-line="110"><span class="sd">    &gt;&gt;&gt; merge_targets('gh pr merge 12 --squash -R o/r')</span>
-</span><span data-line="111"><span class="sd">    [{'pr': '12', 'repo': 'o/r'}]</span>
-</span><span data-line="112"><span class="sd">    &gt;&gt;&gt; merge_targets('cd app &amp;&amp; gh pr merge --squash --delete-branch')</span>
-</span><span data-line="113"><span class="sd">    [{'pr': '', 'repo': ''}]</span>
-</span><span data-line="114"><span class="sd">    &gt;&gt;&gt; merge_targets('gh pr checks 3 &amp;&amp; gh pr merge https://github.com/o/r/pull/3 --squash')</span>
-</span><span data-line="115"><span class="sd">    [{'pr': 'https://github.com/o/r/pull/3', 'repo': ''}]</span>
-</span><span data-line="116"><span class="sd">    &gt;&gt;&gt; merge_targets('GH_REPO=o/x gh pr merge 5')</span>
-</span><span data-line="117"><span class="sd">    [{'pr': '5', 'repo': 'o/x'}]</span>
-</span><span data-line="118"><span class="sd">    &gt;&gt;&gt; merge_targets('gh api -X PUT repos/o/r/pulls/7/merge')</span>
-</span><span data-line="119"><span class="sd">    [{'pr': '7', 'repo': 'o/r'}]</span>
-</span><span data-line="120"><span class="sd">    &gt;&gt;&gt; merge_targets('echo 5 | xargs gh pr merge')</span>
-</span><span data-line="121"><span class="sd">    [{'pr': '?', 'repo': ''}]</span>
-</span><span data-line="122"><span class="sd">    &gt;&gt;&gt; merge_targets('gh pr view 3')</span>
-</span><span data-line="123"><span class="sd">    []</span>
-</span><span data-line="124"><span class="sd">    """</span>
-</span><span data-line="125">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="126">    <span class="k">for</span> <span class="n">segment</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&amp;&amp;|\|\||;|\||\n"</span><span class="p">,</span> <span class="n">command</span><span class="p">):</span>
-</span><span data-line="127">        <span class="n">api</span> <span class="o">=</span> <span class="n">_API_MERGE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span>
-</span><span data-line="128">        <span class="k">if</span> <span class="n">api</span> <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bgh\s+api\b"</span><span class="p">,</span> <span class="n">segment</span><span class="p">):</span>
-</span><span data-line="129">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"pr"</span><span class="p">:</span> <span class="n">api</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"n"</span><span class="p">),</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">api</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"repo"</span><span class="p">)})</span>
-</span><span data-line="130">            <span class="k">continue</span>
-</span><span data-line="131">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_MERGES</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">segment</span><span class="p">):</span>
-</span><span data-line="132">            <span class="k">continue</span>
-</span><span data-line="133">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="134">            <span class="n">words</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span>
-</span><span data-line="135">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="136">            <span class="n">words</span> <span class="o">=</span> <span class="n">segment</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
-</span><span data-line="137">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="138">            <span class="n">at</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
-</span><span data-line="139">                <span class="n">i</span>
-</span><span data-line="140">                <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">-</span> <span class="mi">2</span><span class="p">)</span>
-</span><span data-line="141">                <span class="k">if</span> <span class="n">words</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">3</span><span class="p">]</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"gh"</span><span class="p">,</span> <span class="s2">"pr"</span><span class="p">,</span> <span class="s2">"merge"</span><span class="p">]</span>
-</span><span data-line="142">            <span class="p">)</span>
-</span><span data-line="143">        <span class="k">except</span> <span class="ne">StopIteration</span><span class="p">:</span>
-</span><span data-line="144">            <span class="k">continue</span>
-</span><span data-line="145">        <span class="n">before</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">words</span><span class="p">[:</span><span class="n">at</span><span class="p">],</span> <span class="n">words</span><span class="p">[</span><span class="n">at</span> <span class="o">+</span> <span class="mi">3</span> <span class="p">:]</span>
-</span><span data-line="146">        <span class="n">repo</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">w</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">before</span> <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"GH_REPO="</span><span class="p">)),</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="147">        <span class="n">pr</span><span class="p">,</span> <span class="n">skip</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">False</span>
-</span><span data-line="148">        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">rest</span><span class="p">):</span>
-</span><span data-line="149">            <span class="k">if</span> <span class="n">skip</span><span class="p">:</span>
-</span><span data-line="150">                <span class="n">skip</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="151">                <span class="k">continue</span>
-</span><span data-line="152">            <span class="n">name</span> <span class="o">=</span> <span class="n">word</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="153">            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-R"</span><span class="p">,</span> <span class="s2">"--repo"</span><span class="p">):</span>
-</span><span data-line="154">                <span class="n">repo</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="155">                    <span class="n">word</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
-</span><span data-line="156">                    <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">word</span>
-</span><span data-line="157">                    <span class="k">else</span> <span class="p">(</span><span class="n">rest</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">rest</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="158">                <span class="p">)</span>
-</span><span data-line="159">                <span class="n">skip</span> <span class="o">=</span> <span class="s2">"="</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">word</span>
-</span><span data-line="160">            <span class="k">elif</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_VALUED</span><span class="p">:</span>
-</span><span data-line="161">                <span class="n">skip</span> <span class="o">=</span> <span class="s2">"="</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">word</span>
-</span><span data-line="162">            <span class="k">elif</span> <span class="ow">not</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">pr</span><span class="p">:</span>
-</span><span data-line="163">                <span class="n">pr</span> <span class="o">=</span> <span class="n">word</span>
-</span><span data-line="164">        <span class="k">if</span> <span class="s2">"xargs"</span> <span class="ow">in</span> <span class="n">before</span> <span class="ow">or</span> <span class="n">pr</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"$"</span><span class="p">,</span> <span class="s2">"`"</span><span class="p">,</span> <span class="s2">"&lt;"</span><span class="p">))</span> <span class="ow">or</span> <span class="s2">"$("</span> <span class="ow">in</span> <span class="n">segment</span><span class="p">:</span>
-</span><span data-line="165">            <span class="n">pr</span> <span class="o">=</span> <span class="n">UNRESOLVABLE</span>
-</span><span data-line="166">        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"pr"</span><span class="p">:</span> <span class="n">pr</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">})</span>
-</span><span data-line="167">    <span class="k">return</span> <span class="n">found</span></div>
+</span><span data-line="106"><span class="k">def</span><span class="w"> </span><span class="nf">merge_targets</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="107"><span class="w">    </span><span class="sd">"""Every merge in ``command``: ``{"pr": number | url | branch | "" | "?", "repo": spec | ""}``.</span>
+</span><span data-line="108">
+</span><span data-line="109"><span class="sd">    ``"?"`` is a PR only the shell knows (``$n``, ``$(...)``, ``xargs``).</span>
+</span><span data-line="110">
+</span><span data-line="111"><span class="sd">    &gt;&gt;&gt; merge_targets('gh pr merge 12 --squash -R o/r')</span>
+</span><span data-line="112"><span class="sd">    [{'pr': '12', 'repo': 'o/r'}]</span>
+</span><span data-line="113"><span class="sd">    &gt;&gt;&gt; merge_targets('cd app &amp;&amp; gh pr merge --squash --delete-branch')</span>
+</span><span data-line="114"><span class="sd">    [{'pr': '', 'repo': ''}]</span>
+</span><span data-line="115"><span class="sd">    &gt;&gt;&gt; merge_targets('gh pr checks 3 &amp;&amp; gh pr merge https://github.com/o/r/pull/3 --squash')</span>
+</span><span data-line="116"><span class="sd">    [{'pr': 'https://github.com/o/r/pull/3', 'repo': ''}]</span>
+</span><span data-line="117"><span class="sd">    &gt;&gt;&gt; merge_targets('GH_REPO=o/x gh pr merge 5')</span>
+</span><span data-line="118"><span class="sd">    [{'pr': '5', 'repo': 'o/x'}]</span>
+</span><span data-line="119"><span class="sd">    &gt;&gt;&gt; merge_targets('gh api -X PUT repos/o/r/pulls/7/merge')</span>
+</span><span data-line="120"><span class="sd">    [{'pr': '7', 'repo': 'o/r'}]</span>
+</span><span data-line="121"><span class="sd">    &gt;&gt;&gt; merge_targets('echo 5 | xargs gh pr merge')</span>
+</span><span data-line="122"><span class="sd">    [{'pr': '?', 'repo': ''}]</span>
+</span><span data-line="123"><span class="sd">    &gt;&gt;&gt; merge_targets('gh pr view 3')</span>
+</span><span data-line="124"><span class="sd">    []</span>
+</span><span data-line="125"><span class="sd">    """</span>
+</span><span data-line="126">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="127">    <span class="k">for</span> <span class="n">segment</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&amp;&amp;|\|\||;|\||\n"</span><span class="p">,</span> <span class="n">command</span><span class="p">):</span>
+</span><span data-line="128">        <span class="n">api</span> <span class="o">=</span> <span class="n">_API_MERGE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span>
+</span><span data-line="129">        <span class="k">if</span> <span class="n">api</span> <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bgh\s+api\b"</span><span class="p">,</span> <span class="n">segment</span><span class="p">):</span>
+</span><span data-line="130">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"pr"</span><span class="p">:</span> <span class="n">api</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"n"</span><span class="p">),</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">api</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"repo"</span><span class="p">)})</span>
+</span><span data-line="131">            <span class="k">continue</span>
+</span><span data-line="132">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_MERGES</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">segment</span><span class="p">):</span>
+</span><span data-line="133">            <span class="k">continue</span>
+</span><span data-line="134">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="135">            <span class="n">words</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span>
+</span><span data-line="136">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="137">            <span class="n">words</span> <span class="o">=</span> <span class="n">segment</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+</span><span data-line="138">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="139">            <span class="n">at</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+</span><span data-line="140">                <span class="n">i</span>
+</span><span data-line="141">                <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">-</span> <span class="mi">2</span><span class="p">)</span>
+</span><span data-line="142">                <span class="k">if</span> <span class="n">words</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">3</span><span class="p">]</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"gh"</span><span class="p">,</span> <span class="s2">"pr"</span><span class="p">,</span> <span class="s2">"merge"</span><span class="p">]</span>
+</span><span data-line="143">            <span class="p">)</span>
+</span><span data-line="144">        <span class="k">except</span> <span class="ne">StopIteration</span><span class="p">:</span>
+</span><span data-line="145">            <span class="k">continue</span>
+</span><span data-line="146">        <span class="n">before</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">words</span><span class="p">[:</span><span class="n">at</span><span class="p">],</span> <span class="n">words</span><span class="p">[</span><span class="n">at</span> <span class="o">+</span> <span class="mi">3</span> <span class="p">:]</span>
+</span><span data-line="147">        <span class="n">repo</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">w</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">before</span> <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"GH_REPO="</span><span class="p">)),</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="148">        <span class="n">pr</span><span class="p">,</span> <span class="n">skip</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">False</span>
+</span><span data-line="149">        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">rest</span><span class="p">):</span>
+</span><span data-line="150">            <span class="k">if</span> <span class="n">skip</span><span class="p">:</span>
+</span><span data-line="151">                <span class="n">skip</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="152">                <span class="k">continue</span>
+</span><span data-line="153">            <span class="n">name</span> <span class="o">=</span> <span class="n">word</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="154">            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-R"</span><span class="p">,</span> <span class="s2">"--repo"</span><span class="p">):</span>
+</span><span data-line="155">                <span class="n">repo</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="156">                    <span class="n">word</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+</span><span data-line="157">                    <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">word</span>
+</span><span data-line="158">                    <span class="k">else</span> <span class="p">(</span><span class="n">rest</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">rest</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="159">                <span class="p">)</span>
+</span><span data-line="160">                <span class="n">skip</span> <span class="o">=</span> <span class="s2">"="</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">word</span>
+</span><span data-line="161">            <span class="k">elif</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_VALUED</span><span class="p">:</span>
+</span><span data-line="162">                <span class="n">skip</span> <span class="o">=</span> <span class="s2">"="</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">word</span>
+</span><span data-line="163">            <span class="k">elif</span> <span class="ow">not</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">pr</span><span class="p">:</span>
+</span><span data-line="164">                <span class="n">pr</span> <span class="o">=</span> <span class="n">word</span>
+</span><span data-line="165">        <span class="k">if</span> <span class="s2">"xargs"</span> <span class="ow">in</span> <span class="n">before</span> <span class="ow">or</span> <span class="n">pr</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"$"</span><span class="p">,</span> <span class="s2">"`"</span><span class="p">,</span> <span class="s2">"&lt;"</span><span class="p">))</span> <span class="ow">or</span> <span class="s2">"$("</span> <span class="ow">in</span> <span class="n">segment</span><span class="p">:</span>
+</span><span data-line="166">            <span class="n">pr</span> <span class="o">=</span> <span class="n">UNRESOLVABLE</span>
+</span><span data-line="167">        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"pr"</span><span class="p">:</span> <span class="n">pr</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">})</span>
+</span><span data-line="168">    <span class="k">return</span> <span class="n">found</span></div>
 
-</span><span data-line="168">
 </span><span data-line="169">
+</span><span data-line="170">
 <div class="viewcode-block" id="resolve_target">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.dependsguard.html#crowsnest.dependsguard.resolve_target">[docs]</a>
-</span><span data-line="170"><span class="k">def</span><span class="w"> </span><span class="nf">resolve_target</span><span class="p">(</span>
-</span><span data-line="171">    <span class="n">target</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="172">    <span class="n">directories</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span data-line="173">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="174">    <span class="n">find_pr</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">open_pr_of</span><span class="p">,</span>
-</span><span data-line="175">    <span class="n">environ</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span>
-</span><span data-line="176"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="177"><span class="w">    </span><span class="sd">"""``(owner/name, number)`` of the PR a merge names, or ``None``.</span>
-</span><span data-line="178">
-</span><span data-line="179"><span class="sd">    As ``gh`` reads it: a url names both; otherwise the repository is ``--repo``, else</span>
-</span><span data-line="180"><span class="sd">    ``$GH_REPO``, else the checkout the command runs in; no argument, or a branch name,</span>
-</span><span data-line="181"><span class="sd">    is that branch's open PR.</span>
-</span><span data-line="182"><span class="sd">    """</span>
-</span><span data-line="183">    <span class="n">pr</span><span class="p">,</span> <span class="n">repo_spec</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pr"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repo"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="184">    <span class="k">if</span> <span class="n">pr</span> <span class="o">==</span> <span class="n">UNRESOLVABLE</span><span class="p">:</span>
-</span><span data-line="185">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="186">    <span class="n">kind</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="187">        <span class="n">github_ref</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span> <span class="k">if</span> <span class="n">pr</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"http"</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="188">    <span class="p">)</span>
-</span><span data-line="189">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"pr"</span><span class="p">:</span>
-</span><span data-line="190">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">number</span><span class="p">)</span>
-</span><span data-line="191">    <span class="n">directories</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">directories</span><span class="p">)</span>
-</span><span data-line="192">    <span class="n">checkout</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">directories</span><span class="p">)</span> <span class="k">if</span> <span class="n">_repo_spec_at</span><span class="p">(</span><span class="n">d</span><span class="p">)),</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="193">    <span class="n">repo_spec</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="194">        <span class="n">repo_spec</span>
-</span><span data-line="195">        <span class="ow">or</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GH_REPO"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="196">        <span class="ow">or</span> <span class="p">(</span><span class="n">_repo_spec_at</span><span class="p">(</span><span class="n">checkout</span><span class="p">)</span> <span class="k">if</span> <span class="n">checkout</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="197">    <span class="p">)</span>
-</span><span data-line="198">    <span class="k">if</span> <span class="ow">not</span> <span class="n">repo_spec</span><span class="p">:</span>
-</span><span data-line="199">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="200">    <span class="k">if</span> <span class="n">pr</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
-</span><span data-line="201">        <span class="k">return</span> <span class="n">repo_spec</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">pr</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"#"</span><span class="p">))</span>
-</span><span data-line="202">    <span class="n">branch</span> <span class="o">=</span> <span class="n">pr</span> <span class="ow">or</span> <span class="p">(</span><span class="n">_branch_at</span><span class="p">(</span><span class="n">checkout</span><span class="p">)</span> <span class="k">if</span> <span class="n">checkout</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="203">    <span class="n">number</span> <span class="o">=</span> <span class="n">find_pr</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">branch</span><span class="p">)</span> <span class="k">if</span> <span class="n">branch</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="204">    <span class="k">return</span> <span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">number</span><span class="p">)</span> <span class="k">if</span> <span class="n">number</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span></div>
+</span><span data-line="171"><span class="k">def</span><span class="w"> </span><span class="nf">resolve_target</span><span class="p">(</span>
+</span><span data-line="172">    <span class="n">target</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="173">    <span class="n">directories</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span data-line="174">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="175">    <span class="n">find_pr</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">open_pr_of</span><span class="p">,</span>
+</span><span data-line="176">    <span class="n">environ</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span>
+</span><span data-line="177"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="178"><span class="w">    </span><span class="sd">"""``(owner/name, number)`` of the PR a merge names, or ``None``.</span>
+</span><span data-line="179">
+</span><span data-line="180"><span class="sd">    As ``gh`` reads it: a url names both; otherwise the repository is ``--repo``, else</span>
+</span><span data-line="181"><span class="sd">    ``$GH_REPO``, else the checkout the command runs in; no argument, or a branch name,</span>
+</span><span data-line="182"><span class="sd">    is that branch's open PR.</span>
+</span><span data-line="183"><span class="sd">    """</span>
+</span><span data-line="184">    <span class="n">pr</span><span class="p">,</span> <span class="n">repo_spec</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pr"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repo"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="185">    <span class="k">if</span> <span class="n">pr</span> <span class="o">==</span> <span class="n">UNRESOLVABLE</span><span class="p">:</span>
+</span><span data-line="186">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="187">    <span class="n">kind</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="188">        <span class="n">github_ref</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span> <span class="k">if</span> <span class="n">pr</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"http"</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="189">    <span class="p">)</span>
+</span><span data-line="190">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"pr"</span><span class="p">:</span>
+</span><span data-line="191">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">number</span><span class="p">)</span>
+</span><span data-line="192">    <span class="n">directories</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">directories</span><span class="p">)</span>
+</span><span data-line="193">    <span class="n">checkout</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">directories</span><span class="p">)</span> <span class="k">if</span> <span class="n">_repo_spec_at</span><span class="p">(</span><span class="n">d</span><span class="p">)),</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="194">    <span class="n">repo_spec</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="195">        <span class="n">repo_spec</span>
+</span><span data-line="196">        <span class="ow">or</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GH_REPO"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="197">        <span class="ow">or</span> <span class="p">(</span><span class="n">_repo_spec_at</span><span class="p">(</span><span class="n">checkout</span><span class="p">)</span> <span class="k">if</span> <span class="n">checkout</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="198">    <span class="p">)</span>
+</span><span data-line="199">    <span class="k">if</span> <span class="ow">not</span> <span class="n">repo_spec</span><span class="p">:</span>
+</span><span data-line="200">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="201">    <span class="k">if</span> <span class="n">pr</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+</span><span data-line="202">        <span class="k">return</span> <span class="n">repo_spec</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">pr</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"#"</span><span class="p">))</span>
+</span><span data-line="203">    <span class="n">branch</span> <span class="o">=</span> <span class="n">pr</span> <span class="ow">or</span> <span class="p">(</span><span class="n">_branch_at</span><span class="p">(</span><span class="n">checkout</span><span class="p">)</span> <span class="k">if</span> <span class="n">checkout</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="204">    <span class="n">number</span> <span class="o">=</span> <span class="n">find_pr</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">branch</span><span class="p">)</span> <span class="k">if</span> <span class="n">branch</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="205">    <span class="k">return</span> <span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">number</span><span class="p">)</span> <span class="k">if</span> <span class="n">number</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span></div>
 
-</span><span data-line="205">
 </span><span data-line="206">
-</span><span data-line="207"><span class="k">def</span><span class="w"> </span><span class="nf">_mergeset_checker</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">number</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
-</span><span data-line="208">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChangeRef</span><span class="p">,</span> <span class="n">check_change</span>
-</span><span data-line="209">
-</span><span data-line="210">    <span class="k">return</span> <span class="n">check_change</span><span class="p">(</span><span class="n">ChangeRef</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">number</span><span class="p">))</span>
-</span><span data-line="211">
+</span><span data-line="207">
+</span><span data-line="208"><span class="k">def</span><span class="w"> </span><span class="nf">_mergeset_checker</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">number</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
+</span><span data-line="209">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChangeRef</span><span class="p">,</span> <span class="n">check_change</span>
+</span><span data-line="210">
+</span><span data-line="211">    <span class="k">return</span> <span class="n">check_change</span><span class="p">(</span><span class="n">ChangeRef</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">number</span><span class="p">))</span>
 </span><span data-line="212">
+</span><span data-line="213">
 <div class="viewcode-block" id="reason_for">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.dependsguard.html#crowsnest.dependsguard.reason_for">[docs]</a>
-</span><span data-line="213"><span class="k">def</span><span class="w"> </span><span class="nf">reason_for</span><span class="p">(</span><span class="n">reports</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="214"><span class="w">    </span><span class="sd">"""The text a refused merge shows the session: mergeset's lines, then what to do."""</span>
-</span><span data-line="215">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">describe</span>
-</span><span data-line="216">
-</span><span data-line="217">    <span class="n">reports</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">reports</span><span class="p">)</span>
-</span><span data-line="218">    <span class="n">head</span> <span class="o">=</span> <span class="s2">"Refused by crowsnest: this PR declares a dependency that is not in yet"</span>
-</span><span data-line="219">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2"> (Depends-On, #309)."</span><span class="p">]</span>
-</span><span data-line="220">    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="n">describe</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reports</span><span class="p">]</span>
-</span><span data-line="221">    <span class="n">first</span> <span class="o">=</span> <span class="n">reports</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">change</span> <span class="k">if</span> <span class="n">reports</span> <span class="k">else</span> <span class="s2">"OWNER/REPO#N"</span>
-</span><span data-line="222">    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">blocked</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reports</span><span class="p">):</span>
-</span><span data-line="223">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="224">            <span class="s2">"A blocked dependency was closed without landing: no wait lands it. Re-point "</span>
-</span><span data-line="225">            <span class="s2">"the Depends-On line at the change that replaced it, or remove the line."</span>
-</span><span data-line="226">        <span class="p">)</span>
-</span><span data-line="227">    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="228">        <span class="sa">f</span><span class="s2">"To land it once it is ready, run `mergeset depends </span><span class="si">{</span><span class="n">first</span><span class="si">}</span><span class="s2"> --wait 1800` in the "</span>
-</span><span data-line="229">        <span class="s2">"background, then merge. To leave it for later, leave it open: its Depends-On "</span>
-</span><span data-line="230">        <span class="s2">"line is the hold a sweep reads, and it lifts when the dependency is in. If the "</span>
-</span><span data-line="231">        <span class="s2">"declaration is wrong, edit the description and merge again."</span>
-</span><span data-line="232">    <span class="p">)</span>
-</span><span data-line="233">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
+</span><span data-line="214"><span class="k">def</span><span class="w"> </span><span class="nf">reason_for</span><span class="p">(</span><span class="n">reports</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="215"><span class="w">    </span><span class="sd">"""The text a refused merge shows the session: mergeset's lines, then what to do."""</span>
+</span><span data-line="216">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">describe</span>
+</span><span data-line="217">
+</span><span data-line="218">    <span class="n">reports</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">reports</span><span class="p">)</span>
+</span><span data-line="219">    <span class="n">head</span> <span class="o">=</span> <span class="s2">"Refused by crowsnest: this PR declares a dependency that is not in yet"</span>
+</span><span data-line="220">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2"> (Depends-On, #309)."</span><span class="p">]</span>
+</span><span data-line="221">    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="n">describe</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reports</span><span class="p">]</span>
+</span><span data-line="222">    <span class="n">first</span> <span class="o">=</span> <span class="n">reports</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">change</span> <span class="k">if</span> <span class="n">reports</span> <span class="k">else</span> <span class="s2">"OWNER/REPO#N"</span>
+</span><span data-line="223">    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">blocked</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reports</span><span class="p">):</span>
+</span><span data-line="224">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="225">            <span class="s2">"A blocked dependency was closed without landing: no wait lands it. Re-point "</span>
+</span><span data-line="226">            <span class="s2">"the Depends-On line at the change that replaced it, or remove the line."</span>
+</span><span data-line="227">        <span class="p">)</span>
+</span><span data-line="228">    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="229">        <span class="sa">f</span><span class="s2">"To land it once it is ready, run `mergeset depends </span><span class="si">{</span><span class="n">first</span><span class="si">}</span><span class="s2"> --wait 1800` in the "</span>
+</span><span data-line="230">        <span class="s2">"background, then merge. To leave it for later, leave it open: its Depends-On "</span>
+</span><span data-line="231">        <span class="s2">"line is the hold a sweep reads, and it lifts when the dependency is in. If the "</span>
+</span><span data-line="232">        <span class="s2">"declaration is wrong, edit the description and merge again."</span>
+</span><span data-line="233">    <span class="p">)</span>
+</span><span data-line="234">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
 
-</span><span data-line="234">
 </span><span data-line="235">
-</span><span data-line="236"><span class="k">def</span><span class="w"> </span><span class="nf">_checked</span><span class="p">(</span><span class="n">prs</span><span class="p">,</span> <span class="n">checker</span><span class="p">:</span> <span class="n">Checker</span><span class="p">,</span> <span class="n">deadline</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">list</span><span class="p">]:</span>
-</span><span data-line="237"><span class="w">    </span><span class="sd">"""``(reports, unread)``: each PR's report, the PRs whose own reading failed; all in</span>
-</span><span data-line="238"><span class="sd">    parallel, within ``deadline`` seconds. Past it, a ``TimeoutError``."""</span>
-</span><span data-line="239">    <span class="n">pool</span> <span class="o">=</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">prs</span><span class="p">)))</span>
-</span><span data-line="240">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="241">        <span class="n">futures</span> <span class="o">=</span> <span class="p">[(</span><span class="n">pr</span><span class="p">,</span> <span class="n">pool</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="n">checker</span><span class="p">,</span> <span class="o">*</span><span class="n">pr</span><span class="p">))</span> <span class="k">for</span> <span class="n">pr</span> <span class="ow">in</span> <span class="n">prs</span><span class="p">]</span>
-</span><span data-line="242">        <span class="n">reports</span><span class="p">,</span> <span class="n">unread</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
-</span><span data-line="243">        <span class="k">for</span> <span class="n">pr</span><span class="p">,</span> <span class="n">future</span> <span class="ow">in</span> <span class="n">futures</span><span class="p">:</span>
-</span><span data-line="244">            <span class="k">try</span><span class="p">:</span>
-</span><span data-line="245">                <span class="n">reports</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">future</span><span class="o">.</span><span class="n">result</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">deadline</span><span class="p">))</span>
-</span><span data-line="246">            <span class="k">except</span> <span class="n">FutureTimeout</span><span class="p">:</span>
-</span><span data-line="247">                <span class="k">global</span> <span class="n">abandoned</span>
-</span><span data-line="248">                <span class="n">abandoned</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="249">                <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span>
-</span><span data-line="250">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">pr</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">pr</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> not checked in </span><span class="si">{</span><span class="n">deadline</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">s"</span>
-</span><span data-line="251">                <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span data-line="252">            <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
-</span><span data-line="253">                <span class="k">raise</span>
-</span><span data-line="254">            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the asking PR unread: fail open</span>
-</span><span data-line="255">                <span class="n">unread</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">pr</span><span class="p">,</span> <span class="n">exc</span><span class="p">))</span>
-</span><span data-line="256">        <span class="k">return</span> <span class="n">reports</span><span class="p">,</span> <span class="n">unread</span>
-</span><span data-line="257">    <span class="k">finally</span><span class="p">:</span>
-</span><span data-line="258">        <span class="n">pool</span><span class="o">.</span><span class="n">shutdown</span><span class="p">(</span><span class="n">wait</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">cancel_futures</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="259">
+</span><span data-line="236">
+</span><span data-line="237"><span class="k">def</span><span class="w"> </span><span class="nf">_checked</span><span class="p">(</span><span class="n">prs</span><span class="p">,</span> <span class="n">checker</span><span class="p">:</span> <span class="n">Checker</span><span class="p">,</span> <span class="n">deadline</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">list</span><span class="p">]:</span>
+</span><span data-line="238"><span class="w">    </span><span class="sd">"""``(reports, unread)``: each PR's report, the PRs whose own reading failed; all in</span>
+</span><span data-line="239"><span class="sd">    parallel, within ``deadline`` seconds. Past it, a ``TimeoutError``."""</span>
+</span><span data-line="240">    <span class="n">pool</span> <span class="o">=</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">prs</span><span class="p">)))</span>
+</span><span data-line="241">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="242">        <span class="n">futures</span> <span class="o">=</span> <span class="p">[(</span><span class="n">pr</span><span class="p">,</span> <span class="n">pool</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="n">checker</span><span class="p">,</span> <span class="o">*</span><span class="n">pr</span><span class="p">))</span> <span class="k">for</span> <span class="n">pr</span> <span class="ow">in</span> <span class="n">prs</span><span class="p">]</span>
+</span><span data-line="243">        <span class="n">reports</span><span class="p">,</span> <span class="n">unread</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+</span><span data-line="244">        <span class="k">for</span> <span class="n">pr</span><span class="p">,</span> <span class="n">future</span> <span class="ow">in</span> <span class="n">futures</span><span class="p">:</span>
+</span><span data-line="245">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="246">                <span class="n">reports</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">future</span><span class="o">.</span><span class="n">result</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">deadline</span><span class="p">))</span>
+</span><span data-line="247">            <span class="k">except</span> <span class="n">FutureTimeout</span><span class="p">:</span>
+</span><span data-line="248">                <span class="k">global</span> <span class="n">abandoned</span>
+</span><span data-line="249">                <span class="n">abandoned</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="250">                <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span>
+</span><span data-line="251">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">pr</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">pr</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> not checked in </span><span class="si">{</span><span class="n">deadline</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">s"</span>
+</span><span data-line="252">                <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="253">            <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+</span><span data-line="254">                <span class="k">raise</span>
+</span><span data-line="255">            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the asking PR unread: fail open</span>
+</span><span data-line="256">                <span class="n">unread</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">pr</span><span class="p">,</span> <span class="n">exc</span><span class="p">))</span>
+</span><span data-line="257">        <span class="k">return</span> <span class="n">reports</span><span class="p">,</span> <span class="n">unread</span>
+</span><span data-line="258">    <span class="k">finally</span><span class="p">:</span>
+</span><span data-line="259">        <span class="n">pool</span><span class="o">.</span><span class="n">shutdown</span><span class="p">(</span><span class="n">wait</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">cancel_futures</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span data-line="260">
-</span><span data-line="261"><span class="k">def</span><span class="w"> </span><span class="nf">_lander_on</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="262"><span class="w">    </span><span class="sd">"""Whether ``repo_spec`` lands through a standing lander that is ticking; ``False``</span>
-</span><span data-line="263"><span class="sd">    when unreadable, and when the lander has stopped ticking (then sessions land</span>
-</span><span data-line="264"><span class="sd">    themselves rather than wait for nothing)."""</span>
-</span><span data-line="265">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="266">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lander</span><span class="w"> </span><span class="kn">import</span> <span class="n">accepting</span>
-</span><span data-line="267">
-</span><span data-line="268">        <span class="k">return</span> <span class="n">accepting</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="269">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- unreadable: the merge is not held up for it</span>
-</span><span data-line="270">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"depends guard: lander switch of </span><span class="si">{</span><span class="n">repo_spec</span><span class="si">}</span><span class="s2"> unread (</span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">); let it go"</span><span class="p">)</span>
-</span><span data-line="271">        <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="272">
+</span><span data-line="261">
+</span><span data-line="262"><span class="k">def</span><span class="w"> </span><span class="nf">_lander_on</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="263"><span class="w">    </span><span class="sd">"""Whether ``repo_spec`` lands through a standing lander that is ticking; ``False``</span>
+</span><span data-line="264"><span class="sd">    when unreadable, and when the lander has stopped ticking (then sessions land</span>
+</span><span data-line="265"><span class="sd">    themselves rather than wait for nothing)."""</span>
+</span><span data-line="266">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="267">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lander</span><span class="w"> </span><span class="kn">import</span> <span class="n">accepting</span>
+</span><span data-line="268">
+</span><span data-line="269">        <span class="k">return</span> <span class="n">accepting</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="270">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- unreadable: the merge is not held up for it</span>
+</span><span data-line="271">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"depends guard: lander switch of </span><span class="si">{</span><span class="n">repo_spec</span><span class="si">}</span><span class="s2"> unread (</span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">); let it go"</span><span class="p">)</span>
+</span><span data-line="272">        <span class="k">return</span> <span class="kc">False</span>
 </span><span data-line="273">
+</span><span data-line="274">
 <div class="viewcode-block" id="lander_reason">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.dependsguard.html#crowsnest.dependsguard.lander_reason">[docs]</a>
-</span><span data-line="274"><span class="k">def</span><span class="w"> </span><span class="nf">lander_reason</span><span class="p">(</span><span class="n">prs</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="275"><span class="w">    </span><span class="sd">"""The text a merge refused for the lander shows the session.</span>
-</span><span data-line="276">
-</span><span data-line="277"><span class="sd">    &gt;&gt;&gt; print(lander_reason([('o/app', 12)]))</span>
-</span><span data-line="278"><span class="sd">    Refused by crowsnest: o/app lands through its standing lander, so sessions do not merge there. Hand it off instead: `crowsnest land 12 --repo o/app`. The lander validates it with the other ready changes and replies on the PR and in this session: Landed, or Sent back with the reason. If the lander itself is stuck, `crowsnest lander off o/app` turns it off for every session.</span>
-</span><span data-line="279"><span class="sd">    """</span>
-</span><span data-line="280">    <span class="n">prs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">prs</span><span class="p">)</span>
-</span><span data-line="281">    <span class="n">repo</span> <span class="o">=</span> <span class="n">prs</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="282">    <span class="n">numbers</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">prs</span><span class="p">)</span>
-</span><span data-line="283">    <span class="k">return</span> <span class="p">(</span>
-</span><span data-line="284">        <span class="sa">f</span><span class="s2">"Refused by crowsnest: </span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2"> lands through its standing lander, so sessions do "</span>
-</span><span data-line="285">        <span class="sa">f</span><span class="s2">"not merge there. Hand it off instead: `crowsnest land </span><span class="si">{</span><span class="n">numbers</span><span class="si">}</span><span class="s2"> --repo </span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">`. "</span>
-</span><span data-line="286">        <span class="s2">"The lander validates it with the other ready changes and replies on the PR and in "</span>
-</span><span data-line="287">        <span class="s2">"this session: Landed, or Sent back with the reason. If the lander itself is stuck, "</span>
-</span><span data-line="288">        <span class="sa">f</span><span class="s2">"`crowsnest lander off </span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">` turns it off for every session."</span>
-</span><span data-line="289">    <span class="p">)</span></div>
+</span><span data-line="275"><span class="k">def</span><span class="w"> </span><span class="nf">lander_reason</span><span class="p">(</span><span class="n">prs</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="276"><span class="w">    </span><span class="sd">"""The text a merge refused for the lander shows the session.</span>
+</span><span data-line="277">
+</span><span data-line="278"><span class="sd">    &gt;&gt;&gt; print(lander_reason([('o/app', 12)]))</span>
+</span><span data-line="279"><span class="sd">    Refused by crowsnest: o/app lands through its standing lander, so sessions do not merge there. Hand it off instead: `crowsnest land 12 --repo o/app`. The lander validates it with the other ready changes and replies on the PR and in this session: Landed, or Sent back with the reason. If the lander itself is stuck, `crowsnest lander off o/app` turns it off for every session.</span>
+</span><span data-line="280"><span class="sd">    """</span>
+</span><span data-line="281">    <span class="n">prs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">prs</span><span class="p">)</span>
+</span><span data-line="282">    <span class="n">repo</span> <span class="o">=</span> <span class="n">prs</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="283">    <span class="n">numbers</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">prs</span><span class="p">)</span>
+</span><span data-line="284">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="285">        <span class="sa">f</span><span class="s2">"Refused by crowsnest: </span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2"> lands through its standing lander, so sessions do "</span>
+</span><span data-line="286">        <span class="sa">f</span><span class="s2">"not merge there. Hand it off instead: `crowsnest land </span><span class="si">{</span><span class="n">numbers</span><span class="si">}</span><span class="s2"> --repo </span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">`. "</span>
+</span><span data-line="287">        <span class="s2">"The lander validates it with the other ready changes and replies on the PR and in "</span>
+</span><span data-line="288">        <span class="s2">"this session: Landed, or Sent back with the reason. If the lander itself is stuck, "</span>
+</span><span data-line="289">        <span class="sa">f</span><span class="s2">"`crowsnest lander off </span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">` turns it off for every session."</span>
+</span><span data-line="290">    <span class="p">)</span></div>
 
-</span><span data-line="290">
 </span><span data-line="291">
+</span><span data-line="292">
 <div class="viewcode-block" id="handle">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.dependsguard.html#crowsnest.dependsguard.handle">[docs]</a>
-</span><span data-line="292"><span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span>
-</span><span data-line="293">    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="294">    <span class="n">payload</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="295">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="296">    <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="297">    <span class="n">checker</span><span class="p">:</span> <span class="n">Checker</span> <span class="o">=</span> <span class="n">_mergeset_checker</span><span class="p">,</span>
-</span><span data-line="298">    <span class="n">find_pr</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">open_pr_of</span><span class="p">,</span>
-</span><span data-line="299">    <span class="n">deadline</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DEADLINE</span><span class="p">,</span>
-</span><span data-line="300">    <span class="n">lander_on</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="301"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="302"><span class="w">    </span><span class="sd">"""Answer one ``PreToolUse`` hook: ``{"deny": reason}``, ``{"ok": [...]}``, or ``{"skipped": why}``.</span>
-</span><span data-line="303">
-</span><span data-line="304"><span class="sd">    A merge in a repository that lands through its standing lander (#304; ``lander_on``,</span>
-</span><span data-line="305"><span class="sd">    default the repository's ``CROWSNEST_LANDER`` variable, read once per merge) is</span>
-</span><span data-line="306"><span class="sd">    refused first, whatever ``[depends_on]`` says: the session hands it off instead.</span>
-</span><span data-line="307">
-</span><span data-line="308"><span class="sd">    Never raises: a failure is a line in ``hook.log`` and ``{"skipped": ...}``, and the</span>
-</span><span data-line="309"><span class="sd">    merge goes ahead.</span>
-</span><span data-line="310"><span class="sd">    """</span>
-</span><span data-line="311">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="312">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">depends_on_settings</span>
-</span><span data-line="313">
-</span><span data-line="314">        <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">KINDS</span><span class="p">:</span>
-</span><span data-line="315">            <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"not a kind this answers: </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">"</span><span class="p">}</span>
-</span><span data-line="316">        <span class="n">tool</span><span class="p">,</span> <span class="n">tool_input</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tool_name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tool_input"</span><span class="p">)</span>
-</span><span data-line="317">        <span class="n">tool_input</span> <span class="o">=</span> <span class="n">tool_input</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">tool_input</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="318">        <span class="k">if</span> <span class="n">MCP_MERGE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">tool</span><span class="p">):</span>
-</span><span data-line="319">            <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span> <span class="o">=</span> <span class="n">tool_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"owner"</span><span class="p">),</span> <span class="n">tool_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repo"</span><span class="p">)</span>
-</span><span data-line="320">            <span class="n">number</span> <span class="o">=</span> <span class="n">tool_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pullNumber"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">tool_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pull_number"</span><span class="p">)</span>
-</span><span data-line="321">            <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">owner</span> <span class="ow">and</span> <span class="n">repo</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">number</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()):</span>
-</span><span data-line="322">                <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"the merge tool's input names no PR"</span><span class="p">}</span>
-</span><span data-line="323">            <span class="n">prs</span> <span class="o">=</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">number</span><span class="p">))]</span>
-</span><span data-line="324">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="325">            <span class="n">command</span> <span class="o">=</span> <span class="n">_command_of</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
-</span><span data-line="326">            <span class="n">targets</span> <span class="o">=</span> <span class="n">merge_targets</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
-</span><span data-line="327">            <span class="k">if</span> <span class="ow">not</span> <span class="n">targets</span><span class="p">:</span>
-</span><span data-line="328">                <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"not a merge"</span><span class="p">}</span>
-</span><span data-line="329">            <span class="n">directories</span> <span class="o">=</span> <span class="n">directories_named</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="330">            <span class="n">prs</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="331">            <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">targets</span><span class="p">:</span>
-</span><span data-line="332">                <span class="n">found</span> <span class="o">=</span> <span class="n">resolve_target</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">directories</span><span class="p">,</span> <span class="n">find_pr</span><span class="o">=</span><span class="n">find_pr</span><span class="p">)</span>
-</span><span data-line="333">                <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
-</span><span data-line="334">                    <span class="n">prs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
-</span><span data-line="335">                <span class="k">else</span><span class="p">:</span>
-</span><span data-line="336">                    <span class="n">_log</span><span class="p">(</span>
-</span><span data-line="337">                        <span class="sa">f</span><span class="s2">"depends guard: could not tell which PR </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2"> merges; let it go"</span>
-</span><span data-line="338">                    <span class="p">)</span>
-</span><span data-line="339">            <span class="k">if</span> <span class="ow">not</span> <span class="n">prs</span><span class="p">:</span>
-</span><span data-line="340">                <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"could not tell which PR is merged"</span><span class="p">}</span>
-</span><span data-line="341">        <span class="n">landed_by_lander</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">prs</span> <span class="k">if</span> <span class="p">(</span><span class="n">lander_on</span> <span class="ow">or</span> <span class="n">_lander_on</span><span class="p">)(</span><span class="n">p</span><span class="p">[</span><span class="mi">0</span><span class="p">])]</span>
-</span><span data-line="342">        <span class="k">if</span> <span class="n">landed_by_lander</span><span class="p">:</span>
-</span><span data-line="343">            <span class="k">return</span> <span class="p">{</span><span class="s2">"deny"</span><span class="p">:</span> <span class="n">lander_reason</span><span class="p">(</span><span class="n">landed_by_lander</span><span class="p">)}</span>
-</span><span data-line="344">        <span class="k">if</span> <span class="ow">not</span> <span class="n">depends_on_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span><span class="o">.</span><span class="n">enabled</span><span class="p">:</span>
-</span><span data-line="345">            <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"off: [depends_on] enabled is false"</span><span class="p">}</span>
-</span><span data-line="346">        <span class="k">if</span> <span class="n">checker</span> <span class="ow">is</span> <span class="n">_mergeset_checker</span><span class="p">:</span>
-</span><span data-line="347">            <span class="kn">import</span><span class="w"> </span><span class="nn">mergeset.depends</span>  <span class="c1"># noqa: F401 -- too old a mergeset: the mode is silent</span>
-</span><span data-line="348">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="349">            <span class="n">reports</span><span class="p">,</span> <span class="n">unread</span> <span class="o">=</span> <span class="n">_checked</span><span class="p">(</span><span class="n">prs</span><span class="p">,</span> <span class="n">checker</span><span class="p">,</span> <span class="n">deadline</span><span class="p">)</span>
-</span><span data-line="350">        <span class="k">except</span> <span class="ne">TimeoutError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="351">            <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"depends guard: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">; refused"</span><span class="p">)</span>
-</span><span data-line="352">            <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="353">                <span class="s2">"deny"</span><span class="p">:</span> <span class="p">(</span>
-</span><span data-line="354">                    <span class="sa">f</span><span class="s2">"Refused by crowsnest: the Depends-On check did not finish (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">). "</span>
-</span><span data-line="355">                    <span class="sa">f</span><span class="s2">"Run `mergeset depends </span><span class="si">{</span><span class="n">prs</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">prs</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">` to see why, then merge again."</span>
-</span><span data-line="356">                <span class="p">)</span>
-</span><span data-line="357">            <span class="p">}</span>
-</span><span data-line="358">        <span class="k">for</span> <span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">number</span><span class="p">),</span> <span class="n">exc</span> <span class="ow">in</span> <span class="n">unread</span><span class="p">:</span>
-</span><span data-line="359">            <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"depends guard: </span><span class="si">{</span><span class="n">repo_spec</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> unread (</span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">); let it go"</span><span class="p">)</span>
-</span><span data-line="360">        <span class="n">waiting</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reports</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">r</span><span class="o">.</span><span class="n">ready</span><span class="p">]</span>
-</span><span data-line="361">        <span class="k">if</span> <span class="n">waiting</span><span class="p">:</span>
-</span><span data-line="362">            <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="363">                <span class="s2">"deny"</span><span class="p">:</span> <span class="n">reason_for</span><span class="p">(</span><span class="n">waiting</span><span class="p">),</span>
-</span><span data-line="364">                <span class="s2">"reports"</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reports</span><span class="p">],</span>
-</span><span data-line="365">            <span class="p">}</span>
-</span><span data-line="366">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reports</span><span class="p">]}</span>
-</span><span data-line="367">    <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="368">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"depends guard: mergeset is not installed or too old (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-</span><span data-line="369">        <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"mergeset is not installed (the integrate extra)"</span><span class="p">}</span>
-</span><span data-line="370">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a hook may not break the turn it runs in</span>
-</span><span data-line="371">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"depends guard </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="372">        <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"failed: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span></div>
+</span><span data-line="293"><span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span>
+</span><span data-line="294">    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="295">    <span class="n">payload</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="296">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="297">    <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="298">    <span class="n">checker</span><span class="p">:</span> <span class="n">Checker</span> <span class="o">=</span> <span class="n">_mergeset_checker</span><span class="p">,</span>
+</span><span data-line="299">    <span class="n">find_pr</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">open_pr_of</span><span class="p">,</span>
+</span><span data-line="300">    <span class="n">deadline</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DEADLINE</span><span class="p">,</span>
+</span><span data-line="301">    <span class="n">lander_on</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="302"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="303"><span class="w">    </span><span class="sd">"""Answer one ``PreToolUse`` hook: ``{"deny": reason}``, ``{"ok": [...]}``, or ``{"skipped": why}``.</span>
+</span><span data-line="304">
+</span><span data-line="305"><span class="sd">    A merge in a repository that lands through its standing lander (#304; ``lander_on``,</span>
+</span><span data-line="306"><span class="sd">    default the repository's ``CROWSNEST_LANDER`` variable, read once per merge) is</span>
+</span><span data-line="307"><span class="sd">    refused first, whatever ``[depends_on]`` says: the session hands it off instead.</span>
+</span><span data-line="308">
+</span><span data-line="309"><span class="sd">    Never raises: a failure is a line in ``hook.log`` and ``{"skipped": ...}``, and the</span>
+</span><span data-line="310"><span class="sd">    merge goes ahead.</span>
+</span><span data-line="311"><span class="sd">    """</span>
+</span><span data-line="312">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="313">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">depends_on_settings</span>
+</span><span data-line="314">
+</span><span data-line="315">        <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">KINDS</span><span class="p">:</span>
+</span><span data-line="316">            <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"not a kind this answers: </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">"</span><span class="p">}</span>
+</span><span data-line="317">        <span class="n">tool</span><span class="p">,</span> <span class="n">tool_input</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tool_name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tool_input"</span><span class="p">)</span>
+</span><span data-line="318">        <span class="n">tool_input</span> <span class="o">=</span> <span class="n">tool_input</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">tool_input</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="319">        <span class="k">if</span> <span class="n">MCP_MERGE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">tool</span><span class="p">):</span>
+</span><span data-line="320">            <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span> <span class="o">=</span> <span class="n">tool_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"owner"</span><span class="p">),</span> <span class="n">tool_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repo"</span><span class="p">)</span>
+</span><span data-line="321">            <span class="n">number</span> <span class="o">=</span> <span class="n">tool_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pullNumber"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">tool_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pull_number"</span><span class="p">)</span>
+</span><span data-line="322">            <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">owner</span> <span class="ow">and</span> <span class="n">repo</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">number</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()):</span>
+</span><span data-line="323">                <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"the merge tool's input names no PR"</span><span class="p">}</span>
+</span><span data-line="324">            <span class="n">prs</span> <span class="o">=</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">number</span><span class="p">))]</span>
+</span><span data-line="325">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="326">            <span class="n">command</span> <span class="o">=</span> <span class="n">_command_of</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+</span><span data-line="327">            <span class="n">targets</span> <span class="o">=</span> <span class="n">merge_targets</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
+</span><span data-line="328">            <span class="k">if</span> <span class="ow">not</span> <span class="n">targets</span><span class="p">:</span>
+</span><span data-line="329">                <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"not a merge"</span><span class="p">}</span>
+</span><span data-line="330">            <span class="n">directories</span> <span class="o">=</span> <span class="n">directories_named</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="331">            <span class="n">prs</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="332">            <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">targets</span><span class="p">:</span>
+</span><span data-line="333">                <span class="n">found</span> <span class="o">=</span> <span class="n">resolve_target</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">directories</span><span class="p">,</span> <span class="n">find_pr</span><span class="o">=</span><span class="n">find_pr</span><span class="p">)</span>
+</span><span data-line="334">                <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
+</span><span data-line="335">                    <span class="n">prs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
+</span><span data-line="336">                <span class="k">else</span><span class="p">:</span>
+</span><span data-line="337">                    <span class="n">_log</span><span class="p">(</span>
+</span><span data-line="338">                        <span class="sa">f</span><span class="s2">"depends guard: could not tell which PR </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2"> merges; let it go"</span>
+</span><span data-line="339">                    <span class="p">)</span>
+</span><span data-line="340">            <span class="k">if</span> <span class="ow">not</span> <span class="n">prs</span><span class="p">:</span>
+</span><span data-line="341">                <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"could not tell which PR is merged"</span><span class="p">}</span>
+</span><span data-line="342">        <span class="n">landed_by_lander</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">prs</span> <span class="k">if</span> <span class="p">(</span><span class="n">lander_on</span> <span class="ow">or</span> <span class="n">_lander_on</span><span class="p">)(</span><span class="n">p</span><span class="p">[</span><span class="mi">0</span><span class="p">])]</span>
+</span><span data-line="343">        <span class="k">if</span> <span class="n">landed_by_lander</span><span class="p">:</span>
+</span><span data-line="344">            <span class="k">return</span> <span class="p">{</span><span class="s2">"deny"</span><span class="p">:</span> <span class="n">lander_reason</span><span class="p">(</span><span class="n">landed_by_lander</span><span class="p">)}</span>
+</span><span data-line="345">        <span class="k">if</span> <span class="ow">not</span> <span class="n">depends_on_settings</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">config</span><span class="p">)</span><span class="o">.</span><span class="n">enabled</span><span class="p">:</span>
+</span><span data-line="346">            <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"off: [depends_on] enabled is false"</span><span class="p">}</span>
+</span><span data-line="347">        <span class="k">if</span> <span class="n">checker</span> <span class="ow">is</span> <span class="n">_mergeset_checker</span><span class="p">:</span>
+</span><span data-line="348">            <span class="kn">import</span><span class="w"> </span><span class="nn">mergeset.depends</span>  <span class="c1"># noqa: F401 -- too old a mergeset: the mode is silent</span>
+</span><span data-line="349">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="350">            <span class="n">reports</span><span class="p">,</span> <span class="n">unread</span> <span class="o">=</span> <span class="n">_checked</span><span class="p">(</span><span class="n">prs</span><span class="p">,</span> <span class="n">checker</span><span class="p">,</span> <span class="n">deadline</span><span class="p">)</span>
+</span><span data-line="351">        <span class="k">except</span> <span class="ne">TimeoutError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="352">            <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"depends guard: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">; refused"</span><span class="p">)</span>
+</span><span data-line="353">            <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="354">                <span class="s2">"deny"</span><span class="p">:</span> <span class="p">(</span>
+</span><span data-line="355">                    <span class="sa">f</span><span class="s2">"Refused by crowsnest: the Depends-On check did not finish (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">). "</span>
+</span><span data-line="356">                    <span class="sa">f</span><span class="s2">"Run `mergeset depends </span><span class="si">{</span><span class="n">prs</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">prs</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">` to see why, then merge again."</span>
+</span><span data-line="357">                <span class="p">)</span>
+</span><span data-line="358">            <span class="p">}</span>
+</span><span data-line="359">        <span class="k">for</span> <span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">number</span><span class="p">),</span> <span class="n">exc</span> <span class="ow">in</span> <span class="n">unread</span><span class="p">:</span>
+</span><span data-line="360">            <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"depends guard: </span><span class="si">{</span><span class="n">repo_spec</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> unread (</span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">); let it go"</span><span class="p">)</span>
+</span><span data-line="361">        <span class="n">waiting</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reports</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">r</span><span class="o">.</span><span class="n">ready</span><span class="p">]</span>
+</span><span data-line="362">        <span class="k">if</span> <span class="n">waiting</span><span class="p">:</span>
+</span><span data-line="363">            <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="364">                <span class="s2">"deny"</span><span class="p">:</span> <span class="n">reason_for</span><span class="p">(</span><span class="n">waiting</span><span class="p">),</span>
+</span><span data-line="365">                <span class="s2">"reports"</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reports</span><span class="p">],</span>
+</span><span data-line="366">            <span class="p">}</span>
+</span><span data-line="367">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reports</span><span class="p">]}</span>
+</span><span data-line="368">    <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="369">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"depends guard: mergeset is not installed or too old (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+</span><span data-line="370">        <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"mergeset is not installed (the integrate extra)"</span><span class="p">}</span>
+</span><span data-line="371">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a hook may not break the turn it runs in</span>
+</span><span data-line="372">        <span class="n">_log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"depends guard </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="373">        <span class="k">return</span> <span class="p">{</span><span class="s2">"skipped"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"failed: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span></div>
 
-</span><span data-line="373">
 </span><span data-line="374">
+</span><span data-line="375">
 <div class="viewcode-block" id="hook_output">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.dependsguard.html#crowsnest.dependsguard.hook_output">[docs]</a>
-</span><span data-line="375"><span class="k">def</span><span class="w"> </span><span class="nf">hook_output</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="376"><span class="w">    </span><span class="sd">"""The JSON a ``PreToolUse`` hook prints for ``result``, or ``None`` to print nothing."""</span>
-</span><span data-line="377">    <span class="n">reason</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deny"</span><span class="p">)</span>
-</span><span data-line="378">    <span class="k">if</span> <span class="ow">not</span> <span class="n">reason</span><span class="p">:</span>
-</span><span data-line="379">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="380">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="381">        <span class="s2">"hookSpecificOutput"</span><span class="p">:</span> <span class="p">{</span>
-</span><span data-line="382">            <span class="s2">"hookEventName"</span><span class="p">:</span> <span class="s2">"PreToolUse"</span><span class="p">,</span>
-</span><span data-line="383">            <span class="s2">"permissionDecision"</span><span class="p">:</span> <span class="s2">"deny"</span><span class="p">,</span>
-</span><span data-line="384">            <span class="s2">"permissionDecisionReason"</span><span class="p">:</span> <span class="n">reason</span><span class="p">,</span>
-</span><span data-line="385">        <span class="p">}</span>
-</span><span data-line="386">    <span class="p">}</span></div>
+</span><span data-line="376"><span class="k">def</span><span class="w"> </span><span class="nf">hook_output</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="377"><span class="w">    </span><span class="sd">"""The JSON a ``PreToolUse`` hook prints for ``result``, or ``None`` to print nothing."""</span>
+</span><span data-line="378">    <span class="n">reason</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deny"</span><span class="p">)</span>
+</span><span data-line="379">    <span class="k">if</span> <span class="ow">not</span> <span class="n">reason</span><span class="p">:</span>
+</span><span data-line="380">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="381">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="382">        <span class="s2">"hookSpecificOutput"</span><span class="p">:</span> <span class="p">{</span>
+</span><span data-line="383">            <span class="s2">"hookEventName"</span><span class="p">:</span> <span class="s2">"PreToolUse"</span><span class="p">,</span>
+</span><span data-line="384">            <span class="s2">"permissionDecision"</span><span class="p">:</span> <span class="s2">"deny"</span><span class="p">,</span>
+</span><span data-line="385">            <span class="s2">"permissionDecisionReason"</span><span class="p">:</span> <span class="n">reason</span><span class="p">,</span>
+</span><span data-line="386">        <span class="p">}</span>
+</span><span data-line="387">    <span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -625,7 +626,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=693cee01"></script>
+      <script src="../../_static/documentation_options.js?v=0bc96e8a"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

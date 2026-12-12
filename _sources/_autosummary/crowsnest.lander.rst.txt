@@ -21,6 +21,8 @@ crowsnest.lander
       LANDINGS
       KEEP_BRANCHES
       PR_FIELDS
+      REBASES
+      CONFLICTS_NOW
    
    .. rubric:: Functions
 
@@ -39,6 +41,7 @@ crowsnest.lander
       pick_batch
       queue_name
       quiet_limit_s
+      rebased_tree
       send_back
       slug
       stacks_of
