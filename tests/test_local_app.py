@@ -212,6 +212,10 @@ def test_a_host_that_holds_a_path_is_no_host_and_moves_no_header_rule():
         "127.0.0.1:8765/annals",
         "u@localhost",
         "localhost#x",
+        # a loopback name with a port, then `#` or `@`: only the path rule refuses these
+        "localhost:8765#x",
+        "localhost:8765@x",
+        "[::1]#x",
     ):
         for path in ("/", "/annals/d/1"):  # a refusal is ours, under annals' path too
             got = c.get(path, headers={"host": host})
@@ -257,6 +261,7 @@ def test_hung_runs_are_capped_across_successes():
         clock=lambda: now[0],
     )
     deadline = local_app.MAKE_DEADLINE_S
+    assert local_app.MAX_HUNG >= 2  # one hung run must not freeze the page (#606 review)
     c.get("/loops/")  # run 1, which hangs for good
     for k in range(local_app.MAX_HUNG):
         now[0] += deadline + 1
