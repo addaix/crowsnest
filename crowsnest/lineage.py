@@ -174,6 +174,8 @@ SPAWN_VALUE_FLAGS = frozenset(
         "--touches",
         "--reports-to",
         "--max-live",
+        "--for-app",
+        "--owner-asked",
     }
 )
 

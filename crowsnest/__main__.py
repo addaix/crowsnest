@@ -2623,6 +2623,8 @@ def spawn(
     scheduled: bool = False,
     max_live: int = 0,
     reports_to: str = "",
+    for_app: str = "",
+    owner_asked: str = "",
 ) -> str:
     """Start a named session in `--cwd`; waits for it to register, then prints its row.
 
@@ -2699,9 +2701,15 @@ def spawn(
     session is named `NAME-YYYYMMDD-HHMM`, and nothing starts (exit 79, `skipped: ...`)
     while an earlier run of NAME in that account is still at work or waiting, or while
     two runs of it are open at all (`--max-live N` raises that, as the schedule says).
+
+    On a machine that serves apps (`[guard] serves_apps = true`), a new session is
+    refused unless it says why it runs there: `--for-app "<what it services>"` (open
+    loops, an import) or `--owner-asked "<the owner's words>"`. The reason is recorded
+    with the spawn. Other work runs on another machine.
     """
     if not cwd:
         raise ValueError("spawn requires --cwd <dir>")
+
     if scheduled:
         from crowsnest import schedule as _schedule
         from crowsnest.account import account_home
@@ -2745,6 +2753,8 @@ def spawn(
         permission_mode=permission_mode,
         resume=resume,
         reports_to=reports_to,
+        for_app=for_app,
+        owner_asked=owner_asked,
     )
     # After the spawn, not before: a spawn the guard refuses costs nothing, and the
     # advice is for the dispatcher, who reads it under the row (#306).
@@ -3991,6 +4001,8 @@ def schedule_add(
     permission_mode: str | None = None,
     confirmed_by: str = "",
     max_live: int = 0,
+    for_app: str = "",
+    owner_asked: str = "",
     replace: bool = False,
     dry_run: bool = False,
     json: bool = False,
@@ -4005,6 +4017,8 @@ def schedule_add(
     `--prompt`, `--prompt-file`, or stdin. A schedule starts an agent unattended:
     `--confirmed-by WHO` says who asked for it (`-d` first to read the echo line).
     `--max-live N` lets N runs be open at once (default 2).
+    On a machine that serves apps, `--for-app` or `--owner-asked` says why its runs
+    belong there, as for `spawn`; without one, `add` refuses.
     `crowsnest schedule ls` lists them.
     """
     if not cwd:
@@ -4027,6 +4041,8 @@ def schedule_add(
         permission_mode=permission_mode,
         confirmed_by=confirmed_by,
         max_live=max_live,
+        for_app=for_app,
+        owner_asked=owner_asked,
         replace=replace,
         dry_run=dry_run,
     )

@@ -4987,6 +4987,8 @@ def schedule_add(
     permission_mode: str | None = None,
     confirmed_by: str = "",
     max_live: int = 0,
+    for_app: str = "",
+    owner_asked: str = "",
     replace: bool = False,
     dry_run: bool = False,
     config: str | Path | None = None,
@@ -5001,15 +5003,19 @@ def schedule_add(
     ``add_dirs`` are made absolute; ``cwd`` and every add-dir must be trusted by the
     account, or every run would stop at the trust dialog, and the permission mode must work
     in a run's bare environment (a bypass as root needs ``root_bypass_ok``), else ``add``
-    refuses.
+    refuses. On a machine that serves apps, ``for_app`` or ``owner_asked`` must say why
+    its runs belong there (:func:`crowsnest.guard.app_server_gate`, asked now, and again
+    by each run's ``spawn``), else ``add`` refuses.
     """
     from crowsnest import schedule
     from crowsnest.account import account_home
+    from crowsnest.guard import app_server_gate
     from crowsnest.spawn import pick_permission_mode, trusted
 
     folder = Path(cwd).expanduser()
     if not folder.is_dir():
         raise ValueError(f"--cwd {cwd} is not a directory")
+    app_server_gate(name, for_app=for_app, owner_asked=owner_asked, config=config)
     where = Path(
         claude_home(account_home(home=home, profile=profile, config=config))
     ).expanduser()
@@ -5051,6 +5057,8 @@ def schedule_add(
         add_dirs=dirs,
         confirmed_by=confirmed_by,
         max_live=max_live,
+        for_app=for_app,
+        owner_asked=owner_asked,
         replace=replace,
         dry_run=dry_run,
         scheduler=scheduler,
