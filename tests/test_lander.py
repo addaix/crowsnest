@@ -486,6 +486,53 @@ def test_still_queued_is_said_once_per_head(world, tmp_path):
     assert "change `a.txt`, which this batch changes too" in said
 
 
+def _six_line_main(world):
+    lines = [f"{k}\n" for k in range(1, 7)]
+    world.branch("prep", {"a.txt": "".join(lines)})
+    sh(
+        world.origin,
+        "update-ref",
+        "refs/heads/main",
+        sh(world.origin, "rev-parse", "prep"),
+    )
+    return lines
+
+
+def test_a_conflict_is_said_again_for_a_head_told_nothing_to_do(world, tmp_path):
+    """#592 fix check: "nothing to do" once, then a move it conflicts with: the warning
+    that it will likely come back is said, though the head is the same."""
+    lines = _six_line_main(world)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "".join(["X\n", *lines[1:]])}))
+    analyze = _moves_each_time(
+        world,
+        {"a.txt": "".join([*lines[:-1], "Y\n"])},  # shares the file, merges
+        {"a.txt": "".join(["W\n", *lines[1:-1], "Y\n"])},  # conflicts with X
+    )
+    for _ in range(2):
+        run_tick(world, forge, tmp_path, analyze=analyze)
+    said = forge.said(1)
+    assert said.count("Still queued") == 2
+    assert "nothing to do" in said and "likely send it back" in said
+
+
+def test_a_still_queued_failure_is_kept_and_never_raised(world, tmp_path, monkeypatch):
+    """#592 fix check: the Still-queued replies come after every Landed reply and never
+    raise out of the tick, whatever fails in them."""
+    lines = _six_line_main(world)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "".join(["X\n", *lines[1:]])}))
+    analyze = _moves_each_time(world, {"a.txt": "".join([*lines[:-1], "Y\n"])})
+
+    def broken(*a, **kw):
+        raise RuntimeError("the state file is on fire")
+
+    monkeypatch.setattr(lander, "_update_state", broken)
+    out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+    assert out["state"] == "halted"
+    assert "on fire" in str(out.get("requeue_error") or out)
+
+
 def test_a_batch_that_conflicts_with_the_move_is_told_it_will_likely_come_back(
     world, tmp_path
 ):
