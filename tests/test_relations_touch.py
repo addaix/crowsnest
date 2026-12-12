@@ -77,7 +77,7 @@ def phone(browser, tmp_path):
     page = context.new_page()
     errors: list[str] = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    page.goto(target.as_uri() + "#view=needs")
+    page.goto(target.as_uri() + "#view=places")
     page.wait_for_timeout(900)
     page.errors = errors
     yield page
@@ -106,7 +106,7 @@ def where(page):
     )
 
 
-@pytest.mark.parametrize("view", ["needs", "all", "family"])
+@pytest.mark.parametrize("view", ["places", "all", "family"])
 def test_a_swipe_that_starts_on_the_map_scrolls_the_page(phone, view):
     # A short screen (a phone with its toolbars showing), so that every view has
     # something below the fold and a scroll can be told from no scroll.
@@ -138,7 +138,7 @@ def test_everything_below_the_map_can_be_reached_and_hit(phone):
     )
     assert edge[0] >= edge[1] - 1 and edge[2] <= PHONE["width"]
     names = phone.evaluate(
-        """() => [...document.querySelectorAll('.restb, #views .pick, #explore, #layers-open')]
+        """() => [...document.querySelectorAll('.restb, #forms .pick, #views .pick, #explore, #layers-open')]
             .filter(e => e.offsetParent).map(e => {
               e.scrollIntoView({block: 'center'});
               const r = e.getBoundingClientRect();
@@ -169,13 +169,13 @@ def chip(page, name):
 def test_a_view_looks_the_same_however_it_was_reached(phone):
     """The Overview's frame is tall on a phone; the view after it must not be laid out
     for that frame, nor the Overview fitted to where the last view's marks were."""
-    direct = {view: zoom_at(phone, view) for view in ("needs", "places", "all")}
+    direct = {view: zoom_at(phone, view) for view in ("places", "all")}
     zoom_at(phone, "all")
-    assert chip(phone, "Needs you") == pytest.approx(direct["needs"], rel=0.05)
+    assert chip(phone, "Places") == pytest.approx(direct["places"], rel=0.05)
     assert chip(phone, "Overview") == pytest.approx(direct["all"], rel=0.05)
     assert chip(phone, "Places") == pytest.approx(direct["places"], rel=0.05)
     assert chip(phone, "Overview") == pytest.approx(direct["all"], rel=0.05)
-    chip(phone, "Needs you")
+    chip(phone, "Places")
     # back in a bounded frame, whatever height the Overview took
     assert phone.locator(".mapbox").bounding_box()["height"] <= 400
 
@@ -192,11 +192,18 @@ def test_what_was_chosen_while_expanded_stays_chosen_after_closing(phone):
 
 
 def test_a_tap_on_the_map_opens_a_mark_and_back_closes_it(phone):
+    # nothing in focus: the map is drawn around you
+    phone.goto(phone.url.split("#")[0] + "#view=focus")
+    phone.reload()
+    phone.wait_for_timeout(900)
     phone.locator("#cy").scroll_into_view_if_needed()
     y = phone.evaluate("() => window.scrollY")
-    phone.touchscreen.tap(
-        *centre(phone, "#cy")
-    )  # the owner sits in the middle of this view
+    you = phone.evaluate(
+        """() => { const box = document.getElementById('cy'), r = box.getBoundingClientRect();
+                   const p = box._cyreg.cy.$id('owner:me').renderedPosition();
+                   return [r.left + p.x, r.top + p.y]; }"""
+    )
+    phone.touchscreen.tap(*you)  # the mark that stands for you
     phone.wait_for_timeout(300)
     assert phone.locator("#sheet").is_visible() and "sel=" in phone.url
     assert phone.locator("#sheet h3").inner_text() == "you"  # the mark that was tapped
@@ -225,6 +232,66 @@ def test_expand_gives_the_map_the_screen_and_the_gestures_until_back(phone):
     assert not phone.evaluate("() => document.body.classList.contains('exploring')")
     assert abs(phone.evaluate("() => window.scrollY") - y) <= 1
     assert not phone.errors
+
+
+# --------------------------------------------------------------------------------------
+# Navigation (#332): the bar's destinations, and Map and Board as forms of Sessions
+# --------------------------------------------------------------------------------------
+
+
+def lens_picks(page):
+    return page.evaluate(
+        "() => [...document.querySelectorAll('#lenses .pick')].map(e =>"
+        " [e.textContent.trim(), e.getAttribute('aria-pressed')])"
+    )
+
+
+def form(page, name):
+    page.locator(".forms .pick:visible", has_text=name).tap()
+    page.wait_for_timeout(500)
+
+
+def test_the_bar_holds_the_destinations_and_sessions_holds_map_and_board(phone):
+    assert lens_picks(phone) == [["Inbox", "false"], ["Sessions", "true"]]
+    switch = phone.locator(".maphead .forms .pick")
+    assert switch.all_inner_texts() == ["Map", "Board"]
+    assert all(
+        b["height"] >= TARGET for b in map(lambda e: e.bounding_box(), switch.all())
+    )
+    form(phone, "Board")
+    assert (
+        phone.get_attribute("body", "data-lens") == "board" and "lens=board" in phone.url
+    )
+    assert lens_picks(phone)[1] == ["Sessions", "true"]  # still the same place
+    assert phone.locator("#board .forms .pick[aria-pressed=true]").inner_text() == "Board"
+    # Sessions brings back the form last used
+    phone.locator("#lenses .pick", has_text="Inbox").tap()
+    phone.wait_for_timeout(300)
+    assert phone.get_attribute("body", "data-lens") == "inbox"
+    phone.locator("#lenses .pick", has_text="Sessions").tap()
+    phone.wait_for_timeout(300)
+    assert phone.get_attribute("body", "data-lens") == "board"
+    form(phone, "Map")
+    assert phone.get_attribute("body", "data-lens") == "map"
+    assert phone.locator("#views .pick", has_text="Needs you").count() == 0
+    assert not phone.errors
+
+
+def test_a_link_to_the_former_needs_you_view_opens_the_inbox_asks(inbox):
+    """The map's Needs-you view listed what Inbox › Asks lists, and is gone (#332)."""
+    inbox.goto(inbox.target.as_uri() + "#lens=map&view=needs")
+    inbox.reload()
+    inbox.wait_for_timeout(400)
+    assert inbox.get_attribute("body", "data-lens") == "inbox"
+    pressed = inbox.locator('#boxes .pick[aria-pressed="true"]').inner_text()
+    assert pressed.startswith("Asks")
+    # a link that opened a session's details keeps the map, in the Overview
+    inbox.goto(inbox.target.as_uri() + "#lens=map&view=needs&sel=session:s1")
+    inbox.reload()
+    inbox.wait_for_timeout(600)
+    assert inbox.get_attribute("body", "data-lens") == "map"
+    assert inbox.locator('#views .pick[aria-pressed="true"]').inner_text() == "Overview"
+    assert not inbox.errors
 
 
 # --------------------------------------------------------------------------------------
@@ -513,7 +580,7 @@ def served(browser, tmp_path):
         viewport=PHONE, device_scale_factor=2, is_mobile=True, has_touch=True
     )
     page = context.new_page()
-    page.goto(f"http://127.0.0.1:{server.server_address[1]}/relations.html#view=needs")
+    page.goto(f"http://127.0.0.1:{server.server_address[1]}/relations.html#view=places")
     page.wait_for_timeout(900)
     page.write = write
     yield page
@@ -542,5 +609,5 @@ def test_reload_says_so_when_there_is_nothing_newer_and_loads_what_is(served):
     page.locator("#fresh").tap()
     page.wait_for_timeout(1200)
     assert page.evaluate("() => window.__same_document") is None
-    assert "view=needs" in page.url
+    assert "view=places" in page.url
     assert "this is the latest" not in page.locator("#foot").inner_text()

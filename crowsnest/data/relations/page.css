@@ -58,6 +58,11 @@ body.hybrid[data-lens="map"] #brief{display:block;padding:.2rem .75rem .1rem;bor
 /* ---- the map: its controls right above it, a bounded frame, what is not drawn below ---- */
 .stage{display:flex;flex-direction:column;background:var(--ground)}
 .maphead{display:flex;align-items:center;gap:.4rem;padding:.4rem .75rem}
+/* The two forms of Sessions (#332): the map and the board, switched where each begins. */
+.formsbox{flex:none;display:flex}
+.forms{flex:none}
+.boardhead{padding:.4rem 0 .2rem}
+body.exploring .formsbox{display:none}
 .picks{display:flex;gap:.35rem;overflow-x:auto;scrollbar-width:none;flex:1 1 auto;min-width:0}
 .picks::-webkit-scrollbar{display:none}
 .picks .pick{flex:none;border:1px solid var(--rule);background:var(--surface);border-radius:999px;padding:0 .85rem;min-height:2.75rem;

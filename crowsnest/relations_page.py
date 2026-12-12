@@ -16,10 +16,8 @@ the place it works on (its repository, else the repository its references are ab
 else its folder), in alphabetical order so that a place stays where it was. The marks'
 colours say which need the owner, which are working and which are done or quiet, so
 where the asks are is read at a glance and no name is needed until a mark is tapped or
-the view is zoomed. Six more views answer one question each: who waits on the owner
-(*Needs you*: the nodes whose ``interest`` is highest, as many as the screen holds with
-their names, the rest behind buttons such as *"26 more need you"*), which sessions share
-a place (*Places*), who started whom (*Family*), who messaged whom (*Talk*), what
+the view is zoomed. Five more views answer one question each (who waits on the owner is
+the Inbox's *Asks*, not a view: #332): which sessions share a place (*Places*), who started whom (*Family*), who messaged whom (*Talk*), what
 clusters around what (*Free*, the one force layout), and *Focus*, which puts any node in
 the middle with what is linked to it around it. *Important*, *More* and *Everything*
 set how much the views that select show. Derived links are drawn dotted and are off
@@ -136,6 +134,7 @@ _PAGE = """<!doctype html>
 <section id="lens-map" aria-label="Map"><div id="brief"></div>
 <div class="stage">
 <div class="maphead"><button id="explore-close" class="iconbtn" type="button" aria-label="Close the map" hidden>{icon_x}</button>
+<div id="forms" class="formsbox"></div>
 <div id="views" class="picks" role="group" aria-label="View"></div>
 <button id="zoom-out" class="iconbtn" type="button" aria-label="Zoom out" hidden>{icon_minus}</button>
 <button id="zoom-in" class="iconbtn" type="button" aria-label="Zoom in" hidden>{icon_plus}</button>
