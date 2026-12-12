@@ -111,7 +111,8 @@
     if (S.lens === 'approvals' && !APPROVALS_ON) S.lens = OPENS_ON;
     if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) S.lens = 'map';
     if (S.lens !== 'approvals') S.approval = '';
-    if (['all', 'asks', 'answers'].indexOf(S.box) < 0 || !ANSWERS) S.box = 'all';
+    var lane = ['all', 'asks', 'answers'].indexOf(S.box) >= 0;
+    if (lane ? (!ANSWERS && S.box !== 'all') : !(LCFG && LOGIC && /^[a-z0-9][a-z0-9_\/-]*$/.test(S.box))) S.box = 'all'; /* a label's name is a box too; one nothing holds falls back when the inbox is drawn */
     if (!BUILD[S.view]) S.view = 'all';
     if (!SHOW.hasOwnProperty(S.show)) S.show = 'key';
     if (said) writeHash(); /* the address says where the page is, not where the old link pointed */
@@ -710,6 +711,262 @@
     if (!open) { var fold = el('details', { class: 'fold' }, [el('summary', {}, [title, el('span', { class: 'count', text: String(nodes.length) })])]); Array.from(box.children).slice(1).forEach(function (c) { fold.appendChild(c); }); return fold; }
     return box;
   }
+  /* ---------- labels: put an item out of view or keep it close; nothing is deleted ----------
+     Every ask and every answer is an item of the owner's record, and may hold labels. A
+     label is a path: archive/done belongs to the family archive, which hides its items
+     from the lists (they stay under Archived, and come back when their session says
+     something new); saved keeps an item close; anything else is a label of the owner's
+     own. The families, their names and the gesture are the label component's
+     (ZodalLabelledRows, inlined before this script); this section is what the page adds:
+     where a label is kept, what a row's menu offers, and which rows a list shows.
+     A label set here is kept in this browser at once and written to the owner's record
+     (the console store's attention document, under ext.labels) when the page has one;
+     the next snapshot of the page then carries it, on every device. */
+  var LCFG = CFG.labels || null;
+  var LOGIC = typeof ZodalLabelledRows === 'undefined' ? null : ZodalLabelledRows.logic;
+  var ICON = { /* drawn with strokes, as the page's other icons; names are the label scheme's */
+    'ellipsis': ['M12 11a1 1 0 1 0 0 2a1 1 0 0 0 0-2z', 'M5 11a1 1 0 1 0 0 2a1 1 0 0 0 0-2z', 'M19 11a1 1 0 1 0 0 2a1 1 0 0 0 0-2z'],
+    'archive': ['M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8', 'M10 12h4'],
+    'bookmark': ['m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z'],
+    'circle-check': ['M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20z', 'm9 12 2 2 4-4'],
+    'circle-x': ['M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20z', 'm15 9-6 6', 'm9 9 6 6'],
+    'library': ['m16 6 4 14', 'M12 6v14', 'M8 8v12', 'M4 4v16'],
+    'bell-off': ['M10.268 21a2 2 0 0 0 3.464 0', 'M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742', 'm2 2 20 20', 'M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05'],
+    'pin': ['M12 17v5', 'M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'],
+    'flag': ['M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z', 'M4 22v-7'],
+    'copy': ['M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z', 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'],
+    'copy-check': ['m12 15 2 2 4-4', 'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z', 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'],
+    'link': ['M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71', 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'],
+    'external-link': ['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
+    'trash': ['M3 6h18', 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6', 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'],
+    'tag': ['M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z', 'M7.5 7.5h.01'],
+    'x': ['M18 6 6 18', 'M6 6l12 12'],
+    'check': ['M20 6 9 17l-5-5']
+  };
+  function icon(name) { /* undefined for a name the page does not draw: the component then shows the words alone */
+    var paths = ICON[name];
+    if (!paths) return undefined;
+    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'i'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    paths.forEach(function (d) { var path = document.createElementNS(NS, 'path'); path.setAttribute('d', d); svg.appendChild(path); });
+    return svg;
+  }
+  function copyText(text) { /* resolves to whether the text is on the clipboard */
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+    var box = el('textarea', { readonly: '', 'aria-hidden': 'true', style: 'position:fixed;top:0;left:0;opacity:0' });
+    box.value = text; document.body.appendChild(box); box.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    box.remove();
+    return Promise.resolve(ok);
+  }
+  function mkLabels() {
+    var scheme = LCFG.scheme, GONE = 'deleted', PINNED = 'saved/pinned', KEY = 'crowsnest.labels.v1', KEEP_MS = 90 * 864e5;
+    var hides = {};
+    scheme.families.forEach(function (f) { if (f.hides) hides[f.id] = true; });
+    function at(iso) { var v = Date.parse(iso || ''); return isNaN(v) ? 0 : v; }
+
+    /* What can be labelled: an item id of the owner's record -> the row it is and its revision. */
+    var info = {};
+    Object.keys(LCFG.asks || {}).forEach(function (node) {
+      var m = LCFG.asks[node], n = N.get(node);
+      if (m && m.item && n) info[m.item] = { kind: 'ask', node: n, rev: m.rev || '', baked: m.at ? { ids: m.ids || [], rev: m.rev || '', at: m.at } : null };
+    });
+    (ANSWERS ? ANSWERS.rows : []).forEach(function (a) {
+      if (a.id) info[a.id] = { kind: 'answer', row: a, rev: a.rev || '', baked: a.labelled ? { ids: a.labels || [], rev: a.rev || '', at: a.labelled } : null };
+    });
+
+    /* Where a label set on this page waits until the snapshot carries it: this browser. One
+       object with read and write, so keeping it elsewhere is a change in this one place. */
+    var local = (function () {
+      var box = null;
+      try { box = window.localStorage; box.getItem(KEY); } catch (e) { box = null; }
+      return {
+        read: function () { try { var v = JSON.parse((box && box.getItem(KEY)) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } },
+        write: function (all) { try { if (box) box.setItem(KEY, JSON.stringify(all)); } catch (e) { /* a private window: the label holds until the page is closed */ } }
+      };
+    })();
+    var mine = local.read();
+    Object.keys(mine).forEach(function (item) { /* forget what the snapshot has caught up with, and what is long past */
+      var e = mine[item], known = info[item];
+      if (!e || !Array.isArray(e.ids) || (known && known.baked && at(known.baked.at) >= at(e.at)) || Date.now() - at(e.at) > KEEP_MS) delete mine[item];
+      else e.ids = e.ids.filter(function (l) { return typeof l === 'string'; });
+    });
+    local.write(mine);
+    function held(item) { /* the newer of what the snapshot says and what was set here; a label that hides lapses once the item changed */
+      var known = info[item], e = mine[item] && (!known.baked || at(mine[item].at) > at(known.baked.at)) ? mine[item] : known.baked;
+      if (!e) return [];
+      if (!e.rev || !known.rev || e.rev === known.rev) return e.ids.slice();
+      return e.ids.filter(function (l) { return !hides[LOGIC.labelHead(l)] && l !== GONE; });
+    }
+
+    /* The owner's record: read the item's document, set its labels, write it back whole.
+       One write at a time. A label set elsewhere since stands. */
+    var base = CFG.console && CFG.console.url ? String(CFG.console.url).replace(/\/+$/, '') : '';
+    var REMOTE = !!base && /^https?:$/.test(location.protocol) && !!window.fetch;
+    var sending = Promise.resolve();
+    function send(item, entry) {
+      var url = base + '/docs/attention/' + encodeURIComponent(item);
+      function answered(r) { if (!r.ok) throw new Error('the server answered ' + r.status); return r; }
+      var next = sending.catch(function () {}).then(function () {
+        return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.status === 404 ? null : answered(r).json(); }).then(function (found) {
+          var doc = found && found.data && typeof found.data === 'object' ? found.data : { id: item, updated_at: entry.at };
+          var ext = doc.ext && typeof doc.ext === 'object' ? doc.ext : {};
+          if (ext.labels && at(ext.labels.at) > at(entry.at)) return null;
+          var body = Object.assign({}, doc, { id: item, ext: Object.assign({}, ext, { labels: { ids: entry.ids, rev: entry.rev, at: entry.at } }) });
+          if (!body.updated_at) body.updated_at = entry.at;
+          return fetch(url, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(answered);
+        });
+      });
+      sending = next;
+      return next;
+    }
+    function sent(item, entry) { return function () { if (mine[item] === entry) { entry.sent = true; local.write(mine); } }; }
+    function keep(item, ids) { /* this browser first, so the label holds at once and with no network; then the record */
+      var entry = { ids: ids, rev: info[item].rev, at: new Date().toISOString() };
+      mine[item] = entry;
+      local.write(mine);
+      if (REMOTE) send(item, entry).then(sent(item, entry), function () { /* kept here; sent again when the page next opens */ });
+    }
+    if (REMOTE) Object.keys(mine).forEach(function (item) { if (!mine[item].sent) send(item, mine[item]).then(sent(item, mine[item]), function () {}); });
+
+    var gone = {}, start = {};
+    Object.keys(info).forEach(function (item) {
+      var ids = held(item);
+      gone[item] = ids.indexOf(GONE) >= 0;
+      start[item] = ids.filter(function (l) { return l !== GONE; });
+    });
+    function stored(item) { return rows.labelsOf(item).concat(gone[item] ? [GONE] : []); }
+    function say(text) { ZodalLabelledRows.announcePolitely(text); }
+    function redraw() { if (S.lens === 'inbox') drawInbox(); else render(); }
+    function placeOfRow(item) {
+      var all = $('inbox').querySelectorAll('[data-labelled-id]');
+      for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-labelled-id') === item) return i;
+      return -1;
+    }
+    function refocus(was, item) { /* the row acted on, or the one that took its place: never the top of the page */
+      var all = $('inbox').querySelectorAll('[data-labelled-id]'), same = $('inbox').querySelector('[data-labelled-id="' + item + '"]');
+      if (was < 0 && !same) return;
+      var to = same || all[Math.min(was, all.length - 1)], target = to && to.querySelector('button.row, summary');
+      if (target) target.focus({ preventScroll: true });
+    }
+    function offer(message, undo, context) { if (window.UndoToast) window.UndoToast.offerUndo({ message: message, undo: undo, context: context }); }
+    function shown(item) { return isView(S.box) ? inView(item, S.box) : !hidden(item); }
+    var rows = ZodalLabelledRows.createLabelledRows({
+      scheme: scheme,
+      labels: start,
+      icons: icon,
+      save: function (item, ids) { keep(item, ids.concat(gone[item] ? [GONE] : [])); },
+      onChange: function (c) {
+        var was = placeOfRow(c.id);
+        redraw();
+        /* A row that stays shows its own new chip; one that left the list gets the way back. */
+        if (c.via !== 'undo' && !shown(c.id)) offer(c.message, function () { rows.undo(); }, 'move-to-trash');
+        if (c.via !== 'full-swipe') refocus(was, c.id);
+      },
+      rowActions: function (item) {
+        var url = urlOf(item), out = [
+          { id: 'copy-text', name: 'Copy text', icon: 'copy', keepOpen: true },
+          { id: 'copy-ref', name: 'Copy reference', hint: 'Where an agent finds it', icon: 'link', keepOpen: true }];
+        if (url) out.push({ id: 'open', name: 'Open the session', icon: 'external-link' });
+        if (LOGIC.isHidden(scheme, rows.labelsOf(item))) out.push({ id: 'delete', name: 'Delete', hint: 'Off every list here. Its session keeps it.', icon: 'trash', variant: 'destructive' });
+        return out;
+      },
+      onRowAction: function (item, action) {
+        if (action.id === 'open') { window.open(urlOf(item), '_blank', 'noopener,noreferrer'); return; }
+        if (action.id === 'delete') { remove(item); return; }
+        var name = document.querySelector('dialog.zodal-sheet [data-action="' + action.id + '"] .zodal-sheet-text'), word = name && name.firstChild, before = word ? word.textContent : '';
+        copyText(action.id === 'copy-ref' ? reference(item) : words(item)).then(function (ok) {
+          if (word) word.textContent = ok ? 'Copied' : 'Could not copy';
+          say(ok ? 'Copied' : 'Could not copy');
+          if (ok && rows.labelsOf(item).indexOf('copied') < 0) { rows.setLabels(item, rows.labelsOf(item).concat(['copied'])); keep(item, stored(item)); }
+          /* the menu shows the result where the finger is, then gives the list back with the row marked */
+          setTimeout(function () { if (!ok) { if (word) word.textContent = before; return; } var was = placeOfRow(item); rows.closeAll(); redraw(); refocus(was, item); }, ok ? 700 : 2000);
+        });
+      }
+    });
+    function urlOf(item) { var it = info[item], url = it.kind === 'ask' ? it.node.data.url : it.row.url; return /^https?:\/\//i.test(url || '') ? url : ''; }
+    function titleOf(item) { var it = info[item]; return it.kind === 'ask' ? it.node.data.label : plain(it.row.q); }
+    function words(item) { /* what the row says, whole, for pasting anywhere */
+      var it = info[item], a = it.row;
+      if (it.kind === 'ask') return it.node.data.label + ' asks: ' + (plainAsk(it.node) || CLASS_WORDS.needs);
+      return 'Q: ' + a.q + '\n\nA (' + a.who + (a.answered ? ', ' + a.answered : '') + '):\n' + (a.state === 'unanswered' ? 'No answer yet.' : a.a + (a.cut ? '\n[This is its beginning; the rest is in the session.]' : ''));
+    }
+    function reference(item) { /* enough for an agent to find it: what it is, the session, and the command that prints it whole */
+      var it = info[item], a = it.row, d = it.node && it.node.data, short = function (text) { text = plain(text); return text.length > 160 ? text.slice(0, 157) + '...' : text; };
+      var lines = [it.kind === 'ask'
+        ? 'Ask from the Claude Code session "' + d.label + '"' + (d.said_at || d.since ? ' (' + (d.said_at || d.since) + ')' : '') + ': "' + short(plainAsk(it.node) || CLASS_WORDS.needs) + '"'
+        : 'Answer from the Claude Code session "' + (a.by || a.who) + '"' + (a.answered ? ' (' + a.answered + ')' : '') + ' to the question: "' + short(a.q) + '"'];
+      if (urlOf(item)) lines.push('Session: ' + urlOf(item));
+      if (LCFG.reference) lines.push('Full text: ' + LCFG.reference + ' ' + item);
+      return lines.join('\n');
+    }
+    function remove(item) { /* out of the archive too. Its session still holds it, and the toast is the way back. */
+      var was = placeOfRow(item);
+      function set(value) { gone[item] = value; keep(item, stored(item)); redraw(); }
+      set(true);
+      say('Deleted');
+      offer('Deleted', function () { set(false); }, 'remove-item');
+      refocus(was, item);
+    }
+    function hidden(item) { return !!info[item] && (gone[item] || LOGIC.isHidden(scheme, rows.labelsOf(item))); }
+    function inView(item, view) { return !!info[item] && !gone[item] && LOGIC.inLabelView(scheme, rows.labelsOf(item), view); }
+    function isView(box) { return ['all', 'asks', 'answers'].indexOf(box) < 0; }
+    function views() { /* what the inbox can be narrowed to beyond its two lanes: each family in use, then each label of the owner's own */
+      var out = [], free = [];
+      scheme.families.slice().sort(function (a, b) { return (a.hides ? 1 : 0) - (b.hides ? 1 : 0); }).forEach(function (f) { out.push([f.id, f.appliedText || f.name]); });
+      Object.keys(info).forEach(function (item) {
+        if (gone[item]) return;
+        rows.labelsOf(item).forEach(function (l) { if (!LOGIC.familyOf(scheme, l) && free.indexOf(l) < 0) free.push(l); });
+      });
+      free.sort().forEach(function (l) { out.push([l, LOGIC.describeLabel(scheme, l).name]); });
+      return out.map(function (v) { return [v[0], v[1], Object.keys(info).filter(function (item) { return inView(item, v[0]); }).length]; })
+        .filter(function (v) { return v[2] > 0 || v[0] === S.box; });
+    }
+    function wrap(item, content, kind) { /* the row as a card that swipes, with its menu and its labels */
+      var chips = rows.chips(item);
+      if (chips) (content.querySelector('.row-meta') || content).appendChild(chips);
+      Array.prototype.forEach.call(content.querySelectorAll('pre, .ans-line'), function (wide) { wide.setAttribute('data-no-swipe', ''); }); /* these scroll sideways themselves */
+      var box = rows.wrapRow(item, content, { title: titleOf(item) });
+      box.classList.add('item', 'item-' + kind);
+      return box;
+    }
+    rows.bindKeys($('inbox'), function (target) { var row = target.closest('[data-labelled-id]'); return row ? row.getAttribute('data-labelled-id') : null; }, titleOf);
+    if (window.UndoToast) window.UndoToast.mountUndoToast();
+    return {
+      rows: rows, has: function (item) { return !!info[item]; }, itemOf: function (n) { var m = (LCFG.asks || {})[n.id]; return m && info[m.item] ? m.item : ''; },
+      hidden: hidden, inView: inView, isView: isView, views: views, wrap: wrap,
+      pinned: function (item) { return !!info[item] && rows.labelsOf(item).indexOf(PINNED) >= 0; },
+      items: function (view) { return Object.keys(info).filter(function (item) { return inView(item, view); }).map(function (item) { return info[item]; }); },
+      name: function (view) { var f = LOGIC.familyOf(scheme, view); return f && f.id === view ? (f.appliedText || f.name) : LOGIC.describeLabel(scheme, view).name; },
+      note: function (view) { var f = LOGIC.familyOf(scheme, view); return f && f.hides ? 'Out of the inbox, kept. An item comes back when its session says something new.' : ''; }
+    };
+  }
+  var LAB = null;
+  try { LAB = LCFG && LOGIC ? mkLabels() : null; } catch (e) { LAB = null; /* the inbox still lists everything, without labels */ }
+  /* A row of the inbox as a card: one that can be labelled when the owner's record knows the item. */
+  function item(id, content, kind) {
+    if (LAB && LAB.has(id)) return LAB.wrap(id, content, kind);
+    content.classList.add('item', 'item-' + kind);
+    return content;
+  }
+  function askItem(n) { return LAB ? LAB.itemOf(n) : ''; }
+  function pinnedFirst(list, idOf) { /* what is pinned stays at the top, in the order it had */
+    if (!LAB) return list;
+    return list.filter(function (x) { return LAB.pinned(idOf(x)); }).concat(list.filter(function (x) { return !LAB.pinned(idOf(x)); }));
+  }
+  function unreadAnswers() { /* the lane: not read yet and not put away, and what is pinned whether read or not */
+    if (!ANSWERS) return [];
+    var list = ANSWERS.rows.filter(function (a) { return LAB ? !LAB.hidden(a.id) && (!a.read || LAB.pinned(a.id)) : !a.read; });
+    return pinnedFirst(list, function (a) { return a.id; });
+  }
+  function unreadCount() { /* the snapshot's count, corrected by what was put away or brought back on this page since */
+    if (!ANSWERS) return 0;
+    var was = ANSWERS.rows.filter(function (a) { return !a.read && !((a.labels || []).some(function (l) { return l === 'deleted' || (LCFG && LCFG.scheme.families.some(function (f) { return f.hides && f.id === l.split('/')[0]; })); })); }).length;
+    var now = ANSWERS.rows.filter(function (a) { return !a.read && !(LAB && LAB.hidden(a.id)); }).length;
+    return Math.max(0, ANSWERS.unread - was + now);
+  }
+
   /* ---------- the inbox: what waits on the owner, and nothing else first ----------
      Two lanes. Asks: a session cannot go on until its person answers. Answers: what the
      sessions said to the person's own questions, the ones not read yet. One count per
@@ -717,14 +974,15 @@
   var KIND = { decision: 'Decide', action: 'Errand', question: 'Question' };
   function asks() {
     var rank = { decision: 0, action: 1 };
-    return BY_CLASS.needs.slice().sort(function (a, b) { var x = rank[a.data.why], y = rank[b.data.why]; return ((x === undefined ? 2 : x) - (y === undefined ? 2 : y)) || byInterest(a, b); });
+    var list = BY_CLASS.needs.filter(function (n) { return !(LAB && LAB.hidden(askItem(n))); }).sort(function (a, b) { var x = rank[a.data.why], y = rank[b.data.why]; return ((x === undefined ? 2 : x) - (y === undefined ? 2 : y)) || byInterest(a, b); });
+    return pinnedFirst(list, askItem);
   }
   function askRow(n) {
     var d = n.data, where = placeOf(n.id);
-    return el('button', { class: 'row ask', type: 'button', on: { click: function () { select(n.id); } } }, [
-      el('span', { class: 'row-kind' }, [el('b', { text: KIND[d.why] || KIND.question }), el('time', { text: clock(d.said_at || d.since) })]),
+    return item(askItem(n), el('button', { class: 'row ask', type: 'button', on: { click: function () { select(n.id); } } }, [
+      el('span', { class: 'row-kind' }, [el('b', { text: cls(n) === 'needs' ? (KIND[d.why] || KIND.question) : says(n) }), el('time', { text: clock(d.said_at || d.since) })]),
       el('span', { class: 'row-say', text: plainAsk(n) || CLASS_WORDS.needs }),
-      el('span', { class: 'row-meta' }, [el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null])]);
+      el('span', { class: 'row-meta' }, [el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null])]), cls(n) === 'needs' ? 'ask' : 'session');
   }
   var INLINE = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g;
   function inline(text, into) { /* bold, code, links: built as nodes, never as markup */
@@ -781,7 +1039,7 @@
     if (a.cut) links.appendChild(el('span', { text: 'This is its beginning; the rest is in the session.' }));
     if (/^https?:\/\//i.test(a.url || '')) { links.appendChild(el('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer', text: a.by && a.by !== a.who ? 'Open the session that answered' : 'Open the session' })); links.lastChild.insertAdjacentHTML('beforeend', EXTERNAL); }
     if (links.childNodes.length) row.appendChild(links);
-    return row;
+    return item(a.id, row, 'answer');
   }
   function more(text, box) {
     var b = el('button', { class: 'to-all', type: 'button', text: text, on: { click: function () { press(this); S.box = box; writeHash(); render(); window.scrollTo(0, 0); } } });
@@ -806,7 +1064,7 @@
     return days <= 0 ? 0 : days < 7 ? 1 : 2;
   }
   function answersLane(list, cap, grouped) {
-    var unread = ANSWERS.unread, box = el('section', { class: 'reg lane', id: 'answers' }, [head('Answers', unread, 'unread')]);
+    var unread = unreadCount(), box = el('section', { class: 'reg lane', id: 'answers' }, [head('Answers', unread, 'unread')]);
     if (!list.length) box.appendChild(el('p', { class: 'calm', text: 'No unread answers.' }));
     var last = -1;
     list.slice(0, cap).forEach(function (a) {
@@ -815,7 +1073,7 @@
       box.appendChild(answerRow(a));
     });
     /* the page carries the newest ones; the count is of all of them, and it says where the others are */
-    var older = unread - list.length, oldest = list.length ? list[list.length - 1] : null, here = list.length - cap;
+    var older = unread - list.filter(function (a) { return !a.read; }).length, oldest = list.length ? list[list.length - 1] : null, here = list.length - cap;
     if (here > 0) box.appendChild(more(here + ' more ' + (here === 1 ? 'answer' : 'answers') + (older > 0 ? ' on this page' : ''), 'answers'));
     if (older > 0) box.appendChild(el('p', { class: 'reg-note', text: older + ' older unread ' + (older === 1 ? 'answer is' : 'answers are') + ' not on this page' + (oldest ? ' (from before ' + clock(oldest.answered || oldest.asked) + ')' : '') + '.' }));
     if (here <= 0 && CFG.questions_href) {
@@ -825,17 +1083,32 @@
     }
     return box;
   }
+  function keptLane(view) { /* everything that holds one label: asks first, then answers, the newest first */
+    var found = LAB.items(view), box = el('section', { class: 'reg lane', id: 'kept' }, [head(LAB.name(view), found.length)]);
+    if (LAB.note(view)) box.appendChild(el('p', { class: 'reg-note', text: LAB.note(view) }));
+    if (!found.length) box.appendChild(el('p', { class: 'calm', text: 'Nothing here now.' }));
+    found.filter(function (it) { return it.kind === 'ask'; }).forEach(function (it) { box.appendChild(askRow(it.node)); });
+    found.filter(function (it) { return it.kind === 'answer'; }).forEach(function (it) { box.appendChild(answerRow(it.row)); });
+    return box;
+  }
   function drawInbox() {
-    var into = $('inbox'), mine = asks(), theirs = ANSWERS ? ANSWERS.rows : [], bar = $('boxes');
+    var into = $('inbox'), mine = asks(), theirs = unreadAnswers(), bar = $('boxes');
+    if (LAB) LAB.rows.closeAll(); /* the rows are drawn again: an open one, or its menu, would be left behind */
     /* All carries no number: asks are things to do and unread answers are things to read, and their sum is neither.
-       With one lane there is nothing to filter, so no row of chips. */
-    var boxes = ANSWERS ? [['all', 'All', null], ['asks', 'Asks', mine.length], ['answers', 'Answers', ANSWERS.unread]] : [];
+       With one lane and nothing labelled there is nothing to filter, so no row of chips. */
+    var kept = LAB ? LAB.views() : [];
+    var boxes = ANSWERS ? [['all', 'All', null], ['asks', 'Asks', mine.length], ['answers', 'Answers', unreadCount()]] : kept.length ? [['all', 'All', null]] : [];
+    boxes = boxes.concat(kept);
+    if (LAB && LAB.isView(S.box) && !kept.some(function (v) { return v[0] === S.box; })) S.box = 'all'; /* a label nothing holds any more */
     bar.textContent = '';
     bar.hidden = !boxes.length;
     boxes.forEach(function (b) {
       bar.appendChild(el('button', { type: 'button', class: 'pick', 'aria-pressed': String(b[0] === S.box), on: { click: function () { press(this); S.box = b[0]; writeHash(); render(); window.scrollTo(0, 0); } } }, [b[1], b[2] === null ? null : el('span', { class: 'n', text: String(b[2]) })]));
     });
+    var pressed = bar.querySelector('[aria-pressed="true"]'); /* the row of chips scrolls: the chosen one is never out of sight */
+    if (pressed && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, pressed.offsetLeft - (bar.clientWidth - pressed.offsetWidth) / 2);
     into.textContent = '';
+    if (LAB && LAB.isView(S.box)) { into.appendChild(keptLane(S.box)); return; }
     if (S.box !== 'answers') into.appendChild(asksLane(mine, S.box === 'all' ? 3 : Infinity));
     if (ANSWERS && S.box !== 'asks') into.appendChild(answersLane(theirs, S.box === 'all' ? 2 : Infinity, S.box === 'answers'));
     if (S.box !== 'all') return;
@@ -850,11 +1123,11 @@
   function drawBrief() {
     var into = $('brief'), wide = window.matchMedia && window.matchMedia('(min-width: 60rem)').matches, cap = wide ? 8 : 3;
     into.textContent = '';
-    var rank = { decision: 0, action: 1 }, first = BY_CLASS.needs.slice().sort(function (a, b) { var x = rank[a.data.why], y = rank[b.data.why]; return ((x === undefined ? 2 : x) - (y === undefined ? 2 : y)) || byInterest(a, b); });
+    var first = asks(); /* what waits, less what the owner archived */
     first.slice(0, cap).forEach(function (n) { into.appendChild(docketRow(n)); });
     /* The ways on from the brief, on one line: the asks it did not list, and the
        answers not read yet. Both open the inbox on that list. */
-    var on = [], rest = BY_CLASS.needs.length - cap, unread = ANSWERS ? ANSWERS.unread : 0;
+    var on = [], rest = first.length - cap, unread = unreadCount();
     function onward(text, box) {
       var b = el('button', { class: 'all', type: 'button', text: text, on: { click: function () { S.lens = 'inbox'; S.box = box; writeHash(true); render(); window.scrollTo(0, 0); } } });
       b.insertAdjacentHTML('beforeend', CHEVRON);
@@ -862,7 +1135,7 @@
     }
     if (rest > 0) on.push(onward(ANSWERS ? rest + ' more ' + (rest === 1 ? 'ask' : 'asks') : rest + ' more in the inbox', ANSWERS ? 'asks' : 'all'));
     if (unread > 0) on.push(onward(unread + ' unread ' + (unread === 1 ? 'answer' : 'answers'), 'answers'));
-    if (!BY_CLASS.needs.length) into.appendChild(el('p', { class: 'calm', text: 'Nothing waits on you.' }));
+    if (!first.length) into.appendChild(el('p', { class: 'calm', text: 'Nothing waits on you.' }));
     if (on.length) into.appendChild(el('div', { class: 'onward' }, on));
   }
 
@@ -990,12 +1263,7 @@
   function copyLink(btn, id) {
     var link = approvalLink(id), done = function (ok) { btn.textContent = ok ? 'Link copied' : 'Could not copy'; setTimeout(function () { btn.textContent = 'Copy link'; }, 2000); };
     press(btn);
-    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(link).then(function () { done(true); }, function () { done(false); }); return; }
-    var box = el('textarea', { readonly: '', 'aria-hidden': 'true', style: 'position:fixed;top:0;left:0;opacity:0' });
-    box.value = link; document.body.appendChild(box); box.select();
-    var ok = false;
-    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-    box.remove(); done(ok);
+    copyText(link).then(done);
   }
   function apCard(x) {
     var d = x.d, a = d.approval || {}, tap = tapOf(x.id), sent = answered(x.id), busy = AP.busy[x.id] || '';

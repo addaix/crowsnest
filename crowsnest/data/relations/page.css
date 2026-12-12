@@ -280,3 +280,28 @@ body.finding{overflow:hidden}
   .row:hover,.rel-row:hover{background:var(--sunk)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---- inbox items: each ask and each answer is a card of its own, so two neighbours never read as one.
+   An ask carries the one colour that means "waits on you" on its edge; an answer has none. A card that
+   can be labelled is a swipe row of the label component (.zodal-*), themed here through its properties. ---- */
+body{--zodal-row-bg:var(--surface);--zodal-row-radius:.625rem;--zodal-swipe-fg:var(--ground);--zodal-swipe-bg:var(--ink-soft);--zodal-swipe-more-bg:var(--ink-soft);
+  --zodal-swipe-trailing:var(--ink);--zodal-swipe-trailing-soft:var(--ink-soft);--zodal-swipe-leading:var(--ink);--zodal-swipe-leading-soft:var(--ink-soft);
+  --zodal-focus:var(--ink);--zodal-chip-font:.75rem;--zodal-swipe-action-font:.75rem;
+  --border:var(--rule);--muted:var(--sunk);--muted-foreground:var(--ink-soft);--foreground:var(--ink);--background:var(--ground);--popover:var(--surface);--radius:.5rem;--destructive:var(--ink)}
+.item{display:block;border:1px solid var(--rule);border-radius:.625rem;background:var(--surface);margin:.5rem 0 0;overflow:hidden}
+.item-ask{border-left:3px solid var(--needs)}
+.item.row,.item .row{border-bottom:0;padding:.6rem .75rem}
+.item.ans,.item .ans{border-bottom:0}
+.item.ans>summary,.item .ans>summary{padding:.6rem .75rem}
+.item.ans[open],.item .ans[open]{margin:0;padding:0;background:none}
+.item .ans-full,.item .ans-links{padding:0 .75rem}
+.item .zodal-row-more{align-self:flex-start;margin:.15rem .15rem 0 0;color:var(--ink-soft)}
+.item .zodal-labelled-row>.ans>summary,.item .zodal-labelled-row>.row{padding-right:.25rem}
+.item .zodal-label-chip{font-family:var(--mono);color:var(--ink);padding:.05rem .45rem;gap:.3rem}
+.zodal-label-chip svg.i{width:.875rem;height:.875rem}
+.zodal-swipe-actions[data-side="trailing"]>.zodal-swipe-action+.zodal-swipe-action{box-shadow:inset 1px 0 0 var(--ground)}
+.zodal-swipe-actions[data-side="leading"]>.zodal-swipe-action+.zodal-swipe-action{box-shadow:inset -1px 0 0 var(--ground)}
+.zodal-swipe-action{font-weight:600}
+dialog.zodal-sheet .zodal-sheet-legend{font-family:var(--mono);font-weight:600}
+dialog.zodal-sheet .zodal-sheet-title{font-family:var(--serif);font-size:1.25rem;font-weight:500}
+body .undo-toast-region{--undo-toast-bg:var(--ink);--undo-toast-fg:var(--ground);--undo-toast-accent:var(--ground);--undo-toast-target:2.75rem;--undo-toast-gap:.75rem}

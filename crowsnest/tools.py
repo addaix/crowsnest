@@ -2889,14 +2889,7 @@ def relations(
 
     as_of = as_of or datetime.now(timezone.utc).isoformat(timespec="seconds")
     if rows is None:
-        ctx = dflt_row_context(config=config)
-        found = sessions(home=home, all_homes=all_homes, config=config)
-        rows = ctx.rows(
-            found,
-            home_dir=_home_to_pin(home=home, all_homes=all_homes, config=config),
-            pages=ctx.pages({s.label for s in found}),
-            triage=True,
-        )
+        rows = _triaged_rows(home=home, all_homes=all_homes, config=config)
     rows = list(rows)
     if sources is None:
         since = since if since is not None else relations_settings(path=config).since
@@ -2926,6 +2919,149 @@ def relations(
         interest=interest,
         as_of=as_of,
     )
+
+
+def _triaged_rows(
+    *,
+    home: str | Path | None = None,
+    all_homes: bool = False,
+    config: str | Path | None = None,
+) -> list[dict]:
+    """The live sessions as the report's rows, triaged: what the relations document is
+    made from when no rows are handed to it."""
+    ctx = dflt_row_context(config=config)
+    found = sessions(home=home, all_homes=all_homes, config=config)
+    return list(
+        ctx.rows(
+            found,
+            home_dir=_home_to_pin(home=home, all_homes=all_homes, config=config),
+            pages=ctx.pages({s.label for s in found}),
+            triage=True,
+        )
+    )
+
+
+def _ask_marks(
+    rows: Sequence[Mapping],
+    *,
+    config: str | Path | None = None,
+    store: MutableMapping[str, Any] | None = None,
+) -> dict[str, dict]:
+    """By session node id, what labelling that session's ask needs: its item id and
+    revision in the owner's record, and the labels it holds now (:mod:`crowsnest.labels`).
+
+    The item is the session's (an ask has no identity of its own) and the revision is what
+    the session says now, so a label that hides an ask lapses when the session asks
+    something else.
+    """
+    from crowsnest import labels as _labels
+    from crowsnest.relations import _session_id_of
+
+    ctx = dflt_row_context(config=config)
+    marks: dict[str, dict] = {}
+    for row in rows:
+        if not row.get("session_id"):
+            continue
+        try:
+            marks[_session_id_of(row)] = {"item": ctx.item(row), "rev": ctx.rev(row)}
+        except (KeyError, TypeError, ValueError):
+            continue
+    held = _labels.of_items([m["item"] for m in marks.values()], store=store)
+    for mark in marks.values():
+        entry = held.get(mark["item"])
+        if entry:  # also when every label was taken off: the page must know when
+            mark["ids"] = _labels.effective(entry, rev=mark["rev"])
+            mark["at"] = entry.get("at") or ""
+    return marks
+
+
+#: The command that prints one inbox item by its id (:func:`item`): what a row's
+#: *Copy reference* on the relations page ends with.
+ITEM_COMMAND = "crowsnest item"
+
+
+def item(
+    item_id: str,
+    *,
+    home: str | Path | None = None,
+    config: str | Path | None = None,
+) -> dict:
+    """One inbox item by its id: a question the owner asked with its answer, or a session
+    and what it asks.
+
+    ``item_id`` is the id a row of the relations page copies as its reference (the item id
+    of the owner's record, or its first eight characters or more). Every home is searched
+    unless ``home`` names one. The result says its ``kind`` (``answer`` or ``ask``), the
+    session, the full text, when, where to open it, and the ``labels`` it holds. Raises
+    ``KeyError`` when no item has that id, ``ValueError`` when several start with it.
+    """
+    from crowsnest import labels as _labels
+    from crowsnest.report import question_marks
+
+    wanted = str(item_id).strip().lower()
+    if len(wanted) < 8:
+        raise ValueError("an item id, or at least its first eight characters")
+    everywhere = home is None
+    ctx = dflt_row_context(config=config)
+    found: dict[str, dict] = {}
+
+    def matches(candidate: str) -> bool:
+        return bool(candidate) and (candidate == wanted or candidate.startswith(wanted))
+
+    data = roster(home=home, all_homes=everywhere, config=config)
+    asked = questions_rows(
+        data["sessions"], home=home, all_homes=everywhere, config=config
+    )
+    for row, mark in zip(asked, question_marks(asked, row_context=ctx)):
+        if matches(str(mark.get("item") or "")):
+            found[mark["item"]] = {
+                "kind": "answer",
+                "item": mark["item"],
+                "rev": mark.get("rev") or "",
+                "session": row.get("label") or "",
+                "session_id": row.get("session_id") or "",
+                "question": row.get("question") or "",
+                "answer": row.get("answer") or "",
+                "state": row.get("state") or "",
+                "asked_at": row.get("asked_at") or "",
+                "answered_at": row.get("answered_at") or "",
+                "url": row.get("answered_url") or row.get("session_url") or "",
+            }
+    for row in _triaged_rows(home=home, all_homes=everywhere, config=config):
+        try:
+            candidate = ctx.item(row)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if matches(candidate) and candidate not in found:
+            found[candidate] = {
+                "kind": "ask",
+                "item": candidate,
+                "rev": ctx.rev(row),
+                "session": row.get("label") or "",
+                "session_id": row.get("session_id") or "",
+                "ask": row.get("ask")
+                or row.get("reason")
+                or row.get("waiting_for")
+                or "",
+                "status": row.get("status") or "",
+                "said_at": row.get("said_at") or "",
+                "cwd": row.get("cwd") or "",
+                "url": row.get("session_url") or "",
+            }
+    if not found:
+        raise KeyError(
+            f"no inbox item has the id {item_id!r}: questions older than two weeks and "
+            "sessions that have exited are no longer listed"
+        )
+    if len(found) > 1:
+        raise ValueError(
+            f"{len(found)} items start with {item_id!r}: give more of the id "
+            f"({', '.join(sorted(found))})"
+        )
+    (one,) = found.values()
+    entry = _labels.of_items([one["item"]]).get(one["item"])
+    one["labels"] = _labels.effective(entry, rev=one["rev"]) if entry else []
+    return one
 
 
 #: The pause a scheduler leaves between two publish runs, in seconds: what is added to a
@@ -2975,23 +3111,37 @@ def relations_page(
     :class:`crowsnest.report.ConsoleStore`): with it the page has its Approvals place,
     which reads the store while the page is open. :func:`publish` passes the one the
     report beside it uses.
+
+    Every inbox row can be labelled (archived, saved, given a label of the owner's own:
+    :mod:`crowsnest.labels`). The labels are read from the owner's record and drawn into
+    the page; with ``console`` a label set on the page is written back to that record.
     """
+    from crowsnest import labels as _labels
     from crowsnest.config import relations_settings
     from crowsnest.relations_page import inbox_answers, render_relations_page
 
     settings = relations_settings(path=config)
+    if rows is None:
+        rows = _triaged_rows(home=home, all_homes=all_homes, config=config)
+    rows = list(rows)
     doc = relations(
         rows=rows, home=home, all_homes=all_homes, config=config, as_of=as_of, **read
     )
+    answers = None
+    if questions is not None:
+        held = _labels.of_items(str(q.get("item") or "") for q in questions)
+        answers = inbox_answers(questions, labels=held)
     html = render_relations_page(
         doc,
         title=settings.title if title is None else title,
         entry=settings.entry if entry is None else entry,
         nav=settings.nav if nav is None else nav,
         every=_snapshot_period(),
-        answers=None if questions is None else inbox_answers(questions),
+        answers=answers,
         questions_href=settings.questions_page,
         console=console,
+        asks=_ask_marks(rows, config=config),
+        reference=ITEM_COMMAND,
     )
     return {
         "html": html,

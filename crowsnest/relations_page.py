@@ -75,7 +75,10 @@ __all__ = [
     "ANSWERS_SHOWN",
     "DFLT_STALE_MINUTES",
     "ENTRIES",
+    "KEPT_SHOWN",
+    "LABELS_LIBRARY",
     "LIBRARY",
+    "TOAST_LIBRARY",
     "inbox_answers",
     "render_relations_page",
 ]
@@ -99,8 +102,18 @@ _STATES = ("answered", "partly", "elsewhere", "unanswered", "pending")
 #: all of them; the older ones are in the full record the inbox links to.
 ANSWERS_SHOWN = 50
 
+#: How many labelled answers the page carries beside the unread ones: what the owner saved
+#: or archived stays reachable from the inbox's label filters after it has been read.
+KEPT_SHOWN = 100
+
 #: The drawing library inlined into the page, and where its licence is kept.
 LIBRARY = "cytoscape.min.js"
+
+#: The label component (swipe rows, the row menu, the label logic) and the undo toast,
+#: inlined like the drawing library; ``VENDORED.md`` beside them says where each is from.
+LABELS_LIBRARY = "labelled-rows.iife.js"
+TOAST_LIBRARY = "undo-toast.global.js"
+TOAST_STYLES = "undo-toast.css"
 
 #: After how many minutes the page says its document is stale. The page is rendered on a
 #: schedule; one that has not been replaced in this long is not showing the present.
@@ -117,7 +130,7 @@ _PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>{title}</title>
-<style>{tokens}{css}</style></head>
+<style>{tokens}{css}{toast_css}</style></head>
 <body data-lens="map">
 <header class="top">
 <div class="bar"><span class="brand">{title}</span>
@@ -162,6 +175,8 @@ _PAGE = """<!doctype html>
 <script type="application/json" id="relations-data">{data}</script>
 <script type="application/json" id="relations-config">{config}</script>
 <script>{library}</script>{store}
+<script>{labels_library}</script>
+<script>{toast_library}</script>
 <script>{script}</script>
 </body></html>
 """
@@ -227,6 +242,8 @@ def inbox_answers(
     shown: int = ANSWERS_SHOWN,
     answer_limit: int = ANSWER_LIMIT,
     question_limit: int = QUESTION_LIMIT,
+    labels: Mapping[str, Mapping] | None = None,
+    kept: int = KEPT_SHOWN,
 ) -> dict:
     """The owner's unread answers, as the page's inbox lists them.
 
@@ -250,7 +267,23 @@ def inbox_answers(
     >>> few = inbox_answers(many, shown=2)
     >>> few["unread"], [row["q"] for row in few["rows"]]
     (7, ['q7', 'q6'])
+
+    ``labels`` is what the owner labelled, by item id (:func:`crowsnest.labels.of_items`).
+    An answer archived at its present revision is out of the unread list and the count;
+    it and every other labelled answer, read or not, is carried too (the ``kept`` newest),
+    with its ``labels`` and when they were set, so the inbox's label filters still find it.
+
+    >>> marks = {"q:6": {"ids": ["archive/done"], "rev": "r6", "at": "2026-12-01T00:00:00Z"},
+    ...          "q:1": {"ids": ["saved"], "rev": "r1", "at": "2026-12-01T00:00:00Z"}}
+    >>> many = [{"question": f"q{i}", "answered_at": f"2026-11-{i:02}", "unread": i > 1,
+    ...          "item": f"q:{i}", "rev": f"r{i}"} for i in range(1, 8)]
+    >>> few = inbox_answers(many, shown=2, labels=marks)
+    >>> few["unread"], [(row["q"], row.get("labels"), row.get("read", False)) for row in few["rows"]]
+    (5, [('q7', None, False), ('q5', None, False), ('q6', ['archive/done'], False), ('q1', ['saved'], True)])
+
+    The unread rows come first, the newest first; then the labelled ones.
     """
+    from crowsnest import labels as _labels
     from crowsnest.relations import _session_id_of, _text, _web
 
     def when(row) -> float:
@@ -273,11 +306,23 @@ def inbox_answers(
     # An answer the owner has probably not read (#233: nothing typed after it, and not
     # marked Seen), the same count as the questions register's head. A row that does not
     # say keeps the older reading: not marked.
-    unread = sorted(
-        (r for r in asked if r.get("probably_unread", r.get("unread"))),
-        key=when,
-        reverse=True,
-    )
+    marks = labels or {}
+
+    def held(row) -> list[str]:
+        """The labels the row holds now: a hiding one lapses when the answer changed."""
+        entry = marks.get(str(row.get("item") or ""))
+        return _labels.effective(entry, rev=str(row.get("rev") or "")) if entry else []
+
+    def is_unread(row) -> bool:
+        return bool(row.get("probably_unread", row.get("unread")))
+
+    newest = sorted(asked, key=when, reverse=True)
+    unread = [r for r in newest if is_unread(r) and not _labels.hidden(held(r))]
+    first = unread[: max(0, shown)]
+    taken = {id(r) for r in first}
+    labelled = [
+        r for r in newest if id(r) not in taken and held(r) and not _labels.gone(held(r))
+    ][: max(0, kept)]
 
     def beginning(text) -> tuple[str, bool]:
         """Sanitised ``text`` with its line breaks, and whether it was cut to fit: at
@@ -292,7 +337,7 @@ def inbox_answers(
         return window[: stop if stop > 0 else answer_limit].rstrip(), True
 
     rows = []
-    for row in unread[: max(0, shown)]:
+    for row in [*first, *labelled]:
         state = str(row.get("state") or "")
         state = state if state in _STATES else ""
         # The person said the answer shown is not this question's: none is shown, as on
@@ -324,6 +369,14 @@ def inbox_answers(
                 or _web(row.get("session_url")),
             }
         )
+        entry = marks.get(str(row.get("item") or ""))
+        if (
+            entry
+        ):  # also when every label was taken off: the page must know it was, and when
+            rows[-1]["labels"] = held(row)
+            rows[-1]["labelled"] = _text(entry.get("at"), limit=40)
+        if not is_unread(row):
+            rows[-1]["read"] = True
     return {"rows": rows, "unread": len(unread), "asked": len(asked)}
 
 
@@ -339,6 +392,8 @@ def render_relations_page(
     answers: Mapping | None = None,
     questions_href: str = "",
     console=None,
+    asks: Mapping[str, Mapping] | None = None,
+    reference: str = "",
 ) -> str:
     """``doc`` (:func:`crowsnest.relations.relations`'s document) as one self-contained
     HTML page.
@@ -362,7 +417,17 @@ def render_relations_page(
     ``intents`` while the page is open and lists the messages waiting for the owner's
     yes, each with Approve and Decline, and a count beside its name. Without it the page
     asks nothing of anyone and has no such place.
+
+    ``asks`` says, by session node id, what the owner's record needs to label that
+    session's ask: ``{"item", "rev"}`` and, when it is labelled, ``"ids"`` and ``"at"``
+    (:func:`crowsnest.tools.relations_page` builds it). Every inbox row can be labelled
+    either way; with ``asks`` and a console store a label is written to the owner's
+    record and reaches every device, without them it stays in the browser that set it.
+    ``reference`` is the command that prints one item by its id (``crowsnest item``): a
+    row's *Copy reference* ends with it, so whoever is handed the line knows where to look.
     """
+    from crowsnest import labels as _labels
+    from crowsnest.relations import _text
     from crowsnest.words import APPROVALS
 
     if entry not in ENTRIES:
@@ -373,13 +438,32 @@ def render_relations_page(
         config["every"] = round(float(every))
     if answers is not None:
         rows = [dict(row) for row in answers.get("rows") or ()]
+        # a row carried for its label alone (read, or put away) is not an unread answer
+        waiting = sum(
+            1
+            for row in rows
+            if not row.get("read") and not _labels.hidden(row.get("labels") or ())
+        )
         config["answers"] = {
             "rows": rows,
-            "unread": max(int(answers.get("unread") or 0), len(rows)),
+            "unread": max(int(answers.get("unread") or 0), waiting),
             "asked": int(answers.get("asked") or 0),
         }
     if is_page_address(questions_href):
         config["questions_href"] = str(questions_href).strip()
+    config["labels"] = {
+        "scheme": _labels.SCHEME,
+        "asks": {
+            str(node): {
+                "item": _text(entry.get("item"), limit=80),
+                "rev": _text(entry.get("rev"), limit=80),
+                "ids": [str(i) for i in entry.get("ids") or () if _labels.is_label_id(i)],
+                "at": _text(entry.get("at"), limit=40),
+            }
+            for node, entry in (asks or {}).items()
+        },
+        "reference": _text(reference, limit=80),
+    }
     store = ""
     if console is not None:
         from crowsnest.report import HTTP_STORE_SCRIPT, ConsoleStore
@@ -401,6 +485,9 @@ def render_relations_page(
         data=_embedded(doc),
         config=json.dumps(config).replace("<", "\\u003c"),
         library=(_DATA / LIBRARY).read_text(encoding="utf-8"),
+        labels_library=(_DATA / LABELS_LIBRARY).read_text(encoding="utf-8"),
+        toast_library=(_DATA / TOAST_LIBRARY).read_text(encoding="utf-8"),
+        toast_css=(_DATA / TOAST_STYLES).read_text(encoding="utf-8"),
         script=(_DATA / "page.js").read_text(encoding="utf-8"),
         store=store,
         approvals=_html.escape(APPROVALS["label"]),

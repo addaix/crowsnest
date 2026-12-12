@@ -322,6 +322,40 @@ def test_the_small_readings_agree(tmp_path):
     ]
 
 
+def test_a_write_keeps_what_another_page_stamped_into_the_document(tmp_path):
+    """The labels the relations page sets live in ``ext`` under their own ``at``: the
+    report's write of the whole document keeps the newer copy, as the import does."""
+    old = {"ids": ["archive"], "at": "2026-01-01T10:00:00Z"}
+    new = {"ids": [], "at": "2026-01-01T11:00:00.250Z"}
+    cases = [
+        (
+            {"session_id": "s"},
+            {"session_id": "other", "labels": old},
+        ),  # set since this page read
+        ({"labels": old}, {"labels": new}),  # changed since
+        ({"labels": new}, {"labels": old}),  # this page read the newer one
+        (None, None),
+        ({"labels": old}, None),  # the document is gone from the store
+        (None, {"labels": {"ids": [], "at": 3}, "note": "x"}),  # no stamp: not kept
+    ]
+    got = js(
+        tmp_path,
+        "return input.cases.map(([mine, stored]) => A.keepStamped(mine, stored));",
+        {"cases": cases},
+    )
+    assert got == [
+        {"session_id": "s", "labels": old},
+        {"labels": new},
+        {"labels": new},
+        None,
+        {"labels": old},
+        None,
+    ]
+    for (mine, stored), kept in zip(cases, got):
+        merged = attention._merge_stamped({"ext": mine or {}}, {"ext": stored or {}})
+        assert (merged.get("ext") or None) == kept
+
+
 # --- laterBlock() clones the head Python builds (crowsnest#94) -------------------------
 
 #: A DOM just big enough for ``laterBlock``: a template whose content is one element, the
