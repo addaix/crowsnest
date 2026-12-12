@@ -1310,61 +1310,29 @@ def _verdict_with(tmp_path, *calls, source=guard.STATE_SOURCE):
     return guard.check_ledger_done(s, ctx)
 
 
+WORKING = "state: working on #12"
+
+
+def _edit(old, new):
+    return {"file_path": "{p}", "old_string": old, "new_string": new}
+
+
 def test_a_state_written_by_hand_after_the_last_prompt_is_done(tmp_path):
     """#583: a worker rewrites its `state:` line itself, so the ledger carries no stamp;
-    its own definite write, after its last prompt, dates it."""
-    for k, calls in enumerate(
-        [
-            [
-                (
-                    DONE_LATE,
-                    "Edit",
-                    {"file_path": "{p}", "old_string": "x", "new_string": DONE_LINE},
-                )
-            ],
-            # A value replaced alone.
-            [
-                (
-                    DONE_LATE,
-                    "Edit",
-                    {
-                        "file_path": "{p}",
-                        "old_string": "working on #12",
-                        "new_string": "done — every PR merged, CI green",
-                    },
-                )
-            ],
-            [
-                (
-                    DONE_LATE,
-                    "Bash",
-                    {"command": f"sed -i '' 's/^state: .*/{DONE_LINE}/' {{p}}"},
-                )
-            ],
-            [
-                (
-                    DONE_LATE,
-                    "Bash",
-                    {"command": f"cat > {{p}} <<'EOF'\n# w\n{DONE_LINE}\nEOF"},
-                )
-            ],
-            # A Write counts when this session's previous Write did not hold the words.
-            [
-                (
-                    DONE_EARLY,
-                    "Write",
-                    {"file_path": "{p}", "content": "state: working\n"},
-                ),
-                (DONE_LATE, "Write", {"file_path": "{p}", "content": f"{DONE_LINE}\n"}),
-            ],
-        ]
+    its own edit of that line, after its last prompt, dates it."""
+    multi = {
+        "file_path": "{p}",
+        "edits": [{"old_string": WORKING, "new_string": DONE_LINE}],
+    }
+    for k, (tool, given) in enumerate(
+        [("Edit", _edit(WORKING, DONE_LINE)), ("MultiEdit", multi)]
     ):
-        assert _verdict_with(tmp_path / str(k), *calls) is None, calls
+        assert _verdict_with(tmp_path / str(k), (DONE_LATE, tool, given)) is None, tool
 
 
 def test_a_hand_written_state_older_than_the_last_prompt_keeps(tmp_path):
     assert "no time" in _verdict_with(tmp_path / "none")  # nothing wrote it
-    edit = {"file_path": "{p}", "old_string": "x", "new_string": DONE_LINE}
+    edit = _edit(WORKING, DONE_LINE)
     assert "older than its last prompt" in _verdict_with(
         tmp_path / "early", (DONE_EARLY, "Edit", edit)
     )
@@ -1374,34 +1342,33 @@ def test_a_hand_written_state_older_than_the_last_prompt_keeps(tmp_path):
     )
 
 
-def test_a_call_that_only_carries_the_state_does_not_date_it(tmp_path):
-    """A `done` written before the last prompt stays dated before it, whatever later
-    calls hold the words without writing them (round-2 review of #583)."""
-    value_only = {
-        "file_path": "{p}",
-        "old_string": "working on #12",
-        "new_string": "done — every PR merged, CI green",
-    }
+def test_only_an_edit_of_the_state_line_dates_it(tmp_path):
+    """Round 2 and round 3 of #583's review each found a call that carries the words
+    without writing them, or writes them beside an older line. None dates the state, so
+    a `done` written before the last prompt stays dated before it, and alone each is no
+    time: the session is kept."""
+    note = "- 12-10: reran the gate, still state: done — every PR merged, CI green"
     carriers = [
         ("Write", {"file_path": "{p}", "content": f"{DONE_LINE}\n- a note\n"}),
-        (
-            "Edit",
-            {
-                "file_path": "{p}",
-                "old_string": DONE_LINE,
-                "new_string": f"{DONE_LINE}\nx",
-            },
-        ),
-        ("Bash", {"command": f"grep -q '{DONE_LINE}' {{p}} >/dev/null && echo ok"}),
+        ("Edit", _edit(DONE_LINE, f"{DONE_LINE}\nx")),  # the line is context
+        ("Edit", _edit("## Notes", f"## Notes\n{note}")),  # in a note, not a line
+        ("Edit", _edit("## Notes", f"done — every PR merged, CI green\n## Notes")),
+        ("Edit", _edit("working on #12", "done — every PR merged, CI green")),
+        ("Bash", {"command": f"sed -i '' 's/^state: .*/{DONE_LINE}/' {{p}}"}),
+        ("Bash", {"command": f"cat > {{p}} <<'EOF'\n# w\n{DONE_LINE}\nEOF"}),
+        ("Bash", {"command": f"echo '- note' >> {{p}}; grep '{DONE_LINE}' {{p}}"}),
         (
             "Bash",
-            {"command": f"python3 -c \"print('{DONE_LINE}' in open('{{p}}').read())\""},
+            {"command": f"grep -q '{DONE_LINE}' {{p}} || echo '{DONE_LINE}' >> {{p}}"},
         ),
-        ("Bash", {"command": f"echo '{DONE_LINE} except #12' >> {{p}}"}),
+        ("Bash", {"command": f"sed -i '/{DONE_LINE}/d' {{p}}"}),
+        ("Bash", {"command": f"grep -q '{DONE_LINE}' {{p}} >/dev/null && echo ok"}),
     ]
     for k, (tool, given) in enumerate(carriers):
         got = _verdict_with(
-            tmp_path / str(k), (DONE_EARLY, "Edit", value_only), (DONE_LATE, tool, given)
+            tmp_path / str(k),
+            (DONE_EARLY, "Edit", _edit(WORKING, DONE_LINE)),
+            (DONE_LATE, tool, given),
         )
         assert "older than its last prompt" in got, (tool, given)
         alone = _verdict_with(tmp_path / f"alone{k}", (DONE_LATE, tool, given))
@@ -1409,28 +1376,22 @@ def test_a_call_that_only_carries_the_state_does_not_date_it(tmp_path):
 
 
 def test_written_again_after_the_last_prompt_is_done(tmp_path):
-    """done -> working -> done with the same words: the latest write dates them."""
-    add = {"file_path": "{p}", "old_string": "state: working", "new_string": DONE_LINE}
-    back = {"file_path": "{p}", "old_string": DONE_LINE, "new_string": "state: working"}
+    """done -> working -> done with the same words: the latest edit dates them."""
     got = _verdict_with(
         tmp_path,
-        (DONE_EARLY, "Edit", add),
-        (DONE_EARLY, "Edit", back),
-        (DONE_LATE, "Edit", add),
+        (DONE_EARLY, "Edit", _edit(WORKING, DONE_LINE)),
+        (DONE_EARLY, "Edit", _edit(DONE_LINE, WORKING)),
+        (DONE_LATE, "Edit", _edit(WORKING, DONE_LINE)),
     )
     assert got is None
 
 
-def test_a_write_to_the_ledger_that_does_not_carry_the_state_dates_nothing(tmp_path):
+def test_an_edit_elsewhere_or_of_another_line_dates_nothing(tmp_path):
+    elsewhere = dict(_edit(WORKING, DONE_LINE), file_path="/elsewhere/worker.md")
     got = _verdict_with(
         tmp_path,
-        (DONE_LATE, "Edit", {"file_path": "{p}", "new_string": "- a note"}),
-        (DONE_LATE, "Bash", {"command": "grep 'state: done' {p}"}),
-        (
-            DONE_LATE,
-            "Edit",
-            {"file_path": "/elsewhere/worker.md", "new_string": DONE_LINE},
-        ),
+        (DONE_LATE, "Edit", _edit("## Notes", "## Notes\n- a note")),
+        (DONE_LATE, "Edit", elsewhere),
     )
     assert "no time" in got
 

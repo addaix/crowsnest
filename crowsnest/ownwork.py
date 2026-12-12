@@ -100,6 +100,36 @@ _STASH_PUSH = re.compile(
 #: and line ends. A heredoc's lines split too, and count as acting (they are no read).
 _PARTS = re.compile(r"&&|\|\||(?<![&>])&(?![&>])|[;|\n]")
 
+
+def split_parts(text: str) -> list[str]:
+    """``text`` split into simple commands at :data:`_PARTS`, never inside quotes: the
+    ``&`` in ``--title "docs & git status"`` is no separator, and splitting there made
+    ``git status" --head feat-x`` read as a read (#583 review 3).
+
+    >>> split_parts('git log B && gh pr create --title "a & git status" --head X')
+    ['git log B ', ' gh pr create --title "a & git status" --head X']
+    """
+    masked, quote, escaped = [], "", False
+    for ch in text:
+        if escaped:
+            escaped = False
+        elif ch == "\\" and quote != "'":
+            escaped = True
+        elif quote:
+            quote = "" if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        # a separator inside quotes is masked so the split skips it
+        masked.append("\0" if quote and ch in "&|;\n" else ch)
+    out, start = [], 0
+    flat = "".join(masked)
+    for m in _PARTS.finditer(flat):
+        out.append(text[start : m.start()])
+        start = m.end()
+    out.append(text[start:])
+    return out
+
+
 #: A simple command that only reads: git's readers (``show``, ``log``, ``diff``...),
 #: ``gh``'s viewers and plain text readers. A branch it names is read, not worked on.
 #: Anything else counts, which errs toward keeping a session.
@@ -318,7 +348,7 @@ class OwnWork:
         parts = (
             part
             for cmd in self.commands
-            for part in _PARTS.split(cmd.text)
+            for part in split_parts(cmd.text)
             if not _READS.match(_QUIET.sub("", part))
         )
         return "\n".join((*parts, *self.names))
@@ -458,49 +488,46 @@ def _flat(text: str) -> str:
 
 
 def _holds_line(text, words: str) -> bool:
-    """Does ``text`` hold ``words`` (whitespace-folded) as the end of a line: followed by
-    a line end, the end, or what closes a ``sed`` replacement or a quote? ``state: done``
-    is not held by ``state: done except #12``."""
+    """Does ``text`` hold ``words`` (whitespace-folded) as a whole line: from a line's
+    start (after spaces) to a line end, the end, or what closes a ``sed`` replacement or
+    a quote? ``state: done`` is not held by ``state: done except #12``, nor by a note
+    ``- still state: done``."""
     if not isinstance(text, str) or not words:
         return False
-    pattern = r"\s+".join(map(re.escape, words.split())) + r"[ \t]*(?=$|\n|\\n|[/'\"|])"
+    pattern = (
+        r"(?m)^[ \t]*"
+        + r"\s+".join(map(re.escape, words.split()))
+        + r"[ \t]*(?=$|\n|\\n|[/'\"|])"
+    )
     return re.search(pattern, text) is not None
 
 
 def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> float:
-    """When the session last *wrote* ``words`` into the file at ``path``, as a line: the
-    time of its latest tool call that definitely did, ``0.0`` when none did (#583). A
-    ledger's ``state`` written by hand has no stamp of its own; this is the evidence of
-    when it was written.
+    """When the session last *wrote* ``words`` (``label: value``) into the file at
+    ``path`` with an edit of that line: the time of its latest ``Edit`` (or one edit of a
+    ``MultiEdit``) of the file whose ``old_string`` holds a ``label:`` line and whose
+    ``new_string`` holds ``words`` as a whole line, the old text not; ``0.0`` when none
+    did (#583). A ledger's ``state`` written by hand has no stamp of its own; this is the
+    one evidence trusted for when it was written.
 
-    Only a definite write counts, never a call that merely carries the words (a ``grep``
-    for them, an ``Edit`` whose context holds them, a ``Write`` that keeps the line while
-    adding a note), since a carrier after the last prompt would date an older ``done`` as
-    new and the reaper would close the session. A definite write is:
-
-    * an ``Edit`` (or one edit of a ``MultiEdit``) of the file whose ``new_string`` holds
-      the words and whose ``old_string`` does not; ``words`` is ``label: value``, and an
-      edit that replaces a value alone (its new text opening with the value, its old text
-      not) counts too;
-    * a ``Write`` of the file holding the words, when this session's previous ``Write``
-      of it did not (a first ``Write`` may keep what another session left: it counts
-      for nothing);
-    * a shell line that writes the file itself (``sed -i``/``perl -i`` naming it, or a
-      ``>``, ``>>`` or ``tee`` into it) with the words in that line or in the heredoc it
-      feeds.
-
-    The latest, since a write the session made is a lower bound on when the words it
-    holds now were written: an earlier date only keeps a session longer. Only the main
-    transcript: a session writes its own ledger. Raises ``OSError`` when it cannot be
-    read, so the caller keeps the session.
+    Nothing else dates the words, since a call that merely carries them would date an
+    older ``done`` as new and the reaper would close the session: a ``Write`` or a shell
+    redirect may keep the line while adding a note, a shell line may only read it
+    (``grep``) or write something else beside it, an edit of the value alone cannot be
+    told from an edit of another line. A state written those ways stays undated, and the
+    session is kept, which is the safe way to be wrong (three review rounds found a
+    carrier in each wider rule). The latest such edit, since its time is a lower bound on
+    when the words it holds now were written. Only the main transcript. Raises
+    ``OSError`` when it cannot be read, so the caller keeps the session.
     """
     target = os.path.realpath(str(path))
     name = os.path.basename(target)
     needle = _flat(words)
-    if not needle:
+    label = needle.partition(":")[0].strip()
+    if not needle or ":" not in needle or not label:
         return 0.0
-    value = _flat(needle.partition(":")[2]) if ":" in needle else ""
-    found, last_write = 0.0, None  # last_write: did this session's previous Write hold it
+    line_of = re.compile(rf"(?m)^[ \t]*{re.escape(label)}[ \t]*:")
+    found = 0.0
     with Path(transcript).open(encoding="utf-8", errors="replace") as f:
         for line in f:
             if name not in line or '"tool_use"' not in line:
@@ -517,81 +544,34 @@ def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> floa
             for c in content if isinstance(content, list) else ():
                 if not isinstance(c, dict) or c.get("type") != "tool_use":
                     continue
-                given = c.get("input")
-                if not isinstance(given, dict) or c.get("name") in READ_ONLY_TOOLS:
+                if c.get("name") not in ("Edit", "MultiEdit"):
                     continue
-                wrote = False
+                given = c.get("input")
+                if not isinstance(given, dict):
+                    continue
                 where = given.get("file_path")
-                if isinstance(where, str) and where:
-                    if _resolve(where, cwd) != target:
-                        continue
-                    if c.get("name") == "Write":
-                        held = _holds_line(given.get("content"), needle)
-                        wrote = held and last_write is False
-                        last_write = held
-                    else:
-                        wrote = _edit_adds(given, needle, value)
-                elif isinstance(given.get("command"), str):
-                    wrote = _shell_writes(given["command"], cwd, target, needle)
-                if wrote:
+                if not isinstance(where, str) or _resolve(where, cwd) != target:
+                    continue
+                if _edit_writes_line(given, needle, line_of):
                     found = max(found, _stamp(record.get("timestamp")))
     return found
 
 
-def _edit_adds(given: Mapping, needle: str, value: str) -> bool:
-    """Does an edit tool's input add ``needle`` (``label: value``), or replace a value
-    with ``value``?"""
+def _edit_writes_line(given: Mapping, needle: str, line_of: re.Pattern) -> bool:
+    """Does an edit tool's input turn a ``label:`` line into ``needle``?"""
     edits = given.get("edits") if isinstance(given.get("edits"), list) else []
     pairs = [(given.get("old_string"), given.get("new_string"))]
     pairs += [
         (e.get("old_string"), e.get("new_string")) for e in edits if isinstance(e, dict)
     ]
-    for old, new in pairs:
-        if not isinstance(new, str):
-            continue
-        old = old if isinstance(old, str) else ""
-        if _holds_line(new, needle) and not _holds_line(old, needle):
-            return True
-        if value and _opens_with(new, value) and not _opens_with(old, value):
-            return True
-    return False
-
-
-def _opens_with(text: str, value: str) -> bool:
-    """Does ``text`` open with the whole line ``value``?"""
-    first = text.lstrip().split("\n", 1)[0]
-    return _flat(first) == value
-
-
-#: A shell line's own write into a file: in-place editors, redirects, ``tee``.
-_IN_PLACE = re.compile(r"\b(?:sed\b[^\n]*\s-i|perl\s+-[a-z]*i)")
-_INTO = re.compile(r"(?<![<>&\d])(?:>{1,2}|\btee(?:\s+-a)?)\s*(['\"]?)([^\s'\";&|<>]+)\1")
-_HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
-
-
-def _shell_writes(command: str, cwd: str, target: str, needle: str) -> bool:
-    """Does one of ``command``'s lines write ``needle`` into ``target`` itself?"""
-    cmd = Command(command, os.path.realpath(cwd) if cwd else "")
-    rows = cmd.line_cwds
-    for i, (text, here, _) in enumerate(rows):
-        into = [m.group(2) for m in _INTO.finditer(text)]
-        writes = any(cmd._resolve(w, here) == target for w in into) or (
-            _IN_PLACE.search(text) and target in cmd.paths(text, here)
-        )
-        if not writes:
-            continue
-        written = text
-        heredoc = _HEREDOC.search(text)
-        if heredoc:
-            body = []
-            for later, _, _ in rows[i + 1 :]:
-                if later.strip() == heredoc.group(2):
-                    break
-                body.append(later)
-            written += "\n" + "\n".join(body)
-        if _holds_line(written, needle):
-            return True
-    return False
+    return any(
+        isinstance(old, str)
+        and isinstance(new, str)
+        and line_of.search(old) is not None
+        and _holds_line(new, needle)
+        and not _holds_line(old, needle)
+        for old, new in pairs
+    )
 
 
 # --------------------------------------------------------------------------------------

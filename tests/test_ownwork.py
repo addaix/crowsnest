@@ -462,6 +462,17 @@ def test_a_cd_through_a_symlink_inside_the_checkout_stays_in_it(repo, tmp_path):
     assert _found(work, repo)
 
 
+def test_a_separator_inside_quotes_does_not_hide_a_branch():
+    """#583 review 3: `&` or `|` in a quoted title made the rest of the line a read."""
+    for line in (
+        'gh pr create --title "docs & git status" --head feat-x',
+        'gh pr create --body "see | git log" --head feat-x',
+        "gh pr create --body 'a; git show' --head feat-x",
+    ):
+        work = ownwork.OwnWork(commands=(ownwork.Command(line),))
+        assert work.names_branch("feat-x"), line
+
+
 def test_a_branch_named_after_a_lone_ampersand_is_named():
     work = ownwork.OwnWork(commands=(ownwork.Command("git log B & git switch -c B2"),))
     assert work.names_branch("B2") and not work.names_branch("B")
