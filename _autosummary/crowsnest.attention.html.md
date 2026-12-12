@@ -409,7 +409,15 @@ Take documents into the store, last write winning by `updated_at`.
 Every document is checked before any is written, so a batch with one bad document
 changes nothing. A tie keeps the copy already here: the same write arriving twice is a
 no-op. A local copy that cannot be read is replaced. The winning document’s `ext`
-object travels with it; any other key a mirror adds (its own `version`, say) does not. Returns `{"written", "kept", "total"}`.
+object travels with it, except that an entry of either `ext` carrying its own `at`
+stamp (an item’s labels) is kept from whichever copy wrote it last; any other key a
+mirror adds (its own `version`, say) does not. Returns `{"written", "kept", "total"}`.
+
+A document that says nothing of the person’s attention (`_is_bare()`: a page made it
+to hold an item’s labels, where its store had no record of the item) never replaces a
+record here, whatever its `updated_at`: it gives the record its stamped `ext`
+entries. A page stamps such a document with the oldest time there is
+([`crowsnest.labels.NO_RECORD_AT`](crowsnest.labels.html.md#crowsnest.labels.NO_RECORD_AT)), so once stored it loses to any record too.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

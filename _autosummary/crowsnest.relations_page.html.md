@@ -63,11 +63,13 @@ False
 
 ### Module Attributes
 
-| [`ENTRIES`](#crowsnest.relations_page.ENTRIES)            | The lens a page may open on.                                              |
-|---------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`ANSWERS_SHOWN`](#crowsnest.relations_page.ANSWERS_SHOWN)      | How many unread answers the page carries, the newest first.               |
-| [`LIBRARY`](#crowsnest.relations_page.LIBRARY)            | The drawing library inlined into the page, and where its licence is kept. |
-| [`DFLT_STALE_MINUTES`](#crowsnest.relations_page.DFLT_STALE_MINUTES) | After how many minutes the page says its document is stale.               |
+| [`ENTRIES`](#crowsnest.relations_page.ENTRIES)            | The lens a page may open on.                                                                                                                                             |
+|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`ANSWERS_SHOWN`](#crowsnest.relations_page.ANSWERS_SHOWN)      | How many unread answers the page carries, the newest first.                                                                                                              |
+| [`KEPT_SHOWN`](#crowsnest.relations_page.KEPT_SHOWN)         | what the owner saved or archived stays reachable from the inbox's label filters after it has been read.                                                                  |
+| [`LIBRARY`](#crowsnest.relations_page.LIBRARY)            | The drawing library inlined into the page, and where its licence is kept.                                                                                                |
+| [`LABELS_LIBRARY`](#crowsnest.relations_page.LABELS_LIBRARY)     | The label component (swipe rows, the row menu, the label logic) and the undo toast, inlined like the drawing library; `VENDORED.md` beside them says where each is from. |
+| [`DFLT_STALE_MINUTES`](#crowsnest.relations_page.DFLT_STALE_MINUTES) | After how many minutes the page says its document is stale.                                                                                                              |
 
 ### Functions
 
@@ -90,11 +92,24 @@ schedule; one that has not been replaced in this long is not showing the present
 The lens a page may open on. `inbox` is what waits on the owner; `hybrid` is the
 map with the first few asks above it; `docket` is the inbox’s former name.
 
+### crowsnest.relations_page.KEPT_SHOWN *= 100*
+
+what the owner saved
+or archived stays reachable from the inbox’s label filters after it has been read.
+
+* **Type:**
+  How many labelled answers the page carries beside the unread ones
+
+### crowsnest.relations_page.LABELS_LIBRARY *= 'labelled-rows.iife.js'*
+
+The label component (swipe rows, the row menu, the label logic) and the undo toast,
+inlined like the drawing library; `VENDORED.md` beside them says where each is from.
+
 ### crowsnest.relations_page.LIBRARY *= 'cytoscape.min.js'*
 
 The drawing library inlined into the page, and where its licence is kept.
 
-### crowsnest.relations_page.inbox_answers(questions, , shown=50, answer_limit=3000, question_limit=400)
+### crowsnest.relations_page.inbox_answers(questions, , shown=50, answer_limit=3000, question_limit=400, labels=None, kept=100)
 
 The owner’s unread answers, as the page’s inbox lists them.
 
@@ -121,10 +136,27 @@ of the relations document does.
 (7, ['q7', 'q6'])
 ```
 
+`labels` is what the owner labelled, by item id ([`crowsnest.labels.of_items()`](crowsnest.labels.html.md#crowsnest.labels.of_items)).
+An answer archived at its present revision is out of the unread list and the count;
+it and every other labelled answer, read or not, is carried too (the `kept` newest),
+with its `labels` and when they were set, so the inbox’s label filters still find it.
+
+```pycon
+>>> marks = {"q:6": {"ids": ["archive/done"], "rev": "r6", "at": "2026-12-01T00:00:00Z"},
+...          "q:1": {"ids": ["saved"], "rev": "r1", "at": "2026-12-01T00:00:00Z"}}
+>>> many = [{"question": f"q{i}", "answered_at": f"2026-11-{i:02}", "unread": i > 1,
+...          "item": f"q:{i}", "rev": f"r{i}"} for i in range(1, 8)]
+>>> few = inbox_answers(many, shown=2, labels=marks)
+>>> few["unread"], [(row["q"], row.get("labels"), row.get("read", False)) for row in few["rows"]]
+(5, [('q7', None, False), ('q5', None, False), ('q6', ['archive/done'], False), ('q1', ['saved'], True)])
+```
+
+The unread rows come first, the newest first; then the labelled ones.
+
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.relations_page.render_relations_page(doc, , title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None)
+### crowsnest.relations_page.render_relations_page(doc, , title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='')
 
 `doc` ([`crowsnest.relations.relations()`](crowsnest.relations.html.md#crowsnest.relations.relations)’s document) as one self-contained
 HTML page.
@@ -148,6 +180,14 @@ the base address of one): given it, the page has a place named
 `intents` while the page is open and lists the messages waiting for the owner’s
 yes, each with Approve and Decline, and a count beside its name. Without it the page
 asks nothing of anyone and has no such place.
+
+`asks` says, by session node id, what the owner’s record needs to label that
+session’s ask: `{"item", "rev", "said"}` and, when it is labelled, `"ids"` and `"at"`
+(`crowsnest.tools.relations_page()` builds it). Every inbox row can be labelled
+either way; with `asks` and a console store a label is written to the owner’s
+record and reaches every device, without them it stays in the browser that set it.
+`reference` is the command that prints one item by its id (`crowsnest item`): a
+row’s *Copy reference* ends with it, so whoever is handed the line knows where to look.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

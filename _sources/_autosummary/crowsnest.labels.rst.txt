@@ -1,0 +1,32 @@
+crowsnest.labels
+================
+
+.. automodule:: crowsnest.labels
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      LABELS_KEY
+      SEPARATOR
+      DELETED
+      MAX_LABELS
+      MAX_SEGMENT_LENGTH
+      NO_RECORD_AT
+      RESERVED
+      SCHEME
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      effective
+      gone
+      head
+      hidden
+      hiding
+      is_label_id
+      of_items
+      read_entry
+   

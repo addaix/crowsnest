@@ -10,7 +10,9 @@ crowsnest.relations\_page
    
       ENTRIES
       ANSWERS_SHOWN
+      KEPT_SHOWN
       LIBRARY
+      LABELS_LIBRARY
       DFLT_STALE_MINUTES
    
    .. rubric:: Functions

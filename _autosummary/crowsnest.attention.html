@@ -101,6 +101,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.keep.html">crowsnest.keep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.labels.html">crowsnest.labels</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.lander.html">crowsnest.lander</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
@@ -879,7 +880,14 @@ it did before attention existed.</p>
 <p>Every document is checked before any is written, so a batch with one bad document
 changes nothing. A tie keeps the copy already here: the same write arriving twice is a
 no-op. A local copy that cannot be read is replaced. The winning document’s <code class="docutils literal notranslate"><span class="pre">ext</span></code>
-object travels with it; any other key a mirror adds (its own <code class="docutils literal notranslate"><span class="pre">version</span></code>, say) does not. Returns <code class="docutils literal notranslate"><span class="pre">{&quot;written&quot;,</span> <span class="pre">&quot;kept&quot;,</span> <span class="pre">&quot;total&quot;}</span></code>.</p>
+object travels with it, except that an entry of either <code class="docutils literal notranslate"><span class="pre">ext</span></code> carrying its own <code class="docutils literal notranslate"><span class="pre">at</span></code>
+stamp (an item’s labels) is kept from whichever copy wrote it last; any other key a
+mirror adds (its own <code class="docutils literal notranslate"><span class="pre">version</span></code>, say) does not. Returns <code class="docutils literal notranslate"><span class="pre">{&quot;written&quot;,</span> <span class="pre">&quot;kept&quot;,</span> <span class="pre">&quot;total&quot;}</span></code>.</p>
+<p>A document that says nothing of the person’s attention (<code class="xref py py-func docutils literal notranslate"><span class="pre">_is_bare()</span></code>: a page made it
+to hold an item’s labels, where its store had no record of the item) never replaces a
+record here, whatever its <code class="docutils literal notranslate"><span class="pre">updated_at</span></code>: it gives the record its stamped <code class="docutils literal notranslate"><span class="pre">ext</span></code>
+entries. A page stamps such a document with the oldest time there is
+(<a class="reference internal" href="crowsnest.labels.html#crowsnest.labels.NO_RECORD_AT" title="crowsnest.labels.NO_RECORD_AT"><code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.labels.NO_RECORD_AT</span></code></a>), so once stored it loses to any record too.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -1287,7 +1295,7 @@ overwrite a broken file would leave that item stuck for good.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=285a5d85"></script>
+      <script src="../_static/documentation_options.js?v=8c22d99c"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
