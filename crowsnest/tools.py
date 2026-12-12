@@ -2264,10 +2264,12 @@ def _lived_in_own_home(name: str, *, config: str | Path | None = None) -> bool:
     from crowsnest.config import homes
     from crowsnest.ledger import read_ledger, session_entries
 
-    root = claude_home(None).resolve()
-    labels = {root.name} | {
+    given = claude_home(None)
+    root = given.resolve()
+    names = {given.name, root.name} | {  # the hook labels the folder as given
         h.name for h in homes(path=config) if Path(h.path).expanduser().resolve() == root
     }
+    labels = {"-".join(n.split()) for n in names}  # as `record_session` writes a label
     entries = session_entries(read_ledger(name)["fields"]["sessions"])
     return any(e["home"] in labels and e["name"] == name for e in entries)
 
