@@ -437,7 +437,11 @@ def test_each_item_is_a_card_with_a_menu_a_thumb_can_hit(served):
     more = row(page, 0).locator(".zodal-row-more")
     box = more.bounding_box()
     assert box["width"] >= TARGET and box["height"] >= TARGET
-    assert more.get_attribute("aria-label") == "Actions for session-0"
+    # named by what the row says: two asks of one session never share a name
+    assert (
+        more.get_attribute("aria-label")
+        == "Actions for choose between the two ways of doing thing 0"
+    )
     # nothing of the swipe is reachable until the row is open
     assert row(page, 0).locator(".zodal-swipe-actions:not([inert])").count() == 0
 
@@ -459,7 +463,7 @@ def test_a_partial_swipe_shows_the_choices_and_a_tap_takes_one(served):
     drag(page, row(page, 1), by=170)
     assert row(page, 1).get_attribute("data-open") == "leading"
     row(page, 1).locator('[data-action="apply:saved/pinned"]').tap()
-    expect(row(page, 1).locator(".zodal-label-chip")).to_have_text("Saved: Pinned")
+    expect(row(page, 1).locator(".zodal-label-chip")).to_have_text("Saved · Pinned")
     assert (
         page.locator("#inbox [data-labelled-id]").first.get_attribute("data-labelled-id")
         == ITEM[1]
@@ -539,6 +543,11 @@ def test_the_menu_holds_every_action_and_the_record_keeps_what_it_had(served):
     assert not any(
         name.startswith("Copied") for name in names
     )  # a mark the page sets, not a choice
+    assert names[-1] == "New label…" and sheet.locator("input").count() == 0
+    expect(sheet.locator(".zodal-sheet-title")).to_have_text(
+        "choose between the two ways of doing thing 0"
+    )
+    expect(sheet.locator(".zodal-sheet-subtitle")).to_have_text("session-0")
     sheet.locator('[data-label="archive/stale"]').tap()
     expect(sheet).to_have_count(0)
     expect(row(page, 0)).to_have_count(0)
@@ -551,7 +560,9 @@ def test_the_menu_holds_every_action_and_the_record_keeps_what_it_had(served):
 def test_a_label_of_ones_own_gets_a_chip_and_a_filter(served):
     page = served()
     row(page, 1).locator(".zodal-row-more").tap()
-    field = page.locator('dialog.zodal-sheet fieldset[data-family=""] input')
+    page.locator("dialog.zodal-sheet [data-new]").tap()
+    field = page.locator("dialog.zodal-sheet input")
+    expect(field).to_be_focused()
     field.fill("Wait for Bob")
     field.press("Enter")
     expect(row(page, 1).locator(".zodal-label-chip")).to_have_text("Wait for bob")
@@ -603,7 +614,7 @@ def test_what_the_snapshot_says_is_drawn_and_archived_items_have_their_own_list(
         ITEM[0],
         ITEM[7],
     ]
-    expect(row(page, 7).locator(".zodal-label-chip")).to_have_text("Archive: Filed")
+    expect(row(page, 7).locator(".zodal-label-chip")).to_have_text("Archived · Filed")
     expect(row(page, 0).locator(".zodal-label-chip")).to_have_text("Archived")
     pressed = page.locator('#boxes .pick[aria-pressed="true"]')
     edge = pressed.bounding_box()
@@ -620,7 +631,9 @@ def test_what_the_snapshot_says_is_drawn_and_archived_items_have_their_own_list(
 def test_only_an_archived_item_can_be_deleted_and_the_toast_is_the_way_back(served):
     page = served("#lens=inbox&box=archive", marks={0: entry(["archive/done"])})
     row(page, 0).locator(".zodal-row-more").tap()
-    page.locator('dialog.zodal-sheet [data-action="delete"]').tap()
+    last = page.locator("dialog.zodal-sheet .zodal-sheet-item").last
+    assert last.get_attribute("data-action") == "delete"  # last, alone, after the labels
+    last.tap()
     expect(row(page, 0)).to_have_count(0)
     wrote(page, served.store, 0, ["archive/done", "deleted"])
     assert chips(page) == [
@@ -691,3 +704,80 @@ def test_keys_do_what_a_swipe_does_from_a_row_that_has_focus(served):
     expect(page.locator("dialog.zodal-sheet[open]")).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.locator("dialog.zodal-sheet")).to_have_count(0)
+
+
+def test_archived_items_are_selected_and_deleted_or_restored_together(served):
+    marks = {i: entry(["archive/done"]) for i in range(3)}
+    page = served("#lens=inbox&box=archive", marks=marks)
+    assert (
+        page.locator("#kept .item-ask.item-away").count() == 3
+    )  # no longer "waits on you"
+    page.locator("#pick-on").tap()
+    assert page.locator("#kept [data-labelled-id]").count() == 0  # ticked, not swiped
+    bar = page.locator("#kept .pickbar")
+    expect(bar.locator(".pick-count")).to_have_text("0 selected")
+    assert bar.locator('[data-batch="delete"]').is_disabled()
+    cards = page.locator("#kept .pick-row")
+    cards.nth(0).locator(".item").tap(force=True)  # anywhere on the card ticks it
+    cards.nth(1).locator("input").tap()
+    expect(bar.locator(".pick-count")).to_have_text("2 selected")
+    for button in bar.locator("button").all():
+        size = button.bounding_box()
+        assert size["height"] >= TARGET and size["width"] >= TARGET
+    bar.locator('[data-batch="delete"]').tap()
+    expect(page.locator("#kept .item")).to_have_count(1)
+    toast = page.locator(".undo-toast")
+    expect(toast).to_contain_text("2 deleted")
+    wrote(page, served.store, 0, ["archive/done", "deleted"])
+    wrote(page, served.store, 1, ["archive/done", "deleted"])
+    toast.get_by_role("button", name="Undo").tap()  # one Undo for both
+    expect(page.locator("#kept .item")).to_have_count(3)
+    wrote(page, served.store, 0, ["archive/done"])
+    wrote(page, served.store, 1, ["archive/done"])
+    # all of them back into the inbox
+    page.locator("#pick-on").tap()
+    page.locator("#pick-all").tap()
+    expect(page.locator("#kept .pick-count")).to_have_text("3 selected")
+    page.locator('#kept [data-batch="restore"]').tap()
+    expect(page.locator(".undo-toast")).to_contain_text("3 restored")
+    assert chips(page) == ["All", "Asks 4", "Answers 1", "Archived 0"]
+    wrote(page, served.store, 2, [])
+    page.locator(".undo-toast").get_by_role("button", name="Undo").tap()
+    assert chips(page) == ["All", "Asks 1", "Answers 1", "Archived 3"]
+    wrote(page, served.store, 2, ["archive/done"])
+
+
+def test_on_a_wide_window_the_menu_opens_under_its_button(served):
+    page = served(touch=False)
+    more = row(page, 1).locator(".zodal-row-more")
+    more.click()
+    sheet = page.locator("dialog.zodal-sheet[open]")
+    expect(sheet).to_have_attribute("data-anchored", "")
+    button, panel, card = (
+        more.bounding_box(),
+        sheet.bounding_box(),
+        row(page, 1).bounding_box(),
+    )
+    assert (
+        panel["y"] >= button["y"] + button["height"] - 1
+    )  # under it: the row stays in sight
+    assert abs((panel["x"] + panel["width"]) - (button["x"] + button["width"])) <= 1
+    assert panel["y"] + panel["height"] <= DESK["height"]
+    assert card["y"] + 40 <= panel["y"]  # what the row says is still read above it
+
+
+def test_the_chip_row_fades_where_more_lies_beyond_and_shows_a_new_chip(served):
+    marks = {0: entry(["saved"]), 1: entry(["wait-for-bob"]), 2: entry(["ask-dana"])}
+    page = served(marks=marks)
+    bar = page.locator("#boxes")
+    assert "fade-end" in bar.get_attribute("class")  # more chips than the phone is wide
+    clock = page.locator("#fresh").bounding_box()
+    assert bar.bounding_box()["x"] + bar.bounding_box()["width"] <= clock["x"] - 7
+    drag(page, row(page, 3), by=-330)  # archive one: its chip appears, in sight
+    chip = page.locator('#boxes [data-box="archive"]').bounding_box()
+    edge = bar.bounding_box()
+    assert (
+        chip["x"] >= edge["x"]
+        and chip["x"] + chip["width"] <= edge["x"] + edge["width"] + 1
+    )
+    assert "fade-start" in bar.get_attribute("class")

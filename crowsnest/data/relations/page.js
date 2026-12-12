@@ -741,6 +741,9 @@
     'trash': ['M3 6h18', 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6', 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'],
     'tag': ['M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z', 'M7.5 7.5h.01'],
     'x': ['M18 6 6 18', 'M6 6l12 12'],
+    'plus': ['M5 12h14', 'M12 5v14'],
+    'archive-restore': ['M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M4 8v11a2 2 0 0 0 2 2h2', 'M20 8v11a2 2 0 0 1-2 2h-2', 'm9 15 3-3 3 3', 'M12 12v9'],
+    'bookmark-minus': ['m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z', 'M15 10H9'],
     'check': ['M20 6 9 17l-5-5']
   };
   function icon(name) { /* undefined for a name the page does not draw: the component then shows the words alone */
@@ -770,10 +773,10 @@
     var info = {};
     Object.keys(LCFG.asks || {}).forEach(function (node) {
       var m = LCFG.asks[node], n = N.get(node);
-      if (m && m.item && n) info[m.item] = { kind: 'ask', node: n, rev: m.rev || '', baked: m.at ? { ids: m.ids || [], rev: m.rev || '', at: m.at } : null };
+      if (m && m.item && n) info[m.item] = { id: m.item, kind: 'ask', node: n, rev: m.rev || '', baked: m.at ? { ids: m.ids || [], rev: m.rev || '', at: m.at } : null };
     });
     (ANSWERS ? ANSWERS.rows : []).forEach(function (a) {
-      if (a.id) info[a.id] = { kind: 'answer', row: a, rev: a.rev || '', baked: a.labelled ? { ids: a.labels || [], rev: a.rev || '', at: a.labelled } : null };
+      if (a.id) info[a.id] = { id: a.id, kind: 'answer', row: a, rev: a.rev || '', baked: a.labelled ? { ids: a.labels || [], rev: a.rev || '', at: a.labelled } : null };
     });
 
     /* Where a label set on this page waits until the snapshot carries it: this browser. One
@@ -869,12 +872,12 @@
           { id: 'copy-text', name: 'Copy text', icon: 'copy', keepOpen: true },
           { id: 'copy-ref', name: 'Copy reference', hint: 'Where an agent finds it', icon: 'link', keepOpen: true }];
         if (url) out.push({ id: 'open', name: 'Open the session', icon: 'external-link' });
-        if (LOGIC.isHidden(scheme, rows.labelsOf(item))) out.push({ id: 'delete', name: 'Delete', hint: 'Off every list here. Its session keeps it.', icon: 'trash', variant: 'destructive' });
+        if (LOGIC.isHidden(scheme, rows.labelsOf(item))) out.push({ id: 'delete', name: 'Delete', hint: 'Off every list here. Its session keeps it.', icon: 'trash', variant: 'destructive', placement: 'end' });
         return out;
       },
       onRowAction: function (item, action) {
         if (action.id === 'open') { window.open(urlOf(item), '_blank', 'noopener,noreferrer'); return; }
-        if (action.id === 'delete') { remove(item); return; }
+        if (action.id === 'delete') { remove([item]); return; }
         var name = document.querySelector('dialog.zodal-sheet [data-action="' + action.id + '"] .zodal-sheet-text'), word = name && name.firstChild, before = word ? word.textContent : '';
         copyText(action.id === 'copy-ref' ? reference(item) : words(item)).then(function (ok) {
           if (word) word.textContent = ok ? 'Copied' : 'Could not copy';
@@ -886,7 +889,10 @@
       }
     });
     function urlOf(item) { var it = info[item], url = it.kind === 'ask' ? it.node.data.url : it.row.url; return /^https?:\/\//i.test(url || '') ? url : ''; }
-    function titleOf(item) { var it = info[item]; return it.kind === 'ask' ? it.node.data.label : plain(it.row.q); }
+    /* A row is named by what it says, so two asks of one session never share a name; the session is said under it. */
+    function brief(text) { text = plain(text); return text.length > 80 ? text.slice(0, 77) + '...' : text; }
+    function titleOf(item) { var it = info[item]; return brief(it.kind === 'ask' ? plainAsk(it.node) || CLASS_WORDS.needs : it.row.q); }
+    function rowOf(item) { var it = info[item]; return { title: titleOf(item), subtitle: it.kind === 'ask' ? it.node.data.label : it.row.who }; }
     function words(item) { /* what the row says, whole, for pasting anywhere */
       var it = info[item], a = it.row;
       if (it.kind === 'ask') return it.node.data.label + ' asks: ' + (plainAsk(it.node) || CLASS_WORDS.needs);
@@ -901,13 +907,33 @@
       if (LCFG.reference) lines.push('Full text: ' + LCFG.reference + ' ' + item);
       return lines.join('\n');
     }
-    function remove(item) { /* out of the archive too. Its session still holds it, and the toast is the way back. */
-      var was = placeOfRow(item);
-      function set(value) { gone[item] = value; keep(item, stored(item)); redraw(); }
+    function counted(items, word) { return items.length === 1 ? word : items.length + ' ' + word.toLowerCase(); }
+    function remove(items) { /* out of the archive too. Their sessions still hold them, and the toast is the way back: one Undo for all of them. */
+      var was = placeOfRow(items[0]), message = counted(items, 'Deleted');
+      function set(value) { items.forEach(function (item) { gone[item] = value; keep(item, stored(item)); }); redraw(); }
       set(true);
-      say('Deleted');
-      offer('Deleted', function () { set(false); }, 'remove-item');
-      refocus(was, item);
+      say(message);
+      offer(message, function () { set(false); }, 'remove-item');
+      refocus(was, items[0]);
+    }
+    function relabel(items, change, word) { /* one change to several items: one message, one Undo */
+      var before = {}, message = counted(items, word);
+      items.forEach(function (item) { before[item] = rows.labelsOf(item); });
+      function put(of) { items.forEach(function (item) { rows.setLabels(item, of(item)); keep(item, stored(item)); }); redraw(); }
+      put(function (item) { return change(before[item]); });
+      say(message);
+      offer(message, function () { put(function (item) { return before[item]; }); }, 'move-to-trash');
+    }
+    var away = scheme.families.filter(function (f) { return f.hides; })[0];
+    function batch(view) { /* what a selection in this view can do: out of a family that hides, or into it */
+      var family = LOGIC.familyOf(scheme, view), out = [];
+      if (family && family.hides) {
+        out.push({ id: 'restore', name: family.undoVerb || 'Restore', icon: family.undoIcon || family.icon, run: function (items) { relabel(items, function (ids) { return LOGIC.removeLabel(scheme, ids, family.id).after; }, family.removedText || 'Restored'); } });
+        out.push({ id: 'delete', name: 'Delete', icon: 'trash', run: remove });
+      } else if (away) {
+        out.push({ id: 'archive', name: away.verb || away.name, icon: away.icon, run: function (items) { relabel(items, function (ids) { return LOGIC.applyLabel(scheme, ids, away.id).after; }, away.appliedText || away.name); } });
+      }
+      return out;
     }
     function hidden(item) { return !!info[item] && (gone[item] || LOGIC.isHidden(scheme, rows.labelsOf(item))); }
     function inView(item, view) { return !!info[item] && !gone[item] && LOGIC.inLabelView(scheme, rows.labelsOf(item), view); }
@@ -923,19 +949,20 @@
       return out.map(function (v) { return [v[0], v[1], Object.keys(info).filter(function (item) { return inView(item, v[0]); }).length]; })
         .filter(function (v) { return v[2] > 0 || v[0] === S.box; });
     }
-    function wrap(item, content, kind) { /* the row as a card that swipes, with its menu and its labels */
+    function wrap(item, content, kind, still) { /* the row as a card that swipes, with its menu and its labels; `still` while the list is being ticked */
       var chips = rows.chips(item);
       if (chips) (content.querySelector('.row-meta') || content).appendChild(chips);
       Array.prototype.forEach.call(content.querySelectorAll('pre, .ans-line'), function (wide) { wide.setAttribute('data-no-swipe', ''); }); /* these scroll sideways themselves */
-      var box = rows.wrapRow(item, content, { title: titleOf(item) });
+      var box = still ? content : rows.wrapRow(item, content, rowOf(item));
       box.classList.add('item', 'item-' + kind);
+      if (hidden(item)) box.classList.add('item-away'); /* put away: it no longer says "waits on you" */
       return box;
     }
-    rows.bindKeys($('inbox'), function (target) { var row = target.closest('[data-labelled-id]'); return row ? row.getAttribute('data-labelled-id') : null; }, titleOf);
+    rows.bindKeys($('inbox'), function (target) { var row = target.closest('[data-labelled-id]'); return row ? row.getAttribute('data-labelled-id') : null; }, rowOf);
     if (window.UndoToast) window.UndoToast.mountUndoToast();
     return {
       rows: rows, has: function (item) { return !!info[item]; }, itemOf: function (n) { var m = (LCFG.asks || {})[n.id]; return m && info[m.item] ? m.item : ''; },
-      hidden: hidden, inView: inView, isView: isView, views: views, wrap: wrap,
+      hidden: hidden, inView: inView, isView: isView, views: views, wrap: wrap, batch: batch, titleOf: titleOf,
       pinned: function (item) { return !!info[item] && rows.labelsOf(item).indexOf(PINNED) >= 0; },
       items: function (view) { return Object.keys(info).filter(function (item) { return inView(item, view); }).map(function (item) { return info[item]; }); },
       name: function (view) { var f = LOGIC.familyOf(scheme, view); return f && f.id === view ? (f.appliedText || f.name) : LOGIC.describeLabel(scheme, view).name; },
@@ -945,8 +972,9 @@
   var LAB = null;
   try { LAB = LCFG && LOGIC ? mkLabels() : null; } catch (e) { LAB = null; /* the inbox still lists everything, without labels */ }
   /* A row of the inbox as a card: one that can be labelled when the owner's record knows the item. */
+  var PICK = null; /* while a label view is being ticked: { view, ids: { item: true } } */
   function item(id, content, kind) {
-    if (LAB && LAB.has(id)) return LAB.wrap(id, content, kind);
+    if (LAB && LAB.has(id)) return LAB.wrap(id, content, kind, !!PICK);
     content.classList.add('item', 'item-' + kind);
     return content;
   }
@@ -1030,10 +1058,10 @@
     var where = a.node && N.get(a.node) ? placeOf(a.node) : '', said = a.state === 'unanswered' ? 'No answer yet.' : plain(a.gist || a.a);
     var turn = el('span', { class: 'turn' });
     turn.insertAdjacentHTML('beforeend', CHEVRON);
-    var row = el('details', { class: 'ans' + (a.state === 'unanswered' ? ' none' : ''), 'data-at': ANSWERS ? String(ANSWERS.rows.indexOf(a)) : null }, [el('summary', {}, [el('span', { class: 'ans-text' }, [
+    var row = el('details', { class: 'ans' + (a.state === 'unanswered' ? ' none' : ''), 'data-at': ANSWERS ? String(ANSWERS.rows.indexOf(a)) : null }, [el('summary', {}, [turn, el('span', { class: 'ans-text' }, [
       el('span', { class: 'ans-q' }, [el('b', { text: 'You asked: ' }), plain(a.q)]),
       el('span', { class: 'ans-a', text: said }),
-      el('span', { class: 'row-meta' }, [el('b', { text: a.who }), where ? el('span', { class: 'row-place', text: label(where) }) : null, el('time', { text: clock(a.answered || a.asked) }), how ? el('span', { text: how }) : null])]), turn])]);
+      el('span', { class: 'row-meta' }, [el('b', { text: a.who }), where ? el('span', { class: 'row-place', text: label(where) }) : null, el('time', { text: clock(a.answered || a.asked) }), how ? el('span', { text: how }) : null])])])]);
     row.appendChild(a.state === 'unanswered' ? el('div', { class: 'ans-full' }, [el('p', { text: 'No session has answered this yet.' })]) : prose(a.a));
     var links = el('p', { class: 'ans-links' });
     if (a.cut) links.appendChild(el('span', { text: 'This is its beginning; the rest is in the session.' }));
@@ -1084,13 +1112,62 @@
     return box;
   }
   function keptLane(view) { /* everything that holds one label: asks first, then answers, the newest first */
-    var found = LAB.items(view), box = el('section', { class: 'reg lane', id: 'kept' }, [head(LAB.name(view), found.length)]);
+    var found = LAB.items(view), acts = LAB.batch(view), title = head(LAB.name(view), found.length);
+    if (PICK && (PICK.view !== view || !found.length || !acts.length)) PICK = null;
+    var box = el('section', { class: 'reg lane', id: 'kept' });
+    var tell = function () {};
+    function again(focus) { drawInbox(); var to = focus && $('inbox').querySelector(focus); if (to) to.focus({ preventScroll: true }); }
+    if (!PICK) {
+      /* Several at once: the list is ticked, then one action takes them all, with one Undo. */
+      box.appendChild(el('div', { class: 'lane-head' }, [title, found.length && acts.length ? el('button', { type: 'button', class: 'tool', id: 'pick-on', text: 'Select', on: { click: function () { PICK = { view: view, ids: {} }; again('.pick-row input'); } } }) : null]));
+    } else {
+      var count = el('span', { class: 'pick-count', role: 'status' }), all = el('button', { type: 'button', class: 'tool', id: 'pick-all' }), runs = [];
+      var ticked = function () { return found.filter(function (it) { return PICK.ids[it.id]; }).map(function (it) { return it.id; }); };
+      tell = function () {
+        var n = ticked().length;
+        count.textContent = n + ' selected';
+        all.textContent = n === found.length ? 'None' : 'All';
+        runs.forEach(function (b) { b.disabled = !n; });
+      };
+      all.addEventListener('click', function () {
+        var on = ticked().length !== found.length;
+        found.forEach(function (it) { if (on) PICK.ids[it.id] = true; else delete PICK.ids[it.id]; });
+        Array.prototype.forEach.call(box.querySelectorAll('.pick-row input'), function (tick) { tick.checked = on; });
+        tell();
+      });
+      acts.forEach(function (act) {
+        var b = el('button', { type: 'button', class: 'tool', 'data-batch': act.id, on: { click: function () { var items = ticked(); if (!items.length) return; press(this); PICK = null; act.run(items); var to = $('pick-on') || $('inbox').querySelector('h2'); if (to) { if (!to.hasAttribute('tabindex') && to.tagName === 'H2') to.setAttribute('tabindex', '-1'); to.focus({ preventScroll: true }); } } } }, [icon(act.icon) || null, act.name]);
+        runs.push(b);
+      });
+      /* Done sits where Select was: the same place turns the ticking on and off. */
+      box.appendChild(el('div', { class: 'lane-head' }, [title, el('button', { type: 'button', class: 'tool', id: 'pick-off', text: 'Done', on: { click: function () { PICK = null; again('#pick-on'); } } })]));
+      box.appendChild(el('div', { class: 'pickbar', role: 'toolbar', 'aria-label': 'What is selected' }, [count, all].concat(runs)));
+    }
     if (LAB.note(view)) box.appendChild(el('p', { class: 'reg-note', text: LAB.note(view) }));
     if (!found.length) box.appendChild(el('p', { class: 'calm', text: 'Nothing here now.' }));
-    found.filter(function (it) { return it.kind === 'ask'; }).forEach(function (it) { box.appendChild(askRow(it.node)); });
-    found.filter(function (it) { return it.kind === 'answer'; }).forEach(function (it) { box.appendChild(answerRow(it.row)); });
+    function put(it) {
+      var card = it.kind === 'ask' ? askRow(it.node) : answerRow(it.row);
+      if (!PICK) { box.appendChild(card); return; }
+      /* The card is shown, not used: a press anywhere on it ticks its box. */
+      card.setAttribute('inert', '');
+      var tick = el('input', { type: 'checkbox', 'aria-label': LAB.titleOf(it.id), on: { change: function () { if (this.checked) PICK.ids[it.id] = true; else delete PICK.ids[it.id]; tell(); } } });
+      tick.checked = !!PICK.ids[it.id];
+      box.appendChild(el('label', { class: 'pick-row' }, [tick, card]));
+    }
+    found.filter(function (it) { return it.kind === 'ask'; }).forEach(put);
+    found.filter(function (it) { return it.kind === 'answer'; }).forEach(put);
+    tell();
     return box;
   }
+  var CHIPS = { ids: null, box: null, left: 0 };
+  function fades() { /* which ends of the chip row have more beyond them */
+    var bar = $('boxes'), left = bar.scrollLeft, more = bar.scrollWidth - bar.clientWidth - left;
+    CHIPS.left = left;
+    bar.classList.toggle('fade-start', left > 2);
+    bar.classList.toggle('fade-end', more > 2);
+  }
+  $('boxes').addEventListener('scroll', fades, { passive: true });
+  window.addEventListener('resize', fades);
   function drawInbox() {
     var into = $('inbox'), mine = asks(), theirs = unreadAnswers(), bar = $('boxes');
     if (LAB) LAB.rows.closeAll(); /* the rows are drawn again: an open one, or its menu, would be left behind */
@@ -1103,10 +1180,17 @@
     bar.textContent = '';
     bar.hidden = !boxes.length;
     boxes.forEach(function (b) {
-      bar.appendChild(el('button', { type: 'button', class: 'pick', 'aria-pressed': String(b[0] === S.box), on: { click: function () { press(this); S.box = b[0]; writeHash(); render(); window.scrollTo(0, 0); } } }, [b[1], b[2] === null ? null : el('span', { class: 'n', text: String(b[2]) })]));
+      bar.appendChild(el('button', { type: 'button', class: 'pick', 'data-box': b[0], 'aria-pressed': String(b[0] === S.box), on: { click: function () { press(this); S.box = b[0]; writeHash(); render(); window.scrollTo(0, 0); } } }, [b[1], b[2] === null ? null : el('span', { class: 'n', text: String(b[2]) })]));
     });
-    var pressed = bar.querySelector('[aria-pressed="true"]'); /* the row of chips scrolls: the chosen one is never out of sight */
-    if (pressed && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, pressed.offsetLeft - (bar.clientWidth - pressed.offsetWidth) / 2);
+    /* The row of chips scrolls. A chip that has just appeared is brought into sight (the toast speaks of it);
+       otherwise the chosen one is, when the choice changed. Its ends fade where more lies beyond. */
+    var ids = boxes.map(function (b) { return b[0]; }), fresh = CHIPS.ids ? ids.filter(function (id) { return CHIPS.ids.indexOf(id) < 0; })[0] : null;
+    var show = fresh ? bar.querySelector('[data-box="' + fresh + '"]') : (CHIPS.box !== S.box ? bar.querySelector('[aria-pressed="true"]') : null);
+    if (show && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, show.offsetLeft - (bar.clientWidth - show.offsetWidth) / 2);
+    else if (CHIPS.left) bar.scrollLeft = CHIPS.left;
+    CHIPS.ids = ids; CHIPS.box = S.box;
+    fades();
+    if (!(LAB && LAB.isView(S.box))) PICK = null;
     into.textContent = '';
     if (LAB && LAB.isView(S.box)) { into.appendChild(keptLane(S.box)); return; }
     if (S.box !== 'answers') into.appendChild(asksLane(mine, S.box === 'all' ? 3 : Infinity));
