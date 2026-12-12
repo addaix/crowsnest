@@ -993,8 +993,10 @@ def rebased_tree(
         more = f" and {len(shared) - 3} more" if len(shared) > 3 else ""
         return (
             "",
-            f"the commits that moved it change {listed}{more}, which this batch "
-            "changes too",
+            (
+                f"the commits that moved it change {listed}{more}, which this batch "
+                "changes too"
+            ),
         )
     try:
         with merged_worktree(checkout, new, heads, reuse=worktree) as (tree_dir, _):
