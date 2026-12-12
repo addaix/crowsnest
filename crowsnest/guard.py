@@ -270,11 +270,77 @@ def scoped_home(
     if home is None or home == "":
         return None
     text = str(home)
-    if "/" in text or "\\" in text or text.startswith(("~", ".")):
+    if is_home_path(text):
         return claude_home(text)
     from crowsnest.account import profile_home
 
     return Path(profile_home(text, config=config)).expanduser()
+
+
+#: Environment variables Claude Code gives the commands a session runs: one set means
+#: the caller is a session, whose sweep covers its own home (#181).
+IN_SESSION_VARS = ("CLAUDE_CODE_SESSION_ID", "CLAUDECODE")  # lineage.SESSION_ID_VAR first
+
+
+def is_home_path(text: str) -> bool:
+    """Whether a ``--home`` value is a path rather than a ``[[homes]]`` name.
+
+    >>> [is_home_path(t) for t in ("iq", "/h", "~/x", ".claude")]
+    [False, True, True, True]
+    """
+    return "/" in text or "\\" in text or text.startswith(("~", "."))
+
+
+def close_scope(home: str | Path | None) -> str:
+    """The ``crowsnest close`` option that covers ``home``, as a proposed line carries it
+    (#181): run by a session, a bare ``close`` looks only in that session's own home, so a
+    line must name the homes its list was read from to close the same sessions anywhere.
+
+    A path is written absolute, so the line means the same home from any folder; a
+    ``[[homes]]`` name is written as it is.
+
+    >>> close_scope(None), close_scope("iq")
+    ('--all-homes', '--home iq')
+    >>> close_scope("/h/my home") == "--home " + shlex.quote(str(Path("/h/my home").resolve()))
+    True
+    >>> close_scope(".claude") == "--home " + shlex.quote(str(Path(".claude").resolve()))
+    True
+    """
+    if home in (None, ""):
+        return "--all-homes"
+    text = str(home)
+    if is_home_path(text):  # the test `scoped_home` reads it back with
+        text = str(Path(text).expanduser().resolve())
+    return ("--home=" if text.startswith("-") else "--home ") + shlex.quote(text)
+
+
+def sweep_home(
+    home: str | Path | None,
+    *,
+    all_homes: bool = False,
+    environ: Mapping[str, str] | None = None,
+) -> tuple[str | Path | None, str]:
+    """The home a closing verb covers, and the words saying which (#181).
+
+    ``home`` given: that home. ``all_homes``: every local home (``None``). Neither, run by
+    a session (:data:`IN_SESSION_VARS`): the caller's own home, since "close what can be
+    closed", said to one account's lookout, once closed 53 sessions of another account.
+    Neither, from a shell or a timer (the nightly reap): every local home, as before.
+
+    >>> sweep_home(None, environ={})
+    (None, 'every local home')
+    >>> sweep_home("/h", environ={"CLAUDECODE": "1"})
+    ('/h', 'the home you named')
+    """
+    environ = os.environ if environ is None else environ
+    if home not in (None, "") and all_homes:
+        raise ValueError("name a home or pass --all-homes, not both")
+    if home not in (None, ""):
+        return home, "the home you named"
+    if all_homes or not any(environ.get(v) for v in IN_SESSION_VARS):
+        return None, "every local home"
+    own = claude_home(environ.get("CLAUDE_CONFIG_DIR") or None)
+    return str(own), "your own home (--all-homes covers every home)"
 
 
 def _local_sessions(
@@ -359,7 +425,8 @@ def gate(
         hint = "; idle longest: " + ", ".join(s.label for s in idle) if idle else ""
         raise SpawnRefused(
             f"not spawning {name!r}: {why}{hint}. Close a finished session "
-            "(`crowsnest reap` lists what is safe to close) and try again; the limits are "
+            "(`crowsnest close --finished --all-homes` lists what is safe to close) and try "
+            "again; the limits are "
             "[guard] in the crowsnest config file."
         )
     return {**measured, "gated": True}
@@ -2374,14 +2441,20 @@ def finished(
     archived.sort(key=lambda r: -r["session"]["idle_hours"])
     ids = [r["session"]["session_id"] for r in done if not r["archivable"]]
     archive_ids = [r["session"]["session_id"] for r in archived]
+    scope = close_scope(home)
     return {
         "idle_hours": ctx.settings.idle_hours,
         "archivable": archive_ids,
         "finished": [r["session"]["session_id"] for r in done],
         "review": [r["session"]["session_id"] for r in review],
-        "command": "crowsnest close -- " + " ".join(map(shlex.quote, ids)) if ids else "",
+        "command": (
+            f"crowsnest close {scope} -- " + " ".join(map(shlex.quote, ids))
+            if ids
+            else ""
+        ),
         "archive_command": (
-            "crowsnest close --archivable -- " + " ".join(map(shlex.quote, archive_ids))
+            f"crowsnest close {scope} --archivable -- "
+            + " ".join(map(shlex.quote, archive_ids))
             if archive_ids
             else ""
         ),

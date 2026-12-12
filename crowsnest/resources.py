@@ -841,18 +841,22 @@ def command_of(prop: Mapping) -> str:
 
     >>> command_of({'sessions': [{'session_id': 'a b'}], 'archivable': [],
     ...             'bin': {'command': 'agent-trash empty --yes'}})
-    "crowsnest close -- 'a b'; agent-trash empty --yes"
+    "crowsnest close --all-homes -- 'a b'; agent-trash empty --yes"
     >>> command_of({})
     ''
     """
     parts = []
     picked = [e["session_id"] for e in prop.get("sessions") or ()]
     if picked:
-        parts.append("crowsnest close -- " + " ".join(map(shlex.quote, picked)))
+        # the tick reads every local home: the line must too, even run by a session (#181)
+        parts.append(
+            "crowsnest close --all-homes -- " + " ".join(map(shlex.quote, picked))
+        )
     archivable = [e["session_id"] for e in prop.get("archivable") or ()]
     if archivable:
         parts.append(
-            "crowsnest close --archivable -- " + " ".join(map(shlex.quote, archivable))
+            "crowsnest close --all-homes --archivable -- "
+            + " ".join(map(shlex.quote, archivable))
         )
     if (prop.get("bin") or {}).get("command"):
         parts.append(prop["bin"]["command"])
@@ -893,7 +897,7 @@ def proposal(
     ...                 'plan': plan}, {'bin': {'gb': 79.0, 'older_gb': 60.0}}, s,
     ...                sessions=live)
     >>> command_of(got)
-    'crowsnest close -- c a; agent-trash empty --older-than 7 --yes'
+    'crowsnest close --all-homes -- c a; agent-trash empty --older-than 7 --yes'
     >>> [(e['name'], e['idle_days']) for e in got['sessions']]
     [('z', 8.3), ('x', 4.2)]
     """
@@ -953,7 +957,7 @@ def still_proposed(prop: Mapping, got: Mapping, settings: Any, *, sessions) -> d
     ...                      {'session_id': 'c', 'status_since': 1.0}], 'archivable': []}
     >>> live = [S(session_id='a', status_since=1.0), S(session_id='b', status_since=9.0)]
     >>> still_proposed(prop, {}, GuardSettings(), sessions=live)['command']
-    'crowsnest close -- a'
+    'crowsnest close --all-homes -- a'
     """
     live = {s.session_id: getattr(s, "status_since", None) for s in sessions}
 

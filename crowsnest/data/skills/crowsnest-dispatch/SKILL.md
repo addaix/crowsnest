@@ -239,8 +239,10 @@ thing that looks like a failure and is not.
 
 **A refusal (exit 75) means the machine is full** (#171): it already runs its cap of
 sessions, or one more would leave too little memory (the config file's `[guard]`). Do not
-retry in a loop, and never try to get round it. Run `crowsnest close --finished` (it
-closes nothing) and propose its `crowsnest close -- <ids>` line to the user as it is; list
+retry in a loop, and never try to get round it. Run `crowsnest close --finished --all-homes`
+(it closes nothing; the machine is shared by every account, and without `--all-homes` a
+session looks only in its own home) and propose its `crowsnest close --all-homes -- <ids>`
+line to the user as it is; list
 its *review* sessions separately, by name, as ones the user may want to read, never inside
 that line (their ledgers say nothing, and a guess from their last words is still a
 guess). Or hand the work to a session that already exists.

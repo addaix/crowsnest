@@ -43,12 +43,14 @@ FIGURES = ("memory", "swap", "disk")
 #: What a failing check suggests; a notice carries it to whoever reads it.
 REMEDIES = {
     "memory": (
-        "List finished sessions with `crowsnest close --finished` and close them; "
+        "List finished sessions with `crowsnest close --finished --all-homes` and "
+        "close them; "
         "quit apps and browser tabs that are not in use."
     ),
     "swap": (
         "Swap shrinks only as processes exit: close finished sessions "
-        "(`crowsnest close --finished`), quit large apps, and restart when convenient."
+        "(`crowsnest close --finished --all-homes`), quit large apps, and restart when "
+        "convenient."
     ),
     "disk": (
         "See the guard's page for the disk's largest folders, and empty the agents' bin "

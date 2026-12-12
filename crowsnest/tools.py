@@ -790,7 +790,12 @@ def digest(
                 f"{len(refreshed['failed'])} of {len(repos)} repositories could not be "
                 "listed; their issues read as not cached"
             )
-    done = finished(home=home, config=config) if with_finished else None
+    # every local home, or `home` alone, whoever runs it (#181)
+    done = (
+        finished(home=home, all_homes=home in (None, ""), config=config)
+        if with_finished
+        else None
+    )
     kw = {"ref_state": ref_state} if ref_state is not None else {}
     found = _digest.collect(doc, **kw)
     made, card_of = None, None
@@ -3650,8 +3655,13 @@ def reap(
     config: str | Path | None = None,
     why: str = "",
     peek: Callable[..., Any] | None = None,
+    all_homes: bool = False,
 ) -> dict:
     """Which sessions the reaper would close, and why every other one is kept.
+
+    Without ``home``, run by a session it covers that session's own home, and
+    ``all_homes`` every local home; run from a shell or a timer, every local home
+    (:func:`crowsnest.guard.sweep_home`, #181). The answer's ``scope`` says which.
 
     ``peek`` (#381): the pane reader for the unsent-prompt check, ``(session) -> pane text |
     None``, default this machine's tmux; another host's pane reader goes here.
@@ -3662,7 +3672,9 @@ def reap(
     """
     from crowsnest import guard
 
-    return guard.reap(apply=apply, home=home, config=config, why=why, peek=peek)
+    home, scope = guard.sweep_home(home, all_homes=all_homes)
+    out = guard.reap(apply=apply, home=home, config=config, why=why, peek=peek)
+    return {**out, "scope": scope}
 
 
 def reaped(*, hours: float = 24.0) -> dict:
@@ -3712,8 +3724,12 @@ def close(
     with_children: bool = False,
     peek: Callable[..., Any] | None = None,
     include_shell: bool = False,
+    all_homes: bool = False,
 ) -> dict:
     """Close the named sessions (whole name or id), each through the reaper's checks.
+
+    The home it looks in is :func:`reap`'s (``scope`` in the answer, #181): a session
+    closing by name sees its own home's sessions unless ``all_homes``.
 
     ``peek`` (#381): the pane reader, as for :func:`reap`; the default closer's re-read
     uses it too.
@@ -3729,7 +3745,8 @@ def close(
     """
     from crowsnest import guard
 
-    return guard.close(
+    home, scope = guard.sweep_home(home, all_homes=all_homes)
+    out = guard.close(
         list(names),
         apply=apply,
         archivable=archivable,
@@ -3739,6 +3756,12 @@ def close(
         peek=peek,
         include_shell=include_shell,
     )
+    if out.get("unknown") and scope.startswith("your own home"):
+        out["unknown"] = {
+            name: f"{why} in your own home (--all-homes looks in every home)"
+            for name, why in out["unknown"].items()
+        }
+    return {**out, "scope": scope}
 
 
 def archivable(
@@ -3813,9 +3836,12 @@ def finished(
     config: str | Path | None = None,
     progress: Callable[..., Any] | None = None,
     peek: Callable[..., Any] | None = None,
+    all_homes: bool = False,
 ) -> dict:
     """Which sessions look finished (ledger says done) and which to review (it says
     nothing), with the ``crowsnest close`` line for the finished. Closes nothing.
+
+    The home it covers is :func:`reap`'s (``scope`` in the answer, #181).
 
     ``peek`` (#381): the pane reader, as for :func:`reap`.
 
@@ -3823,13 +3849,15 @@ def finished(
     """
     from crowsnest import guard
 
-    return guard.finished(
+    home, scope = guard.sweep_home(home, all_homes=all_homes)
+    out = guard.finished(
         idle_hours=idle_hours,
         home=home,
         config=config,
         progress=progress,
         peek=peek,
     )
+    return {**out, "scope": scope}  # its close lines carry the same scope (#181)
 
 
 def _url_of(
